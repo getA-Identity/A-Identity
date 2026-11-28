@@ -49,8 +49,10 @@ export type Chain = {
   identity: string
   erc8004Native: boolean
   x402: boolean
-  /** Canonical ERC-8004 addresses the registry wires on this chain. An absent key means
-   *  none is wired here, not that none is deployed: the UI must never infer either. */
+  /** Canonical ERC-8004 addresses the chain registry lists for this chain. An absent key
+   *  means the chain registry lists no canonical ERC-8004 address here: not that none is
+   *  deployed (Avalanche), and not that nothing of ours reads one (the NEAR engine reads
+   *  Arras's NEAR registries). The UI must never infer either. */
   registries: { identity?: string; reputation?: string; validation?: string }
   /** True when a live identity read works on this chain today. */
   identityLive: boolean

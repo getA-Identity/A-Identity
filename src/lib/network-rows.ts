@@ -21,9 +21,11 @@ export const onNetworkList = (c: Chain): boolean => c.status === 'live' || c.sta
  * Every non-Arc row used to read "no live agents yet", which was false for the three chains
  * carrying real registries and real agents. We do not have a per-chain agent count (an
  * ERC-8004 registry is not enumerable), so the row states what the chain registry does know:
- * which canonical contracts it wires on that chain, and the token a rail of ours settles in
- * there. An absent key means none is wired, not that none is deployed (Avalanche carries the
- * canonical registries and wires none), so the fallback says "wired" and never "deployed".
+ * which canonical ERC-8004 addresses it lists for that chain, and the token of a settlement
+ * rail it declares there. An absent key means the chain registry lists no canonical ERC-8004
+ * address here: not that none is deployed (Avalanche), and not that nothing of ours reads one
+ * (the NEAR engine reads Arras's NEAR registries). So a row with neither claims no absence:
+ * the fallback says only that we read there.
  */
 export function registryLine(c: Chain): string {
   const parts = [
@@ -40,7 +42,7 @@ export function registryLine(c: Chain): string {
     : c.settlementSymbol
       ? `settles in ${c.settlementSymbol}`
       : ''
-  if (parts.length === 0) return settles || 'no ERC-8004 registry wired here'
+  if (parts.length === 0) return settles || 'read side only'
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
   const registries = `${list} registr${parts.length === 1 ? 'y' : 'ies'} live`
   return settles ? `${registries}, ${settles}` : registries

@@ -58,10 +58,11 @@ export type PublicChain = {
   erc8004Native: boolean
   x402: boolean
   /**
-   * The canonical ERC-8004 addresses the registry wires on this chain: nothing is listed
-   * that eth_getCode did not confirm. An absent key means none is wired here, not that none
-   * is deployed (Avalanche carries the canonical pair and wires none, and several chains
-   * carry a ValidationRegistry we have not wired).
+   * The canonical ERC-8004 addresses the chain registry lists for this chain: nothing is
+   * listed that eth_getCode did not confirm. An absent key means the chain registry lists no
+   * canonical ERC-8004 address here: not that none is deployed (Avalanche carries the
+   * canonical pair, and several chains carry a ValidationRegistry the registry does not list),
+   * and not that nothing of ours reads one (the NEAR engine reads Arras's NEAR registries).
    *
    * This exists because the frontend had no way to know which chains carry a registry,
    * so it guessed - and the console told every non-Arc chain it had "no live agents yet"
@@ -230,8 +231,10 @@ export type Chain = {
   identity: string
   erc8004Native: boolean
   x402: boolean
-  /** Canonical ERC-8004 addresses the registry wires on this chain. An absent key means
-   *  none is wired here, not that none is deployed: the UI must never infer either. */
+  /** Canonical ERC-8004 addresses the chain registry lists for this chain. An absent key
+   *  means the chain registry lists no canonical ERC-8004 address here: not that none is
+   *  deployed (Avalanche), and not that nothing of ours reads one (the NEAR engine reads
+   *  Arras's NEAR registries). The UI must never infer either. */
   registries: { identity?: string; reputation?: string; validation?: string }
   /** True when a live identity read works on this chain today. */
   identityLive: boolean

@@ -388,10 +388,12 @@ export default function Dashboard() {
           <h3 className={`mb-3 text-sm font-bold text-foreground/80 ${showChecklist ? '' : 'mt-6'}`}>Network</h3>
           {/* One row per live or beta network (onNetworkList in lib/network-rows): the
               official mark on a token disc, the name, and a quiet status. Arc leads with its
-              real agent count; every other row names the registries the chain registry wires
-              for that chain (the ones we read, not every contract deployed there) and the
-              token a rail of ours settles in, or the day that rail paused, so none of them
-              can claim more than the chain registry knows. */}
+              real agent count; every other row names the canonical ERC-8004 registries the
+              chain registry lists for that chain (not every contract deployed there, nor
+              every registry an engine reads: NEAR's reads Arras's port) and the token of a
+              settlement rail the registry declares, or the day that rail paused (a rail with
+              no declared token, like Celo's through Celo's facilitator, is not named), so none
+              of them can claim more than the chain registry knows. */}
           <ul data-tour="network" className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-background/40">
             {CHAINS.filter(onNetworkList).map((c) => (
               <li key={c.id} className="flex items-center gap-3 px-3.5 py-2.5 transition-colors duration-[120ms] hover:bg-foreground/[0.02]">
