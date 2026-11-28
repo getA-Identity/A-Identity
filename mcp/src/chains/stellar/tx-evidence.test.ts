@@ -16,7 +16,16 @@ import {
   REFUSED_OVER_LIMIT_META,
   TESTNET_SET_FROZEN,
 } from './fixtures/tx-evidence-fixtures.js'
-import { ARCHIVE_FROZEN_BEFORE, AUTH_V2_FACTS, V2_PASSKEY, V2_TRANSFER, WITH_DELEGATES, WITH_DELEGATES_FAILED } from './fixtures/auth-v2-fixtures.js'
+import {
+  ARCHIVE_FROZEN_BEFORE,
+  AUTH_V2_FACTS,
+  V2_OZ_ED25519,
+  V2_OZ_PASSKEY,
+  V2_PASSKEY,
+  V2_TRANSFER,
+  WITH_DELEGATES,
+  WITH_DELEGATES_FAILED,
+} from './fixtures/auth-v2-fixtures.js'
 import type { RpcTxResultFixture } from './fixtures/auth-v2-fixtures.js'
 
 /**
@@ -40,9 +49,14 @@ const PUBNET_PASS = networkPassphrase(pubnet)
 /** The evidence for a recorded RPC answer, decoded under testnet. */
 const evidenceOf = (r: RpcTxResultFixture) => decodeTxEvidence(r.envelopeXdr, r.resultXdr, r.resultMetaXdr, TESTNET_PASS, { chain: testnet })
 
-/** The one authorization entry of a recorded transaction (none of these is a fee bump). */
-const entryOf = (r: RpcTxResultFixture): xdr.SorobanAuthorizationEntry =>
-  xdr.expectUnionVariant(xdr.expectUnionVariant(xdr.TransactionEnvelope.fromXDR(r.envelopeXdr, 'base64'), 'envelopeTypeTx').v1.tx.operations[0].body, 'invokeHostFunction').invokeHostFunctionOp.auth[0]
+/** The one authorization entry of a recorded transaction, read from inside the fee bump when there is one. */
+const entryOf = (r: RpcTxResultFixture): xdr.SorobanAuthorizationEntry => {
+  const env = xdr.TransactionEnvelope.fromXDR(r.envelopeXdr, 'base64')
+  const tx = r.feeBump
+    ? xdr.expectUnionVariant(xdr.expectUnionVariant(env, 'envelopeTypeTxFeeBump').feeBump.tx.innerTx, 'envelopeTypeTx').v1.tx
+    : xdr.expectUnionVariant(env, 'envelopeTypeTx').v1.tx
+  return xdr.expectUnionVariant(tx.operations[0].body, 'invokeHostFunction').invokeHostFunctionOp.auth[0]
+}
 
 /** sha256 of the WithAddress preimage (EnvelopeType 10) naming `address`, built here independently. */
 const withAddressPayload = (
@@ -74,6 +88,68 @@ const pairsOf = (sig: xdr.ScVal): { signer: string; signature: Buffer }[] =>
     signer: Address.account(Buffer.from(xdr.expectUnionVariant(fieldOf(m, 'public_key')!, 'scvBytes').bytes.toBytes())).toString(),
     signature: Buffer.from(xdr.expectUnionVariant(fieldOf(m, 'signature')!, 'scvBytes').bytes.toBytes()),
   }))
+
+/**
+ * sha256 of the XDR of OpenZeppelin's AuthDigestPreimage { account, context_rule_ids,
+ * signature_payload }, built here from the struct the later build declares in its contract
+ * spec: a contracttype struct is a map with its symbol keys in sorted order.
+ */
+const preimageDigestOf = (account: xdr.ScAddress, ruleIds: xdr.ScVal, payload: Buffer): Buffer =>
+  Buffer.from(
+    hash(
+      xdr.ScVal.scvMap([
+        new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('account'), val: xdr.ScVal.scvAddress(account) }),
+        new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('context_rule_ids'), val: ruleIds }),
+        new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('signature_payload'), val: xdr.ScVal.scvBytes(payload) }),
+      ]).toXDR(),
+    ),
+  )
+
+/**
+ * The digest an account handed its verifier, as the chain recorded it: the first argument of
+ * the `verify` fn_call into `verifier` in the recorded diagnostic events. This is the ledger's
+ * own trace of what was checked, so it pins the construction without relying on our reading.
+ */
+const verifiedDigestOf = (r: RpcTxResultFixture, verifier: string): string | null => {
+  for (const e of r.diagnosticEventsXdr ?? []) {
+    const body = xdr.expectUnionVariant(xdr.DiagnosticEvent.fromXDR(e, 'base64').event.body, 'v0').v0
+    const [what, callee, fn] = body.topics
+    if (what?.type !== 'scvSymbol' || what.sym.toString() !== 'fn_call') continue
+    if (callee?.type !== 'scvBytes' || StrKey.encodeContract(Buffer.from(callee.bytes.toBytes())) !== verifier) continue
+    if (fn?.type !== 'scvSymbol' || fn.sym.toString() !== 'verify') continue
+    const [digest] = xdr.expectUnionVariant(body.data, 'scvVec').vec ?? []
+    return digest ? Buffer.from(xdr.expectUnionVariant(digest, 'scvBytes').bytes.toBytes()).toString('hex') : null
+  }
+  return null
+}
+
+/**
+ * A recorded plain (not fee-bumped) ADDRESS_V2 envelope re-encoded with its one entry's
+ * context_rule_ids replaced: the same signatures over bytes their signer never saw.
+ */
+const withRuleIds = (r: RpcTxResultFixture, ids: number[]): string => {
+  const v1 = xdr.expectUnionVariant(xdr.TransactionEnvelope.fromXDR(r.envelopeXdr, 'base64'), 'envelopeTypeTx').v1
+  const op = v1.tx.operations[0]
+  const call = xdr.expectUnionVariant(op.body, 'invokeHostFunction').invokeHostFunctionOp
+  const entry = call.auth[0]
+  const ca = xdr.expectUnionVariant(entry.credentials, 'sorobanCredentialsAddressV2').addressV2
+  const signature = xdr.ScVal.scvMap(
+    (xdr.expectUnionVariant(ca.signature, 'scvMap').map ?? []).map((e) =>
+      e.key.type === 'scvSymbol' && e.key.sym.toString() === 'context_rule_ids'
+        ? new xdr.ScMapEntry({ key: e.key, val: xdr.ScVal.scvVec(ids.map((i) => xdr.ScVal.scvU32(i))) })
+        : e,
+    ),
+  )
+  const auth = new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(
+      new xdr.SorobanAddressCredentials({ address: ca.address, nonce: ca.nonce, signatureExpirationLedger: ca.signatureExpirationLedger, signature }),
+    ),
+    rootInvocation: entry.rootInvocation,
+  })
+  const body = xdr.OperationBody.invokeHostFunction(new xdr.InvokeHostFunctionOp({ hostFunction: call.hostFunction, auth: [auth] }))
+  const tx = new xdr.Transaction({ ...v1.tx, operations: [new xdr.Operation({ sourceAccount: op.sourceAccount, body })] })
+  return xdr.TransactionEnvelope.envelopeTypeTx(new xdr.TransactionV1Envelope({ tx, signatures: v1.signatures })).toXDR('base64')
+}
 
 test('the passkey set_policy decodes to one WebAuthn signer through a registry verifier, flags 0x05 and our origin', async (t) => {
   const ev = decodeTxEvidence(PASSKEY_SET_POLICY.envelope_xdr, PASSKEY_SET_POLICY.result_xdr, null, TESTNET_PASS, { chain: testnet })
@@ -146,6 +222,43 @@ test('the passkey set_policy decodes to one WebAuthn signer through a registry v
     assert.equal(Buffer.from(v2?.authDigestHex ?? '', 'hex').toString('base64url'), clientData.challenge)
     assert.notEqual(Buffer.from(facts.legacyPayloadHex, 'hex').toString('base64url'), clientData.challenge)
   })
+
+  // An OpenZeppelin account on the later build signs the AuthDigestPreimage digest, which also
+  // names the account. Knowing only v0.7's digest, this decoder published 'no-match' and a
+  // digest nobody signed for a passkey the chain had accepted.
+  await t.test('ADDRESS_V2: a passkey of the later OpenZeppelin build binds to the AuthDigestPreimage digest, the one the chain checked', () => {
+    const facts = AUTH_V2_FACTS.V2_OZ_PASSKEY
+    const ev = evidenceOf(V2_OZ_PASSKEY)
+    assert.equal(ev.hash, facts.hash)
+    assert.equal(ev.status, 'success')
+    assert.equal(ev.auth.length, 1)
+    const [a] = ev.auth
+    assert.equal(a?.credential, 'address_v2')
+    assert.equal(a?.address, facts.account)
+    assert.deepEqual(a?.contextRuleIds, [...facts.contextRuleIds])
+    assert.equal(a?.signers.length, 1)
+    const [s] = a?.signers ?? []
+    assert.equal(s?.kind, 'webauthn-secp256r1')
+    assert.equal(s?.verifier, facts.verifier)
+    assert.equal(s?.webauthn?.challengeBinding, 'auth-digest-preimage')
+    assert.equal(s?.webauthn?.signatureVerifies, true)
+    assert.equal(s?.webauthn?.clientDataJSON.challenge, facts.challenge)
+    assert.equal(a?.authDigestHex, facts.preimageDigestHex)
+
+    // The same numbers recomputed here from the entry, and read off the chain's own trace.
+    const entry = entryOf(V2_OZ_PASSKEY)
+    const ca = xdr.expectUnionVariant(entry.credentials, 'sorobanCredentialsAddressV2').addressV2
+    const p = withAddressPayload(ca, ca.address, entry.rootInvocation)
+    assert.equal(p.toString('hex'), facts.v2PayloadHex)
+    const ruleIds = fieldOf(ca.signature, 'context_rule_ids')!
+    assert.equal(preimageDigestOf(ca.address, ruleIds, p).toString('hex'), facts.preimageDigestHex)
+    assert.equal(Buffer.from(facts.preimageDigestHex, 'hex').toString('base64url'), facts.challenge)
+    assert.equal(verifiedDigestOf(V2_OZ_PASSKEY, facts.verifier), facts.preimageDigestHex, 'the digest the account handed its verifier')
+    // v0.7's construction over the same payload, and the legacy payload under the later one, are other numbers.
+    assert.equal(Buffer.from(hash(Buffer.concat([p, ruleIds.toXDR()]))).toString('hex'), facts.ozV07DigestHex)
+    assert.notEqual(Buffer.from(facts.ozV07DigestHex, 'hex').toString('base64url'), facts.challenge)
+    assert.notEqual(preimageDigestOf(ca.address, ruleIds, Buffer.from(facts.legacyPayloadHex, 'hex')).toString('base64url'), facts.challenge)
+  })
 })
 
 test('a WebAuthn signer always carries the caveat that the chain cannot tell a device from a software key', async (t) => {
@@ -200,9 +313,73 @@ test('a WebAuthn signer always carries the caveat that the chain cannot tell a d
   })
 })
 
-test('the challenge binding depends on the network: the same entry under the pubnet passphrase does not match', () => {
+test('the challenge binding depends on the network: the same entry under the pubnet passphrase does not match', async (t) => {
   const ev = decodeTxEvidence(PASSKEY_SET_POLICY.envelope_xdr, PASSKEY_SET_POLICY.result_xdr, null, PUBNET_PASS, { chain: testnet })
   assert.equal(ev.auth[0]?.signers[0]?.webauthn?.challengeBinding, 'no-match')
+
+  await t.test('ADDRESS_V2: an Ed25519 signer of the later OpenZeppelin build is shown to verify over the AuthDigestPreimage digest, and the note says so', () => {
+    const facts = AUTH_V2_FACTS.V2_OZ_ED25519
+    const ev = evidenceOf(V2_OZ_ED25519)
+    assert.equal(ev.hash, facts.hash)
+    assert.equal(ev.status, 'success')
+    assert.equal(ev.feeBump, true)
+    assert.equal(ev.auth.length, 1)
+    const [a] = ev.auth
+    assert.equal(a?.credential, 'address_v2')
+    assert.equal(a?.address, facts.account)
+    assert.deepEqual(a?.contextRuleIds, [...facts.contextRuleIds])
+    assert.deepEqual(a?.signers.map((x) => [x.kind, x.verifier, x.address]), [['ed25519', facts.verifier, facts.signer]])
+    assert.equal(
+      a?.signers[0]?.note,
+      'The Ed25519 signature verifies over the AuthDigestPreimage digest, the later OpenZeppelin construction that also names the account, and not over the v0.7 auth digest.',
+    )
+    assert.equal(a?.authDigestHex, facts.preimageDigestHex)
+
+    // Checked here with the SDK's own Ed25519 verify, against digests built here.
+    const entry = entryOf(V2_OZ_ED25519)
+    const ca = xdr.expectUnionVariant(entry.credentials, 'sorobanCredentialsAddressV2').addressV2
+    const p = withAddressPayload(ca, ca.address, entry.rootInvocation)
+    assert.equal(p.toString('hex'), facts.v2PayloadHex)
+    const ruleIds = fieldOf(ca.signature, 'context_rule_ids')!
+    const digest = preimageDigestOf(ca.address, ruleIds, p)
+    assert.equal(digest.toString('hex'), facts.preimageDigestHex)
+    assert.equal(verifiedDigestOf(V2_OZ_ED25519, facts.verifier), facts.preimageDigestHex, 'the digest the account handed its verifier')
+    const [signed, ...more] = xdr.expectUnionVariant(fieldOf(ca.signature, 'signers')!, 'scvMap').map ?? []
+    assert.equal(more.length, 0)
+    const signature = Buffer.from(xdr.expectUnionVariant(signed!.val, 'scvBytes').bytes.toBytes())
+    const key = Keypair.fromPublicKey(facts.signer)
+    assert.equal(key.verify(digest, signature), true)
+    assert.equal(Buffer.from(hash(Buffer.concat([p, ruleIds.toXDR()]))).toString('hex'), facts.ozV07DigestHex)
+    assert.equal(key.verify(Buffer.from(facts.ozV07DigestHex, 'hex'), signature), false, 'not over v0.7\'s digest')
+    assert.equal(key.verify(preimageDigestOf(ca.address, ruleIds, Buffer.from(facts.legacyPayloadHex, 'hex')), signature), false, 'not over the legacy payload')
+    // Bound to the account (OpenZeppelin issue #876): the same preimage naming another account
+    // of the same build does not verify, so the signature cannot be replayed there.
+    const other = new Address(AUTH_V2_FACTS.V2_OZ_PASSKEY.account).toScAddress()
+    assert.equal(key.verify(preimageDigestOf(other, ruleIds, p), signature), false, 'not over a preimage naming another account')
+  })
+
+  await t.test('fail closed: the AuthDigestPreimage binding is never claimed under another network, or once the rule ids it named are changed', () => {
+    for (const [fx, facts] of [[V2_OZ_PASSKEY, AUTH_V2_FACTS.V2_OZ_PASSKEY], [V2_OZ_ED25519, AUTH_V2_FACTS.V2_OZ_ED25519]] as const) {
+      const [a] = decodeTxEvidence(fx.envelopeXdr, fx.resultXdr, fx.resultMetaXdr, PUBNET_PASS, { chain: testnet }).auth
+      const [s] = a?.signers ?? []
+      if (s?.kind === 'webauthn-secp256r1') assert.equal(s.webauthn?.challengeBinding, 'no-match')
+      else assert.equal(s?.note, 'The Ed25519 signature does NOT verify over the recomputed auth digest.')
+      assert.notEqual(a?.authDigestHex, facts.preimageDigestHex)
+    }
+    // Testnet, the same signatures, and context rule ids the passkey did not sign: the P-256
+    // signature still verifies over what it signed, and that alone is not a binding.
+    const tampered = decodeTxEvidence(withRuleIds(V2_OZ_PASSKEY, [0, 1]), V2_OZ_PASSKEY.resultXdr, V2_OZ_PASSKEY.resultMetaXdr, TESTNET_PASS, { chain: testnet })
+    const [a] = tampered.auth
+    assert.deepEqual(a?.contextRuleIds, [0, 1])
+    assert.equal(a?.signers[0]?.webauthn?.challengeBinding, 'no-match')
+    assert.equal(a?.signers[0]?.webauthn?.signatureVerifies, true)
+    assert.notEqual(a?.authDigestHex, AUTH_V2_FACTS.V2_OZ_PASSKEY.preimageDigestHex)
+    // The rebuild itself changes nothing else: with the recorded rule ids it decodes as recorded.
+    assert.deepEqual(
+      decodeTxEvidence(withRuleIds(V2_OZ_PASSKEY, [...AUTH_V2_FACTS.V2_OZ_PASSKEY.contextRuleIds]), V2_OZ_PASSKEY.resultXdr, V2_OZ_PASSKEY.resultMetaXdr, TESTNET_PASS, { chain: testnet }),
+      evidenceOf(V2_OZ_PASSKEY),
+    )
+  })
 })
 
 test('a verifier the registry does not record for that chain is reported as unknown, never guessed', () => {

@@ -37,6 +37,17 @@
  * A delegated signer (CAP-71 ADDRESS_WITH_DELEGATES) is listed with the payload it signs and
  * nothing more. Whether it authorized anything is decided on chain by the account it signs
  * for, and the decode says that in `caveats` whenever such an entry appears.
+ *
+ * ## Which digest an OpenZeppelin signer signed
+ *
+ * OpenZeppelin's smart account has had two constructions for the digest its External signers
+ * sign. v0.7, which our own accounts run, signs sha256(signature_payload ++ the XDR of
+ * context_rule_ids). Later builds (PR #868, merged for v0.9.0 as the fix for issue #876) also
+ * name the account: they sign sha256 of the XDR of AuthDigestPreimage { account,
+ * context_rule_ids, signature_payload }, the struct and the auth_digest function such an
+ * account declares in its own contract spec. Both are recomputed from the entry and tried,
+ * v0.7's first, and the evidence names the one that matched, so a valid signature from either
+ * build is never published as one that does not bind.
  */
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto'
 import { Address, FeeBumpTransaction, StrKey, TransactionBuilder, scValToNative, xdr } from '@stellar/stellar-sdk'
@@ -67,10 +78,12 @@ export type WebAuthnEvidence = {
   /**
    * Whether clientDataJSON's challenge is this entry's auth digest, recomputed here from the
    * entry itself. 'auth-digest' is OpenZeppelin's Protocol 27 construction,
-   * sha256(signature_payload ++ scvVec(context_rule_ids).toXDR()); 'signature-payload' is the
-   * bare Soroban payload. Either one binds the passkey's signature to exactly this call.
+   * sha256(signature_payload ++ scvVec(context_rule_ids).toXDR()); 'auth-digest-preimage' is
+   * the later one, sha256 of the XDR of AuthDigestPreimage { account, context_rule_ids,
+   * signature_payload }, which also names the account; 'signature-payload' is the bare Soroban
+   * payload. Any one of them binds the passkey's signature to exactly this call.
    */
-  challengeBinding: 'auth-digest' | 'signature-payload' | 'no-match' | 'not-checked'
+  challengeBinding: 'auth-digest' | 'auth-digest-preimage' | 'signature-payload' | 'no-match' | 'not-checked'
   /** A local re-verification of the P-256 signature over authenticatorData ++ sha256(clientDataJSON). */
   signatureVerifies: boolean | null
 }
@@ -116,7 +129,11 @@ export type AuthEvidence = {
   /** For an OpenZeppelin smart account, the context rule ids the signature was bound to. */
   contextRuleIds: number[] | null
   signers: SignerEvidence[]
-  /** The digest the signers were checked against, hex, when it could be computed. */
+  /**
+   * The digest the signers were checked against, hex, when it could be computed: OpenZeppelin
+   * v0.7's auth digest, or the bare payload when the signature names no context rule ids. When
+   * a signer matched only the later AuthDigestPreimage construction, that digest instead.
+   */
   authDigestHex: string | null
   /** Present only on `address_with_delegates`: the delegates, in the order the entry lists them. */
   delegates?: DelegateEvidence[]
@@ -274,7 +291,17 @@ function mapField(m: xdr.ScVal, name: string): xdr.ScVal | undefined {
   return undefined
 }
 
-function decodeWebAuthn(sigBytes: Buffer, pubPoint: Buffer, digests: { authDigest: Buffer | null; payload: Buffer | null }): WebAuthnEvidence | null {
+/**
+ * What a signer can be bound to, each recomputed from the entry: OpenZeppelin v0.7's auth
+ * digest, the later AuthDigestPreimage digest (both null when the signature names no context
+ * rule ids), and the bare Soroban signature payload.
+ */
+type Digests = { authDigest: Buffer | null; preimageDigest: Buffer | null; payload: Buffer | null }
+
+/** The two OpenZeppelin digest constructions a signer was found to have signed. */
+type OzDigest = 'auth-digest' | 'auth-digest-preimage'
+
+function decodeWebAuthn(sigBytes: Buffer, pubPoint: Buffer, digests: Digests): WebAuthnEvidence | null {
   let inner: xdr.ScVal
   try {
     inner = xdr.ScVal.fromXDR(sigBytes)
@@ -301,9 +328,12 @@ function decodeWebAuthn(sigBytes: Buffer, pubPoint: Buffer, digests: { authDiges
   const authenticatorData = decodeAuthenticatorData(ad, origin)
   if (!authenticatorData) return null
 
+  // v0.7's digest is tried first and the later construction second, so a challenge that
+  // matched before still reads exactly as it did. 'no-match' means it is none of the three.
   let challengeBinding: WebAuthnEvidence['challengeBinding'] = 'not-checked'
-  if (challenge && (digests.authDigest || digests.payload)) {
+  if (challenge && (digests.authDigest || digests.preimageDigest || digests.payload)) {
     if (digests.authDigest && challenge === digests.authDigest.toString('base64url')) challengeBinding = 'auth-digest'
+    else if (digests.preimageDigest && challenge === digests.preimageDigest.toString('base64url')) challengeBinding = 'auth-digest-preimage'
     else if (digests.payload && challenge === digests.payload.toString('base64url')) challengeBinding = 'signature-payload'
     else challengeBinding = 'no-match'
   }
@@ -336,15 +366,17 @@ function decodeWebAuthn(sigBytes: Buffer, pubPoint: Buffer, digests: { authDiges
 /**
  * The OpenZeppelin smart-account signature: a map of `context_rule_ids` and `signers`, where
  * each signer key is `External(verifier, key_data)` or `Delegated(address)` and each value is
- * the bytes that signer contributed.
+ * the bytes that signer contributed. `bound` collects the digest constructions the signers
+ * were found to have signed, so the entry can publish the digest that actually matched.
  */
 function decodeOzSigners(
   sig: xdr.ScVal,
   chain: ChainDescriptor | undefined,
-  digests: { authDigest: Buffer | null; payload: Buffer | null },
-): SignerEvidence[] {
+  digests: Digests,
+): { signers: SignerEvidence[]; bound: Set<OzDigest> } {
+  const bound = new Set<OzDigest>()
   const signers = mapField(sig, 'signers')
-  if (!signers || signers.type !== 'scvMap') return []
+  if (!signers || signers.type !== 'scvMap') return { signers: [], bound }
   const sa = chain?.contracts.smartAccount
   const out: SignerEvidence[] = []
   for (const e of signers.map ?? []) {
@@ -372,6 +404,8 @@ function decodeOzSigners(
       const keyData = Buffer.from(vec[2].bytes.toBytes())
       if (sa && (verifier === sa.webauthnVerifier || (sa.formerWebauthnVerifiers ?? []).includes(verifier))) {
         const point = keyData.subarray(0, 65)
+        const webauthn = valBytes ? decodeWebAuthn(valBytes, point, digests) : null
+        if (webauthn?.challengeBinding === 'auth-digest' || webauthn?.challengeBinding === 'auth-digest-preimage') bound.add(webauthn.challengeBinding)
         out.push({
           kind: 'webauthn-secp256r1',
           verifier,
@@ -379,12 +413,16 @@ function decodeOzSigners(
           credentialIdHex: keyData.length > 65 ? keyData.subarray(65).toString('hex') : null,
           address: null,
           signatureLength: valBytes ? valBytes.length : null,
-          webauthn: valBytes ? decodeWebAuthn(valBytes, point, digests) : null,
+          webauthn,
         })
         continue
       }
       if (sa && (verifier === sa.ed25519Verifier || (sa.formerEd25519Verifiers ?? []).includes(verifier))) {
+        // v0.7's digest first, exactly as before; the later AuthDigestPreimage one only when
+        // that fails. The note names the digest the key signed, and says the signature does
+        // not verify only when it verifies over neither.
         let ok: boolean | null = null
+        let overPreimage = false
         const k = ed25519Key(keyData)
         if (k && valBytes && valBytes.length === 64 && digests.authDigest) {
           try {
@@ -392,7 +430,21 @@ function decodeOzSigners(
           } catch {
             ok = null
           }
+          if (ok === false && digests.preimageDigest) {
+            try {
+              overPreimage = cryptoVerify(null, digests.preimageDigest, k, valBytes)
+            } catch {
+              overPreimage = false
+            }
+          }
         }
+        if (ok) bound.add('auth-digest')
+        if (overPreimage) bound.add('auth-digest-preimage')
+        const note = ok
+          ? 'The Ed25519 signature verifies over the auth digest.'
+          : overPreimage
+            ? 'The Ed25519 signature verifies over the AuthDigestPreimage digest, the later OpenZeppelin construction that also names the account, and not over the v0.7 auth digest.'
+            : 'The Ed25519 signature does NOT verify over the recomputed auth digest.'
         out.push({
           kind: 'ed25519',
           verifier,
@@ -401,7 +453,7 @@ function decodeOzSigners(
           address: keyData.length === 32 ? StrKey.encodeEd25519PublicKey(keyData) : null,
           signatureLength: valBytes ? valBytes.length : null,
           webauthn: null,
-          ...(ok === null ? {} : { note: ok ? 'The Ed25519 signature verifies over the auth digest.' : 'The Ed25519 signature does NOT verify over the recomputed auth digest.' }),
+          ...(ok === null ? {} : { note }),
         })
         continue
       }
@@ -430,7 +482,7 @@ function decodeOzSigners(
       note: `Signer key of shape ${key.type}${tag ? ` (${tag})` : ''} is not one this decoder knows.`,
     })
   }
-  return out
+  return { signers: out, bound }
 }
 
 /** A classic account's address credential: a vec of { public_key, signature } maps. */
@@ -516,8 +568,8 @@ function decodeAuthEntry(
   const address = scAddressString(a.address)
   const sig = a.signature
 
-  // The Soroban signature payload, recomputed from the entry itself, and OpenZeppelin's auth
-  // digest over it. Recomputing rather than trusting is the point: a challenge that matches
+  // The Soroban signature payload, recomputed from the entry itself, and OpenZeppelin's two auth
+  // digests over it. Recomputing rather than trusting is the point: a challenge that matches
   // means the passkey signed exactly this invocation at exactly this nonce. The arm picks the
   // preimage: ADDRESS signs ENVELOPE_TYPE_SOROBAN_AUTHORIZATION, while ADDRESS_V2 and
   // ADDRESS_WITH_DELEGATES sign ENVELOPE_TYPE_SOROBAN_AUTHORIZATION_WITH_ADDRESS, which also
@@ -551,8 +603,27 @@ function decodeAuthEntry(
   const contextRuleIds =
     ruleIds && ruleIds.type === 'scvVec' ? (ruleIds.vec ?? []).map((v) => Number(nativeArg(v))) : null
   const authDigest = payload && ruleIds ? sha256(Buffer.concat([payload, ruleIds.toXDR()])) : null
+  // The later OpenZeppelin construction over the same payload: sha256 of the XDR of
+  // AuthDigestPreimage { account, context_rule_ids, signature_payload }, a contracttype struct,
+  // so a map whose symbol keys are in sorted order (soroban-sdk sorts struct fields by name,
+  // and these three are declared in that order too). `account` is the entry's own address.
+  const preimageDigest =
+    payload && ruleIds
+      ? sha256(
+          xdr.ScVal.scvMap([
+            new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('account'), val: xdr.ScVal.scvAddress(a.address) }),
+            new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('context_rule_ids'), val: ruleIds }),
+            new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('signature_payload'), val: xdr.ScVal.scvBytes(payload) }),
+          ]).toXDR(),
+        )
+      : null
 
-  const signers = mapField(sig, 'signers') ? decodeOzSigners(sig, chain, { authDigest, payload }) : decodeAccountSigners(sig)
+  const oz = mapField(sig, 'signers') ? decodeOzSigners(sig, chain, { authDigest, preimageDigest, payload }) : null
+  const signers = oz ? oz.signers : decodeAccountSigners(sig)
+  // The digest published is the one the signers were found to have signed. It moves off
+  // v0.7's only when a signer matched the later construction and none matched v0.7's, so an
+  // entry that matched v0.7's digest, or matched nothing, is published exactly as before.
+  const digest = oz && oz.bound.has('auth-digest-preimage') && !oz.bound.has('auth-digest') ? preimageDigest : (authDigest ?? payload)
   return {
     credential,
     address,
@@ -561,7 +632,7 @@ function decodeAuthEntry(
     rootInvocation,
     contextRuleIds,
     signers,
-    authDigestHex: (authDigest ?? payload)?.toString('hex') ?? null,
+    authDigestHex: digest?.toString('hex') ?? null,
     // Only on the delegated arm, so every other answer keeps exactly the keys it always had.
     ...(delegateList ? { delegates: delegateList.map(delegateEvidence) } : {}),
   }
