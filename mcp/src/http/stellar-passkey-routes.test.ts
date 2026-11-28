@@ -1,10 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { Address, Keypair, Operation, StrKey, nativeToScVal, xdr } from '@stellar/stellar-sdk'
+import { readFileSync, readdirSync } from 'node:fs'
+import { Address, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder, nativeToScVal, xdr } from '@stellar/stellar-sdk'
 
 import { CHAINS } from '../chains/index.js'
 import type { CallOutcome, VaultState } from '../chains/stellar/adapter.js'
+import { networkPassphrase } from '../chains/stellar/client.js'
+import { AUTH_V2_FACTS, V2_PASSKEY, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
+import { PASSKEY_SET_POLICY } from '../chains/stellar/fixtures/tx-evidence-fixtures.js'
+import { inspectRelayPayload } from '../chains/stellar/relay.js'
 import type { ContractCode, FeePayerRead, SmartAccountReader, SmartAccountRules } from '../chains/stellar/smart-account.js'
 import { __resetPlatformStateForTests } from '../platform.js'
 import { createDeployBudget, createRelayBudget, passkeyCaps, type PasskeyRelayLimits } from '../stellar-passkey.js'
@@ -147,6 +152,32 @@ const relayBody = (func: xdr.HostFunction, auth: xdr.SorobanAuthorizationEntry[]
   auth: auth.map((a) => a.toXDR('base64')),
   ...extra,
 })
+
+/**
+ * The same entry on a CAP-71 arm: `v2` is ADDRESS_V2, `delegates` is ADDRESS_WITH_DELEGATES
+ * with one delegate. The signatures stay void, as above.
+ */
+function onCap71Arm(entry: xdr.SorobanAuthorizationEntry, arm: 'v2' | 'delegates'): xdr.SorobanAuthorizationEntry {
+  const ca = xdr.expectUnionVariant(entry.credentials, 'sorobanCredentialsAddress').address
+  const credentials =
+    arm === 'v2'
+      ? xdr.SorobanCredentials.sorobanCredentialsAddressV2(ca)
+      : xdr.SorobanCredentials.sorobanCredentialsAddressWithDelegates(
+          new xdr.SorobanAddressCredentialsWithDelegates({
+            addressCredentials: ca,
+            delegates: [new xdr.SorobanDelegateSignature({ address: new Address(accountId()).toScAddress(), signature: xdr.ScVal.scvVoid(), nestedDelegates: [] })],
+          }),
+        )
+  return new xdr.SorobanAuthorizationEntry({ credentials, rootInvocation: entry.rootInvocation })
+}
+
+/** The kit's { func, auth } carrier for one recorded transaction's only operation. */
+function carrierOf(envelopeXdr: string): { func: string; auth: string[] } {
+  const env = xdr.TransactionEnvelope.fromXDR(envelopeXdr, 'base64')
+  const tx = env.type === 'envelopeTypeTxFeeBump' ? env.feeBump.tx.innerTx.v1.tx : xdr.expectUnionVariant(env, 'envelopeTypeTx').v1.tx
+  const op = xdr.expectUnionVariant(tx.operations[0].body, 'invokeHostFunction').invokeHostFunctionOp
+  return { func: op.hostFunction.toXDR('base64'), auth: op.auth.map((a) => a.toXDR('base64')) }
+}
 
 // ── stubs that count what they were asked to do ──────────────────────────────────
 
@@ -379,13 +410,63 @@ test('REFUSAL: execute() carrying pay is refused, because pay is the operator\'s
   assert.match(String(r.body.error), /only a vault owner entrypoint is relayed/)
 })
 
-test('REFUSAL: a source-account authorization would be the relayer authorizing itself', async () => {
+test('REFUSAL: a source-account authorization would be the relayer authorizing itself', async (t) => {
   const { deps } = stubs()
   const smartAccount = contractId()
   const func = executeFunc(smartAccount, contractId(), 'set_frozen')
   const r = await call('POST', '/api/stellar/passkey/relay', relayBody(func, [authEntry(func, null)]), deps)
   assert.equal(r.status, 400)
   assert.match(String(r.body.error), /channel account/)
+
+  await t.test('delegated: an entry with delegated signers is refused at 400 before any read or relayer call', async () => {
+    const { deps: d, spy } = stubs()
+    const account = contractId()
+    const exec = executeFunc(account, contractId(), 'set_frozen')
+    const out = await call('POST', '/api/stellar/passkey/relay', relayBody(exec, [onCap71Arm(authEntry(exec, account), 'delegates')]), d)
+    assert.equal(out.status, 400)
+    assert.equal(out.body.code, 'bad_request')
+    assert.match(String(out.body.error), /delegated signers \(CAP-71 ADDRESS_WITH_DELEGATES\)/)
+    assert.deepEqual(spy.reads, [])
+    assert.deepEqual(spy.fetches, [])
+  })
+
+  // Real third-party transactions on each arm, through the decoder the route runs first.
+  await t.test('the decoder names each credential arm of real transactions, with the address that signs', () => {
+    const labels = (r: { envelopeXdr: string }) => {
+      const seen = inspectRelayPayload(testnet, carrierOf(r.envelopeXdr))
+      assert.equal(seen.ok, true, seen.ok ? '' : seen.reason)
+      return seen.ok ? seen.auth.map((a) => ({ credentials: a.credentials, address: a.address })) : []
+    }
+    assert.deepEqual(labels(V2_PASSKEY), [{ credentials: 'address-v2', address: AUTH_V2_FACTS.V2_PASSKEY.smartAccount }])
+    assert.deepEqual(labels(WITH_DELEGATES), [{ credentials: 'address-with-delegates', address: AUTH_V2_FACTS.WITH_DELEGATES.account }])
+    // Our own 2026-09-19 passkey set_policy, on the legacy arm, reads as it always did.
+    const legacy = inspectRelayPayload(testnet, carrierOf(PASSKEY_SET_POLICY.envelope_xdr))
+    assert.equal(legacy.ok, true)
+    if (legacy.ok) assert.deepEqual(legacy.auth.map((a) => a.credentials), ['address'])
+  })
+
+  // Every invokeHostFunction we cited before the relay read CAP-71 arms (the archive records
+  // written 2026-10-01 to 2026-10-04) keeps its label: no entry there gains a new one.
+  await t.test('unchanged: every archived authorization keeps its relay label', () => {
+    const dir = new URL('../../../soroban/releases/tx-archive/', import.meta.url)
+    const counts: Record<string, number> = {}
+    for (const chainId of ['stellar', 'stellar-testnet']) {
+      const chain = CHAINS.find((c) => c.id === chainId)!
+      for (const f of readdirSync(new URL(`${chainId}/`, dir)).filter((n) => n.endsWith('.json')).sort()) {
+        const rec = JSON.parse(readFileSync(new URL(`${chainId}/${f}`, dir), 'utf8')) as { envelopeXdr: string; archivedAt: string }
+        if (rec.archivedAt >= '2026-11-29') continue
+        const parsed = TransactionBuilder.fromXDR(rec.envelopeXdr, networkPassphrase(chain))
+        const inner = parsed instanceof FeeBumpTransaction ? parsed.innerTransaction : parsed
+        for (const op of inner.operations) {
+          if (op.type !== 'invokeHostFunction') continue
+          const seen = inspectRelayPayload(chain, { func: op.func.toXDR('base64'), auth: (op.auth ?? []).map((a) => a.toXDR('base64')) })
+          assert.equal(seen.ok, true, seen.ok ? '' : seen.reason)
+          if (seen.ok) for (const a of seen.auth) counts[a.credentials] = (counts[a.credentials] ?? 0) + 1
+        }
+      }
+    }
+    assert.deepEqual(counts, { 'source-account': 44, address: 28 })
+  })
 })
 
 test('REFUSAL: a vault this server does not operate is not one it will pay for', async () => {
@@ -410,7 +491,7 @@ test('REFUSAL: a vault read that does not answer stops the request at 502', asyn
   assert.deepEqual(spy.fetches, [])
 })
 
-test('a passkey-signed owner call on a vault we operate is forwarded, and the answer keeps the kit\'s shape', async () => {
+test('a passkey-signed owner call on a vault we operate is forwarded, and the answer keeps the kit\'s shape', async (t) => {
   const smartAccount = contractId()
   const vault = contractId()
   const hash = 'a1'.repeat(32)
@@ -448,6 +529,26 @@ test('a passkey-signed owner call on a vault we operate is forwarded, and the an
   assert.equal(posted.auth, 'Bearer test-key-value')
   assert.deepEqual(posted.body, { params: { func: body.func, auth: body.auth } })
   assert.match(String(posted.url), /channels\.openzeppelin\.com/)
+
+  // A smart-account kit on SDK 17 records the same entry on the ADDRESS_V2 arm. It is read the
+  // same way and forwarded untouched; the chain checks its v2 payload when Channels simulates.
+  await t.test('ADDRESS_V2: the same owner call signed on the v2 arm is forwarded the same way, bytes untouched', async () => {
+    const v2Posted: { body?: unknown } = {}
+    const v2Deps: PasskeyRouteDeps = {
+      ...withKey,
+      fetch: (async (_url: string, init: { body: string }) => {
+        v2Posted.body = JSON.parse(init.body)
+        return { status: 200, json: async () => ({ success: true, data: { transactionId: 'tx-v2', status: 'submitted', hash } }) }
+      }) as unknown as typeof fetch,
+    }
+    const v2Body = relayBody(func, [onCap71Arm(authEntry(func, smartAccount), 'v2')])
+    const v2 = await call('POST', '/api/stellar/passkey/relay', v2Body, v2Deps)
+    assert.equal(v2.status, 200, JSON.stringify(v2.body).slice(0, 300))
+    assert.equal(v2.body.rule, 'smart-account-execute')
+    assert.equal(v2.body.vault, vault)
+    assert.deepEqual(v2Posted.body, { params: { func: v2Body.func, auth: v2Body.auth } })
+    assert.equal(xdr.SorobanAuthorizationEntry.fromXDR(v2Body.auth[0], 'base64').credentials.type, 'sorobanCredentialsAddressV2')
+  })
 })
 
 test('a relayer refusal is passed back with its own message and code, not flattened into a 500', async () => {

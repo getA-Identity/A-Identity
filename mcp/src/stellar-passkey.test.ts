@@ -374,11 +374,57 @@ test('REFUSAL: a source-account credential on the kit\'s carrier would be the re
   if (!r.ok) assert.match(r.reason, /relayer's own channel account/)
 })
 
-test('REFUSAL: a credential kind this relay cannot read is refused rather than guessed at', () => {
+test('REFUSAL: a credential kind this relay cannot read is refused rather than guessed at', async (t) => {
   const vault = contractId()
   const r = pre(ok(invokeFunc(vault, 'set_frozen'), [{ credentials: 'other', address: null, root: { kind: 'contract-fn', contract: vault, method: 'set_frozen', argsXdr: 'ARGS-1' }, sub: [] }]))
   assert.equal(r.ok, false)
   if (!r.ok) assert.match(r.reason, /credential kind/)
+
+  // CAP-71. The v2 arm changes only the payload the signature covers, which the chain checks
+  // and Channels simulates before it pays, so each decision answers a v2 entry exactly as it
+  // answers the same entry on the legacy arm. Delegated credentials are refused by name.
+  const onV2 = (a: RelayAuth): RelayAuth => ({ ...a, credentials: 'address-v2' })
+  await t.test('ADDRESS_V2: every relay decision answers a v2 entry exactly as the same legacy entry', () => {
+    const smartAccount = contractId()
+    const target = contractId()
+    const exec = invokeFunc(smartAccount, 'execute', 'EXEC-ARGS', { target, targetFn: 'set_policy', targetArgs: ['1', '2', true] })
+    const execAuth = addressAuth(smartAccount, { kind: 'contract-fn', contract: smartAccount, method: 'execute', argsXdr: 'EXEC-ARGS' }, [
+      { kind: 'contract-fn', contract: target, method: 'set_policy', argsXdr: 'INNER' },
+    ])
+    const owner = contractId()
+    const ownerCall = invokeFunc(target, 'set_allowed')
+    const ownerAuth = addressAuth(owner, { kind: 'contract-fn', contract: target, method: 'set_allowed', argsXdr: 'ARGS-1' })
+    const account = contractId()
+    const cases: [string, RelayFunc, RelayAuth][] = [
+      ['smart-account-execute', exec, execAuth],
+      ['owner-call', ownerCall, ownerAuth],
+      ['smart-account-admin', adminFunc(account, newRule()), selfAuth(account)],
+    ]
+    for (const [rule, func, legacy] of cases) {
+      const before = pre(ok(func, [legacy]))
+      const after = pre(ok(func, [onV2(legacy)]))
+      assert.equal(before.ok, true, rule)
+      if (before.ok) assert.equal(before.rule, rule)
+      assert.deepEqual(after, before, rule)
+    }
+    // And the refusals stay refusals: a v2 entry from somebody other than the smart account.
+    const stranger = pre(ok(exec, [onV2(addressAuth(contractId(), execAuth.root, execAuth.sub))]))
+    assert.equal(stranger.ok, false)
+    if (!stranger.ok) assert.match(stranger.reason, /is not the smart account/)
+  })
+
+  await t.test('delegated: an entry carrying delegated signers is refused by name, on either carrier', () => {
+    const delegated: RelayAuth = { credentials: 'address-with-delegates', address: contractId(), root: { kind: 'contract-fn', contract: vault, method: 'set_frozen', argsXdr: 'ARGS-1' }, sub: [] }
+    for (const carrier of ['func-auth', 'xdr'] as const) {
+      const d = pre(ok(invokeFunc(vault, 'set_frozen'), [delegated], carrier))
+      assert.equal(d.ok, false)
+      if (d.ok) continue
+      assert.equal(d.status, 400)
+      assert.equal(d.code, 'bad_request')
+      assert.match(d.reason, /delegated signers \(CAP-71 ADDRESS_WITH_DELEGATES\)/)
+      assert.match(d.reason, /a transaction the relayer pays for/)
+    }
+  })
 })
 
 test('a smart account executing an owner entrypoint on a vault is the shape the kit sends', () => {
