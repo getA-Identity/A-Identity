@@ -24,6 +24,7 @@ import {
 } from './facilitator.js'
 import { stellarPaymentKey } from './settle.js'
 import type { StellarSettleDeps } from './settle.js'
+import { AUTH_V2_FACTS, V2_TRANSFER, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
 
 const ENTRY =
   'AAAAAQAAAAAAAAAAYqjQeFYdIx+QRgBXNfa5RFF9XQYOiqRtwkGd7CTuJMlXBYVzLZQr7AA/TJUAAAAQAAAAAQAAAAEAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAAAgYqjQeFYdIx+QRgBXNfa5RFF9XQYOiqRtwkGd7CTuJMkAAAAPAAAACXNpZ25hdHVyZQAAAAAAAA0AAABAjn7CW0+QUgPtXwm1MafD+9JMISgUJ9J2efq4vnp+3LPGoq0CJ2dnTEw7NmDX/ftrPq4S3G9li7qF1FPX1lTCCwAAAAAAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAAAAAAAYqjQeFYdIx+QRgBXNfa5RFF9XQYOiqRtwkGd7CTuJMkAAAASAAAAAAAAAABZGy1/LOzYZLW15i28Rz04tIJDNYAx05S+BK1YvpESBgAAAAoAAAAAAAAAAAAAAAAAJiWgAAAAAA=='
@@ -243,12 +244,50 @@ test('settle is closed by default and says so in the same breath as verify being
 
 // ── /verify ──────────────────────────────────────────────────────────────────────────
 
-test('a real payment verifies and names its payer', async () => {
+test('a real payment verifies and names its payer', async (t) => {
   const r = await stellarVerify(payloadBody(), deps())
   assert.equal(r.httpStatus, 200)
   assert.equal(r.body.isValid, true, String(r.body.invalidReason ?? ''))
   assert.equal(r.body.payer, BUYER)
   assert.equal(r.body.network, 'stellar:testnet')
+
+  // Real third-party CAP-71 transactions through the facilitator surface. Nothing here may
+  // reach a broadcaster, so every broadcasting seam throws.
+  await t.test('CAP-71: /verify takes a real v2 payment, and a delegated one is refused by name on /verify and /settle', async () => {
+    const v2 = AUTH_V2_FACTS.V2_TRANSFER
+    const never = async () => { throw new Error('nothing here may broadcast') }
+    const guarded = deps({
+      server: {
+        getLatestLedger: async () => ({ sequence: EXPIRES_AT - 100 }) as never,
+        getAccount: never as never,
+        simulateTransaction: never as never,
+        sendTransaction: never as never,
+      },
+      ozSubmit: never as never,
+    })
+    const requirements = { scheme: 'exact', network: 'stellar:testnet', asset: SAC, payTo: v2.payTo, maxAmountRequired: v2.amount, resource: '/api/x402/stellar/tools/find_agent' }
+    const accepted = await stellarVerify(
+      { x402Version: 2, paymentPayload: { scheme: 'exact', network: 'stellar:testnet', transaction: V2_TRANSFER.envelopeXdr }, paymentRequirements: requirements },
+      guarded,
+    )
+    assert.equal(accepted.httpStatus, 200)
+    assert.equal(accepted.body.isValid, true, String(accepted.body.invalidReason ?? ''))
+    assert.equal(accepted.body.payer, v2.payer)
+
+    const delegated = {
+      x402Version: 2,
+      paymentPayload: { scheme: 'exact', network: 'stellar:testnet', transaction: WITH_DELEGATES.envelopeXdr },
+      paymentRequirements: { ...requirements, payTo: SELLER },
+    }
+    const refused = await stellarVerify(delegated, guarded)
+    assert.equal(refused.httpStatus, 200)
+    assert.equal(refused.body.isValid, false)
+    assert.equal(refused.body.code, 'delegated_credentials')
+    const settled = await stellarSettle(delegated, guarded)
+    assert.equal(settled.httpStatus, 502)
+    assert.equal(settled.body.success, false)
+    assert.equal(settled.body.code, 'delegated_credentials')
+  })
 })
 
 test('verify refuses a body missing either half rather than guessing the other', async () => {

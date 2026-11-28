@@ -510,7 +510,9 @@ export function stellarRailChallenge(
           'where `transaction` is the base64 envelope carrying that entry. That is what a stock @x402/stellar ' +
           'client sends and it needs no change to pay here. We read the entry out of the envelope and discard ' +
           'the rest: we assemble, source, pay for and submit the transaction ourselves, so the envelope\'s own ' +
-          'source, sequence and fee are not honoured and you are not charged for them.',
+          'source, sequence and fee are not honoured and you are not charged for them. The entry may be on the ' +
+          'ADDRESS or the ADDRESS_V2 (CAP-71) credential arm, each checked over its own signature payload; ' +
+          'delegated credentials (ADDRESS_WITH_DELEGATES) are refused.',
         alsoAcceptedCarrier:
           'The bare entry, payload:{authEntryXdr}, under either PAYMENT-SIGNATURE or the x402 v1 header name ' +
           'X-PAYMENT. It predates the envelope shape on this rail and is kept so nothing that already pays here ' +
@@ -778,8 +780,8 @@ export async function stellarRailServeToolOn(
     // chain, and must not be retried blindly.
     const retryable: string[] = [
       'malformed_payload', 'unsupported_network', 'unsupported_asset', 'wrong_invocation', 'wrong_recipient',
-      'wrong_amount', 'below_minimum', 'above_maximum', 'source_account_credentials', 'expired',
-      'expiring_too_soon', 'bad_signature', 'already_redeemed', 'payment_not_found',
+      'wrong_amount', 'below_minimum', 'above_maximum', 'source_account_credentials', 'delegated_credentials',
+      'expired', 'expiring_too_soon', 'bad_signature', 'already_redeemed', 'payment_not_found',
     ]
     if (retryable.includes(settled.code)) {
       const challenge = stellarRailChallenge(tool, status, env)
