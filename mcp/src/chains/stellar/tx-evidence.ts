@@ -33,6 +33,10 @@
  * bytes; the authenticator flags and the origin inside clientDataJSON are what whatever
  * produced the signature chose to report. The decode says so in `caveats` every time a
  * WebAuthn signer appears, because the 2026-09-19 rehearsal was exactly that case.
+ *
+ * A delegated signer (CAP-71 ADDRESS_WITH_DELEGATES) is listed with the payload it signs and
+ * nothing more. Whether it authorized anything is decided on chain by the account it signs
+ * for, and the decode says that in `caveats` whenever such an entry appears.
  */
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto'
 import { Address, FeeBumpTransaction, StrKey, TransactionBuilder, scValToNative, xdr } from '@stellar/stellar-sdk'
@@ -86,9 +90,25 @@ export type SignerEvidence = {
   note?: string
 }
 
+/** One delegated signer of a CAP-71 ADDRESS_WITH_DELEGATES entry, with its own nested delegates. */
+export type DelegateEvidence = {
+  address: string
+  /** False when the delegate's signature is Void or an empty vec. */
+  signed: boolean
+  /** The delegate's { public_key, signature } pairs when it signed as a classic account; empty otherwise. */
+  signers: SignerEvidence[]
+  nestedDelegates: DelegateEvidence[]
+}
+
 export type AuthEvidence = {
-  credential: 'source_account' | 'address'
-  /** The address that authorized. For a source-account credential, the transaction source. */
+  /**
+   * The credential arm, as the entry records it. `address_v2` (CAP-71-02) is an address
+   * credential whose signature payload also names the address; `address_with_delegates`
+   * (CAP-71-01) adds delegated signers, who sign that same payload.
+   */
+  credential: 'source_account' | 'address' | 'address_v2' | 'address_with_delegates'
+  /** The address that authorized. For a source-account credential, the transaction source;
+   *  with delegates, the top-level address the delegates sign for. */
   address: string
   nonce: string | null
   signatureExpirationLedger: number | null
@@ -98,6 +118,8 @@ export type AuthEvidence = {
   signers: SignerEvidence[]
   /** The digest the signers were checked against, hex, when it could be computed. */
   authDigestHex: string | null
+  /** Present only on `address_with_delegates`: the delegates, in the order the entry lists them. */
+  delegates?: DelegateEvidence[]
 }
 
 export type OperationEvidence = {
@@ -452,35 +474,75 @@ function decodeAuthEntry(
   const root = entry.rootInvocation
   const rootInvocation = { ...invocationLabel(root), subInvocations: root.subInvocations.length }
   const creds = entry.credentials
-  if (creds.type !== 'sorobanCredentialsAddress') {
-    return {
-      credential: 'source_account',
-      address: txSource,
-      nonce: null,
-      signatureExpirationLedger: null,
-      rootInvocation,
-      contextRuleIds: null,
-      signers: [],
-      authDigestHex: null,
+  // Each arm is labeled as itself. The first version read only the legacy address arm and
+  // labeled every other one source_account, which credited the fee-paying transaction source
+  // with a v2 or delegated entry's authorization: the one claim this field exists to get right.
+  let a: xdr.SorobanAddressCredentials
+  let credential: AuthEvidence['credential']
+  let delegateList: xdr.SorobanDelegateSignature[] | null = null
+  switch (creds.type) {
+    case 'sorobanCredentialsSourceAccount':
+      return {
+        credential: 'source_account',
+        address: txSource,
+        nonce: null,
+        signatureExpirationLedger: null,
+        rootInvocation,
+        contextRuleIds: null,
+        signers: [],
+        authDigestHex: null,
+      }
+    case 'sorobanCredentialsAddress':
+      a = creds.address
+      credential = 'address'
+      break
+    case 'sorobanCredentialsAddressV2':
+      a = creds.addressV2
+      credential = 'address_v2'
+      break
+    case 'sorobanCredentialsAddressWithDelegates':
+      a = creds.addressWithDelegates.addressCredentials
+      credential = 'address_with_delegates'
+      delegateList = creds.addressWithDelegates.delegates
+      break
+    default: {
+      // Unreachable on SDK 17.4.0, whose union decoder throws on an arm it does not know
+      // before any entry gets here. Thrown rather than labeled, so an arm a later SDK adds is
+      // reported as undecodable instead of being published as some other kind of credential.
+      const unknown: never = creds
+      throw new Error(`an authorization entry uses a credential arm this decoder does not know (${String((unknown as { type?: unknown }).type)})`)
     }
   }
-  const a = creds.address
   const address = scAddressString(a.address)
   const sig = a.signature
 
   // The Soroban signature payload, recomputed from the entry itself, and OpenZeppelin's auth
   // digest over it. Recomputing rather than trusting is the point: a challenge that matches
-  // means the passkey signed exactly this invocation at exactly this nonce.
+  // means the passkey signed exactly this invocation at exactly this nonce. The arm picks the
+  // preimage: ADDRESS signs ENVELOPE_TYPE_SOROBAN_AUTHORIZATION, while ADDRESS_V2 and
+  // ADDRESS_WITH_DELEGATES sign ENVELOPE_TYPE_SOROBAN_AUTHORIZATION_WITH_ADDRESS, which also
+  // names the top-level address (CAP-71). Every delegate signs that same payload.
   let payload: Buffer | null = null
   try {
-    const pre = xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
-      new xdr.HashIdPreimageSorobanAuthorization({
-        networkId: sha256(passphrase),
-        nonce: a.nonce,
-        signatureExpirationLedger: a.signatureExpirationLedger,
-        invocation: root,
-      }),
-    )
+    const pre =
+      credential === 'address'
+        ? xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
+            new xdr.HashIdPreimageSorobanAuthorization({
+              networkId: sha256(passphrase),
+              nonce: a.nonce,
+              signatureExpirationLedger: a.signatureExpirationLedger,
+              invocation: root,
+            }),
+          )
+        : xdr.HashIdPreimage.envelopeTypeSorobanAuthorizationWithAddress(
+            new xdr.HashIdPreimageSorobanAuthorizationWithAddress({
+              networkId: sha256(passphrase),
+              nonce: a.nonce,
+              signatureExpirationLedger: a.signatureExpirationLedger,
+              address: a.address,
+              invocation: root,
+            }),
+          )
     payload = sha256(pre.toXDR())
   } catch {
     payload = null
@@ -492,7 +554,7 @@ function decodeAuthEntry(
 
   const signers = mapField(sig, 'signers') ? decodeOzSigners(sig, chain, { authDigest, payload }) : decodeAccountSigners(sig)
   return {
-    credential: 'address',
+    credential,
     address,
     nonce: a.nonce.toString(),
     signatureExpirationLedger: a.signatureExpirationLedger,
@@ -500,6 +562,29 @@ function decodeAuthEntry(
     contextRuleIds,
     signers,
     authDigestHex: (authDigest ?? payload)?.toString('hex') ?? null,
+    // Only on the delegated arm, so every other answer keeps exactly the keys it always had.
+    ...(delegateList ? { delegates: delegateList.map(delegateEvidence) } : {}),
+  }
+}
+
+/** Whether a signature value carries anything: Void and an empty vec are the two ways to sign nothing. */
+function signaturePresent(sig: xdr.ScVal): boolean {
+  if (sig.type === 'scvVoid') return false
+  if (sig.type === 'scvVec') return (sig.vec ?? []).length > 0
+  return true
+}
+
+/**
+ * A delegate as the entry lists it: its address, whether it put a signature in, the classic
+ * account keys that signature names, and its own delegates. Nothing here says the delegate
+ * authorized anything; the account it signs for decides that on chain (see the caveat).
+ */
+function delegateEvidence(d: xdr.SorobanDelegateSignature): DelegateEvidence {
+  return {
+    address: scAddressString(d.address),
+    signed: signaturePresent(d.signature),
+    signers: decodeAccountSigners(d.signature),
+    nestedDelegates: d.nestedDelegates.map(delegateEvidence),
   }
 }
 
@@ -673,6 +758,11 @@ export function decodeTxEvidence(
       'The chain verifies a P-256 signature and cannot tell a device authenticator from a software P-256 key. The authenticator flags and the origin are what the authenticator, or whatever produced the signature, reported; a script can set both.',
     )
   }
+  if (auth.some((a) => a.credential === 'address_with_delegates')) {
+    caveats.push(
+      'A delegated signer is checked on chain by its own account logic, when the account it signs for calls delegate_account_auth from its __check_auth. This decoder lists the delegates and the payload they sign; it does not re-run that logic, so a listed delegate is not shown to have authorized anything.',
+    )
+  }
   if (!success && !contractError && !metaXdr && !(opts.diagnosticEventsXdr ?? []).length) {
     caveats.push('No result meta was available, so a contract error code, if there was one, cannot be recovered from the result XDR alone.')
   }
@@ -743,8 +833,18 @@ function summarize(x: {
       if (s.kind === 'account-ed25519') return `the account key ${short(s.address ?? '')}`
       return 'a signer this decoder does not recognize'
     })
+    if (a.credential === 'address_with_delegates') {
+      const ds = a.delegates ?? []
+      const holder = a.address.startsWith('C') ? 'smart account' : 'account'
+      const named = ds.length ? ` (${ds.map((d) => short(d.address)).join(', ')})` : ''
+      parts.push(
+        `Authorized by ${holder} ${short(a.address)} on CAP-71 delegated credentials, naming ${ds.length} delegated signer${ds.length === 1 ? '' : 's'}${named}${kinds.length ? ` beside ${kinds.join(' and ')}` : ''}; the account's own logic decides on chain whether they suffice.`,
+      )
+      continue
+    }
     const who = a.address.startsWith('C') && a.signers.some((s) => s.kind !== 'account-ed25519') ? 'smart account' : 'address'
-    parts.push(`Authorized by ${who} ${short(a.address)}${kinds.length ? ` with ${kinds.join(' and ')}` : ''}.`)
+    const arm = a.credential === 'address_v2' ? ', on an address-bound (CAP-71 v2) credential' : ''
+    parts.push(`Authorized by ${who} ${short(a.address)}${kinds.length ? ` with ${kinds.join(' and ')}` : ''}${arm}.`)
   }
   parts.push(
     `Fee ${stroopsToXlm(x.feeChargedStroops)} XLM paid by ${short(x.feeAccount)}${x.feeBump ? ` through a fee bump, for a transaction whose source is ${short(x.sourceAccount)}` : ''}.`,

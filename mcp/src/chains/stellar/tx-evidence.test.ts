@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { Keypair, StrKey, TransactionBuilder, xdr } from '@stellar/stellar-sdk'
+import { readFileSync, readdirSync } from 'node:fs'
+import { Address, Keypair, Networks, StrKey, TransactionBuilder, hash, xdr } from '@stellar/stellar-sdk'
 import type { Transaction } from '@stellar/stellar-sdk'
 
 import { CHAINS } from '../registry.js'
@@ -15,6 +16,8 @@ import {
   REFUSED_OVER_LIMIT_META,
   TESTNET_SET_FROZEN,
 } from './fixtures/tx-evidence-fixtures.js'
+import { AUTH_V2_FACTS, V2_PASSKEY, V2_TRANSFER, WITH_DELEGATES, WITH_DELEGATES_FAILED } from './fixtures/auth-v2-fixtures.js'
+import type { RpcTxResultFixture } from './fixtures/auth-v2-fixtures.js'
 
 /**
  * The evidence decoder against four real transactions, committed as fixtures so no assertion
@@ -29,7 +32,50 @@ const pubnet = CHAINS.find((c) => c.id === 'stellar') as ChainDescriptor
 const TESTNET_PASS = networkPassphrase(testnet)
 const PUBNET_PASS = networkPassphrase(pubnet)
 
-test('the passkey set_policy decodes to one WebAuthn signer through a registry verifier, flags 0x05 and our origin', () => {
+// -- CAP-71 fixtures: real third-party testnet transactions on the v2 and delegated arms --
+//
+// These ride as subtests inside the existing top-level tests they extend, so the declared
+// test count published in asp/proof.ts and the docs is unchanged.
+
+/** The evidence for a recorded RPC answer, decoded under testnet. */
+const evidenceOf = (r: RpcTxResultFixture) => decodeTxEvidence(r.envelopeXdr, r.resultXdr, r.resultMetaXdr, TESTNET_PASS, { chain: testnet })
+
+/** The one authorization entry of a recorded transaction (none of these is a fee bump). */
+const entryOf = (r: RpcTxResultFixture): xdr.SorobanAuthorizationEntry =>
+  xdr.expectUnionVariant(xdr.expectUnionVariant(xdr.TransactionEnvelope.fromXDR(r.envelopeXdr, 'base64'), 'envelopeTypeTx').v1.tx.operations[0].body, 'invokeHostFunction').invokeHostFunctionOp.auth[0]
+
+/** sha256 of the WithAddress preimage (EnvelopeType 10) naming `address`, built here independently. */
+const withAddressPayload = (
+  c: { nonce: bigint; signatureExpirationLedger: number },
+  address: xdr.ScAddress,
+  invocation: xdr.SorobanAuthorizedInvocation,
+): Buffer =>
+  Buffer.from(
+    hash(
+      xdr.HashIdPreimage.envelopeTypeSorobanAuthorizationWithAddress(
+        new xdr.HashIdPreimageSorobanAuthorizationWithAddress({
+          networkId: hash(Buffer.from(Networks.TESTNET)),
+          nonce: c.nonce,
+          signatureExpirationLedger: c.signatureExpirationLedger,
+          address,
+          invocation,
+        }),
+      ).toXDR(),
+    ),
+  )
+
+/** A map field by symbol name, for walking signatures this decoder does not itself read. */
+const fieldOf = (m: xdr.ScVal, name: string): xdr.ScVal | undefined =>
+  (m.type === 'scvMap' ? (m.map ?? []) : []).find((e) => e.key.type === 'scvSymbol' && e.key.sym.toString() === name)?.val
+
+/** The { public_key, signature } pairs of a classic-account signature. */
+const pairsOf = (sig: xdr.ScVal): { signer: string; signature: Buffer }[] =>
+  (sig.type === 'scvVec' ? (sig.vec ?? []) : []).map((m) => ({
+    signer: Address.account(Buffer.from(xdr.expectUnionVariant(fieldOf(m, 'public_key')!, 'scvBytes').bytes.toBytes())).toString(),
+    signature: Buffer.from(xdr.expectUnionVariant(fieldOf(m, 'signature')!, 'scvBytes').bytes.toBytes()),
+  }))
+
+test('the passkey set_policy decodes to one WebAuthn signer through a registry verifier, flags 0x05 and our origin', async (t) => {
   const ev = decodeTxEvidence(PASSKEY_SET_POLICY.envelope_xdr, PASSKEY_SET_POLICY.result_xdr, null, TESTNET_PASS, { chain: testnet })
   assert.equal(ev.hash, PASSKEY_SET_POLICY.hash)
   assert.equal(ev.status, 'success')
@@ -78,15 +124,80 @@ test('the passkey set_policy decodes to one WebAuthn signer through a registry v
   assert.equal(w.challengeBinding, 'auth-digest')
   assert.equal(w.signatureVerifies, true)
   assert.equal(w.clientDataJSON.challenge, Buffer.from(a?.authDigestHex ?? '', 'hex').toString('base64url'))
+
+  // A passkey wallet that is not ours, signing on the ADDRESS_V2 arm. Its signature is a
+  // format this decoder does not name, so the challenge is read out of the entry here: the
+  // authenticator was shown base64url of the v2 payload, and the chain accepted it.
+  await t.test('ADDRESS_V2: a passkey wallet\'s on-chain challenge is the v2 payload this decoder recomputes', () => {
+    const facts = AUTH_V2_FACTS.V2_PASSKEY
+    const ev = evidenceOf(V2_PASSKEY)
+    assert.equal(ev.status, 'success')
+    const [v2] = ev.auth
+    assert.equal(v2?.credential, 'address_v2')
+    assert.equal(v2?.address, facts.smartAccount)
+    assert.equal(v2?.authDigestHex, facts.v2PayloadHex)
+    // signature: vec [ map { <signer key>: vec [ symbol, map { authenticator_data, client_data_json, signature } ] } ]
+    const sig = xdr.expectUnionVariant(entryOf(V2_PASSKEY).credentials, 'sorobanCredentialsAddressV2').addressV2.signature
+    const outer = xdr.expectUnionVariant(xdr.expectUnionVariant(sig, 'scvVec').vec![0], 'scvMap').map![0]
+    const assertion = xdr.expectUnionVariant(outer.val, 'scvVec').vec![1]
+    const clientData = JSON.parse(Buffer.from(xdr.expectUnionVariant(fieldOf(assertion, 'client_data_json')!, 'scvBytes').bytes.toBytes()).toString('utf8'))
+    assert.equal(clientData.type, 'webauthn.get')
+    assert.equal(clientData.challenge, facts.challenge)
+    assert.equal(Buffer.from(v2?.authDigestHex ?? '', 'hex').toString('base64url'), clientData.challenge)
+    assert.notEqual(Buffer.from(facts.legacyPayloadHex, 'hex').toString('base64url'), clientData.challenge)
+  })
 })
 
-test('a WebAuthn signer always carries the caveat that the chain cannot tell a device from a software key', () => {
+test('a WebAuthn signer always carries the caveat that the chain cannot tell a device from a software key', async (t) => {
   const ev = decodeTxEvidence(PASSKEY_SET_POLICY.envelope_xdr, PASSKEY_SET_POLICY.result_xdr, null, TESTNET_PASS, { chain: testnet })
   assert.ok(ev.caveats.some((c) => /software P-256 key/.test(c) && /flags and the origin/.test(c)))
   assert.match(ev.summary, /WebAuthn \(secp256r1\) passkey/)
   assert.match(ev.summary, /flags UP, UV/)
   assert.match(ev.summary, /origin https:\/\/a-identity\.xyz/)
   assert.match(ev.summary, new RegExp(`paid by ${PASSKEY_SET_POLICY.fee_account.slice(0, 6)}`))
+
+  await t.test('delegated: every delegate signs the one payload bound to the top-level address, and that proves nothing alone', () => {
+    for (const [result, facts] of [[WITH_DELEGATES, AUTH_V2_FACTS.WITH_DELEGATES], [WITH_DELEGATES_FAILED, AUTH_V2_FACTS.WITH_DELEGATES_FAILED]] as const) {
+      const entry = entryOf(result)
+      const wd = xdr.expectUnionVariant(entry.credentials, 'sorobanCredentialsAddressWithDelegates').addressWithDelegates
+      const top = wd.addressCredentials
+      const p = withAddressPayload(top, top.address, entry.rootInvocation)
+      assert.equal(p.toString('hex'), facts.v2PayloadHex)
+      assert.deepEqual(wd.delegates.map((d) => Address.fromScAddress(d.address).toString()), [...facts.delegates])
+      for (const d of wd.delegates) {
+        const [pair, ...more] = pairsOf(d.signature)
+        assert.equal(more.length, 0)
+        assert.equal(pair.signer, Address.fromScAddress(d.address).toString())
+        const key = Keypair.fromPublicKey(pair.signer)
+        assert.equal(key.verify(p, pair.signature), true, 'over the payload naming the top-level address')
+        assert.equal(key.verify(withAddressPayload(top, d.address, entry.rootInvocation), pair.signature), false, 'not over one naming the delegate')
+      }
+    }
+    // Valid delegate signatures, and the chain still refused the transfer.
+    assert.equal(WITH_DELEGATES_FAILED.status, 'FAILED')
+    assert.equal(evidenceOf(WITH_DELEGATES_FAILED).status, 'failed')
+  })
+
+  await t.test('delegated: an ADDRESS_WITH_DELEGATES entry is published with its delegates, its payload and a caveat', () => {
+    const facts = AUTH_V2_FACTS.WITH_DELEGATES
+    const ev = evidenceOf(WITH_DELEGATES)
+    const [a] = ev.auth
+    assert.equal(a?.credential, 'address_with_delegates')
+    assert.equal(a?.address, facts.account)
+    assert.notEqual(a?.address, ev.sourceAccount, 'the fee-paying source is not credited with this authorization')
+    assert.equal(a?.nonce, facts.nonce)
+    assert.equal(a?.signatureExpirationLedger, facts.expirationLedger)
+    assert.deepEqual(a?.signers, [], 'the top-level signature is Void')
+    assert.equal(a?.authDigestHex, facts.v2PayloadHex)
+    assert.deepEqual(a?.delegates?.map((d) => ({ address: d.address, signed: d.signed, signer: d.signers.map((x) => x.address), nested: d.nestedDelegates })), [
+      { address: facts.delegates[0], signed: true, signer: [facts.delegates[0]], nested: [] },
+      { address: facts.delegates[1], signed: true, signer: [facts.delegates[1]], nested: [] },
+    ])
+    assert.ok(ev.caveats.some((c) => /delegate_account_auth/.test(c) && /a listed delegate is not shown to have authorized anything/.test(c)))
+    assert.match(ev.summary, /on CAP-71 delegated credentials, naming 2 delegated signers/)
+    assert.match(ev.summary, /the account's own logic decides on chain whether they suffice/)
+    assert.doesNotMatch(ev.summary, /as the transaction source/)
+  })
 })
 
 test('the challenge binding depends on the network: the same entry under the pubnet passphrase does not match', () => {
@@ -177,7 +288,7 @@ test('a vault code is named only when the called entrypoint can raise it: #10 ag
   assert.equal(own.resultCode.contractError?.name, 'DailyCapExceeded')
 })
 
-test('the owner freezes on testnet and pubnet carry source-account credentials: the transaction source is the authorizer and the fee payer', () => {
+test('the owner freezes on testnet and pubnet carry source-account credentials: the transaction source is the authorizer and the fee payer', async (t) => {
   for (const [fx, pass, chain] of [
     [TESTNET_SET_FROZEN, TESTNET_PASS, testnet],
     [PUBNET_SET_FROZEN, PUBNET_PASS, pubnet],
@@ -196,6 +307,58 @@ test('the owner freezes on testnet and pubnet carry source-account credentials: 
     assert.equal(ev.feeAccount, ev.sourceAccount)
     assert.match(ev.summary, /as the transaction source/)
   }
+
+  // The bug this guards: every non-legacy arm used to be labeled source_account, which named
+  // the fee-paying source as the authorizer of a v2 buyer's payment.
+  await t.test('ADDRESS_V2: a v2 entry is published as address_v2 with its own payer, never as the transaction source', () => {
+    const facts = AUTH_V2_FACTS.V2_TRANSFER
+    const ev = evidenceOf(V2_TRANSFER)
+    assert.equal(ev.auth.length, 1)
+    const [a] = ev.auth
+    assert.deepEqual(
+      { credential: a?.credential, address: a?.address, nonce: a?.nonce, signatureExpirationLedger: a?.signatureExpirationLedger, authDigestHex: a?.authDigestHex },
+      { credential: 'address_v2', address: facts.payer, nonce: facts.nonce, signatureExpirationLedger: facts.expirationLedger, authDigestHex: facts.v2PayloadHex },
+    )
+    assert.deepEqual(a?.signers.map((x) => [x.kind, x.address]), [['account-ed25519', facts.payer]])
+    assert.notEqual(a?.address, ev.sourceAccount)
+    assert.equal(ev.feeChargedStroops, facts.feeChargedStroops)
+    assert.equal('delegates' in (a ?? {}), false, 'a v2 answer carries no key a legacy one lacks')
+    assert.doesNotMatch(ev.summary, /as the transaction source/)
+    assert.match(ev.summary, /on an address-bound \(CAP-71 v2\) credential/)
+    assert.deepEqual(ev.caveats, [])
+  })
+
+  // Every transaction we have ever cited decodes as its archive record says it did, so the v2
+  // work changed nothing for a legacy or source-account entry. fetchTxEvidence adds caveats at
+  // fetch time (an indexer's meta, for one), so a stored record may carry more caveats than a
+  // fresh decode, never fewer. The 92 records archived before this decoder read CAP-71 arms
+  // are pinned by count; a record archived later is held to the same rule.
+  await t.test('every archived transaction still decodes to its stored evidence', () => {
+    const dir = new URL('../../../../soroban/releases/tx-archive/', import.meta.url)
+    let before = 0
+    for (const [chainId, pass, chain] of [['stellar', PUBNET_PASS, pubnet], ['stellar-testnet', TESTNET_PASS, testnet]] as const) {
+      for (const f of readdirSync(new URL(`${chainId}/`, dir)).filter((n) => n.endsWith('.json')).sort()) {
+        const rec = JSON.parse(readFileSync(new URL(`${chainId}/${f}`, dir), 'utf8')) as {
+          hash: string
+          envelopeXdr: string
+          resultXdr: string
+          resultMetaXdr: string | null
+          archivedAt: string
+          decoded: { caveats: string[] } & Record<string, unknown>
+        }
+        const now = decodeTxEvidence(rec.envelopeXdr, rec.resultXdr, rec.resultMetaXdr, pass, { chain })
+        const { caveats: fresh, ...rest } = now
+        const { caveats: stored, ...storedRest } = rec.decoded
+        assert.deepEqual(JSON.parse(JSON.stringify(rest)), storedRest, `${chainId}/${rec.hash}`)
+        for (const c of fresh) assert.ok(stored.includes(c), `${chainId}/${rec.hash} gained a caveat: ${c}`)
+        if (rec.archivedAt < '2026-11-29') {
+          before++
+          for (const a of now.auth) assert.ok(a.credential === 'address' || a.credential === 'source_account', `${chainId}/${rec.hash} is not on a CAP-71 arm`)
+        }
+      }
+    }
+    assert.equal(before, 92)
+  })
 })
 
 test('a fee bump names its outer source as the fee payer and keeps the inner source as the source', () => {
