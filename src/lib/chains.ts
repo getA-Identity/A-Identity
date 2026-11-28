@@ -640,17 +640,17 @@ export const CHAINS: readonly Chain[] = [
     ],
     "rpcUrl": "https://rpc.testnet.fastnear.com",
     "explorer": "https://testnet.nearblocks.io",
-    "role": "NEAR testnet, where the backend only reads: A-Identity's NEAR verdict engine reads accounts, contract views and Circle's testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. Two contracts of ours were deployed here on 2026-11-12, the NEAR verdict registry registry.a-identity.testnet and the demo spend vault vault.aid-demo-owner.testnet. No payment rail of ours runs on it, and nothing settles here.",
+    "role": "NEAR testnet, where the hosted backend only reads: A-Identity's NEAR verdict engine reads accounts, contract views and Circle's testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. Two contracts of ours were deployed here on 2026-11-12, the NEAR verdict registry registry.a-identity.testnet and the demo spend vault vault.aid-demo-owner.testnet. Our x402 rail for this network is off on the hosted backend (no relayer key), so nothing settles here through the hosted service; it settled one 0.01 USDC payment on 2026-11-12 from a local run.",
     "status": "beta",
     "protocols": {
       "payment": {
         "x402": false,
-        "note": "No x402 rail settles on NEAR yet. Circle's testnet USDC is documented here, and nothing of ours settles in it."
+        "note": "Our near:testnet x402 rail (GET /api/near/x402/check) is off on the hosted backend; it settled one 0.01 USDC payment in Circle's testnet USDC on 2026-11-12 from a local run (near/deployments/testnet.json)."
       },
       "identity": {
         "standard": "NEAR account id",
         "erc8004Native": false,
-        "note": "No ERC-8004 on NEAR: that standard is EVM-only, so an agent's passport is bridged from an EVM chain and KYA is not anchored here. A NEAR account id is a name or an implicit key-derived id, not an agent registry."
+        "note": "NEAR has no canonical ERC-8004 deployment we anchor on: Arras's NEAR port of the identity and reputation registries (identity-registry.erc-8004.testnet and reputation-registry.erc-8004.testnet) is only a signal the verdict engine reads, so an agent's passport is bridged from an EVM chain and KYA is not anchored here. A NEAR account id is a name or an implicit key-derived id, not an agent registry."
       }
     },
     "identity": "NEAR account id",

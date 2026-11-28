@@ -1175,12 +1175,14 @@ export const CHAINS: ChainDescriptor[] = [
   // NEAR hackathon work. There is deliberately no NEAR mainnet entry beside it: nothing of
   // ours runs on NEAR mainnet, and a `planned` twin would be a name with nothing behind it.
   // `beta` rather than `planned` on the registry's own definition: the network is wired and
-  // readable here and nothing has settled on it. Two readers use the hosts below:
-  // chains/near/client.ts (JSON-RPC views, behind the liveCheck of /proof/:rail, which runs only
-  // for a chain with a provenance entry, and NEAR has none), and, since 2026-11-12, the NEAR
-  // verdict engine copied from near/sdk (chains/near/engine.ts builds its hosts from this entry),
-  // which answers GET /api/near/check and the trust tools for a NEAR testnet account. Both only
-  // read. The role says so. Every value was read live on 2026-11-12.
+  // readable here, and nothing settles on it through the hosted backend. Two readers use the
+  // hosts below: chains/near/client.ts (JSON-RPC views, behind the liveCheck of /proof/:rail,
+  // which runs only for a chain with a provenance entry, and NEAR has none), and, since
+  // 2026-11-12, the NEAR verdict engine copied from near/sdk (chains/near/engine.ts builds its
+  // hosts from this entry), which answers GET /api/near/check and the trust tools for a NEAR
+  // testnet account. Both only read. One writer can use them: the NEAR x402 rail's relayer
+  // (near-x402/relay.ts), only with a relayer key, which the hosted backend does not set. The
+  // role says so. Every value was read live on 2026-11-12.
   {
     // The id NEAR's own wallet-selector builds (`near:${networkId}`). The ChainAgnostic
     // namespaces registry has no NEAR profile yet, so this is the de-facto form, not a CASA one.
@@ -1195,9 +1197,11 @@ export const CHAINS: ChainDescriptor[] = [
     // Our two contracts here are recorded in near/deployments/testnet.json: the verdict registry
     // (deploy tx 5F38SuVm..., block 277401995) and the demo vault (contracts.spendVaultExample
     // below). The verdict engine reads the registry's get_verdict in a check, and a vault's
-    // counters when one is named; the backend writes nothing on this network, and its NEAR x402
-    // rail stays off without a relayer (hosted GET /api/near/x402/check: 503 rail_off, 2026-11-28).
-    role: 'NEAR testnet, where the backend only reads: A-Identity\'s NEAR verdict engine reads accounts, contract views and Circle\'s testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. Two contracts of ours were deployed here on 2026-11-12, the NEAR verdict registry registry.a-identity.testnet and the demo spend vault vault.aid-demo-owner.testnet. No payment rail of ours runs on it, and nothing settles here.',
+    // counters when one is named. The hosted backend writes nothing on this network: its NEAR
+    // x402 rail stays off without a relayer key (GET /api/near/x402/check: 503 rail_off,
+    // 2026-11-28). That rail settled one 0.01 USDC payment on 2026-11-12 from a local run (tx
+    // 72D6D4Qc..., block 277425039: x402.settlement in near/deployments/testnet.json).
+    role: 'NEAR testnet, where the hosted backend only reads: A-Identity\'s NEAR verdict engine reads accounts, contract views and Circle\'s testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. Two contracts of ours were deployed here on 2026-11-12, the NEAR verdict registry registry.a-identity.testnet and the demo spend vault vault.aid-demo-owner.testnet. Our x402 rail for this network is off on the hosted backend (no relayer key), so nothing settles here through the hosted service; it settled one 0.01 USDC payment on 2026-11-12 from a local run.',
     ecosystem: 'near',
     testnet: true,
     status: 'beta',
@@ -1238,8 +1242,10 @@ export const CHAINS: ChainDescriptor[] = [
     // A read at `final` finality cannot be reverted on NEAR, so one is enough.
     confirmations: 1,
     stablecoins: ['USDC'],
-    // Documented, not settled: payment.x402 is false and nothing of ours settles in it. NEVER
-    // `usdc.testnet`, which is a different account and not Circle's.
+    // Documented, not a SettlementToken: payment.x402 is false because our NEAR x402 rail is off
+    // on the hosted backend. That rail settles in this token when a relayer key is set, and it
+    // settled one payment in it from a local run on 2026-11-12 (the documentedTokens exception
+    // in types.ts). NEVER `usdc.testnet`, which is a different account and not Circle's.
     documentedTokens: [
       {
         symbol: 'USDC',
@@ -1258,13 +1264,14 @@ export const CHAINS: ChainDescriptor[] = [
       standard: 'NEAR account id',
       erc8004Native: false,
       note:
-        'No ERC-8004 on NEAR: that standard is EVM-only, so an agent\'s passport is bridged from an EVM ' +
-        'chain and KYA is not anchored here. A NEAR account id is a name or an implicit key-derived id, ' +
-        'not an agent registry.',
+        'NEAR has no canonical ERC-8004 deployment we anchor on: Arras\'s NEAR port of the identity and ' +
+        'reputation registries (identity-registry.erc-8004.testnet and reputation-registry.erc-8004.testnet) ' +
+        'is only a signal the verdict engine reads, so an agent\'s passport is bridged from an EVM chain and ' +
+        'KYA is not anchored here. A NEAR account id is a name or an implicit key-derived id, not an agent registry.',
     },
     payment: {
       x402: false,
-      note: 'No x402 rail settles on NEAR yet. Circle\'s testnet USDC is documented here, and nothing of ours settles in it.',
+      note: 'Our near:testnet x402 rail (GET /api/near/x402/check) is off on the hosted backend; it settled one 0.01 USDC payment in Circle\'s testnet USDC on 2026-11-12 from a local run (near/deployments/testnet.json).',
     },
   },
   {
