@@ -16,7 +16,7 @@ import {
   REFUSED_OVER_LIMIT_META,
   TESTNET_SET_FROZEN,
 } from './fixtures/tx-evidence-fixtures.js'
-import { AUTH_V2_FACTS, V2_PASSKEY, V2_TRANSFER, WITH_DELEGATES, WITH_DELEGATES_FAILED } from './fixtures/auth-v2-fixtures.js'
+import { ARCHIVE_FROZEN_BEFORE, AUTH_V2_FACTS, V2_PASSKEY, V2_TRANSFER, WITH_DELEGATES, WITH_DELEGATES_FAILED } from './fixtures/auth-v2-fixtures.js'
 import type { RpcTxResultFixture } from './fixtures/auth-v2-fixtures.js'
 
 /**
@@ -332,7 +332,8 @@ test('the owner freezes on testnet and pubnet carry source-account credentials: 
   // work changed nothing for a legacy or source-account entry. fetchTxEvidence adds caveats at
   // fetch time (an indexer's meta, for one), so a stored record may carry more caveats than a
   // fresh decode, never fewer. The 92 records archived before this decoder read CAP-71 arms
-  // are pinned by count; a record archived later is held to the same rule.
+  // (2026-10-01 to 2026-10-04, ARCHIVE_FROZEN_BEFORE) are pinned by count; a record archived
+  // later is held to the same rule.
   await t.test('every archived transaction still decodes to its stored evidence', () => {
     const dir = new URL('../../../../soroban/releases/tx-archive/', import.meta.url)
     let before = 0
@@ -351,7 +352,7 @@ test('the owner freezes on testnet and pubnet carry source-account credentials: 
         const { caveats: stored, ...storedRest } = rec.decoded
         assert.deepEqual(JSON.parse(JSON.stringify(rest)), storedRest, `${chainId}/${rec.hash}`)
         for (const c of fresh) assert.ok(stored.includes(c), `${chainId}/${rec.hash} gained a caveat: ${c}`)
-        if (rec.archivedAt < '2026-11-29') {
+        if (rec.archivedAt < ARCHIVE_FROZEN_BEFORE) {
           before++
           for (const a of now.auth) assert.ok(a.credential === 'address' || a.credential === 'source_account', `${chainId}/${rec.hash} is not on a CAP-71 arm`)
         }

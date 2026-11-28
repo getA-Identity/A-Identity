@@ -7,7 +7,7 @@ import { Address, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBui
 import { CHAINS } from '../chains/index.js'
 import type { CallOutcome, VaultState } from '../chains/stellar/adapter.js'
 import { networkPassphrase } from '../chains/stellar/client.js'
-import { AUTH_V2_FACTS, V2_PASSKEY, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
+import { ARCHIVE_FROZEN_BEFORE, AUTH_V2_FACTS, V2_PASSKEY, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
 import { PASSKEY_SET_POLICY } from '../chains/stellar/fixtures/tx-evidence-fixtures.js'
 import { inspectRelayPayload } from '../chains/stellar/relay.js'
 import type { ContractCode, FeePayerRead, SmartAccountReader, SmartAccountRules } from '../chains/stellar/smart-account.js'
@@ -446,7 +446,8 @@ test('REFUSAL: a source-account authorization would be the relayer authorizing i
   })
 
   // Every invokeHostFunction we cited before the relay read CAP-71 arms (the archive records
-  // written 2026-10-01 to 2026-10-04) keeps its label: no entry there gains a new one.
+  // written 2026-10-01 to 2026-10-04, ARCHIVE_FROZEN_BEFORE) keeps its label: no entry there
+  // gains a new one.
   await t.test('unchanged: every archived authorization keeps its relay label', () => {
     const dir = new URL('../../../soroban/releases/tx-archive/', import.meta.url)
     const counts: Record<string, number> = {}
@@ -454,7 +455,7 @@ test('REFUSAL: a source-account authorization would be the relayer authorizing i
       const chain = CHAINS.find((c) => c.id === chainId)!
       for (const f of readdirSync(new URL(`${chainId}/`, dir)).filter((n) => n.endsWith('.json')).sort()) {
         const rec = JSON.parse(readFileSync(new URL(`${chainId}/${f}`, dir), 'utf8')) as { envelopeXdr: string; archivedAt: string }
-        if (rec.archivedAt >= '2026-11-29') continue
+        if (rec.archivedAt >= ARCHIVE_FROZEN_BEFORE) continue
         const parsed = TransactionBuilder.fromXDR(rec.envelopeXdr, networkPassphrase(chain))
         const inner = parsed instanceof FeeBumpTransaction ? parsed.innerTransaction : parsed
         for (const op of inner.operations) {

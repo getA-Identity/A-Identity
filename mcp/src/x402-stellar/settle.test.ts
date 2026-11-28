@@ -22,7 +22,7 @@ import type { Transaction } from '@stellar/stellar-sdk'
 
 import { getChainById } from '../chains/registry.js'
 import { networkPassphrase } from '../chains/stellar/client.js'
-import { AUTH_V2_FACTS, V2_FEE_BUMP, V2_TRANSFER, V2_TWO_SIGNERS, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
+import { ARCHIVE_FROZEN_BEFORE, AUTH_V2_FACTS, V2_FEE_BUMP, V2_TRANSFER, V2_TWO_SIGNERS, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
 import type { RpcTxResultFixture } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
 import { loadStellarSettlementsResult } from '../storage.js'
 import type { StellarSettlementRecord } from '../storage.js'
@@ -301,8 +301,9 @@ type ArchivedTx = { hash: string; envelopeXdr: string; resultXdr: string; result
 
 /**
  * The records in soroban/releases/tx-archive archived before this rail read CAP-71 arms (all
- * of them were written 2026-10-01 to 2026-10-04). A record archived later, a v2 sale of our
- * own for one, is not part of this frozen set, so it cannot move the counts pinned on it.
+ * of them were written 2026-10-01 to 2026-10-04, ARCHIVE_FROZEN_BEFORE). A record archived
+ * later, a v2 sale of our own for one, is not part of this frozen set, so it cannot move the
+ * counts pinned on it.
  */
 function archivedBeforeV2(): { chainId: string; rec: ArchivedTx }[] {
   const dir = new URL('../../../soroban/releases/tx-archive/', import.meta.url)
@@ -310,7 +311,7 @@ function archivedBeforeV2(): { chainId: string; rec: ArchivedTx }[] {
   for (const chainId of ['stellar', 'stellar-testnet']) {
     for (const f of readdirSync(new URL(`${chainId}/`, dir)).filter((n) => n.endsWith('.json')).sort()) {
       const rec = JSON.parse(readFileSync(new URL(`${chainId}/${f}`, dir), 'utf8')) as ArchivedTx
-      if (rec.archivedAt < '2026-11-29') out.push({ chainId, rec })
+      if (rec.archivedAt < ARCHIVE_FROZEN_BEFORE) out.push({ chainId, rec })
     }
   }
   return out

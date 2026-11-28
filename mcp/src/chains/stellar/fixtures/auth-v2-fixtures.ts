@@ -107,6 +107,16 @@ export const AUTH_V2_FACTS = {
   },
 } as const
 
+/**
+ * The frozen part of soroban/releases/tx-archive: every record there was written 2026-10-01 to
+ * 2026-10-04, before anything here read a CAP-71 arm, and the tests pin counts and labels on
+ * exactly that set. A record belongs to it when its archivedAt sorts before this date.
+ * mcp/scripts/stellar-archive-tx.mjs stamps a new record with the time it runs, so a record
+ * archived from now on (a v2 sale of our own, for one) falls outside the set and cannot move a
+ * pinned count. One constant, so the three tests that read the archive cannot drift apart.
+ */
+export const ARCHIVE_FROZEN_BEFORE = '2026-10-05'
+
 /** A USDC transfer on the testnet SAC signed on the ADDRESS_V2 arm by a classic account with its own master key: the shape a stock @x402/stellar 2.32 buyer sends. SUCCESS at ledger 5971072, one auth entry, no fee bump. */
 export const V2_TRANSFER: RpcTxResultFixture = {
   latestLedger: 5971424,
