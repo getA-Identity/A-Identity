@@ -767,6 +767,11 @@ export const CHAINS: ChainDescriptor[] = [
         settlementFeeUsd: 0.005,
         feeBasis:
           'A real settlement measured 102828 gas at an effective 0.006 gwei on 2026-08-27 UTC (tx 0xb59ae67c, block 50540810), costing 0.000000617 ETH L2 plus a 0.00000000094 ETH L1 data fee, roughly $0.0025. The fee is 2x that, the same headroom logic as Arbitrum One: Base\'s base fee sits near a floor rather than moving, so buying more headroom against it buys nothing. It stops covering cost if ETH roughly doubles AND gas doubles, at which point we re-measure and edit this line.',
+        // Our EIP-3009 facilitator has sold nothing here since this day: the key that paid its
+        // gas was retired, and the new gas-only key holds no ETH on Base yet. Circle Gateway
+        // (below) still sells here, so the chain still takes USDC. Delete the line the day
+        // X402_3009_NETWORKS lists Base again.
+        pausedSince: '2026-11-11',
         verified:
           'Native Circle USDC on Base mainnet, the same address the descriptor already carried for contracts.usdc. Read live 2026-08-28: name() "USD Coin", symbol() "USDC", version() "2", decimals() 6, DOMAIN_SEPARATOR 0x02fa7265e7c5d81118673727957699e4d68f74cd74b7db77da710fe8a2c7834f, which those four fields reproduce exactly. EIP-3009 confirmed by a read-only authorizationState call. Canonical Circle USDC, so it legitimately shares the contracts.usdc slot.',
       },
@@ -986,6 +991,11 @@ export const CHAINS: ChainDescriptor[] = [
         settlementFeeUsd: 0.005,
         feeBasis:
           'A real settlement measured 103569 gas at an effective 0.02 gwei on 2026-08-13 (tx 0x69abb8a9), costing 0.00000207 ETH, roughly $0.004. The fee is 1.28x that, and the headroom is deliberately thinner than Robinhood Chain\'s because this chain\'s base fee has sat at its 0.02 gwei floor rather than moving: buying 2x headroom against a pinned floor buys nothing. It stops covering cost if ETH roughly doubles or gas passes about 133000, at which point we re-measure and edit this line.',
+        // Our EIP-3009 facilitator has sold nothing here since this day: the key that paid its
+        // gas was retired, and the new gas-only key holds no ETH on Arbitrum One yet. It is
+        // the only rail of ours here (no Circle Gateway), so nothing of ours sells here now.
+        // Delete the line the day X402_3009_NETWORKS lists Arbitrum One again.
+        pausedSince: '2026-11-11',
         verified:
           'Native Circle USDC on Arbitrum One, the same address the descriptor already carried for contracts.usdc. Read live 2026-08-13: name() "USD Coin", symbol() "USDC", version() "2", decimals() 6, DOMAIN_SEPARATOR 0x08d11903f8419e68b1b8721bcbe2e9fc68569122a77ef18c216f10b3b5112c78, which those four fields reproduce exactly. EIP-3009 confirmed by a read-only authorizationState call. Unlike Robinhood Chain this IS canonical Circle USDC, so it is the one settlement token that legitimately shares the contracts.usdc slot.',
       },
@@ -1182,7 +1192,12 @@ export const CHAINS: ChainDescriptor[] = [
     // docs.json colors.primary, read 2026-11-12). NEAR's mark itself is monochrome, which would
     // fail the chip rule in one theme, the same reason Algorand and X Layer carry a non-mark color.
     color: '#1FB858',
-    role: 'NEAR testnet, read side only: A-Identity\'s NEAR verdict engine reads accounts, contract views and Circle\'s testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. No contract or payment rail of ours runs on it, and nothing settles here.',
+    // Our two contracts here are recorded in near/deployments/testnet.json: the verdict registry
+    // (deploy tx 5F38SuVm..., block 277401995) and the demo vault (contracts.spendVaultExample
+    // below). The verdict engine reads the registry's get_verdict in a check, and a vault's
+    // counters when one is named; the backend writes nothing on this network, and its NEAR x402
+    // rail stays off without a relayer (hosted GET /api/near/x402/check: 503 rail_off, 2026-11-28).
+    role: 'NEAR testnet, where the backend only reads: A-Identity\'s NEAR verdict engine reads accounts, contract views and Circle\'s testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. Two contracts of ours were deployed here on 2026-11-12, the NEAR verdict registry registry.a-identity.testnet and the demo spend vault vault.aid-demo-owner.testnet. No payment rail of ours runs on it, and nothing settles here.',
     ecosystem: 'near',
     testnet: true,
     status: 'beta',

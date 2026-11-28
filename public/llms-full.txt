@@ -744,9 +744,11 @@ Beta, wired and readable:
   is the explorer (a transaction opens at /txns/<hash>), and Circle's testnet USDC is
   documented at the NEP-141 account
   `3e2210e1184b45b64c8a434c0a7e7b23cc04ea7eb7a6c3c32520d03d4afcb8af` (6 decimals, read live
-  that day). Testnet only and read live: no contract of ours is on this network, no x402
-  rail settles here, nothing settles on NEAR through A-Identity yet, and NEAR has no
-  ERC-8004, so an agent's passport stays bridged from an EVM chain.
+  that day). Testnet only and read live: two contracts of ours were deployed here on
+  2026-11-12, the NEAR verdict registry (registry.a-identity.testnet, which the engine reads)
+  and a demo spend vault (vault.aid-demo-owner.testnet), and the backend writes nothing on
+  this network. No x402 rail settles here, nothing settles on NEAR through A-Identity yet,
+  and NEAR has no ERC-8004, so an agent's passport stays bridged from an EVM chain.
 
 Planned, descriptor only:
 

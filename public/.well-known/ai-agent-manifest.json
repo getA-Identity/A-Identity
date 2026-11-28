@@ -133,7 +133,7 @@
           "caip2": "near:testnet",
           "identity": "NEAR account id",
           "erc8004Native": false,
-          "note": "No ERC-8004 on NEAR; the passport is bridged from an EVM chain and KYA is not anchored here. Read-only so far: no contract of ours is deployed on this network.",
+          "note": "No ERC-8004 on NEAR; the passport is bridged from an EVM chain and KYA is not anchored here. Two contracts of ours were deployed on this network on 2026-11-12, the NEAR verdict registry and a demo spend vault; neither is an agent identity registry.",
           "status": "beta"
         },
         {
@@ -265,7 +265,7 @@
           "id": "near-testnet",
           "name": "NEAR Testnet",
           "caip2": "near:testnet",
-          "role": "NEAR testnet, read side only: A-Identity's NEAR verdict engine reads accounts, contract views and Circle's testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. No contract or payment rail of ours runs on it, and nothing settles here.",
+          "role": "NEAR testnet, where the backend only reads: A-Identity's NEAR verdict engine reads accounts, contract views and Circle's testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. Two contracts of ours were deployed here on 2026-11-12, the NEAR verdict registry registry.a-identity.testnet and the demo spend vault vault.aid-demo-owner.testnet. No payment rail of ours runs on it, and nothing settles here.",
           "x402": false,
           "status": "beta"
         },
