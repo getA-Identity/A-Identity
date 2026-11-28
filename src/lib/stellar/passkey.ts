@@ -35,7 +35,8 @@
  * type. The override pins the bindings to 16.4.1, the one copy the kit loads too; a
  * second override holds the wallets kit's own copy at 17.3.0.
  *
- * Those two versions are floors. Both networks run protocol 30, whose ledger headers carry
+ * The floors are 16.4.0 and 17.3.0, and both pins sit at or above them. Both networks run
+ * protocol 30, whose ledger headers carry
  * StellarValueType 3, and no release before 16.4.0 on the 16 line or 17.3.0 on the 17 line
  * decodes it: getLatestLedger throws instead of answering. The kit reads the latest ledger
  * to set a signature's expiry, to connect a wallet and to list its context rules, so on

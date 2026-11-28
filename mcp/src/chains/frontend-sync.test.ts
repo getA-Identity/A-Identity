@@ -86,7 +86,7 @@ test('the frontend module exposes every registry chain, and nothing else', () =>
 
 /** The JSON object a generated `export const NAME: Type = {...}` holds. */
 function jsonExport(text: string, name: string): Record<string, unknown> {
-  const m = new RegExp(`export const ${name}: [^\\n]+ = (\\{[\\s\\S]*?\\n\\})\\n`).exec(text)
+  const m = new RegExp(`export const ${name}: [^\\n]+ = (\\{\\}|\\{[\\s\\S]*?\\n\\})\\n`).exec(text)
   assert.ok(m, `${name} is missing from the frontend module`)
   return JSON.parse(m[1]) as Record<string, unknown>
 }
