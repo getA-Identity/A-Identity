@@ -89,8 +89,9 @@ const draft = new TransactionBuilder(new Account(relayer.publicKey(), '0'), {
   .setTimeout(300)
   .build()
 
-// useUpgradedAuth false: the legacy ADDRESS credential this rail verifies. SDK 17 asks for the
-// CAP-71 v2 form by default, which SDK 16 never did, and confirmStellarTransfer binds the v1 nonce.
+// useUpgradedAuth false: the legacy ADDRESS credential, so this proof's recorded run reproduces.
+// SDK 17 asks for the CAP-71 ADDRESS_V2 form by default, which SDK 16 never did. The rail
+// verifies both arms and confirmStellarTransfer binds the nonce on either one.
 const probe = await server.simulateTransaction(draft, undefined, undefined, false)
 if (rpc.Api.isSimulationError(probe)) throw new Error(`simulation refused it: ${probe.error}`)
 const required = probe.result?.auth ?? []

@@ -43,6 +43,13 @@
  *                              DEDICATED buyer account, never a server signer or fee payer.
  *   X402_STELLAR_BUYER_RPC     optional. Overrides the RPC used for simulation. The default
  *                              comes from the chain registry, never from a literal here.
+ *   AUTH                       optional, legacy (the default) or v2: which address credential
+ *                              arm to sign. legacy asks simulation for the ADDRESS credential
+ *                              (useUpgradedAuth false), so recorded proof runs reproduce. v2
+ *                              asks for the CAP-71 ADDRESS_V2 credential, which is SDK 17's
+ *                              default and what a stock @x402/stellar client sends. The seller
+ *                              verifies both; authorizeEntry signs whichever arm it is handed,
+ *                              over that arm's own payload.
  */
 import { Account, Keypair, TransactionBuilder, BASE_FEE, Contract, Operation, rpc, xdr, authorizeEntry } from '@stellar/stellar-sdk'
 import { CHAINS } from '../dist/chains/registry.js'
@@ -56,9 +63,14 @@ const has = (name) => process.argv.includes(`--${name}`)
 const URL_ARG = arg('url', '')
 const AGENT = arg('agent', '#849980')
 const QUOTE_ONLY = has('quote-only')
+const AUTH = (process.env.AUTH ?? 'legacy').trim().toLowerCase()
 
 if (!URL_ARG) {
   console.error('error: pass --url http://<host>/api/x402/stellar/tools/<tool>')
+  process.exit(1)
+}
+if (AUTH !== 'legacy' && AUTH !== 'v2') {
+  console.error(`error: AUTH must be legacy or v2, not '${process.env.AUTH}'`)
   process.exit(1)
 }
 
@@ -137,20 +149,24 @@ const draft = new TransactionBuilder(new Account(payTo, '0'), { fee: BASE_FEE, n
   .setTimeout(300)
   .build()
 
-// useUpgradedAuth false: the legacy ADDRESS credential the seller's rail verifies. SDK 17 asks
-// for the CAP-71 v2 form by default, which SDK 16 never did, and the rail refuses that form.
-const probe = await server.simulateTransaction(draft, undefined, undefined, false)
+// Which arm simulation records is the useUpgradedAuth flag: false gives the legacy ADDRESS
+// credential, true the CAP-71 ADDRESS_V2 one (SDK 17's default, which SDK 16 never sent). The
+// seller verifies both, each over its own payload; AUTH picks one so a run is reproducible.
+const upgraded = AUTH === 'v2'
+const arm = upgraded ? 'sorobanCredentialsAddressV2' : 'sorobanCredentialsAddress'
+const probe = await server.simulateTransaction(draft, undefined, undefined, upgraded)
 if (rpc.Api.isSimulationError(probe)) {
   console.error(`error: simulation refused the transfer: ${probe.error}`)
   console.error('       the usual cause is no USDC trustline on the buyer, or too little balance.')
   process.exit(1)
 }
 const required = probe.result?.auth ?? []
-const mine = required.filter((e) => e.credentials.type === 'sorobanCredentialsAddress')
+const mine = required.filter((e) => e.credentials.type === arm)
 if (mine.length !== 1) {
-  console.error(`error: expected exactly one address-credential entry to sign, simulation returned ${mine.length}`)
+  console.error(`error: expected exactly one ${arm} entry to sign (AUTH=${AUTH}), simulation returned ${mine.length} of ${required.length}`)
   process.exit(1)
 }
+console.log(`Arm:    ${arm} (AUTH=${AUTH})`)
 
 // ── 3. sign the ENTRY. No transaction, no sequence number, no fee. ────────────────
 const validUntilLedger = latest.sequence + 100 // far past the seller's ledger headroom

@@ -482,8 +482,9 @@ export type VaultDeployOutcome =
  *
  * SDK 17 asks the RPC to record CAP-71 v2 credentials by default (`useUpgradedAuth`), so a
  * requirement that came back on the legacy `address` arm under SDK 16 comes back on
- * `addressV2` now, and protocol 28 makes v2 the only form. Every address arm names someone
- * whose own signature the call needs, so the readers below treat them alike.
+ * `addressV2` now. Read live on 2026-11-28: both networks (protocol 30) still return the
+ * legacy arm when the flag is false. Every address arm names someone whose own signature the
+ * call needs, so the readers below treat them alike.
  */
 function addressCredentialsOf(creds: xdr.SorobanCredentials): xdr.SorobanAddressCredentials | null {
   switch (creds.type) {
