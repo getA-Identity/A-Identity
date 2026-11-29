@@ -37,7 +37,7 @@ its raw bytes are kept here together with what they decode to.
 | `explorer` | The stellar.expert link, derived from the registry. |
 | `archivedAt` | When the file was first written. A re-run keeps it. |
 | `caption`, `deliverable`, `provenance`, `citedIn` | The one-line caption (for `--all-provenance`, the label from mcp/src/chains/provenance.ts; for `--all-receipts`, the record's own label, or the key and file that cite it), the SOW deliverable it backs if one was given, the provenance entry it came from, and, for a file `--all-receipts` added, the receipts and pages that cite it. |
-| `decoded` | The decoded evidence: every operation with its contract, function and arguments; every Soroban authorization entry with its credential type (`source_account` or `address`), nonce, expiration ledger, root invocation and signers; and a plain-language `summary` and any `caveats`. |
+| `decoded` | The decoded evidence: every operation with its contract, function and arguments; every Soroban authorization entry with its credential type (`source_account`, `address`, or the CAP-71 arms `address_v2` and `address_with_delegates`, the last with its delegated signers listed under `delegates`), nonce, expiration ledger, root invocation and signers; and a plain-language `summary` and any `caveats`. |
 
 For an OpenZeppelin smart account, `decoded.auth[].signers[]` names each signer by its
 verifier, using the verifier addresses the registry records for that network:

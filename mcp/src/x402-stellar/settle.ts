@@ -12,17 +12,31 @@
  * **There is no domain to prove.** EIP-3009 signs a typed-data struct whose domain
  * separator each token chooses, so `x402-3009/domain.ts` exists to prove ours against the
  * token's live DOMAIN_SEPARATOR before we will serve a challenge. Soroban fixes the
- * preimage in the protocol: `HashIDPreimage.envelopeTypeSorobanAuthorization` over
- * {networkId, nonce, signatureExpirationLedger, invocation}. There is nothing per-token to
- * get wrong and therefore nothing to prove. Its absence here is a fact about the VM, not a
- * check we skipped.
+ * preimage in the protocol, and the entry's own credential arm picks which of two it is.
+ * A legacy ADDRESS entry signs `HashIDPreimage.envelopeTypeSorobanAuthorization`
+ * (EnvelopeType 9) over {networkId, nonce, signatureExpirationLedger, invocation}. An
+ * ADDRESS_V2 entry (CAP-71-02, available since protocol 27) signs
+ * `envelopeTypeSorobanAuthorizationWithAddress` (EnvelopeType 10), the same fields with the
+ * credential's own address between the expiry and the invocation. There is nothing
+ * per-token to get wrong in either and therefore nothing to prove. Its absence here is a
+ * fact about the VM, not a check we skipped.
  *
  * **The signature is checkable locally, and we check it.** The digest above is sha256 of
  * that preimage, and the credentials carry {public_key, signature}. So a forged or
  * misaddressed signature is refused before any RPC call, exactly as the EVM rail refuses
  * one before broadcasting. Verified against real signed bytes rather than assumed: the
  * envelope of our own testnet settlement 3da74634 recovers to
- * GBRKRUDYKYOSGH4QIYAFONPWXFCFC7K5AYHIVJDNYJAZ33BE5YSMTS6R over Networks.TESTNET.
+ * GBRKRUDYKYOSGH4QIYAFONPWXFCFC7K5AYHIVJDNYJAZ33BE5YSMTS6R over Networks.TESTNET on the
+ * legacy payload, and the third-party testnet transfer 38ea8e9b, an ADDRESS_V2 entry,
+ * recovers to GDUAV2TIVXJ3XKDOEOQ2WG4CLY7SK3L7GQUTS76Z2G2YC3VGVHP3FSZ5 over the v2 payload
+ * on Networks.TESTNET only: not over the legacy payload, and not under the pubnet passphrase.
+ *
+ * **Delegated credentials are refused by name.** CAP-71's ADDRESS_WITH_DELEGATES lets other
+ * addresses sign beside the payer, and whether one of them authorizes the payer is decided
+ * on chain, by the payer account's own logic calling delegate_account_auth. Nothing here can
+ * run that before we broadcast, and a delegate signature that verifies is not proof the
+ * account authorized anything, so such an entry is answered `delegated_credentials` whatever
+ * its signatures say.
  *
  * **Expiry is a LEDGER, not a timestamp.** `signatureExpirationLedger` counts ledgers, so
  * the headroom guard is in ledgers and the conversion to seconds is a comment, never a
@@ -137,6 +151,13 @@ export type StellarVerifyCode =
   | 'below_minimum'
   | 'above_maximum'
   | 'source_account_credentials'
+  /**
+   * CAP-71 ADDRESS_WITH_DELEGATES. Refused by name, before any other check, because whether a
+   * delegated signer authorizes the payer is decided on chain by the payer account's own logic
+   * (delegate_account_auth inside its __check_auth), which nothing here can run before we
+   * broadcast.
+   */
+  | 'delegated_credentials'
   | 'expired'
   | 'expiring_too_soon'
   | 'bad_signature'
@@ -224,6 +245,12 @@ export type StellarSettleResult =
  * Lowercasing here is safe because base32's A-Z2-7 maps one-to-one onto lowercase, so the
  * key stays unique. It is a storage identity, never displayed and never parsed back into an
  * address. paymentKeyIsStorageStable() below is the test that keeps this true.
+ *
+ * The key names no credential arm, and must not gain one. The host consumes a nonce as
+ * ContractData(address, LedgerKeyNonce{nonce}, Temporary) whichever arm carried it, so an
+ * ADDRESS and an ADDRESS_V2 entry share one nonce space per address. A key with the arm in
+ * it would let a v2 signature redeem here, once the on-chain nonce has expired, a nonce a
+ * legacy one already spent.
  */
 export function stellarPaymentKey(caip2: string, asset: string, from: string, nonce: string): string {
   return `${caip2}/sep41:${asset}/soroban-auth/${from}/${nonce}`.toLowerCase()
@@ -516,22 +543,56 @@ export function parseStellarPayload(
  *
  * Returns a reason rather than throwing for every shape we will not settle, because each
  * one is something a buyer can fix and none of them is exceptional.
+ *
+ * Two credential arms are read, and they are read the same way. ADDRESS and ADDRESS_V2
+ * carry the same SorobanAddressCredentials, with the same nonce, expiry and payer meaning
+ * (CAP-71-02); they differ only in the payload the signature covers, which
+ * verifyAuthSignature picks from this same arm of the signed bytes. Every check below this
+ * switch is the one a legacy entry has always had.
  */
 export function decodeAuthEntry(
   entry: xdr.SorobanAuthorizationEntry,
 ): { ok: true; auth: DecodedAuth } | { ok: false; code: StellarVerifyCode; reason: string } {
   const creds = entry.credentials
-  if (creds.type !== 'sorobanCredentialsAddress') {
-    return {
-      ok: false,
-      code: 'source_account_credentials',
-      reason:
-        'this entry uses source-account credentials, which authorize whoever submits the ' +
-        'transaction. On this rail we submit, so that would make us the payer. Sign an ' +
-        'address credential for your own account instead.',
-    }
+  let ca: xdr.SorobanAddressCredentials
+  switch (creds.type) {
+    case 'sorobanCredentialsAddress':
+      ca = creds.address
+      break
+    case 'sorobanCredentialsAddressV2':
+      ca = creds.addressV2
+      break
+    case 'sorobanCredentialsAddressWithDelegates':
+      return {
+        ok: false,
+        code: 'delegated_credentials',
+        reason:
+          'this entry carries delegated signers (CAP-71 ADDRESS_WITH_DELEGATES). Whether a ' +
+          'delegate authorizes the payer is decided on chain by the payer account\'s own logic, ' +
+          'which we cannot check before broadcasting, so this rail does not accept them. Sign a ' +
+          'plain address credential (ADDRESS or ADDRESS_V2) with your own account key; if you ' +
+          'pay from a contract account, pay first and present the transaction hash on the ' +
+          'settled scheme.',
+      }
+    case 'sorobanCredentialsSourceAccount':
+      return {
+        ok: false,
+        code: 'source_account_credentials',
+        reason:
+          'this entry uses source-account credentials, which authorize whoever submits the ' +
+          'transaction. On this rail we submit, so that would make us the payer. Sign an ' +
+          'address credential for your own account instead.',
+      }
+    default:
+      // Unreachable on SDK 17.4.0, whose union decoder throws on an arm it does not know, so
+      // the parse step has already answered malformed_payload. Kept so an arm a later SDK
+      // adds is refused by name rather than read as one of the arms above.
+      return {
+        ok: false,
+        code: 'malformed_payload',
+        reason: `this entry uses a credential kind this rail does not read (${String((creds as { type?: unknown }).type)})`,
+      }
   }
-  const ca = creds.address
   let payer: string
   try {
     payer = Address.fromScAddress(ca.address).toString()
@@ -611,22 +672,50 @@ export function decodeAuthEntry(
  * The network id is in the preimage, which is what makes a testnet signature useless on
  * pubnet and vice versa. That property is load-bearing for a rail that sells on both, so
  * it is checked rather than trusted.
+ *
+ * Which preimage is read off the entry's own credential arm, never from a field a caller
+ * supplies: the legacy one for ADDRESS, and for ADDRESS_V2 the WithAddress one, which also
+ * names the credential's address (CAP-71-02). That address is the payer, the only key this
+ * function accepts a signature from, so v2 binds the signature to the same party and no
+ * other. Everything after the digest is the same for both arms.
  */
 export function verifyAuthSignature(
   chain: ChainDescriptor,
   auth: DecodedAuth,
 ): { ok: true } | { ok: false; reason: string } {
-  const ca = xdr.expectUnionVariant(auth.entry.credentials, 'sorobanCredentialsAddress').address
+  const creds = auth.entry.credentials
+  let ca: xdr.SorobanAddressCredentials
+  let v2: boolean
+  if (creds.type === 'sorobanCredentialsAddress') {
+    ca = creds.address
+    v2 = false
+  } else if (creds.type === 'sorobanCredentialsAddressV2') {
+    ca = creds.addressV2
+    v2 = true
+  } else {
+    return { ok: false, reason: `only ADDRESS and ADDRESS_V2 signatures are checked here; this entry is ${creds.type}` }
+  }
   let digest: Uint8Array
   try {
-    const preimage = xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
-      new xdr.HashIdPreimageSorobanAuthorization({
-        networkId: hash(Buffer.from(networkPassphrase(chain))),
-        nonce: ca.nonce,
-        signatureExpirationLedger: ca.signatureExpirationLedger,
-        invocation: auth.entry.rootInvocation,
-      }),
-    )
+    const networkId = hash(Buffer.from(networkPassphrase(chain)))
+    const preimage = v2
+      ? xdr.HashIdPreimage.envelopeTypeSorobanAuthorizationWithAddress(
+          new xdr.HashIdPreimageSorobanAuthorizationWithAddress({
+            networkId,
+            nonce: ca.nonce,
+            signatureExpirationLedger: ca.signatureExpirationLedger,
+            address: ca.address,
+            invocation: auth.entry.rootInvocation,
+          }),
+        )
+      : xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
+          new xdr.HashIdPreimageSorobanAuthorization({
+            networkId,
+            nonce: ca.nonce,
+            signatureExpirationLedger: ca.signatureExpirationLedger,
+            invocation: auth.entry.rootInvocation,
+          }),
+        )
     digest = hash(preimage.toXDR())
   } catch (e) {
     return { ok: false, reason: `could not build the authorization preimage: ${msg(e)}` }
@@ -667,9 +756,13 @@ export function verifyAuthSignature(
     if (!good) {
       return {
         ok: false,
-        reason:
-          `the signature does not verify for ${auth.payer} over ${chain.caip2}. If you signed ` +
-          `against a different network passphrase, that is what this looks like.`,
+        reason: v2
+          ? `the signature does not verify for ${auth.payer} over ${chain.caip2} with the ADDRESS_V2 ` +
+            `payload (ENVELOPE_TYPE_SOROBAN_AUTHORIZATION_WITH_ADDRESS, which includes your address). ` +
+            `If you signed against a different network passphrase, or signed the legacy payload for ` +
+            `an ADDRESS_V2 entry, that is what this looks like.`
+          : `the signature does not verify for ${auth.payer} over ${chain.caip2}. If you signed ` +
+            `against a different network passphrase, that is what this looks like.`,
       }
     }
   }
@@ -1030,6 +1123,10 @@ type BroadcastResult =
  * is not a style choice: the alternative broadcasts a transaction that looks right,
  * simulates fine, and fails on-chain because the authorization is gone (c51c4778 on
  * testnet, the proof of it).
+ *
+ * The entry rides exactly as the buyer signed it, on whichever address arm it arrived, and
+ * the host checks its signature again over that arm's own payload when we simulate. So a
+ * mistake in our own verification costs a failed simulation, not a fee.
  */
 /**
  * One submission at a time per fee-payer account.

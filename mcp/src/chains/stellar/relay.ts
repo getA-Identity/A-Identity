@@ -225,9 +225,19 @@ function describeAuth(entry: xdr.SorobanAuthorizationEntry): RelayAuth {
       credentials = 'address'
       address = Address.fromScAddress(creds.address.address).toString()
       break
+    case 'sorobanCredentialsAddressV2':
+      // The same credential on the CAP-71-02 arm: only the payload its signature covers
+      // differs, and the chain checks that payload, so the decision reads it as `address`.
+      credentials = 'address-v2'
+      address = Address.fromScAddress(creds.addressV2.address).toString()
+      break
+    case 'sorobanCredentialsAddressWithDelegates':
+      // Named, with its top-level address, so the decision can refuse it by name.
+      credentials = 'address-with-delegates'
+      address = Address.fromScAddress(creds.addressWithDelegates.addressCredentials.address).toString()
+      break
     default:
-      // Newer credential kinds (delegates, V2) are not something the kit sends for a passkey
-      // account today; reported as `other` so the decision refuses them by name.
+      // An arm this decoder does not know; reported as `other` so the decision refuses it.
       credentials = 'other'
   }
   const root = entry.rootInvocation

@@ -24,8 +24,10 @@ import type { StellarSettlementRecord } from '../storage.js'
 import { RAIL_BASE_PRICES_USD as EIP3009_PRICES } from '../x402-3009/rail.js'
 import { getChainById } from '../chains/registry.js'
 import { stellar8004SaleIdentity } from '../chains/stellar/stellar8004.js'
-import { Keypair, StrKey } from '@stellar/stellar-sdk'
+import { Keypair, StrKey, xdr } from '@stellar/stellar-sdk'
 import { sendChallenge } from '../http/shared.js'
+import { AUTH_V2_FACTS, V2_TRANSFER, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
+import type { RpcTxResultFixture } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
 
 const PAYTO = 'GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI'
 // A REAL seed. The previous placeholder was a padded string that passed an
@@ -351,7 +353,7 @@ test('PAYMENT-SIGNATURE is read as an alias for X-PAYMENT', () => {
   assert.equal(stellarRailPaymentHeader({}), '')
 })
 
-test('a v2 buyer names its network under accepted, and a network we do not sell on is refused', async () => {
+test('a v2 buyer names its network under accepted, and a network we do not sell on is refused', async (t) => {
   assert.equal(stellarRailPaidNetwork({ network: 'stellar:testnet' }), 'stellar:testnet')
   assert.equal(stellarRailPaidNetwork({ accepted: { network: 'stellar:pubnet' } }), 'stellar:pubnet')
   assert.equal(stellarRailPaidNetwork({ network: '  ', accepted: { network: 'stellar:pubnet' } }), 'stellar:pubnet')
@@ -368,6 +370,38 @@ test('a v2 buyer names its network under accepted, and a network we do not sell 
   const out = await stellarRailServeTool('risk_check', { agentId: '#0' }, header, stellarRailStatus(READY), { env: READY })
   assert.equal(out.httpStatus, 402)
   assert.match(String((out.body as Record<string, unknown>).reason), /does not sell on 'stellar:pubnet'/)
+
+  // Real third-party CAP-71 entries through the paid route. A delegated entry is something the
+  // buyer can fix, so it earns a fresh challenge that names why; a v2 entry now reaches the
+  // real checks, where this one is not paid to us.
+  await t.test('CAP-71: a delegated entry gets a fresh 402 that names it, and a v2 entry reaches the real checks', async () => {
+    const entryOf = (result: RpcTxResultFixture) =>
+      xdr.expectUnionVariant(xdr.expectUnionVariant(xdr.TransactionEnvelope.fromXDR(result.envelopeXdr, 'base64'), 'envelopeTypeTx').v1.tx.operations[0].body, 'invokeHostFunction').invokeHostFunctionOp.auth[0]
+    const token = stellarRailToken(getChainById('stellar-testnet')!, {})!
+    const serve = (result: RpcTxResultFixture) =>
+      stellarRailServeTool(
+        'risk_check',
+        { agentId: '#0' },
+        Buffer.from(JSON.stringify({
+          x402Version: 2,
+          accepted: { scheme: 'exact', network: 'stellar:testnet', asset: token.address, amount: '50000', payTo: PAYTO, maxTimeoutSeconds: 600 },
+          payload: { authEntryXdr: entryOf(result).toXDR('base64') },
+        })).toString('base64'),
+        stellarRailStatus(READY),
+        { env: READY, loadSpent: async () => [], persistSpent: async () => {}, persist: async () => {} },
+      )
+    const delegated = await serve(WITH_DELEGATES)
+    assert.equal(delegated.httpStatus, 402)
+    const why = String((delegated.body as Record<string, unknown>).reason)
+    assert.match(why, /delegated signers \(CAP-71 ADDRESS_WITH_DELEGATES\)/)
+    assert.doesNotMatch(why, /source-account credentials/)
+    const v2 = await serve(V2_TRANSFER)
+    assert.equal(v2.httpStatus, 402)
+    assert.equal(
+      String((v2.body as Record<string, unknown>).reason),
+      `the entry pays ${AUTH_V2_FACTS.V2_TRANSFER.payTo}, this resource is paid to ${PAYTO}`,
+    )
+  })
 })
 
 test('a settled call hands the buyer its receipt in PAYMENT-RESPONSE', async () => {

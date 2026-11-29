@@ -19,10 +19,14 @@ export type RelayInvocation =
 
 /** One SorobanAuthorizationEntry: who authorizes, and the exact tree they authorize. */
 export type RelayAuth = {
-  /** `address` is a signed entry for a named address; `source-account` defers to the
-   *  envelope's signature, which on a relayer-built envelope is the RELAYER's account. */
-  credentials: 'address' | 'source-account' | 'other'
-  /** The authorizing address, for address credentials. Null otherwise. */
+  /** `address` is a signed entry for a named address, and `address-v2` is the same entry on
+   *  the CAP-71-02 arm, whose signature payload also names that address: a decision treats
+   *  the two alike. `address-with-delegates` adds delegated signers (CAP-71-01) and is refused
+   *  by name. `source-account` defers to the envelope's signature, which on a relayer-built
+   *  envelope is the RELAYER's account. `other` is an arm this decoder does not know. */
+  credentials: 'address' | 'address-v2' | 'address-with-delegates' | 'source-account' | 'other'
+  /** The authorizing address, for address credentials (with delegates, the top-level one).
+   *  Null otherwise. */
   address: string | null
   root: RelayInvocation
   /** Every invocation below the root, depth first, flattened. */

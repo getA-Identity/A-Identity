@@ -14,14 +14,21 @@
  * check.
  */
 import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 
-import { Account, BASE_FEE, Keypair, Networks, Operation, SorobanDataBuilder, TransactionBuilder, hash, rpc, xdr } from '@stellar/stellar-sdk'
+import { Account, Address, BASE_FEE, FeeBumpTransaction, Keypair, Networks, Operation, SorobanDataBuilder, TransactionBuilder, hash, nativeToScVal, rpc, xdr } from '@stellar/stellar-sdk'
+import type { Transaction } from '@stellar/stellar-sdk'
 
 import { getChainById } from '../chains/registry.js'
+import { networkPassphrase } from '../chains/stellar/client.js'
+import { ARCHIVE_FROZEN_BEFORE, AUTH_V2_FACTS, V2_FEE_BUMP, V2_TRANSFER, V2_TWO_SIGNERS, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
+import type { RpcTxResultFixture } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
 import { loadStellarSettlementsResult } from '../storage.js'
 import type { StellarSettlementRecord } from '../storage.js'
 import type { SettlementToken } from '../chains/types.js'
+import { confirmStellarTransfer } from './confirm.js'
+import type { TransferExpectation } from './confirm.js'
 import {
   authEntriesFromEnvelope,
   decodeAuthEntry,
@@ -131,9 +138,188 @@ const baseDeps = (over: Partial<StellarSettleDeps> = {}): StellarSettleDeps => (
   ...over,
 })
 
+// -- CAP-71: the ADDRESS_V2 and ADDRESS_WITH_DELEGATES arms ------------------------------
+//
+// SDK 17 records CAP-71 v2 credentials by default, and a stock @x402/stellar 2.32 buyer
+// signs on the ADDRESS_V2 arm. The fixtures are real third-party testnet transactions
+// (chains/stellar/fixtures/auth-v2-fixtures.ts), so the v2 payload is pinned to signatures a
+// real wallet made, not to one this file computed and then agreed with. The synthetic entries
+// below are signed only by keys derived from fixed seeds, which have never held anything;
+// nothing here reaches a network.
+//
+// These assertions ride as subtests inside the existing top-level tests they extend, so the
+// declared test count published in asp/proof.ts and the docs is unchanged.
+
+const V2 = AUTH_V2_FACTS.V2_TRANSFER
+const V2_REQ: StellarRequirements = { ...REQ, payTo: V2.payTo, maxAmountRequired: V2.amount }
+
+/** The one authorization entry a fixture transaction carries, unwrapping a fee bump. */
+function fixtureEntry(result: RpcTxResultFixture): xdr.SorobanAuthorizationEntry {
+  const env = xdr.TransactionEnvelope.fromXDR(result.envelopeXdr, 'base64')
+  const tx = env.type === 'envelopeTypeTxFeeBump' ? env.feeBump.tx.innerTx.v1.tx : xdr.expectUnionVariant(env, 'envelopeTypeTx').v1.tx
+  const auth = xdr.expectUnionVariant(tx.operations[0].body, 'invokeHostFunction').invokeHostFunctionOp.auth
+  assert.equal(auth.length, 1, `${result.txHash} carries exactly one authorization entry`)
+  return auth[0]
+}
+
+/** The address credentials on any address arm; with delegates, the top-level ones. */
+function credsOf(entry: xdr.SorobanAuthorizationEntry): xdr.SorobanAddressCredentials {
+  const c = entry.credentials
+  if (c.type === 'sorobanCredentialsAddress') return c.address
+  if (c.type === 'sorobanCredentialsAddressV2') return c.addressV2
+  if (c.type === 'sorobanCredentialsAddressWithDelegates') return c.addressWithDelegates.addressCredentials
+  throw new Error(`no address credentials on ${c.type}`)
+}
+
+/** The same credentials and invocation on another arm. XDR values are immutable, so it is rebuilt. */
+function onArm(
+  entry: xdr.SorobanAuthorizationEntry,
+  arm: 'address' | 'v2' | 'delegates',
+  delegates: xdr.SorobanDelegateSignature[] = [],
+): xdr.SorobanAuthorizationEntry {
+  const ca = credsOf(entry)
+  const credentials =
+    arm === 'address'
+      ? xdr.SorobanCredentials.sorobanCredentialsAddress(ca)
+      : arm === 'v2'
+        ? xdr.SorobanCredentials.sorobanCredentialsAddressV2(ca)
+        : xdr.SorobanCredentials.sorobanCredentialsAddressWithDelegates(
+            new xdr.SorobanAddressCredentialsWithDelegates({ addressCredentials: ca, delegates }),
+          )
+  return new xdr.SorobanAuthorizationEntry({ credentials, rootInvocation: entry.rootInvocation })
+}
+
+/**
+ * A preimage built here, independently of settle.ts: 'legacy' is EnvelopeType 9, 'v2' is
+ * EnvelopeType 10, which adds `address` between the expiry and the invocation.
+ */
+function preimageOf(
+  kind: 'legacy' | 'v2',
+  c: { nonce: bigint; signatureExpirationLedger: number; address: xdr.ScAddress },
+  invocation: xdr.SorobanAuthorizedInvocation,
+  passphrase: string = Networks.TESTNET,
+): xdr.HashIdPreimage {
+  const networkId = hash(Buffer.from(passphrase))
+  return kind === 'legacy'
+    ? xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
+        new xdr.HashIdPreimageSorobanAuthorization({ networkId, nonce: c.nonce, signatureExpirationLedger: c.signatureExpirationLedger, invocation }),
+      )
+    : xdr.HashIdPreimage.envelopeTypeSorobanAuthorizationWithAddress(
+        new xdr.HashIdPreimageSorobanAuthorizationWithAddress({
+          networkId,
+          nonce: c.nonce,
+          signatureExpirationLedger: c.signatureExpirationLedger,
+          address: c.address,
+          invocation,
+        }),
+      )
+}
+
+const digestOf = (...args: Parameters<typeof preimageOf>): Buffer => Buffer.from(hash(preimageOf(...args).toXDR()))
+
+/** The { public_key, signature } pairs of a classic-account signature, in order. */
+function accountSigPairs(sig: xdr.ScVal): { signer: string; signature: Buffer }[] {
+  return (xdr.expectUnionVariant(sig, 'scvVec').vec ?? []).map((m) => {
+    const fields = xdr.expectUnionVariant(m, 'scvMap').map ?? []
+    const field = (name: string) => {
+      const f = fields.find((e) => e.key.type === 'scvSymbol' && e.key.sym.toString() === name)
+      if (!f) throw new Error(`no ${name} in the signature map`)
+      return Buffer.from(xdr.expectUnionVariant(f.val, 'scvBytes').bytes.toBytes())
+    }
+    return { signer: Address.account(field('public_key')).toString(), signature: field('signature') }
+  })
+}
+
+/** A classic-account signature vec: one { public_key, signature } map per key, over `digest`. */
+const accountSig = (keys: Keypair[], digest: Buffer): xdr.ScVal =>
+  xdr.ScVal.scvVec(
+    keys.map((kp) =>
+      xdr.ScVal.scvMap([
+        new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('public_key'), val: xdr.ScVal.scvBytes(kp.rawPublicKey()) }),
+        new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('signature'), val: xdr.ScVal.scvBytes(kp.sign(digest)) }),
+      ]),
+    ),
+  )
+
+/** transfer(from, SELLER, PAID) on the testnet USDC SAC: exactly what REQ prices. */
+const transferToSeller = (from: string): xdr.SorobanAuthorizedInvocation =>
+  new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new xdr.InvokeContractArgs({
+        contractAddress: new Address(SAC).toScAddress(),
+        functionName: 'transfer',
+        args: [new Address(from).toScVal(), new Address(SELLER).toScVal(), nativeToScVal(PAID, { type: 'i128' })],
+      }),
+    ),
+    subInvocations: [],
+  })
+
+/**
+ * An entry a throwaway key signs for itself, paying REQ exactly. `signOver` picks the payload
+ * the signature covers and `preimageAddress` the address written into a v2 one, so a test can
+ * build a signature over the wrong payload on purpose.
+ */
+function throwawayEntry(
+  kp: Keypair,
+  opts: { arm: 'address' | 'v2'; nonce: bigint; signOver: 'legacy' | 'v2'; preimageAddress?: string },
+): xdr.SorobanAuthorizationEntry {
+  const invocation = transferToSeller(kp.publicKey())
+  const own = new Address(kp.publicKey()).toScAddress()
+  const named = opts.preimageAddress ? new Address(opts.preimageAddress).toScAddress() : own
+  const digest = digestOf(opts.signOver, { nonce: opts.nonce, signatureExpirationLedger: EXPIRES_AT, address: named }, invocation)
+  const ca = new xdr.SorobanAddressCredentials({ address: own, nonce: opts.nonce, signatureExpirationLedger: EXPIRES_AT, signature: accountSig([kp], digest) })
+  return new xdr.SorobanAuthorizationEntry({
+    credentials: opts.arm === 'v2' ? xdr.SorobanCredentials.sorobanCredentialsAddressV2(ca) : xdr.SorobanCredentials.sorobanCredentialsAddress(ca),
+    rootInvocation: invocation,
+  })
+}
+
+const authPayload = (entry: xdr.SorobanAuthorizationEntry) => ({ authEntryXdr: entry.toXDR('base64') })
+
+/** Verify against the V2_TRANSFER quote, with a ledger 100 behind its expiry unless told otherwise. */
+const verifyV2 = (payloadIn: unknown, over: Partial<StellarSettleDeps> = {}, req: StellarRequirements = V2_REQ) =>
+  verifyStellarPayment({
+    chain: CHAIN, token: TOKEN, requirements: req, payload: payloadIn, limits: LIMITS,
+    deps: baseDeps({ server: ledgerServer(V2.expirationLedger - 100), ...over }),
+  })
+
+/** The real SDK client answering one recorded getTransaction, and NOT_FOUND for any other hash. */
+function recordedTxServer(result: Record<string, unknown> & { txHash: string }): rpc.Server {
+  const server = new rpc.Server('https://recorded.invalid/rpc')
+  server.httpClient.post = (async (_url: string, body: unknown) => {
+    const asked = (body as { params?: { hash?: string } } | undefined)?.params?.hash
+    const answer =
+      asked === result.txHash
+        ? result
+        : { status: 'NOT_FOUND', latestLedger: 0, latestLedgerCloseTime: '0', oldestLedger: 0, oldestLedgerCloseTime: '0' }
+    return { data: { jsonrpc: '2.0', id: 1, result: answer }, headers: {}, config: {}, status: 200, statusText: 'OK' }
+  }) as typeof server.httpClient.post
+  return server
+}
+
+type ArchivedTx = { hash: string; envelopeXdr: string; resultXdr: string; resultMetaXdr: string | null; ledger: number; feeChargedStroops: string; archivedAt: string }
+
+/**
+ * The records in soroban/releases/tx-archive archived before this rail read CAP-71 arms (all
+ * of them were written 2026-10-01 to 2026-10-04, ARCHIVE_FROZEN_BEFORE). A record archived
+ * later, a v2 sale of our own for one, is not part of this frozen set, so it cannot move the
+ * counts pinned on it.
+ */
+function archivedBeforeV2(): { chainId: string; rec: ArchivedTx }[] {
+  const dir = new URL('../../../soroban/releases/tx-archive/', import.meta.url)
+  const out: { chainId: string; rec: ArchivedTx }[] = []
+  for (const chainId of ['stellar', 'stellar-testnet']) {
+    for (const f of readdirSync(new URL(`${chainId}/`, dir)).filter((n) => n.endsWith('.json')).sort()) {
+      const rec = JSON.parse(readFileSync(new URL(`${chainId}/${f}`, dir), 'utf8')) as ArchivedTx
+      if (rec.archivedAt < ARCHIVE_FROZEN_BEFORE) out.push({ chainId, rec })
+    }
+  }
+  return out
+}
+
 // ── decoding real bytes ──────────────────────────────────────────────────────────────
 
-test('a real signed entry decodes to exactly what the buyer authorized', () => {
+test('a real signed entry decodes to exactly what the buyer authorized', async (t) => {
   const p = parseStellarPayload(payload())
   assert.equal(p.ok, true)
   if (!p.ok) return
@@ -148,6 +334,86 @@ test('a real signed entry decodes to exactly what the buyer authorized', () => {
   assert.equal(d.auth.from, BUYER)
   assert.equal(d.auth.to, SELLER)
   assert.equal(d.auth.amount, PAID)
+
+  await t.test('ADDRESS_V2: a real v2 entry decodes to the same fields, read from addressV2', () => {
+    const v2 = decodeAuthEntry(fixtureEntry(V2_TRANSFER))
+    assert.equal(v2.ok, true, v2.ok ? '' : v2.reason)
+    if (!v2.ok) return
+    const { entry: _entry, ...fields } = v2.auth
+    assert.deepEqual(fields, {
+      payer: V2.payer,
+      nonce: V2.nonce,
+      expirationLedger: V2.expirationLedger,
+      contract: V2.sac,
+      fn: 'transfer',
+      from: V2.payer,
+      to: V2.payTo,
+      amount: BigInt(V2.amount),
+    })
+    assert.equal(v2.auth.entry.credentials.type, 'sorobanCredentialsAddressV2')
+  })
+
+  // Every authorization entry we cited before this rail read ADDRESS_V2 (soroban/releases/
+  // tx-archive): none is on a CAP-71 arm, so each must answer exactly as it did before.
+  await t.test('unchanged: every archived authorization keeps its legacy verdict, and both archived sales still verify and confirm', async () => {
+    const verdicts: Record<string, number> = {}
+    const sales: { chainId: string; hash: string; auth: Extract<ReturnType<typeof decodeAuthEntry>, { ok: true }>['auth']; fee: string; rec: ArchivedTx }[] = []
+    const archived = archivedBeforeV2()
+    assert.equal(archived.length, 92)
+    for (const { chainId, rec } of archived) {
+      const chain = getChainById(chainId)!
+      const parsed = TransactionBuilder.fromXDR(rec.envelopeXdr, networkPassphrase(chain))
+      const inner = parsed instanceof FeeBumpTransaction ? parsed.innerTransaction : parsed
+      for (const op of inner.operations) {
+        if (op.type !== 'invokeHostFunction') continue
+        for (const entry of op.auth ?? []) {
+          assert.ok(['sorobanCredentialsAddress', 'sorobanCredentialsSourceAccount'].includes(entry.credentials.type), `${rec.hash} is not on a CAP-71 arm`)
+          const got = decodeAuthEntry(entry)
+          const k = got.ok ? 'ok' : got.code
+          verdicts[k] = (verdicts[k] ?? 0) + 1
+          if (!got.ok && got.code === 'source_account_credentials') {
+            assert.equal(
+              got.reason,
+              'this entry uses source-account credentials, which authorize whoever submits the transaction. On this ' +
+                'rail we submit, so that would make us the payer. Sign an address credential for your own account instead.',
+            )
+          }
+          if (got.ok) sales.push({ chainId, hash: rec.hash, auth: got.auth, fee: rec.feeChargedStroops, rec })
+        }
+      }
+    }
+    assert.deepEqual(verdicts, { source_account_credentials: 44, wrong_invocation: 26, ok: 2 })
+    assert.deepEqual(sales.map((s) => `${s.chainId}:${s.hash.slice(0, 8)}`).sort(), ['stellar-testnet:6d877992', 'stellar:f213371c'])
+    for (const s of sales) {
+      const chain = getChainById(s.chainId)!
+      const other = getChainById(s.chainId === 'stellar' ? 'stellar-testnet' : 'stellar')!
+      assert.deepEqual(verifyAuthSignature(chain, s.auth), { ok: true }, `${s.hash} verifies on its own network`)
+      const elsewhere = verifyAuthSignature(other, s.auth)
+      assert.equal(elsewhere.ok, false, `${s.hash} does not verify on the other network`)
+      if (!elsewhere.ok) {
+        assert.equal(
+          elsewhere.reason,
+          `the signature does not verify for ${s.auth.payer} over ${other.caip2}. If you signed against a different network passphrase, that is what this looks like.`,
+        )
+      }
+      // The archived answer through the SDK's own getTransaction parser.
+      const env = xdr.TransactionEnvelope.fromXDR(s.rec.envelopeXdr, 'base64')
+      const server = recordedTxServer({
+        status: 'SUCCESS', txHash: s.hash, latestLedger: s.rec.ledger + 10, latestLedgerCloseTime: '0',
+        oldestLedger: s.rec.ledger - 10, oldestLedgerCloseTime: '0', ledger: s.rec.ledger, createdAt: '0',
+        applicationOrder: 1, feeBump: env.type === 'envelopeTypeTxFeeBump',
+        envelopeXdr: s.rec.envelopeXdr, resultXdr: s.rec.resultXdr, resultMetaXdr: s.rec.resultMetaXdr,
+      })
+      const expect: TransferExpectation = { sac: s.auth.contract, to: s.auth.to, from: s.auth.payer, amountRaw: s.auth.amount, authNonce: s.auth.nonce }
+      const c = await confirmStellarTransfer(chain, s.hash, expect, { server, timeoutMs: 1, pollMs: 1, sleep: async () => {} })
+      assert.equal(c.confirmed, true, c.confirmed ? '' : `${s.hash}: ${c.reason}`)
+      if (c.confirmed) {
+        assert.equal(c.authNonce, s.auth.nonce)
+        assert.equal(c.feeChargedStroops, s.fee)
+      }
+    }
+    assert.deepEqual(sales.map((s) => s.fee).sort(), ['22973', '23479'])
+  })
 })
 
 test('a payload without authEntryXdr is refused rather than half-read', () => {
@@ -163,7 +429,7 @@ test('a payload without authEntryXdr is refused rather than half-read', () => {
  * broadcast. It is not a malformed payload; it is a well-formed authorization for the
  * wrong party, which is why it has its own code.
  */
-test('source-account credentials are refused with their own reason', () => {
+test('source-account credentials are refused with their own reason', async (t) => {
   const entry = new xdr.SorobanAuthorizationEntry({
     credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
     rootInvocation: xdr.SorobanAuthorizationEntry.fromXDR(ENTRY, 'base64').rootInvocation,
@@ -174,6 +440,59 @@ test('source-account credentials are refused with their own reason', () => {
     assert.equal(d.code, 'source_account_credentials')
     assert.match(d.reason, /we submit, so that would make us the payer/)
   }
+
+  // Delegated credentials get their own code, never this one. They used to share it, with a
+  // reason about source accounts that described nothing the buyer had sent.
+  await t.test('delegated: a real ADDRESS_WITH_DELEGATES entry is refused by name on both carriers', async () => {
+    for (const carried of [{ transaction: WITH_DELEGATES.envelopeXdr }, authPayload(fixtureEntry(WITH_DELEGATES))]) {
+      const r = await verifyV2(carried)
+      assert.equal(r.isValid, false)
+      if (r.isValid) continue
+      assert.equal(r.code, 'delegated_credentials')
+      assert.notEqual(r.code, 'source_account_credentials')
+      assert.match(r.invalidReason, /delegated signers \(CAP-71 ADDRESS_WITH_DELEGATES\)/)
+      assert.match(r.invalidReason, /plain address credential \(ADDRESS or ADDRESS_V2\)/)
+      assert.match(r.invalidReason, /settled scheme/)
+    }
+  })
+
+  // The refusal is about the arm, not about a bad signature: an entry whose every signature
+  // verifies is refused the same way, and so is one with no delegates at all.
+  await t.test('delegated: refused when every signature verifies, with no delegates, and for real v2 credentials relabeled', async () => {
+    const payer = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 21))
+    const delegate = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 22))
+    const invocation = transferToSeller(payer.publicKey())
+    const top = { nonce: 77n, signatureExpirationLedger: EXPIRES_AT, address: new Address(payer.publicKey()).toScAddress() }
+    // One payload for the whole tree, bound to the TOP-LEVEL address (CAP-71-01).
+    const p = digestOf('v2', top, invocation)
+    const allValid = new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddressWithDelegates(
+        new xdr.SorobanAddressCredentialsWithDelegates({
+          addressCredentials: new xdr.SorobanAddressCredentials({ ...top, signature: accountSig([payer], p) }),
+          delegates: [
+            new xdr.SorobanDelegateSignature({
+              address: new Address(delegate.publicKey()).toScAddress(),
+              signature: accountSig([delegate], p),
+              nestedDelegates: [],
+            }),
+          ],
+        }),
+      ),
+      rootInvocation: invocation,
+    })
+    // The control: both signatures really do verify over that payload.
+    const wd = xdr.expectUnionVariant(allValid.credentials, 'sorobanCredentialsAddressWithDelegates').addressWithDelegates
+    for (const { signer, signature } of [...accountSigPairs(wd.addressCredentials.signature), ...accountSigPairs(wd.delegates[0].signature)]) {
+      assert.equal(Keypair.fromPublicKey(signer).verify(p, signature), true)
+    }
+    const empty = onArm(throwawayEntry(payer, { arm: 'v2', nonce: 78n, signOver: 'v2' }), 'delegates', [])
+    const relabeled = onArm(fixtureEntry(V2_TRANSFER), 'delegates', [])
+    for (const [name, e, req] of [['all valid', allValid, REQ], ['no delegates', empty, REQ], ['relabeled v2', relabeled, V2_REQ]] as const) {
+      const r = await verifyV2(authPayload(e), { server: ledgerServer(EXPIRES_AT - 100) }, req)
+      assert.equal(r.isValid, false, name)
+      if (!r.isValid) assert.equal(r.code, 'delegated_credentials', name)
+    }
+  })
 })
 
 /** The address credentials of an entry this file knows to carry them. */
@@ -197,12 +516,71 @@ function withSignature(entry: xdr.SorobanAuthorizationEntry, signature: xdr.ScVa
 
 // ── the signature, checked against the real one ──────────────────────────────────────
 
-test('the real signature verifies over the network it was signed for', () => {
+test('the real signature verifies over the network it was signed for', async (t) => {
   const entry = xdr.SorobanAuthorizationEntry.fromXDR(ENTRY, 'base64')
   const d = decodeAuthEntry(entry)
   assert.equal(d.ok, true)
   if (!d.ok) return
   assert.deepEqual(verifyAuthSignature(CHAIN, d.auth), { ok: true })
+
+  // The preimage is pinned to a signature a real wallet made, not to this file's reading of
+  // CAP-71: the payer's key verifies over exactly one of the candidate payloads.
+  await t.test('ADDRESS_V2: the payload is sha256 of the WithAddress preimage, pinned to a real signature', () => {
+    const v2Entry = fixtureEntry(V2_TRANSFER)
+    const ca = credsOf(v2Entry)
+    const v2Pre = preimageOf('v2', ca, v2Entry.rootInvocation)
+    const legacyPre = preimageOf('legacy', ca, v2Entry.rootInvocation)
+    const v2Digest = digestOf('v2', ca, v2Entry.rootInvocation)
+    const legacyDigest = digestOf('legacy', ca, v2Entry.rootInvocation)
+    const pubnetDigest = digestOf('v2', ca, v2Entry.rootInvocation, Networks.PUBLIC)
+    assert.equal(v2Digest.toString('hex'), V2.v2PayloadHex)
+    assert.equal(legacyDigest.toString('hex'), V2.legacyPayloadHex)
+    // The union discriminant leads the XDR: EnvelopeType 10 for v2, 9 for the legacy payload.
+    assert.equal(Buffer.from(v2Pre.toXDR()).subarray(0, 4).toString('hex'), '0000000a')
+    assert.equal(Buffer.from(legacyPre.toXDR()).subarray(0, 4).toString('hex'), '00000009')
+    const [only, ...rest] = accountSigPairs(ca.signature)
+    assert.equal(rest.length, 0)
+    assert.equal(only.signer, V2.payer)
+    const key = Keypair.fromPublicKey(V2.payer)
+    assert.equal(key.verify(v2Digest, only.signature), true, 'the v2 payload is what the wallet signed')
+    assert.equal(key.verify(legacyDigest, only.signature), false, 'the legacy payload is not')
+    assert.equal(key.verify(pubnetDigest, only.signature), false, 'nor the v2 payload under the pubnet passphrase')
+  })
+
+  await t.test('ADDRESS_V2: the real v2 signature verifies on testnet and not on pubnet, with the v2 reason', () => {
+    const v2 = decodeAuthEntry(fixtureEntry(V2_TRANSFER))
+    assert.equal(v2.ok, true)
+    if (!v2.ok) return
+    assert.deepEqual(verifyAuthSignature(CHAIN, v2.auth), { ok: true })
+    const r = verifyAuthSignature(PUBNET, v2.auth)
+    assert.equal(r.ok, false)
+    if (!r.ok) {
+      assert.equal(
+        r.reason,
+        `the signature does not verify for ${V2.payer} over stellar:pubnet with the ADDRESS_V2 payload ` +
+          '(ENVELOPE_TYPE_SOROBAN_AUTHORIZATION_WITH_ADDRESS, which includes your address). If you signed against a ' +
+          'different network passphrase, or signed the legacy payload for an ADDRESS_V2 entry, that is what this looks like.',
+      )
+      assert.match(r.reason, /ADDRESS_V2 payload/)
+      assert.match(r.reason, /different network passphrase/)
+    }
+  })
+
+  await t.test('only the two address arms are checked; any other arm is refused, never thrown on', () => {
+    const real = decodeAuthEntry(entry)
+    assert.equal(real.ok, true)
+    if (!real.ok) return
+    const asSource = { ...real.auth, entry: new xdr.SorobanAuthorizationEntry({ credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(), rootInvocation: entry.rootInvocation }) }
+    const asDelegated = { ...real.auth, entry: onArm(entry, 'delegates') }
+    assert.deepEqual(verifyAuthSignature(CHAIN, asSource), {
+      ok: false,
+      reason: 'only ADDRESS and ADDRESS_V2 signatures are checked here; this entry is sorobanCredentialsSourceAccount',
+    })
+    assert.deepEqual(verifyAuthSignature(CHAIN, asDelegated), {
+      ok: false,
+      reason: 'only ADDRESS and ADDRESS_V2 signatures are checked here; this entry is sorobanCredentialsAddressWithDelegates',
+    })
+  })
 })
 
 /**
@@ -220,7 +598,7 @@ test('a testnet signature does not verify against pubnet', () => {
   if (!r.ok) assert.match(r.reason, /different network passphrase/)
 })
 
-test('one flipped byte in the signature is caught', () => {
+test('one flipped byte in the signature is caught', async (t) => {
   const real = xdr.SorobanAuthorizationEntry.fromXDR(ENTRY, 'base64')
   // A real entry wraps the {public_key, signature} map in a VEC, because Soroban allows an
   // account to satisfy one authorization with several signatures. Reading it as a bare map
@@ -238,6 +616,57 @@ test('one flipped byte in the signature is caught', () => {
   const r = verifyAuthSignature(CHAIN, d.auth)
   assert.equal(r.ok, false)
   if (!r.ok) assert.match(r.reason, /does not verify/)
+
+  await t.test('ADDRESS_V2: neither arm accepts the other arm\'s payload', () => {
+    // The real v2 credentials relabeled onto the legacy arm: a real signature, over the
+    // wrong payload for that arm. Refused with the legacy reason, byte for byte.
+    const v2AsLegacy = decodeAuthEntry(onArm(fixtureEntry(V2_TRANSFER), 'address'))
+    assert.equal(v2AsLegacy.ok, true)
+    if (v2AsLegacy.ok) {
+      assert.deepEqual(verifyAuthSignature(CHAIN, v2AsLegacy.auth), {
+        ok: false,
+        reason: `the signature does not verify for ${V2.payer} over stellar:testnet. If you signed against a different network passphrase, that is what this looks like.`,
+      })
+    }
+    // Our own legacy settlement 3da74634 relabeled onto ADDRESS_V2: refused with the v2 reason.
+    const legacyAsV2 = decodeAuthEntry(onArm(xdr.SorobanAuthorizationEntry.fromXDR(ENTRY, 'base64'), 'v2'))
+    assert.equal(legacyAsV2.ok, true)
+    if (legacyAsV2.ok) {
+      const r = verifyAuthSignature(CHAIN, legacyAsV2.auth)
+      assert.equal(r.ok, false)
+      if (!r.ok) assert.match(r.reason, new RegExp(`^the signature does not verify for ${BUYER} over stellar:testnet with the ADDRESS_V2 payload`))
+    }
+    // A fresh ADDRESS_V2 entry whose key signed the legacy payload instead.
+    const kp = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 23))
+    const legacySigned = decodeAuthEntry(throwawayEntry(kp, { arm: 'v2', nonce: 1n, signOver: 'legacy' }))
+    assert.equal(legacySigned.ok, true)
+    if (legacySigned.ok) {
+      const r = verifyAuthSignature(CHAIN, legacySigned.auth)
+      assert.equal(r.ok, false)
+      if (!r.ok) assert.match(r.reason, /signed the legacy payload for an ADDRESS_V2 entry/)
+    }
+  })
+
+  await t.test('ADDRESS_V2: a v2 payload naming another address is a bad signature; naming your own passes', async () => {
+    const kp = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 24))
+    // Signed over a WithAddress preimage that names the payee, while credentialed to itself.
+    const wrong = await verifyStellarPayment({
+      chain: CHAIN, token: TOKEN, requirements: REQ, limits: LIMITS, deps: baseDeps(),
+      payload: authPayload(throwawayEntry(kp, { arm: 'v2', nonce: 2n, signOver: 'v2', preimageAddress: SELLER })),
+    })
+    assert.equal(wrong.isValid, false)
+    if (!wrong.isValid) {
+      assert.equal(wrong.code, 'bad_signature')
+      assert.match(wrong.invalidReason, /with the ADDRESS_V2 payload/)
+    }
+    // The control: the same key over its own address is a payment.
+    const right = await verifyStellarPayment({
+      chain: CHAIN, token: TOKEN, requirements: REQ, limits: LIMITS, deps: baseDeps(),
+      payload: authPayload(throwawayEntry(kp, { arm: 'v2', nonce: 2n, signOver: 'v2' })),
+    })
+    assert.equal(right.isValid, true, right.isValid ? '' : right.invalidReason)
+    if (right.isValid) assert.equal(right.auth.payer, kp.publicKey())
+  })
 })
 
 /**
@@ -245,7 +674,7 @@ test('one flipped byte in the signature is caught', () => {
  * the entry is credentialed to the buyer, the bytes are a real ed25519 signature, and only
  * comparing the embedded public key to the credentialed address catches it.
  */
-test('a real signature from a different key does not pass as the payer', () => {
+test('a real signature from a different key does not pass as the payer', async (t) => {
   const real = xdr.SorobanAuthorizationEntry.fromXDR(ENTRY, 'base64')
   const attacker = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 7))
   const ca = addressCredentials(real)
@@ -275,17 +704,79 @@ test('a real signature from a different key does not pass as the payer', () => {
   const r = verifyAuthSignature(CHAIN, d.auth)
   assert.equal(r.ok, false, 'a valid signature by the wrong key must not be accepted')
   if (!r.ok) assert.match(r.reason, /credentialed to .* but signed by/)
+
+  await t.test('ADDRESS_V2: a valid signature over the right v2 payload by the wrong key is not the payer', () => {
+    const v2Entry = fixtureEntry(V2_TRANSFER)
+    const ca = credsOf(v2Entry)
+    const attacker = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 25))
+    const forged = new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(
+        new xdr.SorobanAddressCredentials({
+          address: ca.address,
+          nonce: ca.nonce,
+          signatureExpirationLedger: ca.signatureExpirationLedger,
+          signature: accountSig([attacker], digestOf('v2', ca, v2Entry.rootInvocation)),
+        }),
+      ),
+      rootInvocation: v2Entry.rootInvocation,
+    })
+    const d = decodeAuthEntry(forged)
+    assert.equal(d.ok, true)
+    if (!d.ok) return
+    const v = verifyAuthSignature(CHAIN, d.auth)
+    assert.equal(v.ok, false)
+    if (!v.ok) assert.match(v.reason, /credentialed to .* but signed by/)
+  })
+
+  // Multisig is refused on both arms alike: every signature must be the payer's own key. The
+  // real entry carries an extra signer first and the master key second, both valid on chain.
+  await t.test('ADDRESS_V2: a real two-signer v2 entry is refused, with the same reason the legacy arm gives', () => {
+    const two = fixtureEntry(V2_TWO_SIGNERS)
+    const facts = AUTH_V2_FACTS.V2_TWO_SIGNERS
+    assert.deepEqual(accountSigPairs(credsOf(two).signature).map((s) => s.signer), [facts.extraSigner, facts.payer])
+    const reasons = [two, onArm(two, 'address')].map((e) => {
+      const d = decodeAuthEntry(e)
+      assert.equal(d.ok, true)
+      if (!d.ok) return ''
+      const v = verifyAuthSignature(CHAIN, d.auth)
+      assert.equal(v.ok, false)
+      return v.ok ? '' : v.reason
+    })
+    assert.equal(reasons[0], `the entry is credentialed to ${facts.payer} but signed by ${facts.extraSigner}`)
+    assert.equal(reasons[1], reasons[0])
+  })
 })
 
 // ── verify, end to end ───────────────────────────────────────────────────────────────
 
-test('a payment matching the quote verifies', async () => {
+test('a payment matching the quote verifies', async (t) => {
   const r = await verifyStellarPayment({ chain: CHAIN, token: TOKEN, requirements: REQ, payload: payload(), limits: LIMITS, deps: baseDeps() })
   assert.equal(r.isValid, true, r.isValid ? '' : r.invalidReason)
   if (r.isValid) {
     assert.equal(r.auth.payer, BUYER)
     assert.equal(r.key, stellarPaymentKey('stellar:testnet', SAC, BUYER, NONCE))
   }
+
+  await t.test('ADDRESS_V2: a real v2 payment verifies on both carriers, and through a fee bump', async () => {
+    const key = stellarPaymentKey('stellar:testnet', SAC, V2.payer, V2.nonce)
+    for (const carried of [{ transaction: V2_TRANSFER.envelopeXdr }, authPayload(fixtureEntry(V2_TRANSFER))]) {
+      const v = await verifyV2(carried)
+      assert.equal(v.isValid, true, v.isValid ? '' : v.invalidReason)
+      if (v.isValid) {
+        assert.equal(v.auth.payer, V2.payer)
+        assert.equal(v.key, key, 'the replay key has no arm in it, exactly as for a legacy entry')
+      }
+    }
+    // The relayer-submitted one: the envelope is a fee bump, and the entry is read through it.
+    const bumped = AUTH_V2_FACTS.V2_FEE_BUMP
+    const v = await verifyV2(
+      { transaction: V2_FEE_BUMP.envelopeXdr },
+      { server: ledgerServer(bumped.expirationLedger - 100) },
+      { ...REQ, payTo: bumped.payTo, maxAmountRequired: bumped.amount },
+    )
+    assert.equal(v.isValid, true, v.isValid ? '' : v.invalidReason)
+    if (v.isValid) assert.equal(v.key, stellarPaymentKey('stellar:testnet', SAC, bumped.payer, bumped.nonce))
+  })
 })
 
 test('requirements naming another network are refused before anything is decoded', async () => {
@@ -324,7 +815,7 @@ test('an authorization for a different contract is not our asset', async () => {
   if (!r.isValid) assert.equal(r.code, 'unsupported_asset')
 })
 
-test('a signature whose expiry the ledger has passed is expired, not merely tight', async () => {
+test('a signature whose expiry the ledger has passed is expired, not merely tight', async (t) => {
   const r = await verifyStellarPayment({
     chain: CHAIN, token: TOKEN, requirements: REQ, payload: payload(), limits: LIMITS,
     deps: baseDeps({ server: ledgerServer(EXPIRES_AT + 1) }),
@@ -349,6 +840,24 @@ test('a signature whose expiry the ledger has passed is expired, not merely tigh
       `the signature expired at ledger ${EXPIRES_AT}; the network is at ${PROTOCOL_30_LATEST_LEDGER.sequence}`,
     )
   }
+
+  // The expiry is read from addressV2 and judged exactly as a legacy one: valid against the
+  // ledger the real SDK parses today, expired at its own expiry ledger, too tight inside the
+  // headroom.
+  await t.test('ADDRESS_V2: a v2 expiry is judged by the same ledger rules', async () => {
+    const carried = authPayload(fixtureEntry(V2_TRANSFER))
+    const now = await verifyV2(carried, { server: recordedLedgerServer() })
+    assert.equal(now.isValid, true, now.isValid ? '' : now.invalidReason)
+    const atExpiry = await verifyV2(carried, { server: ledgerServer(V2.expirationLedger) })
+    assert.equal(atExpiry.isValid, false)
+    if (!atExpiry.isValid) {
+      assert.equal(atExpiry.code, 'expired')
+      assert.equal(atExpiry.invalidReason, `the signature expired at ledger ${V2.expirationLedger}; the network is at ${V2.expirationLedger}`)
+    }
+    const tight = await verifyV2(carried, { server: ledgerServer(V2.expirationLedger - 5) })
+    assert.equal(tight.isValid, false)
+    if (!tight.isValid) assert.equal(tight.code, 'expiring_too_soon')
+  })
 })
 
 /**
@@ -368,7 +877,7 @@ test('a signature with too few ledgers left is refused before we spend a fee on 
   }
 })
 
-test('an authorization already in the spent set cannot be redeemed twice', async () => {
+test('an authorization already in the spent set cannot be redeemed twice', async (t) => {
   const key = stellarPaymentKey('stellar:testnet', SAC, BUYER, NONCE)
   const r = await verifyStellarPayment({
     chain: CHAIN, token: TOKEN, requirements: REQ, payload: payload(), limits: LIMITS,
@@ -376,6 +885,34 @@ test('an authorization already in the spent set cannot be redeemed twice', async
   })
   assert.equal(r.isValid, false)
   if (!r.isValid) assert.equal(r.code, 'already_redeemed')
+
+  // The host keys a consumed nonce by address and nonce, with no arm, so ours does too: a
+  // nonce spent on one arm is spent on the other.
+  await t.test('ADDRESS_V2: one nonce is one redemption, whichever arm carries it', async () => {
+    const spentV2 = await verifyV2(authPayload(fixtureEntry(V2_TRANSFER)), {
+      loadSpent: async () => [stellarPaymentKey('stellar:testnet', SAC, V2.payer, V2.nonce)],
+    })
+    assert.equal(spentV2.isValid, false)
+    if (!spentV2.isValid) assert.equal(spentV2.code, 'already_redeemed')
+
+    const kp = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 26))
+    const legacy = throwawayEntry(kp, { arm: 'address', nonce: 4242n, signOver: 'legacy' })
+    const v2 = throwawayEntry(kp, { arm: 'v2', nonce: 4242n, signOver: 'v2' })
+    const verify = (e: xdr.SorobanAuthorizationEntry, spent: string[]) =>
+      verifyStellarPayment({ chain: CHAIN, token: TOKEN, requirements: REQ, payload: authPayload(e), limits: LIMITS, deps: baseDeps({ loadSpent: async () => spent }) })
+    const first = await verify(legacy, [])
+    const firstV2 = await verify(v2, [])
+    assert.equal(first.isValid, true, first.isValid ? '' : first.invalidReason)
+    assert.equal(firstV2.isValid, true, firstV2.isValid ? '' : firstV2.invalidReason)
+    if (!first.isValid || !firstV2.isValid) return
+    assert.equal(firstV2.key, first.key)
+    assert.equal(first.key, stellarPaymentKey('stellar:testnet', SAC, kp.publicKey(), '4242'))
+    for (const [spentBy, again] of [[first.key, v2], [firstV2.key, legacy]] as const) {
+      const second = await verify(again, [spentBy])
+      assert.equal(second.isValid, false)
+      if (!second.isValid) assert.equal(second.code, 'already_redeemed')
+    }
+  })
 })
 
 /**
@@ -761,7 +1298,7 @@ test('sending both carriers is refused rather than one of them being picked', ()
   assert.equal(parsed.ok, false)
 })
 
-test('an envelope that does not carry exactly one authorized transfer is refused', () => {
+test('an envelope that does not carry exactly one authorized transfer is refused', async (t) => {
   const entry = xdr.SorobanAuthorizationEntry.fromXDR(ENTRY, 'base64')
   // Zero entries: nothing was authorized, so there is nothing to settle against.
   const none = parseStellarPayload({ transaction: envelopeAround([]) })
@@ -771,6 +1308,22 @@ test('an envelope that does not carry exactly one authorized transfer is refused
   const two = parseStellarPayload({ transaction: envelopeAround([entry, entry]) })
   assert.equal(two.ok, false)
   if (!two.ok) assert.match(two.reason, /2 authorization entries/)
+
+  await t.test('ADDRESS_V2: the envelope rules are arm-blind, with the same codes and texts', async () => {
+    const v2Entry = fixtureEntry(V2_TRANSFER)
+    const twoEntries = await verifyV2({ transaction: envelopeAround([v2Entry, v2Entry]) })
+    assert.equal(twoEntries.isValid, false)
+    if (!twoEntries.isValid) {
+      assert.equal(twoEntries.code, 'malformed_payload')
+      assert.equal(twoEntries.invalidReason, "payload.transaction's invokeHostFunction carries 2 authorization entries and a purchase is one; sign exactly one transfer")
+    }
+    const twoOps = await verifyV2({ transaction: envelopeAround([v2Entry], { extraOp: true }) })
+    assert.equal(twoOps.isValid, false)
+    if (!twoOps.isValid) {
+      assert.equal(twoOps.code, 'malformed_payload')
+      assert.equal(twoOps.invalidReason, 'payload.transaction carries 2 operations and a purchase is one invokeHostFunction; send a transaction with exactly one')
+    }
+  })
 })
 
 test('an envelope whose shape is not one invokeHostFunction is refused', () => {
@@ -1116,7 +1669,7 @@ const selfDeps = (rpcSeam: SelfRpc, over: Partial<StellarSettleDeps> = {}): Stel
     ...over,
   })
 
-test('a self broadcast records that we broadcast it and what the fee actually cost us', async () => {
+test('a self broadcast records that we broadcast it and what the fee actually cost us', async (t) => {
   const seam = selfRpc()
   const rows: Record<string, unknown>[] = []
   const r = await settleStellarPayment({
@@ -1138,6 +1691,49 @@ test('a self broadcast records that we broadcast it and what the fee actually co
   // was written down as having cost us nothing.
   assert.equal(rows[0].feeStroops, (INCLUSION_FEE + 33_053n).toString())
   assert.notEqual(rows[0].feeStroops, '0')
+
+  // A v2 sale end to end through the self path: what goes on the wire is the buyer's own
+  // entry, byte for byte and still on the v2 arm, and the confirmation it waits on is bound
+  // to that entry's nonce. Settling v2 without binding its nonce is the half-change that
+  // would take a buyer's money and answer them 202.
+  await t.test('ADDRESS_V2: the entry is broadcast exactly as signed, and the sale binds to its nonce', async () => {
+    const v2Seam = selfRpc()
+    const base = v2Seam.server!
+    const sentTxs: Transaction[] = []
+    const expectations: TransferExpectation[] = []
+    const written: string[] = []
+    const r2 = await settleStellarPayment({
+      chain: CHAIN, token: TOKEN, requirements: V2_REQ, payload: { transaction: V2_TRANSFER.envelopeXdr }, limits: LIMITS,
+      deps: selfDeps(v2Seam, {
+        server: {
+          getLatestLedger: () => base.getLatestLedger(),
+          getAccount: (a: string) => base.getAccount(a),
+          simulateTransaction: (tx: Transaction) => base.simulateTransaction(tx),
+          sendTransaction: (tx: Transaction) => {
+            sentTxs.push(tx)
+            return base.sendTransaction(tx)
+          },
+        } as StellarSettleDeps['server'],
+        confirm: (async (_chain: unknown, txHash: string, expect: TransferExpectation) => {
+          expectations.push(expect)
+          return { confirmed: true, txHash, ledger: V2.ledger, from: V2.payer, amountRaw: V2.amount, asset: SAC, authNonce: expect.authNonce ?? '' }
+        }) as never,
+        persistSpent: async (k: string) => { written.push(k) },
+      }),
+    })
+    assert.equal(r2.success, true, r2.success ? '' : r2.errorReason)
+    assert.equal(sentTxs.length, 1)
+    const op = sentTxs[0].operations[0]
+    assert.equal(op.type, 'invokeHostFunction')
+    if (op.type !== 'invokeHostFunction') return
+    assert.equal(op.auth?.length, 1)
+    assert.equal(op.auth?.[0]?.toXDR('base64'), fixtureEntry(V2_TRANSFER).toXDR('base64'))
+    assert.equal(op.auth?.[0]?.credentials.type, 'sorobanCredentialsAddressV2')
+    assert.equal(expectations.length, 1)
+    assert.equal(expectations[0].authNonce, V2.nonce)
+    assert.equal(expectations[0].from, V2.payer)
+    assert.deepEqual(written.sort(), [stellarPaymentKey('stellar:testnet', SAC, V2.payer, V2.nonce), stellarTxKey('stellar:testnet', TX)].sort())
+  })
 })
 
 test('a simulated fee above the rail ceiling is refused and nothing is submitted', async () => {

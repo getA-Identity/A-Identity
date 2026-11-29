@@ -38,7 +38,7 @@
  * `mcp/src/http/stellar-passkey-routes.ts` is the thin half: it reads the body, calls these,
  * calls the adapter, forwards to the relayer, and picks a status code.
  */
-import type { RelayInspection, RelaySigner } from './chains/stellar/relay-shape.js'
+import type { RelayAuth, RelayInspection, RelaySigner } from './chains/stellar/relay-shape.js'
 import { isAccountId, isContractId } from './chains/stellar/strkey.js'
 import type { ChainDescriptor } from './chains/types.js'
 import { OWNER_ACTIONS, isOwnerAction, ownerKindOf, toRawUnits, type OwnerAction } from './stellar-vault.js'
@@ -308,6 +308,13 @@ function isPasskeyKeyData(keyHex: string): boolean {
   return keyHex.slice(0, 2) === '04' && bytes > 65 && bytes <= 65 + 1023
 }
 
+/**
+ * An entry signed by its own address, on either address arm. The arm changes only the payload
+ * the signature covers (CAP-71-02), and the chain checks that payload, so every decision below
+ * treats `address` and `address-v2` alike and asks the same questions of both.
+ */
+const isAddressCredential = (a: RelayAuth): boolean => a.credentials === 'address' || a.credentials === 'address-v2'
+
 /** What a preflight needs from the registry. Both come from `chain.contracts.smartAccount`. */
 export type RelayPreflightCtx = { smartAccountWasmHash: string | undefined; webauthnVerifier: string | undefined }
 
@@ -320,13 +327,20 @@ export type RelayPreflightCtx = { smartAccountWasmHash: string | undefined; weba
  * Sub-invocations are refused except the one shape a vault owner call can produce through a
  * smart account. Source-account credentials are refused on the kit's `{ func, auth }` carrier
  * because the envelope's source there is the RELAYER's channel account, not anyone we know.
+ * Delegated credentials (CAP-71 ADDRESS_WITH_DELEGATES) are refused on either carrier,
+ * because each delegate's own check would run inside a transaction the relayer pays for.
  */
 export function relayPreflight(inspection: RelayInspection, ctx: RelayPreflightCtx): RelayPreflight {
   const bad = (reason: string): RelayPreflight => ({ ok: false, status: 400, code: 'bad_request', reason })
   if (!inspection.ok) return bad(inspection.reason)
   const { func, auth, carrier } = inspection
   if (auth.length === 0) return bad('no authorization entry was given, so nothing here is signed by anyone; the relayer would pay to fail')
-  if (auth.some((a) => a.credentials === 'other')) return bad('an authorization entry uses a credential kind this relay does not read (delegated or V2 credentials); refused rather than guessed at')
+  if (auth.some((a) => a.credentials === 'address-with-delegates')) {
+    return bad(
+      'an authorization entry carries delegated signers (CAP-71 ADDRESS_WITH_DELEGATES); each delegate\'s own check would run inside a transaction the relayer pays for, and this relay does not read delegates. Sign a plain address credential (ADDRESS or ADDRESS_V2) instead.',
+    )
+  }
+  if (auth.some((a) => a.credentials === 'other')) return bad('an authorization entry uses a credential kind this relay does not read; refused rather than guessed at')
   if (carrier === 'func-auth' && auth.some((a) => a.credentials === 'source-account')) {
     return bad('a source-account authorization on the { func, auth } carrier would be authorized by the relayer\'s own channel account; sign an address credential instead, or send a signed envelope as xdr')
   }
@@ -414,7 +428,7 @@ export function relayPreflight(inspection: RelayInspection, ctx: RelayPreflightC
         return bad(`auth[${i}] authorizes something other than this exact ${func.method}; every entry must be for the host function it rides with`)
       }
       if (a.sub.length > 0) return bad(`auth[${i}] authorizes ${a.sub.length} sub-invocation(s) under ${func.method}; an account adding its own signer needs none`)
-      if (a.credentials !== 'address' || a.address !== account) {
+      if (!isAddressCredential(a) || a.address !== account) {
         return bad(`auth[${i}] is not the smart account ${account} authorizing a change to itself; nothing else may authorize it`)
       }
     }
@@ -446,7 +460,7 @@ export function relayPreflight(inspection: RelayInspection, ctx: RelayPreflightC
           return bad(`auth[${i}] authorizes a sub-invocation outside the target vault's owner entrypoints; refused`)
         }
       }
-      if (a.credentials !== 'address' || a.address !== smartAccount) {
+      if (!isAddressCredential(a) || a.address !== smartAccount) {
         return bad(`auth[${i}] is not the smart account ${smartAccount} authorizing its own execute(); nothing else may authorize it`)
       }
     }
@@ -470,7 +484,7 @@ export function relayPreflight(inspection: RelayInspection, ctx: RelayPreflightC
       return bad(`auth[${i}] authorizes something other than this exact ${func.method}; every entry must be for the host function it rides with`)
     }
     if (a.sub.length > 0) return bad(`auth[${i}] authorizes ${a.sub.length} sub-invocation(s) under ${func.method}; an owner call needs none`)
-    if (a.credentials !== 'address' || !a.address || !isContractId(a.address)) {
+    if (!isAddressCredential(a) || !a.address || !isContractId(a.address)) {
       return bad(`auth[${i}] is not a contract (smart account) authorizing ${func.method}; a G... owner signs through POST /api/stellar/vault/prepare and submit, not through this relay`)
     }
     addresses.push(a.address)

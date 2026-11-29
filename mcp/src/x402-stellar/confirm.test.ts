@@ -4,6 +4,8 @@ import { rpc, xdr, TransactionBuilder, Networks, Keypair } from '@stellar/stella
 
 import { confirmStellarTransfer } from './confirm.js'
 import { getChainById } from '../chains/registry.js'
+import { AUTH_V2_FACTS, V2_FEE_BUMP, V2_TRANSFER, WITH_DELEGATES, rpcAnswer } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
+import type { RpcTxResultFixture } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
 
 /**
  * Real bytes from the live network, captured verbatim. Decoding actual bytes offline is
@@ -74,7 +76,27 @@ const deps = (byHash: Record<string, unknown>) => ({
   sleep: async () => {},
 })
 
-test('our own settlement confirms, and the facts come off the chain not the request', async () => {
+/**
+ * The real SDK client answering one recorded getTransaction (CAP-71 fixtures, real third-party
+ * testnet transactions), and NOT_FOUND for any other hash. Only the socket is replaced, so the
+ * SDK's own parser reads the answer exactly as it reads a live one.
+ */
+function recordedDeps(result: RpcTxResultFixture) {
+  const server = new rpc.Server('https://recorded.invalid/rpc')
+  server.httpClient.post = (async (_url: string, body: unknown) => {
+    const asked = (body as { params?: { hash?: string } } | undefined)?.params?.hash
+    const answer =
+      asked === result.txHash
+        ? rpcAnswer(result)
+        : { jsonrpc: '2.0', id: 1, result: { status: 'NOT_FOUND', latestLedger: 0, latestLedgerCloseTime: '0', oldestLedger: 0, oldestLedgerCloseTime: '0' } }
+    return { data: answer, headers: {}, config: {}, status: 200, statusText: 'OK' }
+  }) as typeof server.httpClient.post
+  return { server, timeoutMs: 1, pollMs: 1, sleep: async () => {} }
+}
+const V2 = AUTH_V2_FACTS.V2_TRANSFER
+const V2_EXPECT = { sac: V2.sac, to: V2.payTo, from: V2.payer, amountRaw: BigInt(V2.amount), authNonce: V2.nonce }
+
+test('our own settlement confirms, and the facts come off the chain not the request', async (t) => {
   const r = await confirmStellarTransfer(CHAIN, HASH, OURS, deps({ [HASH]: success([GASLESS_TRANSFER]) }))
   assert.equal(r.confirmed, true)
   if (!r.confirmed) return
@@ -82,6 +104,34 @@ test('our own settlement confirms, and the facts come off the chain not the requ
   assert.equal(r.from, BUYER)
   assert.equal(r.amountRaw, '2500000')
   assert.equal(r.authNonce, NONCE)
+
+  // The nonce on the ADDRESS_V2 arm binds exactly as the legacy one does. Without it a v2 sale
+  // we broadcast would move the buyer's money and then answer wrong_authorization.
+  await t.test('ADDRESS_V2: a real v2 transfer confirms against its own nonce, read through the SDK parser', async () => {
+    const c = await confirmStellarTransfer(CHAIN, V2.hash, V2_EXPECT, recordedDeps(V2_TRANSFER))
+    assert.equal(c.confirmed, true, c.confirmed ? '' : `${c.code}: ${c.reason}`)
+    if (!c.confirmed) return
+    assert.equal(c.ledger, V2.ledger)
+    assert.equal(c.from, V2.payer)
+    assert.equal(c.amountRaw, V2.amount)
+    assert.equal(c.authNonce, V2.nonce)
+    assert.equal(c.feeChargedStroops, V2.feeChargedStroops)
+  })
+
+  await t.test('ADDRESS_V2: a fee-bumped v2 transfer confirms through its inner transaction', async () => {
+    const bumped = AUTH_V2_FACTS.V2_FEE_BUMP
+    const c = await confirmStellarTransfer(
+      CHAIN,
+      bumped.hash,
+      { sac: bumped.sac, to: bumped.payTo, from: bumped.payer, amountRaw: BigInt(bumped.amount), authNonce: bumped.nonce },
+      recordedDeps(V2_FEE_BUMP),
+    )
+    assert.equal(c.confirmed, true, c.confirmed ? '' : `${c.code}: ${c.reason}`)
+    if (!c.confirmed) return
+    assert.equal(c.ledger, bumped.ledger)
+    assert.equal(c.authNonce, bumped.nonce)
+    assert.equal(c.feeChargedStroops, bumped.feeChargedStroops)
+  })
 })
 
 /**
@@ -90,7 +140,7 @@ test('our own settlement confirms, and the facts come off the chain not the requ
  * had ever paid that amount to our payee confirmed, forever, for anyone. The reviewer
  * pointed at a real unrelated testnet transaction that would have bought a tool for free.
  */
-test('a real payment of the right size, from the right payer, settling a DIFFERENT authorization, is refused', async () => {
+test('a real payment of the right size, from the right payer, settling a DIFFERENT authorization, is refused', async (t) => {
   const r = await confirmStellarTransfer(
     CHAIN,
     HASH,
@@ -102,6 +152,30 @@ test('a real payment of the right size, from the right payer, settling a DIFFERE
   assert.equal(r.code, 'wrong_authorization')
   // It must show the nonce it DID see, or a replay attempt is indistinguishable from a bug.
   assert.ok(r.sawNonces?.some((n) => n.endsWith(NONCE)))
+
+  await t.test('ADDRESS_V2: a v2 transfer carrying another nonce is refused, and names the nonce it did carry', async () => {
+    const c = await confirmStellarTransfer(CHAIN, V2.hash, { ...V2_EXPECT, authNonce: '1' }, recordedDeps(V2_TRANSFER))
+    assert.equal(c.confirmed, false)
+    if (c.confirmed) return
+    assert.equal(c.code, 'wrong_authorization')
+    assert.deepEqual(c.sawNonces, [`${V2.payer}:${V2.nonce}`])
+  })
+
+  // Nothing the verifier accepts produces a delegated entry, so none is bound: even its own
+  // top-level address and nonce confirm nothing here.
+  await t.test('delegated: an ADDRESS_WITH_DELEGATES transaction binds no nonce at all', async () => {
+    const wd = AUTH_V2_FACTS.WITH_DELEGATES
+    const c = await confirmStellarTransfer(
+      CHAIN,
+      wd.hash,
+      { sac: wd.sac, to: wd.payTo, from: wd.account, amountRaw: BigInt(wd.amount), authNonce: wd.nonce },
+      recordedDeps(WITH_DELEGATES),
+    )
+    assert.equal(c.confirmed, false)
+    if (c.confirmed) return
+    assert.equal(c.code, 'wrong_authorization')
+    assert.deepEqual(c.sawNonces, [])
+  })
 })
 
 test('the authorization is checked before the amount, so a replay is named as a replay', async () => {

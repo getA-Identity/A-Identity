@@ -355,7 +355,17 @@ function innerTx(env: xdr.TransactionEnvelope): xdr.Transaction | xdr.Transactio
   }
 }
 
-/** Every authorization nonce the transaction's operations carried, with its payer. */
+/**
+ * Every authorization nonce the transaction's operations carried, with its payer.
+ *
+ * Read from the two address arms the verifier accepts, ADDRESS and ADDRESS_V2. They carry the
+ * same nonce, which the host consumes under the same address whichever arm it rode on
+ * (CAP-71-02), so a v2 sale binds here exactly as a legacy one does. Without the second arm
+ * a v2 settlement would broadcast, move the buyer's money, consume the nonce on chain and
+ * then answer wrong_authorization. Source-account and ADDRESS_WITH_DELEGATES entries are
+ * skipped: the verifier accepts neither, so nothing we broadcast carries one as the payer's
+ * authorization.
+ */
 function noncesIn(tx: rpc.Api.GetSuccessfulTransactionResponse): { address: string; nonce: string }[] {
   const out: { address: string; nonce: string }[] = []
   try {
@@ -364,8 +374,10 @@ function noncesIn(tx: rpc.Api.GetSuccessfulTransactionResponse): { address: stri
       if (op.body.type !== 'invokeHostFunction') continue
       for (const entry of op.body.invokeHostFunctionOp.auth) {
         const creds = entry.credentials
-        if (creds.type !== 'sorobanCredentialsAddress') continue
-        const ca = creds.address
+        let ca: xdr.SorobanAddressCredentials
+        if (creds.type === 'sorobanCredentialsAddress') ca = creds.address
+        else if (creds.type === 'sorobanCredentialsAddressV2') ca = creds.addressV2
+        else continue
         out.push({
           address: Address.fromScAddress(ca.address).toString(),
           nonce: ca.nonce.toString(),
