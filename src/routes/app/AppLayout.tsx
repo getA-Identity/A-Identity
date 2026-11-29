@@ -66,18 +66,29 @@ const NAV_MORE = [
   { to: '/app/wallet', label: 'Wallet', icon: CreditCard },
   { to: '/app/settlements', label: 'Settlements', icon: ArrowLeftRight },
   { to: '/app/earnings', label: 'Earnings', icon: Coins },
+] as const
+
+/**
+ * The vault screens, one per chain, folded under a single Vaults row inside More so the
+ * rail does not grow by a row every time a chain gets a vault page. `label` is what the
+ * breadcrumb says; `short` is the row under Vaults, where the word vault would repeat.
+ */
+const NAV_VAULTS = [
   // Public: reads any Stellar vault with no session. Owner actions ask for one when needed.
-  { to: '/app/vault/stellar', label: 'Stellar vault', icon: Vault },
+  { to: '/app/vault/stellar', label: 'Stellar vault', short: 'Stellar', icon: Vault },
   // Public: reads any Arc vault with no session; deploy and owner actions are signed in the
   // owner's own wallet, never by us.
-  { to: '/app/vault/arc', label: 'Arc vault', icon: Vault },
+  { to: '/app/vault/arc', label: 'Arc vault', short: 'Arc', icon: Vault },
   // Public, testnet only: reads any NEAR vault with no session; its owner signs in their own
   // NEAR wallet, never with us.
-  { to: '/app/vault/near', label: 'NEAR vault', icon: Vault },
+  { to: '/app/vault/near', label: 'NEAR vault', short: 'NEAR', icon: Vault },
 ] as const
 
 /** Whether More was left open, per browser. */
 const MORE_OPEN_KEY = 'aid-rail-more-open'
+
+/** Whether Vaults was left open, per browser. */
+const VAULTS_OPEN_KEY = 'aid-rail-vaults-open'
 
 /**
  * Destinations that are reachable but deliberately absent from the rail. The account
@@ -90,6 +101,7 @@ const OFF_RAIL = [{ to: '/app/profile', label: 'Profile', icon: User }] as const
 const ALL_NAV = [
   ...NAV,
   ...NAV_MORE.map((i) => ({ ...i, end: false as const })),
+  ...NAV_VAULTS.map((i) => ({ ...i, end: false as const })),
   ...OFF_RAIL.map((i) => ({ ...i, end: false as const })),
 ]
 
@@ -249,7 +261,8 @@ export default function AppLayout() {
 
   // More: remembered per browser, and always open while you are on one of its screens so
   // the active row is never hidden.
-  const inMore = NAV_MORE.some((n) => location.pathname.startsWith(n.to))
+  const inVaults = NAV_VAULTS.some((n) => location.pathname.startsWith(n.to))
+  const inMore = inVaults || NAV_MORE.some((n) => location.pathname.startsWith(n.to))
   const [moreOpenPref, setMoreOpenPref] = useState<boolean>(() => {
     try {
       return localStorage.getItem(MORE_OPEN_KEY) === '1'
@@ -263,6 +276,26 @@ export default function AppLayout() {
     setMoreOpenPref(next)
     try {
       localStorage.setItem(MORE_OPEN_KEY, next ? '1' : '0')
+    } catch {
+      /* storage blocked: the toggle still works for this visit */
+    }
+  }
+
+  // Vaults works the same way one level down: remembered per browser, and open while you
+  // are on a vault screen so the active vault is never folded away.
+  const [vaultsOpenPref, setVaultsOpenPref] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(VAULTS_OPEN_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const vaultsOpen = vaultsOpenPref || inVaults
+  const toggleVaults = () => {
+    const next = !vaultsOpen
+    setVaultsOpenPref(next)
+    try {
+      localStorage.setItem(VAULTS_OPEN_KEY, next ? '1' : '0')
     } catch {
       /* storage blocked: the toggle still works for this visit */
     }
@@ -365,6 +398,36 @@ export default function AppLayout() {
                   )}
                 </NavLink>
               ))}
+
+              {/* One row for every vault screen; the chains open under it. A button, not a
+                  link: there is no vaults index page to land on. */}
+              <button
+                type="button"
+                onClick={toggleVaults}
+                aria-expanded={vaultsOpen}
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-[120ms] ${
+                  inVaults
+                    ? 'font-semibold text-foreground hover:bg-foreground/[0.04]'
+                    : 'font-medium text-foreground/60 hover:bg-foreground/[0.04] hover:text-foreground/85'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Vault size={17} className={inVaults ? 'text-accent' : ''} />
+                  Vaults
+                </span>
+                <ChevronDown size={14} className={`transition-transform duration-200 ${vaultsOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {vaultsOpen && (
+                // No id: the rail renders twice (desktop aside and mobile drawer), so an id
+                // would repeat. The button's aria-expanded is what tells a reader it opened.
+                <div data-rail="vaults" className="ml-5 flex flex-col gap-1 border-l border-border pl-2">
+                  {NAV_VAULTS.map(({ to, short }) => (
+                    <NavLink key={to} to={to} className={({ isActive }) => rowClass(isActive)}>
+                      {short}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
