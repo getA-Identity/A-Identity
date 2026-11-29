@@ -9,7 +9,7 @@
 import {
   state, save, id, ownsAgent, ownsUser, normalizeSubject, pushActivity, short, inFlightAgentOps,
   canRememberProvenAddress, rememberProvenAddress, MAX_FORMER_PROVEN_WALLETS,
-  type PlatformAgent, type PlatformUser, type LinkedWallet, type Wallet, type Permissions, type Service,
+  type PlatformAgent, type PlatformUser, type LinkedWallet, type UserPasskey, type Wallet, type Permissions, type Service,
 } from './core.js'
 import { sanitizeVelocity } from './permissions.js'
 import { agentReputation } from './reputation.js'
@@ -481,7 +481,11 @@ export async function anchorAgentOnchain(agentId: string, caller?: string) {
  * inside a document that is serialized in full on every save. Grows as PlatformUser grows.
  */
 function userIsEmpty(u: PlatformUser): boolean {
-  return u.avatarUrl === undefined && (u.wallets === undefined || u.wallets.length === 0)
+  return (
+    u.avatarUrl === undefined &&
+    (u.wallets === undefined || u.wallets.length === 0) &&
+    (u.passkeys === undefined || u.passkeys.length === 0)
+  )
 }
 
 /** The wallets a person has linked to their account by signature; [] when none. Caller-scoped. */
@@ -577,6 +581,117 @@ export function unlinkUserWallet(subject: string | undefined, address: string, c
     save(state)
   }
   return { wallets: [...(row.wallets ?? [])], removed }
+}
+
+// ── passkeys (sign back in to an account that already exists) ─────────────────
+
+/** How many passkeys one account may hold: enough for every device a person owns. */
+export const MAX_PASSKEYS_PER_ACCOUNT = 10
+
+/** A passkey as the account screen shows it: never the public key or the counter. */
+export type PasskeySummary = Pick<UserPasskey, 'id' | 'label' | 'backedUp' | 'createdAt' | 'lastUsedAt'>
+
+const summarize = (p: UserPasskey): PasskeySummary => ({ id: p.id, label: p.label, backedUp: p.backedUp, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt })
+
+/** The passkeys on the caller's own account, for display; [] when none. */
+export function getUserPasskeys(subject: string | undefined): PasskeySummary[] {
+  const key = normalizeSubject(subject)
+  return key ? (state.users[key]?.passkeys ?? []).map(summarize) : []
+}
+
+/** The full stored passkeys of one account, for building the WebAuthn exclude list. Server-side only. */
+export function storedPasskeysOf(subject: string | undefined): UserPasskey[] {
+  const key = normalizeSubject(subject)
+  return key ? [...(state.users[key]?.passkeys ?? [])] : []
+}
+
+/** The account's WebAuthn user handle, if its first passkey already minted one. */
+export function webauthnUserIdOf(subject: string | undefined): string | undefined {
+  const key = normalizeSubject(subject)
+  return key ? state.users[key]?.webauthnUserId : undefined
+}
+
+/**
+ * Which account a credential signs in to, and the stored credential, by credential id.
+ * Credential ids are unique across accounts (addUserPasskey refuses a second owner), so
+ * there is at most one answer.
+ */
+export function findPasskey(credentialId: string): { subject: string; passkey: UserPasskey } | null {
+  if (!credentialId) return null
+  for (const [subject, u] of Object.entries(state.users)) {
+    const passkey = (u.passkeys ?? []).find((p) => p.id === credentialId)
+    if (passkey) return { subject, passkey }
+  }
+  return null
+}
+
+/**
+ * Store a passkey the route has just verified (the attestation check happened before this;
+ * this function trusts nothing else about it). Refused for anyone but the account's own
+ * verified caller, for a credential id any account already holds, and past the cap.
+ */
+export function addUserPasskey(
+  subject: string | undefined,
+  passkey: Omit<UserPasskey, 'createdAt' | 'lastUsedAt'>,
+  webauthnUserId: string,
+  caller?: string,
+): { passkeys: PasskeySummary[]; note: string } | { error: string } {
+  const key = normalizeSubject(subject)
+  if (!key) return { error: 'Unknown account: no subject was given and the session carried none' }
+  if (!ownsUser(key, caller)) return { error: 'Forbidden: you may only add passkeys to your own account' }
+  if (!passkey.id || !passkey.publicKey) return { error: 'credential id and public key required' }
+  // The spelling the sign-in will issue has to be this account's, or a passkey could sign in
+  // to a subject that is not the row it is stored on.
+  if (normalizeSubject(passkey.subject) !== key) return { error: 'Forbidden: the passkey names a different account' }
+  if (findPasskey(passkey.id)) return { error: 'Forbidden: that passkey is already registered' }
+  const now = new Date().toISOString()
+  const row: PlatformUser = state.users[key] ?? { subject: key, createdAt: now, updatedAt: now }
+  row.passkeys = row.passkeys ?? []
+  if (row.passkeys.length >= MAX_PASSKEYS_PER_ACCOUNT) return { error: `At most ${MAX_PASSKEYS_PER_ACCOUNT} passkeys per account` }
+  // The handle the registration options were built with. An account keeps the first one it
+  // was given, so a device that already holds a passkey here sees the same user.
+  row.webauthnUserId = row.webauthnUserId ?? webauthnUserId
+  row.passkeys.push({ ...passkey, label: passkey.label?.slice(0, 40), createdAt: now })
+  row.updatedAt = now
+  state.users[key] = row
+  save(state)
+  return { passkeys: row.passkeys.map(summarize), note: 'Passkey added. You can now sign in with it.' }
+}
+
+/**
+ * Record a successful passkey sign-in: the new signature counter and when. Not owner-gated,
+ * because the caller is not signed in yet; the route calls it only after the assertion
+ * verified against this very credential.
+ */
+export function touchUserPasskey(subject: string, credentialId: string, newCounter: number): void {
+  const key = normalizeSubject(subject)
+  const p = state.users[key]?.passkeys?.find((x) => x.id === credentialId)
+  if (!p) return
+  p.counter = newCounter
+  p.lastUsedAt = new Date().toISOString()
+  save(state)
+}
+
+/** Remove a passkey from the caller's own account. Removing one that is not there is a clean no-op. */
+export function removeUserPasskey(subject: string | undefined, credentialId: string, caller?: string): { passkeys: PasskeySummary[]; removed: boolean } | { error: string } {
+  const key = normalizeSubject(subject)
+  if (!key) return { error: 'Unknown account: no subject was given and the session carried none' }
+  if (!ownsUser(key, caller)) return { error: 'Forbidden: you may only remove passkeys from your own account' }
+  const row = state.users[key]
+  if (!row?.passkeys) return { passkeys: [], removed: false }
+  const before = row.passkeys.length
+  row.passkeys = row.passkeys.filter((p) => p.id !== credentialId)
+  const removed = row.passkeys.length !== before
+  if (removed) {
+    row.updatedAt = new Date().toISOString()
+    if (row.passkeys.length === 0) {
+      delete row.passkeys
+      delete row.webauthnUserId
+    }
+    if (userIsEmpty(row)) delete state.users[key]
+    save(state)
+  }
+  return { passkeys: (row.passkeys ?? []).map(summarize), removed }
 }
 
 /**

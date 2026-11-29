@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Mail, User, Wallet } from 'lucide-react'
+import { ArrowLeft, ArrowRight, KeyRound, Loader2, Mail, User, Wallet } from 'lucide-react'
 import { motion } from 'framer-motion'
 import Logo from '../Logo'
 import WalletModal from './WalletModal'
 import { useAuth } from '../../store/auth'
 import { APP_NAME, EASE_OUT_EXPO } from '../../lib/brand'
 import ThemeScope from '../ThemeScope'
+import { passkeyErrorText, passkeysSupported } from '../../lib/passkey-login'
 
 type AuthScreenProps = {
   mode: 'login' | 'signup'
@@ -39,6 +40,7 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
   const navigate = useNavigate()
   const login = useAuth((s) => s.login)
   const requestMagicLink = useAuth((s) => s.requestMagicLink)
+  const loginWithPasskey = useAuth((s) => s.loginWithPasskey)
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -46,6 +48,24 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
   const [magicBusy, setMagicBusy] = useState(false)
   const [magicSent, setMagicSent] = useState(false)
   const [magicError, setMagicError] = useState<string | null>(null)
+  // A passkey signs back in to an account that already exists, so it is offered on sign-in
+  // only, and only where the browser can use one.
+  const [canPasskey] = useState(() => mode === 'login' && passkeysSupported())
+  const [passkeyBusy, setPasskeyBusy] = useState(false)
+  const [passkeyError, setPasskeyError] = useState<string | null>(null)
+
+  const onPasskey = async () => {
+    setPasskeyBusy(true)
+    setPasskeyError(null)
+    try {
+      await loginWithPasskey()
+      navigate('/app')
+    } catch (err) {
+      setPasskeyError(passkeyErrorText(err, 'Could not sign in with a passkey.'))
+    } finally {
+      setPasskeyBusy(false)
+    }
+  }
 
   const onMagic = async (e: FormEvent) => {
     e.preventDefault()
@@ -149,6 +169,28 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
         <p className="mt-2 text-center text-[11px] text-foreground/45">
           The real sign-in: proves you own your wallet. No password.
         </p>
+
+        {canPasskey && (
+          <>
+            <button
+              type="button"
+              onClick={onPasskey}
+              disabled={passkeyBusy}
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-border px-5 py-3 text-sm font-semibold text-foreground transition-colors duration-200 hover:border-accent/40 disabled:opacity-50"
+            >
+              {passkeyBusy ? <Loader2 size={18} className="animate-spin" /> : <KeyRound size={18} />}
+              {passkeyBusy ? 'Waiting for your passkey' : 'Sign in with a passkey'}
+            </button>
+            <p className="mt-2 text-center text-[11px] text-foreground/45">
+              For an account that already has one. Add a passkey from your profile after signing in.
+            </p>
+            {passkeyError && (
+              <p role="alert" className="mt-2 text-center text-xs text-danger">
+                {passkeyError}
+              </p>
+            )}
+          </>
+        )}
 
         <div className="my-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-foreground/35">
           <span className="h-px flex-1 bg-foreground/10" /> or with email <span className="h-px flex-1 bg-foreground/10" />

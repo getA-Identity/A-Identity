@@ -6,6 +6,8 @@
 import { randomBytes } from 'node:crypto'
 import { issueToken, isVerified } from '../auth.js'
 import { magicEnabled, sendMagicLink, verifyMagicToken } from '../magic.js'
+import { passkeyConfig, passkeyLoginOptions, passkeyLoginVerify, passkeyRegistrationOptions, passkeyRegistrationVerify } from '../passkey-login.js'
+import { getUserPasskeys, removeUserPasskey } from '../platform.js'
 import { normalizeWalletAddress, shortAddress, signInMessage, verifyWalletProof, walletEcosystemOf, type WalletEcosystem } from '../wallet-proof.js'
 import { clearSessionCookie, readBody, sendJson, sessionCookie, type RouteCtx } from './shared.js'
 
@@ -155,6 +157,80 @@ export async function handleAuthRoutes(ctx: RouteCtx): Promise<boolean> {
     res.setHeader('Set-Cookie', sessionCookie(token))
     sendJson(res, 200, { token, user: { email, name: email.split('@')[0] } })
     return true
+  }
+
+  // ── auth: passkeys (passkey-login.ts) ─────────────────────────────────────────
+  // Every path here is under /api/auth/, which the verified-session gate in http.ts lets
+  // through, because sign-in has to be reachable signed out. So the two that change an
+  // account (add, remove) check for a verified caller themselves, and the read is scoped to
+  // the caller. Sign-in itself is public and rate-budgeted with the other auth challenges.
+  if (url.pathname.startsWith('/api/auth/passkey/')) {
+    const cfg = passkeyConfig()
+    const configured = 'rpID' in cfg
+    if (req.method === 'GET' && url.pathname === '/api/auth/passkey/list') {
+      // Signed out, or signed in as a guest, is a normal answer here: no passkeys to show.
+      sendJson(res, 200, {
+        configured,
+        signedIn: Boolean(caller),
+        verified: isVerified(caller),
+        passkeys: isVerified(caller) ? getUserPasskeys(caller?.subject) : [],
+        reason: configured ? undefined : cfg.error,
+      })
+      return true
+    }
+    if (req.method === 'POST' && url.pathname === '/api/auth/passkey/remove') {
+      if (!caller) { sendJson(res, 401, { error: 'Sign in first.' }); return true }
+      if (!isVerified(caller)) { sendJson(res, 403, { error: 'Verified sign-in required to remove a passkey.' }); return true }
+      const body = (await readBody(req).catch(() => null)) as { id?: string } | null
+      if (!body?.id || typeof body.id !== 'string') { sendJson(res, 400, { error: 'id required' }); return true }
+      const r = removeUserPasskey(caller.subject, body.id, caller.subject)
+      if ('error' in r) { sendJson(res, 403, r); return true }
+      sendJson(res, 200, r)
+      return true
+    }
+    const ceremony =
+      req.method === 'POST' &&
+      (url.pathname === '/api/auth/passkey/register/options' ||
+        url.pathname === '/api/auth/passkey/register/verify' ||
+        url.pathname === '/api/auth/passkey/login/options' ||
+        url.pathname === '/api/auth/passkey/login/verify')
+    if (!ceremony) return false
+    // Not configured is a labeled no-op, never a guessed origin.
+    if (!configured) { sendJson(res, cfg.status, { error: cfg.error, configured: false }); return true }
+    if (req.method === 'POST' && url.pathname === '/api/auth/passkey/register/options') {
+      const r = await passkeyRegistrationOptions(caller, cfg)
+      if (!r.ok) { sendJson(res, r.status, { error: r.error }); return true }
+      sendJson(res, 200, { options: r.options })
+      return true
+    }
+    if (req.method === 'POST' && url.pathname === '/api/auth/passkey/register/verify') {
+      const body = (await readBody(req).catch(() => null)) as { response?: unknown; label?: unknown } | null
+      const r = await passkeyRegistrationVerify(caller, body, cfg)
+      if (!r.ok) { sendJson(res, r.status, { error: r.error }); return true }
+      sendJson(res, 200, { passkeys: r.passkeys, note: r.note })
+      return true
+    }
+    if (req.method === 'POST' && url.pathname === '/api/auth/passkey/login/options') {
+      const r = await passkeyLoginOptions(cfg)
+      sendJson(res, 200, { options: r.options })
+      return true
+    }
+    if (req.method === 'POST' && url.pathname === '/api/auth/passkey/login/verify') {
+      const body = (await readBody(req).catch(() => null)) as { response?: unknown } | null
+      const r = await passkeyLoginVerify(body, cfg)
+      if (!r.ok) { sendJson(res, r.status, { error: r.error }); return true }
+      // The same session the account's own sign-in issues: same subject, same method.
+      const token = issueToken(r.subject, r.method)
+      res.setHeader('Set-Cookie', sessionCookie(token))
+      const ecosystem = r.method === 'wallet' ? walletEcosystemOf(r.subject) : null
+      sendJson(res, 200, {
+        token,
+        user: { email: r.subject, name: r.method === 'wallet' ? shortAddress(r.subject) : r.subject.split('@')[0] },
+        method: r.method,
+        ecosystem,
+      })
+      return true
+    }
   }
 
   // ── auth: who am I (restores a session from the HttpOnly cookie on reload) ─────

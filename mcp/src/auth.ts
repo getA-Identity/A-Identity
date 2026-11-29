@@ -16,7 +16,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 const DEV_SECRET = 'a-identity-dev-secret-change-me'
 
 /** True when we look like a real deploy (Render / explicit prod / a Postgres DB). */
-function isProdLike(env: NodeJS.ProcessEnv = process.env): boolean {
+export function isProdLike(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.NODE_ENV === 'production' || env.RENDER || env.RENDER_EXTERNAL_URL || env.DATABASE_URL)
 }
 

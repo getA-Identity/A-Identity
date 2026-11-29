@@ -8,6 +8,7 @@ import { authHeaders, useAuth } from '../../store/auth'
 import { LOGO_PX, logoErrorText, resizeLogoToDataUrl } from '../../components/app/agent/logo-image'
 import { publishUserAvatarChanged } from './AppLayout'
 import LinkedWallets from '../../components/app/profile/LinkedWallets'
+import Passkeys from '../../components/app/profile/Passkeys'
 
 /**
  * Your own account, as opposed to the agents you own.
@@ -250,6 +251,9 @@ export default function Profile() {
 
       {/* The wallets the account can be reached at, across chain families. */}
       <LinkedWallets isGuest={isGuest} />
+
+      {/* The passkeys that sign back in to this account. */}
+      <Passkeys isGuest={isGuest} />
     </AppPage>
   )
 }

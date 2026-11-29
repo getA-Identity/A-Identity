@@ -298,8 +298,45 @@ export type PlatformUser = {
    * their canonical form (EVM lowercased, Stellar and Algorand as given), never a key.
    */
   wallets?: LinkedWallet[]
+  /**
+   * Passkeys this person registered while signed in with a verified session, each of which
+   * can sign them back in to THIS account and no other (passkey-login.ts). Only the public
+   * key is stored; the private key never leaves the person's device.
+   */
+  passkeys?: UserPasskey[]
+  /**
+   * The opaque WebAuthn user handle for this account: random bytes, base64url, minted with
+   * the first passkey and reused for every later one so a device groups them as one user.
+   * Never the subject itself, because authenticators may show or sync the handle.
+   */
+  webauthnUserId?: string
   createdAt: string
   updatedAt: string
+}
+
+/** One passkey a person registered to their account. */
+export type UserPasskey = {
+  /** The credential id, base64url, exactly as the authenticator reported it. Unique across all accounts. */
+  id: string
+  /** The COSE public key, base64url. Public by nature; it verifies, it cannot sign. */
+  publicKey: string
+  /** The signature counter last seen; 0 for authenticators that do not keep one. */
+  counter: number
+  /** Transport hints the browser reported, passed back so the browser can find the key again. */
+  transports?: string[]
+  /** How the account's own session was proven when this passkey was added; a passkey sign-in
+   *  issues a session of the same kind, so it never grants more than the account already had. */
+  method: 'email' | 'wallet'
+  /** The session subject exactly as the token that added this passkey carried it. The row key
+   *  is lowercased, but a Stellar or Algorand address is case-sensitive and `agent.owner` is
+   *  compared byte for byte, so a passkey sign-in must issue the original spelling. */
+  subject: string
+  /** Whether the credential may be synced across devices (a multi-device passkey). Display only. */
+  backedUp: boolean
+  /** A short name the person gave it, or one derived from the browser. Display only. */
+  label?: string
+  createdAt: string
+  lastUsedAt?: string
 }
 
 /** One wallet a person linked to their account by signature. */

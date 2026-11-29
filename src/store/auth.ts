@@ -20,6 +20,7 @@ import type { Ecosystem, WalletSigner } from '../lib/wallet/types'
 import { useWallets } from './wallets'
 
 import { apiFetch } from '../lib/api'
+import { signInWithPasskey } from '../lib/passkey-login'
 
 export type User = {
   name: string
@@ -63,6 +64,9 @@ type AuthState = {
   requestMagicLink: (email: string) => Promise<void>
   /** Finish magic-link sign-in with the token carried by the emailed link. */
   loginWithMagicToken: (token: string) => Promise<void>
+  /** Sign back in to an existing account with a passkey added from its profile. The session
+   *  is that account's own kind (wallet or email), so it is verified like either. */
+  loginWithPasskey: () => Promise<void>
   /** Restore the session from the HttpOnly cookie on load (no token persisted). */
   restore: () => Promise<void>
   logout: () => void
@@ -187,6 +191,10 @@ export const useAuth = create<AuthState>()(
         }
         const data = (await res.json()) as { token: string; user: User }
         set({ user: data.user, token: data.token, verified: true })
+      },
+      loginWithPasskey: async () => {
+        const data = await signInWithPasskey()
+        set({ user: data.user, token: data.token, verified: true, ecosystem: data.ecosystem ?? null })
       },
       restore: async () => {
         // On load, ask the backend who we are from the HttpOnly cookie. Only a definitive

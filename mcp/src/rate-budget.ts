@@ -82,7 +82,13 @@ export function rateBudget(method: string, pathname: string): { bucket: string; 
   if (pathname === '/api/x402/gateway/verify-then-pay') return { ...VTP_BUDGET }
   if (/^\/api\/x402\/gateway\/flows\/[^/]+\/receipt$/.test(pathname)) return { ...VTP_RECEIPT_BUDGET }
   // Auth challenges + guest login: cheap to abuse, keep them tight.
-  if (pathname === '/api/auth/nonce' || pathname === '/api/auth/verify' || pathname === '/api/auth/login')
+  // Passkey ceremonies share the bucket: each options call mints a challenge, each verify runs
+  // a signature check, and the sign-in pair is public.
+  if (
+    pathname === '/api/auth/nonce' || pathname === '/api/auth/verify' || pathname === '/api/auth/login' ||
+    pathname === '/api/auth/passkey/register/options' || pathname === '/api/auth/passkey/register/verify' ||
+    pathname === '/api/auth/passkey/login/options' || pathname === '/api/auth/passkey/login/verify'
+  )
     return { bucket: 'auth', max: 20, windowMs: 60_000 }
   // Passwordless email: sends a real email, so limit hardest.
   if (pathname === '/api/auth/magic/request') return { bucket: 'magic', max: 5, windowMs: 60_000 }
