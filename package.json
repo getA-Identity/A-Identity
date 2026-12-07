@@ -52,7 +52,7 @@
     "react-router-dom": "^7.18.7",
     "smart-account-kit": "0.8.0",
     "tailwind-merge": "^3.6.0",
-    "viem": "^2.55.0",
+    "viem": "^2.58.8",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
