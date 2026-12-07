@@ -125,6 +125,16 @@ testnet passkey owner is built by us.
   Development Foundation bug bounty. The contracts underneath have a bounty of their own:
   OpenZeppelin's Immunefi program covers the `packages` folder of the latest release.
 
+**Update, 2026-12-07.** The page and the proof script moved to `smart-account-kit` 0.11.0
+(npm, 2026-11-27). Nothing on chain changed with it: the account wasm, the two verifiers
+and the digest a signer commits to are the ones this record selected. From 0.11.0 the kit
+names an authorization digest scheme for each account build and refuses to sign for a
+build it cannot name. Its own table knows the pubnet deployment `1b5f4534...785a`; our
+testnet build of tag `v0.7.2` is named in `src/lib/stellar/passkey.ts`, under the scheme
+0.8.0 signed with. The SDK risk above stands as written. A device passkey has not signed
+through 0.11.0 on our deployment yet: until one has, the rehearsals on record are the ones
+0.8.0 ran.
+
 **Part 3, a single fixed owner: pass.** The account's constructor installs exactly one
 Default context rule with exactly the signers and policies it is given. Constructed with
 one WebAuthn signer and no policies, it is a 1-of-1 account: that passkey and nothing
@@ -196,7 +206,8 @@ demo material only and has not been audited. It fails part 1.
 **GO**: the passkey owner of a testnet spend vault is the OpenZeppelin smart account with
 one WebAuthn signer, **built by us from the audited release line at tag `v0.7.2`**, whose
 code entries were already on testnet with our build hashes, verified through WebAuthn by a
-verifier instance we deployed. The browser drives it through `smart-account-kit` 0.8.0, and
+verifier instance we deployed. The browser drives it through `smart-account-kit` (0.8.0
+when this record was written, 0.11.0 since 2026-12-07), and
 OpenZeppelin Channels pays the network fee through our relay; the page names the account
 that paid.
 
