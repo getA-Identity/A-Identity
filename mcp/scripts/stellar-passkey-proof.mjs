@@ -75,13 +75,12 @@ import { existsSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { Keypair } from '@stellar/stellar-sdk'
-// The kit runs on its own @stellar/stellar-sdk 16.4.1 while mcp is on 17 (the overrides in
-// mcp/package.json): smart-account-kit 0.8.0 needs ^16.3.0, and its bindings declare a loose
-// ">=16" peer that would otherwise resolve to 17 and split the xdr classes the kit hands them.
-// So every xdr value the kit takes is built by the kit (scvals below), and only strings and
-// numbers cross into the mcp modules this script imports. The copy is 16.4.1, not 16.3.0:
-// 16.3.0 cannot decode a protocol 30 ledger header, and the kit reads the latest ledger to set
-// each signature's expiry.
+// smart-account-kit 0.11.0 and its bindings declare @stellar/stellar-sdk ^17.4.0, the line mcp
+// is on, so the kit, the bindings and this script resolve one copy and mcp/package.json holds no
+// override for them (up to kit 0.8.0 the kit needed the 16 line and an override kept it there).
+// Every xdr value the kit takes is still built by the kit (scvals below), so nothing here depends
+// on that staying true. The kit reads the latest ledger to set each signature's expiry, and
+// 17.4.0 decodes a protocol 30 ledger header.
 import * as sak from 'smart-account-kit'
 
 const arg = (name, def) => {
@@ -344,14 +343,15 @@ class SoftwareAuthenticator {
 /**
  * xdr values built by the kit's own SDK, exactly as src/lib/stellar/passkey.ts builds them
  * (scvals there): an i128 from buildI128ScVal, an address lifted out of a signer ScVal, and
- * a bool from the ScVal class those instances belong to.
+ * a bool from the class those instances belong to. On the SDK 17 line a vector's elements
+ * are the `vec` property; on the 16 line, under kit 0.8.0, `vec` was a method.
  */
 function scvals() {
   const i128 = (raw) => sak.buildI128ScVal(raw)
   const ScVal = i128(0n).constructor
   const address = (a) => {
     const signer = a.startsWith('C') ? sak.createExternalSigner(a, new Uint8Array(1)) : sak.createDelegatedSigner(a)
-    return sak.signerToScVal(signer).vec()[1]
+    return sak.signerToScVal(signer).vec[1]
   }
   return { i128, address, bool: (b) => ScVal.scvBool(b) }
 }
@@ -393,6 +393,12 @@ const kit = new sak.SmartAccountKit({
   rpcUrl: RPC,
   networkPassphrase: PASSPHRASE,
   accountWasmHash: sa.wasmHash,
+  // Since 0.11.0 the kit refuses to create or sign for an account build whose authorization
+  // digest scheme it cannot name. Its own table knows OpenZeppelin's canonical deployments
+  // (pubnet's 1b5f4534... among them); the testnet build is ours, from tag v0.7.2, which
+  // predates the AuthDigestPreimage change, so it is named here exactly as
+  // src/lib/stellar/passkey.ts names it for the page.
+  authDigestSchemes: { a12747ff6c139dc14fc2fd30d200d6bbb5da7b5d59812c047ce1f9cad226b289: 'legacy-concat' },
   webauthnVerifierAddress: sa.webauthnVerifier,
   ed25519VerifierAddress: sa.ed25519Verifier,
   rpName: 'A-Identity',
@@ -669,7 +675,7 @@ if (receiptPath) {
           note: 'The page\'s route: smart-account-kit configured as src/lib/stellar/passkey.ts configures it (the kit\'s shared sign-only deployer, relayerUrl <base>/api/stellar/passkey/relay?network=...), the vault deployed and seeded by POST <base>/api/stellar/passkey/vault/deploy, and the agent paying through POST <base>/api/stellar/passkey/agent-pay.',
         }
       : { kind: 'direct-rpc', note: 'The kit submitted over RPC with our operator key as source and fee payer; this script deployed, seeded and paid itself.' },
-    kit: { package: 'smart-account-kit', version: '0.8.0', thirdParty: true },
+    kit: { package: 'smart-account-kit', version: '0.11.0', thirdParty: true },
     smartAccount: {
       contractId: smartAccount,
       deployTx: created.submitResult.hash,

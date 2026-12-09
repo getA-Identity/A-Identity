@@ -50,7 +50,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "smart-account-kit": "0.8.0",
+    "smart-account-kit": "0.11.0",
     "tailwind-merge": "^3.7.3",
     "viem": "^2.58.8",
     "zustand": "^5.0.14"
@@ -76,10 +76,7 @@
   "overrides": {
     "axios": "^1.20.0",
     "@walletconnect/socket-transport": {
-      "ws": "7.5.13"
-    },
-    "smart-account-kit-bindings": {
-      "@stellar/stellar-sdk": "16.4.1"
+      "ws": "7.5.14"
     },
     "@creit.tech/stellar-wallets-kit": {
       "@stellar/stellar-sdk": "17.3.0"

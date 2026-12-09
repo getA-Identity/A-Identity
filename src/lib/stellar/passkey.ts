@@ -25,32 +25,29 @@
  * Loaded lazily and only in a browser. The kit is heavy and touches WebAuthn, so neither
  * the landing bundle nor the prerender snapshot ever imports it.
  *
- * Two Stellar SDKs live in node_modules on purpose, and package.json has the overrides
- * that keep them apart. smart-account-kit 0.8.0 needs @stellar/stellar-sdk ^16.3.0 (17
- * changed the authorization API), while the wallets kit needs ^17.0.0. The trap is that
- * smart-account-kit-bindings declares a loose ">=16" peer, so npm hoisted 17 into the
- * bindings while the kit itself loaded 16, and that splits the xdr classes across the
- * one boundary where it matters: the kit passes ScVals into the bindings' Spec, which
- * checks them with instanceof, so a value from the other copy is rejected as the wrong
- * type. The override pins the bindings to 16.4.1, the one copy the kit loads too; a
- * second override holds the wallets kit's own copy at 17.3.0.
+ * ONE Stellar SDK copy for the kit and its bindings. smart-account-kit 0.11.0 and
+ * smart-account-kit-bindings 0.6.0 both declare @stellar/stellar-sdk ^17.4.0, so npm gives
+ * them one hoisted copy and package.json needs no override to keep them together. That
+ * matters at one boundary: the kit passes ScVals into the bindings' Spec, which checks
+ * them with instanceof, so a value from another copy is rejected as the wrong type. Up to
+ * kit 0.8.0 the kit sat on the 16 line while the bindings' loose ">=16" peer let npm hoist
+ * 17 into them, and an override held the bindings on the kit's copy; with both on the 17
+ * line that override is gone, and putting one back would split the copies again.
  *
- * The floors are 16.4.0 and 17.3.0, and both pins sit at or above them. Both networks run
- * protocol 30, whose ledger headers carry
- * StellarValueType 3, and no release before 16.4.0 on the 16 line or 17.3.0 on the 17 line
- * decodes it: getLatestLedger throws instead of answering. The kit reads the latest ledger
- * to set a signature's expiry, to connect a wallet and to list its context rules, so on
- * 16.3.0 each of those reads threw on both networks. 16.4.1 is the lts-16 release (16.4.0
- * plus axios 1.20.0) and the copy mcp gives the kit as well. The wallets kit reads no
- * ledger header: only its Ledger and Trezor modules import its copy, to parse a
- * transaction, and the default modules ./kit.ts loads include neither, so that copy is not
- * in today's bundle. It is held to the same floor anyway, so adding either module later
- * cannot bring in a copy that predates protocol 30.
+ * One override stays: the wallets kit's own copy is held at 17.3.0. Both networks run
+ * protocol 30, whose ledger headers carry StellarValueType 3, and no 17.x release before
+ * 17.3.0 decodes it: getLatestLedger throws instead of answering. The kit reads the latest
+ * ledger to set a signature's expiry, to connect a wallet and to list its context rules, and
+ * its ^17.4.0 is above that floor by itself. The wallets kit reads no ledger header: only
+ * its Ledger and Trezor modules import its copy, to parse a transaction, and the default
+ * modules ./kit.ts loads include neither, so that copy is not in today's bundle. It is held
+ * to the floor anyway, so adding either module later cannot bring in a copy that predates
+ * protocol 30.
  *
  * Nothing in src/ imports either SDK. Every xdr value handed to the kit is built by the
  * kit's own exports, so it belongs to the copy the kit's Spec checks against (see scvals).
  */
-import type { SmartAccountKit, StorageAdapter, StoredCredential, TransactionResult } from 'smart-account-kit'
+import type { AuthDigestScheme, SmartAccountKit, StorageAdapter, StoredCredential, TransactionResult } from 'smart-account-kit'
 import { apiFetch, ensureAwake } from '../api'
 import { CHAIN_BY_ID } from '../chains'
 import { MCP_BASE } from '../mcpBase'
@@ -117,7 +114,7 @@ export function passkeyNetworkInfo(net: PasskeyNetwork): PasskeyNetworkInfo {
 }
 
 /** Pinned in package.json; recorded here so the page can say it without the lockfile. */
-export const SMART_ACCOUNT_KIT_VERSION = '0.8.0'
+export const SMART_ACCOUNT_KIT_VERSION = '0.11.0'
 
 // ── the relying party (D3.2) ─────────────────────────────────────────────────────
 
@@ -285,6 +282,26 @@ function labelFor(net: PasskeyNetwork, credentialId: string): string | null {
 
 type SmartAccountConfig = { wasmHash: string; webauthnVerifier: string; ed25519Verifier: string }
 
+/**
+ * The authorization digest scheme of each account build we instantiate that the kit does
+ * not already know.
+ *
+ * Since 0.11.0 the kit reads a wallet's wasm hash before every signature and refuses to
+ * create a wallet on, or sign for, code whose digest scheme it cannot name. Its own table
+ * covers OpenZeppelin's canonical deployments, pubnet's 1b5f4534... among them. The testnet
+ * account is our own build of OpenZeppelin/stellar-contracts tag v0.7.2 (smartAccount.wasmHash
+ * of stellar-testnet in mcp/src/chains/registry.ts), which that table cannot contain, so it
+ * is named here. The tag predates the AuthDigestPreimage change (stellar-contracts #868): a
+ * signer commits to sha256(signature_payload ++ context_rule_ids), which is what kit 0.8.0
+ * signed for every wallet, the ones this page created on that build included.
+ *
+ * Keyed by hash on purpose. A build this table does not name stays refused by the kit, with
+ * the kit's own error, instead of being signed for under a scheme we guessed.
+ */
+const AUTH_DIGEST_SCHEMES: Record<string, AuthDigestScheme> = {
+  a12747ff6c139dc14fc2fd30d200d6bbb5da7b5d59812c047ce1f9cad226b289: 'legacy-concat',
+}
+
 type Loaded = {
   net: PasskeyNetwork
   sak: Sak
@@ -389,6 +406,7 @@ function load(net: PasskeyNetwork): Promise<Loaded> {
         rpcUrl: NETWORKS[net].rpcUrl,
         networkPassphrase: passphrase,
         accountWasmHash: config.wasmHash,
+        authDigestSchemes: AUTH_DIGEST_SCHEMES,
         webauthnVerifierAddress: config.webauthnVerifier,
         ed25519VerifierAddress: config.ed25519Verifier,
         rpName: 'A-Identity',
@@ -522,13 +540,18 @@ function createOutcome(
 
 /**
  * xdr values built by the kit's own SDK. kit.execute() hands these to the account's Spec,
- * which checks `instanceof xdr.ScVal` against the SDK the kit loaded, so anything from
+ * which checks them against the ScVal classes of the SDK the kit loaded, so anything from
  * another copy fails that check. buildI128ScVal is a public export. An address ScVal is
  * lifted out of a signer ScVal (element 1 of Delegated(G) or External(C, ...)), which also
- * runs the kit's own strkey validation. The bool comes from the ScVal class those
- * instances belong to.
+ * runs the kit's own strkey validation. The bool comes from the class those instances
+ * belong to.
+ *
+ * The shapes are the SDK 17 line's, which kit 0.11.0 runs on: a ScVal is one class per
+ * variant (ScValI128, ScValVec, ...), each inheriting the scv* constructors from their
+ * common base, and a vector's elements are the `vec` property. On the 16 line, under kit
+ * 0.8.0, `vec` was a method; calling it now throws, which is why this reads the property.
  */
-type ScValLike = { vec(): ScValLike[] }
+type ScValLike = { vec: ScValLike[] }
 type ScValClass = { scvBool(b: boolean): unknown }
 
 function scvals(sak: Sak) {
@@ -536,7 +559,7 @@ function scvals(sak: Sak) {
   const ScVal = (i128(0n) as unknown as Record<'constructor', ScValClass>).constructor
   const address = (a: string) => {
     const signer = a.startsWith('C') ? sak.createExternalSigner(a, new Uint8Array(1)) : sak.createDelegatedSigner(a)
-    return (sak.signerToScVal(signer) as unknown as ScValLike).vec()[1]
+    return (sak.signerToScVal(signer) as unknown as ScValLike).vec[1]
   }
   return { i128, address, bool: (b: boolean) => ScVal.scvBool(b) }
 }
