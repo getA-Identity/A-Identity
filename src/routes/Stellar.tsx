@@ -337,7 +337,10 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
       setVault({
         contract: remembered,
         explorerUrl: contractUrl(net, remembered),
-        ownerReadBack: { owner: v.owner, matches: true, read: 'restored in this browser; owner() read live just now' },
+        // 'live', because it was: readPasskeyVault read owner() off the vault a moment ago, and
+        // the line above keeps the vault only when that owner is this account. Any other word
+        // here makes the card say the owner could not be read, which is the opposite of true.
+        ownerReadBack: { owner: v.owner, matches: true, read: 'live' },
       })
       setRestoredAllowlistOn(v.allowlistEnabled)
       // This browser deployed it, and the deploy is gated on the recovery acknowledgement,

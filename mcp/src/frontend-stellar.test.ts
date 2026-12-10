@@ -45,3 +45,18 @@ test('the wallet picker labels a Stellar wallet by its presence, not by isAvaila
   assert.doesNotMatch(modal, /isAvailable\s*\?\s*'detected'/, 'WalletModal labels a Stellar wallet detected from isAvailable alone again')
   assert.match(modal, /Web wallet, opens its own site/, 'a web wallet row lost its own label')
 })
+
+test('a vault restored in this browser shows the owner it read, not a warning that it could not read one', () => {
+  // What shipped before: the restore path stored read: 'restored in this browser; ...', and the
+  // card shows the owner only when read is 'live', so a vault whose owner() had just been read
+  // live, and matched, was captioned "could not be read back just now". Seen on testnet on
+  // 2026-12-10, on the same page that then settled the owner's set_policy.
+  const page = repo('src/routes/Stellar.tsx')
+  const restore = page.slice(page.indexOf('rememberedVault(net, account.contractId)'), page.indexOf('setRestoredAllowlistOn(v.allowlistEnabled)'))
+  assert.ok(restore.length > 0, 'the restore path moved; find it again')
+  assert.match(restore, /readPasskeyVault\(net, remembered\)/, 'the restore no longer reads the vault live')
+  assert.match(restore, /v\.owner !== account\.contractId\) return/, 'the restore keeps a vault without checking its live owner')
+  assert.match(restore, /ownerReadBack: \{ owner: v\.owner, matches: true, read: 'live' \}/, 'a restored vault is not marked as read live')
+  assert.match(page, /vault\.ownerReadBack\.read === 'live' \?/, 'the card no longer decides on read === live')
+})
+
