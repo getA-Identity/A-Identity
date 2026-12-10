@@ -81,6 +81,9 @@
     "@creit.tech/stellar-wallets-kit": {
       "@stellar/stellar-sdk": "17.3.0"
     },
-    "shell-quote": "^1.11.0"
+    "shell-quote": "^1.11.0",
+    "@solana/web3.js": {
+      "jayson": "5.1.0"
+    }
   }
 }
