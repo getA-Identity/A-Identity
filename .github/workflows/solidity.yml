@@ -65,9 +65,15 @@ jobs:
       - name: Tests (unit, fuzz, invariant)
         run: forge test
 
+      # Node 24 here for the npm 11 it ships. Dependabot writes mcp/package-lock.json with a
+      # newer npm (12.2.0 on 2026-12-09), which leaves out two optional peer entries (a
+      # typescript 5 under @solana/web3.js and a utf-8-validate 5 under jayson) that npm 10
+      # on Node 22 demands, so `npm ci` below went red on every Dependabot lockfile. npm 11
+      # accepts the lockfile with or without them. Node 24 is also what the backend runs on
+      # in production.
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Negative controls (the suite must go red without each guard)
         run: node scripts/sol-negative-controls.mjs
