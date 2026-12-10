@@ -1662,6 +1662,22 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
       }
     },
 
+    /**
+     * Who a vault answers to: `owner()` and `operator()`, and nothing else.
+     *
+     * For a gate that decides on these two facts alone. readVault makes twelve simulations
+     * and fails when any one of them does, so a caller that reads two of its fields is
+     * stopped by ten answers it never looks at. Two questions, two simulations.
+     */
+    async readVaultParties(
+      vault: string,
+      env: NodeJS.ProcessEnv = process.env,
+    ): Promise<{ owner: string; operator: string; ledger: number }> {
+      if (!isContractId(vault)) throw new Error(`${vault} is not a Soroban contract id`)
+      const [owner, operator] = await Promise.all([viewAt(vault, 'owner', [], env), viewAt(vault, 'operator', [], env)])
+      return { owner: String(owner.value), operator: String(operator.value), ledger: Math.max(owner.ledger, operator.ledger) }
+    },
+
     /** A SEP-41 token's own `symbol()`, read by simulation, for a vault whose token the registry does not name. */
     async readTokenSymbol(token: string, env: NodeJS.ProcessEnv = process.env): Promise<string> {
       if (!isContractId(token)) throw new Error(`${token} is not a Soroban contract id`)

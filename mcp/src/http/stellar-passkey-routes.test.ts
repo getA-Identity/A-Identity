@@ -233,6 +233,13 @@ function stubs(over: Partial<PasskeyAdapter> = {}, accounts: Partial<SmartAccoun
       spy.reads.push(vault)
       return vaultState({ operator: signer })
     },
+    // The relay's narrow read answers from the same double as readVault, so a test that
+    // describes a vault once has described it for both. It asks `this`, not the object
+    // built here, because several tests spread this adapter and replace readVault on the copy.
+    async readVaultParties(this: PasskeyAdapter, vault: string) {
+      const v = await this.readVault(vault, {})
+      return { owner: v.owner, operator: v.operator, ledger: v.ledger ?? 0 }
+    },
     deployVault: async () => ({ outcome: 'refused', contract: '<new>', method: '__constructor', args: [], network: testnet.caip2, reason: 'no stub' }),
     readTokenBalance: async () => 0n,
     sacTransferFromSigner: async () => ({ outcome: 'refused', contract: TOKEN, method: 'transfer', args: [], network: testnet.caip2, reason: 'no stub' }),
@@ -247,6 +254,8 @@ function stubs(over: Partial<PasskeyAdapter> = {}, accounts: Partial<SmartAccoun
       adapter: () => adapter,
       accounts: () => reader(spy, accounts),
       feePayerWaitsMs: [0],
+      // One attempt per live read, so a test that counts reads counts requests.
+      relayReadRetryWaitsMs: [],
       signerAddress: () => signer,
       fetch: (async (url: string) => {
         spy.fetches.push(String(url))
@@ -482,7 +491,7 @@ test('REFUSAL: a vault this server does not operate is not one it will pay for',
   assert.deepEqual(spy.fetches, [])
 })
 
-test('REFUSAL: a vault read that does not answer stops the request at 502', async () => {
+test('REFUSAL: a vault read that does not answer stops the request at 502', async (t) => {
   const { deps, spy } = stubs({ readVault: async () => { throw new Error('ETIMEDOUT') } })
   const smartAccount = contractId()
   const func = executeFunc(smartAccount, contractId(), 'set_policy')
@@ -490,6 +499,91 @@ test('REFUSAL: a vault read that does not answer stops the request at 502', asyn
   assert.equal(r.status, 502)
   assert.equal(r.body.code, 'rpc_error')
   assert.deepEqual(spy.fetches, [])
+
+  await t.test('it is asked again first, and the refusal carries what the RPC said last', async () => {
+    let asked = 0
+    const { deps: d, spy: s } = stubs({
+      readVaultParties: async () => {
+        asked += 1
+        throw new Error(`owner: HostError: Error(Storage, MissingValue)\n   attempt ${asked}`)
+      },
+    })
+    const out = await call('POST', '/api/stellar/passkey/relay', relayBody(func, [authEntry(func, smartAccount)]), { ...d, relayReadRetryWaitsMs: [0, 0] })
+    assert.equal(out.status, 502)
+    assert.equal(out.body.code, 'rpc_error')
+    assert.equal(asked, 3, 'one read and two further attempts')
+    assert.match(String(out.body.reason), /could not be read on chain, so the call was not forwarded\. The check is never skipped: an unreadable vault is a reason to stop\./)
+    assert.match(String(out.body.reason), /The read was tried 3 times; asking again is safe\. Its last answer: owner: HostError: Error\(Storage, MissingValue\) attempt 3$/)
+    assert.equal(out.body.error, out.body.reason, 'the kit keeps only error off the body, so it says the same')
+    assert.deepEqual(s.codes, [], 'no owner is known, so no code is read')
+    assert.deepEqual(s.fetches, [], 'and the relayer is never reached')
+    // The page reads a relay message that matches this as prepared, which this is not.
+    assert.doesNotMatch(String(out.body.reason), /\bis unset\b|and nothing was|\bprepared\b|not configured/i)
+  })
+
+  await t.test('a read that answers on the second attempt lets the call through, on the answer it gave', async () => {
+    let asked = 0
+    const { deps: d, signer } = stubs()
+    const adapter = d.adapter!(testnet)
+    const recovering: PasskeyRouteDeps = {
+      ...d,
+      relayReadRetryWaitsMs: [0, 0],
+      adapter: () => ({
+        ...adapter,
+        readVaultParties: async () => {
+          asked += 1
+          if (asked === 1) throw new Error('socket hang up')
+          return { owner: smartAccount, operator: signer, ledger: 7 }
+        },
+      }),
+    }
+    const out = await call('POST', '/api/stellar/passkey/relay', relayBody(func, [authEntry(func, smartAccount)]), recovering)
+    assert.equal(asked, 2, 'it stops asking as soon as it is answered')
+    assert.equal(out.status, 501, 'past the decision: only the missing relayer key stops it now')
+    assert.equal(out.body.outcome, 'prepared')
+  })
+
+  await t.test('a second attempt never turns a refusal into a pass: an answer that refuses is final', async () => {
+    let asked = 0
+    const { deps: d } = stubs({
+      readVaultParties: async () => {
+        asked += 1
+        return { owner: smartAccount, operator: accountId(), ledger: 7 }
+      },
+    })
+    const out = await call('POST', '/api/stellar/passkey/relay', relayBody(func, [authEntry(func, smartAccount)]), { ...d, relayReadRetryWaitsMs: [0, 0] })
+    assert.equal(out.status, 403)
+    assert.equal(out.body.code, 'not_our_vault')
+    assert.equal(asked, 1, 'an answer is not asked for twice')
+  })
+
+  await t.test('the relay asks who the vault answers to, and not for its whole state', async () => {
+    const { deps: d, signer } = stubs({ readVault: async () => { throw new Error('the relay decides on owner() and operator() alone') } })
+    const adapter = d.adapter!(testnet)
+    const narrow: PasskeyRouteDeps = { ...d, adapter: () => ({ ...adapter, readVaultParties: async () => ({ owner: smartAccount, operator: signer, ledger: 7 }) }) }
+    const out = await call('POST', '/api/stellar/passkey/relay', relayBody(func, [authEntry(func, smartAccount)]), narrow)
+    assert.equal(out.status, 501)
+    assert.equal(out.body.outcome, 'prepared')
+  })
+
+  await t.test('an owner code read that does not answer is asked again too, and says so the same way', async () => {
+    let asked = 0
+    const { deps: d, signer } = stubs(
+      { readVault: async () => vaultState({ owner: smartAccount, operator: signer }) },
+      {
+        readCode: async () => {
+          asked += 1
+          throw new Error('Request failed with status code 503')
+        },
+      },
+    )
+    const out = await call('POST', '/api/stellar/passkey/relay', relayBody(func, [authEntry(func, smartAccount)]), { ...d, relayReadRetryWaitsMs: [0, 0] })
+    assert.equal(out.status, 502)
+    assert.equal(out.body.code, 'rpc_error')
+    assert.equal(asked, 3)
+    assert.match(String(out.body.reason), /is not a demo vault: the code of .* could not be read on chain/)
+    assert.match(String(out.body.reason), /The read was tried 3 times; asking again is safe\. Its last answer: Request failed with status code 503$/)
+  })
 })
 
 test('a passkey-signed owner call on a vault we operate is forwarded, and the answer keeps the kit\'s shape', async (t) => {
