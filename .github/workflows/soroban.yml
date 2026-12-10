@@ -164,7 +164,26 @@ jobs:
           # output, deps/agent_spend_policy.wasm, hashed 272f7589... in both runs, so the
           # compiler produced identical bytes and only the CLI's post-processing changed:
           # the `cliver` meta entry, as the install step above explains.
-          LINUX_X64=e8b10cb6544a018717095627a45482aedce15cced4a4978fcf2b712968ad819f
+          #
+          # Re-recorded 2026-12-10 from run 48631957050, by founder decision, when Cargo.lock
+          # moved serde_json 1.0.151 to 1.0.157 (RUSTSEC-2026-0649, -0650, -0659) with serde,
+          # serde_core, serde_derive and pin-project-lite beside it. No contract source, SDK
+          # pin or CLI pin changed. The previous literal was
+          # e8b10cb6544a018717095627a45482aedce15cced4a4978fcf2b712968ad819f. Unlike the two
+          # re-recordings above, this time the compiler's own output moved:
+          # deps/agent_spend_policy.wasm went from 272f7589... to
+          # 0a968fcf4f92702e483b2cc69aa3363c02b4f2147393e2a5771dbac0b5731a96, the same 13,417
+          # bytes, and the gated artifact is the same 11,605 bytes.
+          # What is established: three runs on three runners (48631886496, 48631957050,
+          # 48631973717) produced this exact hash, so the build is deterministic and the
+          # lockfile is the cause, and none of the moved crates is code in the wasm
+          # (`cargo tree --target wasm32v1-none -e normal,no-proc-macro -i serde_json` prints
+          # nothing). What is not established byte by byte is the mechanism. serde_json is a
+          # dependency of crate-git-revision, which is a build-dependency of
+          # soroban-env-common, which is linked into the wasm, so the likely path is cargo's
+          # per-crate metadata hash, which covers dependency versions and feeds symbol names.
+          # The wasm deployed on pubnet is untouched by this: it was built before, elsewhere.
+          LINUX_X64=bdfb1729dc5a3ea26f80722061cf39a1391641fb6ca138565663c126aadc3db9
           DEPLOYED=155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239
           echo "built on this runner : $ACTUAL"
           echo "deployed on pubnet   : $DEPLOYED (built elsewhere, not comparable here)"
