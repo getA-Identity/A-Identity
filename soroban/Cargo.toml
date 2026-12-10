@@ -6,9 +6,16 @@ members = ["contracts/*"]
 # Pinned EXACTLY, not with a caret. The SDK major tracks the protocol version, and a
 # silent minor bump is the kind of change an auditor flags on its own (a stale or
 # drifting soroban-sdk pin is a published Soroban audit finding class). Both pubnet and
-# testnet were probed on 2026-08-15 and both run protocol 27: see
-# releases/protocol-verification-2026-08-15.json for the raw getVersionInfo response.
-soroban-sdk = "=27.0.6"
+# testnet were probed on 2026-12-10 and both run protocol 30: see
+# releases/protocol-verification-2026-12-10.json for the raw getVersionInfo response.
+#
+# Moved from =27.0.6 on 2026-12-10, with no change to the contract source. 30.0.0 is the
+# first release whose stellar-strkey (1.0.0) takes heapless 0.9, and heapless 0.8.0 is what
+# the nine unsoundness advisories RUSTSEC-2026-0574 to -0582 are filed against; 28.0.0 and
+# 29.0.1 still pin stellar-strkey 0.0.16 and so still carry it. The vaults deployed before
+# this date were built with =27.0.6 and are not touched by it: a vault cannot change its
+# code, so this pin reaches a vault only when a new one is deployed from a new build.
+soroban-sdk = "=30.0.0"
 
 [profile.release]
 # overflow-checks turns an integer overflow into a runtime panic instead of a silent
