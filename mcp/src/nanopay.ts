@@ -44,7 +44,7 @@ const DEMO_SELLER = '0x000000000000000000000000000000000000bEEF'
 const usdcUnits = (usd: number) => BigInt(Math.round(usd * 1e6)).toString()
 
 /** The Arc-testnet `exact`/GatewayWalletBatched kind, discovered live + cached. */
-type ArcKind = {
+export type ArcKind = {
   x402Version: number
   scheme: string
   network: string
@@ -72,11 +72,27 @@ async function getArcKind(): Promise<ArcKind | null> {
   return kind ?? null
 }
 
+/**
+ * The asset a requirement names: this chain's own USDC, found in Gateway's list by address
+ * and returned in Gateway's spelling. Gateway lists more than USDC now (on Arc testnet also
+ * cirBTC and EURC, read live 2026-12-10) and the order of that list is Gateway's to change,
+ * so "the first one" is not a way to say USDC. It matters more since the SDK's 4.0.0: its
+ * BatchEvmScheme throws when asked to sign the version 1 domain for any asset but USDC,
+ * where 3.x signed it. No list at all falls back to the registry's USDC, as before. A list
+ * without our USDC gives null, so nothing is offered or signed for an asset we did not mean.
+ */
+export function arcUsdcAsset(kind: Pick<ArcKind, 'extra'>, usdc: string = CONTRACTS.usdc): string | null {
+  const assets = kind.extra.assets
+  if (!assets?.length) return usdc
+  return assets.find((a) => a.address.toLowerCase() === usdc.toLowerCase())?.address ?? null
+}
+
 /** Build x402 payment requirements for the Arc batched rail (seller side). */
 async function arcRequirements(payTo: string, amountUnits: string) {
   const kind = await getArcKind()
   if (!kind) return null
-  const asset = kind.extra.assets?.[0]?.address ?? CONTRACTS.usdc
+  const asset = arcUsdcAsset(kind)
+  if (!asset) return null
   return {
     scheme: 'exact',
     network: ARC_NETWORK,
