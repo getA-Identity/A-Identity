@@ -22,6 +22,18 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # solc is pinned EXACTLY on purpose. It has to be the version mcp/foundry.toml names, so
+    # that Foundry and mcp/scripts/compile-contracts.mjs compile the same thing, and CI fails
+    # when the committed artifacts are not what the pinned compiler produces. A bump of the
+    # npm pin alone can therefore only go red (#70, 0.8.36 to 0.8.39, did). Changing the
+    # compiler is a deliberate human act: both pins, recompiled artifacts, and with them the
+    # vault bytecode the site deploys.
+    ignore:
+      - dependency-name: solc
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
   - package-ecosystem: npm
     directory: /
     schedule:
