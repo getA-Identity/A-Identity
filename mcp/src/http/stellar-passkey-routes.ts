@@ -76,7 +76,7 @@ import {
 import { readBody, sendJson, type RouteCtx } from './shared.js'
 
 /** The adapter surface this group uses, so a test can stand in for it without a ledger. */
-export type PasskeyAdapter = Pick<StellarAdapter, 'readVault' | 'deployVault' | 'readTokenBalance' | 'sacTransferFromSigner' | 'policyPay'>
+export type PasskeyAdapter = Pick<StellarAdapter, 'readVault' | 'readVaultParties' | 'deployVault' | 'readTokenBalance' | 'sacTransferFromSigner' | 'policyPay'>
 
 /** Seams for the offline tests. Production passes nothing and every default is the live thing. */
 export type PasskeyRouteDeps = {
@@ -100,6 +100,9 @@ export type PasskeyRouteDeps = {
   deployBudget?: DeployBudget
   /** How long to wait before each attempt to read a relayed transaction's fee payer. Tests pass []. */
   feePayerWaitsMs?: number[]
+  /** How long to wait before each further attempt at a live read the relay decides on. Tests
+   *  pass [] for one attempt, or zeros to count the attempts without waiting. */
+  relayReadRetryWaitsMs?: number[]
 }
 
 /** How long we wait for the relayer. Testnet retries inside Channels can take minutes. */
@@ -111,6 +114,24 @@ const RELAYER_TIMEOUT_MS = 150_000
  * GET /api/stellar/passkey/fee-payer itself rather than this request holding the kit open.
  */
 const FEE_PAYER_WAITS_MS = [2_000, 3_000]
+
+/**
+ * Further attempts at a live read the relay decides on, and the wait before each.
+ *
+ * Each read is one or two calls to a public RPC, and one that did not answer used to end the
+ * request on the spot. On 2026-12-10 an owner's first set_policy, on a vault deployed
+ * seconds earlier, was refused that way; the same read answered every time it was made in
+ * the minutes after, and what the RPC had said was already thrown away. So the same question
+ * is asked again, twice, inside about one ledger close, and the last answer is kept for the
+ * refusal. The check does not move: no answer after the last attempt is still a 502.
+ */
+const RELAY_READ_RETRY_WAITS_MS = [1_000, 2_500]
+
+/** An error's own words on one line, short enough to print inside a refusal. */
+function oneLine(e: unknown): string {
+  const text = (e instanceof Error ? e.message : String(e)).replace(/\s+/g, ' ').trim()
+  return text.length > 300 ? `${text.slice(0, 300)}...` : text
+}
 
 /** The settlement token's decimals, which on Stellar is 7 and is never assumed to be. */
 function tokenDecimals(chain: ChainDescriptor): number {
@@ -312,22 +333,41 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
     const signer = signerOf(chain, env)
     let vaultLive: { owner: string; operator: string } | null = null
     let accountCode: ContractCode | null = null
-    if (pre.rule === 'smart-account-admin' && pre.smartAccount) {
-      accountCode = await codeOf(chain, pre.smartAccount)
-    } else if (pre.vault && !flagship.includes(pre.vault) && signer) {
-      try {
-        const v = await adapterFor(chain).readVault(pre.vault, env)
-        vaultLive = { owner: v.owner, operator: v.operator }
-      } catch {
-        vaultLive = null
+    // A read that does not answer is asked again after a pause, and what it said last is
+    // kept: null still means stop, and the refusal then carries the RPC's own words.
+    const unread: { note: string | null } = { note: null }
+    const waits = [0, ...(deps.relayReadRetryWaitsMs ?? RELAY_READ_RETRY_WAITS_MS)]
+    const live = async <T>(read: () => Promise<T>): Promise<T | null> => {
+      let last = ''
+      for (const wait of waits) {
+        if (wait > 0) await sleep(wait)
+        try {
+          return await read()
+        } catch (e) {
+          last = oneLine(e)
+        }
       }
+      unread.note = `The read was tried ${waits.length} ${waits.length === 1 ? 'time' : 'times'}; asking again is safe. Its last answer: ${last}`
+      return null
+    }
+    if (pre.rule === 'smart-account-admin' && pre.smartAccount) {
+      const account = pre.smartAccount
+      accountCode = await live(() => accountsFor(chain).readCode(account, env))
+    } else if (pre.vault && !flagship.includes(pre.vault) && signer) {
+      // owner() and operator() are all the decision reads, so they are all that is asked:
+      // the whole state is twelve simulations, and any one of them failing would stop this.
+      const vault = pre.vault
+      const parties = await live(() => adapterFor(chain).readVaultParties(vault, env))
+      vaultLive = parties ? { owner: parties.owner, operator: parties.operator } : null
       if (vaultLive && vaultLive.operator.trim() === signer && isContractId(vaultLive.owner.trim())) {
-        accountCode = await codeOf(chain, vaultLive.owner.trim())
+        const owner = vaultLive.owner.trim()
+        accountCode = await live(() => accountsFor(chain).readCode(owner, env))
       }
     }
     const decision = relayDecision(pre, { vault: vaultLive, signer, accountCode, expectedWasmHash: sa?.wasmHash, flagship })
     if (!decision.ok) {
-      sendJson(res, decision.status, { success: false, code: decision.code, error: decision.reason, reason: decision.reason, rule: pre.rule, vault: pre.vault })
+      const reason = decision.code === 'rpc_error' && unread.note ? `${decision.reason} ${unread.note}` : decision.reason
+      sendJson(res, decision.status, { success: false, code: decision.code, error: reason, reason, rule: pre.rule, vault: pre.vault })
       return true
     }
 

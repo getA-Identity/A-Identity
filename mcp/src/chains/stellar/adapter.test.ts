@@ -1136,7 +1136,7 @@ function viewServer(answers: Record<string, unknown>, ledgerOf: (method: string)
   }
 }
 
-test('readVault stamps the newest ledger its twelve simulations were answered at, and the contract day', async () => {
+test('readVault stamps the newest ledger its twelve simulations were answered at, and the contract day', async (t) => {
   const owner = Keypair.random().publicKey()
   const answers = {
     owner: new Address(owner).toScVal(),
@@ -1152,12 +1152,14 @@ test('readVault stamps the newest ledger its twelve simulations were answered at
     spent_today: nativeToScVal(10_000_000n, { type: 'i128' }),
     balance: nativeToScVal(140_000_000n, { type: 'i128' }),
   }
+  const asked: string[] = []
   const server = {
     simulateTransaction: async (tx: { operations: { func: xdr.HostFunction }[] }) => {
       const method = xdr.expectUnionVariant(tx.operations[0].func, 'hostFunctionTypeInvokeContract').invokeContract.functionName.toString()
+      asked.push(method)
       return {
         ...(fakeSim() as object),
-        latestLedger: method === 'balance' ? 4_972_480 : 4_972_479,
+        latestLedger: method === 'balance' ? 4_972_480 : method === 'operator' ? 4_972_479 : 4_972_478,
         result: { auth: [], retval: answers[method as keyof typeof answers] },
       }
     },
@@ -1169,6 +1171,21 @@ test('readVault stamps the newest ledger its twelve simulations were answered at
   assert.equal(v.owner, owner)
   assert.equal(v.dailyCapRaw, '100000000')
   assert.equal(v.allowlistEnabled, true)
+  assert.equal(asked.length, 12)
+
+  await t.test('readVaultParties asks owner() and operator() and nothing else', async () => {
+    asked.length = 0
+    const p = await a.readVaultParties(VAULT, {})
+    assert.deepEqual([...asked].sort(), ['operator', 'owner'], 'two simulations, so ten fewer answers that could stop a caller who reads two')
+    assert.deepEqual(p, { owner, operator: PAYEE, ledger: 4_972_479 })
+    await assert.rejects(() => a.readVaultParties(PAYEE, {}), /not a Soroban contract id/)
+    assert.deepEqual([...asked].sort(), ['operator', 'owner'], 'a malformed id is refused before the network')
+  })
+
+  await t.test('readVaultParties fails when either answer does, as a SimulationError', async () => {
+    const half = createStellarAdapter(testnet(), { server: () => viewServer({ owner: new Address(owner).toScVal() }) as never })
+    await assert.rejects(() => half.readVaultParties(VAULT, {}), (e: unknown) => e instanceof SimulationError && /^operator: /.test(e.message))
+  })
 })
 
 test('a view the contract answers with an error is a SimulationError, not a transport failure', async () => {
