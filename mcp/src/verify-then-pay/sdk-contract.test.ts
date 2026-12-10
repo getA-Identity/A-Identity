@@ -494,11 +494,14 @@ test('a WARN on a vault whose owner and operator are one key is NO_HUMAN_GATE: p
 test('the guide says which version of the SDK has what, wherever it sends someone to install it or use it', () => {
   const guide = readFileSync(new URL('../../../docs/chains/arc-integration.mdx', import.meta.url), 'utf8').replace(/\s+/g, ' ')
   const pkg = JSON.parse(readFileSync(new URL('../../../trust-guard/package.json', import.meta.url), 'utf8')) as { version: string }
-  // "in the repo" is a claim about this file, so the two are read together.
+  // The guide names 0.5.0 as what an install gets, and the repo cannot be behind what is
+  // published, so the two are read together.
   const [major, minor] = pkg.version.split('.').map(Number)
   assert.ok(major > 0 || minor >= 5, pkg.version)
   assert.match(guide, /`verifyThenPay` needs version 0\.4\.0 or later/)
-  assert.match(guide, /`ownerOnly`, `out\.approvalUrl` and the hand-off of a payment above the ceiling or off the allowlist need 0\.5\.0, which is in the repo and not on npm yet/)
+  assert.match(guide, /`ownerOnly`, `out\.approvalUrl` and the hand-off of a payment above the ceiling or off the allowlist need 0\.5\.0, which that command gets/)
+  assert.match(guide, /`@a-identity\/trust-guard` 0\.5\.0 \| \*\*On npm\*\*/)
+  assert.doesNotMatch(guide, /not on npm yet/)
   assert.match(guide, /`out\.approvalUrl` from `verifyThenPay` 0\.5\.0/)
   assert.match(guide, /An earlier build of this code ran our own 100 flows, on its `pay\(\)` path/)
   assert.doesNotMatch(guide, /0\.4\.1/)
