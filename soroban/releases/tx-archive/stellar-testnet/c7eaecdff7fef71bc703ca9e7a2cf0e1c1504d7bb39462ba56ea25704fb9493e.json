@@ -1,0 +1,58 @@
+{
+  "hash": "c7eaecdff7fef71bc703ca9e7a2cf0e1c1504d7bb39462ba56ea25704fb9493e",
+  "chainId": "stellar-testnet",
+  "network": "stellar:testnet",
+  "ledger": 6184026,
+  "createdAt": "2026-12-10T23:03:01.000Z",
+  "status": "success",
+  "resultCode": {
+    "tx": "txSuccess",
+    "inner": null,
+    "operations": [
+      "extendFootprintTtlSuccess"
+    ],
+    "contractError": null
+  },
+  "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+  "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+  "feeChargedStroops": "388929306",
+  "envelopeXdr": "AAAAAgAAAADzeTuAcp8jshlgWkIGDcOQX87DeP6tU7UD1FbuCAIIuRqo2LYAP0mJAAAAMQAAAAEAAAAAAAAAAAAAAABrGzBVAAAAAAAAAAEAAAAAAAAAGQAAAAAAJ4hsAAAAAQAAAAAAAAABAAAAB2uyQkH0QK11pC9lpL2htx+p1mCdD2LlsGVjfTY3oCPIAAAAAAAAAAAAAAAAAAAAAAAAAAAaqNhSAAAAAQgCCLkAAABAWpnB6c2qtvuOuoj6HYsgaBSHVZ4iCC86PAuaqpQfeC7db/0Cwh04lxlPhsq6+m0zchbokyD+0q8Z8rAPheVaBw==",
+  "resultXdr": "AAAAABculxoAAAAAAAAAAQAAAAAAAAAZAAAAAAAAAAA=",
+  "resultMetaXdr": "AAAABAAAAAAAAAACAAAAAwBeXFoAAAAAAAAAAPN5O4BynyOyGWBaQgYNw5BfzsN4/q1TtQPUVu4IAgi5AAAAFxK2gzEAP0mJAAAAMAAAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAMAAAAAAF5cSwAAAABrGy9aAAAAAAAAAAEAXlxaAAAAAAAAAADzeTuAcp8jshlgWkIGDcOQX87DeP6tU7UD1FbuCAIIuQAAABcStoMxAD9JiQAAADEAAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABeXFoAAAAAaxsvpQAAAAAAAAABAAAAAAAAAAIAAAADAF5cSwAAAAnttUKLRioa0LwO7yMaXIDrjSwn4EqTUCJiXwfUjFU7cQBgNMoAAAAAAAAAAQBeXFoAAAAJ7bVCi0YqGtC8Du8jGlyA640sJ+BKk1AiYl8H1IxVO3EAheTGAAAAAAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAABGcAAAAAFy6STwAAAAAXLpJPAAAAAAAAAAIAAAAAAAAAAAAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAAAEAAAAAAAAAAgAAAA8AAAADZmVlAAAAABIAAAAAAAAAAPN5O4BynyOyGWBaQgYNw5BfzsN4/q1TtQPUVu4IAgi5AAAACgAAAAAAAAAAAAAAABqo2LYAAAACAAAAAAAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAAAEAAAAAAAAAAgAAAA8AAAADZmVlAAAAABIAAAAAAAAAAPN5O4BynyOyGWBaQgYNw5BfzsN4/q1TtQPUVu4IAgi5AAAACv////////////////yFvmQAAAAA",
+  "metaFrom": "rpc",
+  "metaNote": null,
+  "fetchedFrom": "rpc",
+  "explorer": "https://stellar.expert/explorer/testnet/tx/c7eaecdff7fef71bc703ca9e7a2cf0e1c1504d7bb39462ba56ea25704fb9493e",
+  "archivedAt": "2026-12-10T23:04:18.453Z",
+  "caption": "The v0.1.2 vault code, its rent extended to ledger 8774854",
+  "deliverable": null,
+  "decoded": {
+    "hash": "c7eaecdff7fef71bc703ca9e7a2cf0e1c1504d7bb39462ba56ea25704fb9493e",
+    "innerHash": null,
+    "status": "success",
+    "resultCode": {
+      "tx": "txSuccess",
+      "inner": null,
+      "operations": [
+        "extendFootprintTtlSuccess"
+      ],
+      "contractError": null
+    },
+    "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+    "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+    "feeBump": false,
+    "feeChargedStroops": "388929306",
+    "operations": [
+      {
+        "type": "extendFootprintTtl",
+        "source": null,
+        "contract": null,
+        "function": null,
+        "args": null
+      }
+    ],
+    "auth": [],
+    "summary": "One extendFootprintTtl operation. Fee 38.8929306 XLM paid by GDZXSO...TAN6. It succeeded.",
+    "caveats": []
+  }
+}

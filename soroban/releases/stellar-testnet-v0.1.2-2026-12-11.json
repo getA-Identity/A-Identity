@@ -1,0 +1,52 @@
+{
+  "note": "The code upload for AgentSpendPolicy v0.1.2 on Stellar testnet: the v0.1.1 contract source with no change, rebuilt on soroban-sdk =30.0.0. Written from what the network answered (getTransaction, getLedgerEntries and Horizon reads on 2026-12-11). Uploading code creates no vault: passkey vaults deployed after the registry names this hash instantiate against it, and every earlier vault keeps the code it was deployed with.",
+  "version": "v0.1.2",
+  "versionNote": "v0.1.2 names these bytes, not a source change: the crate manifest still says 0.1.1, because the contract source is v0.1.1 unchanged and only the SDK pin moved. A new release name was needed because the wasm, and so the code entry, is new.",
+  "network": "stellar:testnet",
+  "chainId": "stellar-testnet",
+  "passphrase": "Test SDF Network ; September 2015",
+  "source": {
+    "crate": "agent-spend-policy 0.1.1",
+    "sourceChange": "none since v0.1.1",
+    "sdkPin": "soroban-sdk =30.0.0",
+    "sdkPinCommit": "ca69c3ca (merged in 49aa705c, PR #90)"
+  },
+  "build": {
+    "command": "stellar contract build",
+    "stellarCli": "30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)",
+    "rustc": "1.96.0",
+    "target": "wasm32v1-none",
+    "host": "macOS arm64",
+    "contractMeta": {
+      "rsver": "1.96.0",
+      "rssdkver": "30.0.0#414dd7dd95e6798db7d23899f94187017e41077d",
+      "cliver": "30.0.1#f2a7b74175c34585f3b30a1abf42a2d41cbcc390"
+    },
+    "exportedFunctions": 22,
+    "reproducibility": "Not bit-reproducible across hosts. The same source and toolchain on the Linux x86_64 CI runner builds cf2958ea72c83726052feb26d813be3655b1e329f3f6d00664178f37c7aedea5, also 11,414 bytes (LINUX_X64 in .github/workflows/soroban.yml). The bytes uploaded here are the macOS arm64 build, as v0.1.0 and v0.1.1 were."
+  },
+  "wasm": {
+    "sha256": "6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8",
+    "bytes": 11414
+  },
+  "uploadTx": {
+    "txHash": "9e3185b338bf3264fd908fe9af94bb43c88c19c799e63ea590c0bfbe60a61882",
+    "ledger": 6184011,
+    "feeChargedStroops": "19084151",
+    "source": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6"
+  },
+  "extendTx": {
+    "txHash": "c7eaecdff7fef71bc703ca9e7a2cf0e1c1504d7bb39462ba56ea25704fb9493e",
+    "ledger": 6184026,
+    "feeChargedStroops": "388929306",
+    "source": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+    "liveUntilLedgerBefore": 6304970,
+    "liveUntilLedgerAfter": 8774854
+  },
+  "notes": [
+    "GDZXSO4A... is the testnet operator: the account that sources and pays for every passkey vault deploy and seed on this network. It paid for both transactions here in test XLM.",
+    "A new code entry gets the network minimum TTL, about seven days. It was extended to the same ledger the v0.1.1 code entry lives until, so the passkey deploy finds it live for about 150 days. The deploy route reads the code entry's TTL before every deploy and refuses an archived one.",
+    "Not audited on this build. The audit under audit/ and the negative controls in CI were run on the source; the audit's tool output is from the 27.0.6 build. The unit tests, the six negative controls, fmt, clippy and the advisory checks pass on 30.0.0 (PR #90).",
+    "Pubnet is unchanged. Its registry still names 155eb31c..., and no code was uploaded there: this machine holds no pubnet signer."
+  ]
+}

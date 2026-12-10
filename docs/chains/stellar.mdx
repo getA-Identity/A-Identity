@@ -139,6 +139,16 @@ Each vault's release receipt is in
 [`soroban/releases`](https://github.com/getA-Identity/A-Identity/tree/main/soroban/releases). The existing vaults keep `v0.1.0`: the contract has no upgrade
 entrypoint, so a fix reaches a vault only through a new deployment.
 
+Since 2026-12-11 new testnet vaults instantiate against `v0.1.2` instead: the same
+`v0.1.1` source, with no change, rebuilt on `soroban-sdk` 30.0.0, which takes the
+`heapless` crate off 0.8.0, the version nine unsoundness advisories name. Its code entry, sha256
+`6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8`, 11,414 bytes, was uploaded
+in [`9e3185b3...1882`](https://stellar.expert/explorer/testnet/tx/9e3185b338bf3264fd908fe9af94bb43c88c19c799e63ea590c0bfbe60a61882)
+(ledger 6184011) and its rent extended to ledger 8774854 in
+[`c7eaecdf...493e`](https://stellar.expert/explorer/testnet/tx/c7eaecdff7fef71bc703ca9e7a2cf0e1c1504d7bb39462ba56ea25704fb9493e).
+Every vault above keeps the code it was deployed with, and pubnet still has only `v0.1.0`.
+This build is not audited either, and the internal review was run on the build before the SDK move.
+
 ## The spend vault
 
 `AgentSpendPolicy` holds an agent's USDC and refuses anything the owner did not permit. It

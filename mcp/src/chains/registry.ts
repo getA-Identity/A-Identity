@@ -439,12 +439,22 @@ export const CHAINS: ChainDescriptor[] = [
       // vaults. The flagship vault above stays on v0.1.0, because a vault cannot change its
       // code. Testnet resets would take the code entry with them, which is why the adapter
       // reads its TTL before deploying.
-      spendVaultWasmHash: '353e4264f51e6173b9a2a60603239914cbb1456956e912374caf4d9b358db7c0',
+      //
+      // Since 2026-12-11 new vaults instantiate against v0.1.2 instead: the same v0.1.1
+      // contract source rebuilt on soroban-sdk =30.0.0 (stellar CLI 30.0.1, rustc 1.96.0, macOS
+      // arm64), sha256 6bb24241..., 11,414 bytes. Uploaded in tx
+      // 9e3185b338bf3264fd908fe9af94bb43c88c19c799e63ea590c0bfbe60a61882 (ledger 6184011) and
+      // extended to ledger 8774854 in tx
+      // c7eaecdff7fef71bc703ca9e7a2cf0e1c1504d7bb39462ba56ea25704fb9493e, both by the testnet
+      // operator GDZXSO4A... (soroban/releases/stellar-testnet-v0.1.2-2026-12-11.json).
+      // Every vault deployed before that keeps the code it was deployed with.
+      spendVaultWasmHash: '6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8',
       // Every AgentSpendPolicy build we published for testnet: v0.1.0 (the same hash as
-      // pubnet) and v0.1.1, which exists on testnet only.
+      // pubnet), v0.1.1 and v0.1.2, the last two on testnet only.
       knownVaultWasmHashes: [
         { hash: '155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239', version: 'v0.1.0' },
         { hash: '353e4264f51e6173b9a2a60603239914cbb1456956e912374caf4d9b358db7c0', version: 'v0.1.1' },
+        { hash: '6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8', version: 'v0.1.2' },
       ],
       // The SOW 2 D2 vault: v0.1.1, deployed 2026-10-03 in tx
       // c57f0bf6ba1dad27d23a42612cd11a396fc0af08957b2353ff80a36fe64768c0 (ledger 5001000) with
