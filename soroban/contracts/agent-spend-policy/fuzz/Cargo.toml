@@ -17,7 +17,7 @@ libfuzzer-sys = "0.4"
 # code that derive expands to refers to `arbitrary::` at the crate root, so without this the
 # target fails with E0433 "cannot find module or crate `arbitrary`".
 arbitrary = { version = "1", features = ["derive"] }
-soroban-sdk = { version = "=27.0.6", features = ["testutils"] }
+soroban-sdk = { version = "=30.0.0", features = ["testutils"] }
 
 [dependencies.agent-spend-policy]
 path = ".."

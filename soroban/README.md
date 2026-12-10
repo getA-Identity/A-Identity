@@ -77,14 +77,18 @@ extends to a two-day floor.
 
 ## Versions
 
-Both networks were probed directly on 2026-08-15 and both run **protocol 27**
-(`releases/protocol-verification-2026-08-15.json` has the raw `getVersionInfo`). The docs
-version table showing protocol 25 is stale. `soroban-sdk` is therefore pinned to
-`=27.0.6`, exactly, with no caret: a drifting or stale SDK pin is itself a published
-Soroban audit finding.
+Today: `soroban-sdk` is pinned to `=30.0.0`, exactly, with no caret (a drifting or stale
+SDK pin is itself a published Soroban audit finding), and both networks run **protocol
+30**, probed directly on 2026-12-10 (`releases/protocol-verification-2026-12-10.json` has
+the raw `getVersionInfo`). The rest of this section is the history, in order, because the
+deployed vaults were built earlier in it.
 
-**Both networks now run protocol 29.** Read live on 2026-10-01, from the ledger headers
-themselves rather than from an announcement:
+Both networks were probed directly on 2026-08-15 and both ran **protocol 27**
+(`releases/protocol-verification-2026-08-15.json`). The docs version table showing protocol
+25 was stale. `soroban-sdk` was therefore pinned to `=27.0.6`.
+
+**On 2026-10-01 both networks ran protocol 29.** Read live that day, from the ledger
+headers themselves rather than from an announcement:
 
 | Network | Protocol | Since ledger | Closed at (UTC) | Ledger before it |
 | --- | --- | --- | --- | --- |
@@ -97,10 +101,38 @@ true until 2026-10-01 17:00 UTC and is stale after it. Both RPCs' `getVersionInf
 RPC; the boundary ledgers above are Horizon `GET /ledgers/{sequence}` reads.
 
 A protocol upgrade does not change a deployed contract: the v0.1.0 vaults run the same
-`155eb31c...` bytes under 29 that they ran under 27. The SDK pin stays at `=27.0.6` and the
+`155eb31c...` bytes under 29 that they ran under 27. The SDK pin stayed at `=27.0.6` and the
 CLI at 27.1.0 for v0.1.1, deliberately, so that the only difference between the v0.1.0 and
 v0.1.1 artifacts is the source change. Moving the SDK forward is its own change with its own
 hash, not something to fold into a fix.
+
+**That change was made on 2026-12-10: the pin is now `=30.0.0`.** Both networks were probed
+again the same day and both run **protocol 30**
+(`releases/protocol-verification-2026-12-10.json`). What moved and what did not:
+
+- No contract source changed. The 107 unit tests, the six negative controls, `cargo fmt`
+  and `cargo clippy -D warnings` pass on 30.0.0 as they did on 27.0.6. The test snapshots
+  were regenerated: they record the protocol number (27 to 30) and the SDK's own test
+  scaffolding, and nothing in them is a change in what the contract did.
+- The reason for 30.0.0 and not an earlier major: it is the first release whose
+  `stellar-strkey` (1.0.0) takes `heapless` 0.9. `heapless` 0.8.0, which 27.0.6, 28.0.0 and
+  29.0.1 all carry, is what the nine unsoundness advisories RUSTSEC-2026-0574 to -0582 are
+  filed against, and unlike the two ignored advisories below it is in the wasm's own
+  dependency tree (`cargo tree --target wasm32v1-none -e normal,no-proc-macro -i heapless`
+  names it under `stellar-strkey`). That says the crate is linked. It does not say any of
+  the affected functions is reached from this contract, and nobody has shown that one is.
+  `cargo audit` reports 2 allowed warnings on the new lockfile where it reported 11.
+- The two vulnerability advisories ignored with written reasons (`crypto-bigint` 0.5.5,
+  `curve25519-dalek` 4.1.3 and 5.0.0) are still there on `soroban-env-host` 30.0.1, still
+  host-side only and still absent from the wasm tree. `.cargo/audit.toml` has the commands
+  that show it.
+- The wasm this workspace builds is a new artifact with a new hash, recorded in the drift
+  gate of `.github/workflows/soroban.yml`. soroban-sdk 30 refuses to build a contract
+  without stellar-cli 30.0.0 or newer, which is the CLI the workflow already pins.
+- **The deployed vaults are not changed by any of this.** They run the bytes they were
+  deployed with, built with `=27.0.6`. The fix reaches a vault only when a new one is
+  deployed from the new build, and no such deploy has been made. The audit under `audit/`
+  was run against the 27.0.6 build and has not been repeated on this one.
 
 Target is `wasm32v1-none`. Some documentation still says `wasm32-unknown-unknown`; that is
 wrong for this platform.

@@ -116,8 +116,9 @@ jobs:
       - name: Contract size gate
         run: |
           # The exact artifact `stellar contract build` writes. A `find | head -1` here used to
-          # pick either this file or the raw rustc output in deps/ (13,417 bytes), depending on
-          # directory order, so both gates sometimes measured the wrong file.
+          # pick either this file or the raw rustc output in deps/ (13,417 bytes then, 17,723
+          # on soroban-sdk 30.0.0), depending on directory order, so both gates sometimes
+          # measured the wrong file.
           WASM=target/wasm32v1-none/release/agent_spend_policy.wasm
           SIZE=$(stat -c%s "$WASM")
           echo "$WASM is $SIZE bytes"
@@ -183,7 +184,20 @@ jobs:
           # soroban-env-common, which is linked into the wasm, so the likely path is cargo's
           # per-crate metadata hash, which covers dependency versions and feeds symbol names.
           # The wasm deployed on pubnet is untouched by this: it was built before, elsewhere.
-          LINUX_X64=bdfb1729dc5a3ea26f80722061cf39a1391641fb6ca138565663c126aadc3db9
+          #
+          # Re-recorded 2026-12-10 from run 48655094981, when the soroban-sdk pin moved from
+          # =27.0.6 to =30.0.0 with no contract source change and no CLI change. The previous
+          # literal was bdfb1729dc5a3ea26f80722061cf39a1391641fb6ca138565663c126aadc3db9. This
+          # one is a different artifact, as a new SDK major has to be: the gated wasm is
+          # 11,414 bytes where it was 11,605, and the raw rustc output,
+          # deps/agent_spend_policy.wasm, is
+          # 5d8eb38d7759c2a7415ecced0652e90a04b1670847efa6372c3cbd260a1424ab at 17,723 bytes
+          # where it was 0a968fcf... at 13,417. The CLI reports 22 exported functions. Two
+          # runs on two runners (48655094981 on the push, 48655156208 on the pull request)
+          # produced these exact hashes, so the build is deterministic on the new SDK too.
+          # Nothing has been deployed from this artifact: DEPLOYED below is still the wasm
+          # built with =27.0.6, and a vault cannot change its code.
+          LINUX_X64=cf2958ea72c83726052feb26d813be3655b1e329f3f6d00664178f37c7aedea5
           DEPLOYED=155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239
           echo "built on this runner : $ACTUAL"
           echo "deployed on pubnet   : $DEPLOYED (built elsewhere, not comparable here)"
