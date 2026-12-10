@@ -131,8 +131,14 @@ again the same day and both run **protocol 30**
   without stellar-cli 30.0.0 or newer, which is the CLI the workflow already pins.
 - **The deployed vaults are not changed by any of this.** They run the bytes they were
   deployed with, built with `=27.0.6`. The fix reaches a vault only when a new one is
-  deployed from the new build, and no such deploy has been made. The audit under `audit/`
-  was run against the 27.0.6 build and has not been repeated on this one.
+  deployed from the new build. The audit under `audit/` was run against the 27.0.6 build
+  and has not been repeated on this one.
+- **Testnet only, from 2026-12-11.** The new build was uploaded to testnet as `v0.1.2`
+  (sha256 `6bb24241...`, the macOS arm64 build; tx `9e3185b3...`, ledger 6184011) and its
+  rent extended to ledger 8774854 (tx `c7eaecdf...`), and the registry now names it, so
+  passkey vaults deployed on testnet from that day run it. The receipt is
+  `releases/stellar-testnet-v0.1.2-2026-12-11.json`. Pubnet still has only `v0.1.0`:
+  no code was uploaded there.
 
 Target is `wasm32v1-none`. Some documentation still says `wasm32-unknown-unknown`; that is
 wrong for this platform.
