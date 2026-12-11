@@ -45,9 +45,7 @@ const Arc = lazy(() => import('./routes/Arc'))
 const Stellar = lazy(() => import('./routes/Stellar'))
 const ProofIndex = lazy(() => import('./routes/ProofIndex'))
 const Architecture = lazy(() => import('./routes/Architecture'))
-const Mascot = lazy(() => import('./routes/Mascot'))
 const BrandKit = lazy(() => import('./routes/BrandKit'))
-const Motion = lazy(() => import('./routes/Motion'))
 const Deck = lazy(() => import('./routes/Deck'))
 const NotFound = lazy(() => import('./routes/NotFound'))
 const AppLayout = lazy(() => import('./routes/app/AppLayout'))
@@ -108,7 +106,7 @@ export default function App() {
       <PageViews />
       {/* One switch honors prefers-reduced-motion for EVERY framer-driven animation
           (transforms and layout stop, opacity still fades), instead of each component
-          opting in by hand: before this, Hero, WhatYouGet, ConsoleShowcase, QuickStart
+          opting in by hand: before this, Hero, QuickStart
           and every shared `reveal` ran full motion for users who asked for stillness.
           Bespoke rAF/interval loops still carry their own checks; the console's CSS
           animations are crushed by its own media rule in console.css. */}
@@ -161,9 +159,6 @@ export default function App() {
         {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
         <Route path="/stellar" element={<Stellar />} />
         <Route path="/architecture" element={<Architecture />} />
-        {/* Internal design surfaces. Unlinked and noindex. */}
-        <Route path="/mascot" element={<Mascot />} />
-        <Route path="/motion" element={<Motion />} />
         {/* The pitch deck. Unlinked and noindex; /deck?print=1 is the PDF source. */}
         <Route path="/deck" element={<Deck />} />
 

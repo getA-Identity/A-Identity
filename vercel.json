@@ -10,6 +10,16 @@
       "source": "/start",
       "destination": "/connect",
       "permanent": false
+    },
+    {
+      "source": "/mascot",
+      "destination": "/brand",
+      "permanent": true
+    },
+    {
+      "source": "/motion",
+      "destination": "/brand",
+      "permanent": true
     }
   ],
   "rewrites": [
