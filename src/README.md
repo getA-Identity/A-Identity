@@ -47,7 +47,6 @@ is what keeps the console, the explorer and viem out of the homepage's first chu
 | `/celo-proof` | [`routes/CeloProof.tsx`](routes/CeloProof.tsx) | The Celo x402 settlement log, `GET /api/celo/proof` verbatim |
 | `/proof/:rail` | [`routes/ChainProof.tsx`](routes/ChainProof.tsx) | Provenance per rail (mints, deploys, addresses) from `GET /api/proof/:rail`. Deliberately not a copy of `/celo-proof`: that one is a settlement log, this one is the artifact ledger |
 | `/architecture` | [`routes/Architecture.tsx`](routes/Architecture.tsx) | |
-| `/mascot`, `/motion` | [`routes/Mascot.tsx`](routes/Mascot.tsx), [`routes/Motion.tsx`](routes/Motion.tsx) | Internal design surfaces, marked in `App.tsx` as unlinked and noindex |
 | `*` | [`routes/NotFound.tsx`](routes/NotFound.tsx) | A real 404 page. It used to be a silent redirect home, which made a dead link look like a working one |
 
 ### The `/app` console
@@ -75,7 +74,7 @@ checked, and bouncing early would sign out a signed-in user.
 ## Component tree
 
 - **`components/` (root)** is the chrome both surfaces share: `Navbar`, `MobileMenu`,
-  `AuthButtons`, `Logo`, `OwlMark`, `OwlMascot`, `AgentAvatar`, `AiMarks`, `BlogCover`,
+  `AuthButtons`, `Logo`, `OwlMark`, `OwlMascot`, `AgentAvatar`, `BlogCover`,
   `PageHeader`, the four social icons, plus the cross-cutting behavior: `ErrorBoundary`,
   `ScrollToTop`, `ScrollTopButton`, `PageViews`, and the three theme files
   (`ThemeProvider`, `ThemeScope`, `ThemeToggle`) described below.
@@ -84,16 +83,15 @@ checked, and bouncing early would sign out a signed-in user.
   `Slot` for `asChild`) sit next to the plain ones (`input`, `badge`, `skeleton`) and the
   house primitives that own a decision nobody should re-make per page: `section` (vertical rhythm, deliberately two sizes), `display` (the heading scale),
   `section-backdrop`, `panel` (the console card surface, extracted from fourteen panels that
-  had each spelled it out), `stat`, `data-row`, `step-row`, `number-field`, and
-  `product-mock` (a slice of the real product rendered in the real tokens, so it is correct
-  in both themes instead of being a screenshot that goes stale).
-- **`components/sections/`** holds the landing's narrative blocks in page order: `VerifyCta`,
-  `Shift`, `VerifyPayFlow`, `ConsoleShowcase`, `QuickStart`, `ProtocolsWall`, `TractionSim`,
-  `AgentVitrine`, `WhatYouGet`, `Safety`, `ForAgents`, `LiveProof`, `BuiltOn`, `LandingFaq`,
-  `CloseCta`, `SiteFooter`. `AgentRing` and `SettlementTicker` live here too, but they are
-  parts of `LiveProof` rather than blocks the page places itself. Two sections are not
-  landing-only: `SiteFooter` is imported by fourteen route files, and `LandingFaq` by both
-  `/` and `/faq`.
+  had each spelled it out), `stat`, `data-row`, `step-row` and `number-field`.
+- **`components/sections/`** holds the landing's narrative blocks in page order, after the
+  hero: `ArcSpotlight`, `MemberOf`, `VerifyCta`, `VerifyPayFlow`, `LiveProof`, `QuickStart`,
+  `LandingFaq`, `CloseCta`, `SiteFooter`. `AgentRing` and `SettlementTicker` live here too,
+  but they are parts of `LiveProof` rather than blocks the page places itself.
+  `AgentVitrine` and `ProtocolsWall` are no longer placed on any page; backend copy tests
+  (`mcp/src/frontend-arc-copy.test.ts`, `mcp/src/chains/public-copy.test.ts`) still read
+  them, so they stay until those tests change. Two sections are not landing-only:
+  `SiteFooter` is imported by 24 route files, and `LandingFaq` by both `/` and `/faq`.
 - **`components/landing/`** is the opposite: pieces bound to a single page. `Hero`,
   `MouseDither` and `TrustSpotlight` belong to `/`; `TractionPanel` and `VerifyStepper`
   belong to `/explorer`.

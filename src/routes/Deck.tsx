@@ -18,7 +18,7 @@ import { usePageMeta } from '../lib/head'
  * place in the hash (#3), so a link can open on a given slide. `?print=1` renders every slide
  * stacked, one per page, for a PDF export.
  *
- * Unlinked and noindex, like /motion and /mascot. Its colors are sampled from the PDF, not the
+ * Unlinked and noindex. Its colors are sampled from the PDF, not the
  * site's theme tokens, so the deck looks the same whichever theme the site is in.
  */
 

@@ -384,13 +384,6 @@ export default function BrandKit() {
               </figure>
             ))}
           </div>
-          <p className="mt-4 text-xs text-foreground/40">
-            Full design review, silhouette tests included, lives on{' '}
-            <a href="/mascot" className="font-semibold text-accent hover:underline">
-              /mascot
-            </a>
-            .
-          </p>
         </section>
 
         {/* -------------------------------------------------------- illustrations --- */}

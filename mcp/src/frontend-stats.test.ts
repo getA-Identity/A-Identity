@@ -65,7 +65,6 @@ test('no landing surface calls a scripted illustration a live read', () => {
   // The specific defect: a static mock captioned "live from the chain", and a synthetic
   // ledger carrying an animated live-pulse dot. Both read as a feed to anybody scanning.
   const surfaces = [
-    'src/components/sections/ConsoleShowcase.tsx',
     'src/components/sections/VerifyPayFlow.tsx',
   ]
   for (const file of surfaces) {
