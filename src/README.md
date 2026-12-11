@@ -51,7 +51,7 @@ is what keeps the console, the explorer and viem out of the homepage's first chu
 
 ### The `/app` console
 
-The whole tree sits behind [`routes/ProtectedRoute.tsx`](routes/ProtectedRoute.tsx) and
+The whole tree sits behind [`components/auth/ProtectedRoute.tsx`](components/auth/ProtectedRoute.tsx) and
 inside [`routes/app/AppLayout.tsx`](routes/app/AppLayout.tsx), which owns the sidebar, the
 command bar, the per-screen tour and the `.dark` scope for the console.
 
@@ -73,11 +73,17 @@ checked, and bouncing early would sign out a signed-in user.
 
 ## Component tree
 
-- **`components/` (root)** is the chrome both surfaces share: `Navbar`, `MobileMenu`,
-  `AuthButtons`, `Logo`, `OwlMark`, `OwlMascot`, `AgentAvatar`, `BlogCover`,
-  `PageHeader`, the four social icons, plus the cross-cutting behavior: `ErrorBoundary`,
-  `ScrollToTop`, `ScrollTopButton`, `PageViews`, and the three theme files
-  (`ThemeProvider`, `ThemeScope`, `ThemeToggle`) described below.
+- **`components/` (root)** holds only what belongs to no single group: `PageHeader`,
+  `AgentAvatar`, `BlogCover`, and the three theme files (`ThemeProvider`, `ThemeScope`,
+  `ThemeToggle`) described below.
+- **`components/layout/`** is the chrome every page shares and the app-wide behavior:
+  `Navbar`, `MobileMenu`, `ScrollTopButton`, `ErrorBoundary` (mounted in `main.tsx`),
+  `ScrollToTop` (back to the top on every path change, hash links left alone) and
+  `PageViews` (one page view per client-side navigation).
+- **`components/brand/`** is the logo and the owl: `Logo`, `OwlMark`, `OwlMascot`.
+- **`components/icons/`** is the four social icons (Discord, LinkedIn, X, YouTube).
+- **`components/feedback/`** is the feedback button on every page (`FeedbackWidget`) and
+  the visual half of `/feedback` (`FeedbackOwl`).
 - **`components/ui/`** is the primitive layer. The five Radix-backed shadcn-style pieces
   (`accordion`, `dropdown-menu`, `navigation-menu`, `tooltip`, and `button`, which uses
   `Slot` for `asChild`) sit next to the plain ones (`input`, `badge`, `skeleton`) and the
@@ -95,9 +101,10 @@ checked, and bouncing early would sign out a signed-in user.
 - **`components/landing/`** is the opposite: pieces bound to a single page. `Hero`,
   `MouseDither` and `TrustSpotlight` belong to `/`; `TractionPanel` and `VerifyStepper`
   belong to `/explorer`.
-- **`components/auth/`** is `AuthScreen` (the one screen behind both `/login` and `/signup`)
-  and `WalletModal`, the EIP-6963 multi-wallet picker with the WalletConnect path behind
-  `VITE_WALLETCONNECT_PROJECT_ID`.
+- **`components/auth/`** is `AuthScreen` (the one screen behind both `/login` and `/signup`),
+  `WalletModal` (the EIP-6963 multi-wallet picker with the WalletConnect path behind
+  `VITE_WALLETCONNECT_PROJECT_ID`), `AuthButtons` (the sign-in buttons in the header and the
+  mobile menu) and `ProtectedRoute`, the guard around `/app` described above.
 - **`components/stats/`** is the toolkit `/stats` is assembled from and nothing else:
   `RailCard`, `charts.tsx`, `kit.tsx`, and a local `format.ts`.
 - **`components/app/`** is the console. At the top level sit the shell parts:
@@ -248,10 +255,11 @@ npm run build        # check + tsc --noEmit + vite build + apply the snapshot
 npm run smoke        # build, serve, and render every route against the live backend
 ```
 
-`npm run build` runs `npm run check` first, which is six guards: `check:seo` (the FAQ
-schema above), `check:skills`, `check:oauth`, `check:sitemap`, `check:prerender`, and
+`npm run build` runs `npm run check` first, which is seven guards: `check:seo` (the FAQ
+schema above), `check:skills`, `check:oauth`, `check:sitemap`, `check:prerender`,
 `check:roadmap` (the root `ROADMAP.md` must match `lib/roadmap.ts`; `npm run roadmap`
-regenerates it).
+regenerates it) and `check:contracts` (the browser's copy of the vault build must match the
+backend's).
 
 **The one thing to remember when working in `src/`:** the prerendered HTML in
 `prerendered/` is **committed**, and `scripts/prerender-hash.mjs` fingerprints every

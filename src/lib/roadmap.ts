@@ -179,7 +179,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     date: '2026-10-22',
     evidence: [
       { label: 'The server side', href: 'mcp/src/feedback.ts' },
-      { label: 'The widget', href: 'src/components/FeedbackWidget.tsx' },
+      { label: 'The widget', href: 'src/components/feedback/FeedbackWidget.tsx' },
     ],
   },
   {

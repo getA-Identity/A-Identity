@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ArrowUp } from 'lucide-react'
-import { hasCornerFab } from '../lib/feedback'
+import { hasCornerFab } from '../../lib/feedback'
 
 /**
  * Back to top, bottom-right, at the top of the corner stack.

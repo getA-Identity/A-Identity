@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Search } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import ThemeScope from '../components/ThemeScope'
-import { OwlMascot3D } from '../components/OwlMascot'
+import { OwlMascot3D } from '../components/brand/OwlMascot'
 import { usePageMeta } from '../lib/head'
 
 /**

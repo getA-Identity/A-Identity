@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { OwlMascot } from './OwlMascot'
+import { OwlMascot } from '../brand/OwlMascot'
 
 type Props = { children: ReactNode }
 type State = { error: Error | null }

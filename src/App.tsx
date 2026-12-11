@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
-import ScrollToTop from './components/ScrollToTop'
-import PageViews from './components/PageViews'
-import FeedbackWidget from './components/FeedbackWidget'
+import ScrollToTop from './components/layout/ScrollToTop'
+import PageViews from './components/layout/PageViews'
+import FeedbackWidget from './components/feedback/FeedbackWidget'
 import { initAnalytics } from './lib/analytics'
 import { registerWebMcpTools } from './lib/webmcp'
 import { useAuth } from './store/auth'
@@ -12,7 +12,7 @@ import { useAuth } from './store/auth'
 // and making it wait for a second round trip would trade a smaller bundle for a
 // slower first paint on the only page that matters for that measurement.
 import Landing from './routes/Landing'
-import ProtectedRoute from './routes/ProtectedRoute'
+import ProtectedRoute from './components/auth/ProtectedRoute'
 
 /**
  * Everything else is split out. Before this, a visitor to the homepage

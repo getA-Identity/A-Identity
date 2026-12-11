@@ -3,7 +3,7 @@ import TractionPanel from '../components/landing/TractionPanel'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Search, Loader2, Copy, Check, ArrowUpRight, BadgeCheck, AlertTriangle, ShieldCheck, Trophy } from 'lucide-react'
-import Logo from '../components/Logo'
+import Logo from '../components/brand/Logo'
 import ThemeToggle from '../components/ThemeToggle'
 import SiteFooter from '../components/sections/SiteFooter'
 import { Input } from '../components/ui/input'
@@ -19,7 +19,7 @@ import {
   readPayee, getLeaderboard, type AgentIdentity, type Reputation, type FeedAgent,
 } from '../lib/mcp-client'
 import { adverseRecordOf, emptyReadMessage, NO_VERDICT_NOTE, previewVerdict, rosterVerdict, type RecordRead } from '../lib/trust-preview'
-import { type OwlVerdict } from '../components/OwlMark'
+import { type OwlVerdict } from '../components/brand/OwlMark'
 import AgentAvatar from '../components/AgentAvatar'
 import { track } from '../lib/analytics'
 

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type K
 import { useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CheckCircle2, Loader2, Mail, MessageSquare, X } from 'lucide-react'
-import { Button } from './ui/button'
-import { Input } from './ui/input'
-import { useTheme } from './ThemeProvider'
-import { cn } from '../lib/utils'
-import { CONTACT } from '../lib/brand'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+import { useTheme } from '../ThemeProvider'
+import { cn } from '../../lib/utils'
+import { CONTACT } from '../../lib/brand'
 import {
   FEEDBACK_KINDS,
   FEEDBACK_MESSAGE_MAX,
@@ -17,7 +17,7 @@ import {
   submitFeedback,
   type FeedbackDraft,
   type FeedbackKind,
-} from '../lib/feedback'
+} from '../../lib/feedback'
 
 /**
  * The feedback button in the bottom-right corner of every page, and the dialog it opens.

@@ -6,7 +6,7 @@ import { Button } from '../ui/button'
 import { DisplayHeading, Eyebrow, Lede } from '../ui/display'
 import { SectionShell, SectionIntro, reveal } from '../ui/section'
 import { Steps, StepRow } from '../ui/step-row'
-import { OwlMascot } from '../OwlMascot'
+import { OwlMascot } from '../brand/OwlMascot'
 
 /**
  * Onboarding, split by who is reading.

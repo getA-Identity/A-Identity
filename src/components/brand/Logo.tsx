@@ -1,6 +1,6 @@
-import { useTheme } from './ThemeProvider'
-import { APP_NAME } from '../lib/brand'
-import { cn } from '../lib/utils'
+import { useTheme } from '../ThemeProvider'
+import { APP_NAME } from '../../lib/brand'
+import { cn } from '../../lib/utils'
 
 type LogoProps = {
   /** Square edge length in px. Defaults to 32. */

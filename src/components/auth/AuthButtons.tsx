@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { Button } from './ui/button'
+import { Button } from '../ui/button'
 
 type AuthButtonsProps = {
   /** Stack vertically (mobile sheet) instead of inline (desktop navbar). */

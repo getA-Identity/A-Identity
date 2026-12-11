@@ -7,3 +7,16 @@
 *.mp4 binary
 *.woff binary
 *.woff2 binary
+
+# Generated files: GitHub folds their diffs and leaves them out of language
+# stats. Edit the source and rerun its generator, never the file itself.
+# npm run prerender
+prerendered/** linguist-generated=true
+# npm run roadmap, from src/lib/roadmap.ts
+ROADMAP.md linguist-generated=true
+# npm run sitemap
+public/sitemap.xml linguist-generated=true
+# cd mcp && npm run gen:chains
+src/lib/chains.ts linguist-generated=true
+# cd mcp && npm run gen:near
+mcp/src/chains/near/sdk.generated/** linguist-generated=true

@@ -1,7 +1,7 @@
 import { BadgeCheck, CheckCircle2, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../ui/button'
-import { OwlMascot } from '../../OwlMascot'
+import { OwlMascot } from '../../brand/OwlMascot'
 
 /** A hosted wallet created with the agent, and what became of its starter funding. */
 export type HostedWallet = {
