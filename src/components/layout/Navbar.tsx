@@ -20,10 +20,10 @@ import {
   Zap,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Lockup } from './Logo'
-import { Button } from './ui/button'
+import { Lockup } from '../brand/Logo'
+import { Button } from '../ui/button'
 import MobileMenu from './MobileMenu'
-import ThemeToggle from './ThemeToggle'
+import ThemeToggle from '../ThemeToggle'
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -32,8 +32,8 @@ import {
   NavigationMenuList,
   NavigationMenuPanel,
   NavigationMenuTrigger,
-} from './ui/navigation-menu'
-import { APP_NAME, NAV_MENU } from '../lib/brand'
+} from '../ui/navigation-menu'
+import { APP_NAME, NAV_MENU } from '../../lib/brand'
 
 /** Leading icon per dropdown item (base.org's icon-tile rows). Keyed by label so
     the data in brand.ts stays plain and framework-free. */

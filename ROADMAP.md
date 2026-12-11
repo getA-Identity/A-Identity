@@ -70,7 +70,7 @@ Newest first. Each item names the day it landed and where to check it.
   was delivered only after the email provider accepted it, and falls back to a mailto link
   when the server holds no key.
 
-  Evidence: [The server side](mcp/src/feedback.ts), [The widget](src/components/FeedbackWidget.tsx).
+  Evidence: [The server side](mcp/src/feedback.ts), [The widget](src/components/feedback/FeedbackWidget.tsx).
 
 - **/stats and /proof read one list of settlement logs** (2026-10-22; Trust and security)
 

@@ -5,7 +5,7 @@ import { authHeaders } from '../../../store/auth'
 import { invalidatePlatformAgents } from '../../../lib/platformAgents'
 import { BACKEND_UNREACHABLE } from '../../../lib/mcpBase'
 import AgentAvatar from '../../AgentAvatar'
-import { type OwlVerdict } from '../../OwlMark'
+import { type OwlVerdict } from '../../brand/OwlMark'
 import { LOGO_PX, logoErrorText, resizeLogoToDataUrl } from './logo-image'
 
 /**

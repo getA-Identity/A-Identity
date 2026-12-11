@@ -4,7 +4,7 @@
  * ownership guards, and the RouteCtx type the route-group handlers receive.
  */
 import type http from 'node:http'
-import { isVerified, type Caller } from '../auth.js'
+import { isVerified, type Caller } from '../auth/session.js'
 import { agentAccess, listPlatformAgents } from '../platform.js'
 
 /** Per-request context the http.ts dispatcher hands to each route-group handler. */

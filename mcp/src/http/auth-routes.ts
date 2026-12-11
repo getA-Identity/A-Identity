@@ -4,8 +4,8 @@
  * handled; order within this file mirrors the original http.ts order.
  */
 import { randomBytes } from 'node:crypto'
-import { issueToken, isVerified } from '../auth.js'
-import { magicEnabled, sendMagicLink, verifyMagicToken } from '../magic.js'
+import { issueToken, isVerified } from '../auth/session.js'
+import { magicEnabled, sendMagicLink, verifyMagicToken } from '../auth/magic.js'
 import { normalizeWalletAddress, shortAddress, signInMessage, verifyWalletProof, walletEcosystemOf, type WalletEcosystem } from '../wallet-proof.js'
 import { clearSessionCookie, readBody, sendJson, sessionCookie, type RouteCtx } from './shared.js'
 

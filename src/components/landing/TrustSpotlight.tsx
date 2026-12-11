@@ -7,7 +7,7 @@ import { adverseRecordOf, NO_VERDICT_NOTE, NOT_REACHED_NOTE, previewVerdict, ros
 import { useAuth } from '../../store/auth'
 import { EASE_OUT_EXPO } from '../../lib/brand'
 import AgentAvatar from '../AgentAvatar'
-import { type OwlVerdict } from '../OwlMark'
+import { type OwlVerdict } from '../brand/OwlMark'
 import { connectWalletConnect, getInjectedWallets, refreshInjectedWallets, walletConnectEnabled, type WalletOption, type Eip1193 } from '../../lib/wallets'
 
 /*

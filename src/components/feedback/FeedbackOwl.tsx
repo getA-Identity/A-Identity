@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { motion, useMotionValue, useReducedMotion, useSpring, type Variants } from 'framer-motion'
 import { Github } from 'lucide-react'
-import DiscordIcon from './DiscordIcon'
-import LinkedInIcon from './LinkedInIcon'
-import XIcon from './XIcon'
-import YouTubeIcon from './YouTubeIcon'
-import { SOCIALS } from '../lib/brand'
-import { cn } from '../lib/utils'
+import DiscordIcon from '../icons/DiscordIcon'
+import LinkedInIcon from '../icons/LinkedInIcon'
+import XIcon from '../icons/XIcon'
+import YouTubeIcon from '../icons/YouTubeIcon'
+import { SOCIALS } from '../../lib/brand'
+import { cn } from '../../lib/utils'
 
 /**
  * The visual half of /feedback: the deck's night sky (navy depth, two drifting glows, a faint

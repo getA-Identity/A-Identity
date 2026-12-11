@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { Keypair } from '@stellar/stellar-sdk'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 
-import { verifyToken } from '../auth.js'
-import { makeMagicToken } from '../magic.js'
+import { verifyToken } from '../auth/session.js'
+import { makeMagicToken } from '../auth/magic.js'
 import { consumeWalletProof, handleAuthRoutes, issueNonce } from './auth-routes.js'
 import { mcpCallerFor, type RouteCtx } from './shared.js'
 

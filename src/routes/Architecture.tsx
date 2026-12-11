@@ -5,7 +5,7 @@ import {
   Fingerprint, ShieldCheck, Coins, ArrowRight, ArrowUpRight, Landmark,
   BadgeCheck, Gauge, ServerCog, Lock, Wallet, Repeat, Zap, Boxes, RotateCw, Circle,
 } from 'lucide-react'
-import Navbar from '../components/Navbar'
+import Navbar from '../components/layout/Navbar'
 import SiteFooter from '../components/sections/SiteFooter'
 import { useTheme } from '../components/ThemeProvider'
 import { EASE_OUT_EXPO } from '../lib/brand'

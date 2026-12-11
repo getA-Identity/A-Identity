@@ -26,10 +26,10 @@ import {
   releaseTask,
   updateAgentActionPolicy,
 } from './platform.js'
-import { verifyToken, isVerified } from './auth.js'
+import { verifyToken, isVerified } from './auth/session.js'
 import { clientIpFromXff, clientIpDiagnostic } from './client-ip.js'
 import { jsonRpcMessageCount, rateBudget, rateLimited } from './rate-budget.js'
-import { oauthEnabled, verifyAccessToken } from './oauth.js'
+import { oauthEnabled, verifyAccessToken } from './auth/oauth.js'
 import { SESSION_COOKIE, mcpCallerFor, parseCookies, publicAgents, readBody, sendJson, type RouteCtx } from './http/shared.js'
 import { handleAuthRoutes } from './http/auth-routes.js'
 import { handlePublicRoutes } from './http/public-routes.js'

@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom'
-import { useAuth } from '../store/auth'
+import { useAuth } from '../../store/auth'
 
 /**
  * Gate for the `/app` tree. A signed-in caller (verified wallet/email OR a browse-only

@@ -9,6 +9,30 @@ Two tracks, one repo.
 
 Keep PRs small and scoped to one track where possible. `main` stays deployable.
 
+## Repository layout
+
+Each top-level folder is one deployable, one published package or one chain's toolchain.
+Hosts and registries read some of these paths from their own settings, so moving a
+top-level folder is a planned change made together with those settings, not a tidy-up.
+
+| Path | What it is | How it ships |
+| --- | --- | --- |
+| `src/`, `public/`, `index.html`, `prerendered/`, `scripts/` | The site and the `/app` console (React + Vite). Map: [`src/README.md`](src/README.md) | Vercel, built from the repository root |
+| `mcp/` | The backend: REST API, MCP server, chain registry, and the Solidity sources with their Foundry tests (`mcp/contracts`, `mcp/test-sol`). Map: the Module map in [`mcp/README.md`](mcp/README.md) | Render, root directory `mcp` |
+| `docs/` | The docs site (`docs/docs.json`) | Mintlify |
+| `trust-guard/`, `trust-mcp/`, `sdk/` | The npm packages `@a-identity/trust-guard`, `@a-identity/trust-mcp` and `@a-identity/marketplace-sdk` | npm |
+| `agents/` | Reference worker agents for the marketplace | Run by hand |
+| `soroban/` | The Stellar contract, a Cargo workspace | Deployed by hand, see its README |
+| `near/` | The NEAR entry, with its own package and Cargo workspace | Deployed by hand, see [`near/README.md`](near/README.md) |
+| `algorand/` | The Algorand spend-policy contract source and its compiled artifacts | Deployed by hand |
+| `audit/` | The security review archive | Not shipped |
+| `tools/discord/` | An internal Discord tool | Not shipped |
+| `.github/` | CI workflows and Dependabot | GitHub Actions |
+
+The generated files, with the command that regenerates each, are listed under Structure
+in [`CLAUDE.md`](CLAUDE.md). Edit their source and rerun the generator, never the file
+itself.
+
 ## Where the backend lives
 
 Everything is in `mcp/src`. The two entry points (`index.ts` stdio, `http.ts`

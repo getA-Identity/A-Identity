@@ -163,14 +163,14 @@ test('no phantom agent_key credential survives on any published auth surface', (
   // implements no such thing: the real gate for value-moving tools is a verified
   // SIWE/OAuth session. This pins the fiction as removed so it cannot creep back.
   const surfaces = [
-    new URL('../src/oauth.ts', import.meta.url),
-    new URL('../../scripts/gen-oauth-mirror.mjs', import.meta.url),
-    new URL('../../public/auth.md', import.meta.url),
-    new URL('../../public/.well-known/oauth-protected-resource', import.meta.url),
-    new URL('../../public/.well-known/oauth-authorization-server', import.meta.url),
-    new URL('../../public/.well-known/mcp/server-card.json', import.meta.url),
-    new URL('../../public/.well-known/agent-skills/hire-a-verified-agent/SKILL.md', import.meta.url),
-    new URL('../../public/llms-full.txt', import.meta.url),
+    new URL('../../src/auth/oauth.ts', import.meta.url),
+    new URL('../../../scripts/gen-oauth-mirror.mjs', import.meta.url),
+    new URL('../../../public/auth.md', import.meta.url),
+    new URL('../../../public/.well-known/oauth-protected-resource', import.meta.url),
+    new URL('../../../public/.well-known/oauth-authorization-server', import.meta.url),
+    new URL('../../../public/.well-known/mcp/server-card.json', import.meta.url),
+    new URL('../../../public/.well-known/agent-skills/hire-a-verified-agent/SKILL.md', import.meta.url),
+    new URL('../../../public/llms-full.txt', import.meta.url),
   ]
   for (const url of surfaces) {
     const text = readFileSync(url, 'utf8')

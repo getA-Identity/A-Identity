@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { ArrowRight, ArrowUpRight, ShieldCheck } from 'lucide-react'
 import { Button } from '../ui/button'
 import { CAL_URL, EASE_OUT_EXPO } from '../../lib/brand'
-import { OwlMascot } from '../OwlMascot'
+import { OwlMascot } from '../brand/OwlMascot'
 import { SectionBackdrop } from '../ui/section-backdrop'
 
 const ACCENT = '#7342E2'

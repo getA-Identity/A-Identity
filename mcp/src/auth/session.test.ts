@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { issueToken, verifyToken, isVerified, AUTH_SECRET } from './auth.js'
+import { issueToken, verifyToken, isVerified, AUTH_SECRET } from './session.js'
 
 test('issueToken -> verifyToken round-trips subject + method', () => {
   const token = issueToken('alice@example.com', 'email')

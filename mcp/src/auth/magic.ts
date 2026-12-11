@@ -7,7 +7,7 @@
  * cleanly reports "not configured" and the UI falls back to wallet / guest.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { AUTH_SECRET } from './auth.js'
+import { AUTH_SECRET } from './session.js'
 
 // Shares the single resolved signing secret (see auth.ts): AUTH_SECRET when set,
 // else a random per-process secret on prod-like hosts, else the dev default.

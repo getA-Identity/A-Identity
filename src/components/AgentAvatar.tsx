@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Bot, Headset, PenLine, Search, Terminal, TrendingUp } from 'lucide-react'
-import OwlMark, { type OwlVerdict } from './OwlMark'
+import OwlMark, { type OwlVerdict } from './brand/OwlMark'
 
 /**
  * An agent's mark: what it does, plus the owl reporting its verdict.

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Mail, User, Wallet } from 'lucide-react'
 import { motion } from 'framer-motion'
-import Logo from '../Logo'
+import Logo from '../brand/Logo'
 import WalletModal from './WalletModal'
 import { useAuth } from '../../store/auth'
 import { APP_NAME, EASE_OUT_EXPO } from '../../lib/brand'

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import Logo from './Logo'
-import AuthButtons from './AuthButtons'
+import Logo from './brand/Logo'
+import AuthButtons from './auth/AuthButtons'
 import ThemeToggle from './ThemeToggle'
 import { APP_NAME } from '../lib/brand'
 

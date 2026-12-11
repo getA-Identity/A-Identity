@@ -1,8 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
-import { Lockup } from './Logo'
-import AuthButtons from './AuthButtons'
-import { EASE_OUT_EXPO, NAV_LINKS } from '../lib/brand'
+import { Lockup } from '../brand/Logo'
+import AuthButtons from '../auth/AuthButtons'
+import { EASE_OUT_EXPO, NAV_LINKS } from '../../lib/brand'
 
 type MobileMenuProps = {
   open: boolean
