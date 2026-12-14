@@ -33,6 +33,7 @@ import {
   rpc,
   scValToNative,
   xdr,
+  type Transaction,
 } from '@stellar/stellar-sdk'
 import { randomBytes } from 'node:crypto'
 
@@ -115,8 +116,9 @@ export type CallOutcome =
        */
       simulation?: { minResourceFeeStroops: string; feeStroops: string; latestLedger: number }
     }
-  /** Nothing reached a ledger: the contract refused it in simulation, or the network would
-   *  not take the envelope. Either way it cost nothing beyond, at most, a retry. */
+  /** Nothing reached a ledger: the contract refused it in simulation, this server would not
+   *  sign what the simulation recorded, or the network would not take the envelope. Either
+   *  way it cost nothing beyond, at most, a retry. */
   | {
       outcome: 'refused'
       contract: string
@@ -150,6 +152,20 @@ export type CallOutcome =
       rejectedHash?: string
       /** On an insufficient-balance rejection: what the source could spend, and what it needed. */
       xlm?: { availableXlm: string; neededXlm: string }
+      /**
+       * Set when THIS SERVER declined to sign, as opposed to the contract refusing the call in
+       * simulation or the network turning the envelope away (`rejection`). Three ways to get
+       * here: the authorization the simulation recorded for our key goes beyond the host
+       * function being submitted (sourceAuthBeyondCall, sourceAuthBeyondDeploy), the call reads
+       * archived state this server will not pay to restore, or a deploy was stopped by a check
+       * made before it was simulated. Nothing was signed and nothing was submitted, so a caller
+       * must not word it as a refusal in simulation.
+       *
+       * One refusal carries neither this nor `rejection` and is still not the contract's:
+       * `write` given a broadcast hook that throws has signed and not submitted, and its reason
+       * says so. Only the settlement ladder passes that hook, and it words that case itself.
+       */
+      refusedBy?: 'server'
     }
   /** In the ledger and successful. */
   | {
@@ -499,6 +515,206 @@ function addressCredentialsOf(creds: xdr.SorobanCredentials): xdr.SorobanAddress
   }
 }
 
+/** One authorized invocation in words, for a refusal: `transfer on C...`, or a creation and its code. */
+function invocationName(inv: xdr.SorobanAuthorizedInvocation): string {
+  const f = inv.function
+  if (f.type === 'sorobanAuthorizedFunctionTypeContractFn') {
+    return `${f.contractFn.functionName.toString()} on ${Address.fromScAddress(f.contractFn.contractAddress).toString()}`
+  }
+  const exe = f.type === 'sorobanAuthorizedFunctionTypeCreateContractV2HostFn' ? f.createContractV2HostFn.executable : f.createContractHostFn.executable
+  return exe.type === 'contractExecutableWasm' ? `a contract creation from wasm ${Buffer.from(exe.wasmHash.toBytes()).toString('hex')}` : 'a contract creation'
+}
+
+/**
+ * The entries that ask for someone else's signature: for each authorization entry on address
+ * credentials, whichever arm, whose it is and what its root would authorize.
+ *
+ * Each site that signs what a simulation recorded reads this before it signs: write,
+ * deployVault and uploadVaultWasm here, and the CCTP bridge's invoke. A server key at those
+ * sites signs an envelope and never an authorization entry, and an envelope signature does
+ * not satisfy an address credential. So a transaction signed with such an entry on it would
+ * go out, at our key's fee, carrying an authorization this server neither gave nor checked.
+ * An entry this SDK cannot read is listed as undecoded rather than left out, because leaving
+ * it out would read as nobody else being asked. (The x402 settlement is the other place a
+ * server-held Stellar key signs, and it is not one of these: it builds its operation around
+ * the one entry the payer signed, and assembling keeps an operation's own entries in place
+ * of anything a simulation records.)
+ */
+export function addressAuthIn(auth: readonly xdr.SorobanAuthorizationEntry[]): { address: string; authorizes: string }[] {
+  const out: { address: string; authorizes: string }[] = []
+  for (const entry of auth) {
+    let address: string
+    try {
+      const credentials = addressCredentialsOf(entry.credentials)
+      if (!credentials) continue
+      address = Address.fromScAddress(credentials.address).toString()
+    } catch {
+      // An entry we cannot read is treated as someone else's: refusing to submit costs a
+      // retry, submitting it costs a fee and a failed transaction in the ledger.
+      address = '<an address this server could not decode>'
+    }
+    let authorizes: string
+    try {
+      authorizes = invocationName(entry.rootInvocation)
+    } catch {
+      authorizes = 'an invocation this server could not read'
+    }
+    out.push({ address, authorizes })
+  }
+  return out
+}
+
+/**
+ * The refusal for another party's entry beside something a server key is about to sign, or
+ * null when no entry asks for anyone else. `what` names the thing being signed ("this
+ * deploy"). One sentence for every site that gives this answer, so they cannot drift apart.
+ */
+export function othersEntryRefusal(auth: readonly xdr.SorobanAuthorizationEntry[], what: string): string | null {
+  const others = addressAuthIn(auth)
+  if (others.length === 0) return null
+  return (
+    `the simulation recorded an authorization entry for ${others.map((o) => `${o.address} (${o.authorizes})`).join(', ')} beside ${what}. ` +
+    'This server signs an envelope and never another party\'s entry, so it does not sign a transaction that carries one. ' +
+    'Nothing was signed or submitted.'
+  )
+}
+
+/**
+ * The one authorization a host function asks of the account that submits it, as an entry's
+ * root names it, in base64 XDR: the function itself and nothing else. A list, because one
+ * creation has two spellings.
+ *
+ * A contract call is named by its own InvokeContractArgs. A creation is named by its
+ * CreateContractArgsV2, and that V2 form is what every creation in soroban/releases/tx-archive
+ * recorded, whichever version of the host function made it: the two archived v1 creations
+ * carry a V2 root with the same preimage and executable and an empty constructor list. So a
+ * creation with no constructor arguments matches its V2 form and its v1 form, which name the
+ * same creation (one contract id preimage, one executable, no arguments), and a creation with
+ * arguments matches only the V2 form that carries them. An upload asks for no authorization at
+ * all (every archived upload carries none), so its list is empty.
+ */
+function ownAuthorizations(func: xdr.HostFunction): string[] {
+  const v1 = (a: xdr.CreateContractArgs) => xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeCreateContractHostFn(a).toXDR('base64')
+  const v2 = (a: xdr.CreateContractArgsV2) => xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeCreateContractV2HostFn(a).toXDR('base64')
+  switch (func.type) {
+    case 'hostFunctionTypeInvokeContract':
+      return [xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(func.invokeContract).toXDR('base64')]
+    case 'hostFunctionTypeCreateContractV2': {
+      const a = func.createContractV2
+      return a.constructorArgs.length === 0
+        ? [v2(a), v1(new xdr.CreateContractArgs({ contractIdPreimage: a.contractIdPreimage, executable: a.executable }))]
+        : [v2(a)]
+    }
+    case 'hostFunctionTypeCreateContract': {
+      const a = func.createContract
+      return [v1(a), v2(new xdr.CreateContractArgsV2({ contractIdPreimage: a.contractIdPreimage, executable: a.executable, constructorArgs: [] }))]
+    }
+    default:
+      return []
+  }
+}
+
+/**
+ * The one rule behind sourceAuthBeyondCall and sourceAuthBeyondDeploy: what signing would have
+ * the submitting account authorize beyond `func` itself, or null when the answer is nothing.
+ *
+ * Source-account credentials carry no signature of their own: the envelope signature of the
+ * transaction's source covers them, and on every path here that source is our key. So every
+ * such entry a simulation recorded is authorized the moment we sign, whatever invocation tree
+ * it names, and it is the code being run that decides what gets recorded. The one entry
+ * accepted is the host function itself: a root that is, byte for byte, the authorization that
+ * function asks of its submitter (ownAuthorizations), with nothing under it. A sub-invocation
+ * is a further call made with our key's authority, a token transfer out of our own account for
+ * one; a root of another kind or with other bytes is something this server did not choose to
+ * submit; both are refused, and so is an entry this SDK cannot read. Address credentials name
+ * someone else's signature, which our envelope signature does not give, so this rule passes
+ * them over: each signing site answers them first, through addressAuthIn.
+ */
+function sourceAuthBeyond(func: xdr.HostFunction, auth: readonly xdr.SorobanAuthorizationEntry[], subject: 'call' | 'deploy' | 'upload'): string | null {
+  const own = ownAuthorizations(func)
+  const kindOf = (f: xdr.SorobanAuthorizedFunction) => (f.type === 'sorobanAuthorizedFunctionTypeContractFn' ? 'call' : 'deploy')
+  for (const entry of auth) {
+    try {
+      if (entry.credentials.type !== 'sorobanCredentialsSourceAccount') {
+        if (addressCredentialsOf(entry.credentials)) continue
+        return `an authorization entry carries credentials this server does not read (${String(entry.credentials.type)})`
+      }
+      const root = entry.rootInvocation
+      if (own.length === 0) {
+        return `an upload needs no authorization at all, and an entry for this server's key authorizes ${invocationName(root)}`
+      }
+      if (kindOf(root.function) !== subject) {
+        return `an entry for this server's key authorizes ${invocationName(root)}, not the ${subject} being made`
+      }
+      if (!own.includes(root.function.toXDR('base64'))) {
+        return `an entry for this server's key authorizes ${invocationName(root)}, which is not the ${subject} being made, or not with the same arguments`
+      }
+      if (root.subInvocations.length > 0) {
+        return `the entry for this ${subject} also authorizes ${root.subInvocations.map(invocationName).join(', ')} with this server's key`
+      }
+    } catch (e) {
+      return `an authorization entry could not be read (${e instanceof Error ? e.message : String(e)})`
+    }
+  }
+  return null
+}
+
+/**
+ * What a call would have this server's own key authorize beyond the call itself, or null
+ * when the answer is nothing. The rule is sourceAuthBeyond's: in `write` the source is our
+ * key, so the one source-account entry accepted is a root that is, byte for byte, the invoked
+ * contract function (contract, function name and arguments), with nothing under it. Address
+ * credentials are answered by `needsAddressAuth` before this runs. The CCTP bridge's one
+ * signing site (cctp-stellar.ts) asks this same rule about the call it is about to sign.
+ *
+ * No caller of `write` needs a wider shape, so none can be asked for. pay() records the
+ * operator's entry at its own root, an owner entrypoint on a vault our key owns records the
+ * owner's the same way, and the seed's SAC transfer records our account, its `from`, at the
+ * transfer's root. The token moves inside pay(), owner_pay() and withdraw() are made by the
+ * vault itself, which the host authorizes because the vault is the direct invoker, so they
+ * need no entry at all. Every archived call to an entrypoint `write` signs that carries a
+ * source-account entry (soroban/releases/tx-archive) passes, which adapter.test.ts pins.
+ */
+export function sourceAuthBeyondCall(func: xdr.HostFunction, auth: readonly xdr.SorobanAuthorizationEntry[]): string | null {
+  if (func.type !== 'hostFunctionTypeInvokeContract') return 'the operation is not a contract call'
+  return sourceAuthBeyond(func, auth, 'call')
+}
+
+/**
+ * The same rule for the two operations our key signs without going through `write`: a vault
+ * deploy (deployVault) and a code upload (uploadVaultWasm). A creation's one accepted entry is
+ * the creation itself, with the same contract id preimage (deployer and salt), the same code
+ * and the same constructor arguments, and nothing under it. The vault's constructor asks no
+ * authorization of anyone (it reads the token's decimals and stores its arguments), so a
+ * genuine deploy records the creation alone. An upload needs no authorization, so any
+ * source-account entry beside one is refused. Every archived creation and upload in
+ * soroban/releases/tx-archive passes, which adapter.test.ts pins by reading them all.
+ */
+export function sourceAuthBeyondDeploy(func: xdr.HostFunction, auth: readonly xdr.SorobanAuthorizationEntry[]): string | null {
+  switch (func.type) {
+    case 'hostFunctionTypeCreateContract':
+    case 'hostFunctionTypeCreateContractV2':
+      return sourceAuthBeyond(func, auth, 'deploy')
+    case 'hostFunctionTypeUploadContractWasm':
+      return sourceAuthBeyond(func, auth, 'upload')
+    default:
+      return 'the operation is not a contract creation or a code upload'
+  }
+}
+
+/**
+ * The one host function an assembled transaction carries, and the entries recorded for it, or
+ * a reason it carries no such thing. write, deployVault, uploadVaultWasm and the CCTP bridge's
+ * invoke each read the transaction they are about to sign through this, so a second
+ * operation, or one that is not a host function, is never signed past: the rules above are
+ * asked about one operation, and a signature covers them all.
+ */
+export function hostFunctionOf(assembled: Pick<Transaction, 'operations'>): { func: xdr.HostFunction; auth: xdr.SorobanAuthorizationEntry[] } | string {
+  const op = assembled.operations.length === 1 ? assembled.operations[0] : undefined
+  if (op?.type !== 'invokeHostFunction') return 'the assembled transaction does not carry exactly one host function'
+  return { func: op.func, auth: op.auth ?? [] }
+}
+
 /** Every diagnostic event a getTransaction answer carries, wherever this protocol put them. */
 function diagnosticEventsOf(tx: rpc.Api.GetTransactionResponse): xdr.DiagnosticEvent[] {
   const out: xdr.DiagnosticEvent[] = []
@@ -711,7 +927,7 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
     // for by the server's operator key, so both are refused rather than restored at its cost.
     const archived = simulationArchivedEntries(sim)
     if (rpc.Api.isSimulationRestore(sim) || archived.length > 0) {
-      return { outcome: 'refused', ...shape, reason: archivedRefusal(sim, archived, 'this call') }
+      return { outcome: 'refused', ...shape, refusedBy: 'server', reason: archivedRefusal(sim, archived, 'this call') }
     }
 
     // The authorization this call needs, as the simulation recorded it. Recording mode
@@ -724,7 +940,8 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
     // going to pass. So it is not submitted at all, and the caller is told whose signature
     // the call needs instead. This is what makes it impossible for any path through
     // `write` to produce, or even attempt, an owner authorization for a vault this server
-    // does not own.
+    // does not own. Source-account entries are the other half, read below off the
+    // assembled transaction: those our signature does authorize.
     const needsOther = needsAddressAuth(sim)
     if (needsOther.length > 0) {
       return {
@@ -739,6 +956,22 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
     }
 
     const assembled = rpc.assembleTransaction(tx, sim).build()
+    // What our signature would authorize, read off the very transaction it signs: the
+    // source-account entries the simulation recorded ride on it, and each must be this call
+    // and nothing under it (sourceAuthBeyondCall). Anything more is refused unsigned. Read
+    // through hostFunctionOf, as the deploy and the upload are, so a transaction that is not
+    // exactly one host function is refused here too rather than judged by its first operation.
+    const seen = hostFunctionOf(assembled)
+    const beyond = typeof seen === 'string' ? seen : sourceAuthBeyondCall(seen.func, seen.auth)
+    if (beyond) {
+      // The simulation passed, so this is not the contract's refusal: it is ours, and labeled so.
+      return {
+        outcome: 'refused',
+        ...shape,
+        refusedBy: 'server',
+        reason: `the simulation asks this server's key (${kp.publicKey()}) to authorize more than ${method} on ${vault}: ${beyond}. Nothing was signed or submitted.`,
+      }
+    }
     assembled.sign(kp)
     const hash = Buffer.from(assembled.hash()).toString('hex')
     try {
@@ -782,20 +1015,8 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
 
   /** The addresses whose OWN signature a simulated call needs, beyond the source account's. */
   function needsAddressAuth(sim: rpc.Api.SimulateTransactionResponse): string[] {
-    const out: string[] = []
     const auth = (sim as { result?: { auth?: xdr.SorobanAuthorizationEntry[] } }).result?.auth ?? []
-    for (const entry of auth) {
-      try {
-        const credentials = addressCredentialsOf(entry.credentials)
-        if (!credentials) continue
-        out.push(Address.fromScAddress(credentials.address).toString())
-      } catch {
-        // An entry we cannot read is treated as someone else's: refusing to submit costs a
-        // retry, submitting it costs a fee and a failed transaction in the ledger.
-        out.push('<an address this server could not decode>')
-      }
-    }
-    return out
+    return addressAuthIn(auth).map((e) => e.address)
   }
 
   /**
@@ -977,7 +1198,9 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
       String(input.autoApproveMaxRaw),
     ]
     const shape = { contract: '<new>', method: '__constructor', args: display, network: chain.caip2 }
-    const refuse = (reason: string): VaultDeployOutcome => ({ outcome: 'refused', ...shape, reason })
+    // Every refusal made through this is this server's own, before anything is signed. The one
+    // refusal that is the contract's, a simulation that errors, is built apart from it below.
+    const refuse = (reason: string): VaultDeployOutcome => ({ outcome: 'refused', ...shape, refusedBy: 'server', reason })
 
     if (!isAccountId(input.owner) && !isContractId(input.owner)) {
       return refuse(`${input.owner} is neither a Stellar account id (G... StrKey) nor a contract id (C... StrKey)`)
@@ -1089,6 +1312,22 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
     }
 
     const assembled = rpc.assembleTransaction(tx, sim).build()
+    // What the deployer's signature would authorize, read off the very transaction it signs:
+    // every source-account entry the simulation recorded must be this creation and nothing
+    // under it (sourceAuthBeyondDeploy). The constructor runs the code at `wasmHash` and calls
+    // the token, and it is that code which decides what gets recorded. Asked before the dry-run
+    // answer, so a dry run that comes back accepted is a deploy the real run would sign.
+    const seen = hostFunctionOf(assembled)
+    // Another party's entry beside the creation is answered first, as write() answers it
+    // before it signs (needsAddressAuth): the source-account rule passes such an entry over,
+    // because our signature does not give it, and that is exactly why it is not signed past.
+    const others = typeof seen === 'string' ? null : othersEntryRefusal(seen.auth, 'this deploy')
+    if (others) return refuse(others)
+    const beyond = typeof seen === 'string' ? seen : sourceAuthBeyondDeploy(seen.func, seen.auth)
+    if (beyond) {
+      const who = kp ? `this server's key (${deployer})` : `the deployer this dry run simulates from (${deployer}), in place of this server's key,`
+      return refuse(`the simulation asks ${who} to authorize more than this deploy: ${beyond}. Nothing was signed or submitted.`)
+    }
     if (input.dryRun || !kp) {
       return {
         outcome: 'prepared',
@@ -1156,6 +1395,24 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
       return { outcome: 'refused', ...shape, wasmHash, reason: `the upload was refused before it could be submitted: ${sim.error}` }
     }
     const assembled = rpc.assembleTransaction(tx, sim).build()
+    // An upload asks nothing of the account that submits it, so any source-account entry beside
+    // it would be authority for something else, given by the signature below. Asked before the
+    // dry-run answer for the same reason as in deployVault. Another party's entry is answered
+    // first, as there.
+    const seen = hostFunctionOf(assembled)
+    const others = typeof seen === 'string' ? null : othersEntryRefusal(seen.auth, 'this upload')
+    if (others) return { outcome: 'refused', ...shape, wasmHash, refusedBy: 'server', reason: others }
+    const beyond = typeof seen === 'string' ? seen : sourceAuthBeyondDeploy(seen.func, seen.auth)
+    if (beyond) {
+      const who = kp ? `this server's key (${source})` : `the account this dry run simulates from (${source}), in place of this server's key,`
+      return {
+        outcome: 'refused',
+        ...shape,
+        wasmHash,
+        refusedBy: 'server',
+        reason: `the simulation asks ${who} to authorize more than this upload: ${beyond}. Nothing was signed or submitted.`,
+      }
+    }
     if (opts.dryRun || !kp) {
       return {
         outcome: 'prepared',
@@ -1663,19 +1920,30 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
     },
 
     /**
-     * Who a vault answers to: `owner()` and `operator()`, and nothing else.
+     * Who a vault answers to and what it holds: `owner()`, `operator()` and `token()`, and
+     * nothing else.
      *
-     * For a gate that decides on these two facts alone. readVault makes twelve simulations
-     * and fails when any one of them does, so a caller that reads two of its fields is
-     * stopped by ten answers it never looks at. Two questions, two simulations.
+     * For a gate that decides on these three facts alone: whose vault it is, whose key acts
+     * on it, and which token it moves. readVault makes twelve simulations and fails when any
+     * one of them does, so a caller that reads three of its fields is stopped by nine answers
+     * it never looks at. Three questions, three simulations.
      */
     async readVaultParties(
       vault: string,
       env: NodeJS.ProcessEnv = process.env,
-    ): Promise<{ owner: string; operator: string; ledger: number }> {
+    ): Promise<{ owner: string; operator: string; token: string; ledger: number }> {
       if (!isContractId(vault)) throw new Error(`${vault} is not a Soroban contract id`)
-      const [owner, operator] = await Promise.all([viewAt(vault, 'owner', [], env), viewAt(vault, 'operator', [], env)])
-      return { owner: String(owner.value), operator: String(operator.value), ledger: Math.max(owner.ledger, operator.ledger) }
+      const [owner, operator, token] = await Promise.all([
+        viewAt(vault, 'owner', [], env),
+        viewAt(vault, 'operator', [], env),
+        viewAt(vault, 'token', [], env),
+      ])
+      return {
+        owner: String(owner.value),
+        operator: String(operator.value),
+        token: String(token.value),
+        ledger: Math.max(owner.ledger, operator.ledger, token.ledger),
+      }
     },
 
     /** A SEP-41 token's own `symbol()`, read by simulation, for a vault whose token the registry does not name. */
@@ -1870,7 +2138,9 @@ export function createStellarAdapter(chain: ChainDescriptor, deps: StellarAdapte
     // So the worst a misrouted call can do is say which signature is missing. It cannot spend
     // our fee on a transaction the host would refuse, and it cannot produce an owner
     // authorization: that only ever comes from the owner's own wallet, through
-    // /api/stellar/vault/prepare and /submit, where this server signs nothing.
+    // /api/stellar/vault/prepare and /submit, where this server signs nothing. The entries
+    // our own key does satisfy are held to the call itself (sourceAuthBeyondCall), so a vault
+    // whose code records more under our key is refused unsigned rather than obeyed.
 
     /** The human override: skips ceiling, allowlist and freeze, still counted by the cap. */
     policyOwnerPay: (vault: string, to: string, amountRaw: bigint | string, env = process.env, hooks?: BroadcastHooks) =>

@@ -117,8 +117,12 @@ export interface ChainContracts {
    * (Stellar only). A contract instance whose executable is one of these hashes runs source
    * we can point at, which is what lets the owner-call gate accept a vault that is in no
    * registry slot and on no agent record, provided its live owner is the caller's own
-   * wallet. Append-only: a hash leaves this list only if its build is withdrawn, and then
-   * with a note. `version` names the release receipt under soroban/releases/.
+   * wallet. Two passkey gates decide on it too. The agent-pay route: the operator key acts
+   * only on a vault whose instance runs one of these. The passkey relay: it pays for an owner
+   * call only on such a vault (relayDecision, through spendVaultCodeVerdict). So appending a
+   * hash widens all three.
+   * Append-only: a hash leaves this list only if its build is withdrawn, and then with a
+   * note. `version` names the release receipt under soroban/releases/.
    */
   knownVaultWasmHashes?: { hash: string; version: string }[]
   /**

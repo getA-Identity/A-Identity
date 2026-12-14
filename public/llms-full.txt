@@ -443,8 +443,9 @@ is refused by the code unless the environment opts in, and no mainnet transfer
 has been made. Contract ids and domains come from developers.circle.com/cctp
 and are recorded in the chain registry with the page each was read from.
 `GET /api/cctp/stellar/status` lists the sides; `POST /api/cctp/stellar/bridge`
-returns every step prepared, and executes only for an operator the host names in
-CCTP_BRIDGE_OPERATORS, signing with dedicated bridging keys and never a chain's own signer.
+returns the calls prepared, signing and broadcasting nothing, and executes only
+for an operator the host names in CCTP_BRIDGE_OPERATORS, signing with dedicated
+bridging keys and never a chain's own signer.
 
 ---
 

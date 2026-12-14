@@ -422,17 +422,25 @@ async function ownerCall(step, vault, fn, args, expectRule) {
   return r
 }
 
+/**
+ * What to call a refusal that carries no typed name. With a contract error code it is that
+ * code. With none, the vault refused nothing: this server declined to sign the call, or the
+ * network turned the envelope away, and the answer's own reason says which, so a stop message
+ * prints that reason. Never one of the two names the refusal records below require.
+ */
+const untypedRefusal = (code, reason) => (code != null ? `#${code}` : `no contract error: ${reason || 'the answer gave no reason'}`)
+
 /** Agent pay(), on the route this run uses. Returns the settled hash, or the refusal's name. */
 async function agentPay(vault, to, usd) {
   if (backend) {
     const { status, body } = await postJson('/api/stellar/passkey/agent-pay', { network: chain.caip2, contract: vault, to, amountUsd: usd })
     if (body?.outcome === 'settled' && body.txHash) return { settled: true, hash: body.txHash, ledger: body.ledger }
-    if (body?.outcome === 'refused') return { settled: false, name: body.contractErrorName ?? `#${body.contractErrorCode}`, code: body.contractErrorCode }
+    if (body?.outcome === 'refused') return { settled: false, name: body.contractErrorName ?? untypedRefusal(body.contractErrorCode, body.reason ?? body.note), code: body.contractErrorCode }
     return { settled: false, other: `${status} ${body?.outcome ?? ''} ${body?.code ?? ''}: ${body?.reason ?? body?.note ?? JSON.stringify(body)}` }
   }
   const paid = await adapter.policyPay(vault, to, units(usd), env)
   if (paid.outcome === 'settled') return { settled: true, hash: paid.txHash, ledger: paid.ledger }
-  if (paid.outcome === 'refused') return { settled: false, name: paid.contractErrorIsOurs ? errorName(paid.contractErrorCode) : `#${paid.contractErrorCode}`, code: paid.contractErrorCode }
+  if (paid.outcome === 'refused') return { settled: false, name: paid.contractErrorIsOurs ? errorName(paid.contractErrorCode) : untypedRefusal(paid.contractErrorCode, paid.reason), code: paid.contractErrorCode }
   return { settled: false, other: `${paid.outcome}: ${paid.reason ?? ''}` }
 }
 

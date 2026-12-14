@@ -502,7 +502,11 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
   // landed: a vault starts with its allowlist off, and agent-pay refuses (allowlist_off)
   // rather than let our operator key pay anyone from an open vault.
   const allowlistOn = policyWrite?.outcome === 'settled' || restoredAllowlistOn
-  const refusedStatus: Status = !vault || !allowlistOn ? 'locked' : refusal ? (refusal.outcome === 'refused' ? 'stopped' : 'done') : busy === 'refused' ? 'busy' : 'ready'
+  // Step 5 is there to show one thing, the vault's own refusal, and only that answer is drawn
+  // as finished ('stopped'). Every other answer leaves the step open with its reason under the
+  // button: a call the backend declined to sign or the network turned away (outcome 'failed'),
+  // one that was prepared or is still pending, and a payment that settled after all.
+  const refusedStatus: Status = !vault || !allowlistOn ? 'locked' : refusal?.outcome === 'refused' ? 'stopped' : busy === 'refused' ? 'busy' : 'ready'
   const paidStatus: Status = !vault || !allowlistOn ? 'locked' : payment?.outcome === 'settled' ? 'done' : busy === 'settled' ? 'busy' : 'ready'
   const ownerStatus: Status = !vault || !account ? 'locked' : 'ready'
   // After the vault, never before: the vault deploy refuses an account with a second rule.

@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import {
   Account,
   Address,
   Asset,
   BASE_FEE,
   Contract,
+  FeeBumpTransaction,
   Keypair,
   Networks,
   Operation,
@@ -18,14 +20,19 @@ import {
 
 import {
   SimulationError,
+  addressAuthIn,
   createStellarAdapter,
   errorIn,
   errorName,
   errorNameFor,
   failureCodeIn,
   failureErrorIn,
+  hostFunctionOf,
+  othersEntryRefusal,
+  sourceAuthBeyondCall,
+  sourceAuthBeyondDeploy,
 } from './adapter.js'
-import { stellarKeypair, stellarRpcUrl, stellarSignerAddress } from './client.js'
+import { networkPassphrase, stellarKeypair, stellarRpcUrl, stellarSignerAddress } from './client.js'
 import { getChainById, requireChain } from '../registry.js'
 
 // Offline by construction. Every assertion below is about the shape of a call or the
@@ -1078,6 +1085,137 @@ test('X.4: an owner call this server would sign is never submitted when the vaul
   }
 })
 
+// ── what our own key authorizes: the call, and nothing under it ─────────────────
+
+/** A contract function as an authorization entry names it. */
+const authorizedCall = (contract: string, method: string, args: xdr.ScVal[]) =>
+  xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+    new xdr.InvokeContractArgs({ contractAddress: new Address(contract).toScAddress(), functionName: method, args }),
+  )
+
+/** An entry our own key satisfies: source-account credentials, rooted at `root`, with `subs` under it. */
+const sourceEntry = (root: xdr.SorobanAuthorizedFunction, subs: xdr.SorobanAuthorizedFunction[] = []) =>
+  new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+    rootInvocation: new xdr.SorobanAuthorizedInvocation({
+      function: root,
+      subInvocations: subs.map((f) => new xdr.SorobanAuthorizedInvocation({ function: f, subInvocations: [] })),
+    }),
+  })
+
+/** pay(to, amount) exactly as the adapter encodes it. */
+const payArgs = (to: string, amount: bigint) => [new Address(to).toScVal(), nativeToScVal(amount, { type: 'i128' })]
+
+/**
+ * An RPC that simulates with the given recorded authorization, and records anything sent to
+ * it. A send is answered as accepted and the poll as landed, so a call that reaches signing
+ * comes back settled with the transaction it signed.
+ */
+function recordingServer(auth: xdr.SorobanAuthorizationEntry[]) {
+  const sent: { tx: { hash(): Buffer; signatures: { signature: { toBytes(): Uint8Array } }[]; operations: unknown[] } | null } = { tx: null }
+  const server = {
+    getAccount: async (id: string) => new Account(id, '7'),
+    simulateTransaction: async () => ({ ...(fakeSim() as object), result: { auth, retval: xdr.ScVal.scvVoid() } }) as never,
+    sendTransaction: async (tx: never) => {
+      sent.tx = tx
+      return { status: 'PENDING', hash: 'cd'.repeat(32), latestLedger: 100, latestLedgerCloseTime: 0 }
+    },
+    getTransaction: async () => ({ status: 'SUCCESS', ledger: 777 }),
+  }
+  return { server, sent }
+}
+
+test('write refuses to sign when the entry for our own key carries a sub-invocation, and nothing is sent', async () => {
+  // A pay() whose recorded tree also has our key authorize a token transfer out of our own
+  // account. The envelope signature would cover it, so it is refused before anything is signed.
+  const kp = Keypair.random()
+  const token = requireChain('stellar:testnet').settlementTokens?.[0]?.address as string
+  const transferOut = authorizedCall(token, 'transfer', [new Address(kp.publicKey()).toScVal(), new Address(PAYEE).toScVal(), nativeToScVal(5n, { type: 'i128' })])
+  const { server, sent } = recordingServer([sourceEntry(authorizedCall(VAULT, 'pay', payArgs(PAYEE, 1n)), [transferOut])])
+  const noted: string[] = []
+  const a = createStellarAdapter(testnet(), { server: () => server as never, pollMs: 0 })
+  const r = await a.policyPay(VAULT, PAYEE, 1n, { STELLAR_TESTNET_SIGNER_SECRET: kp.secret() }, { onBroadcast: (h: string) => { noted.push(h) } })
+  assert.equal(r.outcome, 'refused')
+  if (r.outcome === 'refused') {
+    assert.equal(r.contract, VAULT)
+    assert.equal(r.method, 'pay')
+    assert.match(r.reason, new RegExp(`transfer on ${token}`))
+    assert.match(r.reason, new RegExp(kp.publicKey()))
+    assert.match(r.reason, /Nothing was signed or submitted/)
+  }
+  assert.equal(sent.tx, null, 'nothing reached the network')
+  assert.deepEqual(noted, [], 'no hash was ever noted, because nothing was signed')
+})
+
+test('write refuses a source-account entry rooted at another contract, another function, other arguments, or a creation', async () => {
+  const create = xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeCreateContractHostFn(
+    new xdr.CreateContractArgs({
+      contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+        new xdr.ContractIdPreimageFromAddress({ address: new Address(PAYEE).toScAddress(), salt: Buffer.alloc(32, 1) }),
+      ),
+      executable: xdr.ContractExecutable.contractExecutableWasm(Buffer.alloc(32, 2)),
+    }),
+  )
+  const genuine = sourceEntry(authorizedCall(VAULT, 'pay', payArgs(PAYEE, 1n)))
+  const cases: [string, xdr.SorobanAuthorizationEntry[], RegExp][] = [
+    ['another contract', [sourceEntry(authorizedCall(VAULT2, 'pay', payArgs(PAYEE, 1n)))], new RegExp(`pay on ${VAULT2}`)],
+    ['another function', [sourceEntry(authorizedCall(VAULT, 'withdraw', payArgs(PAYEE, 1n)))], new RegExp(`withdraw on ${VAULT}`)],
+    ['other arguments', [sourceEntry(authorizedCall(VAULT, 'pay', payArgs(PAYEE, 2n)))], /not with the same arguments/],
+    ['a contract creation', [sourceEntry(create)], /contract creation/],
+    ['a second entry beside the call', [genuine, sourceEntry(authorizedCall(VAULT2, 'transfer', payArgs(PAYEE, 1n)))], new RegExp(`transfer on ${VAULT2}`)],
+  ]
+  for (const [label, auth, why] of cases) {
+    const { server, sent } = recordingServer(auth)
+    const a = createStellarAdapter(testnet(), { server: () => server as never, pollMs: 0 })
+    const r = await a.policyPay(VAULT, PAYEE, 1n, { STELLAR_TESTNET_SIGNER_SECRET: Keypair.random().secret() })
+    assert.equal(r.outcome, 'refused', label)
+    if (r.outcome === 'refused') assert.match(r.reason, why, label)
+    assert.equal(sent.tx, null, `${label}: nothing reached the network`)
+  }
+  // The rule itself, without an RPC: only a contract call can be matched, and no entry at all
+  // asks nothing of our key.
+  const call = xdr.HostFunction.hostFunctionTypeInvokeContract(
+    new xdr.InvokeContractArgs({ contractAddress: new Address(VAULT).toScAddress(), functionName: 'pay', args: payArgs(PAYEE, 1n) }),
+  )
+  assert.equal(sourceAuthBeyondCall(call, []), null)
+  assert.equal(sourceAuthBeyondCall(call, [genuine]), null)
+  assert.match(sourceAuthBeyondCall(xdr.HostFunction.hostFunctionTypeUploadContractWasm(Buffer.alloc(8)), [genuine]) ?? '', /not a contract call/)
+})
+
+test('a genuine vault payment still reaches signing, and so do the seed transfer and an owner call by our own key', async () => {
+  const kp = Keypair.random()
+  const env = { STELLAR_TESTNET_SIGNER_SECRET: kp.secret() }
+  const token = requireChain('stellar:testnet').settlementTokens?.[0]?.address as string
+  const flows: [string, xdr.SorobanAuthorizationEntry, (a: ReturnType<typeof createStellarAdapter>) => Promise<unknown>][] = [
+    // pay(): the operator's one entry, at the call's own root, nothing under it. The vault's
+    // transfer of the token is the vault's own, so it records no entry at all.
+    ['pay', sourceEntry(authorizedCall(VAULT, 'pay', payArgs(PAYEE, 1n))), (a) => a.policyPay(VAULT, PAYEE, 1n, env)],
+    // The seed: the SAC's transfer(from, to, amount) with our account as from.
+    [
+      'seed',
+      sourceEntry(authorizedCall(token, 'transfer', [new Address(kp.publicKey()).toScVal(), new Address(VAULT).toScVal(), nativeToScVal(5n, { type: 'i128' })])),
+      (a) => a.sacTransferFromSigner(token, VAULT, 5n, env),
+    ],
+    // An owner entrypoint on a vault our key owns.
+    ['set_frozen', sourceEntry(authorizedCall(VAULT, 'set_frozen', [nativeToScVal(true)])), (a) => a.policySetFrozen(VAULT, true, env)],
+  ]
+  for (const [label, entry, run] of flows) {
+    const { server, sent } = recordingServer([entry])
+    const a = createStellarAdapter(testnet(), { server: () => server as never, pollMs: 0 })
+    const r = (await run(a)) as { outcome: string; txHash?: string }
+    assert.equal(r.outcome, 'settled', `${label}: ${JSON.stringify(r)}`)
+    const tx = sent.tx
+    assert.ok(tx, `${label}: the call was sent`)
+    if (!tx) continue
+    assert.ok(
+      tx.signatures.some((s) => kp.verify(tx.hash(), Buffer.from(s.signature.toBytes()))),
+      `${label}: signed by this server's key`,
+    )
+    const op = tx.operations[0] as { auth?: xdr.SorobanAuthorizationEntry[] }
+    assert.deepEqual((op.auth ?? []).map((e) => e.toXDR('base64')), [entry.toXDR('base64')], `${label}: the one entry it carries is the call`)
+  }
+})
+
 /** A getLedgerEntries answer for a contract instance running `wasmHex`, or a SAC. */
 function instanceEntry(contract: string, exe: 'wasm' | 'sac', wasmHex = '00'.repeat(32), liveUntilLedgerSeq = 9_000) {
   const executable =
@@ -1173,18 +1311,23 @@ test('readVault stamps the newest ledger its twelve simulations were answered at
   assert.equal(v.allowlistEnabled, true)
   assert.equal(asked.length, 12)
 
-  await t.test('readVaultParties asks owner() and operator() and nothing else', async () => {
+  await t.test('readVaultParties asks owner(), operator() and token() and nothing else', async () => {
     asked.length = 0
     const p = await a.readVaultParties(VAULT, {})
-    assert.deepEqual([...asked].sort(), ['operator', 'owner'], 'two simulations, so ten fewer answers that could stop a caller who reads two')
-    assert.deepEqual(p, { owner, operator: PAYEE, ledger: 4_972_479 })
+    assert.deepEqual([...asked].sort(), ['operator', 'owner', 'token'], 'three simulations, so nine fewer answers that could stop a caller who reads three')
+    assert.deepEqual(p, { owner, operator: PAYEE, token: VAULT2, ledger: 4_972_479 })
     await assert.rejects(() => a.readVaultParties(PAYEE, {}), /not a Soroban contract id/)
-    assert.deepEqual([...asked].sort(), ['operator', 'owner'], 'a malformed id is refused before the network')
+    assert.deepEqual([...asked].sort(), ['operator', 'owner', 'token'], 'a malformed id is refused before the network')
   })
 
-  await t.test('readVaultParties fails when either answer does, as a SimulationError', async () => {
+  await t.test('readVaultParties fails when any answer does, as a SimulationError', async () => {
     const half = createStellarAdapter(testnet(), { server: () => viewServer({ owner: new Address(owner).toScVal() }) as never })
     await assert.rejects(() => half.readVaultParties(VAULT, {}), (e: unknown) => e instanceof SimulationError && /^operator: /.test(e.message))
+    // The token is one of the three: a vault that does not answer it is not read as holding any.
+    const noToken = createStellarAdapter(testnet(), {
+      server: () => viewServer({ owner: new Address(owner).toScVal(), operator: new Address(PAYEE).toScVal() }) as never,
+    })
+    await assert.rejects(() => noToken.readVaultParties(VAULT, {}), (e: unknown) => e instanceof SimulationError && /^token: /.test(e.message))
   })
 })
 
@@ -1230,4 +1373,555 @@ test('a dry-run deploy against an explicit wasm hash and salt simulates, derives
   assert.equal(sent, false)
   const bad = await a.deployVault({ owner: deployer, operator: PAYEE, token, dailyCapRaw: 1n, autoApproveMaxRaw: 1n, salt: Buffer.alloc(31) }, {})
   assert.equal(bad.outcome, 'refused')
+})
+
+// ── who refused: the contract, the network, or this server ─────────────────────
+
+/** A token transfer, as the thing a recorded entry should never also authorize. */
+const TRANSFER_OUT = authorizedCall(VAULT2, 'transfer', payArgs(PAYEE, 5n))
+
+test('a refused write says who refused it: this server is labeled, the contract and the network are not', async () => {
+  const kp = Keypair.random()
+  const env = { STELLAR_TESTNET_SIGNER_SECRET: kp.secret() }
+  const account = { getAccount: async (id: string) => new Account(id, '7') }
+  const refusal = async (server: Record<string, unknown>, hooks?: { onBroadcast: () => void }) => {
+    const a = createStellarAdapter(testnet(), { server: () => server as never, pollMs: 0 })
+    const r = await a.policyPay(VAULT, PAYEE, 1n, env, hooks)
+    if (r.outcome !== 'refused') throw new Error(`expected a refusal, got ${JSON.stringify(r)}`)
+    return r
+  }
+
+  // The contract's own answer, a simulation that errors: not this server's refusal.
+  const byContract = await refusal({ ...account, simulateTransaction: async () => ({ _parsed: true, error: 'HostError: Error(Contract, #3)', events: [], latestLedger: 1 }) })
+  assert.equal(byContract.refusedBy, undefined)
+  assert.equal(byContract.rejection, undefined)
+  assert.match(byContract.reason, /the contract refused it before it could be submitted/)
+
+  // This server's: the simulation passed, and recorded more than the call under our key.
+  const beyond = await refusal(recordingServer([sourceEntry(authorizedCall(VAULT, 'pay', payArgs(PAYEE, 1n)), [TRANSFER_OUT])]).server)
+  assert.equal(beyond.refusedBy, 'server')
+  assert.equal(beyond.rejection, undefined)
+
+  // This server's: the simulation passed over archived state it will not pay to restore, in
+  // either shape the RPC reports that.
+  const folded = await refusal({ ...account, simulateTransaction: async () => archivedSim() })
+  assert.equal(folded.refusedBy, 'server')
+  const preamble = await refusal({
+    ...account,
+    simulateTransaction: async () => ({ ...(fakeSim() as object), restorePreamble: { minResourceFee: '1000', transactionData: new SorobanDataBuilder() } }),
+  })
+  assert.equal(preamble.refusedBy, 'server')
+  assert.match(preamble.reason, /restore preamble/)
+
+  // The network's: signed, sent, and turned away before any ledger.
+  const byNetwork = await refusal({
+    ...account,
+    simulateTransaction: async () => fakeSim(),
+    sendTransaction: async () => ({ status: 'ERROR', hash: 'ab'.repeat(32), latestLedger: 100, latestLedgerCloseTime: 0, errorResult: rejected('txBadSeq') }),
+  })
+  assert.equal(byNetwork.refusedBy, undefined)
+  assert.deepEqual(byNetwork.rejection, { code: 'bad_seq', resultCode: 'txBadSeq' })
+
+  // Signed and not submitted, because its hash could not be saved first. It carries neither
+  // marker, because something WAS signed, and its reason says exactly that.
+  const loud = console.error
+  console.error = () => {}
+  try {
+    const unsaved = await refusal({ ...account, simulateTransaction: async () => fakeSim() }, { onBroadcast: () => { throw new Error('the store is full') } })
+    assert.equal(unsaved.refusedBy, undefined)
+    assert.equal(unsaved.rejection, undefined)
+    assert.match(unsaved.reason, /signed and not submitted/)
+  } finally {
+    console.error = loud
+  }
+})
+
+// ── a deploy and an upload: the creation itself, and nothing under it ───────────
+
+/** A transaction as the recording servers below keep it. */
+type SentTx = { hash(): Buffer; signatures: { signature: { toBytes(): Uint8Array } }[]; operations: unknown[] }
+
+/** What a creation names, whichever version of the host function made it. */
+function creationArgs(func: xdr.HostFunction): { preimage: xdr.ContractIdPreimage; executable: xdr.ContractExecutable; args: xdr.ScVal[] } {
+  if (func.type === 'hostFunctionTypeCreateContractV2') {
+    const a = func.createContractV2
+    return { preimage: a.contractIdPreimage, executable: a.executable, args: a.constructorArgs }
+  }
+  const a = xdr.expectUnionVariant(func, 'hostFunctionTypeCreateContract').createContract
+  return { preimage: a.contractIdPreimage, executable: a.executable, args: [] }
+}
+
+/** A creation as an authorization entry's root names it: the V2 form, which is what the ledger records. */
+const creationRoot = (c: { preimage: xdr.ContractIdPreimage; executable: xdr.ContractExecutable; args: xdr.ScVal[] }) =>
+  xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeCreateContractV2HostFn(
+    new xdr.CreateContractArgsV2({ contractIdPreimage: c.preimage, executable: c.executable, constructorArgs: c.args }),
+  )
+
+/** The same deployer with another salt, which derives another contract id. */
+function otherSalt(preimage: xdr.ContractIdPreimage): xdr.ContractIdPreimage {
+  const from = xdr.expectUnionVariant(preimage, 'contractIdPreimageFromAddress').fromAddress
+  return xdr.ContractIdPreimage.contractIdPreimageFromAddress(new xdr.ContractIdPreimageFromAddress({ address: from.address, salt: Buffer.alloc(32, 7) }))
+}
+
+const NOT_THIS_DEPLOY = /which is not the deploy being made, or not with the same arguments/
+
+/**
+ * Copies of a genuine creation entry that say something else: what each is, the entries a
+ * simulation would have recorded for it, and the words the rule answers it with.
+ */
+const OTHER_CREATIONS: [string, (func: xdr.HostFunction) => xdr.SorobanAuthorizationEntry[], RegExp][] = [
+  [
+    'a sub-invocation under the creation',
+    (func) => [sourceEntry(creationRoot(creationArgs(func)), [TRANSFER_OUT])],
+    new RegExp(`the entry for this deploy also authorizes transfer on ${VAULT2}`),
+  ],
+  [
+    'another salt',
+    (func) => {
+      const c = creationArgs(func)
+      return [sourceEntry(creationRoot({ ...c, preimage: otherSalt(c.preimage) }))]
+    },
+    NOT_THIS_DEPLOY,
+  ],
+  [
+    'another code',
+    (func) => [sourceEntry(creationRoot({ ...creationArgs(func), executable: xdr.ContractExecutable.contractExecutableWasm(Buffer.alloc(32, 2)) }))],
+    NOT_THIS_DEPLOY,
+  ],
+  [
+    'one constructor argument changed, or one added where there was none',
+    (func) => {
+      const c = creationArgs(func)
+      return [sourceEntry(creationRoot({ ...c, args: [...c.args.slice(0, -1), xdr.ScVal.scvU32(4242)] }))]
+    },
+    NOT_THIS_DEPLOY,
+  ],
+  [
+    'a contract call beside the creation',
+    (func) => [sourceEntry(creationRoot(creationArgs(func))), sourceEntry(TRANSFER_OUT)],
+    new RegExp(`authorizes transfer on ${VAULT2}, not the deploy being made`),
+  ],
+]
+
+/**
+ * An RPC for a deploy or an upload: a live code entry, a simulation that records whatever
+ * `recorded` makes of the host function it is given, and a send that is kept and then lands.
+ */
+function creationServer(recorded: (func: xdr.HostFunction) => xdr.SorobanAuthorizationEntry[]) {
+  const sent: { tx: SentTx | null } = { tx: null }
+  const server = {
+    getLedgerEntries: async () => ({ latestLedger: 100, entries: [{ liveUntilLedgerSeq: 10_000 }] }),
+    getAccount: async (id: string) => new Account(id, '7'),
+    simulateTransaction: async (tx: { operations: { func: xdr.HostFunction }[] }) =>
+      ({ ...(fakeSim() as object), result: { auth: recorded(tx.operations[0].func), retval: xdr.ScVal.scvVoid() } }) as never,
+    sendTransaction: async (tx: never) => {
+      sent.tx = tx
+      return { status: 'PENDING', hash: 'cd'.repeat(32), latestLedger: 100, latestLedgerCloseTime: 0 }
+    },
+    getTransaction: async () => ({ status: 'SUCCESS', ledger: 777 }),
+  }
+  return { server, sent }
+}
+
+test('a deploy is signed only when the recorded entry is the creation itself, and a dry run is held to the same rule', async () => {
+  const kp = Keypair.random()
+  const env = { STELLAR_TESTNET_SIGNER_SECRET: kp.secret() }
+  const token = requireChain('stellar:testnet').settlementTokens?.[0]?.address as string
+  const input = { owner: Keypair.random().publicKey(), operator: kp.publicKey(), token, dailyCapRaw: 25_000_000n, autoApproveMaxRaw: 5_000_000n }
+  const on = (recorded: (func: xdr.HostFunction) => xdr.SorobanAuthorizationEntry[]) => {
+    const { server, sent } = creationServer(recorded)
+    return { a: createStellarAdapter(testnet(), { server: () => server as never, pollMs: 0 }), sent }
+  }
+
+  // The genuine shape, as every archived vault deploy recorded it: the creation, nothing under it.
+  let genuineEntry = ''
+  const genuine = on((func) => {
+    const entry = sourceEntry(creationRoot(creationArgs(func)))
+    genuineEntry = entry.toXDR('base64')
+    return [entry]
+  })
+  const ok = await genuine.a.deployVault(input, env)
+  assert.equal(ok.outcome, 'settled', JSON.stringify(ok))
+  const tx = genuine.sent.tx
+  assert.ok(tx, 'the deploy was sent')
+  if (tx) {
+    assert.ok(tx.signatures.some((s) => kp.verify(tx.hash(), Buffer.from(s.signature.toBytes()))), "signed by this server's key")
+    const op = tx.operations[0] as { auth?: xdr.SorobanAuthorizationEntry[] }
+    assert.deepEqual((op.auth ?? []).map((e) => e.toXDR('base64')), [genuineEntry], 'the one entry it carries is the creation')
+  }
+
+  // Copies that say something else. Each is refused unsigned, by this server and in its own
+  // words, on a real run and on a dry run alike.
+  for (const [label, recorded, why] of OTHER_CREATIONS) {
+    for (const dryRun of [false, true]) {
+      const { a, sent } = on(recorded)
+      const r = await a.deployVault({ ...input, dryRun }, env)
+      assert.equal(r.outcome, 'refused', `${label}, dry run ${dryRun}: ${JSON.stringify(r)}`)
+      if (r.outcome !== 'refused') continue
+      assert.equal(r.refusedBy, 'server', label)
+      assert.equal(r.contract, '<new>')
+      assert.match(r.reason, why, label)
+      assert.match(r.reason, new RegExp(`this server's key \\(${kp.publicKey()}\\) to authorize more than this deploy`), label)
+      assert.match(r.reason, /Nothing was signed or submitted\.$/, label)
+      assert.equal(sent.tx, null, `${label}, dry run ${dryRun}: nothing reached the network`)
+    }
+  }
+
+  // A dry run with no key simulates from a named deployer, and says whose authority it read.
+  const deployer = Keypair.random().publicKey()
+  const keyless = on(OTHER_CREATIONS[0][1])
+  const dry = await keyless.a.deployVault({ ...input, dryRun: true, deployer }, {})
+  assert.equal(dry.outcome, 'refused')
+  if (dry.outcome === 'refused') {
+    assert.equal(dry.refusedBy, 'server')
+    assert.match(dry.reason, new RegExp(`the deployer this dry run simulates from \\(${deployer}\\)`))
+  }
+  assert.equal(keyless.sent.tx, null)
+
+  // The contract's own refusal of a deploy, a simulation that errors, is not labeled as ours;
+  // a check this server makes before simulating is.
+  const refusedBySim = createStellarAdapter(testnet(), {
+    server: () =>
+      ({
+        getLedgerEntries: async () => ({ latestLedger: 100, entries: [{ liveUntilLedgerSeq: 10_000 }] }),
+        getAccount: async (id: string) => new Account(id, '7'),
+        simulateTransaction: async () => ({ _parsed: true, error: 'HostError: Error(Contract, #10)', events: [], latestLedger: 1 }),
+      }) as never,
+  })
+  const bySim = await refusedBySim.deployVault(input, env)
+  assert.equal(bySim.outcome, 'refused')
+  if (bySim.outcome === 'refused') {
+    assert.equal(bySim.refusedBy, undefined)
+    assert.match(bySim.reason, /the deploy was refused before it could be submitted/)
+  }
+  const early = await createStellarAdapter(testnet(), { server: noNetwork }).deployVault({ ...input, owner: kp.publicKey() }, env)
+  assert.equal(early.outcome, 'refused')
+  if (early.outcome === 'refused') assert.equal(early.refusedBy, 'server')
+})
+
+test('an upload is signed only when the simulation recorded no entry for our key at all', async () => {
+  const kp = Keypair.random()
+  const env = { STELLAR_TESTNET_SIGNER_SECRET: kp.secret() }
+  const wasm = Buffer.from('0061736d01000000', 'hex')
+  const on = (auth: xdr.SorobanAuthorizationEntry[]) => {
+    const { server, sent } = creationServer(() => auth)
+    return { a: createStellarAdapter(testnet(), { server: () => server as never, pollMs: 0 }), sent }
+  }
+
+  // The genuine shape, as every archived upload recorded it: no entry.
+  const genuine = on([])
+  const ok = await genuine.a.uploadVaultWasm(wasm, {}, env)
+  assert.equal(ok.outcome, 'settled', JSON.stringify(ok))
+  assert.match(ok.wasmHash, /^[0-9a-f]{64}$/)
+  const tx = genuine.sent.tx
+  assert.ok(tx, 'the upload was sent')
+  if (tx) assert.ok(tx.signatures.some((s) => kp.verify(tx.hash(), Buffer.from(s.signature.toBytes()))), "signed by this server's key")
+
+  const creation = creationRoot({
+    preimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(new xdr.ContractIdPreimageFromAddress({ address: new Address(kp.publicKey()).toScAddress(), salt: Buffer.alloc(32, 1) })),
+    executable: xdr.ContractExecutable.contractExecutableWasm(Buffer.alloc(32, 2)),
+    args: [],
+  })
+  const cases: [string, xdr.SorobanAuthorizationEntry, RegExp][] = [
+    ['a contract call', sourceEntry(TRANSFER_OUT), new RegExp(`authorizes transfer on ${VAULT2}`)],
+    ['a creation', sourceEntry(creation), new RegExp(`authorizes a contract creation from wasm ${'02'.repeat(32)}`)],
+  ]
+  for (const [label, entry, why] of cases) {
+    for (const dryRun of [false, true]) {
+      const { a, sent } = on([entry])
+      const r = await a.uploadVaultWasm(wasm, { dryRun }, env)
+      assert.equal(r.outcome, 'refused', `${label}, dry run ${dryRun}: ${JSON.stringify(r)}`)
+      if (r.outcome !== 'refused') continue
+      assert.equal(r.refusedBy, 'server', label)
+      assert.equal(r.wasmHash, ok.wasmHash, 'a refused upload still names the code it was for')
+      assert.match(r.reason, /an upload needs no authorization at all/, label)
+      assert.match(r.reason, why, label)
+      assert.match(r.reason, new RegExp(`this server's key \\(${kp.publicKey()}\\) to authorize more than this upload`), label)
+      assert.match(r.reason, /Nothing was signed or submitted\.$/, label)
+      assert.equal(sent.tx, null, `${label}, dry run ${dryRun}: nothing reached the network`)
+    }
+  }
+})
+
+// -- another party's entry, and the one operation a signature is read from -------
+
+/** The three arms an address credential arrives on; each names someone whose own signature is asked for. */
+const ADDRESS_ARMS: Record<string, (c: xdr.SorobanAddressCredentials) => xdr.SorobanCredentials> = {
+  address: (c) => xdr.SorobanCredentials.sorobanCredentialsAddress(c),
+  addressV2: (c) => xdr.SorobanCredentials.sorobanCredentialsAddressV2(c),
+  addressWithDelegates: (c) =>
+    xdr.SorobanCredentials.sorobanCredentialsAddressWithDelegates(new xdr.SorobanAddressCredentialsWithDelegates({ addressCredentials: c, delegates: [] })),
+}
+
+/** An entry that asks for `who`'s own signature on `root`. The signature stays void, as a simulation records it. */
+const addressEntryOn = (arm: string, who: string, root: xdr.SorobanAuthorizedFunction) =>
+  new xdr.SorobanAuthorizationEntry({
+    credentials: ADDRESS_ARMS[arm](new xdr.SorobanAddressCredentials({ address: new Address(who).toScAddress(), nonce: 1n, signatureExpirationLedger: 0, signature: xdr.ScVal.scvVoid() })),
+    rootInvocation: new xdr.SorobanAuthorizedInvocation({ function: root, subInvocations: [] }),
+  })
+
+test('addressAuthIn lists every entry that asks for someone else, on any arm, and none that our own signature gives', () => {
+  const who = Keypair.random().publicKey()
+  const account = StrKey.encodeContract(Buffer.alloc(32, 5))
+  const own = sourceEntry(authorizedCall(VAULT, 'pay', payArgs(PAYEE, 1n)))
+  assert.deepEqual(addressAuthIn([]), [])
+  assert.deepEqual(addressAuthIn([own]), [], 'a source-account entry asks for nobody else')
+  assert.equal(othersEntryRefusal([own], 'this call'), null)
+  for (const arm of Object.keys(ADDRESS_ARMS)) {
+    assert.deepEqual(addressAuthIn([own, addressEntryOn(arm, who, TRANSFER_OUT)]), [{ address: who, authorizes: `transfer on ${VAULT2}` }], arm)
+    assert.equal(
+      othersEntryRefusal([own, addressEntryOn(arm, who, TRANSFER_OUT)], 'this call'),
+      `the simulation recorded an authorization entry for ${who} (transfer on ${VAULT2}) beside this call. ` +
+        "This server signs an envelope and never another party's entry, so it does not sign a transaction that carries one. Nothing was signed or submitted.",
+      arm,
+    )
+  }
+  // A contract (a smart account) is named the same way, and each entry is listed in order.
+  assert.deepEqual(
+    addressAuthIn([addressEntryOn('addressV2', account, authorizedCall(VAULT, 'set_frozen', [nativeToScVal(true)])), addressEntryOn('address', who, TRANSFER_OUT)]),
+    [{ address: account, authorizes: `set_frozen on ${VAULT}` }, { address: who, authorizes: `transfer on ${VAULT2}` }],
+  )
+  // An entry this server cannot read is listed as undecoded, never left out.
+  const unreadable = { get credentials(): never { throw new Error('not an entry') }, get rootInvocation(): never { throw new Error('not an entry') } } as unknown as xdr.SorobanAuthorizationEntry
+  assert.deepEqual(addressAuthIn([unreadable]), [{ address: '<an address this server could not decode>', authorizes: 'an invocation this server could not read' }])
+  assert.match(othersEntryRefusal([unreadable], 'this deploy') ?? '', /an address this server could not decode/)
+})
+
+test('a deploy and an upload are returned unsigned when another party\'s entry rides beside them, on a real run and a dry run alike', async () => {
+  const kp = Keypair.random()
+  const env = { STELLAR_TESTNET_SIGNER_SECRET: kp.secret() }
+  const token = requireChain('stellar:testnet').settlementTokens?.[0]?.address as string
+  const input = { owner: Keypair.random().publicKey(), operator: kp.publicKey(), token, dailyCapRaw: 25_000_000n, autoApproveMaxRaw: 5_000_000n }
+  const wasm = Buffer.from('0061736d01000000', 'hex')
+  const other = Keypair.random().publicKey()
+  const on = (recorded: (func: xdr.HostFunction) => xdr.SorobanAuthorizationEntry[]) => {
+    const { server, sent } = creationServer(recorded)
+    return { a: createStellarAdapter(testnet(), { server: () => server as never, pollMs: 0 }), sent }
+  }
+  const ends = /This server signs an envelope and never another party's entry, so it does not sign a transaction that carries one\. Nothing was signed or submitted\.$/
+
+  for (const arm of Object.keys(ADDRESS_ARMS)) {
+    for (const dryRun of [false, true]) {
+      const what = `${arm}, dry run ${dryRun}`
+      // A creation with its genuine entry, and beside it an entry for someone else's token transfer.
+      const d = on((func) => [sourceEntry(creationRoot(creationArgs(func))), addressEntryOn(arm, other, TRANSFER_OUT)])
+      const deploy = await d.a.deployVault({ ...input, dryRun }, env)
+      assert.equal(deploy.outcome, 'refused', `${what}: ${JSON.stringify(deploy)}`)
+      if (deploy.outcome === 'refused') {
+        assert.equal(deploy.refusedBy, 'server', what)
+        assert.equal(deploy.contract, '<new>')
+        assert.match(deploy.reason, new RegExp(`^the simulation recorded an authorization entry for ${other} \\(transfer on ${VAULT2}\\) beside this deploy\\. `), what)
+        assert.match(deploy.reason, ends, what)
+      }
+      assert.equal(d.sent.tx, null, `${what}: no deploy reached the network`)
+
+      // An upload records no entry of its own, so the other party's entry is all there is.
+      const u = on(() => [addressEntryOn(arm, other, TRANSFER_OUT)])
+      const upload = await u.a.uploadVaultWasm(wasm, { dryRun }, env)
+      assert.equal(upload.outcome, 'refused', `${what}: ${JSON.stringify(upload)}`)
+      if (upload.outcome === 'refused') {
+        assert.equal(upload.refusedBy, 'server', what)
+        assert.match(upload.wasmHash, /^[0-9a-f]{64}$/, 'a refused upload still names the code it was for')
+        assert.match(upload.reason, new RegExp(`^the simulation recorded an authorization entry for ${other} \\(transfer on ${VAULT2}\\) beside this upload\\. `), what)
+        assert.match(upload.reason, ends, what)
+      }
+      assert.equal(u.sent.tx, null, `${what}: no upload reached the network`)
+    }
+  }
+
+  // The entry is named by what it authorizes, the creation itself included, and a dry run
+  // with no key gets the same answer the real run would.
+  const asked = on((func) => [addressEntryOn('addressV2', other, creationRoot(creationArgs(func)))])
+  const keyless = await asked.a.deployVault({ ...input, dryRun: true, deployer: Keypair.random().publicKey() }, {})
+  assert.equal(keyless.outcome, 'refused')
+  if (keyless.outcome === 'refused') {
+    assert.equal(keyless.refusedBy, 'server')
+    assert.match(keyless.reason, new RegExp(`authorization entry for ${other} \\(a contract creation from wasm [0-9a-f]{64}\\) beside this deploy`))
+  }
+  assert.equal(asked.sent.tx, null)
+
+  // Without the other party's entry the same two still reach signing.
+  const deployed = on((func) => [sourceEntry(creationRoot(creationArgs(func)))])
+  assert.equal((await deployed.a.deployVault(input, env)).outcome, 'settled')
+  assert.ok(deployed.sent.tx, 'the genuine deploy was sent')
+  const uploaded = on(() => [])
+  assert.equal((await uploaded.a.uploadVaultWasm(wasm, {}, env)).outcome, 'settled')
+  assert.ok(uploaded.sent.tx, 'the genuine upload was sent')
+})
+
+test('hostFunctionOf reads a transaction only when it carries exactly one host function', () => {
+  const source = Keypair.random().publicKey()
+  const carrying = (...ops: xdr.Operation[]) => {
+    const b = new TransactionBuilder(new Account(source, '7'), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    for (const op of ops) b.addOperation(op)
+    return b.setTimeout(30).build()
+  }
+  const pay = () => new Contract(VAULT).call('pay', ...payArgs(PAYEE, 1n))
+  const payment = () => Operation.payment({ destination: PAYEE, asset: Asset.native(), amount: '1' })
+  const func = xdr.HostFunction.hostFunctionTypeInvokeContract(
+    new xdr.InvokeContractArgs({ contractAddress: new Address(VAULT).toScAddress(), functionName: 'pay', args: payArgs(PAYEE, 1n) }),
+  )
+  const entry = sourceEntry(authorizedCall(VAULT, 'pay', payArgs(PAYEE, 1n)))
+
+  // One host function: the function and the entries recorded for it, which is what the rules read.
+  const one = hostFunctionOf(carrying(Operation.invokeHostFunction({ func, auth: [entry] })))
+  assert.ok(typeof one !== 'string', String(one))
+  if (typeof one !== 'string') {
+    assert.equal(one.func.toXDR('base64'), func.toXDR('base64'))
+    assert.deepEqual(one.auth.map((e) => e.toXDR('base64')), [entry.toXDR('base64')])
+    assert.equal(sourceAuthBeyondCall(one.func, one.auth), null)
+  }
+  // No recorded entry reads as an empty list.
+  const bare = hostFunctionOf(carrying(pay()))
+  assert.ok(typeof bare !== 'string' && bare.auth.length === 0)
+
+  // Anything else is not read at all, so no rule is asked about only its first operation.
+  const none = 'the assembled transaction does not carry exactly one host function'
+  assert.equal(hostFunctionOf(carrying(pay(), pay())), none, 'a second contract call')
+  assert.equal(hostFunctionOf(carrying(pay(), payment())), none, 'a payment beside the call')
+  assert.equal(hostFunctionOf(carrying(payment())), none, 'an operation that is not a host function')
+  assert.equal(hostFunctionOf({ operations: [] }), none, 'no operation')
+
+  // write(), deployVault and uploadVaultWasm each read what they are about to sign through it.
+  // No simulation answer can put a second operation on what they assemble (assembling rebuilds
+  // exactly one), so that they ask is held by their source: the one read of an operation off
+  // an assembled transaction is hostFunctionOf's own.
+  // Compiled to dist/chains/stellar/, so mcp/src is three levels up.
+  const adapterSource = readFileSync(new URL('../../../src/chains/stellar/adapter.ts', import.meta.url), 'utf8')
+  assert.equal(adapterSource.match(/= hostFunctionOf\(assembled\)/g)?.length, 3, 'a signing site in the adapter no longer reads its transaction through hostFunctionOf')
+  assert.equal(adapterSource.match(/assembled\.sign\(kp\)/g)?.length, 3, 'the adapter gained or lost a signing site; hold the new one to hostFunctionOf')
+  assert.equal(adapterSource.match(/assembled\.operations\[/g)?.length, 1, 'a signing site reads the first operation of what it assembled itself again')
+})
+
+// ── the same rules, held against every envelope in soroban/releases/tx-archive ──
+
+/** Every host function the archive records, with the entries it rode with and the account that signed the envelope. */
+function archivedHostFunctions(): { hash: string; source: string; func: xdr.HostFunction; auth: xdr.SorobanAuthorizationEntry[] }[] {
+  // Compiled to dist/chains/stellar/, so the repository root is four levels up.
+  const dir = new URL('../../../../soroban/releases/tx-archive/', import.meta.url)
+  const out: { hash: string; source: string; func: xdr.HostFunction; auth: xdr.SorobanAuthorizationEntry[] }[] = []
+  for (const chainId of ['stellar', 'stellar-testnet']) {
+    const chain = getChainById(chainId)!
+    for (const f of readdirSync(new URL(`${chainId}/`, dir)).filter((n) => n.endsWith('.json')).sort()) {
+      const rec = JSON.parse(readFileSync(new URL(`${chainId}/${f}`, dir), 'utf8')) as { hash: string; envelopeXdr: string }
+      const parsed = TransactionBuilder.fromXDR(rec.envelopeXdr, networkPassphrase(chain))
+      const inner = parsed instanceof FeeBumpTransaction ? parsed.innerTransaction : parsed
+      for (const op of inner.operations) {
+        if (op.type === 'invokeHostFunction') out.push({ hash: rec.hash, source: op.source ?? inner.source, func: op.func, auth: op.auth ?? [] })
+      }
+    }
+  }
+  return out
+}
+
+const isSourceEntry = (e: xdr.SorobanAuthorizationEntry) => e.credentials.type === 'sorobanCredentialsSourceAccount'
+
+/** A copy of an entry with one more invocation under its root. */
+const withSubInvocation = (e: xdr.SorobanAuthorizationEntry, sub: xdr.SorobanAuthorizedFunction) =>
+  new xdr.SorobanAuthorizationEntry({
+    credentials: e.credentials,
+    rootInvocation: new xdr.SorobanAuthorizedInvocation({
+      function: e.rootInvocation.function,
+      subInvocations: [...e.rootInvocation.subInvocations, new xdr.SorobanAuthorizedInvocation({ function: sub, subInvocations: [] })],
+    }),
+  })
+
+/** A copy of a contract-call entry whose last argument is another value. */
+function withOtherArgument(e: xdr.SorobanAuthorizationEntry): xdr.SorobanAuthorizationEntry {
+  const fn = xdr.expectUnionVariant(e.rootInvocation.function, 'sorobanAuthorizedFunctionTypeContractFn').contractFn
+  const root = xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+    new xdr.InvokeContractArgs({ contractAddress: fn.contractAddress, functionName: fn.functionName, args: [...fn.args.slice(0, -1), xdr.ScVal.scvU32(4242)] }),
+  )
+  return new xdr.SorobanAuthorizationEntry({
+    credentials: e.credentials,
+    rootInvocation: new xdr.SorobanAuthorizedInvocation({ function: root, subInvocations: e.rootInvocation.subInvocations }),
+  })
+}
+
+test('every archived call to an entrypoint write() signs passes its rule, and a copy with one sub-invocation or one changed argument is refused', () => {
+  // The eight calls `write` is ever asked for: a token transfer, the agent's pay, and the six
+  // owner entrypoints. The archive holds real ones signed by a source account for five of them.
+  const signedByWrite = ['transfer', 'pay', 'owner_pay', 'withdraw', 'set_policy', 'set_frozen', 'set_allowed', 'set_session_key_expiry']
+  const read: Record<string, number> = {}
+  let ownTransfers = 0
+  for (const { hash, source, func, auth } of archivedHostFunctions()) {
+    if (func.type !== 'hostFunctionTypeInvokeContract') continue
+    const method = func.invokeContract.functionName.toString()
+    const own = auth.findIndex(isSourceEntry)
+    // An entry signed by an address (a smart account, or a wallet behind a relayer) is not a
+    // shape the envelope signature authorizes, so it is not what this rule reads.
+    if (!signedByWrite.includes(method) || own < 0) continue
+    read[method] = (read[method] ?? 0) + 1
+    assert.equal(sourceAuthBeyondCall(func, auth), null, `${hash} ${method}`)
+
+    const copy = (entry: xdr.SorobanAuthorizationEntry) => auth.map((e, i) => (i === own ? entry : e))
+    assert.match(sourceAuthBeyondCall(func, copy(withSubInvocation(auth[own], TRANSFER_OUT))) ?? '', new RegExp(`the entry for this call also authorizes transfer on ${VAULT2}`), `${hash} ${method}`)
+    assert.match(sourceAuthBeyondCall(func, copy(withOtherArgument(auth[own]))) ?? '', /which is not the call being made, or not with the same arguments/, `${hash} ${method}`)
+
+    // A transfer out of the very account that signed the envelope: the seed's shape.
+    if (method === 'transfer' && Address.fromScVal(func.invokeContract.args[0]).toString() === source) ownTransfers += 1
+  }
+  for (const method of ['pay', 'owner_pay', 'set_frozen', 'withdraw', 'transfer']) {
+    assert.ok((read[method] ?? 0) > 0, `the archive no longer holds a ${method} signed by a source account: ${JSON.stringify(read)}`)
+  }
+  assert.ok(ownTransfers > 0, 'the archive no longer holds a transfer out of the account that signed it')
+})
+
+test('every archived creation and upload passes the deploy rule, and a copy that says something else is refused', () => {
+  const read = { creations: 0, bySourceAccount: 0, v1: 0, uploads: 0 }
+  for (const { hash, func, auth } of archivedHostFunctions()) {
+    if (func.type === 'hostFunctionTypeInvokeContract') continue
+    assert.equal(sourceAuthBeyondDeploy(func, auth), null, `${hash} ${func.type}`)
+
+    if (func.type === 'hostFunctionTypeUploadContractWasm') {
+      read.uploads += 1
+      assert.deepEqual(auth, [], `${hash}: an archived upload carries no entry`)
+      assert.equal(othersEntryRefusal(auth, 'this upload'), null, hash)
+      assert.match(sourceAuthBeyondDeploy(func, [sourceEntry(TRANSFER_OUT)]) ?? '', /an upload needs no authorization at all/, hash)
+      continue
+    }
+
+    read.creations += 1
+    const own = auth.findIndex(isSourceEntry)
+    // The account creations a relayer paid for are authorized by an address credential, which
+    // an envelope signature does not give, so there is no entry of the submitter's to vary.
+    if (own < 0) continue
+    read.bySourceAccount += 1
+    // No creation signed by the account that submitted it rode with another party's entry, so
+    // the answer deployVault gives one refuses nothing the archive holds.
+    assert.equal(othersEntryRefusal(auth, 'this deploy'), null, hash)
+    if (func.type === 'hostFunctionTypeCreateContract') read.v1 += 1
+    // What was recorded is the V2 form of this creation, for a v1 creation too.
+    assert.equal(auth[own].toXDR('base64'), sourceEntry(creationRoot(creationArgs(func))).toXDR('base64'), `${hash}: the recorded entry is the creation itself`)
+    const others = auth.filter((_, i) => i !== own)
+    for (const [label, copyOf, why] of OTHER_CREATIONS) {
+      assert.match(sourceAuthBeyondDeploy(func, [...others, ...copyOf(func)]) ?? '', why, `${hash}: ${label}`)
+    }
+  }
+  // What the archive held when this was written; it only grows.
+  assert.ok(read.creations >= 15, JSON.stringify(read))
+  assert.ok(read.bySourceAccount >= 11, JSON.stringify(read))
+  assert.ok(read.v1 >= 2, JSON.stringify(read))
+  assert.ok(read.uploads >= 4, JSON.stringify(read))
+
+  // The rule itself, without an envelope: it reads creations and uploads only, and a creation
+  // with no constructor arguments is the same creation in either spelling.
+  const call = xdr.HostFunction.hostFunctionTypeInvokeContract(
+    new xdr.InvokeContractArgs({ contractAddress: new Address(VAULT).toScAddress(), functionName: 'pay', args: payArgs(PAYEE, 1n) }),
+  )
+  assert.match(sourceAuthBeyondDeploy(call, []) ?? '', /not a contract creation or a code upload/)
+  const bare = {
+    preimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(new xdr.ContractIdPreimageFromAddress({ address: new Address(PAYEE).toScAddress(), salt: Buffer.alloc(32, 1) })),
+    executable: xdr.ContractExecutable.contractExecutableWasm(Buffer.alloc(32, 2)),
+    args: [] as xdr.ScVal[],
+  }
+  const v1Args = new xdr.CreateContractArgs({ contractIdPreimage: bare.preimage, executable: bare.executable })
+  const v1Root = sourceEntry(xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeCreateContractHostFn(v1Args))
+  const v2Root = sourceEntry(creationRoot(bare))
+  const asV1 = xdr.HostFunction.hostFunctionTypeCreateContract(v1Args)
+  const asV2 = xdr.HostFunction.hostFunctionTypeCreateContractV2(new xdr.CreateContractArgsV2({ contractIdPreimage: bare.preimage, executable: bare.executable, constructorArgs: [] }))
+  for (const func of [asV1, asV2]) for (const entry of [v1Root, v2Root]) assert.equal(sourceAuthBeyondDeploy(func, [entry]), null)
+  // With constructor arguments there is one spelling, and the bare creation is not it.
+  const withArgs = xdr.HostFunction.hostFunctionTypeCreateContractV2(new xdr.CreateContractArgsV2({ contractIdPreimage: bare.preimage, executable: bare.executable, constructorArgs: [xdr.ScVal.scvU32(1)] }))
+  for (const entry of [v1Root, v2Root]) assert.match(sourceAuthBeyondDeploy(withArgs, [entry]) ?? '', /not with the same arguments/)
 })

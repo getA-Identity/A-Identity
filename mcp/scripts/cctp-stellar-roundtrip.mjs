@@ -6,11 +6,15 @@
  *   node --env-file=.env scripts/cctp-stellar-roundtrip.mjs --from arc --to stellar-testnet --amount 0.2 [--recipient G...] [--execute] [--resume <burn tx>]
  *   node --env-file=.env scripts/cctp-stellar-roundtrip.mjs --from stellar-testnet --to arc --amount 0.15 --execute
  *
- * Without --execute every step is printed prepared and nothing is broadcast. Mainnet is
- * refused unless CCTP_STELLAR_ALLOW_MAINNET=true is in the environment, and the module
- * caps the amount either way. Keys: CCTP_STELLAR_TESTNET_SECRET / CCTP_STELLAR_PUBNET_SECRET
- * for the Stellar side, CCTP_EVM_SIGNER_KEY for the EVM side. A chain's own signer is never
- * used to bridge, so set CCTP_EVM_SIGNER_KEY in the operator's environment for this run.
+ * Without --execute nothing is signed or broadcast: every step is printed prepared, or, with
+ * --resume, that burn is looked up once at Iris and the mint is printed prepared, carrying the
+ * attested message once Iris has it. Such a run always carries a reason, so it exits 1; the
+ * exit code is 0 only for a leg that ran to its end with nothing left to report. With
+ * --execute a mainnet pair is refused unless CCTP_STELLAR_ALLOW_MAINNET=true is in the
+ * environment, and the module caps the amount either way. Keys: CCTP_STELLAR_TESTNET_SECRET /
+ * CCTP_STELLAR_PUBNET_SECRET for the Stellar side, CCTP_EVM_SIGNER_KEY for the EVM side. A
+ * chain's own signer is never used to bridge, so set CCTP_EVM_SIGNER_KEY in the operator's
+ * environment for this run.
  */
 const arg = (name, def) => {
   const i = process.argv.indexOf(`--${name}`)
