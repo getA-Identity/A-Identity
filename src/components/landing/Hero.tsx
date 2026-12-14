@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { motion, type Variants } from 'framer-motion'
 import { ArrowRight, ArrowUpRight, Search } from 'lucide-react'
 import { EASE_OUT_EXPO } from '../../lib/brand'
@@ -10,8 +10,8 @@ import { useTheme } from '../ThemeProvider'
  * CTA pair stacked on the center axis, and under them the real /app console as a
  * wide framed still that the fold crops on desktop, so the first screen ends on
  * the product itself. The interactive live trust lookup stays one keystroke away
- * in the ⌘K spotlight, which the first CTA opens; the quiet link under the pair
- * opens the Stellar demo. Palette unchanged (accent #7342E2 + semantic tokens).
+ * in the ⌘K spotlight, which the first CTA opens; the second CTA jumps to the
+ * runtime picker in Getting started. Palette unchanged (accent #7342E2 + semantic tokens).
  *
  * The still is a capture of the live console in dark theme (public/console-hero.webp,
  * regenerate by re-shooting /app); it reads as a product photo, so it does not
@@ -29,10 +29,16 @@ const fadeUp: Variants = {
 }
 
 export default function Hero() {
-  const navigate = useNavigate()
   const { theme } = useTheme()
   const kbd = isMac ? '⌘K' : 'Ctrl K'
   const openSpotlight = () => window.dispatchEvent(new Event('open-trust-spotlight'))
+  /* "Add to your agent" lands on the runtime picker (Claude Code, Claude.ai, Cursor,
+     curl) in the Getting started section, already switched to the agent door, instead
+     of one chain's page. */
+  const addToAgent = () => {
+    window.dispatchEvent(new Event('open-quickstart-agent'))
+    document.getElementById('quickstart')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   /* The console still stays hidden while the page is at rest, so the first
      screen belongs to the video; a light scroll raises it into place and
@@ -69,10 +75,16 @@ export default function Hero() {
           2026-09-16, the day it opened and the day our first payment settled on it. The
           order of emphasis is a product decision (Arc, then Stellar, then Algorand), so
           swap the copy when that decision changes, not only when a chain goes live. */}
-      <motion.div custom={0} variants={fadeUp} initial="hidden" animate="visible">
+      <motion.div custom={0} variants={fadeUp} initial="hidden" animate="visible" className="mb-6 flex flex-col items-center">
+        {/* The network count, as a quiet badge over the featured network (eight mainnets
+            are live; the FAQ lists them and which accept real payments). */}
+        <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/70 px-2.5 py-0.5 text-[11px] font-semibold text-foreground/70 backdrop-blur">
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
+          Works on 8 mainnets
+        </span>
         <Link
           to="/arc"
-          className="group mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1 pr-4 text-xs font-semibold text-foreground/85 backdrop-blur transition-colors hover:border-accent/50 hover:text-foreground"
+          className="group inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1 pr-4 text-xs font-semibold text-foreground/85 backdrop-blur transition-colors hover:border-accent/50 hover:text-foreground"
         >
           <span
             className="grid h-6 w-6 place-items-center rounded-full"
@@ -117,18 +129,15 @@ export default function Hero() {
         Know who your agent is paying, before it pays.
       </motion.p>
 
-      {/* The networks line, set in full foreground so it is the second thing a visitor reads.
-          Eight mainnets are live and six accept real payments today (the FAQ lists them); the
-          three named here are the ones the proof pages lead with. */}
+      {/* The outcome line: what a visitor gets, in their words, before any network name. */}
       <motion.p
         custom={2.5}
         variants={fadeUp}
         initial="hidden"
         animate="visible"
-        className="mt-4 inline-flex flex-wrap items-start justify-center gap-x-2 text-sm font-semibold text-foreground sm:text-[15px]"
+        className="mt-4 max-w-[52ch] text-sm font-semibold text-foreground sm:text-[15px]"
       >
-        <span className="mt-[0.45em] inline-block h-2 w-2 shrink-0 rounded-full bg-ok" aria-hidden="true" />
-        Live on Arc Mainnet, Stellar, Algorand and five more mainnets.
+        Paste any agent's address. See if it is safe to pay, in seconds.
       </motion.p>
 
       {/* Two doors, both working ones: run a real check right here, or put the check inside
@@ -156,29 +165,13 @@ export default function Hero() {
 
         <motion.button
           type="button"
-          onClick={() => navigate('/arc')}
+          onClick={addToAgent}
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
           className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-7 py-3.5 text-sm font-semibold text-foreground sm:px-8 sm:py-4 sm:text-base"
         >
           Add to your agent <ArrowRight size={18} />
         </motion.button>
-      </motion.div>
-
-      {/* A third door, quieter than the pair above it because it asks for more than a
-          click: the Stellar demo, which the visitor runs in this browser with a passkey
-          instead of a wallet. It sits here rather than in the pill, which belongs to the
-          featured network, and the copy promises the demo rather than a finished run:
-          whether a step submits or only reports what it would submit depends on the
-          deployment, and the page itself says which happened, step by step. */}
-      <motion.div custom={4} variants={fadeUp} initial="hidden" animate="visible" className="mt-5">
-        <Link
-          to="/stellar?network=testnet"
-          className="group inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-foreground/75 transition-colors hover:text-foreground"
-        >
-          Run the Stellar testnet demo: a passkey that owns a spend vault
-          <ArrowUpRight size={15} className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-        </Link>
       </motion.div>
 
       {/* The console itself, horizontal, as the hero's floor. On desktop the header is
