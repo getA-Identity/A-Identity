@@ -681,5 +681,7 @@ export function pushActivity(agent: PlatformAgent, text: string) {
   if (agent.activity.length > 50) agent.activity.splice(0, agent.activity.length - 50)
 }
 
+/** The most characters of an agent's name that are kept (createAgent); a payee that names an agent is sized from it. */
+export const AGENT_NAME_MAX = 200
 export const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`
 export const cap = (s: string) => s[0].toUpperCase() + s.slice(1)

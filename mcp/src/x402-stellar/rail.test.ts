@@ -445,6 +445,64 @@ test('a settled call hands the buyer its receipt in PAYMENT-RESPONSE', async () 
   assert.equal((out.body as Record<string, Record<string, unknown>>).settlement.transaction, TX)
 })
 
+test('on the settled scheme a payer that is not a string is refused before the ledger is asked, and the same document with a string is served', async () => {
+  const TX = '4eb85745f3c1ac4f2d26d64b2b1f7e2d2f4a4c3b6e5d7f8a9bacbdcedfe0f1a2'
+  const VAULT = StrKey.encodeContract(Buffer.alloc(32, 7))
+  const token = stellarRailToken(getChainById('stellar-testnet')!, {})!
+  const serve = async (from: unknown) => {
+    const seen = { ledgerReads: 0, rows: 0, spent: 0, served: 0 }
+    const header = Buffer.from(JSON.stringify({
+      x402Version: 2,
+      accepted: { scheme: 'exact', network: 'stellar:testnet', asset: token.address, amount: '50000', payTo: PAYTO, maxTimeoutSeconds: 600 },
+      payload: { txHash: TX, ...(from === undefined ? {} : { from }) },
+    })).toString('base64')
+    const out = await stellarRailServeTool('risk_check', { agentId: '#0' }, header, stellarRailStatus(READY), {
+      env: READY,
+      confirm: (async () => {
+        seen.ledgerReads += 1
+        return { confirmed: true, txHash: TX, ledger: 4_147_946, from: VAULT, amountRaw: '50000', asset: token.address, authNonce: null }
+      }) as never,
+      loadSpent: async () => [],
+      persistSpent: async () => { seen.spent += 1 },
+      persist: async () => { seen.rows += 1 },
+      handlers: {
+        verify_agent: async () => ({ ok: true }),
+        reputation_score: async () => ({ ok: true }),
+        risk_check: async () => { seen.served += 1; return { verdict: 'ALLOW' } },
+        agent_passport: async () => ({ ok: true }),
+      },
+    })
+    return { out, seen }
+  }
+  // String() read the first of these as the id inside it, so the ledger was asked and the call served.
+  for (const [what, from] of [
+    ['a one-element array holding the id', [VAULT]],
+    ['a number', 7],
+    ['an object', { id: VAULT }],
+    ['true', true],
+  ] as [string, unknown][]) {
+    const { out, seen } = await serve(from)
+    assert.equal(out.httpStatus, 402, what)
+    assert.equal((out.body as Record<string, unknown>).reason, 'payload.from must be a string: the id of the contract the payment came from', what)
+    assert.deepEqual(seen, { ledgerReads: 0, rows: 0, spent: 0, served: 0 }, what)
+  }
+  // No payer at all keeps the refusal it had, which says what to send instead.
+  for (const from of [undefined, null]) {
+    const { out, seen } = await serve(from)
+    assert.equal(out.httpStatus, 402)
+    assert.match(String((out.body as Record<string, unknown>).reason), /\(nothing\) is not a Soroban contract id/)
+    assert.deepEqual(seen, { ledgerReads: 0, rows: 0, spent: 0, served: 0 })
+  }
+  // The same document with the id as a string, spaces around it included, is read and served.
+  for (const from of [VAULT, ` ${VAULT} `]) {
+    const { out, seen } = await serve(from)
+    assert.equal(out.httpStatus, 200, JSON.stringify(out.body).slice(0, 300))
+    assert.equal(seen.ledgerReads, 1)
+    assert.equal(seen.served, 1)
+    assert.equal((out.body as Record<string, Record<string, unknown>>).settlement.payer, VAULT)
+  }
+})
+
 // ── the proof: whose payments these are, and what the fee really was ──────────────────
 
 const proofRow = (over: Partial<StellarSettlementRecord> = {}): StellarSettlementRecord => ({

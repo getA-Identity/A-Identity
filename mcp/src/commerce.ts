@@ -19,7 +19,9 @@
  */
 import type { AgentIdentity } from './data.js'
 import { signedFetch } from './bot-auth.js'
+import { AGENT_DOCUMENT_MAX_BYTES, readTextBounded } from './bounded-body.js'
 import { createIdentityProvider, isSafePublicHttpUrl } from './erc8004.js'
+import { parseJsonBounded } from './json-text.js'
 import type { KyaStatus } from './marketplace.js'
 import { adverseRecordFrom } from './asp/risk.js'
 
@@ -244,10 +246,11 @@ export function normalizeMerchantUrl(raw: string): string {
 /**
  * Discover the merchant's agent card: fetch the given URL (when it already points at a
  * .json document) and the two well-known paths on its origin. Every fetch is SSRF-guarded
- * (isSafePublicHttpUrl, redirect:'error', 4s cap) because the URL is caller-controlled.
- * 404s and non-JSON answers (an SPA rewrite serving index.html for every path is common)
- * are tolerated as "no card", never as errors; `unreachable` is true only when NO
- * candidate produced an http answer at all.
+ * (isSafePublicHttpUrl, redirect:'error', 4s cap) and its body is read up to
+ * AGENT_DOCUMENT_MAX_BYTES, because the URL is caller-controlled. 404s and non-JSON answers
+ * (an SPA rewrite serving index.html for every path is common), and a document past the limit,
+ * are tolerated as "no card", never as errors; `unreachable` is true only when NO candidate
+ * produced an http answer at all.
  */
 export async function discoverManifest(rawUrl: string, fetchImpl: typeof fetch = signedFetch): Promise<DiscoveryResult> {
   const base = new URL(normalizeMerchantUrl(rawUrl))
@@ -268,9 +271,9 @@ export async function discoverManifest(rawUrl: string, fetchImpl: typeof fetch =
       if (!res.ok) continue // 404 and friends are a normal "no card here"
       let data: unknown
       try {
-        data = await res.json()
+        data = parseJsonBounded(await readTextBounded(res, AGENT_DOCUMENT_MAX_BYTES))
       } catch {
-        continue // 200 with HTML (SPA catch-all) or invalid JSON: not a card
+        continue // 200 with HTML (SPA catch-all), invalid JSON or an oversized document: not a card
       }
       const manifest = parseAgentManifest(data)
       if (manifest) return { found: true, unreachable: false, url: candidate, manifest }
@@ -352,6 +355,13 @@ export type MerchantCheckResult = {
   checkedAt: string
 }
 
+/**
+ * How many of the registrations a card declares are looked up. The card is a document the request
+ * named, and each lookup is several chain reads, made one after another until one resolves. A card
+ * lists its agent once per chain, and the identity chains this server reads are far fewer.
+ */
+export const MERCHANT_LOOKUPS_MAX = 32
+
 /** Injectable dependencies so the whole check unit-tests without any network. */
 export type MerchantCheckDeps = {
   fetchImpl?: typeof fetch
@@ -393,14 +403,10 @@ export async function merchantCheck(
   // ── 2. identity: the given id first, else the card's declared registrations ──
   const resolveIdentity =
     deps.resolveIdentity ?? ((q: string) => createIdentityProvider().resolve(q).catch(() => null))
-  const identityQueries: string[] = []
-  if (agentId) identityQueries.push(agentId)
-  for (const reg of discovery?.manifest?.registrations ?? []) {
-    if (reg.caip) identityQueries.push(reg.caip)
-    else if (reg.agentId) identityQueries.push(reg.agentId)
-  }
+  const declared = [...new Set((discovery?.manifest?.registrations ?? []).map((reg) => reg.caip ?? reg.agentId))].filter((id): id is string => Boolean(id))
+  const identityQueries = [...new Set([...(agentId ? [agentId] : []), ...declared.slice(0, MERCHANT_LOOKUPS_MAX)])]
   let identity: AgentIdentity | null = null
-  for (const q of [...new Set(identityQueries)]) {
+  for (const q of identityQueries) {
     identity = await resolveIdentity(q)
     if (identity) break
   }
@@ -432,6 +438,10 @@ export async function merchantCheck(
       unreachable: discovery?.unreachable ?? false,
     },
   })
+  // Said when it can matter: nothing resolved, and part of what the card declares was not looked up.
+  if (!identity && declared.length > MERCHANT_LOOKUPS_MAX) {
+    reasons.push({ code: 'registrations_not_all_read', severity: 'info', detail: `The agent card declares ${declared.length} registrations. Only the first ${MERCHANT_LOOKUPS_MAX} were looked up, and none of them resolved.` })
+  }
 
   return {
     verdict,

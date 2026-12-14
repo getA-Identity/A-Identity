@@ -72,6 +72,7 @@ import { feePayerEnvVar, stellarFeePayer, networkPassphrase } from '../chains/st
 import { isAccountId, isContractId } from '../chains/stellar/strkey.js'
 import { stellar8004SaleIdentity } from '../chains/stellar/stellar8004.js'
 import { RAIL_BASE_PRICES_USD, RAIL_TOOLS, RAIL_TOOL_CARDS, type RailToolName } from '../x402-3009/rail.js'
+import { parseJsonBounded } from '../json-text.js'
 
 export { RAIL_BASE_PRICES_USD, RAIL_TOOL_CARDS, RAIL_TOOLS }
 export type { RailToolName }
@@ -676,7 +677,7 @@ export async function stellarRailServeTool(
 
   let payload: unknown
   try {
-    payload = JSON.parse(Buffer.from(paymentHeader, 'base64').toString('utf8'))
+    payload = parseJsonBounded(Buffer.from(paymentHeader, 'base64').toString('utf8'))
   } catch {
     const challenge = stellarRailChallenge(tool, status, env)
     return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: 'X-PAYMENT is not base64-encoded JSON' } }
@@ -739,6 +740,15 @@ export async function stellarRailServeToolOn(
     const challenge = stellarRailChallenge(tool, status, env)
     return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: scheme.reason } }
   }
+  // On the settled scheme the document names its payer, and only a string is read as one.
+  // String() read a one-element array as the id inside it and had no answer for an object
+  // with no string form, so any other JSON type is refused here, before the ledger is asked.
+  // A payer that is absent keeps the refusal it always had, which says what to send instead.
+  // (txHash needs no such check: schemeOf chose this scheme because it is a string.)
+  if (scheme.scheme === 'settled' && inner.from != null && typeof inner.from !== 'string') {
+    const challenge = stellarRailChallenge(tool, status, env)
+    return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: 'payload.from must be a string: the id of the contract the payment came from' } }
+  }
 
   let settled: Awaited<ReturnType<typeof settleStellarPayment>>
   try {
@@ -752,7 +762,7 @@ export async function stellarRailServeToolOn(
             // Who the transfer must come from. Declared by the buyer because on this scheme
             // it is a vault or wallet WE do not own, and then checked against the ledger:
             // a `from` that did not actually send this transfer fails confirmation.
-            from: String(inner.from ?? '').trim(),
+            from: typeof inner.from === 'string' ? inner.from.trim() : '',
             deps: { ...deps, meta: { tool, baseUsd: price.baseUsd } },
           })
         : await settleStellarPayment({

@@ -38,8 +38,10 @@ export function sanitizeVelocity(v: unknown): VelocityPolicy | null | undefined 
 
 /** Sanitize a client-supplied permissions patch: clamp numbers into a sane range (a
  *  1e308 auto-approve line would silently disable human approval), coerce booleans, and
- *  bound the allowlist. Only well-formed fields survive to be merged. */
-function sanitizePermissions(partial: Partial<Permissions>): Partial<Permissions> {
+ *  bound the allowlist. Only well-formed fields survive to be merged. Exported because
+ *  registration (createAgent in ./agents.ts) holds the permissions it is sent to the same
+ *  rule, so what an agent is created with and what an update can set cannot differ. */
+export function sanitizePermissions(partial: Partial<Permissions>): Partial<Permissions> {
   const out: Partial<Permissions> = {}
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1_000_000, Math.max(0, v)) : undefined)
   if (partial.dailyCapUsd !== undefined) { const n = num(partial.dailyCapUsd); if (n !== undefined) out.dailyCapUsd = n }

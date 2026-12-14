@@ -709,7 +709,8 @@ test('the file store: empty is not unreadable, and a vault is written once', asy
 test('the Postgres store: keyed by lowercase address, conflict does nothing, and a failing database is an error, not an empty list', async () => {
   const rows = new Map<string, ArcAdmittedVaultRecord>()
   const pool = {
-    query: async (text: string, params: unknown[] = []) => {
+    query: async (statement: string | { text: string }, params: unknown[] = []) => {
+      const text = typeof statement === 'string' ? statement : statement.text
       if (text.startsWith('CREATE')) return { rows: [] }
       if (text === 'INSERT INTO arc_admitted_vaults (address, data) VALUES ($1, $2::jsonb) ON CONFLICT (address) DO NOTHING RETURNING address') {
         const key = params[0] as string

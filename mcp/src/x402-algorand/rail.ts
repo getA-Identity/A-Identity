@@ -40,6 +40,7 @@ import { ALGORAND_SETTLEMENTS_CAP, loadAlgorandSettlements, type AlgorandSettlem
 import { BATCH_MAX_AGENTS, runBatchAudit } from './batch.js'
 import { payCheckPriceUsd, runPayCheck } from '../algorand-check/check.js'
 import { settleAlgorandPayment, type AlgorandRequirements, type AlgorandSettleDeps } from './settle.js'
+import { parseJsonBounded } from '../json-text.js'
 
 export { RAIL_BASE_PRICES_USD, RAIL_TOOL_CARDS, RAIL_TOOLS }
 export type { RailToolName }
@@ -626,7 +627,7 @@ export async function algorandRailServeTool(
 
   let payload: unknown
   try {
-    payload = JSON.parse(Buffer.from(paymentHeader, 'base64').toString('utf8'))
+    payload = parseJsonBounded(Buffer.from(paymentHeader, 'base64').toString('utf8'))
   } catch {
     const challenge = algorandRailChallenge(tool, status, env, quote)
     return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: 'the payment header is not base64-encoded JSON' } }

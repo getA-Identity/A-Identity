@@ -58,6 +58,7 @@ import type { ChainDescriptor } from '../chains/types.js'
 import { nearStatus, nearViewAccessKey, nearViewAccount, nearViewFunction } from '../chains/near/client.js'
 import { nearCheck, nearCheckTarget, type NearCheckAnswer, type NearCheckResult } from '../near-check/check.js'
 import { loadSpentPayments, persistSpentPayment } from '../storage.js'
+import { parseJsonBounded } from '../json-text.js'
 import { proveNearPayment, type NearPaymentProof } from './proof.js'
 import { lookupFinal, nearVerifyReads, relayerFromEnv, relaySignedDelegate, type NearRelayer, type NearTxResult, type RelayDeps } from './relay.js'
 
@@ -223,7 +224,7 @@ export function nearX402PaymentHeader(headers: Record<string, string | string[] 
 
 function parsePayment(header: string): PaymentPayload | null {
   try {
-    const p = JSON.parse(Buffer.from(header, 'base64').toString('utf8')) as unknown
+    const p = parseJsonBounded(Buffer.from(header, 'base64').toString('utf8'))
     if (!p || typeof p !== 'object') return null
     const o = p as Record<string, unknown>
     if (!o.accepted || typeof o.accepted !== 'object' || !o.payload || typeof o.payload !== 'object') return null

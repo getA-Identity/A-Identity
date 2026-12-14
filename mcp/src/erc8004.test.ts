@@ -1,7 +1,10 @@
 /** Unit tests for the tokenURI SSRF guard - pure, offline. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { AGENT_DOCUMENT_MAX_BYTES } from './bounded-body.js'
 import { isSafePublicHttpUrl } from './erc8004.js'
+import { longDocument, PIECE_BYTES } from './fixtures/long-document.js'
+import { MAX_JSON_DEPTH } from './json-text.js'
 
 test('allows ordinary public http(s) URLs', () => {
   assert.equal(isSafePublicHttpUrl('https://example.com/agent.json'), true)
@@ -215,12 +218,14 @@ const TRANSFER_TOPIC_FOR_TEST = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a
 /**
  * Drive the real `_readToken` with no network: a fake viem client for the chain reads and a
  * stubbed fetch for the tokenURI. `card` is the registration file (null makes tokenURI
- * revert); `receipts` maps a tx hash to what the chain would answer for it.
+ * revert); `receipts` maps a tx hash to what the chain would answer for it; `answer` is the
+ * response the file comes in.
  */
 async function readTokenWith(
   card: Record<string, unknown> | null,
   receipts: Record<string, unknown> = {},
   blockTimestamp = 0n,
+  answer: () => Response = () => new Response(JSON.stringify(card ?? {}), { status: 200 }),
 ) {
   const { RpcIdentityProvider } = await import('./erc8004.js')
   const provider = new RpcIdentityProvider([DATE_CHAIN])
@@ -237,7 +242,7 @@ async function readTokenWith(
     getBlock: async () => ({ timestamp: blockTimestamp }),
   }
   const realFetch = globalThis.fetch
-  globalThis.fetch = (async () => new Response(JSON.stringify(card ?? {}), { status: 200 })) as typeof fetch
+  globalThis.fetch = (async () => answer()) as typeof fetch
   try {
     return await (provider as unknown as {
       _readToken: (c: unknown, h: unknown, chain: typeof DATE_CHAIN, id: bigint) => Promise<Record<string, unknown> | null>
@@ -325,4 +330,61 @@ test('a mint named by the registration file is verified on chain and dated by it
   assert.equal(mintTxHint([{ chain: 'eip155:1', registry: DATE_REG, agentId: '1', tx: MINT_TX }], 'eip155:1', DATE_REG, 0n), null)
   assert.equal(mintTxHint([{ chain: 'eip155:1', registry: DATE_REG, agentId: '0', tx: '0x1234' }], 'eip155:1', DATE_REG, 0n), null)
   assert.equal(mintTxHint('not a list', 'eip155:1', DATE_REG, 0n), null)
+})
+
+// -- the registration file is a stranger's document -------------------------------------
+
+test('a registration file past the size limit, or nested past the depth limit, leaves the on-chain data as the answer', async () => {
+  const fields = { domain: 'padded.example', registeredAt: '2025-01-02' }
+  const read = (answer: () => Response) => readTokenWith(fields, {}, 0n, answer)
+
+  const atLimit = await read(() => longDocument(fields, AGENT_DOCUMENT_MAX_BYTES).response)
+  assert.equal(atLimit?.domain, 'padded.example')
+  assert.equal(atLimit?.registeredAt, '2025-01-02')
+
+  const long = longDocument(fields, 8 * AGENT_DOCUMENT_MAX_BYTES)
+  const past = await read(() => long.response)
+  assert.equal(past?.owner, '0x' + 'c'.repeat(40), 'the identity is the chain read, and it stands')
+  assert.equal(past?.registrationUri, 'https://agent.example/card.json')
+  assert.deepEqual([past?.domain, past?.registeredAt], ['', ''], 'nothing is taken from the file')
+  assert.equal(long.dropped(), true)
+  assert.ok(long.given() <= AGENT_DOCUMENT_MAX_BYTES + 2 * PIECE_BYTES, `${long.given()} bytes were read`)
+
+  const nested = (levels: number) => () => new Response(`{"domain":"nested.example","extra":${'['.repeat(levels - 1)}${']'.repeat(levels - 1)}}`)
+  assert.equal((await read(nested(MAX_JSON_DEPTH)))?.domain, 'nested.example')
+  assert.equal((await read(nested(MAX_JSON_DEPTH + 1)))?.domain, '')
+})
+
+test('a domain that is not text is no domain', async () => {
+  for (const domain of [5, true, null, ['agent.example'], { toString: 1 }, { name: 'agent.example' }]) {
+    const r = await readTokenWith({ domain, registeredAt: '2025-01-02' })
+    assert.equal(r?.domain, '', JSON.stringify(domain))
+    assert.equal(r?.registeredAt, '2025-01-02', 'and the rest of the file is still read')
+  }
+  assert.equal((await readTokenWith({ domain: 'agent.example' }))?.domain, 'agent.example')
+})
+
+test('a query longer than any id names nothing, and is answered without a read', async () => {
+  const { RpcIdentityProvider } = await import('./erc8004.js')
+  const provider = new RpcIdentityProvider([DATE_CHAIN])
+  const reads: string[] = []
+  ;(provider as unknown as { _readToken: unknown })._readToken = async (_c: unknown, _h: unknown, _chain: unknown, tokenId: bigint) => {
+    reads.push(String(tokenId))
+    return null
+  }
+  const digits = (n: number) => '1'.repeat(n)
+  // The longest real ones: a uint256 token id of 78 digits, alone, with a hash sign and in a full id.
+  for (const q of [digits(78), `#${digits(78)}`, `eip155:1:8004/${digits(78)}`]) {
+    assert.equal(await provider.resolve(q), null)
+    assert.equal(reads.pop(), digits(78), q.slice(0, 20))
+  }
+  assert.equal(await provider.resolve(digits(200)), null)
+  assert.equal(reads.pop(), digits(200), '200 characters is still read')
+  for (const q of [digits(201), `  #${digits(200)}  `, `eip155:1:8004/${digits(1_000_000)}`, 'x'.repeat(1_000_000)]) {
+    assert.equal(await provider.resolve(q), null)
+    assert.deepEqual(reads, [], `${q.length} characters cost no read`)
+  }
+  // Spaces around an id are not part of it.
+  assert.equal(await provider.resolve(`${' '.repeat(500)}7${' '.repeat(500)}`), null)
+  assert.deepEqual(reads, ['7'])
 })

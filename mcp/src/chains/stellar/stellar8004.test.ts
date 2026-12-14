@@ -12,6 +12,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Address, Keypair, SorobanDataBuilder, nativeToScVal, xdr } from '@stellar/stellar-sdk'
 
+import { AGENT_DOCUMENT_MAX_BYTES } from '../../bounded-body.js'
+import { longDocument, PIECE_BYTES } from '../../fixtures/long-document.js'
+import { MAX_JSON_DEPTH } from '../../json-text.js'
 import { getChainById } from '../registry.js'
 import {
   A_IDENTITY_TESTNET_AGENT_ID,
@@ -169,7 +172,7 @@ test('an https agent_uri is fetched through an injected fetch, with the registra
     ),
     fetch: (async (url: string) => {
       asked = String(url)
-      return { ok: true, text: async () => JSON.stringify(REGISTRATION) }
+      return Response.json(REGISTRATION)
     }) as unknown as typeof globalThis.fetch,
   })
   assert.equal(r.readable && r.found, true)
@@ -198,6 +201,35 @@ test('an unreachable registration document is a missing field, not a failed read
   if (!r.readable || !r.found) return
   assert.equal(r.agent.registration, null)
   assert.equal(r.agent.agentUri, 'https://a-identity.xyz/.well-known/stellar-8004.json')
+})
+
+test('a registration document past the size limit, or nested past the depth limit, is a missing field too', async () => {
+  const read = async (document: () => Response) => {
+    const r = await readStellar8004Agent(TESTNET, 25, {
+      simulate: fakeSim(
+        healthyRegistry({
+          agent_uri: nativeToScVal('https://agent.example/registration.json'),
+          find_owner: new Address(OWNER).toScVal(),
+          get_agent_wallet: xdr.ScVal.scvVoid(),
+        }),
+      ),
+      fetch: (async () => document()) as unknown as typeof globalThis.fetch,
+    })
+    assert.equal(r.readable && r.found, true)
+    if (!r.readable || !r.found) throw new Error('unreachable')
+    assert.equal(r.agent.owner, OWNER, 'what the registry says stands on its own')
+    return r.agent.registration
+  }
+  const atLimit = await read(() => longDocument({ name: 'Padded' }, AGENT_DOCUMENT_MAX_BYTES).response)
+  assert.equal(atLimit?.name, 'Padded')
+  const long = longDocument({ name: 'Padded' }, 8 * AGENT_DOCUMENT_MAX_BYTES)
+  assert.equal(await read(() => long.response), null)
+  assert.equal(long.dropped(), true)
+  assert.ok(long.given() <= AGENT_DOCUMENT_MAX_BYTES + 2 * PIECE_BYTES, `${long.given()} bytes were read`)
+
+  const nested = (levels: number) => () => new Response(`{"name":"Nested","extra":${'['.repeat(levels - 1)}${']'.repeat(levels - 1)}}`)
+  assert.equal((await read(nested(MAX_JSON_DEPTH)))?.name, 'Nested')
+  assert.equal(await read(nested(MAX_JSON_DEPTH + 1)), null)
 })
 
 test('an agent the registry does not have is found:false, with the registry still readable', async () => {

@@ -487,6 +487,10 @@ type PayBody = Partial<{
   feePayer: unknown
   contractErrorCode: unknown
   contractErrorName: unknown
+  /** 'server' when the backend declined to sign the call. The vault refused nothing then. */
+  refusedBy: unknown
+  /** Present when the network turned the signed envelope away. The vault refused nothing then either. */
+  rejection: unknown
   note: string
   reason: string
   error: string
@@ -504,7 +508,11 @@ export async function agentPay(net: PasskeyNetwork, input: { contract: string; t
   if (res.ok && body.outcome === 'settled' && body.txHash) {
     return { outcome: 'settled', txHash: body.txHash, explorerUrl: body.explorerUrl ?? txUrl(net, body.txHash), ledger: body.ledger, feePayer: feePayerOf(body.feePayer) }
   }
-  if (body.outcome === 'refused') {
+  // The page words this arm as the vault refusing the payment, so it is kept for the vault's
+  // own answer. A call the backend declined to sign, or one the network turned away, is not
+  // that: it takes the arm below and is shown with the backend's reason, which says who
+  // stopped it.
+  if (body.outcome === 'refused' && body.refusedBy !== 'server' && !body.rejection) {
     return {
       outcome: 'refused',
       contractErrorCode: typeof body.contractErrorCode === 'number' ? body.contractErrorCode : undefined,

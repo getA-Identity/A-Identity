@@ -7,7 +7,7 @@ import { createEvmAdapter, vaultCapsRefusal, vaultExpiryRefusal } from '../chain
 import { errorName } from '../chains/stellar/adapter.js'
 import {
   vaultChainFor, isEvmVault, toRaw, fromRaw, fromCallOutcome, allowlistEntriesFor,
-  vaultResultFromOutcome, type VaultPolicyView,
+  vaultResultFromOutcome, type VaultPolicyView, type VaultWriteResult,
   sessionKeyExpiryFor, REVOKED_SESSION_EXPIRY, vaultPolicyPlan, writeVaultSessionExpiry,
   readVaultPolicy, writeVaultFrozen, payFromVault,
 } from './vault-adapter.js'
@@ -84,6 +84,37 @@ test('refused and failed are both failures, and they do not read the same', () =
   if (!failed.ok) assert.match(failed.reason, /landed and failed/)
 })
 
+test('a refused write is worded by who refused it: the vault, this server, or the network', () => {
+  // `refused` has three speakers and only one of them is the vault. An owner told "the vault
+  // refused it in simulation" goes looking at a cap or a freeze, which is the wrong place when
+  // the vault passed the call and this server would not sign what the simulation recorded, or
+  // the network would not take the envelope.
+  const said = (r: VaultWriteResult) => (r.ok ? '' : r.reason)
+  const byVault = fromCallOutcome({ outcome: 'refused', reason: 'the contract refused it before it could be submitted: HostError: Error(Contract, #9)' })
+  const byServer = fromCallOutcome({
+    outcome: 'refused',
+    refusedBy: 'server',
+    reason: "the simulation asks this server's key to authorize more than set_frozen: the entry for this call also authorizes transfer. Nothing was signed or submitted.",
+  })
+  const byNetwork = fromCallOutcome({
+    outcome: 'refused',
+    rejection: { resultCode: 'txBadSeq' },
+    reason: 'the network rejected the transaction before the ledger: the source account sequence moved. Nothing landed and no fee was charged.',
+  })
+  for (const r of [byVault, byServer, byNetwork]) assert.equal(r.ok, false)
+  assert.match(said(byVault), /^The vault refused it in simulation: the contract refused it/)
+  assert.match(said(byServer), /^This server declined to sign it, so nothing was signed or submitted: the simulation asks/)
+  assert.match(said(byNetwork), /^The network turned it away, not the vault: the network rejected/)
+  for (const r of [byServer, byNetwork]) {
+    assert.doesNotMatch(said(r), /in simulation|The vault refused/, 'the vault refused neither of these')
+    // Not owner-gated either: an owner signature would not change who said no.
+    assert.ok(!r.ok && r.ownerGated === undefined)
+  }
+  // With no reason attached, each still says who made it, and the network's own code is kept.
+  assert.equal(said(fromCallOutcome({ outcome: 'refused', refusedBy: 'server' })), 'This server declined to sign it, so nothing was signed or submitted: no reason given')
+  assert.equal(said(fromCallOutcome({ outcome: 'refused', rejection: { resultCode: 'TRY_AGAIN_LATER' } })), 'The network turned it away, not the vault: TRY_AGAIN_LATER')
+})
+
 test('an allowlist entry is filtered to the address shape its own chain accepts', () => {
   // Mirroring a 0x address onto a Soroban allowlist writes an entry no payee can match.
   const mixed = ['0x000000000000000000000000000000000000dEaD', 'GBLHNAL57WLA5GKTIGPBHCJTQDNEZFX2CVH53EDUOGWIERNKECRENHQ5', 'agent://x']
@@ -137,6 +168,29 @@ test('an error the TOKEN raised keeps its prose and is never given one of our na
   )
   assert.equal(r.executed, false)
   if (!r.executed) assert.match(r.reason, /trustline/)
+})
+
+test('a payment this server declined to sign is not reverted, and keeps the reason it was given', () => {
+  // The simulation passed and nothing was signed, so the chain was asked to move nothing and
+  // said no to nothing. Reporting it as reverted would say the vault turned the payment down.
+  const why = "the simulation asks this server's key to authorize more than pay: the entry for this call also authorizes transfer. Nothing was signed or submitted."
+  const r = vaultResultFromOutcome({ outcome: 'refused', refusedBy: 'server', reason: why }, name)
+  assert.deepEqual(r, { executed: false, reverted: false, reason: why })
+  assert.ok(!('unconfirmed' in r), 'nothing was sent, so there is no hash to hold the payment on')
+  // The label decides it, whatever else rides along: a code is not turned into a policy name.
+  const labeled = vaultResultFromOutcome({ outcome: 'refused', refusedBy: 'server', reason: why, contractErrorCode: 5, contractErrorIsOurs: true }, name)
+  assert.deepEqual(labeled, { executed: false, reverted: false, reason: why })
+  assert.deepEqual(vaultResultFromOutcome({ outcome: 'refused', refusedBy: 'server' }, name), {
+    executed: false,
+    reverted: false,
+    reason: 'this server declined to sign it, and gave no reason',
+  })
+  // Without the label nothing changes: the vault's own refusal is still reverted and still named,
+  // and so is an envelope the network turned away, which the chain did say no to.
+  const byVault = vaultResultFromOutcome({ outcome: 'refused', reason: 'HostError #5', contractErrorCode: 5, contractErrorIsOurs: true }, name)
+  assert.deepEqual(byVault, { executed: false, reverted: true, reason: 'DailyCapExceeded' })
+  const byNetwork = vaultResultFromOutcome({ outcome: 'refused', reason: 'the network rejected the transaction before the ledger: txBadSeq' }, name)
+  assert.deepEqual(byNetwork, { executed: false, reverted: true, reason: 'the network rejected the transaction before the ledger: txBadSeq' })
 })
 
 test('a landed-and-FAILED transaction is reverted, never success', () => {

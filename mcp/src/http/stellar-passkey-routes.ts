@@ -17,10 +17,11 @@
  * /stellar page has no A-Identity login, the owner is a passkey the browser holds. What stands
  * in for the gate is that everything here is rate-budgeted and fail-closed, that the two
  * endpoints which spend the operator key do so under per-network caps a test pins (pubnet's
- * are dust), and that the operator key only ever acts on a vault whose live owner is a smart
- * account running the registry's account wasm and whose allowlist that owner has turned on,
- * never on a vault the registry records. The deploy is counted per network per day as well,
- * seeded or not, because the operator account pays its fee either way.
+ * are dust), and that the operator key only ever acts on a vault that runs one of our
+ * published vault builds and holds the registry's settlement token, whose live owner is a
+ * smart account running the registry's account wasm and whose allowlist that owner has
+ * turned on, never on a vault the registry records. The deploy is counted per network per
+ * day as well, seeded or not, because the operator account pays its fee either way.
  *
  * The relay has two more bounds that http.ts cannot give it, because http.ts budgets per IP
  * and the thing at risk here is one credential of ours shared by everyone: a GLOBAL rate
@@ -68,6 +69,7 @@ import {
   requestedNetwork,
   servedNetworks,
   smartAccountCodeVerdict,
+  spendVaultCodeVerdict,
   type DeployBudget,
   type RelayBudget,
   type RiskDecisionName,
@@ -76,7 +78,10 @@ import {
 import { readBody, sendJson, type RouteCtx } from './shared.js'
 
 /** The adapter surface this group uses, so a test can stand in for it without a ledger. */
-export type PasskeyAdapter = Pick<StellarAdapter, 'readVault' | 'readVaultParties' | 'deployVault' | 'readTokenBalance' | 'sacTransferFromSigner' | 'policyPay'>
+export type PasskeyAdapter = Pick<
+  StellarAdapter,
+  'readVault' | 'readVaultParties' | 'readExecutableWasmHash' | 'deployVault' | 'readTokenBalance' | 'sacTransferFromSigner' | 'policyPay'
+>
 
 /** Seams for the offline tests. Production passes nothing and every default is the live thing. */
 export type PasskeyRouteDeps = {
@@ -131,6 +136,31 @@ const RELAY_READ_RETRY_WAITS_MS = [1_000, 2_500]
 function oneLine(e: unknown): string {
   const text = (e instanceof Error ? e.message : String(e)).replace(/\s+/g, ' ').trim()
   return text.length > 300 ? `${text.slice(0, 300)}...` : text
+}
+
+/**
+ * The note for a pay() that never reached a ledger, by who stopped it.
+ *
+ * `refused` has three speakers (CallOutcome in the Stellar adapter): the contract refusing the
+ * call in simulation, this server declining to sign what a simulation that passed recorded,
+ * and the network turning the signed envelope away. Only the first is the vault's own answer,
+ * and it keeps the sentence this route has always given it. The other two say plainly that
+ * the vault refused nothing, so a reader does not go looking for a policy that said no.
+ */
+function refusedPayNote(outcome: { refusedBy?: string; rejection?: unknown }): string {
+  if (outcome.refusedBy === 'server') {
+    return (
+      'This server declined to sign the call, so nothing was signed or submitted and no transaction exists. ' +
+      'The vault refused nothing; the reason says what stopped this server.'
+    )
+  }
+  if (outcome.rejection) {
+    return (
+      'The network turned the signed transaction away before any ledger, so nothing landed and nothing moved. ' +
+      'The vault refused nothing; the reason says what the network answered.'
+    )
+  }
+  return 'refused in simulation, so no transaction exists; that is Soroban, not evasion'
 }
 
 /** The settlement token's decimals, which on Stellar is 7 and is never assumed to be. */
@@ -331,22 +361,35 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
     // missing signer is refused before anything is read.
     const flagship = flagshipVaults(chain)
     const signer = signerOf(chain, env)
-    let vaultLive: { owner: string; operator: string } | null = null
+    // The vault builds we published for this network, from the registry.
+    const vaultBuilds = chain.contracts.knownVaultWasmHashes
+    // The token every vault this flow deploys holds, from the registry: the one agent-pay
+    // requires too. A vault on our build around another token is not a vault of this flow.
+    const expectedToken = chain.settlementTokens?.[0]?.address
+    let vaultCode: Awaited<ReturnType<PasskeyAdapter['readExecutableWasmHash']>> | null = null
+    let vaultLive: { owner: string; operator: string; token: string } | null = null
     let accountCode: ContractCode | null = null
     // A read that does not answer is asked again after a pause, and what it said last is
-    // kept: null still means stop, and the refusal then carries the RPC's own words.
+    // kept: null still means stop, and the refusal then carries the RPC's own words. A read
+    // may also name one answer worth asking about again; the last attempt then decides,
+    // whether that is the same answer, another one, or none.
     const unread: { note: string | null } = { note: null }
     const waits = [0, ...(deps.relayReadRetryWaitsMs ?? RELAY_READ_RETRY_WAITS_MS)]
-    const live = async <T>(read: () => Promise<T>): Promise<T | null> => {
+    const live = async <T>(read: () => Promise<T>, again?: (answer: T) => boolean): Promise<T | null> => {
       let last = ''
+      let stands: T | null = null
       for (const wait of waits) {
         if (wait > 0) await sleep(wait)
         try {
-          return await read()
+          const answer = await read()
+          if (!again?.(answer)) return answer
+          stands = answer
         } catch (e) {
+          stands = null
           last = oneLine(e)
         }
       }
+      if (stands !== null) return stands
       unread.note = `The read was tried ${waits.length} ${waits.length === 1 ? 'time' : 'times'}; asking again is safe. Its last answer: ${last}`
       return null
     }
@@ -354,19 +397,39 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
       const account = pre.smartAccount
       accountCode = await live(() => accountsFor(chain).readCode(account, env))
     } else if (pre.vault && !flagship.includes(pre.vault) && signer) {
-      // owner() and operator() are all the decision reads, so they are all that is asked:
-      // the whole state is twelve simulations, and any one of them failing would stop this.
       const vault = pre.vault
-      const parties = await live(() => adapterFor(chain).readVaultParties(vault, env))
-      vaultLive = parties ? { owner: parties.owner, operator: parties.operator } : null
-      if (vaultLive && vaultLive.operator.trim() === signer && isContractId(vaultLive.owner.trim())) {
-        const owner = vaultLive.owner.trim()
-        accountCode = await live(() => accountsFor(chain).readCode(owner, env))
+      // The vault's code first, off its instance entry, because both views after it are the
+      // contract's own account of itself: they are read only from one of our builds. An
+      // address with nothing at it is asked about again, like a read that did not answer: a
+      // node a few ledgers behind says exactly that of a vault deployed seconds ago.
+      vaultCode = await live(() => adapterFor(chain).readExecutableWasmHash(vault, env), (code) => !code.found)
+      if (spendVaultCodeVerdict(vault, vaultCode, vaultBuilds).ok) {
+        // owner(), operator() and token() are all the decision reads, so they are all that is
+        // asked: the whole state is twelve simulations, and any one of them failing would stop
+        // this.
+        const parties = await live(() => adapterFor(chain).readVaultParties(vault, env))
+        vaultLive = parties ? { owner: parties.owner, operator: parties.operator, token: parties.token } : null
+        // The owner's account code is read last, and only for a vault the decision could still
+        // pass: ours to operate, around the registry's token, owned by a contract.
+        const wantToken = expectedToken?.trim()
+        const heldToken = vaultLive && typeof vaultLive.token === 'string' ? vaultLive.token.trim() : ''
+        if (vaultLive && vaultLive.operator.trim() === signer && wantToken && heldToken === wantToken && isContractId(vaultLive.owner.trim())) {
+          const owner = vaultLive.owner.trim()
+          accountCode = await live(() => accountsFor(chain).readCode(owner, env))
+        }
       }
     }
-    const decision = relayDecision(pre, { vault: vaultLive, signer, accountCode, expectedWasmHash: sa?.wasmHash, flagship })
+    const decision = relayDecision(pre, { vaultCode, vaultBuilds, vault: vaultLive, expectedToken, signer, accountCode, expectedWasmHash: sa?.wasmHash, flagship })
     if (!decision.ok) {
-      const reason = decision.code === 'rpc_error' && unread.note ? `${decision.reason} ${unread.note}` : decision.reason
+      // What the attempts add to a refusal: the RPC's own last words when a read never
+      // answered, and, when an address still had nothing at it, that a moment later it may.
+      const tail =
+        decision.code === 'rpc_error' && unread.note
+          ? unread.note
+          : decision.code === 'not_a_spend_vault' && vaultCode && !vaultCode.found && waits.length > 1
+            ? `It was looked up ${waits.length} times; a contract deployed moments ago can take a few seconds to show, so asking again is safe.`
+            : null
+      const reason = tail ? `${decision.reason} ${tail}` : decision.reason
       sendJson(res, decision.status, { success: false, code: decision.code, error: reason, reason, rule: pre.rule, vault: pre.vault })
       return true
     }
@@ -651,6 +714,8 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
         ...base,
         ...('txHash' in deployed ? { txHash: deployed.txHash, explorerUrl: deployed.explorerUrl } : {}),
         ...('reason' in deployed ? { reason: deployed.reason } : {}),
+        // Who refused, when it was this server and not the constructor: the reason says why.
+        ...(deployed.outcome === 'refused' && deployed.refusedBy ? { refusedBy: deployed.refusedBy } : {}),
         ...('contractErrorCode' in deployed && deployed.contractErrorCode !== undefined ? { contractErrorCode: deployed.contractErrorCode } : {}),
         ...(named ? { contractErrorName: named } : {}),
         seed: { amountUsd: plan.seedUsd, outcome: 'none', reason: 'no vault was created, so nothing was seeded' },
@@ -684,6 +749,7 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
             ...('txHash' in moved ? { txHash: moved.txHash, explorerUrl: moved.explorerUrl } : {}),
             ...('ledger' in moved ? { ledger: moved.ledger } : {}),
             ...('reason' in moved ? { reason: moved.reason } : {}),
+            ...(moved.outcome === 'refused' && moved.refusedBy ? { refusedBy: moved.refusedBy } : {}),
           }
         }
       } catch (e) {
@@ -797,11 +863,15 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
     // vault a stranger should be able to have our operator key pay from.
     const flagship = operatorRefusedVaults(chain)
     const expectedWasmHash = chain.contracts.smartAccount?.wasmHash
+    // The vault builds we published for this network, and the token every vault this flow
+    // deploys holds (the deploy route's own choice), both from the registry.
+    const vaultBuilds = chain.contracts.knownVaultWasmHashes
+    const expectedToken = chain.settlementTokens?.[0]?.address
 
     // A recorded vault is refused before anything else, prepared answer included: the
     // exact pay() call on it is not something this public endpoint should hand out either.
     if (flagship.includes(plan.contract)) {
-      const g = operatorGate(plan.contract, { flagship, signer: null, live: null, ownerCode: null, expectedWasmHash })
+      const g = operatorGate(plan.contract, { flagship, signer: null, vaultCode: null, vaultBuilds, expectedToken, live: null, ownerCode: null, expectedWasmHash })
       if (!g.ok) {
         sendJson(res, g.status, { ok: false, ...base, code: g.code, reason: g.reason })
         return true
@@ -814,19 +884,30 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
       sendJson(res, 200, { ok: false, ...base, outcome: prepared.outcome, ...('reason' in prepared ? { reason: prepared.reason } : {}), note: 'No operator key is configured, so this is the exact pay() call and nothing was submitted.' })
       return true
     }
-    let live: { owner: string; operator: string; allowlistEnabled: boolean } | null = null
+    // The vault's code first, off its instance entry, because every view after it is the
+    // contract's own account of itself: the views are read only from one of our builds.
+    let vaultCode: Awaited<ReturnType<PasskeyAdapter['readExecutableWasmHash']>> | null = null
     let readError: string | null = null
     try {
-      const v = await adapter.readVault(plan.contract, env)
-      // The allowlist flag is read in the same call as the owner and operator, and anything
-      // but a literal true is off: the gate fails closed on it.
-      live = { owner: v.owner, operator: v.operator, allowlistEnabled: v.allowlistEnabled === true }
+      vaultCode = await adapter.readExecutableWasmHash(plan.contract, env)
     } catch (e) {
       readError = e instanceof Error ? e.message : String(e)
     }
+    let live: { owner: string; operator: string; token: string; allowlistEnabled: boolean } | null = null
+    if (spendVaultCodeVerdict(plan.contract, vaultCode, vaultBuilds).ok) {
+      try {
+        const v = await adapter.readVault(plan.contract, env)
+        // The allowlist flag is read in the same call as the owner, operator and token, and
+        // anything but a literal true is off: the gate fails closed on it.
+        live = { owner: v.owner, operator: v.operator, token: v.token, allowlistEnabled: v.allowlistEnabled === true }
+      } catch (e) {
+        readError = e instanceof Error ? e.message : String(e)
+      }
+    }
     const owner = live?.owner.trim() ?? ''
-    const ownerCode = live && live.operator.trim() === signer && isContractId(owner) ? await codeOf(chain, owner) : null
-    const g = operatorGate(plan.contract, { flagship, signer, live, ownerCode, expectedWasmHash })
+    const ownerCode =
+      live && live.operator.trim() === signer && live.token.trim() === expectedToken && isContractId(owner) ? await codeOf(chain, owner) : null
+    const g = operatorGate(plan.contract, { flagship, signer, vaultCode, vaultBuilds, expectedToken, live, ownerCode, expectedWasmHash })
     if (!g.ok) {
       sendJson(res, g.status, { ok: false, ...base, code: g.code, reason: readError && g.code === 'rpc_error' ? `${g.reason} (${readError})` : g.reason })
       return true
@@ -849,11 +930,14 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
       ...('contractErrorCode' in outcome && outcome.contractErrorCode !== undefined ? { contractErrorCode: outcome.contractErrorCode } : {}),
       ...(outcome.outcome === 'refused' && outcome.contractErrorIsOurs !== undefined ? { contractErrorIsOurs: outcome.contractErrorIsOurs } : {}),
       ...(named ? { contractErrorName: named } : {}),
+      // Who refused, when it was not the vault: this server before signing, or the network after.
+      ...(outcome.outcome === 'refused' && outcome.refusedBy ? { refusedBy: outcome.refusedBy } : {}),
+      ...(outcome.outcome === 'refused' && outcome.rejection ? { rejection: outcome.rejection } : {}),
       note:
         outcome.outcome === 'settled'
           ? 'In the ledger and successful: the vault paid under the policy its owner set.'
           : outcome.outcome === 'refused'
-            ? 'refused in simulation, so no transaction exists; that is Soroban, not evasion'
+            ? refusedPayNote(outcome)
             : outcome.outcome === 'failed'
               ? 'The transaction landed and FAILED: it consumed a fee and moved nothing. This is the on-chain form of the same refusal.'
               : outcome.outcome === 'pending'

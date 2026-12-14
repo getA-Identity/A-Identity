@@ -76,9 +76,13 @@ export function __resetRedeemedForTests(): void {
  * Consuming happens HERE rather than in the route, because a token that has been verified
  * has been handed a session, and there is exactly one caller. Splitting the two would
  * create a window between checking and consuming that nothing else in this file needs.
+ *
+ * The token comes out of a JSON body, so it can be any JSON value: anything but a string is
+ * not a token, and is refused before a string method meets it.
  */
-export function verifyMagicToken(token: string | undefined): string | null {
-  const [payload, sig] = (token ?? '').split('.')
+export function verifyMagicToken(token: unknown): string | null {
+  if (typeof token !== 'string') return null
+  const [payload, sig] = token.split('.')
   if (!payload || !sig) return null
   const expected = sign(payload)
   const a = Buffer.from(sig)
@@ -86,10 +90,11 @@ export function verifyMagicToken(token: string | undefined): string | null {
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null
   try {
     const { email, exp } = JSON.parse(Buffer.from(payload, 'base64url').toString()) as {
-      email?: string
-      exp?: number
+      email?: unknown
+      exp?: unknown
     }
-    if (!email || !exp || Date.now() > exp) return null
+    // The route splits the email it gets back, so it has to be a string.
+    if (typeof email !== 'string' || !email || typeof exp !== 'number' || !exp || Date.now() > exp) return null
     // Last, so a tampered or expired token never consumes anything: an attacker must not be
     // able to burn a link they cannot use by replaying it with a mangled expiry.
     if (alreadyRedeemed(sig, exp)) return null

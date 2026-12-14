@@ -1142,6 +1142,29 @@ test("a recorded flow whose check aged out of a full Gateway log links by its ow
   assert.equal((await arcSeasonReport(dark)).milestone1.checks.count, 0)
 })
 
+test('unconfirmed attempts neither fill the Gateway log nor date it: the rows Gateway answered for say whether a check aged out', async () => {
+  const echo = { network: arc.caip2, payer: lower(OURS_GATEWAY), outcome: 'credited', ts: '2026-11-01T09:00:00Z' }
+  const old = flow({ payer: OURS_GATEWAY, at: '2026-11-01T09:00:07Z', check: echo })
+  const checks = async (gateway: GatewaySettlementRecord[]) => (await arcSeasonReport(deps({ gateway, gatewayCap: 3, flowRows: async () => [old] }))).milestone1.checks
+  const answered = (n: number) => Array.from({ length: n }, (_, i) => gw({ payer: OURS_GATEWAY, ts: `2026-11-01T10:0${i}:00Z` }))
+  const attempt = (ts: string) => gw({ payer: EXT_A, outcome: 'unconfirmed', ts })
+
+  // Two answered rows and two attempts: four rows where the log keeps three answered ones. It is
+  // not full, no answered row was ever trimmed, so the flow's check did not age out of it.
+  const notFull = await checks([...answered(2), attempt('2026-11-01T10:03:00Z'), attempt('2026-11-01T10:04:00Z')])
+  assert.deepEqual([notFull.count, notFull.agedOut], [0, 0])
+
+  // A full list of answered rows, the oldest from 10:00, beside an attempt from 08:00. The check
+  // at 09:00 is older than every answered row the log still has, so it aged out, whatever the
+  // attempt's date: an attempt is kept under its own cap and says nothing about the other list.
+  const full = await checks([attempt('2026-11-01T08:00:00Z'), ...answered(3)])
+  assert.deepEqual([full.count, full.agedOut], [1, 1])
+  // A refusal is an answer, so a row Gateway refused fills the list like any other.
+  const withRefused = await checks([...answered(2), gw({ payer: OURS_GATEWAY, outcome: 'failed', ts: '2026-11-01T10:05:00Z' })])
+  assert.deepEqual([withRefused.count, withRefused.agedOut], [1, 1])
+  assert.match(full.note, /the Gateway log keeps its newest 3 rows that Gateway answered for, and their check is older than the oldest of those it still has\./)
+})
+
 test('a whole-second block time does not drop a paid flow mined in the same second as its check, and only that', async () => {
   const check = gw({ payer: OURS_GATEWAY, ts: '2026-11-02T10:00:05.050Z' })
   const counted = async (f: ArcVerifyThenPayFlow, c = check) => (await arcSeasonReport(deps({ gateway: [c], flows: [f] }))).milestone1.checks.count

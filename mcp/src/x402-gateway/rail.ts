@@ -37,9 +37,11 @@ import {
   persistGatewaySettlement,
   updateGatewaySettlement,
   GATEWAY_SETTLEMENTS_CAP,
+  GATEWAY_UNCONFIRMED_CAP,
   type GatewaySettlementRecord,
 } from '../storage.js'
 import { gatewayCalls, provenKind, readBackTransfer, type GatewayDeps, type GatewayRequirements, type ProvenKind } from './facilitator.js'
+import { amountText, parseJsonBounded } from '../json-text.js'
 
 // ── the tools sold ────────────────────────────────────────────────────────────────
 
@@ -293,11 +295,69 @@ export function railPaymentHeader(headers: Record<string, string | string[] | un
   return (one(headers['payment-signature']) || one(headers['x-payment'])).trim()
 }
 
+/**
+ * A payment document as it is read. Every field is `unknown` on purpose: the document is JSON a
+ * buyer sent, and a field is text only once a typeof check has said so. Typed this way, the
+ * compiler refuses a string method or a pattern on a field nothing has checked.
+ */
 type ParsedPayload = {
-  x402Version?: number
-  accepted?: { network?: string; payTo?: string; amount?: string; asset?: string } | null
-  network?: string
-  payload?: { signature?: string; authorization?: { from?: string; to?: string; value?: string; validAfter?: string; validBefore?: string; nonce?: string } }
+  x402Version?: unknown
+  accepted?: { network?: unknown } | null
+  network?: unknown
+  payload?: { signature?: unknown; authorization?: { from?: unknown; to?: unknown; value?: unknown; nonce?: unknown; validAfter?: unknown; validBefore?: unknown } }
+}
+
+/**
+ * The size of `payload.signature`, in bytes. A plain key signs 65. Nothing in Circle's SDK says
+ * that is the only form Gateway takes: its signer is any object with an address and
+ * signTypedData, its payload type says hex and no length, and a contract wallet signs longer. So
+ * 65 is the lower bound and not the only size. The upper bound is above what a header can carry
+ * today: Node refuses headers over 16 KiB in all, and a signature written as hex inside JSON
+ * inside base64 fits about 6,000 bytes in that. The verify_then_pay MCP tool takes the document
+ * as an argument in a JSON body instead, and there this is the bound that holds. It states the
+ * size in one place instead of leaving it to the transport.
+ */
+export const GATEWAY_SIGNATURE_MIN_BYTES = 65
+export const GATEWAY_SIGNATURE_MAX_BYTES = 8192
+
+/** A uint256, the type of validAfter and validBefore, has at most 78 decimal digits. */
+const UINT256_DIGITS = 78
+
+function isSignatureHex(v: string): boolean {
+  const digits = v.length - 2
+  if (digits < 2 * GATEWAY_SIGNATURE_MIN_BYTES || digits > 2 * GATEWAY_SIGNATURE_MAX_BYTES || digits % 2 !== 0) return false
+  return /^0x[0-9a-fA-F]+$/.test(v)
+}
+
+/** A time as a buyer's client writes it: digits in a string, or a whole number that JSON carries exactly. */
+function isAuthorizationTime(v: unknown): boolean {
+  if (typeof v === 'string') return v.length >= 1 && v.length <= UINT256_DIGITS && /^[0-9]+$/.test(v)
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+}
+
+/**
+ * What is wrong with the fields of a payment document that this rail does not read itself and
+ * hands to Gateway, or null. Each is held to what a buyer's client writes (the SDK's
+ * BatchEvmScheme and GatewayClient): a hex signature, the two times as digits, the offer it
+ * accepted as an object, and the protocol version as a number. The challenge states version 2. A
+ * document of version 1 is read here too (its X-PAYMENT header, its network at the top), so it
+ * goes on to Gateway, whose answer it is. The settle call is made, and a row can be written, only
+ * for a document of that shape. The verify-then-pay flow asks the same question before it reserves
+ * a nonce, so a document refused here never uses one up.
+ */
+export function forwardedFieldError(payload: unknown, signature: string): string | null {
+  const doc = payload as ParsedPayload
+  if (!isSignatureHex(signature)) return `payload.signature must be 0x hex of ${GATEWAY_SIGNATURE_MIN_BYTES} to ${GATEWAY_SIGNATURE_MAX_BYTES} bytes`
+  const auth = doc.payload?.authorization
+  if (!isAuthorizationTime(auth?.validAfter) || !isAuthorizationTime(auth?.validBefore)) {
+    return `authorization.validAfter and authorization.validBefore must each be a whole number of seconds, as at most ${UINT256_DIGITS} digits`
+  }
+  const accepted: unknown = doc.accepted
+  if (accepted !== undefined && accepted !== null && (typeof accepted !== 'object' || Array.isArray(accepted))) {
+    return 'accepted must be the offer this payment answers, as an object, or be left out'
+  }
+  if (doc.x402Version !== undefined && doc.x402Version !== 1 && doc.x402Version !== 2) return 'x402Version must be the number 1 or 2, or be left out'
+  return null
 }
 
 export function railPaidNetwork(payload: unknown): string | undefined {
@@ -428,7 +488,9 @@ export async function railServeTool(
 
   let payload: ParsedPayload
   try {
-    payload = JSON.parse(Buffer.from(paymentHeader, 'base64').toString('utf8')) as ParsedPayload
+    // JSON null parses and is no document. It is read as an empty one, which is refused below
+    // for carrying no authorization, as a number or a string already is.
+    payload = (parseJsonBounded(Buffer.from(paymentHeader, 'base64').toString('utf8')) ?? {}) as ParsedPayload
   } catch {
     const c = await railChallenge(tool, status, deps, 'PAYMENT-SIGNATURE is not base64-encoded JSON')
     return { httpStatus: c.httpStatus, body: c.body }
@@ -458,11 +520,24 @@ export async function railServeTool(
     const c = await railChallenge(tool, chosen, deps, why)
     return { httpStatus: c.httpStatus, body: c.body }
   }
-  if (!auth || typeof payload.payload?.signature !== 'string') return refuse('payload.authorization and payload.signature are required')
-  if (!auth.to || auth.to.toLowerCase() !== chosen.payTo.toLowerCase()) return refuse(`authorization.to must be ${chosen.payTo}`)
-  if (String(auth.value) !== priceUnits) return refuse(`authorization.value must be exactly ${priceUnits} (${toolPriceUsd(tool)} ${proven.asset.symbol})`)
-  if (!auth.nonce || !/^0x[0-9a-fA-F]{64}$/.test(auth.nonce)) return refuse('authorization.nonce must be a 32-byte hex value')
-  if (!auth.from || !/^0x[0-9a-fA-F]{40}$/.test(auth.from)) return refuse('authorization.from must be a 0x address')
+  const signature = payload.payload?.signature
+  if (!auth || typeof signature !== 'string') return refuse('payload.authorization and payload.signature are required')
+  // Each field is held to the type a buyer's client writes, a string, before anything reads it
+  // as text. A pattern reads a one-element array as the string inside it, so without the type
+  // check such a field passed here, the document went to Gateway as sent, and the string
+  // methods further down then failed on it after the settle call, with no row written. The
+  // value is the one field with a second form: a client signs the `amount` string of the offer
+  // it accepted, and one that signs with a whole number sends that number, which reads as the
+  // same price it always did (amountText). An array or an object holding the price does not.
+  const { to: paidTo, value: paidValue, nonce: authNonce, from: payer } = auth
+  if (typeof paidTo !== 'string' || paidTo.toLowerCase() !== chosen.payTo.toLowerCase()) return refuse(`authorization.to must be ${chosen.payTo}`)
+  if (amountText(paidValue) !== priceUnits) return refuse(`authorization.value must be exactly ${priceUnits} (${toolPriceUsd(tool)} ${proven.asset.symbol})`)
+  if (typeof authNonce !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(authNonce)) return refuse('authorization.nonce must be a 32-byte hex value')
+  if (typeof payer !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(payer)) return refuse('authorization.from must be a 0x address')
+  // The fields this rail only forwards come last, so a document that was refused above is
+  // refused in the same words as before.
+  const forwardedError = forwardedFieldError(payload, signature)
+  if (forwardedError) return refuse(forwardedError)
 
   const requirements: GatewayRequirements = {
     scheme: 'exact',
@@ -475,10 +550,19 @@ export async function railServeTool(
   }
   const resource = { url: resourceUrl(tool, deps.origin), description: GATEWAY_TOOL_CARDS[tool].description, mimeType: 'application/json' }
 
+  // The document goes to Gateway as the buyer sent it, field for field, except two that are this
+  // rail's to state: `accepted` when the document carries none, and `resource`, always. A client
+  // echoes the resource of the challenge it answered, which is the one built here, so for its
+  // document the value is the same either way; a document that names another resource is
+  // forwarded with ours. The key is set first and its value last, so the keys go out in the order
+  // they always did.
+  const forwarded = { resource, ...payload, accepted: payload.accepted ?? requirements }
+  forwarded.resource = resource
+
   const calls = gatewayCalls(deps)
   let settle: Awaited<ReturnType<typeof calls.settle>>
   try {
-    settle = await calls.settle(chain.gateway.facilitator, { resource, ...payload, accepted: payload.accepted ?? requirements }, requirements)
+    settle = await calls.settle(chain.gateway.facilitator, forwarded, requirements)
   } catch (e) {
     // A throw is not Gateway saying no: the request may have reached it before this failed.
     settle = { success: false, unknown: true, errorReason: e instanceof Error ? e.message : String(e) }
@@ -494,9 +578,9 @@ export async function railServeTool(
     assetDecimals: proven.asset.decimals,
     value: priceUnits,
     amountUsd: toolPriceUsd(tool),
-    payer: auth.from.toLowerCase(),
+    payer: payer.toLowerCase(),
     payTo: chosen.payTo,
-    authNonce: auth.nonce.toLowerCase(),
+    authNonce: authNonce.toLowerCase(),
     confirmedBy: 'gateway-transfers-api' as const,
     facilitator: chain.gateway.facilitator,
   }
@@ -521,7 +605,7 @@ export async function railServeTool(
   if (!settle.success) return refuse(`Gateway refused the payment: ${settle.errorReason ?? settle.message ?? 'settlement failed'}`)
 
   // Read the credit back before anything is recorded or served.
-  const back = await readBackTransfer(chain, { nonce: auth.nonce, payTo: chosen.payTo, value: priceUnits, payer: auth.from, transferId: settle.transaction }, deps)
+  const back = await readBackTransfer(chain, { nonce: authNonce, payTo: chosen.payTo, value: priceUnits, payer, transferId: settle.transaction }, deps)
   if (!back.transfer) {
     const rec: GatewaySettlementRecord = { ...base, outcome: 'unconfirmed', ...(settle.transaction ? { transferId: settle.transaction } : {}) }
     await persist(rec)
@@ -687,7 +771,7 @@ export async function railProof(status: GatewayRailStatus, deps: RailDeps = {}):
     byTool,
     byNetwork,
     recent: rows.slice(-50).reverse(),
-    note: `Each row was read back from Circle Gateway's transfers API for the authorization's nonce before it was recorded; "credited" means Gateway holds it for us and the on-chain batch has not landed yet, "completed" means it has and the batch hash is attached. Payments from our own buyer wallets are labeled internal, never hidden. A payment from an address under retiredPayers is counted as internal too, never as external demand: A-Identity retired those addresses, and they are not ours. Older rows paid to such an address are history, kept as they were. Sub-cent infrastructure, not revenue. Totals cover the retained window (last ${GATEWAY_SETTLEMENTS_CAP}).`,
+    note: `Each row was read back from Circle Gateway's transfers API for the authorization's nonce before it was recorded; "credited" means Gateway holds it for us and the on-chain batch has not landed yet, "completed" means it has and the batch hash is attached. Payments from our own buyer wallets are labeled internal, never hidden. A payment from an address under retiredPayers is counted as internal too, never as external demand: A-Identity retired those addresses, and they are not ours. Older rows paid to such an address are history, kept as they were. Sub-cent infrastructure, not revenue. Totals cover the retained window: the last ${GATEWAY_SETTLEMENTS_CAP} rows Gateway answered for (credited, completed or failed) and, counted apart from them, the last ${GATEWAY_UNCONFIRMED_CAP} unconfirmed attempts.`,
   }
 }
 

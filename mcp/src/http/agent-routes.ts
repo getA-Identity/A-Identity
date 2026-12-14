@@ -16,7 +16,7 @@ import {
 } from '../platform.js'
 import { accountTier, agentQuotaComplaint } from '../marketplace.js'
 import { chargeAgentCreate } from '../rate-budget.js'
-import { cappedDemoUsd, denyRead, errStatus, publicAgents, readBody, sendJson, type RouteCtx } from './shared.js'
+import { cappedDemoUsd, denyRead, errStatus, publicAgents, readBody, sendJson, stringFields, type RouteCtx } from './shared.js'
 import { consumeWalletProof } from './auth-routes.js'
 import { walletEcosystemOf } from '../wallet-proof.js'
 
@@ -36,7 +36,9 @@ export async function handleAgentRoutes(ctx: RouteCtx): Promise<boolean> {
     // No-custody by construction: the client generates the keypair in the browser and only
     // ever sends the public address. The server never generates or returns a private key
     // (the old server-side fallback returned a raw key over HTTP - removed).
-    if (!body?.address || !/^0x[0-9a-fA-F]{40}$/.test(body.address)) {
+    // typeof first: the pattern alone would also pass a one-element array holding an address,
+    // and what is recorded here has to be the string itself.
+    if (!body?.address || typeof body.address !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(body.address)) {
       sendJson(res, 400, { error: 'a client-generated wallet address (0x…) is required; the server never creates or holds private keys' })
       return true
     }
@@ -66,6 +68,14 @@ export async function handleAgentRoutes(ctx: RouteCtx): Promise<boolean> {
       logoUrl?: string; cardStyle?: unknown
     } | null
     if (!body?.name) { sendJson(res, 400, { error: 'name required' }); return true }
+    // Absent, null or empty means no wallet, as on the other registration doors; anything
+    // else must be an address, and is refused here before a row is counted or written.
+    const wallet: unknown = body.walletAddress
+    const hasWallet = wallet !== undefined && wallet !== null && wallet !== ''
+    if (hasWallet && (typeof wallet !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(wallet))) {
+      sendJson(res, 400, { error: 'walletAddress must be a 0x address (0x and 40 hex characters); nothing was registered' })
+      return true
+    }
     // Registering is free and writes a durable row, which is the same shape of hole open
     // tasks had. The rate budget bounds how FAST rows arrive; this bounds how many one
     // account ends up holding, which is the number the roster actually feels. Counted over
@@ -99,7 +109,7 @@ export async function handleAgentRoutes(ctx: RouteCtx): Promise<boolean> {
       category: body.category ?? 'Other',
       capabilities: Array.isArray(body.capabilities) ? body.capabilities : [],
       permissions: (body.permissions ?? {}) as never,
-      walletAddress: body.walletAddress,
+      walletAddress: hasWallet ? (wallet as string) : undefined,
       logoUrl: body.logoUrl,
       // Sanitized in createAgent: a whole 1..6 sticks, anything else means unset.
       cardStyle: body.cardStyle,
@@ -338,10 +348,13 @@ export async function handleAgentRoutes(ctx: RouteCtx): Promise<boolean> {
     return true
   }
   if (req.method === 'POST' && url.pathname === '/api/agents/claim/verify') {
-    const body = (await readBody(req).catch(() => null)) as
-      | { agentId?: string; message?: string; signature?: string; address?: string }
-      | null
-    if (!body?.agentId || !body.message || !body.signature || !body.address) {
+    // Any verified session reaches this route, whoever owns the record, so each field is
+    // checked to be a string before any string method or pattern meets it: any other type is
+    // answered 400, naming the field.
+    const read = stringFields(await readBody(req).catch(() => null), ['agentId', 'message', 'signature', 'address'])
+    if (!read.ok) { sendJson(res, 400, { error: read.error }); return true }
+    const body = read.fields
+    if (!body.agentId || !body.message || !body.signature || !body.address) {
       sendJson(res, 400, { error: 'agentId, message, signature and address required' }); return true
     }
     const r = await verifyAgentClaim(body.agentId, body.message, body.signature, body.address, callerId)

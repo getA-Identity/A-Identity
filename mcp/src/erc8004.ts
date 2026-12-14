@@ -8,12 +8,21 @@
  */
 import type { AgentIdentity } from './data.js'
 import { addressInQuery } from './agent-query.js'
+import { AGENT_DOCUMENT_MAX_BYTES, readTextBounded } from './bounded-body.js'
 import { getChainById, identityChains, resolveRpcUrls, type ChainDescriptor } from './chains/index.js'
 import {
   parseStellar8004Id,
   readStellar8004Agent,
   type Stellar8004Read,
 } from './chains/stellar/stellar8004.js'
+import { parseJsonBounded } from './json-text.js'
+
+/**
+ * Longer than any id `resolve` can look up: a chain, the registry's name or address, and a token
+ * id, which is a uint256 of at most 78 digits. A card can hold a string of any length in the place
+ * of an id, and text past this names nothing, so it is answered without a read.
+ */
+const QUERY_MAX_CHARS = 200
 
 /**
  * What `resolve` answers with.
@@ -188,6 +197,7 @@ export class RpcIdentityProvider implements IdentityProvider {
   async resolve(query: string): Promise<ResolvedIdentity | null> {
     // A CAIP-10 account and an upper-case 0X name the same address as the bare form.
     const q = addressInQuery(query) ?? query.trim()
+    if (q.length > QUERY_MAX_CHARS) return null
 
     // A Stellar 8004 id is answered FIRST and by a different registry, because it is not an
     // ERC-8004 id and nothing below could read it: the shapes are disjoint (they carry a
@@ -344,13 +354,15 @@ export class RpcIdentityProvider implements IdentityProvider {
           // redirect:'error' so a public URL can't 30x us into an internal target.
           const reg = await fetch(tokenUri, { signal: AbortSignal.timeout(4000), redirect: 'error' })
           if (reg.ok) {
-            const data = (await reg.json()) as Partial<AgentIdentity> & { registrations?: unknown }
-            domain = data.domain ?? ''
+            // Read up to a stated size and taken field by field: whoever registered the agent
+            // hosts this file. A domain that is not text is no domain.
+            const data = parseJsonBounded(await readTextBounded(reg, AGENT_DOCUMENT_MAX_BYTES)) as { domain?: unknown; registeredAt?: unknown; registrations?: unknown }
+            domain = typeof data.domain === 'string' ? data.domain : ''
             selfReported = selfReportedDate(data.registeredAt)
             mintTx = mintTxHint(data.registrations, chain.caipPrefix, chain.registry, tokenId)
           }
         } catch {
-          // tokenURI not reachable - use on-chain data only
+          // tokenURI not reachable, or not a document we can read - use on-chain data only
         }
       }
 

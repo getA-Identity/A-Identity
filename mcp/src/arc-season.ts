@@ -23,8 +23,9 @@
  *     verify-then-pay route writes (verify-then-pay/season.ts maps its rows), merged with
  *     the curated list, one flow per check nonce and per payment transaction. A row that cannot
  *     be mapped is skipped and named in logs.flows, and never hides the others. The Gateway log keeps its newest 2000 rows
+ *     that Gateway answered for (an unconfirmed attempt is kept apart, under a cap of its own)
  *     and vtp_flows keeps every flow, so a recorded flow whose check is older than the oldest
- *     row of a full Gateway log links by the settlement its own row recorded (the same
+ *     such row of a full Gateway log links by the settlement its own row recorded (the same
  *     read-back from Gateway's transfers API, written by the same server), and the report
  *     says how many did. A Gateway log that cannot be read links nothing and says so.
  *     An external team's flow follows the same linking rules against external checks and is
@@ -692,7 +693,7 @@ export type ArcSeasonReport = {
 export type ArcSeasonDeps = {
   /** May throw: an unreadable Gateway log is reported as unreadable, not as empty. */
   gatewayRows: () => Promise<GatewaySettlementRecord[]>
-  /** How many rows the Gateway log keeps. Default GATEWAY_SETTLEMENTS_CAP. */
+  /** How many rows Gateway answered for (credited, completed or failed) the Gateway log keeps. Default GATEWAY_SETTLEMENTS_CAP. */
   gatewayCap?: number
   /** May throw: an unreadable facilitator log is reported as unreadable, not as empty. */
   facilitatorRows: () => Promise<X402SettlementRecord[]>
@@ -1434,10 +1435,14 @@ export async function arcSeasonReport(deps: ArcSeasonDeps): Promise<ArcSeasonRep
   // The Gateway log keeps its newest rows only. A check older than the oldest row of a full
   // log lost its row to that trim, so a recorded flow for it links by the settlement its own
   // record holds. Anything newer has its row in the log, or never had one, and links by the
-  // log alone; an unreadable log links nothing either way.
+  // log alone; an unreadable log links nothing either way. The rows Gateway answered for are
+  // trimmed among themselves, and a check's row is one of them, so they alone say whether the
+  // log is full and since when: an unconfirmed attempt is kept under a cap of its own
+  // (persistGatewaySettlement), and neither fills this list nor dates it.
   const cap = deps.gatewayCap ?? GATEWAY_SETTLEMENTS_CAP
-  const retainedTimes = gateway.rows.map((r) => Date.parse(r.ts)).filter((t) => Number.isFinite(t))
-  const retainedFrom = gateway.read.readable && gateway.rows.length >= cap && retainedTimes.length ? Math.min(...retainedTimes) : null
+  const answered = gateway.rows.filter((r) => r.outcome !== 'unconfirmed')
+  const retainedTimes = answered.map((r) => Date.parse(r.ts)).filter((t) => Number.isFinite(t))
+  const retainedFrom = gateway.read.readable && answered.length >= cap && retainedTimes.length ? Math.min(...retainedTimes) : null
   const agedOutCheck = (f: ArcVerifyThenPayFlow): Check | null => {
     const e = f.check
     if (!e || retainedFrom === null) return null
@@ -1721,7 +1726,7 @@ export async function arcSeasonReport(deps: ArcSeasonDeps): Promise<ArcSeasonRep
               (everyFlowOnLaunchVault && !admittedUnreadable ? " So this count and the vault count are separate measures: none of these payments came from an owner's vault." : '') +
               ' A check\'s batch hash proves that Gateway settled a net position on chain, and a batch can carry other parties\' transfers, so it is not a one-to-one payment; a check shown as credited with no batch hash is one Circle holds, and our log has not read a batch for it yet.' +
               (agedOut > 0
-                ? ` ${agedOut} of the flows link by the settlement their own flow record holds: the Gateway log keeps its newest ${cap} rows, and their check is older than the oldest row it still has.`
+                ? ` ${agedOut} of the flows link by the settlement their own flow record holds: the Gateway log keeps its newest ${cap} rows that Gateway answered for, and their check is older than the oldest of those it still has.`
                 : '') +
               (internalPayeeFlows > 0
                 ? ` ${internalPayeeFlows} of the flows name a payee that is ours (our own wallet, our own agent or the vault's own key) or a retired address, labeled payeeInternal on each item: our own runs, not payments to anyone else.${internalPayeeFlows === linkedFlows.size ? ' That is every flow.' : ''} The refused flows name ${refusedPayees} distinct payee(s).`

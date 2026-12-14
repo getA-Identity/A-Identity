@@ -1180,6 +1180,64 @@ test('a request the rail would refuse on its face writes no row: no signature, w
   }
 })
 
+test('an amount of the wrong type is refused on its face, as the rail refuses it: no row, nothing settled; the same payment with a string, or with the price as a whole number, is bought', async () => {
+  // The price in the forms that are no amount. Read through String(), the first was the price
+  // itself, so a row was reserved and the rail was asked.
+  for (const [what, value] of [
+    ['a one-element array holding the price', ['5000']],
+    ['a fraction', 5000.5],
+    ['a negative number', -5000],
+    ['an object', { amount: '5000' }],
+    ['true', true],
+  ] as [string, unknown][]) {
+    const t = setup()
+    const out = await runVerifyThenPay(request(), header({}, { value }), t.deps)
+    assert.equal(out.httpStatus, 402, what)
+    assert.equal(out.body.stage, 'payment_required', what)
+    assert.equal(t.s.inserted.length, 0, `${what}: no row`)
+    assert.equal(t.g.spy.settles, 0, `${what}: nothing settled`)
+    assert.equal(t.g.spy.scored.length, 0, `${what}: nothing scored`)
+  }
+  for (const value of ['5000', 5000]) {
+    const t = setup()
+    const out = await runVerifyThenPay(request(), header({}, { value }), t.deps)
+    assert.equal(out.httpStatus, 200, typeof value)
+    assert.equal(out.body.charged, true, typeof value)
+    assert.equal(t.s.inserted.length, 1, typeof value)
+    assert.equal(t.g.spy.settles, 1, typeof value)
+  }
+})
+
+test('a document the rail would not hand to Gateway writes no row, so the same authorization is bought once the document is right', async () => {
+  // Gateway is never asked to settle one of these, so a row reserved for it would use up the
+  // nonce for nothing, and the payer would have to sign again to buy the check.
+  const authorization = { from: OPERATOR, to: PAY_TO, value: '5000', validAfter: '0', validBefore: '9999999999', nonce: NONCE }
+  for (const [what, document, reason] of [
+    ['no validAfter', header({}, { validAfter: undefined }), /^authorization\.validAfter and authorization\.validBefore must each be/],
+    ['a validBefore that is not a number', header({}, { validBefore: 'tomorrow' }), /^authorization\.validAfter and authorization\.validBefore must each be/],
+    ['an offer that is text', header({ accepted: 'the Arc offer' }), /^accepted must be the offer/],
+    ['a version the rail does not read', header({ x402Version: 3 }), /^x402Version must be/],
+    ['a signature past the size the rail takes', header({ payload: { signature: '0x' + '11'.repeat(9000), authorization } }), /^payload\.signature must be 0x hex of 65 to 8192 bytes$/],
+  ] as [string, string, RegExp][]) {
+    const t = setup()
+    const out = await runVerifyThenPay(request(), document, t.deps)
+    assert.equal(out.httpStatus, 402, what)
+    assert.equal(out.body.stage, 'payment_required', what)
+    assert.match(String(out.body.reason), reason, what)
+    assert.equal(t.s.inserted.length, 0, `${what}: no row`)
+    assert.equal(t.g.spy.settles, 0, `${what}: nothing settled`)
+
+    const right = await runVerifyThenPay(request(), header(), t.deps)
+    assert.equal(right.httpStatus, 200, `${what}: the same authorization in a document that is right`)
+    assert.equal(right.body.charged, true, what)
+    assert.equal(t.s.inserted.length, 1, what)
+    assert.equal(t.g.spy.settles, 1, what)
+  }
+  // Asked last, as the rail does: a document that was always refused keeps its reason.
+  const both = await runVerifyThenPay(request(), header({}, { nonce: 'x', validAfter: undefined }), setup().deps)
+  assert.deepEqual([both.httpStatus, both.body.stage, both.body.reason], [402, 'payment_required', 'authorization.nonce must be a 32-byte hex value'])
+})
+
 test('a refused attempt that reaches the rail is abandoned, and old ones are pruned on the way', async () => {
   const pruned: string[] = []
   const t = setup({

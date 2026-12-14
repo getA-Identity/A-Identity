@@ -95,14 +95,33 @@ export function fromRaw(chain: ChainDescriptor, raw: string | bigint): number {
  * `pending` is deliberately NOT success. The transaction is submitted and may land, but
  * the policy on the ledger is still the old one until it does, and telling an owner their
  * limit is in force when it is in flight is the failure this whole module exists to avoid.
+ *
+ * `refused` has three speakers, and only one of them is the vault: the contract refusing the
+ * call in simulation, this server declining to sign what a simulation that passed recorded
+ * (`refusedBy: 'server'`), and the network turning a signed envelope away (`rejection`). Each
+ * is worded as what it is, so an owner is never told their vault refused something it did not.
  */
-export function fromCallOutcome(r: { outcome: string; reason?: string; txHash?: string; error?: string; explorerUrl?: string }): VaultWriteResult {
+export function fromCallOutcome(r: {
+  outcome: string
+  reason?: string
+  txHash?: string
+  error?: string
+  explorerUrl?: string
+  refusedBy?: string
+  rejection?: { resultCode?: string }
+}): VaultWriteResult {
   switch (r.outcome) {
     case 'settled':
       return { ok: true, ...(r.txHash ? { txHash: r.txHash } : {}), ...(r.explorerUrl ? { explorerUrl: r.explorerUrl } : {}) }
     case 'prepared':
       return { ok: false, ownerGated: true, reason: r.reason ?? 'No signer for this chain, so nothing was submitted.' }
     case 'refused':
+      if (r.refusedBy === 'server') {
+        return { ok: false, reason: `This server declined to sign it, so nothing was signed or submitted: ${r.reason ?? 'no reason given'}` }
+      }
+      if (r.rejection) {
+        return { ok: false, reason: `The network turned it away, not the vault: ${r.reason ?? r.rejection.resultCode ?? 'no reason given'}` }
+      }
       return { ok: false, reason: `The vault refused it in simulation: ${r.error ?? r.reason ?? 'no reason given'}` }
     case 'failed':
       return { ok: false, reason: `The transaction landed and failed: ${r.error ?? r.reason ?? 'no reason given'}` }
@@ -298,6 +317,10 @@ export async function writeVaultSessionExpiry(
  *    caller matches on and what decides which human action is needed. A code that came out
  *    of the token instead propagates with its own number and is NOT named, so a missing
  *    trustline can never be read as a cap refusal.
+ *  - `refused` with `refusedBy: 'server'` is NOT reverted: the simulation passed and this
+ *    server declined to sign what it recorded, so the chain was asked to move nothing and
+ *    said no to nothing. It is reported like a call that was never sent, with the adapter's
+ *    own reason, and the caller returns it to a human as it does a prepared call.
  *  - `failed` is reverted too: it landed, it moved nothing, and nobody may call it success.
  *  - `pending` and `prepared` are neither executed nor reverted. That distinction is what
  *    lets the caller refuse to fall through to a different settlement rail, which on
@@ -365,6 +388,7 @@ export function vaultResultFromOutcome(
     explorerUrl?: string
     contractErrorCode?: number
     contractErrorIsOurs?: boolean
+    refusedBy?: string
   },
   nameOf: (code: number | undefined) => string | undefined,
 ): VaultResult {
@@ -372,6 +396,11 @@ export function vaultResultFromOutcome(
     case 'settled':
       return { executed: true, txHash: r.txHash ?? '', explorerUrl: r.explorerUrl ?? '' }
     case 'refused': {
+      // This server's own refusal first: nothing was signed, so there is no revert to report
+      // and no contract error to name. `reverted: true` would say the chain said no.
+      if (r.refusedBy === 'server') {
+        return { executed: false, reverted: false, reason: r.reason ?? 'this server declined to sign it, and gave no reason' }
+      }
       // A code the vault itself raised is a POLICY refusal and is reported by NAME, because
       // the name is what VAULT_POLICY_ERRORS matches and what decides which human action is
       // needed. A code that propagated out of the token keeps its prose reason, so a missing

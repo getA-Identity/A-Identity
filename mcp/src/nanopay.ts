@@ -21,6 +21,7 @@ import { gatewayBalance, gatewayDeposit } from './gateway.js'
 import { x402PayTo } from './x402.js'
 import { ARC_CHAIN, noSignerReason, usableSignerKey } from './chains/index.js'
 import { retiredPayToRefusal } from './chains/retired.js'
+import { parseJsonBounded } from './json-text.js'
 
 /** Circle's public testnet Gateway (permissionless - no API key). */
 const GATEWAY_TESTNET = 'https://gateway-api-testnet.circle.com'
@@ -129,9 +130,9 @@ export async function settleNano(
     if (!payTo) return { ok: false, reason: 'x402 not configured (no payTo / signer key)' }
     const req = await arcRequirements(payTo, PRICE_UNITS)
     if (!req) return { ok: false, reason: 'Gateway batched rail unavailable for Arc testnet' }
-    const payload = JSON.parse(Buffer.from(paymentSignatureB64, 'base64').toString())
+    const payload = parseJsonBounded(Buffer.from(paymentSignatureB64, 'base64').toString()) as Record<string, unknown>
     const f = await facilitator()
-    const settle = (await f.settle({ resource: RESOURCE, ...payload }, req as never)) as {
+    const settle = (await f.settle({ resource: RESOURCE, ...payload } as never, req as never)) as {
       success: boolean
       errorReason?: string
       message?: string

@@ -1775,9 +1775,9 @@ test('(producer) a trim that fails after the INSERT is not a failed write', asyn
 test('(producer) the durable save writes this snapshot, reports a failure, and an earlier failure cannot read as success', async () => {
   const written: string[] = []
   const pool = (fail: boolean) => async () => ({
-    query: async (sql: string, params?: unknown[]) => {
+    query: async (sql: string | { text: string }, params?: unknown[]) => {
       if (fail) throw new Error('connection reset')
-      assert.match(sql, /INSERT INTO app_state/)
+      assert.match(typeof sql === 'string' ? sql : sql.text, /INSERT INTO app_state/)
       written.push(String(params?.[1]))
       return { rowCount: 1 }
     },

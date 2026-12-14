@@ -14,7 +14,9 @@
  * check.
  */
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
 import { Account, Address, BASE_FEE, FeeBumpTransaction, Keypair, Networks, Operation, SorobanDataBuilder, TransactionBuilder, hash, nativeToScVal, rpc, xdr } from '@stellar/stellar-sdk'
@@ -24,7 +26,7 @@ import { getChainById } from '../chains/registry.js'
 import { networkPassphrase } from '../chains/stellar/client.js'
 import { ARCHIVE_FROZEN_BEFORE, AUTH_V2_FACTS, V2_FEE_BUMP, V2_TRANSFER, V2_TWO_SIGNERS, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
 import type { RpcTxResultFixture } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
-import { loadStellarSettlementsResult } from '../storage.js'
+import { loadStellarSettlementsResult, persistStellarSettlement, STELLAR_SETTLEMENTS_CAP, STELLAR_UNSEEN_CAP } from '../storage.js'
 import type { StellarSettlementRecord } from '../storage.js'
 import type { SettlementToken } from '../chains/types.js'
 import { confirmStellarTransfer } from './confirm.js'
@@ -1565,6 +1567,158 @@ test('F-05 (producer): no configured database is empty, not unreadable', async (
   // Conflating that with a read failure would fail closed forever on a fresh deploy.
   const r = await loadStellarSettlementsResult(async () => null)
   assert.equal(r.ok, true, 'an unconfigured database with no file is a first run, not a failure')
+})
+
+// -- the two lists of the settlement log ------------------------------------------------
+//
+// The settled scheme writes a row for a hash it could not see, with the hash and the payer as
+// the request named them. The log is trimmed, and the daily fee budget above is a sum over it,
+// so those rows are counted on their own: none of them can push out a settlement or a fee.
+
+const UNSEEN = "data->>'outcome' = 'ambiguous' AND data->>'broadcaster' = 'buyer'"
+const TRIM_REST = `DELETE FROM stellar_settlements WHERE (${UNSEEN}) IS NOT TRUE AND id NOT IN (SELECT id FROM stellar_settlements WHERE (${UNSEEN}) IS NOT TRUE ORDER BY id DESC LIMIT $1)`
+const TRIM_UNSEEN = `DELETE FROM stellar_settlements WHERE ${UNSEEN} AND id NOT IN (SELECT id FROM stellar_settlements WHERE ${UNSEEN} ORDER BY id DESC LIMIT $1)`
+
+/** One row of the log. `tx` carries the number, so a kept row can be told from the next one. */
+const hashOf = (i: number): string => i.toString(16).padStart(64, '0')
+const stellarRow = (i: number, over: Partial<StellarSettlementRecord>): StellarSettlementRecord => ({
+  ts: new Date(Date.UTC(2026, 10, 1) + i * 1000).toISOString(),
+  outcome: 'settled',
+  tool: 'verify_agent',
+  resource: '/api/x402/stellar/tools/verify_agent',
+  network: CHAIN.caip2,
+  asset: SAC,
+  assetSymbol: 'USDC',
+  assetDecimals: 7,
+  value: '2500000',
+  amountUsd: 0.25,
+  baseUsd: 0.25,
+  payer: BUYER,
+  payTo: SELLER,
+  tx: hashOf(i),
+  broadcaster: 'self',
+  confirmedBy: 'soroban-rpc',
+  ...over,
+})
+const unseenRow = (i: number): StellarSettlementRecord => stellarRow(i, { outcome: 'ambiguous', broadcaster: 'buyer', payer: VAULT })
+const isUnseen = (r: StellarSettlementRecord) => r.outcome === 'ambiguous' && r.broadcaster === 'buyer'
+
+/**
+ * A Postgres-shaped pool for the stellar_settlements statements of storage.ts. It applies what
+ * each statement states, a trim with no WHERE included, and throws on one it does not know, so
+ * rewording a statement in storage.ts fails here instead of passing against a stand-in that no
+ * longer means the same. Rows go through JSON both ways, as jsonb does.
+ */
+function stellarPool(seed: StellarSettlementRecord[] = []) {
+  type Held = { id: number; data: StellarSettlementRecord }
+  let nextId = 1
+  let held: Held[] = seed.map((data) => ({ id: nextId++, data: JSON.parse(JSON.stringify(data)) as StellarSettlementRecord }))
+  const sql: { text: string; params: unknown[] }[] = []
+  const lists: Record<string, (r: Held) => boolean> = { [UNSEEN]: (r) => isUnseen(r.data), [`(${UNSEEN}) IS NOT TRUE`]: (r) => !isUnseen(r.data) }
+  const query = async (text: string, params: unknown[] = []): Promise<{ rows: unknown[] }> => {
+    sql.push({ text, params })
+    if (text === 'CREATE TABLE IF NOT EXISTS stellar_settlements (id bigserial PRIMARY KEY, data jsonb NOT NULL)') return { rows: [] }
+    if (text === 'INSERT INTO stellar_settlements (data) VALUES ($1)') {
+      assert.equal(typeof params[0], 'string', 'the row is handed over as text')
+      held.push({ id: nextId++, data: JSON.parse(params[0] as string) as StellarSettlementRecord })
+      return { rows: [] }
+    }
+    const trim = /^DELETE FROM stellar_settlements WHERE (?:(.+) AND )?id NOT IN \(SELECT id FROM stellar_settlements (?:WHERE (.+) )?ORDER BY id DESC LIMIT \$1\)$/.exec(text)
+    if (trim && trim[1] === trim[2] && (trim[1] === undefined || trim[1] in lists)) {
+      const inList = trim[1] === undefined ? () => true : lists[trim[1]]
+      const newest = new Set(held.filter(inList).slice(-(params[0] as number)).map((r) => r.id))
+      held = held.filter((r) => !inList(r) || newest.has(r.id))
+      return { rows: [] }
+    }
+    throw new Error(`the stand-in does not know this statement: ${text}`)
+  }
+  return { query, sql, rows: () => held.map((r) => r.data) }
+}
+
+/** The two stores persistStellarSettlement writes, each started from the rows a log already holds. */
+const stellarStores: Record<string, (seed: StellarSettlementRecord[]) => { add: (r: StellarSettlementRecord) => Promise<void>; rows: () => StellarSettlementRecord[] }> = {
+  'its file': (seed) => {
+    const file = join(mkdtempSync(join(tmpdir(), 'stellar-trim-')), 'stellar-settlements.json')
+    if (seed.length) writeFileSync(file, JSON.stringify(seed))
+    return { add: (r) => persistStellarSettlement(r, async () => null, file), rows: () => JSON.parse(readFileSync(file, 'utf8')) as StellarSettlementRecord[] }
+  },
+  Postgres: (seed) => {
+    const pool = stellarPool(seed)
+    return { add: (r) => persistStellarSettlement(r, async () => pool), rows: pool.rows }
+  },
+}
+
+for (const [name, open] of Object.entries(stellarStores)) {
+  test(`a hash the settled scheme could not see never takes the place of another row, nor of a fee: the log in ${name}`, async () => {
+    assert.equal(STELLAR_SETTLEMENTS_CAP, 2000)
+    assert.equal(STELLAR_UNSEEN_CAP, 500)
+    // A full log as the build before this one could leave it: five rows of the other kinds and one
+    // that names no broadcaster, which counts with them, then rows for hashes nobody saw, up to
+    // that build's one cap.
+    const unnamed = JSON.parse(JSON.stringify(stellarRow(5, { outcome: 'ambiguous', broadcaster: undefined, feeStroops: '300' }))) as StellarSettlementRecord
+    assert.equal('broadcaster' in unnamed, false)
+    const others = [
+      stellarRow(0, { feeStroops: '34035' }),
+      stellarRow(1, { outcome: 'ambiguous', feeStroops: '20000' }),
+      stellarRow(2, { outcome: 'reverted', feeStroops: '100' }),
+      stellarRow(3, { broadcaster: 'buyer', payer: VAULT }),
+      stellarRow(4, { outcome: 'ambiguous', broadcaster: 'oz' }),
+      unnamed,
+    ]
+    const log = open([...others, ...Array.from({ length: STELLAR_SETTLEMENTS_CAP - 6 }, (_, n) => unseenRow(6 + n))])
+
+    // Three more arrive the way a request makes them: a hash the ledger read does not find.
+    for (const n of [0, 1, 2]) {
+      const r = await redeemStellarPayment({
+        chain: CHAIN, token: TOKEN, requirements: REQ, txHash: hashOf(STELLAR_SETTLEMENTS_CAP + n), from: VAULT,
+        deps: redeemDeps({
+          confirm: (async () => ({ confirmed: false, txHash: TX, code: 'not_found', reason: 'not found' })) as never,
+          persist: log.add,
+        }),
+      })
+      assert.equal(r.success, false)
+    }
+
+    const rows = log.rows()
+    assert.deepEqual(rows.filter((r) => !isUnseen(r)), others, 'every other row is still there, in the order it was written')
+    const unseen = rows.filter(isUnseen)
+    const newestFrom = STELLAR_SETTLEMENTS_CAP + 3 - STELLAR_UNSEEN_CAP
+    assert.deepEqual(unseen.map((r) => r.tx), Array.from({ length: STELLAR_UNSEEN_CAP }, (_, n) => hashOf(newestFrom + n)), 'the newest of them, oldest first')
+    assert.equal(rows.length, others.length + STELLAR_UNSEEN_CAP)
+    // What the daily budget reads off that log: every fee bid that day, none lost to the trim.
+    const spent = await feeSpentOnDay(CHAIN.caip2, new Date(Date.UTC(2026, 10, 1, 12)), async () => ({ ok: true as const, rows }))
+    assert.equal(spent, 34035n + 20000n + 100n + 300n)
+  })
+
+  test(`the other rows are trimmed at their cap as before, among themselves: the log in ${name}`, async () => {
+    const kinds: Partial<StellarSettlementRecord>[] = [{}, { outcome: 'reverted' }, { outcome: 'ambiguous' }, { broadcaster: 'buyer' }, { outcome: 'ambiguous', broadcaster: 'oz' }]
+    const full = Array.from({ length: STELLAR_SETTLEMENTS_CAP }, (_, i) => stellarRow(i, kinds[i % kinds.length]))
+    const added = stellarRow(STELLAR_SETTLEMENTS_CAP, {})
+
+    // One below the cap: the row is added and none is deleted.
+    const below = open(full.slice(1))
+    await below.add(added)
+    assert.deepEqual(below.rows(), [...full.slice(1), added])
+
+    // At the cap, with rows of the other list among them: the oldest of this list goes for the
+    // one added, and no row of the other list is counted with them or deleted for them.
+    const unseen = [5, 6, 7].map((n) => unseenRow(STELLAR_SETTLEMENTS_CAP + n))
+    const at = open([unseen[0], ...full.slice(0, 1000), unseen[1], ...full.slice(1000), unseen[2]])
+    await at.add(added)
+    assert.deepEqual(at.rows(), [unseen[0], ...full.slice(1, 1000), unseen[1], ...full.slice(1000), unseen[2], added])
+  })
+}
+
+test('in Postgres the Stellar log is trimmed with one statement per list, after the row went in as JSON text', async () => {
+  const pool = stellarPool()
+  const rec = unseenRow(1)
+  await persistStellarSettlement(rec, async () => pool)
+  assert.deepEqual(pool.sql, [
+    { text: 'CREATE TABLE IF NOT EXISTS stellar_settlements (id bigserial PRIMARY KEY, data jsonb NOT NULL)', params: [] },
+    { text: 'INSERT INTO stellar_settlements (data) VALUES ($1)', params: [JSON.stringify(rec)] },
+    { text: TRIM_REST, params: [STELLAR_SETTLEMENTS_CAP] },
+    { text: TRIM_UNSEEN, params: [STELLAR_UNSEEN_CAP] },
+  ])
 })
 
 // ── F-04: the self path, the one that spends OUR XLM ─────────────────────────────────

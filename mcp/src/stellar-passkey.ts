@@ -23,9 +23,10 @@
  *  - which network may be served at all (any Stellar network the registry records the
  *    OpenZeppelin constants for; an unnamed one is testnet, never pubnet),
  *  - which host functions may be relayed (exactly four shapes, listed, never a pattern),
- *  - which vaults the operator key may act on (demo vaults owned by a smart account running
- *    the registry's wasm, with the owner's allowlist on, read live; never a vault the
- *    registry records, refused by id),
+ *  - which vaults the operator key may act on (demo vaults that run one of our published
+ *    vault builds and hold the registry's settlement token, owned by a smart account running
+ *    the registry's account wasm, with the owner's allowlist on, all read live; never a vault
+ *    the registry records, refused by id),
  *  - which smart account a vault may be deployed for (one WebAuthn signer, the one the
  *    browser names, read live off the account before anything is spent),
  *  - which authorization entries may ride along (the ones FOR that function, by byte equality),
@@ -529,10 +530,53 @@ export function smartAccountCodeVerdict(
   return { ok: true }
 }
 
+/**
+ * Whether a contract runs one of OUR spend-vault builds, from a live read of its instance.
+ *
+ * A vault's views (operator(), owner(), token(), allowlist_enabled()) are answers the
+ * contract gives about itself, and they mean what our source says they mean only when the
+ * contract runs our code. So before the operator key acts on a vault, the instance entry's
+ * executable has to be one of the AgentSpendPolicy builds the registry records for this
+ * network (contracts.knownVaultWasmHashes, the list the owner-call gate reads too). A missing
+ * entry, a Stellar Asset Contract, an undecodable entry and any other wasm are each refused
+ * in their own words, and an unread code is a reason to stop, never a pass.
+ */
+export function spendVaultCodeVerdict(
+  vault: string,
+  code: { found: boolean; executable: string | null; wasmHash: string | null } | null,
+  builds: readonly { hash: string; version: string }[] | undefined,
+): { ok: true; version: string } | { ok: false; code: 'rpc_error' | 'not_a_spend_vault' | 'vault_code_mismatch' | 'network_not_served'; reason: string } {
+  const known = (builds ?? []).filter((b) => typeof b.hash === 'string' && b.hash.length > 0)
+  if (known.length === 0) {
+    return { ok: false, code: 'network_not_served', reason: 'this chain records no AgentSpendPolicy build (contracts.knownVaultWasmHashes), so there is no vault code anything could be checked against' }
+  }
+  if (!code) return { ok: false, code: 'rpc_error', reason: `the code of ${vault} could not be read on chain; the check is never skipped` }
+  if (!code.found) return { ok: false, code: 'not_a_spend_vault', reason: `nothing is deployed at ${vault} on this network, so it is not a spend vault` }
+  if (code.executable !== 'wasm' || !code.wasmHash) {
+    const runs = code.executable === 'stellar-asset' ? 'the built-in Stellar Asset Contract' : 'an executable this server cannot decode'
+    return { ok: false, code: 'not_a_spend_vault', reason: `${vault} runs ${runs}, not an AgentSpendPolicy vault` }
+  }
+  const have = code.wasmHash.toLowerCase()
+  const hit = known.find((b) => b.hash.toLowerCase() === have)
+  if (!hit) {
+    return {
+      ok: false,
+      code: 'vault_code_mismatch',
+      reason:
+        `${vault} runs wasm ${code.wasmHash}, which is not an AgentSpendPolicy build published for this network ` +
+        `(${known.map((b) => `${b.version} ${b.hash.toLowerCase()}`).join(', ')}, read from the registry), so what it says about its own operator, owner and token is not something this server relies on`,
+    }
+  }
+  return { ok: true, version: hit.version }
+}
+
 export type RelayDecisionCode =
   | 'no_operator'
   | 'rpc_error'
+  | 'not_a_spend_vault'
+  | 'vault_code_mismatch'
   | 'not_our_vault'
+  | 'token_mismatch'
   | 'owner_not_contract'
   | 'not_owner'
   | 'flagship_vault'
@@ -546,8 +590,14 @@ export type RelayDecision =
 
 /** The live facts a relay decision rests on, each read by the route and none taken from the request. */
 export type RelayLive = {
-  /** The vault's owner() and operator(), on the vault rules. Null when the read failed. */
-  vault: { owner: string; operator: string } | null
+  /** The code the vault's instance runs, on the vault rules, read before either view. Null when unread or failed. */
+  vaultCode: { found: boolean; executable: string | null; wasmHash: string | null } | null
+  /** The AgentSpendPolicy builds the registry records for the network (contracts.knownVaultWasmHashes). */
+  vaultBuilds: readonly { hash: string; version: string }[] | undefined
+  /** The vault's owner(), operator() and token(), on the vault rules. Null when the read failed, or was not made because the code did not pass. */
+  vault: { owner: string; operator: string; token: string } | null
+  /** The token every vault this flow deploys holds: the registry's first settlement token for the network. */
+  expectedToken: string | undefined
   /** This server's operator account for the network, or null when no key is configured. */
   signer: string | null
   /** The code the smart account in question runs: the vault owner, or the admin caller. Null when unread or failed. */
@@ -568,6 +618,18 @@ export type RelayLive = {
  * bound to the authorization is checked against the vault's live `owner()`, not against the
  * request's own claim about itself, and that owner has to be a smart account running the
  * registry's account code: a demo vault this flow deployed, and no other.
+ *
+ * The vault's code comes before both views, for the reason operatorGate gives: `operator()`
+ * and `owner()` are the contract's own account of itself, and the request names the contract.
+ * They mean what our source says only when the instance runs one of the AgentSpendPolicy
+ * builds the registry records (spendVaultCodeVerdict), so anything else is refused here, in
+ * its own words, before a view is weighed.
+ *
+ * The vault's token is held to the rule operatorGate holds agent-pay to. One of our builds
+ * can be instantiated by anyone around another token, naming our operator, and such a vault
+ * is not one this flow deployed. So `token()` has to read back as the registry's settlement
+ * token for the network, and it is asked before the owner is weighed, which is why the route
+ * never reads the owner's account code for a vault around another token.
  */
 export function relayDecision(pre: RelayPreflightOk, live: RelayLive): RelayDecision {
   if (pre.rule === 'smart-account-deploy') return { ok: true, vault: null, owner: null, operator: null }
@@ -594,11 +656,31 @@ export function relayDecision(pre: RelayPreflightOk, live: RelayLive): RelayDeci
       reason: 'this server has no Stellar signer configured for this network, so it operates no vault and relays no owner call. Nothing was forwarded.',
     }
   }
+  const build = spendVaultCodeVerdict(pre.vault ?? '', live.vaultCode, live.vaultBuilds)
+  if (!build.ok) {
+    return { ok: false, status: build.code === 'rpc_error' ? 502 : 403, code: build.code, reason: `${build.reason}. Nothing was forwarded.` }
+  }
   if (!live.vault) {
     return { ok: false, status: 502, code: 'rpc_error', reason: `vault ${pre.vault} could not be read on chain, so the call was not forwarded. The check is never skipped: an unreadable vault is a reason to stop.` }
   }
   if (live.vault.operator.trim() !== live.signer) {
     return { ok: false, status: 403, code: 'not_our_vault', reason: `vault ${pre.vault} is operated by ${live.vault.operator}, not by this server, so this relay will not pay for calls on it. Nothing was forwarded.` }
+  }
+  const expectedToken = live.expectedToken?.trim()
+  if (!expectedToken) {
+    return { ok: false, status: 403, code: 'network_not_served', reason: 'this chain declares no settlement token, so there is no token a vault could be checked against. Nothing was forwarded.' }
+  }
+  // Anything but the exact id is a mismatch, an unread token included: fail closed.
+  const heldToken = typeof live.vault.token === 'string' ? live.vault.token.trim() : ''
+  if (heldToken !== expectedToken) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'token_mismatch',
+      reason:
+        `vault ${pre.vault} holds the token ${heldToken || '(none read)'}, read live, and every vault this flow deploys holds ${expectedToken}, ` +
+        'the settlement token the registry records for this network, so this relay will not pay for calls on it. Nothing was forwarded.',
+    }
   }
   const owner = live.vault.owner.trim()
   if (!isContractId(owner)) {
@@ -629,7 +711,10 @@ export type OperatorGate =
         | 'flagship_vault'
         | 'no_operator'
         | 'rpc_error'
+        | 'not_a_spend_vault'
+        | 'vault_code_mismatch'
         | 'not_operator'
+        | 'token_mismatch'
         | 'owner_not_contract'
         | 'not_smart_account'
         | 'smart_account_code_mismatch'
@@ -646,11 +731,19 @@ export type OperatorGate =
  * operates a vault that is not a demo (the flagship testnet vault is operated by exactly the
  * account STELLAR_TESTNET_SIGNER_SECRET decodes to), anyone could have us call pay() on it,
  * inside its policy but at a time and to a payee of their choosing. So a vault qualifies only
- * when all of these read true, live: it is not a recorded vault, our signer operates it, its
- * owner is a smart account whose instance runs the registry's account wasm, which is to say
- * a vault this passkey flow deployed for a passkey, and its allowlist is ON.
+ * when all of these read true, live: it is not a recorded vault, its instance runs one of the
+ * AgentSpendPolicy builds the registry records for this network, our signer operates it, it
+ * holds the registry's settlement token, its owner is a smart account whose instance runs the
+ * registry's account wasm, which is to say a vault this passkey flow deployed for a passkey,
+ * and its allowlist is ON.
  *
- * The last one is what makes "the owner chose the payee" true. The vault's constructor
+ * The code comes before every view, because the views are the contract's own account of
+ * itself: any contract can answer operator() with our signer, and the request names the
+ * contract. Our code makes the views true; the registry's token is then what pay() moves, the
+ * token every vault this flow deploys holds, so a vault deployed from our build around some
+ * other token is refused too, before our key signs a call that would run that token's code.
+ *
+ * The allowlist is what makes "the owner chose the payee" true. The vault's constructor
  * starts with the allowlist OFF, and with it off pay() reaches any address inside the caps.
  * This server deploys and seeds the vault before the owner's passkey has signed anything,
  * so until the owner turns the allowlist on with set_policy, a public pay() endpoint would
@@ -661,8 +754,14 @@ export function operatorGate(
   input: {
     flagship: string[]
     signer: string | null
-    /** The vault's live owner(), operator() and allowlist_enabled(). Null when the read failed. */
-    live: { owner: string; operator: string; allowlistEnabled: boolean } | null
+    /** The vault contract's own code, read off its instance entry. Null when the read failed. */
+    vaultCode: { found: boolean; executable: string | null; wasmHash: string | null } | null
+    /** The AgentSpendPolicy builds the registry records for this network (contracts.knownVaultWasmHashes). */
+    vaultBuilds: readonly { hash: string; version: string }[] | undefined
+    /** The token every vault this flow deploys holds: the registry's first settlement token. */
+    expectedToken: string | undefined
+    /** The vault's live owner(), operator(), token() and allowlist_enabled(). Null when unread or the read failed. */
+    live: { owner: string; operator: string; token: string; allowlistEnabled: boolean } | null
     ownerCode: { found: boolean; executable: string | null; wasmHash: string | null } | null
     expectedWasmHash: string | undefined
   },
@@ -676,9 +775,27 @@ export function operatorGate(
     }
   }
   if (!input.signer) return { ok: false, status: 503, code: 'no_operator', reason: 'no operator key is configured for this network, so this server operates no vault. Nothing was submitted.' }
+  const build = spendVaultCodeVerdict(vault, input.vaultCode, input.vaultBuilds)
+  if (!build.ok) return { ok: false, status: build.code === 'rpc_error' ? 502 : 403, code: build.code, reason: `${build.reason}. Nothing was submitted.` }
   if (!input.live) return { ok: false, status: 502, code: 'rpc_error', reason: `vault ${vault} could not be read, so nothing was submitted. The operator check is never skipped.` }
   if (input.live.operator.trim() !== input.signer) {
     return { ok: false, status: 403, code: 'not_operator', reason: `vault ${vault} is operated by ${input.live.operator}, not by this server (${input.signer}), so this server cannot and will not call pay() on it.` }
+  }
+  const expectedToken = input.expectedToken?.trim()
+  if (!expectedToken) {
+    return { ok: false, status: 403, code: 'network_not_served', reason: 'this chain declares no settlement token, so there is no token a vault could be checked against. Nothing was submitted.' }
+  }
+  // Anything but the exact id is a mismatch, an unread token included: fail closed.
+  const heldToken = typeof input.live.token === 'string' ? input.live.token.trim() : ''
+  if (heldToken !== expectedToken) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'token_mismatch',
+      reason:
+        `vault ${vault} holds the token ${heldToken || '(none read)'}, read live, and every vault this flow deploys holds ${expectedToken}, ` +
+        'the settlement token the registry records for this network, so the operator key will not call pay() on it. Nothing was submitted.',
+    }
   }
   const owner = input.live.owner.trim()
   if (!isContractId(owner)) {

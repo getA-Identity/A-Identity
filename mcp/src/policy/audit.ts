@@ -114,6 +114,8 @@ export type AuditEntry = {
 }
 
 const MAX_STR = 120
+/** Longest action kind a row records. The kinds the surfaces define are one short word each. */
+const MAX_KIND = 32
 const trunc = (v: string | undefined, n = MAX_STR): string | undefined =>
   typeof v === 'string' && v.length ? v.slice(0, n) : undefined
 
@@ -180,7 +182,17 @@ export function buildAuditEntry(input: {
   caller?: AuditProvenance
 }): AuditEntry {
   const { intent, decision } = input
-  const recorded: AuditIntent = { kind: intent.kind, notionalUsd: intent.notionalUsd }
+  // kind and notionalUsd are required by the type, and the type is a claim: the direct request
+  // shape hands the caller's intent to the engine as it was sent, so a row can be asked to
+  // record a kind that is not a string or an amount that is not a number. The engine has
+  // refused such an action by then. What is stored of it is a short string and a number JSON
+  // can write back, like every other field below.
+  const sentKind: unknown = intent.kind
+  const sentUsd: unknown = intent.notionalUsd
+  const recorded: AuditIntent = {
+    kind: (typeof sentKind === 'string' ? sentKind.slice(0, MAX_KIND) : 'unknown') as ActionKind,
+    notionalUsd: typeof sentUsd === 'number' && Number.isFinite(sentUsd) ? sentUsd : 0,
+  }
   const side = trunc(intent.side, 8)
   if (side) recorded.side = side
   const symbol = trunc(intent.symbol, 12)

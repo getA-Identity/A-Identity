@@ -5,14 +5,14 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { Address, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder, nativeToScVal, xdr } from '@stellar/stellar-sdk'
 
 import { CHAINS } from '../chains/index.js'
-import type { CallOutcome, VaultState } from '../chains/stellar/adapter.js'
+import { errorName, type CallOutcome, type VaultState } from '../chains/stellar/adapter.js'
 import { networkPassphrase } from '../chains/stellar/client.js'
 import { ARCHIVE_FROZEN_BEFORE, AUTH_V2_FACTS, V2_PASSKEY, WITH_DELEGATES } from '../chains/stellar/fixtures/auth-v2-fixtures.js'
 import { PASSKEY_SET_POLICY } from '../chains/stellar/fixtures/tx-evidence-fixtures.js'
 import { inspectRelayPayload } from '../chains/stellar/relay.js'
 import type { ContractCode, FeePayerRead, SmartAccountReader, SmartAccountRules } from '../chains/stellar/smart-account.js'
 import { __resetPlatformStateForTests } from '../platform.js'
-import { createDeployBudget, createRelayBudget, passkeyCaps, type PasskeyRelayLimits } from '../stellar-passkey.js'
+import { createDeployBudget, createRelayBudget, createSeedBudget, passkeyCaps, type PasskeyRelayLimits } from '../stellar-passkey.js'
 import { handleStellarPasskeyRoutes, type PasskeyAdapter, type PasskeyRouteDeps } from './stellar-passkey-routes.js'
 import type { RouteCtx } from './shared.js'
 
@@ -197,12 +197,21 @@ const vaultState = (over: Partial<VaultState> = {}): VaultState => ({
   ...over,
 })
 
-type Spy = { reads: string[]; fetches: string[]; codes: string[]; rules: string[] }
+type Spy = { reads: string[]; fetches: string[]; codes: string[]; rules: string[]; vaultCodes: string[] }
 
 /** A P-256 point's shape (0x04 and 64 bytes), generated at runtime. Nothing here verifies it. */
 const KEY = `04${randomBytes(64).toString('hex')}`
 /** The live read of a demo smart account: deployed, running the registry's account wasm. */
 const DEMO_CODE: ContractCode = { ledger: 1, found: true, executable: 'wasm', wasmHash: WASM, archived: false }
+/** The live read of a demo vault's own instance: the build the registry deploys on testnet today. */
+const VAULT_CODE: Awaited<ReturnType<PasskeyAdapter['readExecutableWasmHash']>> = {
+  ledger: 1,
+  found: true,
+  executable: 'wasm',
+  wasmHash: testnet.contracts.spendVaultWasmHash!,
+  liveUntilLedger: 9_000,
+  archived: false,
+}
 /** One Default rule whose only signer is the passkey KEY (with a credential id after the point). */
 const ONE_PASSKEY: SmartAccountRules = {
   count: 1,
@@ -226,19 +235,24 @@ function reader(spy: Spy, over: Partial<SmartAccountReader> = {}): SmartAccountR
 }
 
 function stubs(over: Partial<PasskeyAdapter> = {}, accounts: Partial<SmartAccountReader> = {}): { deps: PasskeyRouteDeps; spy: Spy; signer: string } {
-  const spy: Spy = { reads: [], fetches: [], codes: [], rules: [] }
+  const spy: Spy = { reads: [], fetches: [], codes: [], rules: [], vaultCodes: [] }
   const signer = accountId()
   const adapter: PasskeyAdapter = {
     readVault: async (vault: string) => {
       spy.reads.push(vault)
       return vaultState({ operator: signer })
     },
+    // Every vault here runs the build the registry deploys today unless a test says otherwise.
+    readExecutableWasmHash: async (vault: string) => {
+      spy.vaultCodes.push(vault)
+      return VAULT_CODE
+    },
     // The relay's narrow read answers from the same double as readVault, so a test that
     // describes a vault once has described it for both. It asks `this`, not the object
     // built here, because several tests spread this adapter and replace readVault on the copy.
     async readVaultParties(this: PasskeyAdapter, vault: string) {
       const v = await this.readVault(vault, {})
-      return { owner: v.owner, operator: v.operator, ledger: v.ledger ?? 0 }
+      return { owner: v.owner, operator: v.operator, token: v.token, ledger: v.ledger ?? 0 }
     },
     deployVault: async () => ({ outcome: 'refused', contract: '<new>', method: '__constructor', args: [], network: testnet.caip2, reason: 'no stub' }),
     readTokenBalance: async () => 0n,
@@ -533,7 +547,7 @@ test('REFUSAL: a vault read that does not answer stops the request at 502', asyn
         readVaultParties: async () => {
           asked += 1
           if (asked === 1) throw new Error('socket hang up')
-          return { owner: smartAccount, operator: signer, ledger: 7 }
+          return { owner: smartAccount, operator: signer, token: TOKEN, ledger: 7 }
         },
       }),
     }
@@ -548,7 +562,7 @@ test('REFUSAL: a vault read that does not answer stops the request at 502', asyn
     const { deps: d } = stubs({
       readVaultParties: async () => {
         asked += 1
-        return { owner: smartAccount, operator: accountId(), ledger: 7 }
+        return { owner: smartAccount, operator: accountId(), token: TOKEN, ledger: 7 }
       },
     })
     const out = await call('POST', '/api/stellar/passkey/relay', relayBody(func, [authEntry(func, smartAccount)]), { ...d, relayReadRetryWaitsMs: [0, 0] })
@@ -558,9 +572,9 @@ test('REFUSAL: a vault read that does not answer stops the request at 502', asyn
   })
 
   await t.test('the relay asks who the vault answers to, and not for its whole state', async () => {
-    const { deps: d, signer } = stubs({ readVault: async () => { throw new Error('the relay decides on owner() and operator() alone') } })
+    const { deps: d, signer } = stubs({ readVault: async () => { throw new Error('the relay decides on owner(), operator() and token() alone') } })
     const adapter = d.adapter!(testnet)
-    const narrow: PasskeyRouteDeps = { ...d, adapter: () => ({ ...adapter, readVaultParties: async () => ({ owner: smartAccount, operator: signer, ledger: 7 }) }) }
+    const narrow: PasskeyRouteDeps = { ...d, adapter: () => ({ ...adapter, readVaultParties: async () => ({ owner: smartAccount, operator: signer, token: TOKEN, ledger: 7 }) }) }
     const out = await call('POST', '/api/stellar/passkey/relay', relayBody(func, [authEntry(func, smartAccount)]), narrow)
     assert.equal(out.status, 501)
     assert.equal(out.body.outcome, 'prepared')
@@ -584,6 +598,271 @@ test('REFUSAL: a vault read that does not answer stops the request at 502', asyn
     assert.match(String(out.body.reason), /is not a demo vault: the code of .* could not be read on chain/)
     assert.match(String(out.body.reason), /The read was tried 3 times; asking again is safe\. Its last answer: Request failed with status code 503$/)
   })
+})
+
+/** The page's own test for "this relay message means prepared", read from the source it ships in. */
+function pagePreparedWords(): RegExp {
+  const src = readFileSync(new URL('../../../src/lib/stellar/passkey.ts', import.meta.url), 'utf8')
+  const m = /^const PREPARED = \/(.+)\/i$/m.exec(src)
+  assert.ok(m, 'src/lib/stellar/passkey.ts no longer declares PREPARED on one line; find it again')
+  return new RegExp(m[1], 'i')
+}
+
+test('REFUSAL: an owner call on a contract that runs no vault build of ours is refused on its code, before a view is read or anything is forwarded', async (t) => {
+  const smartAccount = contractId()
+  const vault = contractId()
+  // Both vault rules: the kit's execute() through the smart account, and the owner call itself.
+  const execute = executeFunc(smartAccount, vault, 'set_policy')
+  const direct = invokeFunc(vault, 'set_frozen', [nativeToScVal(true)])
+  const bodies: [string, ReturnType<typeof relayBody>][] = [
+    ['smart-account-execute', relayBody(execute, [authEntry(execute, smartAccount)])],
+    ['owner-call', relayBody(direct, [authEntry(direct, smartAccount)])],
+  ]
+  const prepared = pagePreparedWords()
+  const absent = { ledger: 1, found: false, executable: null, wasmHash: null, liveUntilLedger: null, archived: false }
+  type Code = Awaited<ReturnType<PasskeyAdapter['readExecutableWasmHash']>>
+  /**
+   * A contract whose views are everything a demo vault's would be: our signer as operator and
+   * the calling smart account, on the registry's account code, as owner. The request names the
+   * contract, so those answers prove nothing, and they must never be asked for. A relayer key
+   * is set, so the only thing between this request and a paid forward is the decision.
+   */
+  const lookalike = (code: () => Promise<Code>, waits: number[] = []) => {
+    const made = stubs()
+    const base = made.deps.adapter!(testnet) as PasskeyAdapter
+    const deps: PasskeyRouteDeps = {
+      ...made.deps,
+      env: { X402_STELLAR_TESTNET_OZ_KEY: 'test-key-value' },
+      relayReadRetryWaitsMs: waits,
+      adapter: () => ({
+        ...base,
+        readExecutableWasmHash: async (v: string) => {
+          made.spy.vaultCodes.push(v)
+          return code()
+        },
+        readVault: async (v: string) => {
+          made.spy.reads.push(v)
+          return vaultState({ owner: smartAccount, operator: made.signer })
+        },
+      }),
+    }
+    return { deps, spy: made.spy }
+  }
+
+  const cases: [string, Code, string, RegExp][] = [
+    ['another wasm', { ...VAULT_CODE, wasmHash: 'ee'.repeat(32) }, 'vault_code_mismatch', /runs wasm e{64}, which is not an AgentSpendPolicy build published for this network/],
+    ['the Stellar Asset Contract', { ...VAULT_CODE, executable: 'stellar-asset', wasmHash: null }, 'not_a_spend_vault', /runs the built-in Stellar Asset Contract, not an AgentSpendPolicy vault/],
+    ['an entry that does not decode', { ...VAULT_CODE, executable: null, wasmHash: null }, 'not_a_spend_vault', /runs an executable this server cannot decode, not an AgentSpendPolicy vault/],
+    ['nothing deployed', absent, 'not_a_spend_vault', /nothing is deployed at C[A-Z2-7]{55} on this network, so it is not a spend vault/],
+  ]
+  for (const [rule, body] of bodies) {
+    for (const [label, code, want, words] of cases) {
+      const { deps, spy } = lookalike(async () => code)
+      const r = await call('POST', '/api/stellar/passkey/relay', body, deps)
+      const what = `${rule}, ${label}`
+      assert.equal(r.status, 403, what)
+      assert.equal(r.body.success, false, what)
+      assert.equal(r.body.code, want, what)
+      assert.equal(r.body.rule, rule)
+      assert.equal(r.body.vault, vault)
+      assert.match(String(r.body.reason), words, what)
+      assert.match(String(r.body.reason), /Nothing was forwarded\.$/, what)
+      assert.equal(r.body.error, r.body.reason, 'the kit keeps only error off the body, so it says the same')
+      assert.doesNotMatch(String(r.body.reason), prepared, 'the page reads a relay message that matches this as prepared, which this is not')
+      assert.deepEqual(spy.vaultCodes, [vault], `${what}: the code is read from the contract the request names`)
+      assert.deepEqual(spy.reads, [], `${what}: no view of it is read`)
+      assert.deepEqual(spy.codes, [], `${what}: no owner is known, so no owner code is read`)
+      assert.deepEqual(spy.fetches, [], `${what}: and the relayer is never reached`)
+    }
+  }
+
+  await t.test('the same request on each build the registry records passes the decision, on either network', async () => {
+    for (const chain of [testnet, pubnet]) {
+      const builds = chain.contracts.knownVaultWasmHashes ?? []
+      assert.ok(builds.length > 0, chain.id)
+      for (const b of builds) {
+        const made = stubs({}, { readCode: async () => ({ ...DEMO_CODE, wasmHash: chain.contracts.smartAccount!.wasmHash }) })
+        const base = made.deps.adapter!(chain) as PasskeyAdapter
+        const deps: PasskeyRouteDeps = {
+          ...made.deps,
+          adapter: () => ({
+            ...base,
+            readExecutableWasmHash: async () => ({ ...VAULT_CODE, wasmHash: b.hash }),
+            readVaultParties: async () => ({ owner: smartAccount, operator: made.signer, token: chain.settlementTokens![0]!.address, ledger: 7 }),
+          }),
+        }
+        const r = await call('POST', `/api/stellar/passkey/relay?network=${chain.caip2}`, bodies[0][1], deps)
+        assert.equal(r.status, 501, `${chain.id} ${b.version}: past the decision, only the missing relayer key stops it`)
+        assert.equal(r.body.outcome, 'prepared')
+        assert.equal(r.body.vault, vault)
+      }
+    }
+    // A build published for testnet only is not one pubnet ever had from us.
+    const testnetOnly = (testnet.contracts.knownVaultWasmHashes ?? []).find((b) => !(pubnet.contracts.knownVaultWasmHashes ?? []).some((p) => p.hash === b.hash))
+    assert.ok(testnetOnly, 'testnet records a build pubnet does not')
+    const { deps, spy } = lookalike(async () => ({ ...VAULT_CODE, wasmHash: testnetOnly.hash }))
+    const onPubnet = await call('POST', '/api/stellar/passkey/relay?network=stellar:pubnet', bodies[0][1], deps)
+    assert.equal(onPubnet.status, 403)
+    assert.equal(onPubnet.body.code, 'vault_code_mismatch')
+    assert.deepEqual(spy.reads, [])
+  })
+
+  await t.test('the code is read first, then who the vault answers to, then the owner\'s code', async () => {
+    const order: string[] = []
+    const made = stubs({}, { readCode: async () => { order.push('owner code'); return DEMO_CODE } })
+    const base = made.deps.adapter!(testnet) as PasskeyAdapter
+    const deps: PasskeyRouteDeps = {
+      ...made.deps,
+      adapter: () => ({
+        ...base,
+        readExecutableWasmHash: async () => { order.push('vault code'); return VAULT_CODE },
+        readVaultParties: async () => { order.push('vault parties'); return { owner: smartAccount, operator: made.signer, token: TOKEN, ledger: 7 } },
+      }),
+    }
+    const r = await call('POST', '/api/stellar/passkey/relay', bodies[0][1], deps)
+    assert.equal(r.status, 501)
+    assert.deepEqual(order, ['vault code', 'vault parties', 'owner code'])
+  })
+
+  await t.test('a code read that does not answer is asked again, and stops the request at 502 with what the RPC said last', async () => {
+    let asked = 0
+    const { deps, spy } = lookalike(async () => {
+      asked += 1
+      throw new Error(`getLedgerEntries: socket hang up\n   attempt ${asked}`)
+    }, [0, 0])
+    const r = await call('POST', '/api/stellar/passkey/relay', bodies[0][1], deps)
+    assert.equal(r.status, 502)
+    assert.equal(r.body.code, 'rpc_error')
+    assert.equal(asked, 3, 'one read and two further attempts')
+    assert.match(String(r.body.reason), /^the code of C[A-Z2-7]{55} could not be read on chain; the check is never skipped\. Nothing was forwarded\. The read was tried 3 times; asking again is safe\. Its last answer: getLedgerEntries: socket hang up attempt 3$/)
+    assert.doesNotMatch(String(r.body.reason), prepared)
+    assert.deepEqual(spy.reads, [], 'a view is never read from a contract whose code is unread')
+    assert.deepEqual(spy.fetches, [])
+  })
+
+  await t.test('an address with nothing at it is asked about again, and the last attempt decides', async () => {
+    // A node a few ledgers behind says "nothing here" of a vault deployed seconds ago, so that
+    // one answer is asked for again inside the same waits a silent read gets.
+    let asked = 0
+    const late = lookalike(async () => {
+      asked += 1
+      return asked < 3 ? absent : VAULT_CODE
+    }, [0, 0])
+    const passed = await call('POST', '/api/stellar/passkey/relay', bodies[0][1], { ...late.deps, env: {} })
+    assert.equal(asked, 3)
+    assert.equal(passed.status, 501, 'the vault showed on the third look, so the decision went on to its views and passed')
+    assert.deepEqual(late.spy.reads, [vault])
+
+    // Still nothing on the last look: refused, and the refusal says a moment later it may be there.
+    asked = 0
+    const never = lookalike(async () => {
+      asked += 1
+      return absent
+    }, [0, 0])
+    const refused = await call('POST', '/api/stellar/passkey/relay', bodies[0][1], never.deps)
+    assert.equal(asked, 3)
+    assert.equal(refused.status, 403)
+    assert.equal(refused.body.code, 'not_a_spend_vault')
+    assert.match(String(refused.body.reason), /so it is not a spend vault\. Nothing was forwarded\. It was looked up 3 times; a contract deployed moments ago can take a few seconds to show, so asking again is safe\.$/)
+    assert.doesNotMatch(String(refused.body.reason), prepared)
+    assert.deepEqual(never.spy.reads, [])
+    assert.deepEqual(never.spy.fetches, [])
+
+    // A look that found nothing and then no answer at all is an unread code, not an absent one.
+    asked = 0
+    const silent = lookalike(async () => {
+      asked += 1
+      if (asked === 1) return absent
+      throw new Error('ETIMEDOUT')
+    }, [0, 0])
+    const unread = await call('POST', '/api/stellar/passkey/relay', bodies[0][1], silent.deps)
+    assert.equal(asked, 3)
+    assert.equal(unread.status, 502)
+    assert.equal(unread.body.code, 'rpc_error')
+    assert.match(String(unread.body.reason), /The read was tried 3 times; asking again is safe\. Its last answer: ETIMEDOUT$/)
+
+    // Any other answer about the code is final on the first look, like every other answer here.
+    asked = 0
+    const other = lookalike(async () => {
+      asked += 1
+      return { ...VAULT_CODE, wasmHash: 'ee'.repeat(32) }
+    }, [0, 0])
+    const mismatch = await call('POST', '/api/stellar/passkey/relay', bodies[0][1], other.deps)
+    assert.equal(mismatch.status, 403)
+    assert.equal(mismatch.body.code, 'vault_code_mismatch')
+    assert.equal(asked, 1, 'an answer that refuses is not asked for twice')
+  })
+})
+
+test('REFUSAL: an owner call on a vault of our build around another token is refused before the owner\'s code is read or anything is forwarded', async () => {
+  const smartAccount = contractId()
+  const vault = contractId()
+  // Both vault rules: the kit's execute() through the smart account, and the owner call itself.
+  const execute = executeFunc(smartAccount, vault, 'set_policy')
+  const direct = invokeFunc(vault, 'set_frozen', [nativeToScVal(true)])
+  const bodies: [string, ReturnType<typeof relayBody>][] = [
+    ['smart-account-execute', relayBody(execute, [authEntry(execute, smartAccount)])],
+    ['owner-call', relayBody(direct, [authEntry(direct, smartAccount)])],
+  ]
+  const prepared = pagePreparedWords()
+  const someToken = contractId()
+  for (const chain of [testnet, pubnet]) {
+    const registryToken = chain.settlementTokens![0]!.address
+    const otherNetworksToken = (chain === testnet ? pubnet : testnet).settlementTokens![0]!.address
+    assert.notEqual(registryToken, otherNetworksToken)
+    /**
+     * Everything else a demo vault answers: one of our builds, our signer as operator, and the
+     * calling smart account, on the registry's account code, as owner. Only the token differs.
+     */
+    const around = (token: string, env: NodeJS.ProcessEnv) => {
+      const made = stubs({}, { readCode: async (c: string) => { made.spy.codes.push(c); return { ...DEMO_CODE, wasmHash: chain.contracts.smartAccount!.wasmHash } } })
+      const base = made.deps.adapter!(chain) as PasskeyAdapter
+      const parties: string[] = []
+      const deps: PasskeyRouteDeps = {
+        ...made.deps,
+        env,
+        adapter: () => ({
+          ...base,
+          readExecutableWasmHash: async () => ({ ...VAULT_CODE, wasmHash: chain.contracts.knownVaultWasmHashes![0]!.hash }),
+          readVaultParties: async (v: string) => { parties.push(v); return { owner: smartAccount, operator: made.signer, token, ledger: 7 } },
+        }),
+      }
+      return { deps, spy: made.spy, parties }
+    }
+    // A relayer key is set, so the decision is all that stands between the request and a paid forward.
+    const keyed = { X402_STELLAR_TESTNET_OZ_KEY: 'test-key-value', X402_STELLAR_PUBNET_OZ_KEY: 'test-key-value' }
+    const held: [string, string, RegExp][] = [
+      ['another token', someToken, new RegExp(`holds the token ${someToken}, read live, and every vault this flow deploys holds ${registryToken}`)],
+      ["the other network's settlement token", otherNetworksToken, new RegExp(`holds the token ${otherNetworksToken}, read live`)],
+      ['a token that read back empty', '', /holds the token \(none read\), read live/],
+    ]
+    for (const [rule, body] of bodies) {
+      for (const [label, token, words] of held) {
+        const what = `${chain.id}, ${rule}, ${label}`
+        const { deps, spy, parties } = around(token, keyed)
+        const r = await call('POST', `/api/stellar/passkey/relay?network=${chain.caip2}`, body, deps)
+        assert.equal(r.status, 403, what)
+        assert.equal(r.body.success, false, what)
+        assert.equal(r.body.code, 'token_mismatch', what)
+        assert.equal(r.body.rule, rule)
+        assert.equal(r.body.vault, vault)
+        assert.match(String(r.body.reason), words, what)
+        assert.match(String(r.body.reason), /so this relay will not pay for calls on it\. Nothing was forwarded\.$/, what)
+        assert.equal(r.body.error, r.body.reason, 'the kit keeps only error off the body, so it says the same')
+        assert.doesNotMatch(String(r.body.reason), prepared, 'the page reads a relay message that matches this as prepared, which this is not')
+        assert.deepEqual(parties, [vault], `${what}: the token is read from the vault the request names, once`)
+        assert.deepEqual(spy.codes, [], `${what}: the owner's account code is never read`)
+        assert.deepEqual(spy.fetches, [], `${what}: and the relayer is never reached`)
+      }
+      // The same vault around the registry's token passes the decision: the owner's code is
+      // read, and with no relayer key the call comes back as what would have been posted.
+      const { deps, spy } = around(registryToken, {})
+      const passed = await call('POST', `/api/stellar/passkey/relay?network=${chain.caip2}`, body, deps)
+      assert.equal(passed.status, 501, `${chain.id}, ${rule}: past the decision, only the missing relayer key stops it`)
+      assert.equal(passed.body.outcome, 'prepared')
+      assert.deepEqual(spy.codes, [smartAccount], `${chain.id}, ${rule}: the owner's code is read once the token is the registry's`)
+    }
+  }
 })
 
 test('a passkey-signed owner call on a vault we operate is forwarded, and the answer keeps the kit\'s shape', async (t) => {
@@ -938,6 +1217,46 @@ test('a deploy the contract refuses is reported as refused, with our own error n
   assert.equal(r.body.ok, false)
   assert.equal(r.body.contractErrorName, 'OwnerIsOperator')
   assert.equal((r.body.seed as Record<string, unknown>).outcome, 'none')
+  assert.equal('refusedBy' in r.body, false, 'the constructor refused this one, not this server')
+})
+
+test('a deploy or a seed this server declined to sign says who refused it, in the answer and inside the seed', async () => {
+  const declined = (what: string) => `the simulation asks this server's key to authorize more than ${what}: a second entry. Nothing was signed or submitted.`
+  const body = () => ({ owner: contractId(), dailyCapUsd: 5, autoApproveUsd: 1, ownerPublicKey: KEY })
+
+  // The deploy itself: refused before anything was signed, so the day's count comes back.
+  const budget = createDeployBudget()
+  const { deps } = stubs({
+    deployVault: async () => ({ outcome: 'refused', contract: '<new>', method: '__constructor', args: [], network: testnet.caip2, refusedBy: 'server', reason: declined('this deploy') }),
+  })
+  const r = await call('POST', '/api/stellar/passkey/vault/deploy', body(), { ...deps, deployBudget: budget, seedBudget: createSeedBudget() })
+  assert.equal(r.status, 409)
+  assert.equal(r.body.ok, false)
+  assert.equal(r.body.outcome, 'refused')
+  assert.equal(r.body.refusedBy, 'server')
+  assert.equal(r.body.reason, declined('this deploy'))
+  assert.equal('contractErrorName' in r.body, false)
+  assert.equal('txHash' in r.body, false)
+  assert.equal((r.body.seed as Record<string, unknown>).outcome, 'none')
+  assert.equal(budget.snapshot(testnet.caip2, passkeyCaps(testnet)).used, 0)
+
+  // The seed transfer after a settled deploy: the vault stands, and the seed says who stopped it.
+  const vault = contractId()
+  const seeds = createSeedBudget()
+  const { deps: seeded } = stubs({
+    deployVault: async () => ({ outcome: 'settled', vault, txHash: 'b3'.repeat(32), ledger: 4760410, explorerUrl: `x/${'b3'.repeat(32)}` }),
+    readTokenBalance: async () => 10_000_000_000n,
+    sacTransferFromSigner: async () => ({ outcome: 'refused', contract: TOKEN, method: 'transfer', args: [], network: testnet.caip2, refusedBy: 'server', reason: declined('transfer') }),
+  })
+  const s = await call('POST', '/api/stellar/passkey/vault/deploy', body(), { ...seeded, seedBudget: seeds })
+  assert.equal(s.status, 200)
+  assert.equal(s.body.vault, vault)
+  const seed = s.body.seed as Record<string, unknown>
+  assert.equal(seed.outcome, 'refused')
+  assert.equal(seed.refusedBy, 'server')
+  assert.equal(seed.reason, declined('transfer'))
+  assert.equal('txHash' in seed, false)
+  assert.equal(seeds.snapshot(testnet.caip2, passkeyCaps(testnet)).spentUsd, 0, 'a seed that never moved hands its share of the day back')
 })
 
 // ── the agent payment ────────────────────────────────────────────────────────────
@@ -983,6 +1302,118 @@ test('a payment the vault refuses carries the typed error and says why there is 
   assert.equal(r.body.contractErrorCode, 3)
   assert.equal(r.body.contractErrorName, 'PayeeNotAllowed')
   assert.match(String(r.body.note), /refused in simulation, so no transaction exists/)
+  assert.equal('refusedBy' in r.body, false)
+  assert.equal('rejection' in r.body, false)
+})
+
+test('a payment this server declined to sign, or the network turned away, says so and is never worded as refused in simulation', async () => {
+  const to = accountId()
+  const vault = contractId()
+  const { deps, signer } = stubs()
+  const pay = (outcome: CallOutcome) =>
+    call('POST', '/api/stellar/passkey/agent-pay', { contract: vault, to, amountUsd: 0.5 }, {
+      ...deps,
+      adapter: () => ({
+        ...(deps.adapter!(testnet) as PasskeyAdapter),
+        readVault: async () => vaultState({ operator: signer }),
+        policyPay: async () => outcome,
+      }),
+    })
+  const shape = { outcome: 'refused' as const, contract: vault, method: 'pay', args: [to, '5000000'], network: testnet.caip2 }
+
+  // The simulation passed, and this server would not sign what it recorded for its key.
+  const why = `the simulation asks this server's key (${signer}) to authorize more than pay on ${vault}: the entry for this call also authorizes transfer on ${TOKEN}. Nothing was signed or submitted.`
+  const declined = await pay({ ...shape, refusedBy: 'server', reason: why })
+  assert.equal(declined.status, 409)
+  assert.equal(declined.body.ok, false)
+  assert.equal(declined.body.outcome, 'refused')
+  assert.equal(declined.body.refusedBy, 'server')
+  assert.equal(declined.body.reason, why)
+  assert.match(String(declined.body.note), /^This server declined to sign the call, so nothing was signed or submitted and no transaction exists\. The vault refused nothing/)
+  assert.equal('rejection' in declined.body, false)
+
+  // The envelope was signed, and the network would not take it.
+  const rejected = await pay({
+    ...shape,
+    rejection: { code: 'bad_seq', resultCode: 'txBadSeq' },
+    rejectedHash: 'd4'.repeat(32),
+    reason: 'the network rejected the transaction before the ledger: the source account sequence moved since this was built. Nothing landed and no fee was charged.',
+  })
+  assert.equal(rejected.status, 409)
+  assert.equal(rejected.body.outcome, 'refused')
+  assert.deepEqual(rejected.body.rejection, { code: 'bad_seq', resultCode: 'txBadSeq' })
+  assert.match(String(rejected.body.note), /^The network turned the signed transaction away before any ledger, so nothing landed and nothing moved\. The vault refused nothing/)
+  assert.equal('refusedBy' in rejected.body, false)
+
+  for (const r of [declined, rejected]) {
+    assert.doesNotMatch(String(r.body.note), /in simulation/, 'the vault refused neither of these')
+    assert.equal('contractErrorName' in r.body, false)
+    assert.equal('txHash' in r.body, false, 'nothing with a hash is in any ledger')
+  }
+})
+
+type ProofPay = { settled: boolean; name?: string; code?: number; other?: string; hash?: string }
+
+/**
+ * `agentPay` as mcp/scripts/stellar-passkey-proof.mjs ships it, lifted out of the script's
+ * source and handed the few names it closes over. The script runs a whole flow against a
+ * network as soon as it is loaded, so this is the part of it a test can run.
+ */
+function proofScriptAgentPay(wired: { postJson?: () => Promise<{ status?: number; body: unknown }>; policyPay?: () => Promise<unknown> }) {
+  // Compiled to dist/http/, so the script sits two levels up.
+  const script = readFileSync(new URL('../../scripts/stellar-passkey-proof.mjs', import.meta.url), 'utf8')
+  const from = script.indexOf('const untypedRefusal = ')
+  const to = script.indexOf('const startedAt = ')
+  assert.ok(from > 0 && to > from, 'the proof script moved its agent-pay helpers; find them again')
+  const make = new Function('backend', 'postJson', 'adapter', 'chain', 'units', 'env', 'errorName', `${script.slice(from, to)}\nreturn agentPay`)
+  return make(
+    wired.postJson ? 'http://127.0.0.1:1' : null,
+    wired.postJson,
+    { policyPay: wired.policyPay },
+    { caip2: testnet.caip2 },
+    (usd: number) => BigInt(Math.round(usd * 1e7)),
+    {},
+    errorName,
+  ) as (vault: string, to: string, usd: number) => Promise<ProofPay>
+}
+
+test('the proof script names a refusal that carries no contract error by the answer\'s own reason, and a typed or coded one as before', async () => {
+  const to = accountId()
+  const vault = contractId()
+  const { deps, signer } = stubs()
+  const shape = { outcome: 'refused' as const, contract: vault, method: 'pay', args: [to, '5000000'], network: testnet.caip2 }
+  const declinedWhy = `the simulation asks this server's key (${signer}) to authorize more than pay on ${vault}: the entry for this call also authorizes transfer on ${TOKEN}. Nothing was signed or submitted.`
+  const rejectedWhy = 'the network rejected the transaction before the ledger: the source account sequence moved since this was built. Nothing landed and no fee was charged.'
+  const answers: [string, CallOutcome, ProofPay][] = [
+    ['this server declined to sign', { ...shape, refusedBy: 'server', reason: declinedWhy }, { settled: false, name: `no contract error: ${declinedWhy}`, code: undefined }],
+    ['the network turned the envelope away', { ...shape, rejection: { code: 'bad_seq', resultCode: 'txBadSeq' }, rejectedHash: 'd4'.repeat(32), reason: rejectedWhy }, { settled: false, name: `no contract error: ${rejectedWhy}`, code: undefined }],
+    ['the vault refused with one of its typed errors', { ...shape, reason: 'the contract refused it before it could be submitted: Error(Contract, #3)', contractErrorCode: 3, contractErrorIsOurs: true }, { settled: false, name: 'PayeeNotAllowed', code: 3 }],
+    ['a contract error that is not the vault\'s own', { ...shape, reason: 'the contract refused it before it could be submitted: Error(Contract, #10)', contractErrorCode: 10, contractErrorIsOurs: false }, { settled: false, name: '#10', code: 10 }],
+  ]
+  for (const [label, outcome, want] of answers) {
+    // Through the backend: the agent-pay route's own answer for that outcome, as the script receives it.
+    const answer = await call('POST', '/api/stellar/passkey/agent-pay', { contract: vault, to, amountUsd: 0.5 }, {
+      ...deps,
+      adapter: () => ({ ...(deps.adapter!(testnet) as PasskeyAdapter), readVault: async () => vaultState({ operator: signer }), policyPay: async () => outcome }),
+    })
+    assert.equal(answer.body.outcome, 'refused', label)
+    const viaBackend = await proofScriptAgentPay({ postJson: async () => ({ status: answer.status, body: answer.body }) })(vault, to, 0.5)
+    assert.deepEqual(viaBackend, want, `${label}, through the backend`)
+    // Direct: the adapter's outcome itself.
+    const direct = await proofScriptAgentPay({ policyPay: async () => outcome })(vault, to, 0.5)
+    assert.deepEqual(direct, want, `${label}, direct`)
+    // What a stop message prints is never a missing code, and the two refusal records need a
+    // typed name that only the vault's own refusal carries.
+    assert.doesNotMatch(String(viaBackend.name), /undefined/, label)
+    assert.equal(['PayeeNotAllowed', 'Frozen'].includes(String(viaBackend.name)), outcome.outcome === 'refused' && outcome.contractErrorIsOurs === true, label)
+  }
+  // A refused answer that carries neither a code nor a reason still gets words, not "#undefined".
+  const bare = await proofScriptAgentPay({ postJson: async () => ({ status: 409, body: { outcome: 'refused' } }) })(vault, to, 0.5)
+  assert.deepEqual(bare, { settled: false, name: 'no contract error: the answer gave no reason', code: undefined })
+  // The other arms are as they were: a settled payment, and an answer that is neither.
+  const hash = 'c3'.repeat(32)
+  assert.deepEqual(await proofScriptAgentPay({ postJson: async () => ({ status: 200, body: { outcome: 'settled', txHash: hash, ledger: 9 } }) })(vault, to, 0.5), { settled: true, hash, ledger: 9 })
+  assert.deepEqual(await proofScriptAgentPay({ policyPay: async () => ({ outcome: 'prepared', reason: 'no signer' }) })(vault, to, 0.5), { settled: false, other: 'prepared: no signer' })
 })
 
 test('a settled payment reports the hash, the ledger and an explorer link', async () => {
@@ -1146,6 +1577,7 @@ test('D3.5: set_frozen, withdraw and set_policy through execute() are relayed sh
     assert.equal(r.status, 501, fn)
     assert.equal(r.body.outcome, 'prepared')
     assert.equal(r.body.rule, 'smart-account-execute')
+    assert.deepEqual(spy.vaultCodes, [vault], 'the vault\'s own code is read live, once')
     assert.deepEqual(spy.codes, [smartAccount], 'the owner\'s code is read live before anything is forwarded')
   }
 })
@@ -1177,6 +1609,7 @@ test('REFUSAL: the relay never pays for an owner call on a recorded flagship vau
   assert.equal(r.body.code, 'flagship_vault')
   assert.deepEqual(spy.reads, [])
   assert.deepEqual(spy.codes, [])
+  assert.deepEqual(spy.vaultCodes, [], 'not even the vault\'s code: the id alone decides')
 })
 
 test('a relayed owner call names who paid its fee, read off the ledger rather than assumed', async () => {
@@ -1280,6 +1713,7 @@ test('X.4 REFUSAL: agent-pay refuses the flagship testnet vault by id, before an
   }
   assert.equal(paid, 0)
   assert.deepEqual(spy.reads, [])
+  assert.deepEqual(spy.vaultCodes, [])
 })
 
 test('X.4 REFUSAL: agent-pay will not pay from a vault our key operates when a G... account owns it', async () => {
@@ -1361,6 +1795,118 @@ test('X.4 REFUSAL: agent-pay refuses the SOW 2 evidence vaults by id, while the 
     testnet.contracts.walletOwnedVault = before.d2
     if (before.d3 === undefined) delete testnet.contracts.devicePasskeyVault
     if (before.d2 === undefined) delete testnet.contracts.walletOwnedVault
+  }
+})
+
+// ── agent-pay reads the vault's own code before its views ───────────────────────
+
+test('agent-pay refuses a contract that runs no vault build of ours before any view is read or anything is signed', async () => {
+  // The default views below would pass every later check (our signer as operator, a demo
+  // smart account as owner, the registry token, the allowlist on), which is the point: a
+  // contract can answer its views any way it likes, so they are never asked.
+  type Code = Awaited<ReturnType<PasskeyAdapter['readExecutableWasmHash']>>
+  const cases: [string, () => Promise<Code>, string, number][] = [
+    ['another wasm', async () => ({ ...VAULT_CODE, wasmHash: 'ee'.repeat(32) }), 'vault_code_mismatch', 403],
+    ['a Stellar Asset Contract', async () => ({ ...VAULT_CODE, executable: 'stellar-asset', wasmHash: null }), 'not_a_spend_vault', 403],
+    ['nothing deployed', async () => ({ ...VAULT_CODE, found: false, executable: null, wasmHash: null, liveUntilLedger: null }), 'not_a_spend_vault', 403],
+    ['an instance that could not be read', async () => { throw new Error('getLedgerEntries did not answer') }, 'rpc_error', 502],
+  ]
+  for (const [label, readCode, code, status] of cases) {
+    let paid = 0
+    const { deps, spy } = stubs({
+      readExecutableWasmHash: async (v: string) => { spy.vaultCodes.push(v); return readCode() },
+      policyPay: async () => { paid += 1; throw new Error('must not pay') },
+    })
+    const vault = contractId()
+    const r = await call('POST', '/api/stellar/passkey/agent-pay', { contract: vault, to: accountId(), amountUsd: 0.1 }, deps)
+    assert.equal(r.status, status, `${label}: ${JSON.stringify(r.body)}`)
+    assert.equal(r.body.ok, false)
+    assert.equal(r.body.code, code, label)
+    assert.match(String(r.body.reason), /Nothing was submitted/, label)
+    if (code === 'rpc_error') assert.match(String(r.body.reason), /getLedgerEntries did not answer/, 'the read error is kept for the refusal')
+    assert.deepEqual(spy.vaultCodes, [vault], `${label}: the code is the one read made`)
+    assert.deepEqual(spy.reads, [], `${label}: no view of that contract is read`)
+    assert.deepEqual(spy.codes, [], `${label}: nor its owner's code`)
+    assert.equal(paid, 0, `${label}: pay() is never reached, so nothing is signed`)
+  }
+})
+
+test('agent-pay refuses a vault on our own build that holds another token, before anything is signed, on either network', async () => {
+  let paid = 0
+  const other = contractId()
+  const { deps, spy, signer } = stubs({
+    readVault: async (v: string) => { spy.reads.push(v); return vaultState({ operator: signer, token: other }) },
+    policyPay: async () => { paid += 1; throw new Error('must not pay') },
+  })
+  const vault = contractId()
+  const r = await call('POST', '/api/stellar/passkey/agent-pay', { contract: vault, to: accountId(), amountUsd: 0.1 }, deps)
+  assert.equal(r.status, 403, JSON.stringify(r.body))
+  assert.equal(r.body.code, 'token_mismatch')
+  assert.match(String(r.body.reason), new RegExp(other))
+  assert.match(String(r.body.reason), new RegExp(TOKEN))
+  assert.deepEqual(spy.reads, [vault])
+  assert.deepEqual(spy.codes, [], 'the owner read is not spent on a vault already refused')
+  assert.equal(paid, 0)
+
+  // Pubnet checks its own registry token, and its own builds: testnet's USDC is another token
+  // there, and testnet's newest build is code pubnet never had from us.
+  const pubnetToken = pubnet.settlementTokens![0]!.address
+  assert.notEqual(pubnetToken, TOKEN)
+  const onPubnet = (wasmHash: string) =>
+    stubs({
+      readExecutableWasmHash: async () => ({ ...VAULT_CODE, wasmHash }),
+      readVault: async () => vaultState({ operator: signer, token: TOKEN }),
+      policyPay: async () => { paid += 1; throw new Error('must not pay') },
+    })
+  const asked = { network: 'stellar', contract: contractId(), to: accountId(), amountUsd: 0.01 }
+  const held = await call('POST', '/api/stellar/passkey/agent-pay', asked, { ...onPubnet(pubnet.contracts.spendVaultWasmHash!).deps, signerAddress: () => signer })
+  assert.equal(held.status, 403, JSON.stringify(held.body))
+  assert.equal(held.body.code, 'token_mismatch')
+  assert.match(String(held.body.reason), new RegExp(pubnetToken))
+  const newer = await call('POST', '/api/stellar/passkey/agent-pay', asked, { ...onPubnet(testnet.contracts.spendVaultWasmHash!).deps, signerAddress: () => signer })
+  assert.equal(newer.status, 403, JSON.stringify(newer.body))
+  assert.equal(newer.body.code, 'vault_code_mismatch')
+  assert.equal(paid, 0)
+})
+
+test('a demo vault on every build the registry records still reaches pay(), on either network: code, then views, then the payment', async () => {
+  // Each network on its own terms: its own builds, settlement token and account code, and an
+  // amount inside its own cap. Pubnet's cap is a cent, so a cent is what it is asked for.
+  const nets = [
+    { chain: testnet, named: {}, amountUsd: 0.1, raw: '1000000' },
+    { chain: pubnet, named: { network: 'stellar' }, amountUsd: 0.01, raw: '100000' },
+  ]
+  assert.equal(passkeyCaps(pubnet).agentPayMaxUsd, 0.01, 'the pubnet amount above is the pubnet cap itself')
+  assert.notEqual(pubnet.settlementTokens![0]!.address, TOKEN, 'the two networks settle in different token contracts')
+  for (const { chain, named, amountUsd, raw } of nets) {
+    const builds = chain.contracts.knownVaultWasmHashes ?? []
+    assert.ok(builds.length > 0, `${chain.id} records its vault builds`)
+    for (const build of builds) {
+      const what = `${chain.id} ${build.version}`
+      const order: string[] = []
+      const vault = contractId()
+      const to = accountId()
+      const hash = 'c4'.repeat(32)
+      const { deps, signer } = stubs(
+        {
+          readExecutableWasmHash: async (v: string) => { order.push(`code ${v}`); return { ...VAULT_CODE, wasmHash: build.hash } },
+          readVault: async (v: string) => { order.push(`views ${v}`); return vaultState({ operator: signer, token: chain.settlementTokens![0]!.address }) },
+          policyPay: async (v: string, payee: string, amountRaw: bigint | string): Promise<CallOutcome> => {
+            order.push(`pay ${v} ${payee} ${String(amountRaw)}`)
+            return { outcome: 'settled', txHash: hash, ledger: 4760415, explorerUrl: `${chain.explorer}/tx/${hash}` }
+          },
+        },
+        // The owner is a smart account on this network's own account code.
+        { readCode: async () => ({ ...DEMO_CODE, wasmHash: chain.contracts.smartAccount!.wasmHash }) },
+      )
+      const r = await call('POST', '/api/stellar/passkey/agent-pay', { ...named, contract: vault, to, amountUsd }, deps)
+      assert.equal(r.status, 200, `${what}: ${JSON.stringify(r.body)}`)
+      assert.equal(r.body.ok, true, what)
+      assert.equal(r.body.caip2, chain.caip2, what)
+      assert.equal(r.body.txHash, hash)
+      assert.match(String(r.body.explorerUrl), new RegExp(`^${chain.explorer}/tx/`), what)
+      assert.deepEqual(order, [`code ${vault}`, `views ${vault}`, `pay ${vault} ${to} ${raw}`], what)
+    }
   }
 })
 

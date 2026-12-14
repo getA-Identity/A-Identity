@@ -55,7 +55,8 @@
  */
 import type { ChainDescriptor } from '../chains/index.js'
 import { retiredEntry } from '../chains/retired.js'
-import { railChallenge, railPaidNetwork, railPaywallGate, railServeTool, railStatus, toolPriceUsd, type GatewayRailStatus, type RailDeps } from '../x402-gateway/index.js'
+import { amountText, parseJsonBounded } from '../json-text.js'
+import { forwardedFieldError, railChallenge, railPaidNetwork, railPaywallGate, railServeTool, railStatus, toolPriceUsd, type GatewayRailStatus, type RailDeps } from '../x402-gateway/index.js'
 import type { VtpDecision, VtpFlowDetail, VtpFlowOutcome, VtpFlowRecord } from '../storage.js'
 import { approvalUrlFor, FLOW_LOG_REFUSED_WRITE, FLOW_LOG_UNREADABLE, flowPath, flowUrl, holdsNoFlow, logFlowStoreFault, storageVtpStore, vtpChain, vtpReadClient, VTP_PUBLIC_ORIGIN, whyNoApproval, type VtpDeps, type VtpStore } from './context.js'
 import {
@@ -276,7 +277,7 @@ export function parseVtpInput(chain: ChainDescriptor, input: VtpInput): { ok: tr
 }
 
 type DecodedPayment =
-  | { ok: true; networks: string[]; nonce: string | null; from: string | null; to: string | null; value: string | null; signature: string | null }
+  | { ok: true; networks: string[]; nonce: string | null; from: string | null; to: string | null; value: string | null; signature: string | null; forwardedError: string | null }
   | { ok: false; reason: string }
 
 /** Read what a PAYMENT-SIGNATURE says before it is settled. Nothing here verifies a
@@ -286,7 +287,7 @@ type DecodedPayment =
 export function decodePayment(header: string): DecodedPayment {
   let p: unknown
   try {
-    p = JSON.parse(Buffer.from(header, 'base64').toString('utf8'))
+    p = parseJsonBounded(Buffer.from(header, 'base64').toString('utf8'))
   } catch {
     return { ok: false, reason: 'PAYMENT-SIGNATURE is not base64-encoded JSON' }
   }
@@ -298,14 +299,21 @@ export function decodePayment(header: string): DecodedPayment {
   const networks = [railPaidNetwork(p), typeof o.accepted?.network === 'string' ? o.accepted.network.trim() : undefined].filter(
     (n): n is string => typeof n === 'string' && n.length > 0,
   )
+  const signature = typeof o.payload?.signature === 'string' ? o.payload.signature : null
   return {
     ok: true,
     networks: [...new Set(networks)],
     nonce,
     from,
     to: typeof auth?.to === 'string' ? auth.to : null,
-    value: auth?.value === undefined || auth?.value === null ? null : String(auth.value),
-    signature: typeof o.payload?.signature === 'string' ? o.payload.signature : null,
+    // An amount is read exactly as the rail reads it (amountText): a string, or a whole number
+    // as its digits. A one-element array or an object holding the price is not the price, so
+    // the shape check below refuses what the rail refuses and no row is reserved for it.
+    value: amountText(auth?.value),
+    signature,
+    // What the rail says of the fields it only hands on to Gateway: the two times, the offer
+    // accepted, the version and the size of the signature.
+    forwardedError: forwardedFieldError(p, signature ?? ''),
   }
 }
 
@@ -321,7 +329,8 @@ function paymentShapeError(chain: ChainDescriptor, payment: Extract<DecodedPayme
   if (!payTo || payment.to?.toLowerCase() !== payTo.toLowerCase()) return `authorization.to must be ${payTo}`
   const price = String(Math.round(toolPriceUsd('risk_check') * 10 ** chain.usdcDecimals))
   if (payment.value !== price) return `authorization.value must be exactly ${price}`
-  return null
+  // Last, as the rail asks it, so what was refused above is refused in the same words as before.
+  return payment.forwardedError
 }
 
 /** How old a refused attempt must be before its row is removed. */

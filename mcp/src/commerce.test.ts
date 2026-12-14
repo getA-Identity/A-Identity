@@ -1,12 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { AGENT_DOCUMENT_MAX_BYTES } from './bounded-body.js'
 import {
   computeMerchantVerdict,
+  discoverManifest,
   parseAgentManifest,
   reputationBand,
   merchantCheck,
+  MERCHANT_LOOKUPS_MAX,
   type MerchantSignals,
 } from './commerce.js'
+import { longDocument, PIECE_BYTES, type LongDocument } from './fixtures/long-document.js'
+import { MAX_JSON_DEPTH } from './json-text.js'
 
 /**
  * Unit tests for the pure parts of the commerce merchant check: the verdict ladder,
@@ -266,7 +271,7 @@ test('merchantCheck reports the rails of a spec-current card, so a paying agent 
     registrations: [{ agentId: 7, agentAddress: 'eip155:99999:8004/7' }],
     services: [{ name: 'checkout', endpoint: 'https://shop.example/x402/quote' }],
   }
-  const fakeFetch = (async () => ({ ok: true, status: 200, json: async () => card })) as unknown as typeof fetch
+  const fakeFetch = (async () => Response.json(card)) as typeof fetch
   const r = await merchantCheck(
     { url: 'https://shop.example' },
     {
@@ -318,9 +323,9 @@ test('merchantCheck end-to-end with injected deps: 404s tolerated, identity reso
   }
   const fakeFetch = (async (input: string | URL) => {
     const href = String(input)
-    if (href.endsWith('/.well-known/agent.json')) return { ok: false, status: 404, json: async () => ({}) }
-    return { ok: true, status: 200, json: async () => card }
-  }) as unknown as typeof fetch
+    if (href.endsWith('/.well-known/agent.json')) return Response.json({}, { status: 404 })
+    return Response.json(card)
+  }) as typeof fetch
   const r = await merchantCheck(
     { url: 'merchant.example' }, // bare domain: normalized to https://
     {
@@ -351,13 +356,7 @@ test('merchantCheck end-to-end with injected deps: 404s tolerated, identity reso
 })
 
 test('merchantCheck treats a 200 that is not JSON (SPA catch-all page) as no card, not a crash', async () => {
-  const htmlFetch = (async () => ({
-    ok: true,
-    status: 200,
-    json: async () => {
-      throw new SyntaxError('Unexpected token < in JSON')
-    },
-  })) as unknown as typeof fetch
+  const htmlFetch = (async () => new Response('<!doctype html><title>Shop</title>', { status: 200, headers: { 'content-type': 'text/html' } })) as typeof fetch
   const r = await merchantCheck(
     { url: 'https://spa.example', agentId: 'eip155:99999:8004/9' },
     {
@@ -376,4 +375,96 @@ test('merchantCheck treats a 200 that is not JSON (SPA catch-all page) as no car
   assert.equal(v.verdict, 'WARN')
   const codes = v.reasons.map((x) => x.code)
   assert.ok(codes.includes('manifest_not_found') && codes.includes('no_platform_history'), codes.join(','))
+})
+
+test('a card past the size limit is no card, and the rest of it is not read; one at the limit is read', async () => {
+  const opened: LongDocument[] = []
+  const serve = (bytes: number) => (async () => {
+    const doc = longDocument({ name: 'Padded Storefront', payments: ['x402'] }, bytes)
+    opened.push(doc)
+    return doc.response
+  }) as typeof fetch
+
+  const long = await discoverManifest('https://shop.example', serve(8 * AGENT_DOCUMENT_MAX_BYTES))
+  assert.deepEqual(long, { found: false, unreachable: false, url: null, manifest: null }, 'the host answered, with nothing we take for a card')
+  assert.equal(opened.length, 2, 'both well-known paths were asked')
+  for (const doc of opened) {
+    assert.equal(doc.dropped(), true)
+    assert.ok(doc.given() <= AGENT_DOCUMENT_MAX_BYTES + 2 * PIECE_BYTES, `${doc.given()} bytes were read`)
+  }
+
+  const atLimit = await discoverManifest('https://shop.example', serve(AGENT_DOCUMENT_MAX_BYTES))
+  assert.equal(atLimit.found, true)
+  assert.equal(atLimit.manifest?.name, 'Padded Storefront')
+  assert.deepEqual(atLimit.manifest?.rails, ['x402'])
+})
+
+test('a card nested past the limit is no card, and one at the limit is read', async () => {
+  const card = (levels: number) => `{"name":"Nested Storefront","extra":${'['.repeat(levels - 1)}${']'.repeat(levels - 1)}}`
+  const serve = (levels: number) => (async () => new Response(card(levels))) as typeof fetch
+  assert.equal((await discoverManifest('https://shop.example', serve(MAX_JSON_DEPTH + 1))).found, false)
+  assert.equal((await discoverManifest('https://shop.example', serve(20_000))).found, false)
+  assert.equal((await discoverManifest('https://shop.example', serve(MAX_JSON_DEPTH))).manifest?.name, 'Nested Storefront')
+})
+
+test('a registration that names a token id and nothing else is looked up by that id', async () => {
+  const asked: string[] = []
+  await merchantCheck({ url: 'https://shop.example' }, {
+    fetchImpl: (async () => Response.json({ name: 'One registration', registrations: [{ agentId: 7 }] })) as typeof fetch,
+    resolveIdentity: async (q) => {
+      asked.push(q)
+      return null
+    },
+    platformView: async () => null,
+  })
+  assert.deepEqual(asked, ['7'])
+})
+
+test('a card has its first 32 registrations looked up, and the answer says so when none of them resolved', async () => {
+  assert.equal(MERCHANT_LOOKUPS_MAX, 32)
+  const idOf = (n: number) => `eip155:99999:8004/${n}`
+  const run = async (declared: number, opts: { agentId?: string; found?: string; copies?: number } = {}) => {
+    const asked: string[] = []
+    let viewed: string[] = []
+    const registrations = Array.from({ length: declared }, (_, n) => ({ agentId: n, agentAddress: idOf(n) })).flatMap((r) => Array.from({ length: opts.copies ?? 1 }, () => r))
+    const r = await merchantCheck({ url: 'https://shop.example', ...(opts.agentId ? { agentId: opts.agentId } : {}) }, {
+      fetchImpl: (async () => Response.json({ name: 'Many registrations', registrations })) as typeof fetch,
+      resolveIdentity: async (q) => {
+        asked.push(q)
+        return q === opts.found ? { agentId: q, tokenId: 1, owner: '0x' + 'a'.repeat(40), registrationUri: '', domain: '', valid: false, registeredAt: '', chain: 'arc' } : null
+      },
+      platformView: async (queries) => {
+        viewed = queries
+        return null
+      },
+    })
+    assert.ok(!('error' in r))
+    const v = r as Exclude<typeof r, { error: string }>
+    return { v, asked, viewed, note: v.reasons.find((x) => x.code === 'registrations_not_all_read') }
+  }
+  const first32 = Array.from({ length: 32 }, (_, n) => idOf(n))
+
+  const many = await run(900)
+  assert.deepEqual(many.asked, first32)
+  assert.deepEqual(many.viewed, first32, 'our own records are asked about the same ones')
+  assert.equal(many.v.verdict, 'WARN')
+  assert.equal(many.note?.severity, 'info', 'a note beside the verdict, not a reason for it')
+  assert.equal(many.note?.detail, 'The agent card declares 900 registrations. Only the first 32 were looked up, and none of them resolved.')
+
+  // An id in the request is looked up first and is not one of the 32.
+  const named = await run(900, { agentId: 'eip155:1:8004/5' })
+  assert.deepEqual(named.asked, ['eip155:1:8004/5', ...first32])
+
+  // Nothing was left out, or something resolved: nothing to add.
+  const all = await run(32)
+  assert.deepEqual(all.asked, first32)
+  assert.equal(all.note, undefined)
+  const third = await run(900, { found: idOf(2) })
+  assert.deepEqual(third.asked, first32.slice(0, 3), 'the first that resolves ends the lookups')
+  assert.equal(third.v.identity?.agentId, idOf(2))
+  assert.equal(third.note, undefined)
+  // A registration listed again is one registration.
+  const repeated = await run(32, { copies: 5 })
+  assert.deepEqual(repeated.asked, first32)
+  assert.equal(repeated.note, undefined)
 })

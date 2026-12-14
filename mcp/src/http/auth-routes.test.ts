@@ -127,3 +127,36 @@ test('auth.md says how to get a Bearer token from a wallet or an email link, and
   assert.equal(guestCaller?.method, 'guest', 'the login does not prove the address, so it is a guest')
   assert.equal(mcpCallerFor(guestCaller), undefined, 'and /mcp treats it as no session, whichever address it names')
 })
+
+test('every sign-in route answers a body field of the wrong type with 400 naming it, and burns nothing', async () => {
+  // No session reaches these routes, so the body is whatever JSON a caller sent. A field that is
+  // a number, an object or an array is refused before a string method meets it.
+  const cases: [string, unknown, string][] = [
+    ['/api/auth/login', { email: 'typed@auth-routes.test', name: 1 }, 'name must be a string'],
+    ['/api/auth/login', { email: { toString: 1 } }, 'email must be a string'],
+    ['/api/auth/verify', { address: 1, message: 'm', signature: 's' }, 'address must be a string'],
+    ['/api/auth/verify', { address: 'G', message: {}, signature: [] }, 'message and signature must be strings'],
+    ['/api/auth/magic/request', { email: ['typed@auth-routes.test'] }, 'email must be a string'],
+    ['/api/auth/magic/verify', { token: { toString: 1 } }, 'token must be a string'],
+    ['/api/auth/nonce', { address: { toString: 1 } }, 'valid address required'],
+    // A purpose that is sent has to be a string; any other type is not read as a plain sign-in.
+    ['/api/auth/nonce', { address: `0x${'ab'.repeat(20)}`, purpose: 5 }, 'purpose must be a string'],
+    ['/api/auth/nonce', { address: `0x${'ab'.repeat(20)}`, purpose: ['link'] }, 'purpose must be a string'],
+    // An email is measured before it is matched: 255 characters is one more than any address has.
+    ['/api/auth/magic/request', { email: `${'a'.repeat(242)}@example.test` }, 'A valid email is required'],
+  ]
+  for (const [path, body, error] of cases) {
+    const out = await postAuth(path, body)
+    assert.equal(out.status, 400, `${path} ${JSON.stringify(body)}`)
+    assert.deepEqual(out.body, { error }, path)
+  }
+
+  // A signature of the wrong type is a 400, and the nonce it came with still works afterwards.
+  const me = Keypair.random()
+  const n = issueNonce(me.publicKey())
+  assert.ok(n)
+  const typed = await consumeWalletProof({ address: me.publicKey(), message: n.message, signature: 1 })
+  assert.deepEqual(typed, { ok: false, status: 400, error: 'signature must be a string' })
+  const real = await consumeWalletProof({ address: me.publicKey(), message: n.message, signature: sign(me, n.message) })
+  assert.equal(real.ok, true, 'the nonce survived the refused body')
+})

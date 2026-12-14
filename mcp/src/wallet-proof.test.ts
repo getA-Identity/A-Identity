@@ -27,6 +27,25 @@ test('walletEcosystemOf: an address is recognised by its shape, or refused', () 
   assert.equal(walletEcosystemOf(''), null)
 })
 
+test('a proof field sent as anything but a string is not an address and not a proof, and nothing throws', async () => {
+  // The sign-in routes pass fields of a JSON body straight through, so any JSON value can arrive.
+  for (const value of [1, true, null, undefined, {}, [], [EVM], { toString: 1 }, { trim: 1 }]) {
+    assert.equal(walletEcosystemOf(value), null, JSON.stringify(value) ?? 'undefined')
+  }
+  const account = privateKeyToAccount(generatePrivateKey())
+  const message = signInMessage(account.address.toLowerCase(), 'nonce-typed')
+  const signature = await account.signMessage({ message })
+  const odd = [1, {}, [signature], { toString: 1 }] as never[]
+  for (const value of odd) {
+    for (const ecosystem of ['evm', 'stellar', 'algorand'] as const) {
+      assert.equal(await verifyWalletProof({ ecosystem, address: value, message, signature }), false, `${ecosystem} address ${JSON.stringify(value)}`)
+      assert.equal(await verifyWalletProof({ ecosystem, address: account.address, message: value, signature }), false, `${ecosystem} message`)
+      assert.equal(await verifyWalletProof({ ecosystem, address: account.address, message, signature: value }), false, `${ecosystem} signature`)
+    }
+  }
+  assert.equal(await verifyWalletProof({ ecosystem: 'evm', address: account.address, message, signature }), true, 'the strings themselves still verify')
+})
+
 test('normalizeWalletAddress: EVM lowercases, base32 ecosystems keep their case', () => {
   assert.equal(normalizeWalletAddress(EVM, 'evm'), EVM.toLowerCase())
   assert.equal(normalizeWalletAddress(STELLAR, 'stellar'), STELLAR)

@@ -351,3 +351,66 @@ test('a payment naming a network this challenge does not settle on is refused', 
   assert.equal(r.success, false)
   if (!r.success) assert.equal(r.code, 'unsupported_network')
 })
+
+test('a network that is not a string, or an index that is not a number, is refused with nothing sent to the facilitator, and the same document in its own types settles', async () => {
+  const { group, txId } = buildGroup()
+  const run = async (payload: unknown) => {
+    const net = mockNet(txId)
+    const persisted: AlgorandSettlementRecord[] = []
+    let logReads = 0
+    const r = await settleAlgorandPayment({
+      chain, token, requirements: REQ, payload, facilitator: 'https://facilitator.example',
+      deps: {
+        fetcher: net.fetcher, sleep: async () => {}, attempts: 1,
+        persist: async (rec) => { persisted.push(rec) },
+        loadResult: async () => { logReads += 1; return { ok: true, rows: [] } },
+        meta: { tool: 'verify_agent', baseUsd: 0.001 },
+      },
+    })
+    return { r, calls: net.calls, persisted, logReads }
+  }
+  const genuine = payloadOf(group)
+  // Read through String() and Number(), the first four of these were the genuine network and
+  // index, so the document went to the facilitator as sent.
+  const cases: [string, unknown, RegExp][] = [
+    ['network as a one-element array', { ...genuine, network: [genuine.network] }, /names its network as something other than a string/],
+    ['index as a one-element array', { ...genuine, payload: { paymentGroup: group, paymentIndex: [1] } }, /paymentIndex must be a number/],
+    ['index as a string', { ...genuine, payload: { paymentGroup: group, paymentIndex: '1' } }, /paymentIndex must be a number/],
+    ['index as true', { ...genuine, payload: { paymentGroup: group, paymentIndex: true } }, /paymentIndex must be a number/],
+    ['network as a number', { ...genuine, network: 5 }, /names its network as something other than a string/],
+    ['network as an object', { ...genuine, network: { caip2: genuine.network } }, /names its network as something other than a string/],
+    ['index as a fraction', { ...genuine, payload: { paymentGroup: group, paymentIndex: 1.5 } }, /paymentIndex must be a number/],
+  ]
+  for (const [label, payload, why] of cases) {
+    const { r, calls, persisted, logReads } = await run(payload)
+    assert.equal(r.success, false, label)
+    if (!r.success) {
+      assert.equal(r.code, 'malformed_payload', label)
+      assert.match(r.errorReason, why, label)
+    }
+    assert.equal(calls.length, 0, `${label}: nothing is sent to the facilitator`)
+    assert.equal(persisted.length, 0, `${label}: no row`)
+    assert.equal(logReads, 0, label)
+  }
+  // Index 0 is an index: the payment can be the first of its group, and the only one in it.
+  const alone = buildGroup()
+  const single = { ...genuine, payload: { paymentGroup: [alone.group[1]], paymentIndex: 0 } }
+  const first = verifyAlgorandGroup(single, REQ)
+  assert.ok(first.ok, first.ok ? '' : first.reason)
+  assert.equal(first.payer, buyer.addr.toString())
+  // The index is read where the group is verified, so that function refuses the same forms alone.
+  for (const paymentIndex of [[1], '1', true, 1.5]) {
+    const v = verifyAlgorandGroup({ ...genuine, payload: { paymentGroup: group, paymentIndex } }, REQ)
+    assert.equal(v.ok, false, JSON.stringify(paymentIndex))
+    if (!v.ok) assert.equal(v.code, 'malformed_payload')
+  }
+  // The same document in its own types settles, and so does one that names no network at all.
+  for (const payload of [genuine, { ...genuine, network: undefined }, { ...genuine, network: null }]) {
+    const { r, calls, persisted } = await run(payload)
+    assert.ok(r.success, r.success ? '' : r.errorReason)
+    assert.equal(calls.filter((u) => u.endsWith('/verify')).length, 1)
+    assert.equal(calls.filter((u) => u.endsWith('/settle')).length, 1)
+    assert.equal(persisted.length, 1)
+    assert.equal(persisted[0].outcome, 'settled')
+  }
+})

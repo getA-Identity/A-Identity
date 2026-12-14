@@ -25,6 +25,7 @@ import {
   parsePasskeyPublicKey,
   requestedNetwork,
   smartAccountCodeVerdict,
+  spendVaultCodeVerdict,
   ozRelayOutcome,
   ozRelayRequest,
   passkeyAgentPayPlan,
@@ -38,6 +39,7 @@ import {
   relayPreflight,
   type OzRelayOutcome,
   type PasskeyRelayLimits,
+  type RelayLive,
   type RelayPreflightOk,
 } from './stellar-passkey.js'
 
@@ -517,13 +519,36 @@ test('a decoder refusal is passed through rather than replaced with a generic on
 
 /** The live read of a demo smart account: deployed, and running the registry's account wasm. */
 const DEMO_CODE = { found: true, executable: 'wasm', wasmHash: WASM }
+/** The token every testnet vault this flow deploys holds: the registry's first settlement token. */
+const TOKEN = testnet.settlementTokens![0]!.address
+/** A demo vault's own code, its live read and the registry facts the operator gate checks it against. */
+const VAULT = {
+  vaultCode: { found: true, executable: 'wasm', wasmHash: testnet.contracts.spendVaultWasmHash! },
+  vaultBuilds: testnet.contracts.knownVaultWasmHashes,
+  expectedToken: TOKEN,
+}
 const decide = (
   p: RelayPreflightOk,
-  vault: { owner: string; operator: string } | null,
+  // A vault here holds the registry's token unless a test names another one.
+  vault: { owner: string; operator: string; token?: string } | null,
   signer: string | null,
   accountCode: { found: boolean; executable: string | null; wasmHash: string | null } | null = DEMO_CODE,
   flagship: string[] = [],
-) => relayDecision(p, { vault, signer, accountCode, expectedWasmHash: WASM, flagship })
+  // The vault's own code and the registry's builds: the build testnet deploys today, unless a test says otherwise.
+  code: Pick<RelayLive, 'vaultCode' | 'vaultBuilds'> = VAULT,
+  // The registry's settlement token for the network; null is a chain that declares none.
+  expectedToken: string | null = TOKEN,
+) =>
+  relayDecision(p, {
+    vaultCode: code.vaultCode,
+    vaultBuilds: code.vaultBuilds,
+    vault: vault ? { token: TOKEN, ...vault } : null,
+    expectedToken: expectedToken ?? undefined,
+    signer,
+    accountCode,
+    expectedWasmHash: WASM,
+    flagship,
+  })
 
 const preOk = (over: Partial<RelayPreflightOk> = {}): RelayPreflightOk => ({
   ok: true,
@@ -600,6 +625,121 @@ test('REFUSAL: an owner call signed by a contract that is not the owner is refus
   const r = decide(p, { owner, operator: signer }, signer)
   assert.equal(r.ok, false)
   if (!r.ok) assert.equal(r.code, 'not_owner')
+})
+
+test('REFUSAL: an owner call is relayed only onto one of our vault builds, decided before either view is weighed', () => {
+  // Views that pass every other check: our signer as operator, and the calling smart account,
+  // on the registry's account code, as owner. Any contract can answer that way and the request
+  // names the contract, which is why its code is decided on before them.
+  const signer = accountId()
+  const smartAccount = contractId()
+  const views = { owner: smartAccount, operator: signer }
+  const rules = [preOk({ smartAccount }), preOk({ rule: 'owner-call', smartAccount: null, authAddresses: [smartAccount] })]
+  const cases: [Pick<RelayLive, 'vaultCode' | 'vaultBuilds'>, string, number][] = [
+    [{ ...VAULT, vaultCode: { found: true, executable: 'wasm', wasmHash: 'ee'.repeat(32) } }, 'vault_code_mismatch', 403],
+    [{ ...VAULT, vaultCode: { found: true, executable: 'stellar-asset', wasmHash: null } }, 'not_a_spend_vault', 403],
+    [{ ...VAULT, vaultCode: { found: true, executable: null, wasmHash: null } }, 'not_a_spend_vault', 403],
+    [{ ...VAULT, vaultCode: { found: false, executable: null, wasmHash: null } }, 'not_a_spend_vault', 403],
+    [{ ...VAULT, vaultCode: null }, 'rpc_error', 502],
+    [{ ...VAULT, vaultBuilds: undefined }, 'network_not_served', 403],
+    [{ ...VAULT, vaultBuilds: [] }, 'network_not_served', 403],
+  ]
+  for (const p of rules) {
+    assert.equal(decide(p, views, signer).ok, true, `${p.rule}: the same views on a registry build pass`)
+    for (const [code, want, status] of cases) {
+      const r = decide(p, views, signer, DEMO_CODE, [], code)
+      assert.equal(r.ok, false, `${p.rule} ${want}`)
+      if (!r.ok) {
+        assert.equal(r.code, want)
+        assert.equal(r.status, status)
+        assert.match(r.reason, /Nothing was forwarded\.$/)
+      }
+      // The code is refused before the views are looked at, so an unread view changes nothing.
+      const unread = decide(p, null, signer, DEMO_CODE, [], code)
+      assert.ok(!unread.ok && unread.code === want && unread.status === status, `${p.rule} ${want}, views unread`)
+    }
+  }
+  // Every build the registry records passes on its own network, and a build published for
+  // testnet only is not one pubnet ever had from us.
+  for (const chain of [testnet, pubnet]) {
+    const builds = chain.contracts.knownVaultWasmHashes
+    for (const b of builds ?? []) {
+      const r = decide(rules[0], views, signer, DEMO_CODE, [], { vaultCode: { found: true, executable: 'wasm', wasmHash: b.hash }, vaultBuilds: builds })
+      assert.equal(r.ok, true, `${chain.id} ${b.version}`)
+    }
+  }
+  const onPubnet = decide(rules[0], views, signer, DEMO_CODE, [], { vaultCode: VAULT.vaultCode, vaultBuilds: pubnet.contracts.knownVaultWasmHashes })
+  assert.ok(!onPubnet.ok && onPubnet.code === 'vault_code_mismatch', 'the build testnet deploys today is not a pubnet build')
+  // The two refusals that need no read still come first, so neither waits on the code.
+  const recorded = decide(preOk({ smartAccount, vault: testnet.contracts.spendVault! }), views, signer, DEMO_CODE, flagshipVaults(testnet), { ...VAULT, vaultCode: null })
+  assert.ok(!recorded.ok && recorded.code === 'flagship_vault')
+  const noSigner = decide(rules[0], views, null, DEMO_CODE, [], { ...VAULT, vaultCode: null })
+  assert.ok(!noSigner.ok && noSigner.code === 'no_operator')
+  // A deploy and an account change reach no vault, so no vault code is asked of them.
+  const none = { vaultCode: null, vaultBuilds: undefined }
+  assert.equal(decide(preOk({ rule: 'smart-account-deploy', vault: null, smartAccount: null, method: null }), null, null, null, [], none).ok, true)
+  assert.equal(decide(preOk({ rule: 'smart-account-admin', vault: null, smartAccount, method: 'add_context_rule' }), null, null, DEMO_CODE, [], none).ok, true)
+})
+
+test('REFUSAL: an owner call is relayed only onto a vault that holds the registry token, decided before the owner is weighed', () => {
+  // One of our builds can be instantiated around any token, naming our signer as operator and
+  // a smart account on the registry's code as owner. Every other check passes for such a
+  // vault, so the token is what tells it from one this flow deployed.
+  const signer = accountId()
+  const smartAccount = contractId()
+  const other = contractId()
+  const rules = [preOk({ smartAccount }), preOk({ rule: 'owner-call', smartAccount: null, authAddresses: [smartAccount] })]
+  const held: [string, string, RegExp][] = [
+    ['another token', other, new RegExp(`holds the token ${other}, read live, and every vault this flow deploys holds ${TOKEN}, the settlement token the registry records for this network`)],
+    ["the other network's settlement token", pubnet.settlementTokens![0]!.address, new RegExp(`holds the token ${pubnet.settlementTokens![0]!.address}, read live`)],
+    ['a token that was not read', '', /holds the token \(none read\), read live/],
+  ]
+  for (const p of rules) {
+    assert.equal(decide(p, { owner: smartAccount, operator: signer, token: TOKEN }, signer).ok, true, `${p.rule}: the registry token passes`)
+    assert.equal(decide(p, { owner: smartAccount, operator: signer, token: ` ${TOKEN}\n` }, signer).ok, true, `${p.rule}: read with stray whitespace, it is still that token`)
+    for (const [label, token, words] of held) {
+      const what = `${p.rule}, ${label}`
+      const r = decide(p, { owner: smartAccount, operator: signer, token }, signer)
+      assert.equal(r.ok, false, what)
+      if (!r.ok) {
+        assert.equal(r.code, 'token_mismatch', what)
+        assert.equal(r.status, 403, what)
+        assert.match(r.reason, new RegExp(`^vault ${p.vault} holds the token `), what)
+        assert.match(r.reason, words, what)
+        assert.match(r.reason, /so this relay will not pay for calls on it\. Nothing was forwarded\.$/, what)
+      }
+      // Decided before the owner is weighed: an owner that is an account, an owner who is not
+      // the caller, and an owner whose code was never read all get this same answer.
+      for (const [why, owner, accountCode] of [
+        ['the owner is an account', accountId(), DEMO_CODE],
+        ['the owner is another contract', contractId(), DEMO_CODE],
+        ["the owner's code was not read", smartAccount, null],
+      ] as const) {
+        const before = decide(p, { owner, operator: signer, token }, signer, accountCode)
+        assert.ok(!before.ok && before.code === 'token_mismatch' && before.status === 403, `${what}: ${why}`)
+      }
+    }
+    // Whose vault it is still comes first, and the code before that.
+    const theirs = decide(p, { owner: smartAccount, operator: accountId(), token: other }, signer)
+    assert.ok(!theirs.ok && theirs.code === 'not_our_vault', `${p.rule}: the operator is weighed before the token`)
+    const otherCode = decide(p, { owner: smartAccount, operator: signer, token: other }, signer, DEMO_CODE, [], { ...VAULT, vaultCode: { found: true, executable: 'wasm', wasmHash: 'ee'.repeat(32) } })
+    assert.ok(!otherCode.ok && otherCode.code === 'vault_code_mismatch', `${p.rule}: the code is weighed before the token`)
+    // A chain that declares no settlement token has nothing to hold a vault against.
+    const undeclared = decide(p, { owner: smartAccount, operator: signer, token: TOKEN }, signer, DEMO_CODE, [], VAULT, null)
+    assert.equal(undeclared.ok, false, p.rule)
+    if (!undeclared.ok) {
+      assert.equal(undeclared.code, 'network_not_served')
+      assert.equal(undeclared.status, 403)
+      assert.match(undeclared.reason, /declares no settlement token.*Nothing was forwarded\.$/)
+    }
+  }
+  // Each network is held to its own token: pubnet's passes where pubnet's is expected.
+  const pubnetToken = pubnet.settlementTokens![0]!.address
+  assert.notEqual(pubnetToken, TOKEN)
+  assert.equal(decide(rules[0], { owner: smartAccount, operator: signer, token: pubnetToken }, signer, DEMO_CODE, [], VAULT, pubnetToken).ok, true)
+  // A deploy and an account change read no vault, so no token is asked of them.
+  assert.equal(decide(preOk({ rule: 'smart-account-deploy', vault: null, smartAccount: null, method: null }), null, null, null, [], VAULT, null).ok, true)
+  assert.equal(decide(preOk({ rule: 'smart-account-admin', vault: null, smartAccount, method: 'add_context_rule' }), null, null, DEMO_CODE, [], VAULT, null).ok, true)
 })
 
 // ── the relayer's wire shape ─────────────────────────────────────────────────────
@@ -1090,7 +1230,7 @@ test('the operator refuses every recorded vault, the SOW 2 evidence vaults inclu
     assert.ok(refused.includes(v), `${v} must be refused to the operator key`)
   }
   const signer = accountId()
-  const g = operatorGate(d3, { flagship: refused, signer, live: { owner: contractId(), operator: signer, allowlistEnabled: true }, ownerCode: DEMO_CODE, expectedWasmHash: WASM })
+  const g = operatorGate(d3, { flagship: refused, signer, ...VAULT, live: { owner: contractId(), operator: signer, token: TOKEN, allowlistEnabled: true }, ownerCode: DEMO_CODE, expectedWasmHash: WASM })
   assert.equal(g.ok, false)
   if (!g.ok) assert.equal(g.code, 'flagship_vault')
   // The relay's list is the narrower one: the D3 vault's owner calls go through it.
@@ -1225,7 +1365,7 @@ test('X.4: the operator key pays only from a vault owned by a smart account runn
   const signer = accountId()
   const owner = contractId()
   const vault = contractId()
-  const g = operatorGate(vault, { flagship: [], signer, live: { owner, operator: signer, allowlistEnabled: true }, ownerCode: DEMO_CODE, expectedWasmHash: WASM })
+  const g = operatorGate(vault, { flagship: [], signer, ...VAULT, live: { owner, operator: signer, token: TOKEN, allowlistEnabled: true }, ownerCode: DEMO_CODE, expectedWasmHash: WASM })
   assert.equal(g.ok, true)
   if (g.ok) assert.equal(g.owner, owner)
 })
@@ -1235,7 +1375,7 @@ test('X.4 REFUSAL: a vault the same key operates but a G... account owns is not 
   // person's account owns it. The first version of agent-pay would have paid from it.
   const signer = accountId()
   const vault = contractId()
-  const g = operatorGate(vault, { flagship: [], signer, live: { owner: accountId(), operator: signer, allowlistEnabled: true }, ownerCode: null, expectedWasmHash: WASM })
+  const g = operatorGate(vault, { flagship: [], signer, ...VAULT, live: { owner: accountId(), operator: signer, token: TOKEN, allowlistEnabled: true }, ownerCode: null, expectedWasmHash: WASM })
   assert.equal(g.ok, false)
   if (!g.ok) {
     assert.equal(g.code, 'owner_not_contract')
@@ -1250,7 +1390,7 @@ test('X.4 REFUSAL: a demo vault whose allowlist is off, or unread, is not paid f
   const owner = contractId()
   const vault = contractId()
   for (const allowlistEnabled of [false, undefined as unknown as boolean, 'true' as unknown as boolean]) {
-    const g = operatorGate(vault, { flagship: [], signer, live: { owner, operator: signer, allowlistEnabled }, ownerCode: DEMO_CODE, expectedWasmHash: WASM })
+    const g = operatorGate(vault, { flagship: [], signer, ...VAULT, live: { owner, operator: signer, token: TOKEN, allowlistEnabled }, ownerCode: DEMO_CODE, expectedWasmHash: WASM })
     assert.equal(g.ok, false, String(allowlistEnabled))
     if (!g.ok) {
       assert.equal(g.code, 'allowlist_off')
@@ -1264,7 +1404,7 @@ test('X.4 REFUSAL: a demo vault whose allowlist is off, or unread, is not paid f
 test('X.4 REFUSAL: a recorded vault is refused by id before any other check', () => {
   const signer = accountId()
   for (const vault of flagshipVaults(testnet)) {
-    const g = operatorGate(vault, { flagship: flagshipVaults(testnet), signer, live: { owner: contractId(), operator: signer, allowlistEnabled: true }, ownerCode: DEMO_CODE, expectedWasmHash: WASM })
+    const g = operatorGate(vault, { flagship: flagshipVaults(testnet), signer, ...VAULT, live: { owner: contractId(), operator: signer, token: TOKEN, allowlistEnabled: true }, ownerCode: DEMO_CODE, expectedWasmHash: WASM })
     assert.equal(g.ok, false)
     if (!g.ok) assert.equal(g.code, 'flagship_vault')
   }
@@ -1274,12 +1414,12 @@ test('X.4 REFUSAL: a contract owner running other code, an unread owner, another
   const signer = accountId()
   const vault = contractId()
   const owner = contractId()
-  const base = { flagship: [], signer, live: { owner, operator: signer, allowlistEnabled: true }, ownerCode: DEMO_CODE, expectedWasmHash: WASM }
+  const base = { flagship: [], signer, ...VAULT, live: { owner, operator: signer, token: TOKEN, allowlistEnabled: true }, ownerCode: DEMO_CODE, expectedWasmHash: WASM }
   const cases: [Parameters<typeof operatorGate>[1], string, number][] = [
     [{ ...base, ownerCode: { found: true, executable: 'wasm', wasmHash: 'ee'.repeat(32) } }, 'smart_account_code_mismatch', 403],
     [{ ...base, ownerCode: { found: true, executable: 'stellar-asset', wasmHash: null } }, 'not_smart_account', 403],
     [{ ...base, ownerCode: null }, 'rpc_error', 502],
-    [{ ...base, live: { owner, operator: accountId(), allowlistEnabled: true } }, 'not_operator', 403],
+    [{ ...base, live: { owner, operator: accountId(), token: TOKEN, allowlistEnabled: true } }, 'not_operator', 403],
     [{ ...base, live: null }, 'rpc_error', 502],
     [{ ...base, signer: null }, 'no_operator', 503],
   ]
@@ -1298,6 +1438,84 @@ test('the code verdict needs the registry to name an account wasm at all', () =>
   assert.equal(v.ok, false)
   if (!v.ok) assert.equal(v.code, 'network_not_served')
   assert.equal(smartAccountCodeVerdict(contractId(), { ...DEMO_CODE, wasmHash: WASM.toUpperCase() }, WASM).ok, true, 'hex case is not identity')
+})
+
+test('the vault code verdict passes every build the registry records for the network, and nothing else', () => {
+  const vault = contractId()
+  for (const chain of [testnet, pubnet]) {
+    const builds = chain.contracts.knownVaultWasmHashes
+    assert.ok((builds ?? []).length > 0, `${chain.id} records its vault builds`)
+    for (const b of builds ?? []) {
+      assert.deepEqual(spendVaultCodeVerdict(vault, { found: true, executable: 'wasm', wasmHash: b.hash }, builds), { ok: true, version: b.version }, `${chain.id} ${b.version}`)
+      assert.equal(spendVaultCodeVerdict(vault, { found: true, executable: 'wasm', wasmHash: b.hash.toUpperCase() }, builds).ok, true, 'hex case is not identity')
+    }
+  }
+  // As recorded today, pubnet carries v0.1.0 only, so a vault on a testnet-only build is code
+  // pubnet never had from us. Appending a build to pubnet's list widens agent-pay there too,
+  // and this line is the one to update when ops does.
+  const pubnetBuilds = pubnet.contracts.knownVaultWasmHashes
+  const testnetOnly = (testnet.contracts.knownVaultWasmHashes ?? []).filter((b) => !(pubnetBuilds ?? []).some((p) => p.hash === b.hash))
+  assert.deepEqual(testnetOnly.map((b) => b.version), ['v0.1.1', 'v0.1.2'])
+  for (const b of testnetOnly) {
+    const v = spendVaultCodeVerdict(vault, { found: true, executable: 'wasm', wasmHash: b.hash }, pubnetBuilds)
+    assert.equal(v.ok, false, b.version)
+    if (!v.ok) assert.equal(v.code, 'vault_code_mismatch')
+  }
+  const builds = testnet.contracts.knownVaultWasmHashes
+  const cases: [Parameters<typeof spendVaultCodeVerdict>[1], Parameters<typeof spendVaultCodeVerdict>[2], string][] = [
+    [{ found: true, executable: 'wasm', wasmHash: 'ee'.repeat(32) }, builds, 'vault_code_mismatch'],
+    [{ found: true, executable: 'stellar-asset', wasmHash: null }, builds, 'not_a_spend_vault'],
+    [{ found: true, executable: null, wasmHash: null }, builds, 'not_a_spend_vault'],
+    [{ found: false, executable: null, wasmHash: null }, builds, 'not_a_spend_vault'],
+    [null, builds, 'rpc_error'],
+    [VAULT.vaultCode, undefined, 'network_not_served'],
+    [VAULT.vaultCode, [], 'network_not_served'],
+  ]
+  for (const [code, list, want] of cases) {
+    const v = spendVaultCodeVerdict(vault, code, list)
+    assert.equal(v.ok, false, want)
+    if (!v.ok) assert.equal(v.code, want)
+  }
+})
+
+test('X.4 REFUSAL: the operator key acts only on one of our vault builds holding the registry token, whatever the views say', () => {
+  // Views that pass every other check: our signer as operator, a demo smart account as
+  // owner, the registry token, the allowlist on. Any contract can answer that way, which is
+  // why the vault's own code is checked before them.
+  const signer = accountId()
+  const vault = contractId()
+  const owner = contractId()
+  const base = { flagship: [], signer, ...VAULT, live: { owner, operator: signer, token: TOKEN, allowlistEnabled: true }, ownerCode: DEMO_CODE, expectedWasmHash: WASM }
+  assert.equal(operatorGate(vault, base).ok, true)
+  const cases: [Parameters<typeof operatorGate>[1], string, number][] = [
+    [{ ...base, vaultCode: { found: true, executable: 'wasm', wasmHash: 'ee'.repeat(32) } }, 'vault_code_mismatch', 403],
+    [{ ...base, vaultCode: { found: true, executable: 'stellar-asset', wasmHash: null } }, 'not_a_spend_vault', 403],
+    [{ ...base, vaultCode: { found: false, executable: null, wasmHash: null } }, 'not_a_spend_vault', 403],
+    [{ ...base, vaultCode: null }, 'rpc_error', 502],
+    [{ ...base, vaultBuilds: undefined }, 'network_not_served', 403],
+    // The code is refused before the views are looked at, so an unread view changes nothing.
+    [{ ...base, vaultCode: null, live: null }, 'rpc_error', 502],
+    [{ ...base, live: { ...base.live, token: contractId() } }, 'token_mismatch', 403],
+    [{ ...base, live: { ...base.live, token: '' } }, 'token_mismatch', 403],
+    [{ ...base, expectedToken: undefined }, 'network_not_served', 403],
+  ]
+  for (const [input, code, status] of cases) {
+    const g = operatorGate(vault, input)
+    assert.equal(g.ok, false, code)
+    if (!g.ok) {
+      assert.equal(g.code, code)
+      assert.equal(g.status, status)
+      assert.match(g.reason, /Nothing was submitted/)
+    }
+  }
+  // A vault on our code holding another token names both tokens, so the refusal can be checked.
+  const other = contractId()
+  const g = operatorGate(vault, { ...base, live: { ...base.live, token: other } })
+  assert.equal(g.ok, false)
+  if (!g.ok) {
+    assert.match(g.reason, new RegExp(other))
+    assert.match(g.reason, new RegExp(TOKEN))
+  }
 })
 
 // ── SOW 2 D3.3: the deploy's owner is one passkey, read live ────────────────────

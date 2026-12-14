@@ -76,6 +76,8 @@ function fakeAdapter(
     wasmHash?: string
     owner?: string
     state?: Partial<VaultState>
+    /** What the token answers for its symbol, when the registry does not name the token. */
+    tokenSymbol?: unknown
     readVaultThrows?: Error
     exeThrows?: Error
     allowed?: boolean
@@ -132,7 +134,7 @@ function fakeAdapter(
     },
     async readTokenSymbol() {
       calls.push('readTokenSymbol')
-      return 'TOK'
+      return (o.tokenSymbol === undefined ? 'TOK' : o.tokenSymbol) as string
     },
     async isAllowed() {
       calls.push('isAllowed')
@@ -463,6 +465,164 @@ test('read: cached at most 5 s per contract, and a settled owner call busts it a
   const before = reads()
   await get(readUrl(VAULT), fake.deps)
   assert.equal(reads(), before + 1)
+})
+
+// -- the read holds a named contract's answers to what a vault returns ------------------
+
+/** A build we did not publish. */
+const OTHER_WASM = 'cd'.repeat(32)
+/**
+ * How long a refused read may take. The refusal computes nothing, so it takes about a
+ * millisecond; the bound is wide for a busy machine. Before the state was checked, decimals of
+ * 60000 took several seconds here (the power, then five paddings each trimmed by a pattern).
+ */
+const REFUSED_WITHIN_MS = 1000
+
+/** One read of LOOSE with this state under this build: the answer, the calls it cost and the time it took. */
+async function readWith(state: Record<string, unknown>, wasmHash: string, over: { tokenSymbol?: unknown } = {}) {
+  __clearStellarVaultCacheForTests()
+  const fake = fakeAdapter({ wasmHash, state: state as Partial<VaultState>, now: () => Date.parse('2026-10-02T10:00:00.000Z'), ...over })
+  const started = performance.now()
+  const r = await get(readUrl(LOOSE), fake.deps)
+  const tookMs = performance.now() - started
+  return { r, fake, tookMs }
+}
+
+/** The refusal each build gets for `field`, with nothing computed, nothing read after the state and nothing cached. */
+async function assertRefused(state: Record<string, unknown>, field: string, label: string) {
+  for (const [wasmHash, status, code] of [[OTHER_WASM, 422, 'not_a_spend_vault'], [V010, 502, 'read_failed']] as const) {
+    const { r, fake, tookMs } = await readWith(state, wasmHash)
+    const where = `${label} (${code})`
+    assert.equal(r.status, status, where)
+    assert.equal(r.body?.error, code, where)
+    assert.equal(r.body?.code, code, where)
+    assert.equal(r.body?.field, field, where)
+    assert.equal(r.body?.wasmHash, wasmHash, where)
+    assert.equal(typeof r.body?.reason, 'string')
+    assert.ok(String(r.body?.reason).length < 420, `the reason quotes no long value (${String(r.body?.reason).length} characters)`)
+    assert.equal(r.body?.at, status === 502 ? '2026-10-02T10:00:00.000Z' : undefined, where)
+    // No amount was computed and no body was built: the answer is the refusal and nothing else.
+    assert.deepEqual(Object.keys(r.body ?? {}).sort(), status === 502 ? ['at', 'code', 'error', 'field', 'reason', 'wasmHash'] : ['code', 'error', 'field', 'reason', 'wasmHash'], where)
+    // Nothing was read after the state: no symbol was asked of the token this contract names.
+    assert.deepEqual(fake.calls, ['readExecutableWasmHash', 'readVault'], where)
+    assert.ok(tookMs < REFUSED_WITHIN_MS, `${where} answered in ${tookMs.toFixed(1)} ms`)
+    // Nothing was cached: the same request reads the contract again.
+    const again = await get(readUrl(LOOSE), fake.deps)
+    assert.equal(again.status, status, where)
+    assert.deepEqual(fake.calls, ['readExecutableWasmHash', 'readVault', 'readExecutableWasmHash', 'readVault'], where)
+  }
+}
+
+test('read: decimals no amount can be scaled by are refused before anything is computed, 422 for an unknown build and 502 for a known one', async () => {
+  for (const decimals of [31, 60000, 4294967295, NaN, -7, 7.5]) {
+    await assertRefused({ decimals }, 'decimals', `decimals ${decimals}`)
+  }
+  // The answer says which field and what it held, in words that are short.
+  const { r } = await readWith({ decimals: 60000 }, OTHER_WASM)
+  assert.equal(
+    r.body?.reason,
+    `${LOOSE} on ${testnet.name} does not answer the AgentSpendPolicy views as a vault does (its answer for decimals was 60000, and a vault's is a whole number from 0 to 30), and wasm ${OTHER_WASM} is not a build we published.`,
+  )
+  const known = await readWith({ decimals: 60000 }, V010)
+  assert.equal(
+    known.r.body?.reason,
+    `the vault's views could not be used on ${testnet.name}: its answer for decimals was 60000, and a vault's is a whole number from 0 to 30. Nothing is shown rather than a number built from it.`,
+  )
+})
+
+test('read: decimals of 0, 7, 18 and 30 answer the same amounts as before', async () => {
+  // [decimals, dailyCap, spentToday, remainingToday, autoApproveMax, balance] for the state the
+  // stand-in returns, as the read answered them before the state was checked.
+  const before: [number, string, string, string, string, string][] = [
+    [0, '250000000', '30000000', '220000000', '50000000', '1000000000'],
+    [7, '25', '3', '22', '5', '100'],
+    [18, '0.00000000025', '0.00000000003', '0.00000000022', '0.00000000005', '0.000000001'],
+    [30, '0.00000000000000000000025', '0.00000000000000000000003', '0.00000000000000000000022', '0.00000000000000000000005', '0.000000000000000000001'],
+  ]
+  for (const [decimals, dailyCap, spentToday, remainingToday, autoApproveMax, balance] of before) {
+    for (const wasmHash of [V010, OTHER_WASM]) {
+      const { r, fake } = await readWith({ decimals }, wasmHash)
+      assert.equal(r.status, 200, `decimals ${decimals}`)
+      assert.equal(r.body?.decimals, decimals)
+      assert.deepEqual(r.body?.dailyCap, { raw: '250000000', display: dailyCap })
+      assert.deepEqual(r.body?.spentToday, { raw: '30000000', display: spentToday })
+      assert.deepEqual(r.body?.remainingToday, { raw: '220000000', display: remainingToday })
+      assert.deepEqual(r.body?.autoApproveMax, { raw: '50000000', display: autoApproveMax })
+      assert.deepEqual(r.body?.balance, { raw: '1000000000', display: balance })
+      assert.equal(r.body?.day, 20728)
+      assert.equal(r.body?.resetsAt, new Date(20729 * 86_400_000).toISOString())
+      assert.equal(r.body?.knownBuild, wasmHash === V010)
+      // A state that is read is cached as before: the second request costs no read.
+      const again = await get(readUrl(LOOSE), fake.deps)
+      assert.deepEqual(again.body, r.body)
+      assert.equal(fake.calls.filter((c) => c === 'readVault').length, 1)
+    }
+  }
+})
+
+test('read: an amount that is not a whole number, a day that is not a date and an owner that is not an address are refused the same way', async () => {
+  const cases: [Record<string, unknown>, string][] = [
+    [{ dailyCapRaw: '12.5' }, 'dailyCapRaw'],
+    [{ autoApproveMaxRaw: '1e9' }, 'autoApproveMaxRaw'],
+    [{ spentTodayRaw: 'thirty' }, 'spentTodayRaw'],
+    [{ balanceRaw: '' }, 'balanceRaw'],
+    [{ balanceRaw: '9'.repeat(41) }, 'balanceRaw'],
+    [{ balanceRaw: '9'.repeat(200_000) }, 'balanceRaw'],
+    [{ day: '100000000' }, 'day'],
+    [{ day: '9'.repeat(400) }, 'day'],
+    [{ day: 'today' }, 'day'],
+    [{ sessionKeyExpiry: '18446744073709551616' }, 'sessionKeyExpiry'],
+    [{ sessionKeyExpiry: 'never' }, 'sessionKeyExpiry'],
+    [{ owner: 'not-an-address' }, 'owner'],
+    [{ owner: 'G'.repeat(300_000) }, 'owner'],
+    [{ operator: 'C' + 'A'.repeat(55) }, 'operator'],
+    [{ token: 'USDC' }, 'token'],
+    [{ frozen: 'no' }, 'frozen'],
+    [{ allowlistEnabled: 0 }, 'allowlistEnabled'],
+  ]
+  for (const [state, field] of cases) await assertRefused(state, field, `${field} ${JSON.stringify(state).slice(0, 60)}`)
+})
+
+test('read: everything a vault of ours can return is still read: a contract as owner, both ends of an i128, any u64 as the expiry', async () => {
+  for (const wasmHash of [V010, OTHER_WASM]) {
+    const smart = await readWith({ owner: VAULT, operator: VAULT }, wasmHash)
+    assert.equal(smart.r.status, 200)
+    assert.equal(smart.r.body?.ownerKind, 'smart-account')
+
+    const ends = await readWith({ balanceRaw: '170141183460469231731687303715884105727', spentTodayRaw: '0', dailyCapRaw: '0' }, wasmHash)
+    assert.equal(ends.r.status, 200)
+    assert.deepEqual(ends.r.body?.balance, { raw: '170141183460469231731687303715884105727', display: '17014118346046923173168730371588.4105727' })
+    assert.equal(ends.r.body?.remainingToday, null)
+
+    // A balance is the token's own answer and may be below zero; it is shown as it was before.
+    const below = await readWith({ balanceRaw: '-5000000' }, wasmHash)
+    assert.equal(below.r.status, 200)
+    assert.deepEqual(below.r.body?.balance, { raw: '-5000000', display: '-0.5' })
+
+    // set_session_key_expiry takes any u64, so a known build can hold one far past any date.
+    // The body builds no date from it, and it answers as it did before.
+    const far = await readWith({ sessionKeyExpiry: '18446744073709551615' }, wasmHash)
+    assert.equal(far.r.status, 200)
+    assert.equal(far.r.body?.sessionKeyExpiry, Number('18446744073709551615'))
+    assert.equal(far.r.body?.sessionKeyExpired, false)
+
+    const lastDay = await readWith({ day: '99999999' }, wasmHash)
+    assert.equal(lastDay.r.status, 200)
+    assert.equal(lastDay.r.body?.resetsAt, '+275760-09-13T00:00:00.000Z')
+  }
+})
+
+test('read: a symbol longer than a symbol is, or one that is not text, is shown as unreadable and never echoed', async () => {
+  const at = await readWith({ token: LOOSE }, OTHER_WASM, { tokenSymbol: 'S'.repeat(32) })
+  assert.equal(at.r.status, 200)
+  assert.equal(at.r.body?.tokenSymbol, 'S'.repeat(32), 'a symbol of exactly 32 characters is shown')
+  for (const tokenSymbol of ['S'.repeat(33), 'S'.repeat(200_000), 7, null, ['TOK'], { symbol: 'TOK' }]) {
+    const { r, fake } = await readWith({ token: LOOSE }, OTHER_WASM, { tokenSymbol })
+    assert.equal(r.status, 200)
+    assert.equal(r.body?.tokenSymbol, 'unreadable')
+    assert.ok(fake.calls.includes('readTokenSymbol'))
+    assert.ok(JSON.stringify(r.body).length < 2000, 'the answer does not grow with what the token answered')
+  }
 })
 
 // ── SOW 2: GET /api/stellar/vault/is-allowed ─────────────────────────────────────

@@ -62,6 +62,19 @@ test('an expired token is refused, and refused without consuming', () => {
   assert.equal(verifyMagicToken('nodot'), null)
 })
 
+test('a token sent as anything but a string is refused before a string method meets it', () => {
+  __resetRedeemedForTests()
+  // The route hands over whatever JSON the body carried, and a string method on a number, an
+  // object or an array throws. Each is simply not a token.
+  for (const value of [1, true, null, {}, [], ['a.b'], { toString: 1 }, { split: 1 }]) {
+    assert.equal(verifyMagicToken(value), null, JSON.stringify(value))
+  }
+  // A correctly signed payload whose email is not a string is not a sign-in either: the route
+  // splits the email it gets back.
+  assert.equal(verifyMagicToken(makeMagicToken(7 as never)), null)
+  assert.equal(verifyMagicToken(makeMagicToken(EMAIL)), EMAIL, 'a real link still works')
+})
+
 test('the feature is gated on a credential, and says so rather than half-working', () => {
   assert.equal(magicEnabled({} as NodeJS.ProcessEnv), false)
   assert.equal(magicEnabled({ RESEND_API_KEY: 'x' } as NodeJS.ProcessEnv), true)

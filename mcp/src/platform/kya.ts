@@ -291,6 +291,9 @@ export async function verifyAgentClaim(
   return { kya: 'verified', claimProof: agent.claimProof, ...(caller ? { owner: caller } : {}) }
 }
 
+/** Longest tokenURI an imported record keeps. Manifest URLs are far shorter. */
+export const MAX_IMPORTED_TOKEN_URI_CHARS = 2048
+
 /**
  * Mark a freshly-registered record as an unclaimed import.
  *
@@ -306,7 +309,11 @@ export function markImportedAgent(
   const agent = state.agents.find((a) => a.id === agentId)
   if (!agent) return { error: 'Unknown agent' }
   if (agent.kya === 'verified' || agent.kya === 'revoked') return { kya: agent.kya }
-  agent.importedFrom = from
+  // The tokenURI is whatever string the chain holds, of any length. One longer than the bound
+  // is left out of the record rather than cut: the chain, registry and token id beside it
+  // still name the token, and a cut URL would be a different URL.
+  const { tokenUri, ...source } = from
+  agent.importedFrom = typeof tokenUri === 'string' && tokenUri.length <= MAX_IMPORTED_TOKEN_URI_CHARS ? { ...source, tokenUri } : source
   agent.kya = 'unclaimed'
   pushActivity(
     agent,

@@ -28,10 +28,11 @@
  * and domains come from the chain registry, which cites the Circle page each was read
  * from. Every network call is injectable, so the whole flow is unit-tested dry.
  */
-import { Keypair } from '@stellar/stellar-sdk'
+import { Keypair, type Transaction } from '@stellar/stellar-sdk'
 import { CHAINS, getChain, getChainById, type ChainDescriptor } from './chains/index.js'
 import { evmPublicClient, evmWalletClientFromKey, retiredSignerRefusal, txUrl, usableSignerKey } from './chains/evm/client.js'
 import { retiredEntry, type RetiredAddress } from './chains/retired.js'
+import { hostFunctionOf, othersEntryRefusal, sourceAuthBeyondCall, type SorobanRpc } from './chains/stellar/adapter.js'
 import { sorobanServer, networkPassphrase, simulationArchivedEntries } from './chains/stellar/client.js'
 import { isAccountId, isContractId, isSecretSeed } from './chains/stellar/strkey.js'
 
@@ -85,6 +86,9 @@ export const ZERO_BYTES32: Hex = `0x${'0'.repeat(64)}`
 export function irisHost(testnet: boolean): string {
   return testnet ? 'https://iris-api-sandbox.circle.com' : 'https://iris-api.circle.com'
 }
+
+/** A burn's transaction hash as either side writes it: 64 hex digits, with 0x on EVM and without on Stellar. */
+const BURN_TX_HASH = /^(0x)?[0-9a-fA-F]{64}$/
 
 /** Lowercase an EVM hash for Iris; leave anything that is not hex (a Stellar hash is hex too) alone. */
 export function irisTxHash(hash: string): string {
@@ -184,7 +188,7 @@ export function bridgeExecuteGate(
   env: NodeJS.ProcessEnv = process.env,
 ): { ok: true } | { ok: false; reason: string } {
   const operators = bridgeOperators(env)
-  const prepareInstead = 'Send the same body without execute to get every step prepared; that path broadcasts nothing.'
+  const prepareInstead = 'Send the same body without execute to get the calls prepared; that path signs nothing and broadcasts nothing.'
   if (operators.length === 0) {
     return {
       ok: false,
@@ -242,6 +246,10 @@ export type CctpDeps = {
   env?: NodeJS.ProcessEnv
   evm?: Partial<EvmCalls>
   stellar?: Partial<StellarCalls>
+  /** TEST ONLY: the Soroban RPC the default Stellar calls build on, so the default `invoke`
+   *  (simulate, assemble, sign, send) runs offline. Production passes nothing and gets
+   *  `sorobanServer(chain, env)`. */
+  stellarServer?: (side: CctpSide) => SorobanRpc
   iris?: Partial<IrisCalls>
   sleep?: (ms: number) => Promise<void>
   now?: () => number
@@ -325,12 +333,46 @@ function defaultEvm(env: NodeJS.ProcessEnv): EvmCalls {
   }
 }
 
-function defaultStellar(env: NodeJS.ProcessEnv): StellarCalls {
+/**
+ * Why the bridging key does not sign an assembled transaction, or null when it may.
+ *
+ * The bridge signs three Stellar calls with a key this server holds: approve on the USDC
+ * asset contract, deposit_for_burn, and mint_and_forward. An envelope signature covers every
+ * source-account entry the simulation recorded, whatever it names, and it is the code being
+ * run that decides what gets recorded. So the adapter's rule is asked here, unchanged
+ * (sourceAuthBeyondCall, read through hostFunctionOf): the one entry accepted for this key is
+ * the call itself, with nothing under it. deposit_for_burn records exactly that and
+ * mint_and_forward records no entry, which cctp-stellar.test.ts holds against the archived
+ * envelopes of both. The archive holds no approve, so the test builds one and holds it to
+ * what the asset contract records for a call by the account that submits it, the call itself
+ * and nothing under it, as every archived transfer of that kind shows. An entry that asks for
+ * someone else's signature stops the call too (othersEntryRefusal): this key signs an
+ * envelope and never an entry.
+ */
+export function bridgeSigningRefusal(
+  assembled: Pick<Transaction, 'operations'>,
+  call: { contract: string; method: string },
+  signer: string,
+): string | null {
+  const declined = `this server declined to sign ${call.method} on ${call.contract} with the bridging key (${signer})`
+  const seen = hostFunctionOf(assembled)
+  if (typeof seen === 'string') return `${declined}: ${seen}. Nothing was signed or submitted.`
+  const others = othersEntryRefusal(seen.auth, 'this call')
+  if (others) return `${declined}: ${others}`
+  const beyond = sourceAuthBeyondCall(seen.func, seen.auth)
+  if (beyond) return `${declined}: the simulation asks that key to authorize more than this call: ${beyond}. Nothing was signed or submitted.`
+  return null
+}
+
+function defaultStellar(
+  env: NodeJS.ProcessEnv,
+  serverFor: (side: CctpSide) => SorobanRpc = (side) => sorobanServer(side.chain, env),
+): StellarCalls {
   return {
-    currentLedger: async (side) => (await sorobanServer(side.chain, env).getLatestLedger()).sequence,
+    currentLedger: async (side) => (await serverFor(side).getLatestLedger()).sequence,
     balance: async (side, account) => {
       const { Contract, TransactionBuilder, Account, BASE_FEE, Address, rpc, scValToNative } = await import('@stellar/stellar-sdk')
-      const server = sorobanServer(side.chain, env)
+      const server = serverFor(side)
       const tx = new TransactionBuilder(new Account(account, '0'), { fee: BASE_FEE, networkPassphrase: networkPassphrase(side.chain) })
         .addOperation(new Contract(side.usdc).call('balance', new Address(account).toScVal()))
         .setTimeout(30)
@@ -342,7 +384,7 @@ function defaultStellar(env: NodeJS.ProcessEnv): StellarCalls {
     invoke: async (side, secret, call) => {
       const { Keypair, Contract, TransactionBuilder, BASE_FEE, rpc } = await import('@stellar/stellar-sdk')
       const kp = Keypair.fromSecret(secret)
-      const server = sorobanServer(side.chain, env)
+      const server = serverFor(side)
       const account = await server.getAccount(kp.publicKey())
       const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: networkPassphrase(side.chain) })
         .addOperation(new Contract(call.contract).call(call.method, ...(call.args as never[])))
@@ -357,6 +399,11 @@ function defaultStellar(env: NodeJS.ProcessEnv): StellarCalls {
         return { txHash: '', status: 'failed', reason: 'reads archived state that needs a restore first; restoring is an operator decision, so nothing was submitted' }
       }
       const assembled = rpc.assembleTransaction(tx, sim).build()
+      // What this signature would authorize, read off the very transaction it signs, by the
+      // rule the adapter holds its own signing sites to. A simulation that succeeds says
+      // nothing about what it recorded under this key.
+      const declined = bridgeSigningRefusal(assembled, call, kp.publicKey())
+      if (declined) return { txHash: '', status: 'failed', reason: declined }
       assembled.sign(kp)
       const sent = await server.sendTransaction(assembled)
       if (sent.status === 'ERROR') return { txHash: sent.hash, status: 'failed', reason: `rejected before the ledger (${sent.status})` }
@@ -391,12 +438,46 @@ function defaultIris(): IrisCalls {
   }
 }
 
-function calls(deps: CctpDeps) {
+/** Whether a request asked this server to sign and broadcast: `execute: true`, and nothing else. */
+function executeRequested(input: BridgeInput): boolean {
+  return input.execute === true
+}
+
+/** The two calls that sign with a bridging key and broadcast. */
+type BridgeSigning = { evmWrite: EvmCalls['write']; stellarInvoke: StellarCalls['invoke'] }
+
+/**
+ * Everything a flow may touch, split by what it can do.
+ *
+ * `evm` and `stellar` are reads only: the two calls that sign with a bridging key and
+ * broadcast (`evm.write`, `stellar.invoke`) are not on them. Those exist only under `sign`,
+ * and `sign` is null unless the request said `execute: true`. So a flow cannot reach a
+ * signing call without first holding a non-null `sign`, which the compiler checks at every
+ * use, and a request without execute cannot produce one whatever else it carries: a resume
+ * hash, keys in the environment, a mainnet pair.
+ */
+function calls(deps: CctpDeps, execute: boolean) {
   const env = deps.env ?? process.env
+  const evm = { ...defaultEvm(env), ...(deps.evm ?? {}) } as EvmCalls
+  const stellar = { ...defaultStellar(env, deps.stellarServer), ...(deps.stellar ?? {}) } as StellarCalls
+  const evmReads: Omit<EvmCalls, 'write'> = {
+    allowance: (...a) => evm.allowance(...a),
+    balance: (...a) => evm.balance(...a),
+    signerAddress: (...a) => evm.signerAddress(...a),
+  }
+  const stellarReads: Omit<StellarCalls, 'invoke'> = {
+    currentLedger: (...a) => stellar.currentLedger(...a),
+    balance: (...a) => stellar.balance(...a),
+    publicKey: (...a) => stellar.publicKey(...a),
+  }
+  const sign: BridgeSigning | null = execute
+    ? { evmWrite: (...a) => evm.write(...a), stellarInvoke: (...a) => stellar.invoke(...a) }
+    : null
   return {
     env,
-    evm: { ...defaultEvm(env), ...(deps.evm ?? {}) } as EvmCalls,
-    stellar: { ...defaultStellar(env), ...(deps.stellar ?? {}) } as StellarCalls,
+    evm: evmReads,
+    stellar: stellarReads,
+    sign,
     iris: { ...defaultIris(), ...(deps.iris ?? {}) } as IrisCalls,
     sleep: deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),
     now: deps.now ?? (() => Date.now()),
@@ -461,21 +542,41 @@ export type BridgeInput = {
    *  Defaults to the destination side's own bridging signer when one is configured. */
   recipient?: string
   finality?: 1000 | 2000
-  /** Broadcast. Without it every step is returned prepared, keys or not. */
+  /** Sign and broadcast, and only when this is exactly `true`. Without it nothing is signed
+   *  or broadcast, keys or not: every step is returned prepared, or, with `resumeBurnTx`,
+   *  the burn is looked up once at Iris and the mint is returned prepared. */
   execute?: boolean
-  /** Resume the mint half from a burn that already happened. */
+  /** Resume the mint half from a burn that already happened. With `execute` the server waits
+   *  for the attestation and submits the mint with the destination's bridging key; without
+   *  it the server asks Iris once, signs nothing, and returns the mint prepared, carrying
+   *  the attested message and attestation once Iris reports them. The burn's transaction
+   *  hash: 64 hex digits, with or without 0x. Absent, null or empty means no resume, and
+   *  anything else, text or not, is refused before any lookup. */
   resumeBurnTx?: string
 }
 
-function guard(input: BridgeInput, from: CctpSide, to: CctpSide, env: NodeJS.ProcessEnv): string | null {
+function guard(input: BridgeInput, execute: boolean, from: CctpSide, to: CctpSide, env: NodeJS.ProcessEnv): string | null {
   if (!Number.isFinite(input.amountUsd) || input.amountUsd <= 0) return 'amountUsd must be a positive number'
   const cap = maxBridgeUsd(env)
   if (input.amountUsd > cap) return `amountUsd ${input.amountUsd} exceeds the cap of ${cap} (CCTP_STELLAR_MAX_USD)`
   const mainnet = !from.chain.testnet || !to.chain.testnet
-  if (input.execute && mainnet && env.CCTP_STELLAR_ALLOW_MAINNET !== 'true') {
+  // Tied to execute and to nothing else, because execute is the only way anything is signed
+  // (see calls): the same `execute` that decides whether `sign` exists is the one read here.
+  if (execute && mainnet && env.CCTP_STELLAR_ALLOW_MAINNET !== 'true') {
     return 'mainnet bridging is refused unless CCTP_STELLAR_ALLOW_MAINNET=true; this moves real USDC'
   }
   if (from.chain.testnet !== to.chain.testnet) return 'a testnet and a mainnet cannot be bridged to each other'
+  // A resume names the burn by its transaction hash and by nothing else. The value goes into
+  // the Iris lookup and comes back in the answer, so anything that is not a hash stops here,
+  // before a fee or a message is fetched. Both spellings pass in both directions: an EVM hash
+  // is written with 0x and a Stellar hash without, and a caller may paste either. Absent,
+  // null or empty means no resume. Any other value has to be text before it is matched: a
+  // number or a list is not a hash whatever its text form reads as, and read as no resume it
+  // would let an execute start a new transfer where finishing an earlier one was meant.
+  const resume: unknown = input.resumeBurnTx
+  if (resume !== undefined && resume !== null && resume !== '' && (typeof resume !== 'string' || !BURN_TX_HASH.test(resume))) {
+    return 'resumeBurnTx must be a transaction hash: 64 hex digits, with or without 0x'
+  }
   return null
 }
 
@@ -494,18 +595,103 @@ async function pollIris(c: ReturnType<typeof calls>, host: string, sourceDomain:
   return { ok: false, reason: `Iris did not report the attestation complete within ${Math.round(c.irisMaxWaitMs / 1000)} s; resume later with resumeBurnTx`, last }
 }
 
+const NOT_REQUESTED = 'execute was not requested'
+
+/**
+ * A resume asked for without execute: one look at Iris for the named burn, and nothing else.
+ *
+ * Nothing is signed and nothing is polled. `c.iris.message` is called once, with no sleep,
+ * and each step says only what that one answer established. The burn is `confirmed` only when
+ * Iris holds a message for the hash, because this call reads nothing from the source chain
+ * and the hash is the caller's word until then. The attestation is `confirmed` only when Iris
+ * reports it complete with both halves. The mint is always `prepared`: with the attested
+ * message and attestation as its arguments once there are any, with placeholders before.
+ * The message is not decoded here, so the route, amount and recipient the answer carries are
+ * the request's (or its defaults) and were not checked against the burn, and the burn step
+ * says so.
+ * `mint.open` is why anyone may submit the prepared mint, worded as a fact about the call or
+ * about the burns this bridge makes, never as one read off this message.
+ */
+async function resumeWithoutExecute(
+  c: ReturnType<typeof calls>,
+  at: { host: string; from: CctpSide; burnTx: string },
+  burnName: string,
+  mint: { name: string; chain: string; contract: string; function: string; open: string },
+): Promise<Pick<BridgeResult, 'executed' | 'steps' | 'attested' | 'reason'>> {
+  const { host, from, burnTx } = at
+  let seen: IrisMessage | null = null
+  let lookupFailed: string | null = null
+  try {
+    seen = await c.iris.message(host, from.domain, burnTx)
+  } catch (e) {
+    lookupFailed = e instanceof Error ? e.message : String(e)
+  }
+  const once = 'it was asked once and nothing was polled'
+  const burnStep = (state: 'confirmed' | 'pending', reason: string): BridgeStep => ({
+    name: burnName,
+    state,
+    chain: from.chain.id,
+    txHash: burnTx,
+    explorerUrl: txUrl(from.chain, burnTx),
+    reason,
+    detail: { note: "this call decoded no message: the route, amount and recipient in this answer are the request's, or its defaults, and were not checked against the burn" },
+  })
+  const mintStep = (args: unknown[], reason: string): BridgeStep => ({ name: mint.name, state: 'prepared', chain: mint.chain, contract: mint.contract, function: mint.function, args, reason })
+
+  if (!seen) {
+    const why =
+      lookupFailed !== null
+        ? `the Iris lookup for this hash failed (${lookupFailed}); ${once}`
+        : `Iris holds no message for this hash on source domain ${from.domain}; ${once}`
+    return {
+      executed: false,
+      steps: [
+        burnStep('pending', 'the caller named this hash as the burn, and this call did not confirm it: nothing was read from the source chain'),
+        { name: 'Iris attestation', state: 'pending', reason: why, detail: { lastStatus: null, delayReason: null, burnTx } },
+        mintStep(['<message>', '<attestation>'], NOT_REQUESTED),
+      ],
+      reason: `${NOT_REQUESTED}; ${why}`,
+    }
+  }
+  const held = burnStep('confirmed', `Iris holds a message for this hash (status ${seen.status}); nothing was read from the source chain`)
+  if (seen.status !== 'complete' || !seen.message || !seen.attestation) {
+    const why = `Iris returned no complete attestation for this hash (status ${seen.status}${seen.delayReason ? `, ${seen.delayReason}` : ''}); ${once}`
+    return {
+      executed: false,
+      steps: [
+        held,
+        { name: 'Iris attestation', state: 'pending', reason: why, detail: { lastStatus: seen.status, delayReason: seen.delayReason ?? null, burnTx } },
+        mintStep(['<message>', '<attestation>'], NOT_REQUESTED),
+      ],
+      reason: `${NOT_REQUESTED}; ${why}`,
+    }
+  }
+  const payload = { message: seen.message, attestation: seen.attestation, ...(seen.eventNonce ? { eventNonce: seen.eventNonce } : {}) }
+  return {
+    executed: false,
+    steps: [
+      held,
+      { name: 'Iris attestation', state: 'confirmed', detail: { eventNonce: seen.eventNonce ?? null, host } },
+      mintStep([payload.message, payload.attestation], `${NOT_REQUESTED}, so this server did not submit it; ${mint.open}`),
+    ],
+    attested: payload,
+    reason: `${NOT_REQUESTED}; the burn is attested and the mint is prepared, not submitted`,
+  }
+}
+
 /**
  * EVM -> Stellar. The recipient's StrKey rides in the hook data and the forwarder sits
  * in both address slots; on Stellar the mint and the forward are one invocation.
  */
 export async function bridgeEvmToStellar(input: BridgeInput, deps: CctpDeps = {}): Promise<BridgeResult | { error: string }> {
-  const c = calls(deps)
+  const execute = executeRequested(input)
+  const c = calls(deps, execute)
   const from = cctpSide(input.from)
   const to = cctpSide(input.to)
   if ('error' in from) return from
   if ('error' in to) return to
   if (from.chain.ecosystem !== 'evm' || to.chain.ecosystem !== 'stellar') return { error: 'bridgeEvmToStellar needs an EVM source and a Stellar destination' }
-  const bad = guard(input, from, to, c.env)
+  const bad = guard(input, execute, from, to, c.env)
   if (bad) return { error: bad }
   const finality = input.finality ?? 2000
   const units = usdcUnits6(input.amountUsd)
@@ -521,7 +707,6 @@ export async function bridgeEvmToStellar(input: BridgeInput, deps: CctpDeps = {}
   const route = `${from.chain.name} -> ${to.chain.name}`
   const base = { direction: 'evm-to-stellar' as const, route, network: { from: from.chain.caip2, to: to.chain.caip2 }, amountUsd: input.amountUsd, amountUnits6: units.toString(), recipient, finality }
   const steps: BridgeStep[] = []
-  const execute = Boolean(input.execute)
 
   let maxFee = 0n
   try {
@@ -539,17 +724,38 @@ export async function bridgeEvmToStellar(input: BridgeInput, deps: CctpDeps = {}
     args: [units, to.domain, forwarder32, from.usdc, forwarder32, maxFee, finality, hook],
   }
   const show = (call: { to: string; functionName: string; args: unknown[] }) => ({ chain: from.chain.id, contract: call.to, function: call.functionName, args: call.args.map((a) => (typeof a === 'bigint' ? a.toString() : a)) })
+  /** Every step as the exact call it would be, with why nothing was sent. */
+  const prepared = (why: string): BridgeResult => ({
+    ...base,
+    executed: false,
+    steps: [
+      { name: 'approve USDC to TokenMessengerV2', state: 'prepared', ...show(approveCall), reason: why },
+      { name: 'depositForBurnWithHook (recipient in hook data, forwarder in both address slots)', state: 'prepared', ...show(burnCall), reason: why, detail: { maxFee: maxFee.toString(), hookRecipient: recipient, forwarder } },
+      { name: 'Iris attestation', state: 'prepared', reason: `GET ${host}/v2/messages/${from.domain}?transactionHash=<burn tx>` },
+      { name: 'mint_and_forward on CctpForwarder', state: 'prepared', chain: to.chain.id, contract: forwarder, function: 'mint_and_forward', args: ['<message>', '<attestation>'], reason: why },
+    ],
+    reason: why,
+  })
+
+  // The one branch a request without execute takes, whatever else it carries. Nothing below
+  // it runs for such a request, and nothing above it can sign: `sign` is the only handle on
+  // the two calls that do (see calls).
+  const sign = c.sign
+  if (!sign) {
+    if (!input.resumeBurnTx) return prepared(NOT_REQUESTED)
+    const looked = await resumeWithoutExecute(c, { host, from, burnTx: input.resumeBurnTx }, 'depositForBurnWithHook', {
+      name: 'mint_and_forward on CctpForwarder',
+      chain: to.chain.id,
+      contract: forwarder,
+      function: 'mint_and_forward',
+      open: 'mint_and_forward is permissionless, so anyone may submit this call',
+    })
+    return { ...base, ...looked }
+  }
 
   let burnTx = input.resumeBurnTx
   if (!burnTx) {
-    if (!execute || !evmKey) {
-      const why = !execute ? 'execute was not requested' : noEvmBridgeKeyReason(c.env)
-      steps.push({ name: 'approve USDC to TokenMessengerV2', state: 'prepared', ...show(approveCall), reason: why })
-      steps.push({ name: 'depositForBurnWithHook (recipient in hook data, forwarder in both address slots)', state: 'prepared', ...show(burnCall), reason: why, detail: { maxFee: maxFee.toString(), hookRecipient: recipient, forwarder } })
-      steps.push({ name: 'Iris attestation', state: 'prepared', reason: `GET ${host}/v2/messages/${from.domain}?transactionHash=<burn tx>` })
-      steps.push({ name: 'mint_and_forward on CctpForwarder', state: 'prepared', chain: to.chain.id, contract: forwarder, function: 'mint_and_forward', args: ['<message>', '<attestation>'], reason: why })
-      return { ...base, executed: false, steps, reason: why }
-    }
+    if (!evmKey) return prepared(noEvmBridgeKeyReason(c.env))
     const owner = await c.evm.signerAddress(evmKey)
     const balance = await c.evm.balance(from, owner)
     if (balance < units) return { ...base, executed: false, steps, reason: `${owner} holds ${balance} USDC units on ${from.chain.id}; ${units} needed` }
@@ -557,11 +763,11 @@ export async function bridgeEvmToStellar(input: BridgeInput, deps: CctpDeps = {}
     if (allowance >= units) {
       steps.push({ name: 'approve USDC to TokenMessengerV2', state: 'skipped', ...show(approveCall), reason: 'existing allowance covers the amount' })
     } else {
-      const r = await c.evm.write(from, evmKey, approveCall)
+      const r = await sign.evmWrite(from, evmKey, approveCall)
       steps.push({ name: 'approve USDC to TokenMessengerV2', state: r.status === 'success' ? 'confirmed' : 'failed', ...show(approveCall), txHash: r.txHash, explorerUrl: txUrl(from.chain, r.txHash) })
       if (r.status !== 'success') return { ...base, executed: false, steps, reason: 'approve reverted' }
     }
-    const burn = await c.evm.write(from, evmKey, burnCall)
+    const burn = await sign.evmWrite(from, evmKey, burnCall)
     steps.push({ name: 'depositForBurnWithHook', state: burn.status === 'success' ? 'confirmed' : 'failed', ...show(burnCall), txHash: burn.txHash, explorerUrl: txUrl(from.chain, burn.txHash), detail: { maxFee: maxFee.toString(), hookRecipient: recipient, forwarder, blockNumber: burn.blockNumber } })
     if (burn.status !== 'success') return { ...base, executed: false, steps, reason: 'burn reverted; nothing left the source' }
     burnTx = burn.txHash
@@ -583,7 +789,7 @@ export async function bridgeEvmToStellar(input: BridgeInput, deps: CctpDeps = {}
   }
   const { nativeToScVal } = await import('@stellar/stellar-sdk')
   const bytes = (hex: string) => nativeToScVal(Buffer.from(hex.replace(/^0x/, ''), 'hex'), { type: 'bytes' })
-  const mint = await c.stellar.invoke(to, stellarSecret, { contract: forwarder, method: 'mint_and_forward', args: [bytes(payload.message), bytes(payload.attestation)] })
+  const mint = await sign.stellarInvoke(to, stellarSecret, { contract: forwarder, method: 'mint_and_forward', args: [bytes(payload.message), bytes(payload.attestation)] })
   steps.push({
     name: 'mint_and_forward on CctpForwarder',
     state: mint.status === 'success' ? 'confirmed' : mint.status,
@@ -603,13 +809,14 @@ export async function bridgeEvmToStellar(input: BridgeInput, deps: CctpDeps = {}
  * permissionless because destinationCaller is zero.
  */
 export async function bridgeStellarToEvm(input: BridgeInput, deps: CctpDeps = {}): Promise<BridgeResult | { error: string }> {
-  const c = calls(deps)
+  const execute = executeRequested(input)
+  const c = calls(deps, execute)
   const from = cctpSide(input.from)
   const to = cctpSide(input.to)
   if ('error' in from) return from
   if ('error' in to) return to
   if (from.chain.ecosystem !== 'stellar' || to.chain.ecosystem !== 'evm') return { error: 'bridgeStellarToEvm needs a Stellar source and an EVM destination' }
-  const bad = guard(input, from, to, c.env)
+  const bad = guard(input, execute, from, to, c.env)
   if (bad) return { error: bad }
   const finality = input.finality ?? 2000
   const units = usdcUnits6(input.amountUsd)
@@ -628,7 +835,6 @@ export async function bridgeStellarToEvm(input: BridgeInput, deps: CctpDeps = {}
   const route = `${from.chain.name} -> ${to.chain.name}`
   const base = { direction: 'stellar-to-evm' as const, route, network: { from: from.chain.caip2, to: to.chain.caip2 }, amountUsd: input.amountUsd, amountUnits6: units.toString(), recipient, finality }
   const steps: BridgeStep[] = []
-  const execute = Boolean(input.execute)
 
   let maxFee = 0n
   try {
@@ -644,24 +850,46 @@ export async function bridgeStellarToEvm(input: BridgeInput, deps: CctpDeps = {}
     burn: { chain: from.chain.id, contract: from.contracts.tokenMessenger, function: 'deposit_for_burn', args: ['<signer>', units7.toString(), to.domain, evmAddressToBytes32(recipient), from.usdc, ZERO_BYTES32, maxFee7.toString(), finality] },
     mint: { chain: to.chain.id, contract: to.contracts.messageTransmitter, function: 'receiveMessage', args: ['<message>', '<attestation>'] },
   }
+  /** Every step as the exact call it would be, with why nothing was sent. */
+  const prepared = (why: string): BridgeResult => ({
+    ...base,
+    executed: false,
+    steps: [
+      { name: 'approve USDC SAC for TokenMessengerMinter', state: 'prepared', ...display.approve, reason: why },
+      { name: 'deposit_for_burn', state: 'prepared', ...display.burn, reason: why, detail: { note: 'seven-decimal subunits; the seventh digit never leaves the account' } },
+      { name: 'Iris attestation', state: 'prepared', reason: `GET ${host}/v2/messages/${from.domain}?transactionHash=<burn tx>` },
+      { name: 'receiveMessage on MessageTransmitterV2', state: 'prepared', ...display.mint, reason: why },
+    ],
+    reason: why,
+  })
+
+  // The one branch a request without execute takes, whatever else it carries. Nothing below
+  // it runs for such a request, and nothing above it can sign: `sign` is the only handle on
+  // the two calls that do (see calls).
+  const sign = c.sign
+  if (!sign) {
+    if (!input.resumeBurnTx) return prepared(NOT_REQUESTED)
+    const looked = await resumeWithoutExecute(c, { host, from, burnTx: input.resumeBurnTx }, 'deposit_for_burn', {
+      name: 'receiveMessage on MessageTransmitterV2',
+      chain: display.mint.chain,
+      contract: display.mint.contract,
+      function: display.mint.function,
+      // Said of the burns this bridge makes, not of this one: its message was not decoded.
+      open: 'a burn this bridge makes leaves destinationCaller zero, so anyone may submit this',
+    })
+    return { ...base, ...looked }
+  }
 
   let burnTx = input.resumeBurnTx
   if (!burnTx) {
-    if (!execute || !stellarOk) {
-      const why = !execute ? 'execute was not requested' : `${stellarBridgeSecretVar(from.chain)} is not set`
-      steps.push({ name: 'approve USDC SAC for TokenMessengerMinter', state: 'prepared', ...display.approve, reason: why })
-      steps.push({ name: 'deposit_for_burn', state: 'prepared', ...display.burn, reason: why, detail: { note: 'seven-decimal subunits; the seventh digit never leaves the account' } })
-      steps.push({ name: 'Iris attestation', state: 'prepared', reason: `GET ${host}/v2/messages/${from.domain}?transactionHash=<burn tx>` })
-      steps.push({ name: 'receiveMessage on MessageTransmitterV2', state: 'prepared', ...display.mint, reason: why })
-      return { ...base, executed: false, steps, reason: why }
-    }
+    if (!stellarOk) return prepared(`${stellarBridgeSecretVar(from.chain)} is not set`)
     const signer = c.stellar.publicKey(stellarSecret as string)
     const balance = await c.stellar.balance(from, signer)
     if (balance < units7) return { ...base, executed: false, steps, reason: `${signer} holds ${balance} USDC subunits on ${from.chain.id}; ${units7} needed` }
     const { nativeToScVal, Address } = await import('@stellar/stellar-sdk')
     const ledger = await c.stellar.currentLedger(from)
     const expiry = ledger + 100
-    const approve = await c.stellar.invoke(from, stellarSecret as string, {
+    const approve = await sign.stellarInvoke(from, stellarSecret as string, {
       contract: from.usdc,
       method: 'approve',
       args: [new Address(signer).toScVal(), new Address(from.contracts.tokenMessenger).toScVal(), nativeToScVal(units7, { type: 'i128' }), nativeToScVal(expiry, { type: 'u32' })],
@@ -669,7 +897,7 @@ export async function bridgeStellarToEvm(input: BridgeInput, deps: CctpDeps = {}
     steps.push({ name: 'approve USDC SAC for TokenMessengerMinter', state: approve.status === 'success' ? 'confirmed' : approve.status, ...display.approve, ...(approve.txHash ? { txHash: approve.txHash, explorerUrl: txUrl(from.chain, approve.txHash) } : {}), ...(approve.reason ? { reason: approve.reason } : {}), detail: { expiryLedger: expiry } })
     if (approve.status !== 'success') return { ...base, executed: false, steps, reason: `approve ${approve.status}` }
     const bytes32 = (hex: string) => nativeToScVal(Buffer.from(hex.replace(/^0x/, ''), 'hex'), { type: 'bytes' })
-    const burn = await c.stellar.invoke(from, stellarSecret as string, {
+    const burn = await sign.stellarInvoke(from, stellarSecret as string, {
       contract: from.contracts.tokenMessenger,
       method: 'deposit_for_burn',
       args: [
@@ -703,7 +931,7 @@ export async function bridgeStellarToEvm(input: BridgeInput, deps: CctpDeps = {}
     steps.push({ name: 'receiveMessage on MessageTransmitterV2', state: 'prepared', ...display.mint, args: [payload.message, payload.attestation], reason: `${noEvmBridgeKeyReason(c.env)}; destinationCaller is zero so anyone may submit this` })
     return { ...base, executed: true, steps, attested: payload, reason: 'burned and attested; the EVM mint is prepared, not submitted' }
   }
-  const mint = await c.evm.write(to, evmKey, mintCall)
+  const mint = await sign.evmWrite(to, evmKey, mintCall)
   steps.push({ name: 'receiveMessage on MessageTransmitterV2', state: mint.status === 'success' ? 'confirmed' : 'failed', ...display.mint, txHash: mint.txHash, explorerUrl: txUrl(to.chain, mint.txHash), detail: { blockNumber: mint.blockNumber ?? null, recipient } })
   return { ...base, executed: true, steps, attested: payload, ...(mint.status !== 'success' ? { reason: 'receiveMessage reverted' } : {}) }
 }

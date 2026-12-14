@@ -6,8 +6,9 @@
 import { randomBytes } from 'node:crypto'
 import { issueToken, isVerified } from '../auth/session.js'
 import { magicEnabled, sendMagicLink, verifyMagicToken } from '../auth/magic.js'
+import { EMAIL_MAX } from '../feedback.js'
 import { normalizeWalletAddress, shortAddress, signInMessage, verifyWalletProof, walletEcosystemOf, type WalletEcosystem } from '../wallet-proof.js'
-import { clearSessionCookie, readBody, sendJson, sessionCookie, type RouteCtx } from './shared.js'
+import { clearSessionCookie, readBody, sendJson, sessionCookie, stringFields, type RouteCtx } from './shared.js'
 
 /**
  * Short-lived sign-in nonces, keyed by the NONCE itself, with the canonical wallet address
@@ -62,36 +63,47 @@ export function issueNonce(address: string, purpose: 'sign in' | 'link' = 'sign 
  * Consume a nonce and verify the signature. Returns the canonical address and ecosystem
  * on success, or the reason for refusal. The nonce must have been issued for this address
  * and this purpose. It is deleted on success and on a stale read, never on a bad signature,
- * so a mistyped wallet prompt can be retried until the nonce expires.
+ * so a mistyped wallet prompt can be retried until the nonce expires. The body is the JSON
+ * the caller sent, so address, message and signature are each checked to be a string first,
+ * and any other type is refused with 400.
  */
 export async function consumeWalletProof(
-  body: { address?: string; message?: string; signature?: string },
+  body: unknown,
   purpose: 'sign in' | 'link' = 'sign in',
 ): Promise<{ ok: true; ecosystem: WalletEcosystem; address: string } | { ok: false; status: number; error: string }> {
-  if (!body?.address || !body?.message || !body?.signature) return { ok: false, status: 400, error: 'address, message, signature required' }
-  const ecosystem = walletEcosystemOf(body.address)
+  const read = stringFields(body, ['address', 'message', 'signature'])
+  if (!read.ok) return { ok: false, status: 400, error: read.error }
+  const { address, message, signature } = read.fields
+  if (!address || !message || !signature) return { ok: false, status: 400, error: 'address, message, signature required' }
+  const ecosystem = walletEcosystemOf(address)
   if (!ecosystem) return { ok: false, status: 400, error: 'address is not an EVM, Stellar or Algorand address' }
-  const addr = normalizeWalletAddress(body.address, ecosystem)
-  const nonce = nonceIn(body.message)
+  const addr = normalizeWalletAddress(address, ecosystem)
+  const nonce = nonceIn(message)
   const entry = nonce ? nonces.get(nonce) : undefined
   const now = Date.now()
   if (nonce && entry && entry.exp <= now) nonces.delete(nonce)
   const live = Boolean(nonce && entry && entry.exp > now && entry.address === addr && entry.purpose === purpose)
-  if (!live || body.message !== signInMessage(addr, nonce as string, purpose)) return { ok: false, status: 401, error: 'stale or missing nonce; request a new one' }
-  const ok = await verifyWalletProof({ ecosystem, address: addr, message: body.message, signature: String(body.signature) })
+  if (!live || message !== signInMessage(addr, nonce as string, purpose)) return { ok: false, status: 401, error: 'stale or missing nonce; request a new one' }
+  const ok = await verifyWalletProof({ ecosystem, address: addr, message, signature })
   if (!ok) return { ok: false, status: 401, error: 'signature does not match address' }
   nonces.delete(nonce as string)
   return { ok: true, ecosystem, address: addr }
 }
 
+/**
+ * These routes run for anyone, with no session, so a body field is checked to be a string before
+ * any string method meets it: a field sent as a number, an object or an array is answered 400
+ * (stringFields names it; the nonce route keeps its own typeof checks).
+ */
 export async function handleAuthRoutes(ctx: RouteCtx): Promise<boolean> {
   const { req, res, url, caller } = ctx
 
   // ── auth: login (public) ──────────────────────────────────────────────────────
   if (req.method === 'POST' && url.pathname === '/api/auth/login') {
-    const body = (await readBody(req).catch(() => null)) as { email?: string; name?: string } | null
-    if (!body?.email) { sendJson(res, 400, { error: 'email required' }); return true }
-    const email = String(body.email).trim().toLowerCase()
+    const read = stringFields(await readBody(req).catch(() => null), ['email', 'name'])
+    if (!read.ok) { sendJson(res, 400, { error: read.error }); return true }
+    if (!read.fields.email) { sendJson(res, 400, { error: 'email required' }); return true }
+    const email = read.fields.email.trim().toLowerCase()
     // Unverified, browse-only session: the email is NOT proven. This token is a
     // 'guest' - it cannot own agents or mutate. To act, sign in with a wallet or a
     // magic link (both verified). This is what closes the email-impersonation hole.
@@ -99,7 +111,7 @@ export async function handleAuthRoutes(ctx: RouteCtx): Promise<boolean> {
     res.setHeader('Set-Cookie', sessionCookie(token))
     sendJson(res, 200, {
       token,
-      user: { email, name: body.name?.trim() || email.split('@')[0] },
+      user: { email, name: read.fields.name?.trim() || email.split('@')[0] },
     })
     return true
   }
@@ -109,8 +121,13 @@ export async function handleAuthRoutes(ctx: RouteCtx): Promise<boolean> {
   // G... is a Stellar account, a 58-character base32 string is Algorand. The caller may
   // also say `purpose: 'link'` to mint a linking nonce for a second wallet.
   if (req.method === 'POST' && url.pathname === '/api/auth/nonce') {
-    const body = (await readBody(req).catch(() => null)) as { address?: string; purpose?: string } | null
+    const body = (await readBody(req).catch(() => null)) as { address?: unknown; purpose?: unknown } | null
     if (!body?.address || typeof body.address !== 'string') { sendJson(res, 400, { error: 'valid address required' }); return true }
+    // A purpose that is sent has to be a string. Any other type is refused, never read as a
+    // plain sign-in: absent or null is the only way to leave it out.
+    if (body.purpose !== undefined && body.purpose !== null && typeof body.purpose !== 'string') {
+      sendJson(res, 400, { error: 'purpose must be a string' }); return true
+    }
     const purpose = body.purpose === 'link' ? 'link' : 'sign in'
     const minted = issueNonce(body.address, purpose)
     if (!minted) { sendJson(res, 400, { error: 'valid address required: an EVM (0x...), Stellar (G...) or Algorand address' }); return true }
@@ -120,8 +137,7 @@ export async function handleAuthRoutes(ctx: RouteCtx): Promise<boolean> {
 
   // ── auth: wallet verify (public) - finish the sign-in, issue a session token ────
   if (req.method === 'POST' && url.pathname === '/api/auth/verify') {
-    const body = (await readBody(req).catch(() => null)) as { address?: string; message?: string; signature?: string } | null
-    const r = await consumeWalletProof(body ?? {}, 'sign in')
+    const r = await consumeWalletProof(await readBody(req).catch(() => null), 'sign in')
     if (!r.ok) { sendJson(res, r.status, { error: r.error }); return true }
     // Wallet ownership proven by signature -> a verified session, whatever the chain.
     const token = issueToken(r.address, 'wallet')
@@ -136,9 +152,12 @@ export async function handleAuthRoutes(ctx: RouteCtx): Promise<boolean> {
 
   // ── auth: passwordless email magic-link (public; credential-gated behind Resend) ──
   if (req.method === 'POST' && url.pathname === '/api/auth/magic/request') {
-    const body = (await readBody(req).catch(() => null)) as { email?: string } | null
-    const email = body?.email?.trim().toLowerCase()
-    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    const read = stringFields(await readBody(req).catch(() => null), ['email'])
+    if (!read.ok) { sendJson(res, 400, { error: read.error }); return true }
+    const email = read.fields.email?.trim().toLowerCase()
+    // The length is checked first, so the pattern only ever runs on a short string: no address
+    // is longer than EMAIL_MAX, and matching time grows with the length of what is matched.
+    if (!email || email.length > EMAIL_MAX || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       sendJson(res, 400, { error: 'A valid email is required' }); return true
     }
     const err = await sendMagicLink(email)
@@ -147,8 +166,9 @@ export async function handleAuthRoutes(ctx: RouteCtx): Promise<boolean> {
     return true
   }
   if (req.method === 'POST' && url.pathname === '/api/auth/magic/verify') {
-    const body = (await readBody(req).catch(() => null)) as { token?: string } | null
-    const email = verifyMagicToken(body?.token)
+    const read = stringFields(await readBody(req).catch(() => null), ['token'])
+    if (!read.ok) { sendJson(res, 400, { error: read.error }); return true }
+    const email = verifyMagicToken(read.fields.token)
     if (!email) { sendJson(res, 401, { error: 'This sign-in link is invalid or expired.' }); return true }
     // Email ownership proven by the one-time link -> a verified session.
     const token = issueToken(email, 'email')

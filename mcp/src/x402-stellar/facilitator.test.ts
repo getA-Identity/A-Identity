@@ -313,6 +313,27 @@ test('an asset that is not a contract id and a payTo that is not an account are 
   assert.match(String(wrongPayTo.body.invalidReason), /must be a Stellar account id/)
 })
 
+test('a requirements field with no string form is refused with a reason, where String() used to throw', async () => {
+  // JSON can carry {"toString": 1}, and String() throws a TypeError on it. The parser reads such
+  // a field as empty, so it is refused with the reason an empty field gets.
+  const noString = { toString: 1 }
+  const network = await stellarVerify(payloadBody({}, { network: noString }), deps())
+  assert.equal(network.httpStatus, 400)
+  assert.equal(network.body.code, 'unsupported_network')
+  assert.match(String(network.body.invalidReason), /^unknown Stellar network '':/)
+
+  const asset = await stellarVerify(payloadBody({}, { asset: noString }), deps())
+  assert.equal(asset.httpStatus, 400)
+  assert.match(String(asset.body.invalidReason), /must be a Soroban contract id/)
+
+  const payTo = await stellarVerify(payloadBody({}, { payTo: noString }), deps())
+  assert.equal(payTo.httpStatus, 400)
+  assert.match(String(payTo.body.invalidReason), /must be a Stellar account id/)
+
+  const amount = await stellarVerify(payloadBody({}, { maxAmountRequired: noString }), deps())
+  assert.equal(amount.body.isValid, false, 'an amount with no string form never verifies')
+})
+
 test('a payload and requirements naming different networks is an error, not a preference', async () => {
   const r = await stellarVerify(payloadBody({ network: 'stellar:pubnet' }), deps())
   assert.equal(r.httpStatus, 400)

@@ -10,12 +10,25 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const DATA_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'data')
+/**
+ * Where the state and every log are kept as files when there is no database: the data folder
+ * beside this module's own (mcp/data), or the folder A_IDENTITY_DATA_DIR names. Production does
+ * not set it. A test that starts the backend as a process of its own points it at an empty
+ * temporary folder, so the run neither reads nor writes what the checkout it runs in has there.
+ */
+const DATA_DIR = process.env.A_IDENTITY_DATA_DIR || join(dirname(fileURLToPath(import.meta.url)), '..', 'data')
 const DATA_FILE = join(DATA_DIR, 'platform.json')
 const DB_URL = process.env.DATABASE_URL
 
+/**
+ * What a failure says went wrong. A connect that every address of a host refused is an
+ * AggregateError whose message is empty; its code (ECONNREFUSED) is the reason then.
+ */
+const reasonOf = (e: unknown): string => (e instanceof Error ? e.message || String((e as NodeJS.ErrnoException).code ?? e.name) : String(e))
+
+/** The database pool, or the attempt to open it while that is running (see getPool). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-let pool: any = null
+let pool: Promise<any> | null = null
 
 /**
  * TLS options for a remote Postgres.
@@ -51,19 +64,123 @@ export function sslOptions(env: NodeJS.ProcessEnv = process.env): Record<string,
   return { rejectUnauthorized: true }
 }
 
-async function getPool() {
-  if (!DB_URL) return null
-  if (pool) return pool
+/**
+ * How long opening a database connection may take, and how long a query may wait for a pooled
+ * one (pg's default pool holds ten), before it fails. Without it a database that accepts the TCP
+ * connection and then says nothing held the caller forever. Ten seconds leaves room for a TLS
+ * handshake to a serverless Postgres that is waking from suspend, which normally takes well under
+ * that; a connect still waiting after it is not going to answer. The one connect a whole start
+ * depends on, the first read of the state at boot, is tried more than once (bootRead).
+ */
+export const PG_CONNECT_TIMEOUT_MS = 10_000
+
+/**
+ * How long one statement may run before the client gives up on it and fails it. Every statement
+ * here stands alone, with no transaction around it, and there are two kinds.
+ *
+ * Work of a fixed size gets PG_QUERY_TIMEOUT_MS, the pool's default: a read, an insert or a
+ * conditional update of one row, a CREATE TABLE IF NOT EXISTS, a trim, and the full read of a
+ * settlement log, each log trimmed to at most 2,500 rows when a row is added
+ * (X402_SETTLEMENTS_CAP and its siblings; the Stellar and Gateway logs keep a second, shorter
+ * list beside it). On a healthy database each takes well under a second. Thirty seconds is six
+ * times the five a durable save waits for (DURABLE_FLUSH_MS), so no write a caller is still
+ * waiting on is cut.
+ *
+ * Work that grows with the data gets PG_LONG_QUERY_TIMEOUT_MS, statement by statement
+ * (longQuery): the read and the upsert of the state document, which is one JSONB value holding
+ * every agent, wallet, instruction, task and audit entry, and the reads that take a whole table
+ * with no cap on its rows (spent_payments, both reads of vtp_flows, arc_admitted_vaults). Thirty
+ * seconds would start cutting those once the data is large enough, and a cut state write fails
+ * every save after it as well, since each save writes the whole document. A JSONB value cannot
+ * be larger than 256 MB, and two minutes moves that much at a little over 2 MB a second, far
+ * below what a database connection that works at all carries; so two minutes cuts a statement
+ * that has stalled, not one that is large. What the longer bound costs: a state write that
+ * stalls holds the flush chain, and with it every later save, for two minutes instead of thirty
+ * seconds. A save that money waits on still gives up after DURABLE_FLUSH_MS and is refused, and
+ * the last flush before an exit has a bound of its own (http/shutdown.ts).
+ *
+ * Both are pg's client-side query_timeout, not the server's statement_timeout: statement_timeout
+ * would travel as a startup parameter, which a connection pooler in front of the database can
+ * refuse, and a refused startup is a backend with no database. The trade is that a statement the
+ * client gave up on may still complete on the server. For the state document that is harmless:
+ * the next flush writes the newer state after it. For an insert into a settlement log it can
+ * leave a row whose writer was told the write failed, the same as a write whose answer was lost
+ * on the way back; at thirty seconds that only happens on a database that is already failing.
+ */
+export const PG_QUERY_TIMEOUT_MS = 30_000
+export const PG_LONG_QUERY_TIMEOUT_MS = 120_000
+
+/**
+ * A statement that runs under PG_LONG_QUERY_TIMEOUT_MS instead of the pool's default. pg reads
+ * the bound from the statement's own config when there is one, and a zero there falls back to
+ * the pool's default, so one statement can be given a longer bound but not "no bound". A new
+ * object each time, so that no two calls ever share one: older pg releases wrote the values and
+ * the callback onto the config they were handed. The installed one (8.23.1) copies the config
+ * first (pg/lib/utils.js normalizeQueryConfig), so with it a shared object would work as well.
+ */
+export function longQuery(text: string): { text: string; query_timeout: number } {
+  return { text, query_timeout: PG_LONG_QUERY_TIMEOUT_MS }
+}
+
+/**
+ * The options the pool is built with: the connection string, TLS (off for a local database,
+ * verified otherwise, see sslOptions), and the two timeouts above.
+ */
+export function poolOptions(
+  dbUrl: string,
+  env: NodeJS.ProcessEnv = process.env,
+  timeouts: { connectMs: number; queryMs: number } = { connectMs: PG_CONNECT_TIMEOUT_MS, queryMs: PG_QUERY_TIMEOUT_MS },
+): Record<string, unknown> {
+  const local = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1')
+  return {
+    connectionString: dbUrl,
+    ssl: local ? false : sslOptions(env),
+    connectionTimeoutMillis: timeouts.connectMs,
+    query_timeout: timeouts.queryMs,
+  }
+}
+
+/**
+ * Build a pool and send the statement every database needs first. The pool is handed out only
+ * once that statement has been answered. When it fails the pool is ended, so that none of its
+ * connections stays open, and how that ends changes nothing: the failure is the first one.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function openPool(dbUrl: string): Promise<any> {
   // Variable specifier so tsc doesn't require pg's types at build time.
   const spec = 'pg'
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pgMod: any = await import(spec)
   const Pool = pgMod.default?.Pool ?? pgMod.Pool
-  const local = DB_URL.includes('localhost') || DB_URL.includes('127.0.0.1')
-  pool = new Pool({ connectionString: DB_URL, ssl: local ? false : sslOptions() })
+  const opened = new Pool(poolOptions(dbUrl))
   // A connection dropped while idle in the pool emits this, and with no listener it ends the process.
-  pool.on('error', (e: Error) => console.error('[storage] idle database connection lost:', e.message))
-  await pool.query('CREATE TABLE IF NOT EXISTS app_state (id text PRIMARY KEY, data jsonb NOT NULL)')
+  opened.on('error', (e: Error) => console.error('[storage] idle database connection lost:', reasonOf(e)))
+  try {
+    await opened.query('CREATE TABLE IF NOT EXISTS app_state (id text PRIMARY KEY, data jsonb NOT NULL)')
+    return opened
+  } catch (e) {
+    opened.end().catch(() => {})
+    throw e
+  }
+}
+
+/**
+ * The one pool of this process, or null when there is no database. Callers that come while it is
+ * being opened wait for that same attempt. An attempt that fails is forgotten, so the failure
+ * goes to everyone who waited for it and the next call starts over with a new pool and the
+ * CREATE TABLE. A pool kept from a failed attempt would leave a new database without its table:
+ * every later call would fail for the missing table and not for the first cause.
+ */
+async function getPool() {
+  if (!DB_URL) return null
+  if (!pool) {
+    const attempt = openPool(DB_URL)
+    pool = attempt
+    // Registered before anyone waits for the attempt, so it is forgotten before they hear of it.
+    attempt.catch(() => {
+      pool = null
+    })
+  }
   return pool
 }
 
@@ -71,13 +188,76 @@ async function getPool() {
 export async function loadState<T>(): Promise<T | null> {
   const p = await getPool()
   if (p) {
-    const r = await p.query('SELECT data FROM app_state WHERE id = $1', ['platform'])
+    const r = await p.query(longQuery('SELECT data FROM app_state WHERE id = $1'), ['platform'])
     return (r.rows[0]?.data as T) ?? null
   }
   try {
     return JSON.parse(readFileSync(DATA_FILE, 'utf8')) as T
   } catch {
     return null
+  }
+}
+
+/**
+ * How often the backend tries its first read of the state at boot, and the pause between two
+ * tries. A serverless Postgres that is waking from suspend can refuse or outlast one connection
+ * attempt; the process then exited, and on a deploy an exit at boot fails the deploy. What three
+ * tries two seconds apart cover depends on how it fails: about half a minute when each connect
+ * runs out of time (three connect bounds of PG_CONNECT_TIMEOUT_MS and two pauses, 34 seconds),
+ * and about four seconds, the two pauses, when each is refused at once. A database that is really
+ * down still ends the boot, 24 or 4 seconds later than one try did.
+ */
+export const BOOT_READ_ATTEMPTS = 3
+export const BOOT_READ_PAUSE_MS = 2_000
+
+/**
+ * A try that took longer than this to fail is not followed by another. It is the connect bound
+ * and five seconds of slack for a busy machine, so the time a try took says which kind of
+ * failure it was: a refused connection, or an answer that the database is starting up, comes in
+ * milliseconds, and a connect that runs out of time after PG_CONNECT_TIMEOUT_MS, while a
+ * statement that is never answered takes PG_QUERY_TIMEOUT_MS at least. A database that connects
+ * and then says nothing has been given its time, and no port is open meanwhile: the exit tells
+ * the host so at once, where two more tries would tell it the same thing minutes later.
+ *
+ * What a boot that cannot read its state costs: 34 seconds when the database never connects
+ * (three tries), one PG_QUERY_TIMEOUT_MS (30 seconds) when the CREATE TABLE is not answered, and
+ * one PG_LONG_QUERY_TIMEOUT_MS (120 seconds) when the read is not. Tries that failed quickly
+ * before such a stall come on top, with their pauses: 24 seconds for two connects that ran out
+ * of time.
+ */
+export const BOOT_RETRY_WITHIN_MS = PG_CONNECT_TIMEOUT_MS + 5_000
+
+/**
+ * Run the first read of the state at boot, trying again when it fails quickly, as described
+ * above. Each failed try but the last is logged with its reason and with what follows, and the
+ * failure that ends the boot is thrown as it is. Nothing is served in between: the server does
+ * not listen until this has returned. `now` is the clock the tries are timed with, in
+ * milliseconds.
+ */
+export async function bootRead<T>(
+  read: () => Promise<T>,
+  opts: { attempts?: number; pauseMs?: number; log?: (line: string) => void; sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
+): Promise<T> {
+  const attempts = opts.attempts ?? BOOT_READ_ATTEMPTS
+  const pauseMs = opts.pauseMs ?? BOOT_READ_PAUSE_MS
+  const log = opts.log ?? ((line: string) => console.error(line))
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  const now = opts.now ?? (() => performance.now())
+  for (let attempt = 1; ; attempt++) {
+    const started = now()
+    try {
+      return await read()
+    } catch (e) {
+      const took = Math.round(now() - started)
+      if (attempt >= attempts) throw e
+      const failed = `[storage] the state could not be read at boot (try ${attempt} of ${attempts}): ${reasonOf(e)}`
+      if (took > BOOT_RETRY_WITHIN_MS) {
+        log(`${failed}; not trying again, because this try took ${took} ms to fail and only one that fails within ${BOOT_RETRY_WITHIN_MS} ms is repeated`)
+        throw e
+      }
+      log(`${failed}; trying again in ${pauseMs} ms`)
+      await sleep(pauseMs)
+    }
   }
 }
 
@@ -99,20 +279,94 @@ export function saveState(state: unknown): void {
 // previous one, then persists the LATEST pending snapshot.
 let flushChain: Promise<void> = Promise.resolve()
 
-function flush(): Promise<void> {
-  flushChain = flushChain.then(doFlush, doFlush)
-  return flushChain
+/**
+ * What one flush did: the state was written, nothing was waiting to be written, or the state
+ * this process holds is not in storage and why.
+ */
+export type FlushOutcome = { ok: true; written: boolean } | { ok: false; reason: string }
+
+/**
+ * Why the latest write of the state failed, or null when it was written or none was tried.
+ * Writes run one after another on the flush chain, so "the latest" is well defined. A flush
+ * that finds nothing waiting reads it: nothing waiting after a failed write means the state in
+ * memory is still not in storage, which is not the same as having nothing to write.
+ */
+let lastWriteFailure: string | null = null
+
+function flush(getPoolFn: () => Promise<unknown> = getPool): Promise<FlushOutcome> {
+  const run = (): Promise<FlushOutcome> => doFlush(getPoolFn)
+  const attempt = flushChain.then(run, run)
+  flushChain = attempt.then(
+    () => {},
+    () => {},
+  )
+  return attempt
 }
 
-async function doFlush() {
+/**
+ * Write the pending state now, in turn with any write already running, and say what happened:
+ * the same flush the SIGTERM handler at the bottom of this file runs. Never rejects: a failed
+ * write is logged inside it and comes back as { ok: false }. The backend entry calls it once,
+ * as the last flush before an exit (http/shutdown.ts, http/guard.ts), and logs the outcome.
+ * The debounced flush and this module's own handlers do not read the outcome, so they behave
+ * as before.
+ */
+export function flushState(getPoolFn: () => Promise<unknown> = getPool): Promise<FlushOutcome> {
+  return flush(getPoolFn)
+}
+
+async function doFlush(getPoolFn: () => Promise<unknown>): Promise<FlushOutcome> {
   const data = pending
   pending = null
-  if (data == null) return
-  try {
-    await writeState(data, getPool)
-  } catch (e) {
-    console.error('[storage] persist failed:', e instanceof Error ? e.message : e)
+  if (data == null) {
+    if (lastWriteFailure === null) return { ok: true, written: false }
+    return { ok: false, reason: `the latest write of the state failed and nothing newer was waiting: ${lastWriteFailure}` }
   }
+  try {
+    await writeTracked(data, getPoolFn)
+    return { ok: true, written: true }
+  } catch (e) {
+    const reason = reasonOf(e)
+    console.error('[storage] persist failed:', reason)
+    return { ok: false, reason }
+  }
+}
+
+/**
+ * JSON text a jsonb column accepts.
+ *
+ * Postgres refuses two things JSON.stringify writes: the escape for U+0000, and the escape for
+ * half of a surrogate pair. Both are ordinary in stored text: a request can carry either, and
+ * cutting a string at a fixed length (as every bounded field here is cut) leaves half a pair
+ * behind whenever the cut lands inside an emoji. The state is one document, so one such
+ * character anywhere in it would fail that write and every write after it. Each is written as
+ * U+FFFD, the replacement character, instead; nothing else in the text changes, and the value
+ * in memory is untouched. Two keys that differ only in such a character become one key.
+ *
+ * JSON.stringify writes U+0000 only as its lowercase six-character escape, and writes a
+ * surrogate as an escape only when it has no partner, so those two escapes are all there is to
+ * find. An escaped backslash is matched first and kept, so text that merely spells out one of
+ * the escapes is left alone.
+ *
+ * A value JSON has no text for (undefined, a function) throws, so the write fails and the row
+ * already stored stays as it is, as it did when the column refused the missing text itself.
+ */
+export function jsonbText(value: unknown): string {
+  const text: string | undefined = JSON.stringify(value)
+  if (typeof text !== 'string') throw new TypeError('a value JSON has no text for cannot be written')
+  if (!text.includes('\\u0000') && !text.includes('\\ud')) return text
+  return text.replace(/\\(?:\\|u(?:0000|d[89a-f][0-9a-f]{2}))/g, (found) => (found === '\\\\' ? found : '\\ufffd'))
+}
+
+/**
+ * Whether a jsonb column holds this text exactly as given: true unless jsonbText would replace
+ * something in it (U+0000, or half of a surrogate pair). It is defined by jsonbText itself, so
+ * the two cannot disagree about what is replaced. A door whose stored text is later compared
+ * with the text a request sends asks this before anything is stored, because a replaced
+ * character would make the stored copy differ from every later request.
+ */
+export function jsonbHoldsExactly(text: string): boolean {
+  return JSON.parse(jsonbText(text)) === text
 }
 
 async function writeState(data: unknown, getPoolFn: () => Promise<unknown>): Promise<void> {
@@ -120,12 +374,23 @@ async function writeState(data: unknown, getPoolFn: () => Promise<unknown>): Pro
   const p = (await getPoolFn()) as any
   if (p) {
     await p.query(
-      'INSERT INTO app_state (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = $2',
-      ['platform', JSON.stringify(data)],
+      longQuery('INSERT INTO app_state (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = $2'),
+      ['platform', jsonbText(data)],
     )
   } else {
     mkdirSync(DATA_DIR, { recursive: true })
     writeFileSync(DATA_FILE, JSON.stringify(data, null, 2))
+  }
+}
+
+/** writeState, with its outcome kept in lastWriteFailure. Every write of the state goes through it. */
+async function writeTracked(data: unknown, getPoolFn: () => Promise<unknown>): Promise<void> {
+  try {
+    await writeState(data, getPoolFn)
+    lastWriteFailure = null
+  } catch (e) {
+    lastWriteFailure = reasonOf(e)
+    throw e
   }
 }
 
@@ -152,7 +417,7 @@ export async function flushStateDurably(
       timer = null
     }
   }
-  const attempt = flushChain.then(() => writeState(state, getPoolFn))
+  const attempt = flushChain.then(() => writeTracked(state, getPoolFn))
   flushChain = attempt.catch(() => {})
   let deadline: ReturnType<typeof setTimeout> | undefined
   const gaveUp = new Promise<never>((_, reject) => {
@@ -162,7 +427,7 @@ export async function flushStateDurably(
     await Promise.race([attempt, gaveUp])
     return { ok: true }
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] durable save failed:', reason)
     return { ok: false, reason }
   } finally {
@@ -198,7 +463,7 @@ export async function loadSpentPayments(): Promise<string[]> {
   const p = await getPool()
   if (p) {
     await p.query('CREATE TABLE IF NOT EXISTS spent_payments (hash text PRIMARY KEY)')
-    const r = await p.query('SELECT hash FROM spent_payments')
+    const r = await p.query(longQuery('SELECT hash FROM spent_payments'))
     return r.rows.map((row: { hash: string }) => row.hash)
   }
   try {
@@ -230,7 +495,7 @@ export async function persistSpentPayment(hash: string): Promise<void> {
       writeFileSync(SPENT_FILE, JSON.stringify(arr))
     }
   } catch (e) {
-    console.error('[storage] spent-payment persist failed:', e instanceof Error ? e.message : e)
+    console.error('[storage] spent-payment persist failed:', reasonOf(e))
   }
 }
 
@@ -279,13 +544,16 @@ export async function loadCeloSettlements(): Promise<CeloSettlementRecord[]> {
 
 /** Durably record one settled Celo call, trimming past the cap. Never throws: the
  *  settlement already happened at the facilitator, so a logging hiccup must not turn
- *  a paid, served call into an error for the buyer. */
-export async function persistCeloSettlement(rec: CeloSettlementRecord): Promise<void> {
+ *  a paid, served call into an error for the buyer. The row is written as jsonbText: its
+ *  `payer` is the `from` the buyer's payment named and its `tx` is the facilitator's word,
+ *  neither held to a shape here. `getPoolFn` is injectable only so that write can be tested. */
+export async function persistCeloSettlement(rec: CeloSettlementRecord, getPoolFn: () => Promise<unknown> = getPool): Promise<void> {
   try {
-    const p = await getPool()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const p = (await getPoolFn()) as any
     if (p) {
       await p.query('CREATE TABLE IF NOT EXISTS celo_settlements (id bigserial PRIMARY KEY, data jsonb NOT NULL)')
-      await p.query('INSERT INTO celo_settlements (data) VALUES ($1)', [JSON.stringify(rec)])
+      await p.query('INSERT INTO celo_settlements (data) VALUES ($1)', [jsonbText(rec)])
       await p.query(
         'DELETE FROM celo_settlements WHERE id NOT IN (SELECT id FROM celo_settlements ORDER BY id DESC LIMIT $1)',
         [CELO_SETTLEMENTS_CAP],
@@ -303,7 +571,7 @@ export async function persistCeloSettlement(rec: CeloSettlementRecord): Promise<
     mkdirSync(DATA_DIR, { recursive: true })
     writeFileSync(CELO_SETTLEMENTS_FILE, JSON.stringify(arr))
   } catch (e) {
-    console.error('[storage] celo settlement persist failed:', e instanceof Error ? e.message : e)
+    console.error('[storage] celo settlement persist failed:', reasonOf(e))
   }
 }
 
@@ -422,7 +690,8 @@ async function updateX402Rows(
     const p = (await getPoolFn()) as any
     if (p) {
       await p.query('CREATE TABLE IF NOT EXISTS x402_settlements (id bigserial PRIMARY KEY, data jsonb NOT NULL)')
-      const r = await p.query(`UPDATE x402_settlements SET data = data || $2::jsonb WHERE ${SAME_TX} AND ${guardSql}`, [hash, JSON.stringify(patch), ...guardParams])
+      // jsonbText, as the insert is: every write of this table is text the column accepts.
+      const r = await p.query(`UPDATE x402_settlements SET data = data || $2::jsonb WHERE ${SAME_TX} AND ${guardSql}`, [hash, jsonbText(patch), ...guardParams])
       return { ok: true, updated: Number(r.rowCount ?? 0) > 0 }
     }
     let rows: X402SettlementRecord[]
@@ -436,7 +705,7 @@ async function updateX402Rows(
     if (updated) writeFileSync(X402_SETTLEMENTS_FILE, JSON.stringify(rows))
     return { ok: true, updated }
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] x402 settlement update failed:', reason)
     return { ok: false, reason }
   }
@@ -529,7 +798,7 @@ export async function releaseX402SettlementClaim(tx: string, claimedAt: string, 
     if (updated) writeFileSync(X402_SETTLEMENTS_FILE, JSON.stringify(rows))
     return { ok: true, updated }
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] x402 settlement release failed:', reason)
     return { ok: false, reason }
   }
@@ -566,7 +835,7 @@ export async function loadX402SettlementsResult(
       return { ok: true, rows: r.rows.map((row: { data: X402SettlementRecord }) => row.data) }
     }
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] x402 settlement read failed:', reason)
     return { ok: false, reason }
   }
@@ -574,7 +843,7 @@ export async function loadX402SettlementsResult(
     return { ok: true, rows: JSON.parse(readFileSync(X402_SETTLEMENTS_FILE, 'utf8')) as X402SettlementRecord[] }
   } catch (e) {
     if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') return { ok: true, rows: [] }
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] x402 settlement file unreadable:', reason)
     return { ok: false, reason }
   }
@@ -595,7 +864,7 @@ export async function loadX402Settlements(): Promise<X402SettlementRecord[]> {
       return r.rows.map((row: { data: X402SettlementRecord }) => row.data)
     }
   } catch (e) {
-    console.error('[storage] x402 settlement read failed:', e instanceof Error ? e.message : e)
+    console.error('[storage] x402 settlement read failed:', reasonOf(e))
     return []
   }
   try {
@@ -607,7 +876,10 @@ export async function loadX402Settlements(): Promise<X402SettlementRecord[]> {
 
 /** Durably record one settlement attempt, trimming past the cap. Never throws, and reports a
  *  failure instead: the engine writes this row before it sends the transaction, and if the row was
- *  not written it does not send. `ok: true` means the row is there, whatever became of the trim. */
+ *  not written it does not send. `ok: true` means the row is there, whatever became of the trim.
+ *  The row is written as jsonbText, as every write of this table is. Its `resource` is the text a
+ *  /api/facilitator/settle request named: that door refuses text the column could not keep as
+ *  sent (jsonbHoldsExactly), because a /settle sent again is held to this stored copy. */
 export async function persistX402Settlement(
   rec: X402SettlementRecord,
   getPoolFn: () => Promise<unknown> = getPool,
@@ -617,7 +889,7 @@ export async function persistX402Settlement(
     const p = (await getPoolFn()) as any
     if (p) {
       await p.query('CREATE TABLE IF NOT EXISTS x402_settlements (id bigserial PRIMARY KEY, data jsonb NOT NULL)')
-      await p.query('INSERT INTO x402_settlements (data) VALUES ($1)', [JSON.stringify(rec)])
+      await p.query('INSERT INTO x402_settlements (data) VALUES ($1)', [jsonbText(rec)])
       // The row exists from here on. A trim that fails is only a table a little over its cap, and
       // the next write trims it. Reporting it as a failed write would tell the engine this row is
       // missing and have it refuse a good payment or write the row twice.
@@ -627,7 +899,7 @@ export async function persistX402Settlement(
           [X402_SETTLEMENTS_CAP],
         )
       } catch (e) {
-        console.error('[storage] x402 settlement trim failed, the row was written:', e instanceof Error ? e.message : e)
+        console.error('[storage] x402 settlement trim failed, the row was written:', reasonOf(e))
       }
       return { ok: true }
     }
@@ -643,7 +915,7 @@ export async function persistX402Settlement(
     writeFileSync(X402_SETTLEMENTS_FILE, JSON.stringify(arr))
     return { ok: true }
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] x402 settlement persist failed:', reason)
     return { ok: false, reason }
   }
@@ -719,7 +991,30 @@ export type StellarSettlementRecord = {
 }
 
 const STELLAR_SETTLEMENTS_FILE = join(DATA_DIR, 'stellar-settlements.json')
+/** How many settlement rows the log keeps, apart from the ones STELLAR_UNSEEN_CAP counts. */
 export const STELLAR_SETTLEMENTS_CAP = 2000
+/**
+ * How many rows the log keeps beside those for a payment a buyer named and we could not see in
+ * the ledger (outcome 'ambiguous', broadcaster 'buyer'). Such a row holds the hash and the payer
+ * as sent, so it is counted on its own: it never takes the place of a settlement, nor of a row
+ * whose fee the daily budget adds up (feeSpentOnDay in x402-stellar/settle.ts). 500 is twenty
+ * times the 25 rows the proof lists, and it keeps a full read of the log at 2,500 rows.
+ */
+export const STELLAR_UNSEEN_CAP = 500
+const isUnseenStellarRow = (r: StellarSettlementRecord) => r.outcome === 'ambiguous' && r.broadcaster === 'buyer'
+
+/**
+ * The rows a log of two lists keeps: the newest `apartCap` of the rows `apart` names, and the
+ * newest `cap` of the others. Neither list can shorten the other, and the order does not change.
+ */
+function newestOfEach<T>(rows: T[], apart: (r: T) => boolean, apartCap: number, cap: number): T[] {
+  const kept = { apart: 0, rest: 0 }
+  const keep = new Array<boolean>(rows.length)
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    keep[i] = apart(rows[i]) ? (kept.apart += 1) <= apartCap : (kept.rest += 1) <= cap
+  }
+  return rows.filter((_, i) => keep[i])
+}
 
 /**
  * The settlement log, with "empty" and "unreadable" told apart.
@@ -758,7 +1053,7 @@ export async function loadStellarSettlementsResult(
       return { ok: true, rows: r.rows.map((row: { data: StellarSettlementRecord }) => row.data) }
     }
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] stellar settlement read failed:', reason)
     return { ok: false, reason }
   }
@@ -767,7 +1062,7 @@ export async function loadStellarSettlementsResult(
   } catch (e) {
     // ENOENT is a first run and is genuinely empty. Anything else is a file we cannot read.
     if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') return { ok: true, rows: [] }
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] stellar settlement file unreadable:', reason)
     return { ok: false, reason }
   }
@@ -786,33 +1081,46 @@ export async function loadStellarSettlements(): Promise<StellarSettlementRecord[
   return r.ok ? r.rows : []
 }
 
-/** Durably record one settlement attempt, trimming past the cap. Never throws: by the time
+/** Durably record one settlement attempt, trimming past the caps. Never throws: by the time
  *  we get here the money has already moved, so a logging hiccup must not turn a paid call
- *  into an error for the buyer. */
-export async function persistStellarSettlement(rec: StellarSettlementRecord): Promise<void> {
+ *  into an error for the buyer. The row is written as jsonbText: its `resource` is whatever a
+ *  facilitator settle request named, any text at all, and a row that is not written is a fee
+ *  the daily budget never sees. The log is trimmed as two lists that share a table, the rows
+ *  STELLAR_UNSEEN_CAP counts and all others, and both paths below keep the same rows. The seams
+ *  are injectable only so the write and the trim can be tested. */
+export async function persistStellarSettlement(
+  rec: StellarSettlementRecord,
+  getPoolFn: () => Promise<unknown> = getPool,
+  file: string = STELLAR_SETTLEMENTS_FILE,
+): Promise<void> {
   try {
-    const p = await getPool()
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const p = (await getPoolFn()) as any
     if (p) {
       await p.query('CREATE TABLE IF NOT EXISTS stellar_settlements (id bigserial PRIMARY KEY, data jsonb NOT NULL)')
-      await p.query('INSERT INTO stellar_settlements (data) VALUES ($1)', [JSON.stringify(rec)])
+      await p.query('INSERT INTO stellar_settlements (data) VALUES ($1)', [jsonbText(rec)])
       await p.query(
-        'DELETE FROM stellar_settlements WHERE id NOT IN (SELECT id FROM stellar_settlements ORDER BY id DESC LIMIT $1)',
+        "DELETE FROM stellar_settlements WHERE (data->>'outcome' = 'ambiguous' AND data->>'broadcaster' = 'buyer') IS NOT TRUE AND id NOT IN (SELECT id FROM stellar_settlements WHERE (data->>'outcome' = 'ambiguous' AND data->>'broadcaster' = 'buyer') IS NOT TRUE ORDER BY id DESC LIMIT $1)",
         [STELLAR_SETTLEMENTS_CAP],
+      )
+      await p.query(
+        "DELETE FROM stellar_settlements WHERE data->>'outcome' = 'ambiguous' AND data->>'broadcaster' = 'buyer' AND id NOT IN (SELECT id FROM stellar_settlements WHERE data->>'outcome' = 'ambiguous' AND data->>'broadcaster' = 'buyer' ORDER BY id DESC LIMIT $1)",
+        [STELLAR_UNSEEN_CAP],
       )
       return
     }
     let arr: StellarSettlementRecord[] = []
     try {
-      arr = JSON.parse(readFileSync(STELLAR_SETTLEMENTS_FILE, 'utf8')) as StellarSettlementRecord[]
+      arr = JSON.parse(readFileSync(file, 'utf8')) as StellarSettlementRecord[]
     } catch {
       /* first write */
     }
     arr.push(rec)
-    if (arr.length > STELLAR_SETTLEMENTS_CAP) arr = arr.slice(-STELLAR_SETTLEMENTS_CAP)
-    mkdirSync(DATA_DIR, { recursive: true })
-    writeFileSync(STELLAR_SETTLEMENTS_FILE, JSON.stringify(arr))
+    arr = newestOfEach(arr, isUnseenStellarRow, STELLAR_UNSEEN_CAP, STELLAR_SETTLEMENTS_CAP)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, JSON.stringify(arr))
   } catch (e) {
-    console.error('[storage] stellar settlement persist failed:', e instanceof Error ? e.message : e)
+    console.error('[storage] stellar settlement persist failed:', reasonOf(e))
   }
 }
 
@@ -873,7 +1181,7 @@ export async function loadAlgorandSettlementsResult(): Promise<AlgorandSettlemen
     if (!existsSync(ALGORAND_SETTLEMENTS_FILE)) return { ok: true, rows: [] }
     return { ok: true, rows: JSON.parse(readFileSync(ALGORAND_SETTLEMENTS_FILE, 'utf8')) as AlgorandSettlementRecord[] }
   } catch (e) {
-    return { ok: false, reason: e instanceof Error ? e.message : String(e) }
+    return { ok: false, reason: reasonOf(e) }
   }
 }
 
@@ -892,7 +1200,7 @@ export async function persistAlgorandSettlement(rec: AlgorandSettlementRecord): 
     const p = await getPool()
     if (p) {
       await p.query('CREATE TABLE IF NOT EXISTS algorand_settlements (id bigserial PRIMARY KEY, data jsonb NOT NULL)')
-      await p.query('INSERT INTO algorand_settlements (data) VALUES ($1)', [JSON.stringify(rec)])
+      await p.query('INSERT INTO algorand_settlements (data) VALUES ($1)', [jsonbText(rec)])
       await p.query(
         'DELETE FROM algorand_settlements WHERE id NOT IN (SELECT id FROM algorand_settlements ORDER BY id DESC LIMIT $1)',
         [ALGORAND_SETTLEMENTS_CAP],
@@ -910,7 +1218,7 @@ export async function persistAlgorandSettlement(rec: AlgorandSettlementRecord): 
     mkdirSync(DATA_DIR, { recursive: true })
     writeFileSync(ALGORAND_SETTLEMENTS_FILE, JSON.stringify(arr))
   } catch (e) {
-    console.error('[storage] algorand settlement persist failed:', e instanceof Error ? e.message : e)
+    console.error('[storage] algorand settlement persist failed:', reasonOf(e))
   }
 }
 
@@ -942,7 +1250,7 @@ export async function gasSpentOnDay(
   } catch (e) {
     // The loader is documented not to throw, but a guard that spends money may not rely on
     // a docstring. If it ever does, that is still "we cannot read the log".
-    console.error('[storage] gas log read threw; treating the daily budget as spent:', e instanceof Error ? e.message : e)
+    console.error('[storage] gas log read threw; treating the daily budget as spent:', reasonOf(e))
     return GAS_BUDGET_UNKNOWN
   }
   if (!read.ok) {
@@ -982,7 +1290,8 @@ export type GatewaySettlementRecord = {
    *  'completed'   = the same row after the batch landed; `tx` is the batch transaction.
    *  'failed'      = Gateway reported the transfer failed after crediting it.
    *  'unconfirmed' = settle answered success but no transfer could be read back inside
-   *                  the window. NOT served, not revenue, shown rather than hidden. */
+   *                  the window, or the settle call got no usable answer. NOT served, not
+   *                  revenue, shown rather than hidden. */
   outcome: 'credited' | 'completed' | 'failed' | 'unconfirmed'
   tool: string
   resource: string
@@ -1015,7 +1324,17 @@ export type GatewaySettlementRecord = {
 }
 
 const GATEWAY_SETTLEMENTS_FILE = join(DATA_DIR, 'gateway-settlements.json')
+/** How many rows Gateway answered for (credited, completed or failed) the log keeps. */
 export const GATEWAY_SETTLEMENTS_CAP = 2000
+/**
+ * How many 'unconfirmed' rows the log keeps beside those. An unconfirmed row records an attempt
+ * nobody confirmed: the settle call got no usable answer, or it answered and no transfer could be
+ * read back. It carries the payer and nonce of the document as sent, so it is counted on its own
+ * and never takes the place of a row Gateway answered for. 500 is ten times the 50 rows the proof
+ * lists, so an attempt stays on record long after it has left that list, and the two caps
+ * together keep a full read of the log at 2,500 rows.
+ */
+export const GATEWAY_UNCONFIRMED_CAP = 500
 
 export type GatewaySettlementsRead = { ok: true; rows: GatewaySettlementRecord[] } | { ok: false; reason: string }
 
@@ -1035,7 +1354,7 @@ export async function loadGatewaySettlementsResult(io: { getPool?: () => Promise
       return { ok: true, rows: r.rows.map((row: { data: GatewaySettlementRecord }) => row.data) }
     }
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] gateway settlement read failed:', reason)
     return { ok: false, reason }
   }
@@ -1046,7 +1365,7 @@ export async function loadGatewaySettlementsResult(io: { getPool?: () => Promise
     return { ok: true, rows: rows as GatewaySettlementRecord[] }
   } catch (e) {
     if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') return { ok: true, rows: [] }
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = reasonOf(e)
     console.error('[storage] gateway settlement file unreadable:', reason)
     return { ok: false, reason }
   }
@@ -1061,10 +1380,16 @@ export async function loadGatewaySettlements(): Promise<GatewaySettlementRecord[
   return r.ok ? r.rows : []
 }
 
-/** Durably record one settlement attempt, trimming past the cap. Never throws: by the time
+/** Durably record one settlement attempt, trimming past the caps. Never throws: by the time
  *  we get here Gateway has already locked the buyer's funds, so a logging hiccup must not
  *  turn a paid call into an error for the buyer. The seams are injectable so a test can run
- *  the real file store in a folder of its own. */
+ *  the real file store in a folder of its own.
+ *
+ *  The log is trimmed as two lists that share a table: the rows Gateway answered for keep their
+ *  newest GATEWAY_SETTLEMENTS_CAP among themselves, and the unconfirmed rows their newest
+ *  GATEWAY_UNCONFIRMED_CAP among themselves. Every row is in exactly one of the two (a row with
+ *  no outcome counts with the first), so neither list can shorten the other, and both paths
+ *  below keep the same rows in the same order. */
 export async function persistGatewaySettlement(rec: GatewaySettlementRecord, io: { getPool?: () => Promise<unknown>; file?: string } = {}): Promise<void> {
   const file = io.file ?? GATEWAY_SETTLEMENTS_FILE
   try {
@@ -1072,10 +1397,14 @@ export async function persistGatewaySettlement(rec: GatewaySettlementRecord, io:
     const p = (await (io.getPool ?? getPool)()) as any
     if (p) {
       await p.query('CREATE TABLE IF NOT EXISTS gateway_settlements (id bigserial PRIMARY KEY, data jsonb NOT NULL)')
-      await p.query('INSERT INTO gateway_settlements (data) VALUES ($1)', [JSON.stringify(rec)])
+      await p.query('INSERT INTO gateway_settlements (data) VALUES ($1)', [jsonbText(rec)])
       await p.query(
-        'DELETE FROM gateway_settlements WHERE id NOT IN (SELECT id FROM gateway_settlements ORDER BY id DESC LIMIT $1)',
+        "DELETE FROM gateway_settlements WHERE data->>'outcome' IS DISTINCT FROM 'unconfirmed' AND id NOT IN (SELECT id FROM gateway_settlements WHERE data->>'outcome' IS DISTINCT FROM 'unconfirmed' ORDER BY id DESC LIMIT $1)",
         [GATEWAY_SETTLEMENTS_CAP],
+      )
+      await p.query(
+        "DELETE FROM gateway_settlements WHERE data->>'outcome' = 'unconfirmed' AND id NOT IN (SELECT id FROM gateway_settlements WHERE data->>'outcome' = 'unconfirmed' ORDER BY id DESC LIMIT $1)",
+        [GATEWAY_UNCONFIRMED_CAP],
       )
       return
     }
@@ -1086,11 +1415,11 @@ export async function persistGatewaySettlement(rec: GatewaySettlementRecord, io:
       /* first write */
     }
     arr.push(rec)
-    if (arr.length > GATEWAY_SETTLEMENTS_CAP) arr = arr.slice(-GATEWAY_SETTLEMENTS_CAP)
+    arr = newestOfEach(arr, (r) => r.outcome === 'unconfirmed', GATEWAY_UNCONFIRMED_CAP, GATEWAY_SETTLEMENTS_CAP)
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, JSON.stringify(arr))
   } catch (e) {
-    console.error('[storage] gateway settlement persist failed:', e instanceof Error ? e.message : e)
+    console.error('[storage] gateway settlement persist failed:', reasonOf(e))
   }
 }
 
@@ -1116,7 +1445,7 @@ export async function updateGatewaySettlement(
     const p = (await (io.getPool ?? getPool)()) as any
     if (p) {
       await p.query('CREATE TABLE IF NOT EXISTS gateway_settlements (id bigserial PRIMARY KEY, data jsonb NOT NULL)')
-      await p.query("UPDATE gateway_settlements SET data = data || $2::jsonb WHERE data->>'authNonce' = $1 AND data->>'outcome' = 'credited' AND lower(data->>'payer') = $3", [authNonce, JSON.stringify(patch), samePayer])
+      await p.query("UPDATE gateway_settlements SET data = data || $2::jsonb WHERE data->>'authNonce' = $1 AND data->>'outcome' = 'credited' AND lower(data->>'payer') = $3", [authNonce, jsonbText(patch), samePayer])
       return
     }
     let arr: GatewaySettlementRecord[] = []
@@ -1134,7 +1463,7 @@ export async function updateGatewaySettlement(
     }
     if (touched) writeFileSync(file, JSON.stringify(arr))
   } catch (e) {
-    console.error('[storage] gateway settlement update failed:', e instanceof Error ? e.message : e)
+    console.error('[storage] gateway settlement update failed:', reasonOf(e))
   }
 }
 
@@ -1145,8 +1474,9 @@ export async function updateGatewaySettlement(
 // the Arc Acceleration Season report use. A row records what was checked, what the verdict
 // was, and what the server prepared; only the server moves it on, and only after reading the
 // payment's receipt from the chain itself. Rows are milestone evidence, so there is no cap:
-// the Gateway log keeps 2000 rows, this keeps every flow, and the season report links a flow
-// whose Gateway row has aged out by the settlement this row recorded.
+// the Gateway log keeps the newest 2000 rows Gateway answered for, this keeps every flow, and
+// the season report links a flow whose Gateway row has aged out by the settlement this row
+// recorded.
 
 /** Where a flow stands. The audit vocabulary (executed, blocked, awaiting_human, abandoned)
  *  plus three of its own: opening, a nonce reserved before its check is bought, which is
@@ -1300,8 +1630,6 @@ async function vtpPool(io: VtpStoreIo): Promise<any> {
   return p
 }
 
-const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
 /** The file fallback, with "empty" (no file yet) and "unreadable" told apart. */
 function readVtpFile(file: string): VtpFlowsRead {
   try {
@@ -1328,7 +1656,7 @@ export async function loadVtpFlowsResult(io: VtpStoreIo = {}): Promise<VtpFlowsR
   try {
     const p = await vtpPool(io)
     if (p) {
-      const r = await p.query("SELECT data FROM vtp_flows ORDER BY data->>'createdAt' ASC, flow_id ASC")
+      const r = await p.query(longQuery("SELECT data FROM vtp_flows ORDER BY data->>'createdAt' ASC, flow_id ASC"))
       return { ok: true, rows: r.rows.map((row: { data: VtpFlowRecord }) => row.data) }
     }
   } catch (e) {
@@ -1351,7 +1679,7 @@ export async function loadCountableVtpFlows(io: VtpStoreIo = {}): Promise<VtpFlo
   try {
     const p = await vtpPool(io)
     if (p) {
-      const r = await p.query("SELECT data FROM vtp_flows WHERE data->>'outcome' NOT IN ('opening', 'abandoned') ORDER BY data->>'createdAt' ASC, flow_id ASC")
+      const r = await p.query(longQuery("SELECT data FROM vtp_flows WHERE data->>'outcome' NOT IN ('opening', 'abandoned') ORDER BY data->>'createdAt' ASC, flow_id ASC"))
       return { ok: true, rows: r.rows.map((row: { data: VtpFlowRecord }) => row.data) }
     }
   } catch (e) {
@@ -1509,7 +1837,8 @@ export async function loadWaitingVtpFlows(vault: string, bounds: { limit: number
  * Reserve a flow's nonce. Insert-only, and the one atomic step between two requests carrying
  * one signed payment: a row that already exists is never overwritten, so exactly one of them
  * sees inserted: true and goes on to settle it. Never throws; a failure is returned, so the
- * caller can refuse before anything is bought.
+ * caller can refuse before anything is bought. Written as jsonbText, as every write of this
+ * table is.
  */
 export async function persistVtpFlow(rec: VtpFlowRecord, io: VtpStoreIo = {}): Promise<VtpFlowInsert> {
   const row: VtpFlowRecord = { ...rec, flowId: rec.flowId.toLowerCase() }
@@ -1518,7 +1847,7 @@ export async function persistVtpFlow(rec: VtpFlowRecord, io: VtpStoreIo = {}): P
     if (p) {
       const r = await p.query('INSERT INTO vtp_flows (flow_id, data) VALUES ($1, $2::jsonb) ON CONFLICT (flow_id) DO NOTHING RETURNING flow_id', [
         row.flowId,
-        JSON.stringify(row),
+        jsonbText(row),
       ])
       return { ok: true, inserted: r.rows.length === 1 }
     }
@@ -1539,7 +1868,9 @@ export async function persistVtpFlow(rec: VtpFlowRecord, io: VtpStoreIo = {}): P
  * Move a flow on, compare-and-set: the patch lands only while the row's outcome is one of
  * `fromOutcomes`, so a reservation closes once, two receipts racing for one flow cannot both
  * win, and a flow that already ended stays ended. A payment transaction already linked to another flow is refused
- * (the unique index in Postgres, a scan in the file fallback). Never throws.
+ * (the unique index in Postgres, a scan in the file fallback). Never throws. The patch is written
+ * as jsonbText: the reason a reverted payment carries is text the contract a request named as its
+ * vault returned on chain, cut at a fixed length.
  */
 export async function updateVtpFlow(
   flowId: string,
@@ -1555,7 +1886,7 @@ export async function updateVtpFlow(
       try {
         const r = await p.query(
           "UPDATE vtp_flows SET data = data || $2::jsonb WHERE flow_id = $1 AND data->>'outcome' = ANY($3::text[]) RETURNING data",
-          [id, JSON.stringify(clean), fromOutcomes],
+          [id, jsonbText(clean), fromOutcomes],
         )
         if (r.rows.length === 1) return { ok: true, updated: true, row: r.rows[0].data as VtpFlowRecord }
       } catch (e) {
@@ -1649,7 +1980,7 @@ export async function loadAdmittedArcVaults(io: ArcVaultStoreIo = {}): Promise<A
   try {
     const p = await arcVaultsPool(io)
     if (p) {
-      const r = await p.query("SELECT data FROM arc_admitted_vaults ORDER BY data->>'admittedAt' ASC, address ASC")
+      const r = await p.query(longQuery("SELECT data FROM arc_admitted_vaults ORDER BY data->>'admittedAt' ASC, address ASC"))
       return { ok: true, rows: r.rows.map((row: { data: ArcAdmittedVaultRecord }) => row.data) }
     }
   } catch (e) {
@@ -1682,7 +2013,7 @@ export async function persistAdmittedArcVault(rec: ArcAdmittedVaultRecord, io: A
   try {
     const p = await arcVaultsPool(io)
     if (p) {
-      const r = await p.query('INSERT INTO arc_admitted_vaults (address, data) VALUES ($1, $2::jsonb) ON CONFLICT (address) DO NOTHING RETURNING address', [key, JSON.stringify(row)])
+      const r = await p.query('INSERT INTO arc_admitted_vaults (address, data) VALUES ($1, $2::jsonb) ON CONFLICT (address) DO NOTHING RETURNING address', [key, jsonbText(row)])
       return { ok: true, inserted: r.rows.length > 0 }
     }
     const file = io.file ?? ARC_VAULTS_FILE
@@ -1699,8 +2030,22 @@ export async function persistAdmittedArcVault(rec: ArcAdmittedVaultRecord, io: A
   }
 }
 
-// Flush pending state on shutdown, then exit (Render sends SIGTERM on redeploy).
-process.on('SIGTERM', () => {
+// Flush pending state on shutdown, then exit (Render sends SIGTERM on redeploy). The HTTP
+// backend hands this handler over (handOverShutdown) and runs its own, which first lets the
+// requests in flight finish (http/shutdown.ts); any other process that imports this module keeps
+// it as it was.
+function flushAndExit(): void {
   void flush().finally(() => process.exit(0))
-})
+}
+process.on('SIGTERM', flushAndExit)
 process.on('beforeExit', () => void flush())
+
+/**
+ * Remove this module's SIGTERM handler, for an entry that runs its own shutdown and flushes
+ * through flushState: two handlers would each flush, and this one would exit before the
+ * requests in flight finished. Calling it again changes nothing. The beforeExit flush stays: a
+ * shutdown that ends in process.exit never reaches it, so the state is still flushed once.
+ */
+export function handOverShutdown(): void {
+  process.off('SIGTERM', flushAndExit)
+}
