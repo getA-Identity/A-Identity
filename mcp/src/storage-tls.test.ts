@@ -61,8 +61,8 @@ test('a private CA verifies rather than skipping the check', () => {
 test('a connection dropped while idle in the pool does not end the process: the pool has an error listener', () => {
   // With no listener, pg-pool's error event throws. The listener has to sit on the one pool, right where it is made.
   const source = readFileSync(new URL('../src/storage.ts', import.meta.url), 'utf8')
-  const made = source.indexOf('pool = new Pool(')
+  const made = source.indexOf('const opened = new Pool(')
   assert.ok(made > 0, 'the pool is made here')
-  assert.match(source.slice(made, made + 400), /pool\.on\('error',/)
+  assert.match(source.slice(made, made + 400), /opened\.on\('error',/)
   assert.equal(source.match(/new Pool\(/g)?.length, 1, 'and it is the only pool')
 })

@@ -594,16 +594,43 @@ export function roleOfVault(chain: ChainDescriptor, contract: string): VaultRole
 export type Amount = { raw: string; display: string }
 
 /**
+ * The most decimals an amount here is scaled by. Every token the registry names has 6, 7, 18
+ * or 24, and every vault on record stored 7. A vault stores the u32 its own token answered at
+ * construction, so the number is a contract's and can be anything a u32 holds.
+ */
+export const VAULT_DECIMALS_MAX = 30
+
+/**
+ * Decimals an amount can be scaled by: a whole number from 0 to VAULT_DECIMALS_MAX. The one
+ * place this is decided. The read route asks it before it builds a body, the prepare route
+ * before it builds a call, and amountOf before it computes anything.
+ */
+export function usableDecimals(d: unknown): d is number {
+  return typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= VAULT_DECIMALS_MAX
+}
+
+/**
  * Base units to an Amount, by string arithmetic so a 7-decimal balance never passes through
  * a float. Trailing zeros are trimmed: 10 USDC is '10', half a USDC is '0.5'.
+ *
+ * The power and the padding below are as large as `decimals` says, so decimals that are not
+ * usable are refused first, with a RangeError, and nothing is computed for them.
  */
 export function amountOf(raw: string | bigint, decimals: number): Amount {
+  if (!usableDecimals(decimals)) throw new RangeError(`an amount is scaled by a whole number of decimals from 0 to ${VAULT_DECIMALS_MAX}`)
   const v = BigInt(raw)
   const neg = v < 0n
   const abs = neg ? -v : v
-  const scale = 10n ** BigInt(Math.max(0, decimals))
+  const scale = 10n ** BigInt(decimals)
   const whole = abs / scale
-  const frac = decimals > 0 ? (abs % scale).toString().padStart(decimals, '0').replace(/0+$/, '') : ''
+  let frac = ''
+  if (decimals > 0) {
+    const padded = (abs % scale).toString().padStart(decimals, '0')
+    // Trailing zeros are dropped by walking back from the end, one character at a time.
+    let end = padded.length
+    while (end > 0 && padded.charCodeAt(end - 1) === 0x30) end -= 1
+    frac = padded.slice(0, end)
+  }
   return { raw: v.toString(), display: `${neg ? '-' : ''}${whole}${frac ? `.${frac}` : ''}` }
 }
 
@@ -659,6 +686,77 @@ export type RawVaultState = {
   spentTodayRaw: string
   balanceRaw: string
   ledger?: number
+}
+
+/** One field of a raw state that is not what an AgentSpendPolicy view returns. */
+export type VaultStateProblem = { field: keyof RawVaultState; expected: string; found: string }
+
+/** The longest value a problem quotes. Anything longer is described by its length instead. */
+export const VAULT_STATE_SHOWN_MAX = 40
+
+/** A value in few enough words to put in an answer: a short value as it is, never a long one. */
+function shownValue(v: unknown): string {
+  if (typeof v === 'string') return v.length <= VAULT_STATE_SHOWN_MAX ? `'${v}'` : `a string of ${v.length} characters`
+  if (typeof v === 'number' || typeof v === 'boolean' || v === null || v === undefined) return String(v)
+  return Array.isArray(v) ? 'a list' : `a value of type ${typeof v}`
+}
+
+const I128_MIN = -(2n ** 127n)
+const I128_MAX = 2n ** 127n - 1n
+const U64_MAX = 2n ** 64n - 1n
+/** The last day index whose next midnight is still a date: (day + 1) * 86,400,000 ms is at most 8.64e15. */
+const DAY_INDEX_MAX = 99_999_999n
+
+/**
+ * A whole number as a view's answer is printed: digits with no leading zero, a minus sign only
+ * in front of a number that is not zero, and no longer than `maxChars`. Returns the number, or
+ * null for anything else. The length is checked before the text is read.
+ */
+function canonicalInteger(v: unknown, maxChars: number): bigint | null {
+  if (typeof v !== 'string' || v.length === 0 || v.length > maxChars) return null
+  if (!/^(?:0|-?[1-9][0-9]*)$/.test(v)) return null
+  return BigInt(v)
+}
+
+/**
+ * What is wrong with a raw state as the adapter read it, or null when every field is what an
+ * AgentSpendPolicy view returns.
+ *
+ * The public read takes any contract id, so until this has run the state is whatever that
+ * contract answered: the adapter turns each answer into a string, a number or a boolean and
+ * checks nothing else. Each field is held to its view's own type:
+ *  - owner and operator are an `Address`: an account (G...) or a contract (C...),
+ *  - token is the contract the vault asked for its decimals,
+ *  - decimals is a u32 an amount can be scaled by (usableDecimals),
+ *  - daily_cap, auto_approve_max, spent_today and balance are an i128, at most 40 characters
+ *    with the sign,
+ *  - session_key_expiry is a u64. An owner may set any u64 there and nothing here builds a
+ *    date from it, so it is held to the type and not to a calendar,
+ *  - today is a u64 day index, and the body does build a date from it, so it is held to the
+ *    days a date can carry,
+ *  - frozen and allowlist_enabled are booleans.
+ * The first field that fails is the one reported. Never throws, whatever it is handed.
+ */
+export function vaultStateProblem(state: unknown): VaultStateProblem | null {
+  const s = (state ?? {}) as Record<string, unknown>
+  const problem = (field: keyof RawVaultState, expected: string): VaultStateProblem => ({ field, expected, found: shownValue(s[field]) })
+  const address = (v: unknown) => typeof v === 'string' && (isAccountId(v) || isContractId(v))
+
+  if (!address(s.owner)) return problem('owner', 'a Stellar account (G...) or contract (C...) address')
+  if (!address(s.operator)) return problem('operator', 'a Stellar account (G...) or contract (C...) address')
+  if (typeof s.token !== 'string' || !isContractId(s.token)) return problem('token', 'a Soroban contract id (C...)')
+  if (!usableDecimals(s.decimals)) return problem('decimals', `a whole number from 0 to ${VAULT_DECIMALS_MAX}`)
+  for (const field of ['dailyCapRaw', 'autoApproveMaxRaw', 'spentTodayRaw', 'balanceRaw'] as const) {
+    const n = canonicalInteger(s[field], 40)
+    if (n === null || n < I128_MIN || n > I128_MAX) return problem(field, 'a whole number an i128 holds, in decimal digits')
+  }
+  const expiry = canonicalInteger(s.sessionKeyExpiry, 20)
+  if (expiry === null || expiry < 0n || expiry > U64_MAX) return problem('sessionKeyExpiry', 'a whole number of seconds a u64 holds, in decimal digits')
+  const day = canonicalInteger(s.day, 8)
+  if (day === null || day < 0n || day > DAY_INDEX_MAX) return problem('day', `a day index from 0 to ${DAY_INDEX_MAX}`)
+  if (typeof s.frozen !== 'boolean') return problem('frozen', 'true or false')
+  if (typeof s.allowlistEnabled !== 'boolean') return problem('allowlistEnabled', 'true or false')
+  return null
 }
 
 /**

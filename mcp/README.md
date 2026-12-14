@@ -100,7 +100,8 @@ Gateway / CCTP rails. Writes are env-gated behind `ARC_SIGNER_KEY` (and, for Cir
 
 `src/` is deliberately flat for the small modules; the two big domains live in their own
 directories. Entry points and `storage.ts` must stay at the top level: their `dist/` paths are
-pinned by npm scripts, CI, Render, and `storage.ts` resolves `mcp/data/` relative to itself.
+pinned by npm scripts, CI, Render, and `storage.ts` resolves `mcp/data/` relative to itself
+(unless `A_IDENTITY_DATA_DIR` names another folder).
 
 Directories:
 
@@ -115,9 +116,14 @@ Directories:
   the map.
 - `src/http/` - the REST surface as route-group handlers (`auth`, `public`, `arc`, `agent`,
   `guardrail`, `instruction`, `marketplace` + `shared.ts` helpers, and `build-stamp.ts`, the
-  commit stamp `/health` reports). `src/http.ts` stays the entry: it owns CORS, rate limiting,
-  caller resolution, the mutation gate, the `/mcp` transport, and dispatches to the groups in
-  a fixed order. A handler returns true when it handled the request.
+  commit stamp `/health` reports), plus two modules that are not routes: `guard.ts` (the
+  request guard around the listener, which answers a request that fails with 400 or 500, and
+  the process handlers for an unhandled rejection and an uncaught exception) and `shutdown.ts`
+  (the graceful SIGTERM: stop accepting, let the requests in flight and the work they hold
+  finish within bounds, flush the state once, exit). `src/http.ts` stays the entry: it owns
+  CORS, rate limiting, caller resolution, the mutation gate, the `/mcp` transport, the process
+  handlers and the graceful shutdown it registers at boot, and dispatches to the groups in a
+  fixed order. A handler returns true when it handled the request.
 - `src/auth/` - who the caller is: `session.ts` (the signed session token the cookie carries),
   `magic.ts` (email magic links) and `oauth.ts` (bearer tokens for `/mcp`, with the
   protected-resource metadata). Each has its test beside it.
@@ -204,8 +210,9 @@ Directories:
   over `chains/evm/receipts.ts`). Which flow a payment answers is the server's call, not the
   path's: the latest open check on its vault, payee and amount before its block. The Arc
   Acceleration Season report counts those rows through `season.ts`, timed by the payment's
-  own block; a flow whose check has aged out of the Gateway log (it keeps 2000 rows, `vtp_flows`
-  keeps every flow) links by the settlement its own row recorded, and the report says so.
+  own block; a flow whose check has aged out of the Gateway log (it keeps the newest 2000 rows
+  Gateway answered for, `vtp_flows` keeps every flow) links by the settlement its own row
+  recorded, and the report says so.
 - `src/cctp-stellar.ts` - Circle CCTP V2 between Stellar and EVM, driven directly because
   Bridge Kit has no Stellar adapter: burn, Iris attestation, mint, in both directions.
   A Stellar recipient is carried in the hook data and minted through the CctpForwarder in
@@ -244,7 +251,8 @@ Directories:
   which /app/vault/arc deploys from.
 
 Flat files by group: entries (`index.ts` stdio MCP, `http.ts` REST+MCP, `asp-gateway.ts` ASP,
-`smoke.ts`, `http-smoke.ts`) - infra (`server.ts` tool registration, `storage.ts` persistence) -
+`smoke.ts`, `http-smoke.ts`) - infra (`server.ts` tool registration, `storage.ts` persistence,
+`json-text.ts` the text form of a value read from request JSON and a JSON parse bounded in nesting depth, `bounded-body.ts` the text of a fetched document up to a size the caller names, `held-work.ts` the work a finished request leaves running, which a shutdown waits for) -
 Circle rails (`gateway.ts`, `cctp.ts`, `nanopay.ts`, `appkit.ts`,
 `circle.ts`, `circle-agent.ts`, `circle-cli.ts`, `paymaster.ts`) - Arc binding (`arc.ts`,
 `arc-contracts.ts`) - Arc Acceleration Season (`arc-season.ts` the milestone report, `arc-season-links.ts` the hand trace of linked wallets and of links to our own side, with the founder's dated statements about them,
@@ -265,7 +273,7 @@ npm run start        # MCP server on stdio
 npm run start:http   # the HTTP server (REST + /mcp). Reads config from process.env directly.
 npm run smoke        # spin up the MCP server + exercise every read-only tool
 npm run http-smoke   # exercise the tools over HTTP (server must be running)
-npm test             # tsc + node:test unit tests (2878 across 149 files, as of Dec 2026)
+npm test             # tsc + node:test unit tests (3041 across 159 files, as of Dec 2026)
 npm run e2e          # full end-to-end flow against a running server (E2E_BASE=...)
 ```
 
@@ -277,7 +285,7 @@ node --env-file=.env dist/http.js     # Node 20.6+
 ARC_SIGNER_KEY=0x<funded-key> node dist/http.js
 ```
 
-Tests: **2878 unit tests across 149 colocated `*.test.ts` files** (as of Dec 2026; `npm test`) +
+Tests: **3041 unit tests across 159 colocated `*.test.ts` files** (as of Dec 2026; `npm test`) +
 a full **E2E of about 67 checks** (`npm run e2e`) that adapts to signer presence: green with no
 signer key (live Arc reads; on-chain writes reported as prepared), with the real Arc write
 checks activating under a funded `ARC_SIGNER_KEY`. CI runs the no-signer path.

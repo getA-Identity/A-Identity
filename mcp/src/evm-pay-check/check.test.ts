@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { getChainById } from '../chains/registry.js'
 import type { ChainDescriptor } from '../chains/types.js'
 import { clearDomainCache, eip712DomainSeparator } from '../x402-3009/domain.js'
+import { MAX_JSON_DEPTH } from '../json-text.js'
 import { preflight, type Fetched, type Refused } from './safe-get.js'
 import { RETIRED_COMPROMISED, SWEEP_RECIPIENTS } from '../chains/retired.js'
 import { PROVENANCE } from '../chains/provenance.js'
@@ -277,6 +278,35 @@ test('readChallenge: the v2 header wins, the v1 body still reads', () => {
   assert.equal(readChallenge(h, '')?.x402Version, 2)
   assert.equal(readChallenge(new Headers(), JSON.stringify({ x402Version: 1, accepts: [{ network: RH.id }] }))?.accepts.length, 1)
   assert.equal(readChallenge(new Headers(), '<html>'), null)
+})
+
+/** Values JSON can carry that String() or Number() cannot take: an object whose text form is not a function, alone and in a list. */
+const NO_TEXT_FORM = ['{"toString":1,"valueOf":1}', '{"toString":"x","valueOf":null}', '[{"toString":1,"valueOf":1}]']
+const nestedList = (levels: number) => `${'['.repeat(levels)}${']'.repeat(levels)}`
+
+test('readChallenge: a field with no number form is no version, and a document past the nesting limit is no challenge', () => {
+  const read = (text: string) => [readChallenge(new Headers(), text), readChallenge(new Headers({ 'payment-required': Buffer.from(text).toString('base64') }), '')]
+  for (const value of [...NO_TEXT_FORM, '{}', '"two"', 'null', nestedList(60)]) {
+    for (const ch of read(`{"x402Version":${value},"accepts":[{"network":"${RH.caip2}"}]}`)) {
+      assert.equal(ch?.accepts.length, 1, value.slice(0, 40))
+      // Number() reads null and an empty list as 0, as it always did here.
+      assert.ok(ch?.x402Version === null || ch?.x402Version === 0, `${value.slice(0, 40)} read as ${ch?.x402Version}`)
+    }
+  }
+  for (const levels of [MAX_JSON_DEPTH, 20_000]) assert.deepEqual(read(`{"x402Version":2,"accepts":[],"extra":${nestedList(levels)}}`), [null, null], `${levels} levels below the document`)
+  for (const ch of read(`{"x402Version":2,"accepts":[],"extra":${nestedList(MAX_JSON_DEPTH - 1)}}`)) assert.equal(ch?.x402Version, 2)
+})
+
+test('cardClaims: an id or a chain with no text form claims nothing, and the rest of the file is still read', () => {
+  const want = { caip2: RH.caip2, registry: REGISTRY, tokenId: '0' }
+  const ours = { chain: RH.caip2, registry: REGISTRY, agentId: '0' }
+  for (const text of NO_TEXT_FORM) {
+    const odd = JSON.parse(text) as unknown
+    for (const field of ['agentId', 'chain', 'registry'] as const) {
+      assert.equal(cardClaims({ registrations: [{ ...ours, [field]: odd }] }, want), 'does_not_claim', `${field}: ${text}`)
+      assert.equal(cardClaims({ registrations: [{ ...ours, [field]: odd }, ours] }, want), 'claims', `${field}: ${text}`)
+    }
+  }
 })
 
 test('payCheckChains: Robinhood Chain and Arbitrum One qualify, a testnet does not', () => {
@@ -649,6 +679,127 @@ test('a challenge that pays a token contract is refused under its own code', asy
   const r = ok(await check(SELLER, world(), web({ [SELLER]: challenge(goodOffer({ payTo: WETH })) })))
   assert.equal(r.verdict, 'dont_pay')
   assert.ok(codes(r).includes('PAYEE_IS_TOKEN_CONTRACT'))
+})
+
+test('an offer with fields that have no text or number form is answered, not thrown on', async () => {
+  const page = (text: string): Page => ({ status: 402, body: text })
+  const run = async (text: string) => ok(await check(SELLER, world(), web({ [SELLER]: page(text) })))
+  const good = JSON.stringify(goodOffer())
+  for (const odd of NO_TEXT_FORM) {
+    // Beside a good offer, an offer whose network cannot be read is on no chain we check.
+    const beside = await run(`{"x402Version":${odd},"accepts":[{"network":${odd},"payTo":${odd}},${good}]}`)
+    assert.equal(beside.verdict, 'safe', odd)
+    assert.equal(beside.challenge?.offers, 2)
+    assert.equal(beside.challenge?.offersOnThisChain, 1)
+    assert.deepEqual(beside.challenge?.networks, [RH.caip2])
+    // Alone, it asks for payment on no named network.
+    const alone = await run(`{"accepts":[{"network":${odd}}]}`)
+    assert.equal(alone.verdict, 'unknown', odd)
+    assert.match(alone.reasons[0].text, /^It asks for payment on no named network, /)
+    // On this chain, an amount or a signing chain that cannot be read is no amount and the wrong chain.
+    const amount = await run(`{"accepts":[${JSON.stringify(goodOffer({ amount: 'HERE' })).replace('"HERE"', odd)}]}`)
+    assert.equal(amount.challenge?.onThisChain?.amount, null, odd)
+    assert.equal(amount.verdict, 'safe', 'the token, the domain and the payee were all read')
+    const domain = await run(`{"accepts":[${JSON.stringify(goodOffer({ extra: { name: 'Global Dollar', version: '1', chainId: 'HERE' } })).replace('"HERE"', odd)}]}`)
+    assert.equal(domain.verdict, 'dont_pay', odd)
+    assert.ok(codes(domain).includes('DOMAIN_MISMATCH'), odd)
+  }
+  // A document nested past the limit carries no challenge, which the check has words for.
+  const deep = await check(SELLER, world(), web({ [SELLER]: page(`{"x402Version":2,"accepts":[${good}],"extra":${nestedList(20_000)}}`) }))
+  assert.ok('error' in deep)
+  assert.deepEqual([deep.httpStatus, deep.error], [400, 'That link answered 402 but carries no x402 challenge (no accepts list).'])
+})
+
+test('a registration file nested past the limit is not read, and the agent is not called a clone for it', async () => {
+  const withNested = async (levels: number) => ok(await check('#0', world(), web({ [CARD]: { status: 200, body: ourCard().replace(/\}$/, `,"extra":${nestedList(levels)}}`) } })))
+  assert.equal((await withNested(MAX_JSON_DEPTH - 1)).agent?.card, 'claims')
+  for (const levels of [MAX_JSON_DEPTH, 20_000]) {
+    const r = await withNested(levels)
+    assert.deepEqual([r.agent?.card, r.verdict], ['unconfirmed', 'safe'], `${levels} levels below the file`)
+    assert.deepEqual(codes(r), ['REGISTERED_AGENT', 'CARD_UNCONFIRMED', 'IDENTITY_NOT_A_REVIEW'])
+  }
+})
+
+test('ten offers on this chain are all checked; of a longer list ten are, what is wrong on its face first, and the answer is never "looks right"', async () => {
+  const run = async (offers: Record<string, unknown>[]) => {
+    const w = world()
+    return ok(await check(SELLER, w, web({ [SELLER]: challenge(offers[0], offers.slice(1)) })))
+  }
+  const copies = (n: number, over: Record<string, unknown> = {}) => Array.from({ length: n }, () => goodOffer(over))
+
+  const ten = await run(copies(10))
+  assert.equal(ten.verdict, 'safe')
+  assert.equal(ten.headline, 'Real USDG, paid to a registered agent')
+  assert.equal(ten.challenge?.offersOnThisChain, 10)
+  assert.ok(codes(ten).includes('CHALLENGE_SEVERAL_OFFERS'))
+  assert.ok(!codes(ten).includes('CHALLENGE_TOO_MANY_OFFERS'))
+
+  const eleven = await run(copies(11))
+  assert.equal(eleven.verdict, 'careful')
+  assert.equal(eleven.headline, 'Be careful')
+  assert.equal(eleven.challenge?.offersOnThisChain, 11, 'the count is the count, not how many were read')
+  assert.ok(!codes(eleven).includes('CHALLENGE_SEVERAL_OFFERS'))
+  assert.equal(
+    eleven.reasons.find((x) => x.code === 'CHALLENGE_TOO_MANY_OFFERS')?.text,
+    `It offers 11 ways to pay on ${RH.name}, more than this check reads. 10 of them were checked, starting with any that ask for another token or pay the zero address, and this answer is about the riskiest of those, or about a flagged payee, which is looked for in every offer.`,
+  )
+
+  // Offers on other chains are not counted: only the ones this check would read are.
+  assert.equal((await run([...copies(10), ...copies(5, { network: 'eip155:137' })])).verdict, 'safe')
+  // Another token and the zero address show without a chain read, so they decide the answer
+  // wherever in the list they stand.
+  for (const [over, code] of [
+    [{ asset: FAKE }, 'CHALLENGE_WRONG_ASSET'],
+    [{ asset: 7 }, 'CHALLENGE_WRONG_ASSET'],
+    [{ asset: `0X${USDG.slice(2)}` }, 'CHALLENGE_WRONG_ASSET'],
+    [{ payTo: '0x0000000000000000000000000000000000000000' }, 'ZERO_ADDRESS'],
+  ] as const) {
+    const last = await run([...copies(40), goodOffer(over)])
+    assert.equal(last.verdict, 'dont_pay', code)
+    assert.ok(codes(last).includes(code), code)
+    assert.ok(codes(last).includes('CHALLENGE_TOO_MANY_OFFERS'), code)
+  }
+  // The rest keep their order: the tenth is read, the eleventh is not.
+  const wrongDomain = goodOffer({ extra: { name: 'Global Dollar', version: '2' } })
+  assert.equal((await run([...copies(9), wrongDomain, ...copies(5)])).verdict, 'dont_pay')
+  assert.equal((await run([...copies(10), wrongDomain, ...copies(4)])).verdict, 'careful')
+  // Only an offer the check itself calls wrong goes before them. It reads no address in a capital 0X.
+  const noAddress = goodOffer({ payTo: `0X${'0'.repeat(40)}` })
+  assert.equal((await run([goodOffer(), noAddress])).verdict, 'safe')
+  assert.equal((await run([...copies(9), wrongDomain, noAddress])).verdict, 'dont_pay')
+  // A list that is read whole is read as it stands: of two offers as bad as each other, the first is named.
+  const two = codes(await run([wrongDomain, goodOffer({ asset: FAKE })]))
+  assert.deepEqual([two.includes('DOMAIN_MISMATCH'), two.includes('CHALLENGE_WRONG_ASSET')], [true, false])
+  // A flagged payee is looked for in every offer, however far down the list.
+  const flagged = await run([...copies(40), goodOffer({ payTo: RETIRED_COMPROMISED[0].address })])
+  assert.equal(flagged.verdict, 'dont_pay')
+  assert.equal(flagged.headline, "Flagged address. Don't pay")
+  assert.ok(codes(flagged).includes('KNOWN_COMPROMISED'))
+})
+
+test('a long list of offers costs the reads of ten', async () => {
+  const reads = async (offers: number) => {
+    const w = world()
+    const real = client(w)
+    let calls = 0
+    const counting = new Proxy(real, {
+      get(target, key, receiver) {
+        const value = Reflect.get(target, key, receiver) as unknown
+        if (typeof value !== 'function') return value
+        return (...args: unknown[]) => {
+          calls += 1
+          return (value as (...a: unknown[]) => unknown).apply(target, args)
+        }
+      },
+    })
+    clearDomainCache()
+    const net = web({ [SELLER]: challenge(goodOffer(), Array.from({ length: offers - 1 }, () => goodOffer())) })
+    ok(await runEvmPayCheck(SELLER, 'rhchain', { client: counting, httpGet: net.httpGet, now: () => Date.parse('2026-09-30T12:00:00Z') }))
+    return calls
+  }
+  const [one, ten, many] = [await reads(1), await reads(10), await reads(150)]
+  assert.ok(ten > one, `${one} reads for one offer, ${ten} for ten`)
+  assert.equal(many, ten)
 })
 
 // ── the edges ────────────────────────────────────────────────────────────────────────

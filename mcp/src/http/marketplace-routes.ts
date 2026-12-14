@@ -231,7 +231,8 @@ export async function handleMarketplaceRoutes(ctx: RouteCtx): Promise<boolean> {
       walletAddress?: string; endpoint?: string
     } | null
     if (!body?.name) { sendJson(res, 400, { error: 'name required' }); return true }
-    if (body.walletAddress && !/^0x[0-9a-fA-F]{40}$/.test(body.walletAddress)) {
+    // typeof first: the pattern alone would also pass a one-element array holding an address.
+    if (body.walletAddress && (typeof body.walletAddress !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(body.walletAddress))) {
       sendJson(res, 400, { error: 'walletAddress must be a 0x address' }); return true
     }
     // The same per-owner ceiling POST /api/agents enforces, from the same pure rule, because
@@ -289,7 +290,7 @@ export async function handleMarketplaceRoutes(ctx: RouteCtx): Promise<boolean> {
       }
       const name = typeof m.name === 'string' ? m.name.trim() : ''
       if (!name) { results.push({ index, ok: false, error: 'name required' }); continue }
-      if (m.walletAddress && !/^0x[0-9a-fA-F]{40}$/.test(m.walletAddress)) {
+      if (m.walletAddress && (typeof m.walletAddress !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(m.walletAddress))) {
         results.push({ index, ok: false, name, error: 'walletAddress must be a 0x address' }); continue
       }
       // The same ceiling, from the same pure rule, recounted as the batch writes rows: when

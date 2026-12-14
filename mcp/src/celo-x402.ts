@@ -25,6 +25,7 @@
 import { getChain, getChainByEvmId, getChainById, nearTargetOf, usdcUnits, evmPublicClient, type ChainDescriptor } from './chains/index.js'
 import { FORMER_CELO_PAYTO, isRetired, retiredPayToRefusal, retiredPublic } from './chains/retired.js'
 import { verifyAgent, reputationScore, riskCheck, agentPassport, type TxContext } from './asp/tools.js'
+import { parseJsonBounded } from './json-text.js'
 import {
   loadCeloSettlements,
   persistCeloSettlement,
@@ -1032,7 +1033,7 @@ export async function celoServeTool(
   let paymentPayload: Record<string, unknown>
   try {
     const decoded = Buffer.from(paymentHeader, 'base64').toString('utf8')
-    paymentPayload = JSON.parse(decoded) as Record<string, unknown>
+    paymentPayload = parseJsonBounded(decoded) as Record<string, unknown>
     if (typeof paymentPayload !== 'object' || paymentPayload === null || Array.isArray(paymentPayload)) throw new Error('not an object')
   } catch {
     return refuse('malformed payment header (PAYMENT-SIGNATURE or X-PAYMENT): expected base64 of an x402 v2 payment payload in JSON')

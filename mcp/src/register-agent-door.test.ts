@@ -32,6 +32,7 @@ import { protectedResourceMetadata } from './auth/oauth.js'
 import { handleGuardrailRoutes } from './http/guardrail-routes.js'
 import { mcpEndpointInfo } from './http/mcp-info.js'
 import { mcpCallerFor, publicAgents, type RouteCtx } from './http/shared.js'
+import { longDocument, PIECE_BYTES } from './fixtures/long-document.js'
 
 /**
  * The manifest door, and every other MCP tool that writes or reads an owner's records.
@@ -238,6 +239,45 @@ test('POST /api/agents/register-url answers 429 with a Retry-After on a spent le
     assert.equal(count(), before + 1)
     assert.equal(listPlatformAgents().find((a) => a.id === fine.body?.agentId)?.owner, signedIn, 'owned by the session that registered it')
     assert.deepEqual([...new Set(fetched)], [MANIFEST_URL], 'the route fetched the pasted URL and nothing else')
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
+
+test('POST /api/agents/register-url refuses a manifest of more than 200,000 characters, and does not read the rest of a long one', async () => {
+  let answer: () => Response = () => Response.json({})
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (async () => answer()) as typeof fetch
+  /** A manifest of exactly `chars` characters, its padding made of `character`. */
+  const manifest = (chars: number, character = 'x') => {
+    const empty = JSON.stringify({ name: 'Padded manifest', padding: '' })
+    return JSON.stringify({ name: 'Padded manifest', padding: character.repeat(chars - empty.length) })
+  }
+  try {
+    const before = count()
+    const refusals: [string, () => Response][] = [
+      ['one character over', () => new Response(manifest(200_001))],
+      ['one character over, of three bytes each', () => new Response(manifest(200_001, '\u4e2d'))],
+    ]
+    const long = longDocument({ name: 'Padded manifest' }, 8 * 1024 * 1024)
+    refusals.push(['eight megabytes', () => long.response])
+    for (const [label, response] of refusals) {
+      answer = response
+      const r = await post('/api/agents/register-url', { url: MANIFEST_URL }, account('url-long'))
+      assert.equal(r.status, 400, label)
+      assert.deepEqual(r.body, { error: 'manifest too large (200KB max)' }, label)
+    }
+    assert.equal(count(), before, 'no refusal left a row')
+    assert.equal(long.dropped(), true)
+    assert.ok(long.given() <= 800_000 + 2 * PIECE_BYTES, `${long.given()} bytes were read`)
+
+    // At the limit it registers, whatever its characters weigh.
+    for (const character of ['x', '\u4e2d']) {
+      answer = () => new Response(manifest(200_000, character))
+      const r = await post('/api/agents/register-url', { url: MANIFEST_URL }, account('url-limit'))
+      assert.equal(r.status, 201, JSON.stringify(r.body).slice(0, 200))
+    }
+    assert.equal(count(), before + 2)
   } finally {
     globalThis.fetch = realFetch
   }

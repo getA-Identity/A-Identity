@@ -12,6 +12,8 @@ import type { VtpFlowRecord } from '../storage.js'
 
 type Row = VtpFlowRecord
 type Query = { text: string; params: unknown[] }
+/** A statement as storage.ts hands it to a pool: its text, or a config that carries the text and a bound of its own. */
+type Statement = string | { text: string }
 
 const copy = (r: Row): Row => JSON.parse(JSON.stringify(r)) as Row
 
@@ -21,7 +23,8 @@ export function fakeVtpPool() {
 
   const txOf = (r: Row) => r.payment?.txHash
 
-  const query = async (text: string, params: unknown[] = []): Promise<{ rows: unknown[] }> => {
+  const query = async (statement: Statement, params: unknown[] = []): Promise<{ rows: unknown[] }> => {
+    const text = typeof statement === 'string' ? statement : statement.text
     sql.push({ text, params })
     if (text.startsWith('CREATE')) return { rows: [] }
 

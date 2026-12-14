@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Keypair } from '@stellar/stellar-sdk'
-import { __resetPlatformStateForTests, __setDurableSaveForTests, dailySpent, type PlatformAgent } from './core.js'
+import { __resetPlatformStateForTests, __setDurableSaveForTests, dailySpent, AGENT_NAME_MAX, type PlatformAgent } from './core.js'
 import { createAgent } from './agents.js'
 import { vaultChainFor } from './vault-adapter.js'
 import {
@@ -1229,7 +1229,8 @@ function realSavePath(pool: { query: (sql: string) => Promise<unknown> }) {
   })
   const restoreSave = __setDurableSaveForTests((st) =>
     flushStateDurably(st, async () => ({
-      query: async (sql: string) => {
+      query: async (statement: string | { text: string }) => {
+        const sql = typeof statement === 'string' ? statement : statement.text
         order.push(sql.startsWith('INSERT INTO app_state') ? 'saved' : sql)
         return pool.query(sql)
       },
@@ -1289,6 +1290,40 @@ test('the real save path: a save that fails refuses the send and goes back to a 
   }
   assert.deepEqual(real.order, ['saved'], 'the save was tried and the send was not')
   assert.equal(dailySpent(agent), 0, 'nothing was sent, so the claim goes back')
+
+  // That the write failed decides it, not what the failure says: one with nothing to say refuses the
+  // send on the vault's rail, on the batch's and on the single transfer's.
+  for (const rail of ['vault', 'batch', 'transfer'] as const) {
+    __resetPlatformStateForTests()
+    const payer = rail === 'vault' ? seedVaultAgent() : directAgent()
+    const wanted = createInstruction({ agentId: payer.id, type: rail === 'batch' ? 'batch' : 'payment', amountUsd: 0.1, count: rail === 'batch' ? 3 : 1, payee: PAYEE, caller: OWNER })
+    assert.ok(!('error' in wanted), JSON.stringify(wanted))
+    const { order, adapter } = realSavePath({ query: async () => ({ rowCount: 1 }) })
+    const restoreSave = __setDurableSaveForTests(async () => ({ ok: false, reason: '' }))
+    try {
+      await withSettlement(
+        {
+          ...neverAgain,
+          ...(rail === 'vault' ? { policyPay: (v, t, a, _e, hooks) => adapter.policyPay(v, t, a, {}, hooks) } : {}),
+          ...(rail === 'batch' ? { payUsdcBatch: (p, _e, hooks) => adapter.payUsdcBatch(p, {}, hooks) } : {}),
+          ...(rail === 'transfer' ? { payUsdcWithMemo: (t, a, m, _e, hooks) => adapter.payUsdcWithMemo(t, a, m, {}, hooks) } : {}),
+        },
+        async () => {
+          await withSignerConfigured(agent, async () => {
+            const done = await executeInstruction(wanted.id, OWNER)
+            assert.ok(!('error' in done), rail)
+            assert.equal(done.status, 'pending_approval', rail)
+            assert.match(done.policyNote, /could not save this settlement's hold/, rail)
+            assert.equal(done.unconfirmedTx, undefined, rail)
+          })
+        },
+      )
+    } finally {
+      restoreSave()
+    }
+    assert.deepEqual(order, [], `${rail}: nothing was sent`)
+    assert.equal(dailySpent(payer), 0, rail)
+  }
 })
 
 test('a Circle key that cannot be saved is not sent to Circle', async () => {
@@ -1728,4 +1763,42 @@ test('a batch with no receipt does not degrade to a single transfer', async () =
       assert.equal(done.unconfirmedTx, UNCONFIRMED_TX)
     },
   )
+})
+
+test('a payee that names an agent settles to that agent, by a name of any length a record keeps', async () => {
+  const state = __resetPlatformStateForTests()
+  const agent = seedVaultAgent()
+  assert.equal(AGENT_NAME_MAX, 200)
+  const name = 'n'.repeat(AGENT_NAME_MAX)
+  const payTo = '0x00000000000000000000000000000000000FACE5'
+  const target = createAgent({ name: `${name} and what a record cuts off`, description: 'Seeded as a payee.', category: 'Research', capabilities: [], permissions: {}, walletAddress: payTo, owner: OWNER })
+  assert.equal(target.name, name)
+  const byName = { agentId: agent.id, type: 'payment' as const, amountUsd: 0.5, caller: OWNER }
+
+  const sent: string[] = []
+  await withSettlement(
+    {
+      policyPay: async (_vault, to) => {
+        sent.push(to)
+        return settledPay()
+      },
+      readVault: async () => vaultView({}),
+    },
+    async () => {
+      await withSignerConfigured(agent, async () => {
+        for (const payee of [`agent://${name}`, name, `agent://${target.id}`, `Agent://${name.toUpperCase()}`]) {
+          const ix = createInstruction({ ...byName, payee })
+          assert.ok(!('error' in ix), `${payee.length} characters: ${JSON.stringify(ix)}`)
+          const done = await executeInstruction(ix.id, OWNER)
+          assert.ok(!('error' in done))
+          assert.equal(done.status, 'executed_onchain')
+        }
+      })
+    },
+  )
+  assert.deepEqual(sent, [payTo, payTo, payTo, payTo])
+  // One character more names no agent there can be, and is refused before it is stored.
+  const stored = state.instructions.length
+  assert.deepEqual(createInstruction({ ...byName, payee: `agent://${name}n` }), { error: 'payee must be a string of 1 to 208 characters' })
+  assert.equal(state.instructions.length, stored)
 })

@@ -155,12 +155,14 @@ export function verifyAlgorandGroup(
   const outer = payload as Record<string, unknown> | null
   const inner = (outer?.payload ?? null) as Record<string, unknown> | null
   const groupB64 = inner?.paymentGroup
-  const paymentIndex = Number(inner?.paymentIndex ?? NaN)
+  // Only a number is an index. The document goes to the facilitator as sent, and Number() read
+  // a string, a boolean or a one-element array as whatever index it could be turned into.
+  const paymentIndex = typeof inner?.paymentIndex === 'number' ? inner.paymentIndex : NaN
   if (!Array.isArray(groupB64) || groupB64.length < 1 || groupB64.length > 16) {
     return { ok: false, code: 'malformed_payload', reason: 'payload.paymentGroup must be an array of 1 to 16 base64 transactions' }
   }
   if (!Number.isInteger(paymentIndex) || paymentIndex < 0 || paymentIndex >= groupB64.length) {
-    return { ok: false, code: 'malformed_payload', reason: 'payload.paymentIndex does not point inside paymentGroup' }
+    return { ok: false, code: 'malformed_payload', reason: 'payload.paymentIndex must be a number that points inside paymentGroup' }
   }
   const entries: DecodedEntry[] = []
   for (const item of groupB64) {
@@ -253,8 +255,15 @@ export async function settleAlgorandPayment(args: {
   const persist = deps.persist ?? persistAlgorandSettlement
   const loadResult = deps.loadResult ?? loadAlgorandSettlementsResult
 
-  // Network agreement, accepting either spelling of the same chain.
-  const paidNetwork = String((payload as Record<string, unknown> | null)?.network ?? '').trim()
+  // Network agreement, accepting either spelling of the same chain. Only a string names a
+  // network: the document goes to the facilitator as sent, so a network this side could read
+  // only by turning it into text (a one-element array reads as the string inside it) is
+  // refused, not passed on. A document that names no network is allowed, as it always was.
+  const named = (payload as Record<string, unknown> | null)?.network ?? ''
+  if (typeof named !== 'string') {
+    return { success: false, code: 'malformed_payload', errorReason: 'the payment names its network as something other than a string' }
+  }
+  const paidNetwork = named.trim()
   if (paidNetwork && paidNetwork !== requirements.network && paidNetwork !== requirements.facilitatorNetwork) {
     return { success: false, code: 'unsupported_network', errorReason: `the payment names network '${paidNetwork}'; this challenge settles on ${requirements.network}` }
   }

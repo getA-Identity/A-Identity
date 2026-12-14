@@ -28,8 +28,12 @@ export type WalletEcosystem = 'evm' | 'stellar' | 'algorand'
 
 export const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
 
-/** Which ecosystem an address belongs to, from its shape alone; null when it is none. */
-export function walletEcosystemOf(address: string): WalletEcosystem | null {
+/**
+ * Which ecosystem an address belongs to, from its shape alone; null when it is none. The sign-in
+ * routes call it with a field of a JSON body, so anything but a string is none.
+ */
+export function walletEcosystemOf(address: unknown): WalletEcosystem | null {
+  if (typeof address !== 'string') return null
   const a = address.trim()
   if (EVM_ADDRESS_RE.test(a)) return 'evm'
   if (isAccountId(a)) return 'stellar'
@@ -97,10 +101,13 @@ export function decodeSignature64(s: string): Uint8Array | null {
 
 /**
  * Verify a wallet proof. Never throws: a malformed proof is simply not a proof. The
- * message is checked byte for byte; the caller is responsible for having minted it.
+ * message is checked byte for byte; the caller is responsible for having minted it. The
+ * three fields come from a request body, so each is checked to be a string before any
+ * string method or decoder meets it.
  */
 export async function verifyWalletProof(p: WalletProof): Promise<boolean> {
   try {
+    if (typeof p.address !== 'string' || typeof p.message !== 'string' || typeof p.signature !== 'string') return false
     if (p.ecosystem === 'evm') {
       if (!EVM_ADDRESS_RE.test(p.address)) return false
       const { verifyMessage } = await import('viem')

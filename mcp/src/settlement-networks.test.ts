@@ -166,6 +166,7 @@ test('each network is split per rail into internal and external, named from the 
   assert.equal(r.logs.facilitator.path, '/api/facilitator/proof')
   assert.match(r.basis, /either rail's published list/)
   assert.match(r.basis, /never added to the other/)
+  assert.match(r.basis, /the latest 2000 Gateway answered for on the Gateway log and the latest 2000 on the facilitator log, not an all-time history/)
 })
 
 test('the split reads the lists alone and says so, and the season report reading more is said on both surfaces', async () => {

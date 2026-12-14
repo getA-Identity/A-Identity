@@ -36,6 +36,7 @@
 import { CHAINS, getChain, getChainById, type ChainDescriptor } from '../chains/index.js'
 import { networkPassphrase } from '../chains/stellar/client.js'
 import { isAccountId, isContractId } from '../chains/stellar/strkey.js'
+import { jsonText } from '../json-text.js'
 import {
   ozFacilitatorUrl,
   stellarRailLimits,
@@ -188,11 +189,13 @@ function readRequest(
     return {
       ok: false,
       code: 'unsupported_network',
-      reason: `unknown Stellar network '${String(req.network ?? '')}': use a registry slug like stellar-testnet or a CAIP-2 id like stellar:testnet`,
+      reason: `unknown Stellar network '${jsonText(req.network ?? '')}': use a registry slug like stellar-testnet or a CAIP-2 id like stellar:testnet`,
     }
   }
-  const asset = String(req.asset ?? '')
-  const payTo = String(req.payTo ?? '')
+  // jsonText, not String(): a field that is an object with no string form reads as '' and is
+  // refused below with a reason, where String() would throw.
+  const asset = jsonText(req.asset ?? '')
+  const payTo = jsonText(req.payTo ?? '')
   // Shape-checked here rather than deeper in, and checked as the RIGHT shapes: a SEP-41
   // contract is a C... StrKey and a payee is a G... account. Accepting either for either
   // is the confusion that puts a transfer on an issuer instead of a token.
@@ -224,8 +227,8 @@ function readRequest(
       network: chain.caip2,
       asset,
       payTo,
-      maxAmountRequired: String(req.maxAmountRequired ?? '0'),
-      resource: String(req.resource ?? '/api/x402/stellar/facilitator/settle'),
+      maxAmountRequired: jsonText(req.maxAmountRequired ?? '0'),
+      resource: jsonText(req.resource ?? '/api/x402/stellar/facilitator/settle'),
     },
   }
 }

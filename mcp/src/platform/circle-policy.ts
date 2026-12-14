@@ -21,6 +21,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { state, save, ownsAgent, pushActivity, short, type PlatformAgent, type CapBand, type CirclePolicyBands, type CirclePolicyAttestation } from './core.js'
 import { getChainById } from '../chains/registry.js'
 import { verifyWalletSignature, type SignatureDeps } from '../erc1271.js'
+import { parseJsonBounded } from '../json-text.js'
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000
 const challenges = new Map<string, { nonce: string; policyHash: string; exp: number }>()
@@ -28,6 +29,15 @@ const challenges = new Map<string, { nonce: string; policyHash: string; exp: num
 /** Circle CLI chain names for the chains our registry carries. Unknown names are not an
  *  error: the contract path then asks every EVM chain and the proof records which answered. */
 const CIRCLE_CHAIN_TO_REGISTRY: Record<string, string> = { BASE: 'base', ARB: 'arbitrum', AVAX: 'avalanche' }
+
+/**
+ * Bounds on what an attestation stores of the request: the message the wallet signed (the
+ * challenge message is about 300 characters), its signature (a contract account's can run to
+ * a few kilobytes, a key's is 132 characters) and the chain label of the pasted policy.
+ */
+export const CIRCLE_ATTEST_MESSAGE_MAX = 1000
+export const CIRCLE_ATTEST_SIGNATURE_MAX = 16_384
+const CIRCLE_CHAIN_LABEL_MAX = 40
 
 export function policyHashOf(policyText: string): string {
   return createHash('sha256').update(policyText, 'utf8').digest('hex')
@@ -99,7 +109,9 @@ export function bandsFromPolicy(policy: unknown): { bands: CirclePolicyBands; ci
   const origin: CirclePolicyBands['origin'] = origins.size === 0 ? 'unknown' : origins.size > 1 ? 'mixed' : ([...origins][0] as 'custom' | 'default')
   return {
     bands: { transferLimits: limits, recipientAllowlist, contractAllowlist, origin, parsed: true },
-    ...(typeof doc.blockchain === 'string' ? { circleChain: doc.blockchain.toUpperCase() } : {}),
+    // A chain label is one short word (BASE, ARB, AVAX). It is stored with the attestation, so
+    // a longer string in the pasted document is not taken as one.
+    ...(typeof doc.blockchain === 'string' && doc.blockchain.length <= CIRCLE_CHAIN_LABEL_MAX ? { circleChain: doc.blockchain.toUpperCase() } : {}),
   }
 }
 
@@ -117,7 +129,10 @@ export function startCirclePolicyChallenge(
   if (policyText.length > 64 * 1024) return { error: 'policy is too large' }
   let parsed: unknown
   try {
-    parsed = JSON.parse(policyText)
+    // Read within the nesting limit a request body is held to. The CLI prints four levels, and
+    // the bands are read with String(), which cannot take a field nested thousands deep. The
+    // attestation reads the same text again, after its hash matched a challenge issued here.
+    parsed = parseJsonBounded(policyText)
   } catch {
     return { error: 'policy must be JSON: paste the output of circle wallet limit --output json unchanged' }
   }
@@ -146,6 +161,13 @@ export async function attestCirclePolicy(
   if (!agent) return { error: 'Unknown agent' }
   if (!ownsAgent(agent, caller)) return { error: 'Forbidden: not the agent owner' }
   if (!agent.walletAddress) return { error: 'Agent has no wallet' }
+  // Both are stored with the attestation and served with it, so each has to be a string of
+  // bounded length before anything else reads it.
+  const sentMessage: unknown = message
+  const sentSignature: unknown = signature
+  if (typeof sentMessage !== 'string' || typeof sentSignature !== 'string') return { error: 'message and signature must be strings' }
+  if (message.length > CIRCLE_ATTEST_MESSAGE_MAX) return { error: `message is longer than ${CIRCLE_ATTEST_MESSAGE_MAX} characters; sign the challenge message unchanged` }
+  if (signature.length > CIRCLE_ATTEST_SIGNATURE_MAX) return { error: `signature is longer than ${CIRCLE_ATTEST_SIGNATURE_MAX} characters` }
   const challenge = challenges.get(agentId)
   if (challenge && challenge.exp <= Date.now()) challenges.delete(agentId)
   const live = challenge && challenge.exp > Date.now() ? challenge : undefined

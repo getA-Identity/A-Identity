@@ -19,8 +19,12 @@ import {
   knownBuildOf,
   registryVaultSlots,
   toRawUnits,
+  usableDecimals,
+  VAULT_DECIMALS_MAX,
+  VAULT_STATE_SHOWN_MAX,
   vaultReadBody,
   vaultReport,
+  vaultStateProblem,
   type RawVaultState,
   type VaultStateView,
 } from './stellar-vault.js'
@@ -414,6 +418,180 @@ const readBody = (state: RawVaultState, over: Partial<Parameters<typeof vaultRea
     nowMs: Date.parse('2026-10-02T10:00:00.000Z'),
     ...over,
   })
+
+/**
+ * [raw, decimals, display] as amountOf answered before it checked its decimals and before it
+ * trimmed with a loop: the values the test above uses, zero, negative amounts, an amount with
+ * more digits than decimals, one with a zero inside it, and both ends of an i128, each at 0,
+ * 1, 7, 18 and 30 decimals. The answers must not move.
+ */
+const AMOUNT_TABLE: [string, number, string][] = [
+  ['0', 0, '0'],
+  ['1', 0, '1'],
+  ['5000000', 0, '5000000'],
+  ['100000000', 0, '100000000'],
+  ['123456789012345678901', 0, '123456789012345678901'],
+  ['-1', 0, '-1'],
+  ['-5000000', 0, '-5000000'],
+  ['-123456789012345678901', 0, '-123456789012345678901'],
+  ['1000000000000000000000000000000', 0, '1000000000000000000000000000000'],
+  ['170141183460469231731687303715884105727', 0, '170141183460469231731687303715884105727'],
+  ['-170141183460469231731687303715884105728', 0, '-170141183460469231731687303715884105728'],
+  ['10', 0, '10'],
+  ['1200', 0, '1200'],
+  ['0', 1, '0'],
+  ['1', 1, '0.1'],
+  ['5000000', 1, '500000'],
+  ['100000000', 1, '10000000'],
+  ['123456789012345678901', 1, '12345678901234567890.1'],
+  ['-1', 1, '-0.1'],
+  ['-5000000', 1, '-500000'],
+  ['-123456789012345678901', 1, '-12345678901234567890.1'],
+  ['1000000000000000000000000000000', 1, '100000000000000000000000000000'],
+  ['170141183460469231731687303715884105727', 1, '17014118346046923173168730371588410572.7'],
+  ['-170141183460469231731687303715884105728', 1, '-17014118346046923173168730371588410572.8'],
+  ['10', 1, '1'],
+  ['1200', 1, '120'],
+  ['0', 7, '0'],
+  ['1', 7, '0.0000001'],
+  ['5000000', 7, '0.5'],
+  ['100000000', 7, '10'],
+  ['123456789012345678901', 7, '12345678901234.5678901'],
+  ['-1', 7, '-0.0000001'],
+  ['-5000000', 7, '-0.5'],
+  ['-123456789012345678901', 7, '-12345678901234.5678901'],
+  ['1000000000000000000000000000000', 7, '100000000000000000000000'],
+  ['170141183460469231731687303715884105727', 7, '17014118346046923173168730371588.4105727'],
+  ['-170141183460469231731687303715884105728', 7, '-17014118346046923173168730371588.4105728'],
+  ['10', 7, '0.000001'],
+  ['1200', 7, '0.00012'],
+  ['0', 18, '0'],
+  ['1', 18, '0.000000000000000001'],
+  ['5000000', 18, '0.000000000005'],
+  ['100000000', 18, '0.0000000001'],
+  ['123456789012345678901', 18, '123.456789012345678901'],
+  ['-1', 18, '-0.000000000000000001'],
+  ['-5000000', 18, '-0.000000000005'],
+  ['-123456789012345678901', 18, '-123.456789012345678901'],
+  ['1000000000000000000000000000000', 18, '1000000000000'],
+  ['170141183460469231731687303715884105727', 18, '170141183460469231731.687303715884105727'],
+  ['-170141183460469231731687303715884105728', 18, '-170141183460469231731.687303715884105728'],
+  ['10', 18, '0.00000000000000001'],
+  ['1200', 18, '0.0000000000000012'],
+  ['0', 30, '0'],
+  ['1', 30, '0.000000000000000000000000000001'],
+  ['5000000', 30, '0.000000000000000000000005'],
+  ['100000000', 30, '0.0000000000000000000001'],
+  ['123456789012345678901', 30, '0.000000000123456789012345678901'],
+  ['-1', 30, '-0.000000000000000000000000000001'],
+  ['-5000000', 30, '-0.000000000000000000000005'],
+  ['-123456789012345678901', 30, '-0.000000000123456789012345678901'],
+  ['1000000000000000000000000000000', 30, '1'],
+  ['170141183460469231731687303715884105727', 30, '170141183.460469231731687303715884105727'],
+  ['-170141183460469231731687303715884105728', 30, '-170141183.460469231731687303715884105728'],
+  ['10', 30, '0.00000000000000000000000000001'],
+  ['1200', 30, '0.0000000000000000000000000012'],
+]
+
+test('amountOf answers every usable input exactly as before, as a string and as a bigint', () => {
+  assert.equal(AMOUNT_TABLE.length, 65)
+  for (const [raw, decimals, display] of AMOUNT_TABLE) {
+    assert.deepEqual(amountOf(raw, decimals), { raw, display }, `${raw} at ${decimals}`)
+    assert.deepEqual(amountOf(BigInt(raw), decimals), { raw, display }, `${raw}n at ${decimals}`)
+  }
+})
+
+test('decimals are usable from 0 to 30 as whole numbers, and amountOf computes nothing for any other', () => {
+  assert.equal(VAULT_DECIMALS_MAX, 30)
+  for (const d of [0, 1, 6, 7, 18, 24, 30]) assert.equal(usableDecimals(d), true, String(d))
+  const unusable: unknown[] = [31, 60000, 4294967295, NaN, Infinity, -1, -7, 7.5, '7', 7n, null, undefined, [7], {}]
+  for (const d of unusable) {
+    assert.equal(usableDecimals(d), false, String(d))
+    const started = performance.now()
+    assert.throws(() => amountOf('250000000', d as number), { name: 'RangeError', message: 'an amount is scaled by a whole number of decimals from 0 to 30' }, String(d))
+    const took = performance.now() - started
+    assert.ok(took < 1000, `refused before any arithmetic (${took.toFixed(1)} ms for ${String(d)})`)
+  }
+})
+
+test('a raw state is held to what each view returns, and the first field that is not is named', () => {
+  assert.equal(vaultStateProblem(rawState()), null)
+  // What a vault of ours can return and still be read: a contract as owner or operator, any
+  // usable decimals, a zero, both ends of an i128, any u64 as the expiry, day 0 and the last day.
+  const contractId = stellar.contracts.spendVault as string
+  const fine: Partial<RawVaultState>[] = [
+    { owner: contractId },
+    { operator: contractId },
+    { decimals: 0 },
+    { decimals: 30 },
+    { dailyCapRaw: '0', spentTodayRaw: '0', autoApproveMaxRaw: '0', balanceRaw: '0' },
+    { balanceRaw: '170141183460469231731687303715884105727' },
+    { balanceRaw: '-170141183460469231731687303715884105728' },
+    { sessionKeyExpiry: '1790000000' },
+    { sessionKeyExpiry: '18446744073709551615' },
+    { day: '0' },
+    { day: '99999999' },
+    { frozen: true, allowlistEnabled: false },
+  ]
+  for (const over of fine) assert.equal(vaultStateProblem(rawState(over)), null, JSON.stringify(over))
+  // The last day the check lets through is the last one the body can turn into a date.
+  assert.equal(readBody(rawState({ day: '99999999' })).resetsAt, '+275760-09-13T00:00:00.000Z')
+  assert.throws(() => new Date((100_000_000 + 1) * 86_400_000).toISOString(), RangeError)
+
+  const long = 'G'.repeat(300)
+  const refused: [Record<string, unknown>, string, string][] = [
+    [{ owner: 'not-an-address' }, 'owner', "'not-an-address'"],
+    [{ owner: long }, 'owner', 'a string of 300 characters'],
+    // The right letters and length for an account, with a checksum that does not match.
+    [{ owner: 'G' + 'A'.repeat(55) }, 'owner', 'a string of 56 characters'],
+    [{ owner: 7 }, 'owner', '7'],
+    [{ owner: null }, 'owner', 'null'],
+    [{ operator: '' }, 'operator', "''"],
+    [{ operator: ['G'] }, 'operator', 'a list'],
+    [{ token: Keypair.random().publicKey() }, 'token', 'a string of 56 characters'],
+    [{ token: {} }, 'token', 'a value of type object'],
+    [{ decimals: 31 }, 'decimals', '31'],
+    [{ decimals: 60000 }, 'decimals', '60000'],
+    [{ decimals: 4294967295 }, 'decimals', '4294967295'],
+    [{ decimals: NaN }, 'decimals', 'NaN'],
+    [{ decimals: -7 }, 'decimals', '-7'],
+    [{ decimals: 7.5 }, 'decimals', '7.5'],
+    [{ decimals: '7' }, 'decimals', "'7'"],
+    [{ dailyCapRaw: '12.5' }, 'dailyCapRaw', "'12.5'"],
+    [{ dailyCapRaw: '1e9' }, 'dailyCapRaw', "'1e9'"],
+    [{ dailyCapRaw: '' }, 'dailyCapRaw', "''"],
+    [{ dailyCapRaw: '0x10' }, 'dailyCapRaw', "'0x10'"],
+    [{ dailyCapRaw: '05' }, 'dailyCapRaw', "'05'"],
+    [{ dailyCapRaw: '-0' }, 'dailyCapRaw', "'-0'"],
+    [{ dailyCapRaw: ' 5' }, 'dailyCapRaw', "' 5'"],
+    [{ dailyCapRaw: 250000000 }, 'dailyCapRaw', '250000000'],
+    [{ autoApproveMaxRaw: 'abc' }, 'autoApproveMaxRaw', "'abc'"],
+    [{ spentTodayRaw: '170141183460469231731687303715884105728' }, 'spentTodayRaw', "'170141183460469231731687303715884105728'"],
+    [{ balanceRaw: '-170141183460469231731687303715884105729' }, 'balanceRaw', "'-170141183460469231731687303715884105729'"],
+    [{ balanceRaw: '9'.repeat(41) }, 'balanceRaw', 'a string of 41 characters'],
+    [{ balanceRaw: '9'.repeat(100_000) }, 'balanceRaw', 'a string of 100000 characters'],
+    [{ sessionKeyExpiry: '18446744073709551616' }, 'sessionKeyExpiry', "'18446744073709551616'"],
+    [{ sessionKeyExpiry: '-1' }, 'sessionKeyExpiry', "'-1'"],
+    [{ sessionKeyExpiry: 'never' }, 'sessionKeyExpiry', "'never'"],
+    [{ day: '100000000' }, 'day', "'100000000'"],
+    [{ day: '-1' }, 'day', "'-1'"],
+    [{ day: 'today' }, 'day', "'today'"],
+    [{ day: '1e400' }, 'day', "'1e400'"],
+    [{ day: 20728 }, 'day', '20728'],
+    [{ frozen: 'false' }, 'frozen', "'false'"],
+    [{ allowlistEnabled: 1 }, 'allowlistEnabled', '1'],
+  ]
+  for (const [over, field, found] of refused) {
+    const problem = vaultStateProblem({ ...rawState(), ...over })
+    assert.equal(problem?.field, field, JSON.stringify(over).slice(0, 80))
+    if (found) assert.equal(problem?.found, found, field)
+    assert.ok((problem?.found.length ?? 0) <= VAULT_STATE_SHOWN_MAX + 2, 'a long value is never quoted')
+    assert.ok((problem?.expected.length ?? 0) > 0)
+  }
+  assert.equal(VAULT_STATE_SHOWN_MAX, 40)
+  // Nothing it is handed makes it throw: no state at all reads as a state with no owner.
+  for (const none of [null, undefined, 7, 'state', []]) assert.equal(vaultStateProblem(none)?.field, 'owner')
+})
 
 test('the read answers what can still leave today, and when the day resets, from the contract day', () => {
   const b = readBody(rawState())

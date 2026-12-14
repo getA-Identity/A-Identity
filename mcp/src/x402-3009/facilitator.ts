@@ -18,6 +18,8 @@
  * The route file is a thin adapter, which keeps this testable without a server.
  */
 import { CHAINS, getChain, getChainById, type ChainDescriptor } from '../chains/index.js'
+import { jsonText } from '../json-text.js'
+import { jsonbHoldsExactly } from '../storage.js'
 import { provenDomainCached } from './domain.js'
 import { verifyPayment, settlePayment, type Requirements, type EngineDeps } from './engine.js'
 import { railStatus, railLimits, railToken, type RailStatus } from './rail.js'
@@ -148,16 +150,18 @@ function readRequest(body: unknown): { ok: true; chain: ChainDescriptor; require
   }
   const chain = resolveNetwork(req.network ?? (payload as { network?: unknown }).network)
   if (!chain) {
-    return { ok: false, body: { isValid: false, invalidReason: `unknown network '${String(req.network ?? '')}': use a registry slug or a CAIP-2 id`, code: 'unsupported_network' } }
+    return { ok: false, body: { isValid: false, invalidReason: `unknown network '${jsonText(req.network ?? '')}': use a registry slug or a CAIP-2 id`, code: 'unsupported_network' } }
   }
-  const asset = String(req.asset ?? '')
-  const payTo = String(req.payTo ?? '')
+  // jsonText, not String(): a field that is an object with no string form reads as '' and is
+  // refused below with a reason, where String() would throw.
+  const asset = jsonText(req.asset ?? '')
+  const payTo = jsonText(req.payTo ?? '')
   // x402 v2 renamed `maxAmountRequired` to `amount`, and the reference v2 client posts its
   // requirements as-is. Reading only the v1 name made every stock v2 request "cost exactly 0"
   // and fail as wrong_amount. Either spelling is read; a missing amount is malformed, never a
   // default of zero, and two spellings that disagree are refused rather than picked between.
-  const v2Amount = req.amount == null ? null : String(req.amount).trim()
-  const v1Amount = req.maxAmountRequired == null ? null : String(req.maxAmountRequired).trim()
+  const v2Amount = req.amount == null ? null : jsonText(req.amount).trim()
+  const v1Amount = req.maxAmountRequired == null ? null : jsonText(req.maxAmountRequired).trim()
   if (!v2Amount && !v1Amount) {
     return { ok: false, body: { isValid: false, invalidReason: 'paymentRequirements names no amount (v2 `amount` or v1 `maxAmountRequired`)', code: 'malformed_payload' } }
   }
@@ -166,6 +170,22 @@ function readRequest(body: unknown): { ok: true; chain: ChainDescriptor; require
   }
   if (!/^0x[0-9a-fA-F]{40}$/.test(asset) || !/^0x[0-9a-fA-F]{40}$/.test(payTo)) {
     return { ok: false, body: { isValid: false, invalidReason: 'paymentRequirements needs a 0x asset and a 0x payTo', code: 'malformed_payload' } }
+  }
+  // The settlement log keeps `resource`, and a /settle sent again is held to the stored copy
+  // (engine.ts redeem). A jsonb column cannot hold U+0000 or half of a surrogate pair, and the
+  // row write puts U+FFFD in their place, so a resource carrying either would be stored as
+  // text no later request could equal. It is refused here, before anything is verified or
+  // broadcast. Any other text passes, in any script and at any length.
+  const resource = jsonText(req.resource ?? '/api/facilitator/settle')
+  if (!jsonbHoldsExactly(resource)) {
+    return {
+      ok: false,
+      body: {
+        isValid: false,
+        invalidReason: 'paymentRequirements.resource holds a character the settlement log cannot keep as sent: U+0000 or half of a surrogate pair',
+        code: 'malformed_payload',
+      },
+    }
   }
   return {
     ok: true,
@@ -177,7 +197,7 @@ function readRequest(body: unknown): { ok: true; chain: ChainDescriptor; require
       asset: asset as `0x${string}`,
       payTo: payTo as `0x${string}`,
       maxAmountRequired: (v2Amount || v1Amount) as string,
-      resource: String(req.resource ?? '/api/facilitator/settle'),
+      resource,
     },
   }
 }

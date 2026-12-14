@@ -264,7 +264,8 @@ export function semanticSearchAgents(q: string, viewer?: string) {
   if (!query) return { agents: [], total: 0 }
   const terms = query.split(/[^a-z0-9]+/).filter((t) => t.length > 1)
   const expanded = new Set(terms)
-  for (const t of terms) for (const syn of SEMANTIC_SYNONYMS[t] ?? []) expanded.add(syn)
+  // An own key only: a word such as "constructor" is a name every object has, and it finds a function.
+  for (const t of terms) for (const syn of Object.hasOwn(SEMANTIC_SYNONYMS, t) ? SEMANTIC_SYNONYMS[t] : []) expanded.add(syn)
   const wantCheap = terms.includes('cheap') || terms.includes('cheapest')
   const wantBest = terms.includes('best') || terms.includes('top') || terms.includes('trusted')
 

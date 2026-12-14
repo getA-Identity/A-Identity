@@ -8,10 +8,10 @@
  */
 import {
   state, save, id, ownsAgent, ownsUser, normalizeSubject, pushActivity, short, inFlightAgentOps,
-  canRememberProvenAddress, rememberProvenAddress, MAX_FORMER_PROVEN_WALLETS,
+  canRememberProvenAddress, rememberProvenAddress, AGENT_NAME_MAX, MAX_FORMER_PROVEN_WALLETS,
   type PlatformAgent, type PlatformUser, type LinkedWallet, type Wallet, type Permissions, type Service,
 } from './core.js'
-import { sanitizeVelocity } from './permissions.js'
+import { sanitizePermissions, sanitizeVelocity } from './permissions.js'
 import { agentReputation } from './reputation.js'
 import { adverseRecordFrom } from '../asp/risk.js'
 import { addressInQuery, recordNamedBy } from '../agent-query.js'
@@ -166,6 +166,10 @@ export function sanitizeLogoUrl(v: unknown): string | undefined {
     : undefined
 }
 
+/** Longest wallet address a record stores. An EVM address is 42 characters, a Stellar account
+ *  56, an Algorand address 58 and a NEAR account id at most 64. */
+export const MAX_WALLET_ADDRESS_CHARS = 100
+
 export function createAgent(input: {
   name: string
   description: string
@@ -180,16 +184,25 @@ export function createAgent(input: {
   cardStyle?: unknown
   owner?: string
 }): PlatformAgent {
+  // The permissions arrive in a request body, so each field is held to the rule an update is
+  // held to (sanitizePermissions: a finite number clamped into range, a boolean, a bounded
+  // list of strings) before it is stored, and a field that is absent, null or malformed
+  // keeps its default. Null is dropped first because it has always meant "not given" here.
+  const sent: Record<string, unknown> =
+    input.permissions !== null && typeof input.permissions === 'object' ? (input.permissions as Record<string, unknown>) : {}
+  const given = sanitizePermissions(
+    Object.fromEntries(Object.entries(sent).filter(([, v]) => v !== null && v !== undefined)) as Partial<Permissions>,
+  )
   // D3 velocity is optional and OFF by default; a registration may set it, but only a
   // well-formed config survives (same sanitizer the permissions update path uses).
-  const velocity = sanitizeVelocity(input.permissions.velocity)
+  const velocity = sanitizeVelocity(sent.velocity)
   const permissions: Permissions = {
-    dailyCapUsd: input.permissions.dailyCapUsd ?? 50,
-    autoApproveUnderUsd: input.permissions.autoApproveUnderUsd ?? 1,
-    payeeAllowlist: input.permissions.payeeAllowlist ?? [],
-    agentToAgent: input.permissions.agentToAgent ?? true,
-    agentToHuman: input.permissions.agentToHuman ?? false,
-    frozen: input.permissions.frozen ?? false,
+    dailyCapUsd: given.dailyCapUsd ?? 50,
+    autoApproveUnderUsd: given.autoApproveUnderUsd ?? 1,
+    payeeAllowlist: given.payeeAllowlist ?? [],
+    agentToAgent: given.agentToAgent ?? true,
+    agentToHuman: given.agentToHuman ?? false,
+    frozen: given.frozen ?? false,
     ...(velocity ? { velocity } : {}),
   }
 
@@ -209,9 +222,17 @@ export function createAgent(input: {
           .filter((s) => s.name)
       : boundedCaps.map((c) => ({ name: c, priceUsd: 1, unit: 'per action' }))
 
+  // Only a string is a wallet, and none of the address forms this platform knows comes near
+  // the bound. The doors refuse a malformed address before this; anything that is not a
+  // string, or is longer than the bound, is stored as no wallet.
+  const walletAddress =
+    typeof input.walletAddress === 'string' && input.walletAddress.length > 0 && input.walletAddress.length <= MAX_WALLET_ADDRESS_CHARS
+      ? input.walletAddress
+      : null
+
   const agent: PlatformAgent = {
     id: id('agent'),
-    name: clamp(input.name, 200),
+    name: clamp(input.name, AGENT_NAME_MAX),
     description: clamp(input.description, 5000),
     category: clamp(input.category, 100),
     capabilities: boundedCaps,
@@ -222,7 +243,7 @@ export function createAgent(input: {
     logoUrl: sanitizeLogoUrl(input.logoUrl),
     cardStyle: sanitizeCardStyle(input.cardStyle),
     permissions,
-    walletAddress: input.walletAddress ?? null,
+    walletAddress,
     chain: 'arc',
     chainId: ARC_TESTNET.id,
     kya: 'unverified',
@@ -230,11 +251,13 @@ export function createAgent(input: {
     onchain: 'queued',
     passport: {
       standard: 'ERC-8004',
+      // Built from the bounded values the record itself holds, never from the request: this
+      // copy is published with the marketplace feed, and it is stored with every save.
       registrationJson: {
-        name: input.name,
-        description: input.description,
-        category: input.category,
-        capabilities: input.capabilities,
+        name: clamp(input.name, AGENT_NAME_MAX),
+        description: clamp(input.description, 5000),
+        category: clamp(input.category, 100),
+        capabilities: boundedCaps,
         chain: `eip155:${ARC_TESTNET.id}`,
         registeredAt: new Date().toISOString().slice(0, 10),
       },
@@ -246,9 +269,9 @@ export function createAgent(input: {
     createdAt: new Date().toISOString(),
   }
 
-  if (input.walletAddress) {
+  if (walletAddress) {
     const w = state.wallets.find(
-      (x) => x.address.toLowerCase() === input.walletAddress!.toLowerCase(),
+      (x) => x.address.toLowerCase() === walletAddress.toLowerCase(),
     )
     if (w) w.agentId = agent.id
   }

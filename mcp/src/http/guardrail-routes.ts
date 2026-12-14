@@ -17,6 +17,8 @@ import {
   parseExplorerAgentUrl, resolveAgentManifestUrl, describeOwnership,
   type ResolvedAgentManifest, type OwnershipNote,
 } from '../chains/explorer-agent-url.js'
+import { BodyTooLargeError, readTextBounded } from '../bounded-body.js'
+import { JsonDepthError, parseJsonBounded } from '../json-text.js'
 import { denyRead, errStatus, readBody, sendJson, validAmount, type RouteCtx } from './shared.js'
 
 /**
@@ -60,6 +62,14 @@ const MANIFEST_URL_HINTS: { match: RegExp; hint: string }[] = [
     hint: 'that is a listing page, which serves HTML. Paste the manifest JSON your own service hosts',
   },
 ]
+
+/**
+ * The most characters a fetched manifest may have. Its bytes are counted while it arrives, and a
+ * character takes at most four of them, so reading stops only where no document within the limit
+ * could still be arriving.
+ */
+const MANIFEST_MAX_CHARS = 200_000
+const MANIFEST_TOO_LARGE = 'manifest too large (200KB max)'
 
 /**
  * Say what actually came back, so the caller can fix it without guessing. Returns a
@@ -216,12 +226,20 @@ export async function handleGuardrailRoutes(ctx: RouteCtx): Promise<boolean> {
       const upstream = await fetch(manifestUrl, { signal: AbortSignal.timeout(10_000), redirect: 'error' })
       if (!upstream.ok) { fail(502, `manifest fetch failed: ${onchain}upstream answered HTTP ${upstream.status}`); return true }
       contentType = upstream.headers.get('content-type') ?? ''
-      fetched = await upstream.text()
       // Same reasoning as MAX_BODY_BYTES: a manifest is a small JSON document, and anything
       // bigger would balloon the single persisted state blob when its fields are stored.
-      if (fetched.length > 200_000) { fail(400, 'manifest too large (200KB max)'); return true }
-      manifest = JSON.parse(fetched)
+      fetched = await readTextBounded(upstream, 4 * MANIFEST_MAX_CHARS)
+      if (fetched.length > MANIFEST_MAX_CHARS) { fail(400, MANIFEST_TOO_LARGE); return true }
+      // The document comes from a URL the caller chose, so it is held to the nesting limit a
+      // request body is held to: its fields are stored, and a value nested deeper than
+      // JSON.stringify can write back would fail every later save of the state.
+      manifest = parseJsonBounded(fetched)
     } catch (e) {
+      if (e instanceof BodyTooLargeError) { fail(400, MANIFEST_TOO_LARGE); return true }
+      if (e instanceof JsonDepthError) {
+        fail(400, `manifest fetch failed: ${onchain}the document is nested too deeply to be a manifest (${e.message})`)
+        return true
+      }
       // "the URL did not return valid JSON" told the caller nothing they could act on.
       // The overwhelmingly common mistake is pasting an explorer PAGE (8004scan, a block
       // explorer, a GitHub blob) rather than the raw manifest, and every one of those

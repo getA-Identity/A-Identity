@@ -30,6 +30,8 @@ import { isRetired, retiredPayToRefusal, retiredPublic } from '../chains/retired
 import { verifyAgent, reputationScore, riskCheck, agentPassport, type TxContext } from '../asp/tools.js'
 import { loadX402Settlements, X402_SETTLEMENTS_CAP, type X402SettlementRecord } from '../storage.js'
 import { provenDomainCached } from './domain.js'
+import { parseJsonBounded } from '../json-text.js'
+import { holdWork } from '../held-work.js'
 import { markSettlementServed, reconcileAmbiguousSettlements, releaseSettlementClaim, settlePayment, type Limits, type Requirements, type EngineDeps, type SettleSuccess } from './engine.js'
 
 type Hex = `0x${string}`
@@ -525,17 +527,19 @@ export function railRequestHash(tool: RailToolName, input: RailToolInput): strin
 /**
  * Report a response's fate to `onDelivery`: true once it was flushed, false when the socket was
  * gone first. Called before the response is written, because a socket the proxy already cut
- * closed long ago and will not say so again.
+ * closed long ago and will not say so again. What `onDelivery` starts is a write to the
+ * settlement log that begins when the request is already over, so it is held (held-work.ts):
+ * a shutdown waits for it instead of exiting between the answer and its record.
  */
 export function watchDelivery(
   res: { destroyed?: boolean; writableFinished?: boolean; once: (event: 'close', cb: () => void) => unknown },
   onDelivery: (delivered: boolean) => Promise<void>,
 ): void {
   if (res.destroyed) {
-    void onDelivery(false)
+    holdWork(onDelivery(false))
     return
   }
-  res.once('close', () => void onDelivery(Boolean(res.writableFinished)))
+  res.once('close', () => holdWork(onDelivery(Boolean(res.writableFinished))))
 }
 
 export type RailServeDeps = EngineDeps & {
@@ -595,7 +599,7 @@ export async function railServeTool(
 
   let payload: unknown
   try {
-    payload = JSON.parse(Buffer.from(paymentHeader, 'base64').toString('utf8'))
+    payload = parseJsonBounded(Buffer.from(paymentHeader, 'base64').toString('utf8'))
   } catch {
     const challenge = await railChallenge(tool, status, deps, 'X-PAYMENT is not base64-encoded JSON')
     return { httpStatus: challenge.httpStatus, body: challenge.body }

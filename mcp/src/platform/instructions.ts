@@ -5,6 +5,7 @@
  */
 import {
   state, save, saveDurably, id, ownsAgent, dailySpent, addSpend, reverseSpend, nextUtcMidnight, pushActivity, short, cap, todayUTC,
+  AGENT_NAME_MAX,
   type Permissions, type Instruction, type InstructionType, type PlatformAgent,
 } from './core.js'
 import { policyPay, policyOwnerPay, payUsdcWithMemoOnchain, payUsdcBatchOnchain, memoReasonJson, readPolicyVault } from '../arc-contracts.js'
@@ -318,6 +319,20 @@ export function spendPreflight(
   }
 }
 
+/** How a payee names another agent: this, then the agent's id or its name (resolvePayeeAddress). */
+const AGENT_PAYEE_PREFIX = 'agent://'
+
+/**
+ * Bounds on the three free-text fields an instruction stores. They are the caller's text and
+ * are kept as sent, so each has to be a string, and short: the state is one document, written
+ * whole on every save. A type is one word and a memo is a line of text. A payee is an address or
+ * names an agent, and the longest one the resolver can match is the prefix with an agent name of
+ * full length behind it, so that is its bound.
+ */
+export const INSTRUCTION_TYPE_MAX = 40
+export const INSTRUCTION_PAYEE_MAX = AGENT_PAYEE_PREFIX.length + AGENT_NAME_MAX
+export const INSTRUCTION_MEMO_MAX = 500
+
 export function createInstruction(input: {
   agentId: string
   type: InstructionType
@@ -333,6 +348,20 @@ export function createInstruction(input: {
   // Defense in depth (the HTTP layer validates too): a non-finite/negative amount must never
   // reach the daily-cap math, where a negative would subtract from today's spend.
   if (!Number.isFinite(input.amountUsd) || input.amountUsd < 0) return { error: 'amountUsd must be a non-negative number' }
+  // Checked here rather than in the route, and before anything is stored or counted: the
+  // input is a request body, so the declared types above are a claim until this has run.
+  const type: unknown = input.type
+  const payee: unknown = input.payee
+  const memo: unknown = input.memo
+  if (typeof type !== 'string' || type.length === 0 || type.length > INSTRUCTION_TYPE_MAX) {
+    return { error: `type must be a string of 1 to ${INSTRUCTION_TYPE_MAX} characters` }
+  }
+  if (typeof payee !== 'string' || payee.length === 0 || payee.length > INSTRUCTION_PAYEE_MAX) {
+    return { error: `payee must be a string of 1 to ${INSTRUCTION_PAYEE_MAX} characters` }
+  }
+  if (memo !== undefined && memo !== null && (typeof memo !== 'string' || memo.length > INSTRUCTION_MEMO_MAX)) {
+    return { error: `memo must be a string of at most ${INSTRUCTION_MEMO_MAX} characters` }
+  }
 
   const p = agent.permissions
 
@@ -584,6 +613,10 @@ export async function rejectInstruction(ixId: string, caller?: string, reason?: 
   if (!ix) return { error: 'Unknown instruction' }
   const ag = state.agents.find((a) => a.id === ix.agentId)
   if (ag && !ownsAgent(ag, caller)) return { error: 'Forbidden: not the agent owner' }
+  // The reason comes from a request body. Refused here, before the status changes, when it is
+  // sent as anything but a string: the note below calls string methods on it.
+  const given: unknown = reason
+  if (given !== undefined && given !== null && typeof given !== 'string') return { error: 'reason must be a string' }
   if (ix.status !== 'pending_approval') return { error: `Cannot reject from status ${ix.status}` }
   if (hasOpenSettlement(ix)) {
     if (executingIx.has(ixId)) return { error: 'This instruction is already being executed' }
@@ -688,7 +721,8 @@ function resolvePayeeAddress(payee: string, agent?: PlatformAgent): string | nul
   }
   const direct = accepts(payee)
   if (direct) return direct
-  const key = payee.replace(/^agent:\/\//i, '').trim()
+  const prefixed = payee.slice(0, AGENT_PAYEE_PREFIX.length).toLowerCase() === AGENT_PAYEE_PREFIX
+  const key = (prefixed ? payee.slice(AGENT_PAYEE_PREFIX.length) : payee).trim()
   if (!key) return null
   const target = state.agents.find((a) => a.id === key || a.name.toLowerCase() === key.toLowerCase())
   return accepts(target?.walletAddress)
@@ -1061,7 +1095,7 @@ export async function executeInstruction(ixId: string, caller?: string): Promise
   // Noted before the transaction is sent, and written to storage before the send: a restart inside
   // the wait for its receipt cannot lose it, because the next execute finds this hash and reads it
   // before sending anything. If that write fails nothing is sent, and `unsaved` says why, so the
-  // rails below do not try to pay around it.
+  // rails below do not try to pay around it. They ask whether it is set, not what it says.
   let unsaved: string | undefined
   const hooks: BroadcastHooks = {
     onBroadcast: async (hash, signed) => {
@@ -1111,7 +1145,7 @@ export async function executeInstruction(ixId: string, caller?: string): Promise
         : await settlement.policyPay(agent.vaultAddress, settleTo, total, undefined, hooks)
       : await settlement.payFromVault(agent, agent.vaultAddress, settleTo, total, humanApproved, hooks)
     settledAttempt(res)
-    if (unsaved) return refuseUnsaved(unsaved)
+    if (unsaved !== undefined) return refuseUnsaved(unsaved)
     if (res.executed) {
       // Which authority let this through. Asked ONLY now, with a receipt in hand, and only
       // on the agent path: `ownerPay` is owner-only and the contract exempts it from the
@@ -1293,7 +1327,7 @@ export async function executeInstruction(ixId: string, caller?: string): Promise
       } catch {
         batch = null
       }
-      if (unsaved) return refuseUnsaved(unsaved)
+      if (unsaved !== undefined) return refuseUnsaved(unsaved)
       // A throw after the hash was noted is a batch that may have gone out, not an unavailable
       // adapter, so it must not degrade to the single transfer below.
       if (batch === null && ix.unconfirmedTx) {
@@ -1342,7 +1376,7 @@ export async function executeInstruction(ixId: string, caller?: string): Promise
       policyDecision,
     }, undefined, hooks)
     settledAttempt(res)
-    if (unsaved) return refuseUnsaved(unsaved)
+    if (unsaved !== undefined) return refuseUnsaved(unsaved)
     if (res.executed) {
       ix.status = 'executed_onchain'
       ix.txHash = res.txHash

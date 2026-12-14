@@ -105,7 +105,7 @@ test('the season read leaves out what cannot count, in the query, and an unreada
 
   const seen: string[] = []
   const pool = fakeVtpPool()
-  const spy = { query: async (text: string, params?: unknown[]) => { seen.push(text); return (pool as unknown as { query: (t: string, p?: unknown[]) => Promise<unknown> }).query(text, params).catch(() => ({ rows: [] })) } }
+  const spy = { query: async (statement: string | { text: string }, params?: unknown[]) => { seen.push(typeof statement === 'string' ? statement : statement.text); return pool.query(statement, params).catch(() => ({ rows: [] })) } }
   await loadCountableVtpFlows({ getPool: async () => spy })
   assert.ok(seen.some((q) => /WHERE data->>'outcome' NOT IN \('opening', 'abandoned'\)/.test(q)), 'the rows are not loaded to be thrown away')
 })

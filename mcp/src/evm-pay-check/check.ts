@@ -35,6 +35,7 @@ import { knownCompromised, shortAddress } from '../chains/retired.js'
 import { EIP3009_ABI } from '../chains/evm/abis.js'
 import { evmPublicClient } from '../chains/evm/client.js'
 import { provenDomainCached, type DomainResult, type TokenReader } from '../x402-3009/domain.js'
+import { jsonText, parseJsonBounded } from '../json-text.js'
 import { safeHttpsGet, type Fetched, type Refused } from './safe-get.js'
 
 export type Verdict = 'safe' | 'careful' | 'dont_pay' | 'unknown'
@@ -67,6 +68,7 @@ export const REASON_CODES = {
   CHALLENGE_OTHER_CHAIN: 'The 402 challenge does not ask for payment on this chain.',
   CHALLENGE_NO_DOMAIN: 'The 402 challenge names the right token but not the signing domain, so a wallet would have to guess it.',
   CHALLENGE_SEVERAL_OFFERS: 'The 402 challenge offers more than one way to pay on this chain; the answer is about the riskiest.',
+  CHALLENGE_TOO_MANY_OFFERS: 'The 402 challenge offers more ways to pay on this chain than the check reads, so not all of them were checked.',
   PAYEE_IS_TOKEN_CONTRACT: 'The payee is a token contract, not a wallet; money sent there is usually stuck.',
   KNOWN_COMPROMISED:
     "The address is one A-Identity retired, or one linked to them (chains/retired.ts). It is not A-Identity's, and A-Identity does not vouch for it. Never pay or fund it.",
@@ -584,8 +586,8 @@ export function cardClaims(card: unknown, want: { caip2: string; registry: strin
   if (!Array.isArray(regs) || regs.length === 0) return 'unconfirmed'
   for (const r of regs as Registration[]) {
     if (!r || typeof r !== 'object') continue
-    if (String(r.agentId ?? '') !== want.tokenId) continue
-    const joined = typeof r.agentRegistry === 'string' ? r.agentRegistry : `${String(r.chain ?? '')}:${String(r.registry ?? '')}`
+    if (jsonText(r.agentId ?? '') !== want.tokenId) continue
+    const joined = typeof r.agentRegistry === 'string' ? r.agentRegistry : `${jsonText(r.chain ?? '')}:${jsonText(r.registry ?? '')}`
     if (joined.toLowerCase() === `${want.caip2}:${want.registry}`.toLowerCase()) return 'claims'
   }
   return 'does_not_claim'
@@ -615,7 +617,7 @@ async function checkAgent(ctx: Ctx, tokenId: bigint): Promise<PathOut | EvmPayCh
     if (!('refused' in got) && got.status === 200) {
       let json: unknown = null
       try {
-        json = JSON.parse(got.body)
+        json = parseJsonBounded(got.body)
       } catch {
         json = null
       }
@@ -640,26 +642,51 @@ async function checkAgent(ctx: Ctx, tokenId: bigint): Promise<PathOut | EvmPayCh
 
 type RawOffer = { network?: unknown; asset?: unknown; payTo?: unknown; amount?: unknown; maxAmountRequired?: unknown; extra?: { name?: unknown; version?: unknown; chainId?: unknown; verifyingContract?: unknown } }
 
-/** The x402 challenge in a 402 response: the v2 PAYMENT-REQUIRED header (base64 JSON), else the JSON body. Pure. */
+/**
+ * How many of a challenge's offers on one chain are checked. Each one costs several chain reads,
+ * made one after another, and the list comes from a host the request named. A real challenge makes
+ * a few per chain, one for each token or scheme it takes.
+ */
+const OFFERS_CHECKED_MAX = 10
+
+/** What an offer shows without a chain read: that it asks for another token, or pays the zero address.
+ *  Read as checkOffer reads them, for which an address starts with 0x and never with 0X. */
+const wrongOnItsFace = (ctx: Ctx, offer: RawOffer): boolean =>
+  typeof offer.asset !== 'string' || !offer.asset.startsWith('0x') || !same(offer.asset, ctx.token.address) || offer.payTo === ZERO
+
+/** Number(value) for a field of a fetched document, or NaN for one that has no number form. Never throws. */
+function jsonNumber(value: unknown): number {
+  try {
+    return Number(value)
+  } catch {
+    return NaN
+  }
+}
+
+/**
+ * The x402 challenge in a 402 response: the v2 PAYMENT-REQUIRED header (base64 JSON), else the JSON
+ * body. Pure, and never throws: the document is a stranger's, and one that cannot be read carries
+ * no challenge.
+ */
 export function readChallenge(headers: Headers, body: string): { x402Version: number | null; accepts: RawOffer[] } | null {
   const candidates: unknown[] = []
   const header = headers.get('payment-required')
   if (header) {
     try {
-      candidates.push(JSON.parse(Buffer.from(header, 'base64').toString('utf8')))
+      candidates.push(parseJsonBounded(Buffer.from(header, 'base64').toString('utf8')))
     } catch {
       /* fall through to the body */
     }
   }
   try {
-    candidates.push(JSON.parse(body))
+    candidates.push(parseJsonBounded(body))
   } catch {
     /* not JSON */
   }
   for (const c of candidates) {
     const accepts = (c as { accepts?: unknown })?.accepts
     if (Array.isArray(accepts)) {
-      const v = Number((c as { x402Version?: unknown }).x402Version)
+      const v = jsonNumber((c as { x402Version?: unknown }).x402Version)
       return { x402Version: Number.isFinite(v) ? v : null, accepts: accepts.filter((a) => a && typeof a === 'object') as RawOffer[] }
     }
   }
@@ -685,9 +712,9 @@ async function checkChallenge(ctx: Ctx, url: string): Promise<PathOut | EvmPayCh
   const ch = readChallenge(got.headers, got.body)
   if (!ch) return { error: 'That link answered 402 but carries no x402 challenge (no accepts list).', httpStatus: 400 }
 
-  const networks = [...new Set(ch.accepts.map((a) => String(a.network ?? '')).filter(Boolean))]
+  const networks = [...new Set(ch.accepts.map((a) => jsonText(a.network ?? '')).filter(Boolean))]
   const mine = ch.accepts.filter((a) => {
-    const n = String(a.network ?? '').toLowerCase()
+    const n = jsonText(a.network ?? '').toLowerCase()
     return n === ctx.chain.caip2.toLowerCase() || n === ctx.chain.id.toLowerCase()
   })
   // A challenge that pays a known-compromised address answers dont_pay on whatever chain it asks for
@@ -703,9 +730,12 @@ async function checkChallenge(ctx: Ctx, url: string): Promise<PathOut | EvmPayCh
     return { kind: 'x402', address: null, reasons, challenge: { url, x402Version: ch.x402Version, offers: ch.accepts.length, networks, onThisChain: null, offersOnThisChain: 0 }, positive: null }
   }
   // A buyer's wallet may pick any offer, so every offer on this chain is checked and the answer
-  // is the riskiest one: a challenge with one honest offer and one lookalike is not honest.
+  // is the riskiest one: a challenge with one honest offer and one lookalike is not honest. A list
+  // longer than the limit is read that far, and the answer says so and never ends in "looks right".
+  // What is wrong on its face comes first there, so it is read wherever in the list it stands.
+  const order = mine.length > OFFERS_CHECKED_MAX ? [...mine].sort((a, b) => Number(wrongOnItsFace(ctx, b)) - Number(wrongOnItsFace(ctx, a))) : mine
   const results: OfferResult[] = []
-  for (const raw of mine) {
+  for (const raw of order.slice(0, OFFERS_CHECKED_MAX)) {
     const r = await checkOffer(ctx, raw)
     if ('error' in r) return r
     results.push(r)
@@ -715,10 +745,17 @@ async function checkChallenge(ctx: Ctx, url: string): Promise<PathOut | EvmPayCh
   const reasons = [...worst.reasons]
   // An offer on another chain that pays a known-compromised address condemns the challenge as well.
   if (compromisedPayee && !reasons.some((x) => x.code === 'KNOWN_COMPROMISED')) reasons.push(compromisedPayee)
-  if (results.length > 1) {
+  const allChecked = results.length === mine.length
+  if (!allChecked) {
+    reasons.push({
+      tone: 'warn',
+      code: 'CHALLENGE_TOO_MANY_OFFERS',
+      text: `It offers ${mine.length} ways to pay on ${ctx.chain.name}, more than this check reads. ${results.length} of them were checked, starting with any that ask for another token or pay the zero address, and this answer is about the riskiest of those, or about a flagged payee, which is looked for in every offer.`,
+    })
+  } else if (results.length > 1) {
     reasons.push({ tone: 'neutral', code: 'CHALLENGE_SEVERAL_OFFERS', text: `It offers ${results.length} ways to pay on ${ctx.chain.name}; this answer is about the riskiest of them.` })
   }
-  const challenge: ChallengeFacts = { url, x402Version: ch.x402Version, offers: ch.accepts.length, networks, onThisChain: worst.offer, offersOnThisChain: results.length }
+  const challenge: ChallengeFacts = { url, x402Version: ch.x402Version, offers: ch.accepts.length, networks, onThisChain: worst.offer, offersOnThisChain: mine.length }
   return { kind: 'x402', address: worst.offer.payTo, reasons, challenge, account: worst.account, positive: rank(worst) === 0 && !compromisedPayee ? worst.positive : null }
 }
 
@@ -727,10 +764,10 @@ type OfferResult = { offer: ChallengeOffer; reasons: Reason[]; account: AccountF
 async function checkOffer(ctx: Ctx, mine: RawOffer): Promise<OfferResult | EvmPayCheckError> {
   const reasons: Reason[] = []
   const offer: ChallengeOffer = {
-    network: String(mine.network),
+    network: jsonText(mine.network),
     asset: typeof mine.asset === 'string' ? mine.asset : null,
     payTo: typeof mine.payTo === 'string' ? mine.payTo : null,
-    amount: mine.amount != null ? String(mine.amount) : mine.maxAmountRequired != null ? String(mine.maxAmountRequired) : null,
+    amount: jsonText(mine.amount ?? mine.maxAmountRequired ?? '') || null,
     domainName: typeof mine.extra?.name === 'string' ? mine.extra.name : null,
     domainVersion: typeof mine.extra?.version === 'string' ? mine.extra.version : null,
   }
@@ -755,7 +792,7 @@ async function checkOffer(ctx: Ctx, mine: RawOffer): Promise<OfferResult | EvmPa
   // proven domain, the signature cannot settle there, and a challenge that gets it wrong on
   // purpose is asking for a signature meant for something else. A challenge that names no
   // domain leaves the wallet to guess, which is a warning, not a match.
-  const extraChain = mine.extra?.chainId != null ? Number(mine.extra.chainId) : null
+  const extraChain = mine.extra?.chainId != null ? jsonNumber(mine.extra.chainId) : null
   const extraContract = typeof mine.extra?.verifyingContract === 'string' ? mine.extra.verifyingContract : null
   if (assetOk && (offer.domainName === null || offer.domainVersion === null)) {
     reasons.push({ tone: 'warn', code: 'CHALLENGE_NO_DOMAIN', text: `It asks for ${sym} but does not say which signing domain to use, so a wallet would have to guess it. ${sym}'s proven domain is "${ctx.canonical.domainName ?? '?'}", version ${ctx.canonical.domainVersion ?? '?'}.` })

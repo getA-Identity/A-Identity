@@ -35,6 +35,7 @@ import { getChainById } from '../chains/index.js'
 import type { TxContext } from '../asp/tools.js'
 import { clientIpFromXff } from '../client-ip.js'
 import { freeToolTargetBudget, rateLimited } from '../rate-budget.js'
+import { parseJsonBounded } from '../json-text.js'
 import { readBody, sendJson, sendChallenge, type RouteCtx } from './shared.js'
 
 /** The seams a test uses for the free tool. Production passes nothing: railFreeTool and the
@@ -66,8 +67,10 @@ async function toolInput(ctx: RouteCtx): Promise<GatewayToolInput> {
   let txContext: TxContext | null = null
   const rawCtx = q.get('txContext')
   if (rawCtx) {
+    // Held to the nesting limit a request body is held to (a POST carries the same field in
+    // its body, read by readBody). Text that does not parse, or is nested deeper, is no context.
     try {
-      txContext = JSON.parse(rawCtx) as TxContext
+      txContext = parseJsonBounded(rawCtx) as TxContext
     } catch {
       txContext = null
     }

@@ -6,6 +6,7 @@ import { supported, verify, settle, resolveNetwork, facilitatorChains } from './
 import { railStatus, railLimits } from './rail.js'
 import { eip712DomainSeparator, clearDomainCache, type TokenReader } from './domain.js'
 import { getChainById, type EveryRpcOptions } from '../chains/index.js'
+import { jsonbHoldsExactly, type X402SettlementRecord } from '../storage.js'
 
 const chain = getChainById('rhchain')!
 const token = chain.settlementTokens![0]
@@ -194,6 +195,40 @@ test('/verify rejects a body that names an unknown network', async () => {
   assert.equal(out.body.code, 'unsupported_network')
 })
 
+test('/verify refuses a field with no string form with a reason, where String() used to throw', async () => {
+  // JSON can carry {"toString": 1}, and String() throws a TypeError on it. Every field the
+  // parsers coerce is refused instead, with the same reason an empty field gets.
+  clearDomainCache()
+  const noString = { toString: 1 }
+  const network = await verify({ paymentRequirements: { network: noString, asset: token.address, payTo: PAY_TO }, paymentPayload: {} }, { env })
+  assert.equal(network.httpStatus, 400)
+  assert.equal(network.body.code, 'unsupported_network')
+  assert.match(String(network.body.invalidReason), /^unknown network '':/)
+
+  const b = await body()
+  const reqs = b.paymentRequirements as Record<string, unknown>
+  for (const field of ['asset', 'payTo']) {
+    const out = await verify({ ...b, paymentRequirements: { ...reqs, [field]: noString } }, { reader: reader(), env })
+    assert.equal(out.httpStatus, 400, field)
+    assert.equal(out.body.code, 'malformed_payload', field)
+  }
+  const amount = await verify({ ...b, paymentRequirements: { ...reqs, maxAmountRequired: noString } }, { reader: reader(), env })
+  assert.equal(amount.httpStatus, 400)
+  assert.match(String(amount.body.invalidReason), /names no amount/)
+
+  // The signed authorization's own fields, read by the engine's payload parser.
+  const payload = b.paymentPayload.payload as { authorization: Record<string, unknown> }
+  for (const field of ['from', 'to', 'nonce']) {
+    const out = await verify(
+      { ...b, paymentPayload: { ...b.paymentPayload, payload: { ...payload, authorization: { ...payload.authorization, [field]: noString } } } },
+      { reader: reader(), publicClient: publicClient({ count: 0 }), now: () => NOW, loadSpent: async () => [], env },
+    )
+    assert.equal(out.httpStatus, 200, field)
+    assert.equal(out.body.isValid, false, field)
+    assert.equal(out.body.code, 'malformed_payload', field)
+  }
+})
+
 test('/settle refuses an off-allowlist payTo with zero broadcasts', async () => {
   clearDomainCache()
   let broadcasts = 0
@@ -360,4 +395,122 @@ test('a payment below the paying chain OWN floor is still refused', async () => 
   })
   assert.equal(out.body.isValid, false)
   assert.equal(out.body.code, 'below_minimum')
+})
+
+// -- a resource the settlement log cannot keep as sent ---------------------------------
+
+/**
+ * The settlement log keeps the resource a /settle request names, and a /settle sent again is
+ * held to the stored copy (engine.ts redeem). A jsonb column cannot hold U+0000 or half of a
+ * surrogate pair, and the row write puts U+FFFD in their place, so a resource carrying either
+ * would be stored as text no later request could equal. The door refuses it, where nothing has
+ * been read, sent or stored yet. Every other resource passes as before.
+ */
+const HALF_A_PAIR = String.fromCharCode(0xd83d)
+const THE_OTHER_HALF = String.fromCharCode(0xde00)
+
+/** One fake RPC host holding a mined receipt whose Transfer log is the payment body() signs. */
+const HOST_WITH_THE_TRANSFER: EveryRpcOptions = {
+  urls: ['https://a.rpc.test'],
+  call: async (_url, method, params) => {
+    if (method === 'eth_blockNumber') return '0xffffff'
+    const word = (address: string) => `0x${address.slice(2).toLowerCase().padStart(64, '0')}`
+    return {
+      transactionHash: params[0], blockNumber: '0x1', status: '0x1', gasUsed: '0x14c08',
+      logs: [{
+        address: token.address.toLowerCase(),
+        topics: ['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef', word(buyer.address), word(PAY_TO)],
+        data: `0x${(25_000).toString(16).padStart(64, '0')}`,
+      }],
+    }
+  },
+}
+
+/** Everything /verify and /settle can read, send or store, each counted. */
+function countedDeps() {
+  const seen = { reads: 0, sends: 0, rows: [] as X402SettlementRecord[] }
+  const read = <T>(answer: T): T => {
+    seen.reads += 1
+    return answer
+  }
+  const tokenReader = reader()
+  const client = publicClient({ count: 0 })
+  const deps = {
+    reader: (async (fn) => read(await tokenReader(fn))) as TokenReader,
+    publicClient: {
+      readContract: async (args: Record<string, unknown>) => read(await client.readContract(args)),
+      simulateContract: async () => read(await client.simulateContract()),
+      estimateContractGas: async () => read(await client.estimateContractGas()),
+      getGasPrice: async () => read(await client.getGasPrice()),
+    },
+    walletClient: fakeSigningWallet('0x02dd', { onSend: () => { seen.sends += 1 } }),
+    signerAddress: PAY_TO as `0x${string}`,
+    now: () => NOW,
+    loadSpent: async () => read([] as string[]),
+    loadSettlements: async () => read({ ok: true as const, rows: [] as X402SettlementRecord[] }),
+    gasSpentTodayWei: async () => read(0n),
+    persist: async (rec: X402SettlementRecord) => { seen.rows.push(rec) },
+    persistSpent: async () => {},
+    resolveSettlement: async () => ({ ok: true as const, updated: true }),
+    receipts: HOST_WITH_THE_TRANSFER,
+    timeoutMs: 0,
+    env,
+  }
+  return { seen, deps }
+}
+
+test('/settle and /verify refuse a resource the settlement log cannot keep as sent, before anything is read, sent or stored', async () => {
+  const b = await body()
+  const cases: [string, unknown][] = [
+    ['U+0000', `https://seller.example/tools/check?note=a${String.fromCharCode(0)}b`],
+    ['the first half of a surrogate pair', `https://seller.example/tools/${HALF_A_PAIR}`],
+    ['the second half of a surrogate pair', `${THE_OTHER_HALF}/tools/check`],
+    ['a pair the wrong way round', `https://seller.example/${THE_OTHER_HALF}${HALF_A_PAIR}/check`],
+    // The door reads a one-element array as the text inside it, so that text is held to the rule too.
+    ['an array holding such text', [`https://seller.example/tools/${HALF_A_PAIR}`]],
+  ]
+  for (const [what, resource] of cases) {
+    clearDomainCache()
+    const sent = { ...b, paymentRequirements: { ...b.paymentRequirements, resource } }
+    const { seen, deps } = countedDeps()
+
+    const settled = await settle(sent, deps)
+    assert.equal(settled.httpStatus, 400, what)
+    assert.deepEqual(
+      settled.body,
+      { success: false, errorReason: 'paymentRequirements.resource holds a character the settlement log cannot keep as sent: U+0000 or half of a surrogate pair', code: 'malformed_payload' },
+      what,
+    )
+    const verified = await verify(sent, deps)
+    assert.equal(verified.httpStatus, 400, what)
+    assert.deepEqual([verified.body.isValid, verified.body.code], [false, 'malformed_payload'], what)
+
+    assert.deepEqual([seen.reads, seen.sends, seen.rows.length], [0, 0, 0], `${what}: nothing was read, sent or stored`)
+  }
+})
+
+test('/verify and /settle take an ordinary resource, and one with an accented letter and a whole emoji, and the log keeps each as sent', async () => {
+  const accentedAndEmoji = `https://seller.example/caf${String.fromCharCode(0xe9)}/${HALF_A_PAIR}${THE_OTHER_HALF}?q=na${String.fromCharCode(0xef)}ve`
+  for (const resource of ['/api/facilitator/settle', 'https://seller.example/api/tools/risk_check?agent=42', accentedAndEmoji]) {
+    clearDomainCache()
+    const b = await body()
+    const sent = { ...b, paymentRequirements: { ...b.paymentRequirements, resource } }
+
+    const checked = countedDeps()
+    const verified = await verify(sent, checked.deps)
+    assert.equal(verified.httpStatus, 200, resource)
+    assert.equal(verified.body.isValid, true, `${resource}: ${String(verified.body.code)} ${String(verified.body.invalidReason)}`)
+    assert.ok(checked.seen.reads > 0, 'a verification reads the token')
+
+    const { seen, deps } = countedDeps()
+    const settled = await settle(sent, deps)
+    assert.equal(settled.httpStatus, 200, `${resource}: ${JSON.stringify(settled.body)}`)
+    assert.equal(settled.body.success, true, resource)
+    assert.equal(seen.sends, 1, resource)
+    // The row the engine wrote before it sent holds the resource exactly as the request named it,
+    // and it is text the column keeps: what a /settle sent again is compared with is what was sent.
+    assert.ok(seen.rows.length >= 1, resource)
+    for (const row of seen.rows) assert.equal(row.resource, resource)
+    assert.equal(jsonbHoldsExactly(resource), true, resource)
+  }
 })

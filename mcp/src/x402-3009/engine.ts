@@ -67,6 +67,7 @@ import {
   type X402SettlementUpdate,
 } from '../storage.js'
 import { provenDomainCached, type ProvenDomain, type DomainDeps } from './domain.js'
+import { jsonText } from '../json-text.js'
 
 type Hex = `0x${string}`
 
@@ -250,10 +251,12 @@ export function parseAuthorizationPayload(
   const signature = inner?.signature
   if (!auth || typeof signature !== 'string') return { ok: false, reason: 'payload needs { authorization, signature }' }
   if (!/^0x[0-9a-fA-F]{130}$/.test(signature)) return { ok: false, reason: 'signature must be a 65-byte hex string' }
-  const from = String(auth.from ?? '')
-  const to = String(auth.to ?? '')
+  // jsonText, not String(): a field that is an object with no string form reads as '' and
+  // fails the shape checks below, where String() would throw.
+  const from = jsonText(auth.from ?? '')
+  const to = jsonText(auth.to ?? '')
   if (!isAddress(from) || !isAddress(to)) return { ok: false, reason: 'authorization.from and .to must be addresses' }
-  const nonce = String(auth.nonce ?? '')
+  const nonce = jsonText(auth.nonce ?? '')
   if (!/^0x[0-9a-fA-F]{64}$/.test(nonce)) return { ok: false, reason: 'authorization.nonce must be 32 bytes of hex' }
   let value: bigint
   let validAfter: bigint

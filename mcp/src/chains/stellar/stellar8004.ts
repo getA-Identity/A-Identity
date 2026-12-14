@@ -39,6 +39,8 @@ import {
   xdr,
 } from '@stellar/stellar-sdk'
 
+import { AGENT_DOCUMENT_MAX_BYTES, readTextBounded } from '../../bounded-body.js'
+import { parseJsonBounded } from '../../json-text.js'
 import { addressUrl } from '../explorer.js'
 import { CHAINS } from '../registry.js'
 import type { ChainDescriptor } from '../types.js'
@@ -388,7 +390,8 @@ export function isFetchableAgentUri(raw: string): boolean {
 function asObject(text: string | null): Record<string, unknown> | null {
   if (!text) return null
   try {
-    const parsed: unknown = JSON.parse(text)
+    // Whoever registered the agent wrote this document, and it goes out in our answer.
+    const parsed: unknown = parseJsonBounded(text)
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null
@@ -495,9 +498,10 @@ export async function readStellar8004Agent(
     try {
       // redirect 'error' so an agent-controlled URL cannot 30x us into an internal target.
       const res = await doFetch(agentUri!, { signal: AbortSignal.timeout(15_000), redirect: 'error' })
-      if (res.ok) registration = asObject(await res.text())
+      if (res.ok) registration = asObject(await readTextBounded(res, AGENT_DOCUMENT_MAX_BYTES))
     } catch {
-      /* an unreachable registration document is metadata we do not have, not a failed read */
+      /* a registration document that is unreachable, or past the limit, is metadata we do not
+         have, not a failed read */
     }
   }
 

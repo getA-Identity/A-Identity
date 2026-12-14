@@ -5,6 +5,7 @@
  */
 import type http from 'node:http'
 import { isVerified, type Caller } from '../auth/session.js'
+import { parseJsonBounded } from '../json-text.js'
 import { agentAccess, listPlatformAgents } from '../platform.js'
 
 /** Per-request context the http.ts dispatcher hands to each route-group handler. */
@@ -38,9 +39,52 @@ export function parseCookies(header: string | undefined): Record<string, string>
   if (typeof header !== 'string') return out
   for (const part of header.split(';')) {
     const i = part.indexOf('=')
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim())
+    if (i > 0) out[part.slice(0, i).trim()] = cookieValue(part.slice(i + 1).trim())
   }
   return out
+}
+
+/**
+ * A cookie value, percent-decoded when it is valid percent-encoding and kept exactly as sent
+ * when it is not. A browser sends every cookie its pages and other code on the domain set, so
+ * a bare '%' or a UTF-8 escape cut short ('%E0%A4%A') arrives here on ordinary traffic, and
+ * decodeURIComponent throws URIError on both. Every request parses its cookies, so this never
+ * throws: one cookie that cannot be decoded costs nothing, and the session cookie beside it
+ * still reads.
+ */
+function cookieValue(raw: string): string {
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
+  }
+}
+
+/**
+ * The named fields of a JSON request body, each a string or undefined.
+ *
+ * A field that is absent or null reads as undefined, and the route decides what a missing field
+ * means. A field sent with any other type (a number, an object, an array) refuses the whole body
+ * with a message naming it, so no string method is ever called on it: {"name": 1} would
+ * otherwise reach name.trim(), and {"email": {"toString": 1}} would reach String(email), and
+ * both throw. A body that is not a JSON object has none of the fields.
+ */
+export function stringFields<K extends string>(
+  body: unknown,
+  names: readonly K[],
+): { ok: true; fields: Partial<Record<K, string>> } | { ok: false; error: string } {
+  const obj = body !== null && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
+  const fields: Partial<Record<K, string>> = {}
+  const wrong: K[] = []
+  for (const name of names) {
+    const value = Object.hasOwn(obj, name) ? obj[name] : undefined
+    if (value === undefined || value === null) continue
+    if (typeof value === 'string') fields[name] = value
+    else wrong.push(name)
+  }
+  if (wrong.length === 0) return { ok: true, fields }
+  const named = wrong.length === 1 ? wrong[0] : `${wrong.slice(0, -1).join(', ')} and ${wrong[wrong.length - 1]}`
+  return { ok: false, error: `${named} must be ${wrong.length === 1 ? 'a string' : 'strings'}` }
 }
 export function sessionCookie(token: string): string {
   return `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}${IS_PROD ? '; Secure' : ''}`
@@ -53,6 +97,25 @@ export function clearSessionCookie(): string {
  *  body is abuse (memory spike + it would balloon the single persisted state blob). */
 export const MAX_BODY_BYTES = 256 * 1024
 
+/**
+ * A request body that is not JSON this server reads: it does not parse, or it is nested deeper
+ * than the limit. A SyntaxError, so the guard and every `catch` that already answered 400 for
+ * a body that does not parse keep doing so; a class of its own, so the dispatcher in http.ts
+ * can tell it from a SyntaxError some other document raised, and answer 400 for this one only.
+ */
+export class RequestBodyError extends SyntaxError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RequestBodyError'
+  }
+}
+
+/**
+ * The JSON body of a request, or undefined when it has none. Every route and the MCP endpoint
+ * read their body here, so two limits hold for all of them: the size above, and the nesting
+ * depth parseJsonBounded refuses (MAX_JSON_DEPTH in ../json-text.ts). A body that does not
+ * parse, or that is nested deeper than that, rejects with a RequestBodyError.
+ */
 export function readBody(req: http.IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
@@ -69,7 +132,11 @@ export function readBody(req: http.IncomingMessage): Promise<unknown> {
     req.on('end', () => {
       const raw = Buffer.concat(chunks).toString('utf8')
       if (!raw) return resolve(undefined)
-      try { resolve(JSON.parse(raw)) } catch (e) { reject(e) }
+      try {
+        resolve(parseJsonBounded(raw))
+      } catch (e) {
+        reject(e instanceof SyntaxError ? new RequestBodyError(e.message) : e)
+      }
     })
     req.on('error', reject)
   })

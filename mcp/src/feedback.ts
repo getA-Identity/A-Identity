@@ -33,7 +33,8 @@ const KIND_LABELS: Record<FeedbackKind, string> = {
 
 export const FEEDBACK_MESSAGE_MIN = 10
 export const FEEDBACK_MESSAGE_MAX = 2000
-const EMAIL_MAX = 254
+/** The longest an email address can be. Checked before EMAIL_RE runs, here and on the magic-link route. */
+export const EMAIL_MAX = 254
 const PAGE_MAX = 500
 const USER_AGENT_MAX = 300
 

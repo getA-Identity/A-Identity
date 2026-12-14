@@ -135,8 +135,10 @@ export function checkAgentAction(
   })
   // Only surface it on the agent's activity feed when the policy actually intervened;
   // an ALLOW on every routine action would drown the feed.
+  // Written from the recorded entry, whose kind and reasons are bounded: the decision's own
+  // reason can quote the request at any length, and an activity line is stored with the agent.
   if (decision.verdict !== 'ALLOW') {
-    pushActivity(agent, `Policy ${decision.verdict} on a ${entry.intent.kind} action: ${decision.reasons[0] ?? ''}`.trim())
+    pushActivity(agent, `Policy ${decision.verdict} on a ${entry.intent.kind} action: ${entry.reasons[0] ?? ''}`.trim())
   }
   save(state)
 
@@ -161,6 +163,10 @@ export function recordAuditOutcome(
   if (!ownsAgent(agent, caller)) return { error: 'Forbidden: not the agent owner' }
   const entry = (state.audits[agent.id] ?? []).find((e) => e.id === auditId)
   if (!entry) return { error: 'Unknown audit entry' }
+  // The reference comes from a request body. Sent as anything but a string it is refused
+  // here, before the entry changes: what is stored of it below is a slice of a string.
+  const ref: unknown = evidenceRef
+  if (ref !== undefined && ref !== null && typeof ref !== 'string') return { error: 'evidenceRef must be a string' }
   // A DENY is final. Letting a caller mark a blocked action "executed" would turn the
   // audit trail into a place where the policy can be overridden retroactively. The
   // attempt is COUNTED before it is refused: repeated attempts are the most informative

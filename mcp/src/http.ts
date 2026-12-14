@@ -30,7 +30,7 @@ import { verifyToken, isVerified } from './auth/session.js'
 import { clientIpFromXff, clientIpDiagnostic } from './client-ip.js'
 import { jsonRpcMessageCount, rateBudget, rateLimited } from './rate-budget.js'
 import { oauthEnabled, verifyAccessToken } from './auth/oauth.js'
-import { SESSION_COOKIE, mcpCallerFor, parseCookies, publicAgents, readBody, sendJson, type RouteCtx } from './http/shared.js'
+import { RequestBodyError, SESSION_COOKIE, mcpCallerFor, parseCookies, publicAgents, readBody, sendJson, type RouteCtx } from './http/shared.js'
 import { handleAuthRoutes } from './http/auth-routes.js'
 import { handlePublicRoutes } from './http/public-routes.js'
 import { applyCeloToolCors, handleCeloRoutes } from './http/celo-routes.js'
@@ -56,6 +56,9 @@ import { handleGuardrailRoutes } from './http/guardrail-routes.js'
 import { handleInstructionRoutes } from './http/instruction-routes.js'
 import { handleMarketplaceRoutes } from './http/marketplace-routes.js'
 import { mcpNonPostResponse } from './http/mcp-info.js'
+import { exitOnUncaughtException, guardRequestListener, isUnparseableInput, logUnhandledRejection } from './http/guard.js'
+import { createShutdown, trackInFlight } from './http/shutdown.js'
+import { bootRead, flushState, handOverShutdown } from './storage.js'
 import { startVaultSweep } from './arc-vault-sweep.js'
 import { startNearMarketWorker } from './near-market/worker.js'
 import { startHouseWorker } from './house-worker/worker.js'
@@ -93,7 +96,13 @@ function clientIpOf(req: http.IncomingMessage): string {
   return clientIpFromXff(req.headers['x-forwarded-for'], req.socket.remoteAddress)
 }
 
-const server = http.createServer(async (req, res) => {
+/**
+ * One request, start to finish. node:http calls it through requestListener below, inside the
+ * guard in http/guard.ts, so anything it throws or rejects with (a target new URL cannot
+ * parse, a failure outside the route groups) is answered there, 400 or 500, and never leaves
+ * the listener.
+ */
+export async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   // CORS: '*' for local dev, or the request's origin when it's on the ALLOWED_ORIGINS
   // allowlist (production lockdown). Vary: Origin keeps caches per-origin correct.
   const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined
@@ -245,11 +254,12 @@ const server = http.createServer(async (req, res) => {
     return
   }
 
-  // Every route group runs inside this guard for one blunt reason: without it, a throw
-  // anywhere in a handler becomes an unhandled rejection and Node EXITS THE PROCESS. One
-  // bad request would take the whole backend down for everyone, and the caller would see
-  // the platform's HTML error page rather than anything actionable. A route that fails
-  // should cost that request, not the service.
+  // Every route group runs inside this guard. Before the listener had a guard of its own
+  // (http/guard.ts), a throw anywhere in a handler became an unhandled rejection and Node
+  // EXITED THE PROCESS: one request took the whole backend down for everyone. That guard now
+  // catches whatever this one does not; this one stays because it answers a failed route with
+  // its reason, which is what an agent calling our API can act on. A route that fails should
+  // cost that request, not the service.
   try {
     if (await handlePublicRoutes(ctx)) return
     if (await handleCeloRoutes(ctx)) return
@@ -292,6 +302,13 @@ const server = http.createServer(async (req, res) => {
     if (await handleMarketplaceRoutes(ctx)) return
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
+    // A body that could not be read as JSON is the request's to fix, not a failure of the
+    // route: 400 with the parser's reason, the answer the guard gives for the same thing.
+    // Several routes read their body with no catch of their own and land here.
+    if (err instanceof RequestBodyError && !res.headersSent) {
+      sendJson(res, 400, { error: 'the request could not be parsed', reason })
+      return
+    }
     console.error(`[http] ${req.method} ${url.pathname} failed:`, err)
     if (!res.headersSent) {
       // The reason is included on purpose: this is our own API, the caller is usually an
@@ -307,7 +324,17 @@ const server = http.createServer(async (req, res) => {
   // ── POST /mcp (MCP Streamable HTTP) ──────────────────────────────────────────
   if (req.method === 'POST' && url.pathname === '/mcp') {
     try {
-      const body = await readBody(req)
+      let body: unknown
+      try {
+        body = await readBody(req)
+      } catch (err) {
+        // A body that cannot be parsed is the caller's to fix, and JSON-RPC has a code for it:
+        // -32700 (parse error), answered 400. Only the read of the body is answered this way;
+        // anything that fails after it is ours, and is the -32603 below.
+        if (!isUnparseableInput(err)) throw err
+        sendJson(res, 400, { jsonrpc: '2.0', error: { code: -32700, message: 'Parse error' }, id: null })
+        return
+      }
       // The POST was charged one mcp token above. A JSON-RPC batch runs every message in it, at
       // once, so the rest of the batch is charged here, before any of it runs.
       const extra = jsonRpcMessageCount(body) - 1
@@ -384,103 +411,142 @@ const server = http.createServer(async (req, res) => {
   }
 
   sendJson(res, 404, { error: 'not found' })
-})
+}
 
-// Load persisted state (Postgres or JSON) before we start serving.
-await initState()
+/** What node:http calls for every request: handleRequest inside the guard (http/guard.ts). */
+export const requestListener = guardRequestListener(handleRequest)
 
-server.listen(PORT, () => {
-  console.error(`[a-identity-mcp] HTTP on http://localhost:${PORT}`)
-  console.error(`  POST /mcp               MCP JSON-RPC (tools/call, etc.)`)
-  console.error(`  GET  /mcp               endpoint description (405 for an SSE request)`)
-  console.error(`  GET  /health            liveness probe`)
-  console.error(`  GET  /api/agent?q=...   resolve agent by id/address/domain`)
-  console.error(`  GET  /api/reputation?id=... reputation score`)
-  console.error(`  GET  /api/chains        supported chains`)
-  console.error(`  GET  /api/arc           live Circle Arc testnet status`)
-  console.error(`  GET  /api/arc/season    Arc Acceleration Season progress: each metric counted from the settlement logs, internal and external apart`)
-  console.error(`  POST /api/arc/vaults    Admit an owner-held Arc Mainnet vault by its deploy transaction, or refuse with reasons (GET lists them)`)
-  console.error(`  GET  /api/circle        Circle platform link (wallets, gateway, USDC)`)
-  console.error(`  GET  /api/agents        list agents`)
-  console.error(`  GET  /api/agents/action-policy   owner-gated action policy (free)`)
-  console.error(`  POST /api/agents/action-policy   update the action policy (free, versioned)`)
-  console.error(`  POST /api/agents/action-check    policy verdict for an intended action`)
-  console.error(`  POST /api/agents/spend-preflight dry-run a USDC spend against the live policy (nothing created)`)
-  console.error(`  GET  /api/agents/audit-log       decision trail (?since= &limit=)`)
-  console.error(`  POST /api/agents/audit-log/outcome  record what happened after a verdict`)
-  console.error(`  POST /api/agents/logo            set/replace/remove the profile image (owner-only)`)
-  console.error(`  POST /api/agents/register         register an agent from a manifest (free, verified session)`)
-  console.error(`  POST /api/agents/register-url     register from a hosted manifest URL (free, verified session)`)
-  console.error(`  GET  /api/agents/badge           public guardrail badge (SVG or JSON, opt-in)`)
-  console.error(`  GET  /api/traction               aggregate guardrail traction (public)`)
-  console.error(`  GET  /api/stats                  platform-wide aggregates (public)`)
-  console.error(`  GET  /api/guardrail-status       live engine self-check (503 if not enforcing)`)
-  console.error(`  GET  /api/facilitator/supported  x402 discovery: what this facilitator settles`)
-  console.error(`  POST /api/facilitator/verify     check a signed EIP-3009 payment (open, read-only)`)
-  console.error(`  POST /api/facilitator/settle     broadcast it and pay the gas (allowlisted payTo)`)
-  console.error(`  GET  /api/facilitator/proof      settlements, with the proven signing domain`)
-  console.error(`  GET  /api/x402/tools/:name       price + calling contract; POST to pay and call`)
-  console.error(`  GET  /api/near/check?account=   A-Identity's verdict on a NEAR testnet account, the NEAR SDK's engine, block-pinned (free, read-only)`)
-  console.error(`  GET  /api/near/x402/check?account=   the same verdict, paid over x402 exact on near:testnet in Circle test USDC (503 until the relayer is configured)`)
-  console.error(`  GET  /api/x402/stellar/status    the Soroban rail: config, broadcaster, readiness`)
-  console.error(`  GET  /api/x402/stellar/proof     Stellar settlements, with who broadcast each one`)
-  console.error(`  GET  /api/x402/stellar/facilitator/supported   what this facilitator settles on Stellar`)
-  console.error(`  GET  /api/x402/stellar/tools/:name             price + what to sign; POST to pay and call`)
-  console.error(`  GET  /api/x402/algorand/status   the AVM rail: config, facilitator, payTo opt-in`)
-  console.error(`  GET  /api/x402/algorand/tools/:name            price + what to sign; POST to pay and call`)
-  console.error(`  GET  /api/x402/gateway/status    the Circle Gateway batched rail: config, proven kind per chain`)
-  console.error(`  GET  /api/x402/gateway/proof     Gateway-credited settlements, batch hashes once landed`)
-  console.error(`  GET  /api/x402/gateway/openapi.json            OpenAPI for the paid tools (marketplace listing)`)
-  console.error(`  GET  /api/x402/gateway/tools/:name             price + what to sign; POST (or GET) to pay and call`)
-  console.error(`  POST /api/x402/gateway/verify-then-pay         free vault + payee checks, then risk_check through Gateway on Arc Mainnet; returns the vault call to sign (never signs)`)
-  console.error(`  GET  /api/x402/gateway/flows?vault=0x...        the flows waiting for one vault's owner, bounded`)
-  console.error(`  GET  /api/x402/gateway/flows/:flowId           one verify-then-pay flow, public by its check nonce`)
-  console.error(`  POST /api/x402/gateway/flows/:flowId/receipt   {txHash}: the server reads the receipt from every RPC and records what it proves`)
-  console.error(`  GET  /api/stellar/vaults         live Soroban spend vaults: policy, balance, archival TTL (public)`)
-  console.error(`  GET  /api/stellar/vault/read     one vault by contract, live, stamped with ledger and time (public)`)
-  console.error(`  GET  /api/stellar/vault/is-allowed  one payee against a vault's allowlist, live (public)`)
-  console.error(`  POST /api/stellar/vault/prepare  build an owner call unsigned (verified session, owner-gated)`)
-  console.error(`  POST /api/stellar/vault/submit   broadcast the envelope the owner signed (we never sign it)`)
-  console.error(`  GET  /api/stellar/tx/:hash?network=  one transaction decoded: fee payer, call, result, auth signers (public, read-only)`)
-  console.error(`  GET  /api/stellar/passkey/status?network=   what the passkey demo is configured with per network (pubnet or testnet, never a secret)`)
-  console.error(`  POST /api/stellar/passkey/relay?network=    fee-sponsor a smart-account deploy, a passkey-signed owner call on a demo vault, or a device add, via OZ Channels (allowlisted XDR)`)
-  console.error(`  POST /api/stellar/passkey/vault/deploy   deploy a vault owned by a verified one-passkey smart account, operator = this server (per-network caps)`)
-  console.error(`  GET  /api/stellar/passkey/vault          one demo vault read live (owner, operator, frozen, balance)`)
-  console.error(`  GET  /api/stellar/passkey/fee-payer      who paid a transaction's fee, read from the ledger (fee-bump outer source)`)
-  console.error(`  POST /api/stellar/passkey/allowlist/plan risk_check a payee and map ALLOW/WARN/DENY onto the vault allowlist (writes nothing)`)
-  console.error(`  POST /api/stellar/passkey/agent-pay      the agent side: pay() through a demo vault this server operates (per-network caps, never a flagship vault)`)
-  console.error(`  GET  /api/stellar/soroswap/quote what a swap would return, simulated live off Soroswap's router (public, signs nothing)`)
-  console.error(`  GET  /api/cctp/stellar/status    CCTP between Stellar and EVM: chains, Circle-verified contracts, signers`)
-  console.error(`  POST /api/cctp/stellar/bridge    prepared-or-executed CCTP transfer (verified session, capped, testnet unless opted in)`)
-  console.error(`  GET  /api/proof/rails            every published rail, plus the Gateway and facilitator logs split by network, internal apart from external`)
-  console.error(`  GET  /api/proof/:rail            provenance ledger + a live re-read (see /api/proof/rails)`)
-})
+const server = http.createServer(requestListener)
 
-// Looks for countable vaults on the chain by itself: unref'd, and a failed round ends only that round.
-startVaultSweep()
+/**
+ * A test sets this global before it imports this module, to serve requestListener on a port of
+ * its own without loading state, listening on PORT, or starting the background workers. Nothing
+ * else sets it, so a real start always boots.
+ */
+const LISTENER_ONLY = Symbol.for('a-identity.http.listener-only')
+if (!(globalThis as Record<symbol, unknown>)[LISTENER_ONLY]) await boot()
 
-// The NEAR AI Agent Market worker (a-identity-guard on market.near.ai): polls for hires, answers
-// each with the NEAR verdict, or asks once and declines. Off, with one log line, unless
-// MARKET_NEAR_AI_TOKEN is set; unref'd, and a failed poll ends only that poll. One process per
-// token: on a deploy, Render sends SIGTERM to the instance being replaced, which stops polling at
-// once, while the new instance's first poll waits past the overlap (worker.ts).
-const nearMarket = startNearMarketWorker()
-if (nearMarket) process.once('SIGTERM', () => nearMarket.stop())
+async function boot(): Promise<void> {
+  // Requests and connections are counted from before the server listens, so none goes uncounted
+  // (http/shutdown.ts). Both ways out of this process below stop accepting through this.
+  const inFlight = trackInFlight(server)
 
-// The house worker: delivers the marketplace hires of the worker agents this server operates
-// (HOUSE_WORKER_AGENT_IDS), one model call per task. Off, with one log line, unless that list
-// and a model credential are both set, and then a hire simply waits for its worker as before.
-// It runs in this process because the platform state is one document this process owns.
-const houseWorker = startHouseWorker()
-if (houseWorker) process.once('SIGTERM', () => houseWorker.stop())
+  // Registered once, before anything else runs. A rejection nobody handled is logged and the
+  // server keeps serving; an exception that reached the top is logged, no new connection is
+  // accepted, the state is flushed once, and the process exits 1 so the host starts a clean one
+  // (http/guard.ts).
+  process.on('unhandledRejection', logUnhandledRejection())
+  process.on('uncaughtException', exitOnUncaughtException({ stopAccepting: () => inFlight.stopAccepting(), flush: flushState, exit: (code) => process.exit(code) }))
 
-// Keep-alive: free-tier hosts (e.g. Render) idle-sleep after ~15 min without inbound
-// traffic. When RENDER_EXTERNAL_URL is present, ping our own public /health every 10
-// minutes so the service stays awake. No-op locally and in CI (the var is unset there).
-const keepAliveUrl = process.env.RENDER_EXTERNAL_URL
-if (keepAliveUrl) {
-  setInterval(() => {
-    fetch(`${keepAliveUrl}/health`).catch(() => {})
-  }, 10 * 60 * 1000)
-  console.error(`[a-identity-mcp] keep-alive self-ping every 10m -> ${keepAliveUrl}/health`)
+  // SIGTERM (a deploy replacing this instance): stop accepting connections, let the requests in
+  // flight and the connections they are on finish for up to 20 s, wait up to 3 s for the work a
+  // finished request left running, flush the state once within 5 s, and exit: 28 s, inside the
+  // 30 s the host allows before SIGKILL (http/shutdown.ts). The storage module's own handler,
+  // which flushed and exited at once, is handed over to this one, so the state is flushed
+  // exactly once.
+  handOverShutdown()
+  const shutdown = createShutdown({ inFlight, flush: flushState, exit: (code) => process.exit(code) })
+  process.on('SIGTERM', () => void shutdown())
+
+  // Load persisted state (Postgres or JSON) before we start serving. A database that is still
+  // waking gets a few tries before the boot gives up (storage.ts bootRead).
+  await bootRead(() => initState())
+
+  server.listen(PORT, () => {
+    // The port the server is bound to, which is PORT unless PORT is 0 (any free port).
+    const bound = server.address()
+    console.error(`[a-identity-mcp] HTTP on http://localhost:${bound !== null && typeof bound === 'object' ? bound.port : PORT}`)
+    console.error(`  POST /mcp               MCP JSON-RPC (tools/call, etc.)`)
+    console.error(`  GET  /mcp               endpoint description (405 for an SSE request)`)
+    console.error(`  GET  /health            liveness probe`)
+    console.error(`  GET  /api/agent?q=...   resolve agent by id/address/domain`)
+    console.error(`  GET  /api/reputation?id=... reputation score`)
+    console.error(`  GET  /api/chains        supported chains`)
+    console.error(`  GET  /api/arc           live Circle Arc testnet status`)
+    console.error(`  GET  /api/arc/season    Arc Acceleration Season progress: each metric counted from the settlement logs, internal and external apart`)
+    console.error(`  POST /api/arc/vaults    Admit an owner-held Arc Mainnet vault by its deploy transaction, or refuse with reasons (GET lists them)`)
+    console.error(`  GET  /api/circle        Circle platform link (wallets, gateway, USDC)`)
+    console.error(`  GET  /api/agents        list agents`)
+    console.error(`  GET  /api/agents/action-policy   owner-gated action policy (free)`)
+    console.error(`  POST /api/agents/action-policy   update the action policy (free, versioned)`)
+    console.error(`  POST /api/agents/action-check    policy verdict for an intended action`)
+    console.error(`  POST /api/agents/spend-preflight dry-run a USDC spend against the live policy (nothing created)`)
+    console.error(`  GET  /api/agents/audit-log       decision trail (?since= &limit=)`)
+    console.error(`  POST /api/agents/audit-log/outcome  record what happened after a verdict`)
+    console.error(`  POST /api/agents/logo            set/replace/remove the profile image (owner-only)`)
+    console.error(`  POST /api/agents/register         register an agent from a manifest (free, verified session)`)
+    console.error(`  POST /api/agents/register-url     register from a hosted manifest URL (free, verified session)`)
+    console.error(`  GET  /api/agents/badge           public guardrail badge (SVG or JSON, opt-in)`)
+    console.error(`  GET  /api/traction               aggregate guardrail traction (public)`)
+    console.error(`  GET  /api/stats                  platform-wide aggregates (public)`)
+    console.error(`  GET  /api/guardrail-status       live engine self-check (503 if not enforcing)`)
+    console.error(`  GET  /api/facilitator/supported  x402 discovery: what this facilitator settles`)
+    console.error(`  POST /api/facilitator/verify     check a signed EIP-3009 payment (open, read-only)`)
+    console.error(`  POST /api/facilitator/settle     broadcast it and pay the gas (allowlisted payTo)`)
+    console.error(`  GET  /api/facilitator/proof      settlements, with the proven signing domain`)
+    console.error(`  GET  /api/x402/tools/:name       price + calling contract; POST to pay and call`)
+    console.error(`  GET  /api/near/check?account=   A-Identity's verdict on a NEAR testnet account, the NEAR SDK's engine, block-pinned (free, read-only)`)
+    console.error(`  GET  /api/near/x402/check?account=   the same verdict, paid over x402 exact on near:testnet in Circle test USDC (503 until the relayer is configured)`)
+    console.error(`  GET  /api/x402/stellar/status    the Soroban rail: config, broadcaster, readiness`)
+    console.error(`  GET  /api/x402/stellar/proof     Stellar settlements, with who broadcast each one`)
+    console.error(`  GET  /api/x402/stellar/facilitator/supported   what this facilitator settles on Stellar`)
+    console.error(`  GET  /api/x402/stellar/tools/:name             price + what to sign; POST to pay and call`)
+    console.error(`  GET  /api/x402/algorand/status   the AVM rail: config, facilitator, payTo opt-in`)
+    console.error(`  GET  /api/x402/algorand/tools/:name            price + what to sign; POST to pay and call`)
+    console.error(`  GET  /api/x402/gateway/status    the Circle Gateway batched rail: config, proven kind per chain`)
+    console.error(`  GET  /api/x402/gateway/proof     Gateway-credited settlements, batch hashes once landed`)
+    console.error(`  GET  /api/x402/gateway/openapi.json            OpenAPI for the paid tools (marketplace listing)`)
+    console.error(`  GET  /api/x402/gateway/tools/:name             price + what to sign; POST (or GET) to pay and call`)
+    console.error(`  POST /api/x402/gateway/verify-then-pay         free vault + payee checks, then risk_check through Gateway on Arc Mainnet; returns the vault call to sign (never signs)`)
+    console.error(`  GET  /api/x402/gateway/flows?vault=0x...        the flows waiting for one vault's owner, bounded`)
+    console.error(`  GET  /api/x402/gateway/flows/:flowId           one verify-then-pay flow, public by its check nonce`)
+    console.error(`  POST /api/x402/gateway/flows/:flowId/receipt   {txHash}: the server reads the receipt from every RPC and records what it proves`)
+    console.error(`  GET  /api/stellar/vaults         live Soroban spend vaults: policy, balance, archival TTL (public)`)
+    console.error(`  GET  /api/stellar/vault/read     one vault by contract, live, stamped with ledger and time (public)`)
+    console.error(`  GET  /api/stellar/vault/is-allowed  one payee against a vault's allowlist, live (public)`)
+    console.error(`  POST /api/stellar/vault/prepare  build an owner call unsigned (verified session, owner-gated)`)
+    console.error(`  POST /api/stellar/vault/submit   broadcast the envelope the owner signed (we never sign it)`)
+    console.error(`  GET  /api/stellar/tx/:hash?network=  one transaction decoded: fee payer, call, result, auth signers (public, read-only)`)
+    console.error(`  GET  /api/stellar/passkey/status?network=   what the passkey demo is configured with per network (pubnet or testnet, never a secret)`)
+    console.error(`  POST /api/stellar/passkey/relay?network=    fee-sponsor a smart-account deploy, a passkey-signed owner call on a demo vault, or a device add, via OZ Channels (allowlisted XDR)`)
+    console.error(`  POST /api/stellar/passkey/vault/deploy   deploy a vault owned by a verified one-passkey smart account, operator = this server (per-network caps)`)
+    console.error(`  GET  /api/stellar/passkey/vault          one demo vault read live (owner, operator, frozen, balance)`)
+    console.error(`  GET  /api/stellar/passkey/fee-payer      who paid a transaction's fee, read from the ledger (fee-bump outer source)`)
+    console.error(`  POST /api/stellar/passkey/allowlist/plan risk_check a payee and map ALLOW/WARN/DENY onto the vault allowlist (writes nothing)`)
+    console.error(`  POST /api/stellar/passkey/agent-pay      the agent side: pay() through a demo vault this server operates (per-network caps, never a flagship vault)`)
+    console.error(`  GET  /api/stellar/soroswap/quote what a swap would return, simulated live off Soroswap's router (public, signs nothing)`)
+    console.error(`  GET  /api/cctp/stellar/status    CCTP between Stellar and EVM: chains, Circle-verified contracts, signers`)
+    console.error(`  POST /api/cctp/stellar/bridge    prepared-or-executed CCTP transfer (verified session, capped, testnet unless opted in)`)
+    console.error(`  GET  /api/proof/rails            every published rail, plus the Gateway and facilitator logs split by network, internal apart from external`)
+    console.error(`  GET  /api/proof/:rail            provenance ledger + a live re-read (see /api/proof/rails)`)
+  })
+
+  // Looks for countable vaults on the chain by itself: unref'd, and a failed round ends only that round.
+  startVaultSweep()
+
+  // The NEAR AI Agent Market worker (a-identity-guard on market.near.ai): polls for hires, answers
+  // each with the NEAR verdict, or asks once and declines. Off, with one log line, unless
+  // MARKET_NEAR_AI_TOKEN is set; unref'd, and a failed poll ends only that poll. One process per
+  // token: on a deploy, Render sends SIGTERM to the instance being replaced, which stops polling at
+  // once, while the new instance's first poll waits past the overlap (worker.ts).
+  const nearMarket = startNearMarketWorker()
+  if (nearMarket) process.once('SIGTERM', () => nearMarket.stop())
+
+  // The house worker: delivers the marketplace hires of the worker agents this server operates
+  // (HOUSE_WORKER_AGENT_IDS), one model call per task. Off, with one log line, unless that list
+  // and a model credential are both set, and then a hire simply waits for its worker as before.
+  // It runs in this process because the platform state is one document this process owns.
+  const houseWorker = startHouseWorker()
+  if (houseWorker) process.once('SIGTERM', () => houseWorker.stop())
+
+  // Keep-alive: free-tier hosts (e.g. Render) idle-sleep after ~15 min without inbound
+  // traffic. When RENDER_EXTERNAL_URL is present, ping our own public /health every 10
+  // minutes so the service stays awake. No-op locally and in CI (the var is unset there).
+  const keepAliveUrl = process.env.RENDER_EXTERNAL_URL
+  if (keepAliveUrl) {
+    setInterval(() => {
+      fetch(`${keepAliveUrl}/health`).catch(() => {})
+    }, 10 * 60 * 1000)
+    console.error(`[a-identity-mcp] keep-alive self-ping every 10m -> ${keepAliveUrl}/health`)
+  }
 }

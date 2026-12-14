@@ -43,15 +43,18 @@ import {
   knownBuildOf,
   ownerCallPlan,
   registryVaultSlots,
+  usableDecimals,
   vaultListed,
   vaultReadBody,
   vaultReport,
+  vaultStateProblem,
   type AuthorizeResult,
   type OwnerCallArgs,
   type StellarVaultReport,
   type VaultObservation,
   type VaultReadBody,
   type VaultRole,
+  type VaultStateProblem,
 } from '../stellar-vault.js'
 import { readBody, sendJson, type RouteCtx } from './shared.js'
 
@@ -107,10 +110,12 @@ function tokenDecimals(chain: ChainDescriptor): number {
   return chain.settlementTokens?.[0]?.decimals ?? chain.usdcDecimals ?? 7
 }
 
-/** Decimals a vault can report and still be scaled to: a whole number an i128 can carry. */
-function usableDecimals(d: unknown): d is number {
-  return typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 30
-}
+/**
+ * The longest token symbol the read shows for a token the registry does not name. A symbol is a
+ * few letters (a Stellar asset code is at most 12); the text is the token contract's own answer,
+ * it is echoed and cached, and the token is whichever contract the vault names.
+ */
+const TOKEN_SYMBOL_MAX = 32
 
 /** Every contract a registry slot names on this chain: flagship, D2, D3 and the rehearsal. */
 function registryVaultsOn(chain: ChainDescriptor): string[] {
@@ -316,6 +321,26 @@ function viewFailure(res: RouteCtx['res'], e: unknown, known: boolean, wasmHash:
   })
 }
 
+/**
+ * A state whose views all answered, with a value a vault's view does not return. The same two
+ * refusals a failed view gets: a contract running code we did not publish is not a vault we
+ * can read (422), and a known build that answers this way is a read that failed (502).
+ */
+function stateRefusal(res: RouteCtx['res'], problem: VaultStateProblem, known: boolean, wasmHash: string, chain: ChainDescriptor, contract: string): true {
+  const what = `its answer for ${problem.field} was ${problem.found}, and a vault's is ${problem.expected}`
+  if (!known) {
+    return readError(res, 422, 'not_a_spend_vault', `${contract} on ${chain.name} does not answer the AgentSpendPolicy views as a vault does (${what}), and wasm ${wasmHash} is not a build we published.`, {
+      wasmHash,
+      field: problem.field,
+    })
+  }
+  return readError(res, 502, 'read_failed', `the vault's views could not be used on ${chain.name}: ${what}. Nothing is shown rather than a number built from it.`, {
+    at: new Date(clock()).toISOString(),
+    wasmHash,
+    field: problem.field,
+  })
+}
+
 // ── the owner-call gate, shared by prepare and submit ──────────────────────────────
 
 /**
@@ -456,10 +481,18 @@ export async function handleStellarVaultRoutes(ctx: RouteCtx, deps: StellarVault
     } catch (e) {
       return viewFailure(res, e, known, wasmHash, chain, contract)
     }
+    // Any contract id may be named here, so what came back is that contract's own answers.
+    // They are held to what a vault's views return before anything is computed from them,
+    // read for them, or cached: an amount is scaled by `decimals`, and a date is built from
+    // `day`. The answer names the field; a value is quoted only when it is short.
+    const problem = vaultStateProblem(state)
+    if (problem) return stateRefusal(res, problem, known, wasmHash, chain, contract)
     // The registry's symbol when the token is one it vouches for; otherwise the token's own
-    // answer, read live, and said to be unreadable rather than guessed when it is not.
+    // answer, read live, and said to be unreadable rather than guessed when it is not or when
+    // it is longer than a symbol is.
     const listed = (chain.settlementTokens ?? []).find((t) => t.address === state.token)?.symbol
-    const tokenSymbol = listed ?? (await a.readTokenSymbol(state.token).catch(() => 'unreadable'))
+    const answered: unknown = listed ?? (await a.readTokenSymbol(state.token).catch(() => 'unreadable'))
+    const tokenSymbol = typeof answered === 'string' && answered.length <= TOKEN_SYMBOL_MAX ? answered : 'unreadable'
 
     const body = vaultReadBody({
       chain,
