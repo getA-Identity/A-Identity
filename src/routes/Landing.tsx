@@ -5,6 +5,7 @@ import VerifyPayFlow from '../components/sections/VerifyPayFlow'
 import QuickStart from '../components/sections/QuickStart'
 import ScrollTopButton from '../components/layout/ScrollTopButton'
 import LiveProof from '../components/sections/LiveProof'
+import UseCaseCards from '../components/sections/UseCaseCards'
 import LandingFaq from '../components/sections/LandingFaq'
 import CloseCta from '../components/sections/CloseCta'
 import ArcSpotlight from '../components/sections/ArcSpotlight'
@@ -68,6 +69,8 @@ export default function Landing() {
           use cases, the chain wall) lives one click away rather than on this scroll. */}
       <VerifyCta />
       <VerifyPayFlow />
+      {/* What the product is for, as four everyday jobs; each card opens its full story. */}
+      <UseCaseCards />
       <LiveProof />
       {/* Agent #0 on Arc Mainnet, read live from the registry. It sits with the proof
           rather than under the hero, so the first screen speaks to anyone who owns an
