@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Bot, Check, Copy, Terminal, User } from 'lucide-react'
@@ -24,8 +24,9 @@ import { OwlMascot } from '../brand/OwlMascot'
  * shared terminal tokens in index.css (bg-term, text-term-fg, text-term-faint, ...), so
  * it flips with the scoped .dark class instead of staying a dark hole in a light page.
  * The window chrome and the mono type are what say "terminal" now, not the ground. The
- * human steps reuse the console's own stage labels (Register, KYA Verify, Go Live), so
- * what this section promises is exactly what /app/agent-id walks you through.
+ * human steps are written as outcomes (check, limit, pay) for someone who owns an agent
+ * but does not write code; the console's own stage labels (Register, KYA Verify, Go Live)
+ * stay on /app/agent-id.
  */
 
 /** Step 1's choices: each runtime gets the exact line it actually needs. All four
@@ -208,6 +209,13 @@ function AgentSteps() {
 
 export default function QuickStart() {
   const [mode, setMode] = useState<'human' | 'agent'>('human')
+  /* The hero's "Add to your agent" fires this and scrolls here, so the reader lands
+     on the runtime picker rather than on the human steps. */
+  useEffect(() => {
+    const toAgent = () => setMode('agent')
+    window.addEventListener('open-quickstart-agent', toAgent)
+    return () => window.removeEventListener('open-quickstart-agent', toAgent)
+  }, [])
 
   return (
     <SectionShell id="quickstart" size="lg" backdrop="door">
@@ -273,17 +281,17 @@ export default function QuickStart() {
                 transition={{ duration: 0.28 }}
               >
                 <Steps columns={3}>
-                  <StepRow index={1} title="Register">
-                    Create your on-chain agent identity via ERC-8004. One signature, no gas, no
-                    signup.
+                  <StepRow index={1} title="Check who you pay">
+                    Paste any agent's address and get a verdict before money moves: safe to
+                    pay, check with the owner, or do not pay. Free, no signup.
                   </StepRow>
-                  <StepRow index={2} title="KYA Verify">
-                    Prove the agent controls its wallet. No personal data exposed, attested
-                    on-chain.
+                  <StepRow index={2} title="Set your limits">
+                    Give your agent its own identity and a spend vault with a daily cap. You
+                    hold the keys; we never do.
                   </StepRow>
-                  <StepRow index={3} title="Go Live">
-                    Set the limits, assign the wallet. The agent pays and gets paid inside the
-                    line you drew.
+                  <StepRow index={3} title="Let your agent pay">
+                    Your agent pays and gets paid inside the line you drew. Anything unclear
+                    is held and comes back to you.
                   </StepRow>
                 </Steps>
                 <div className="mt-10 flex flex-wrap items-center gap-3">
