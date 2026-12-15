@@ -43,7 +43,7 @@
     "@x402/evm": "^2.33.0",
     "@x402/near": "2.18.0",
     "@zerodev/ecdsa-validator": "^5.4.9",
-    "@zerodev/permissions": "^5.6.3",
+    "@zerodev/permissions": "^5.6.5",
     "@zerodev/sdk": "^5.5.10",
     "algosdk": "^3.7.0",
     "express": "^5.3.0",
