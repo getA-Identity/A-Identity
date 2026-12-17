@@ -5,6 +5,7 @@ import VerifyPayFlow from '../components/sections/VerifyPayFlow'
 import QuickStart from '../components/sections/QuickStart'
 import ScrollTopButton from '../components/layout/ScrollTopButton'
 import LiveProof from '../components/sections/LiveProof'
+import UseCaseCards from '../components/sections/UseCaseCards'
 import LandingFaq from '../components/sections/LandingFaq'
 import CloseCta from '../components/sections/CloseCta'
 import ArcSpotlight from '../components/sections/ArcSpotlight'
@@ -59,12 +60,8 @@ export default function Landing() {
         <Hero />
       </header>
 
-      {/* The season's one headline, straight under the hero: agent #0 on Arc Mainnet, read
-          live from the registry. It sits above the five jobs rather than replacing one. */}
-      <ArcSpotlight />
-
-      {/* The programs that admitted us, as a quiet band under the Arc spotlight: a
-          credibility line, not a job, so it sits between the headline and the five jobs. */}
+      {/* The programs that admitted us, as a quiet band under the hero: a credibility
+          line, not a job, so it sits between the hero and the five jobs. */}
       <MemberOf />
 
       {/* Five jobs, in the order a visitor needs them: try it, see how it works, see that it
@@ -72,7 +69,13 @@ export default function Landing() {
           use cases, the chain wall) lives one click away rather than on this scroll. */}
       <VerifyCta />
       <VerifyPayFlow />
+      {/* What the product is for, as four everyday jobs; each card opens its full story. */}
+      <UseCaseCards />
       <LiveProof />
+      {/* Agent #0 on Arc Mainnet, read live from the registry. It sits with the proof
+          rather than under the hero, so the first screen speaks to anyone who owns an
+          agent and the chain detail comes once the visitor asks "is this real?". */}
+      <ArcSpotlight />
       <QuickStart />
       <LandingFaq />
       <CloseCta />
