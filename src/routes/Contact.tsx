@@ -1,11 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
-import { Bot, Check, Handshake, Mail, Megaphone } from 'lucide-react'
+import { Bot, Check, Handshake, Loader2, Mail, Megaphone } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import { CAL_URL, CONTACT, DOCS_URL, EASE_OUT_EXPO } from '../lib/brand'
 import { usePageMeta } from '../lib/head'
 import ThemeScope from '../components/ThemeScope'
+import {
+  FEEDBACK_MESSAGE_MAX,
+  FEEDBACK_MESSAGE_MIN,
+  feedbackMailto,
+  submitFeedback,
+  type FeedbackDraft,
+} from '../lib/feedback'
 
 const reveal = {
   initial: { opacity: 0, y: 24 },
@@ -43,12 +50,46 @@ export default function Contact() {
     canonical: 'https://a-identity.xyz/contact',
   })
 
-  const [sent, setSent] = useState(false)
-  const [topic, setTopic] = useState('Developers')
+  type Phase =
+    | { name: 'idle' }
+    | { name: 'sending' }
+    | { name: 'sent' }
+    | { name: 'fallback'; reason: string }
+    | { name: 'error'; reason: string }
 
-  const onSubmit = (e: FormEvent) => {
+  const [phase, setPhase] = useState<Phase>({ name: 'idle' })
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [topic, setTopic] = useState('Developers')
+  const [message, setMessage] = useState('')
+  const [website, setWebsite] = useState('')
+
+  // The same /api/feedback the /connect form and the corner button post to, so the same honest
+  // outcomes apply: "Message sent" only when the server says the email went out; otherwise the
+  // reason and a prefilled mailto, so nothing typed is lost. The form has no name or topic field
+  // on the server, so both lead the message.
+  const draft = (): FeedbackDraft => ({
+    kind: 'inquiry',
+    message: `Name: ${name.trim()}\nTopic: ${topic}\n\n${message.trim()}`,
+    email,
+    website,
+  })
+  const messageLength = message.trim().length
+  const sending = phase.name === 'sending'
+
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    setSent(true)
+    if (sending || messageLength < FEEDBACK_MESSAGE_MIN) return
+    setPhase({ name: 'sending' })
+    const outcome = await submitFeedback(draft())
+    if (outcome.kind === 'sent') setPhase({ name: 'sent' })
+    else if (outcome.kind === 'fallback') setPhase({ name: 'fallback', reason: outcome.reason })
+    else setPhase({ name: 'error', reason: outcome.reason })
+  }
+
+  const reset = () => {
+    setMessage('')
+    setPhase({ name: 'idle' })
   }
 
   const input =
@@ -80,19 +121,18 @@ export default function Contact() {
         <div className="mt-12 grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
           {/* Form */}
           <motion.div {...reveal} className="rounded-3xl border border-border bg-card p-7 sm:p-8">
-            {sent ? (
-              <div className="flex flex-col items-center justify-center py-16 text-center">
-                <div className="grid h-12 w-12 place-items-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            {phase.name === 'sent' ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center" role="status">
+                <div className="grid h-12 w-12 place-items-center rounded-full bg-ok/15 text-ok">
                   <Check size={24} />
                 </div>
-                <h2 className="mt-4 text-xl font-bold text-foreground">Message queued.</h2>
+                <h2 className="mt-4 text-xl font-bold text-foreground">Message sent.</h2>
                 <p className="mt-2 max-w-sm text-sm text-foreground/55">
-                  This is a preview form, so nothing was sent. In production it would route to the
-                  right inbox. For now, email us directly at {CONTACT.hello}.
+                  It reached the team inbox. We reply to the email you gave.
                 </p>
                 <button
                   type="button"
-                  onClick={() => setSent(false)}
+                  onClick={reset}
                   className="mt-5 rounded-full border border-foreground/15 px-5 py-2.5 text-sm font-semibold text-foreground/70 transition-colors hover:bg-foreground/5"
                 >
                   Send another
@@ -101,13 +141,34 @@ export default function Contact() {
             ) : (
               <form onSubmit={onSubmit} className="flex flex-col gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <input className={input} placeholder="Name" required />
-                  <input className={input} type="email" placeholder="Email" required />
+                  <input
+                    className={input}
+                    placeholder="Name"
+                    aria-label="Name"
+                    autoComplete="name"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    disabled={sending}
+                  />
+                  <input
+                    className={input}
+                    type="email"
+                    placeholder="Email"
+                    aria-label="Email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={sending}
+                  />
                 </div>
                 <select
                   className={input}
+                  aria-label="Topic"
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
+                  disabled={sending}
                 >
                   <option>Developers</option>
                   <option>Partnerships</option>
@@ -117,17 +178,52 @@ export default function Contact() {
                 <textarea
                   className={`${input} min-h-[140px] resize-y`}
                   placeholder="How can we help?"
+                  aria-label="Message"
                   required
+                  minLength={FEEDBACK_MESSAGE_MIN}
+                  maxLength={FEEDBACK_MESSAGE_MAX - 200}
+                  value={message}
+                  onChange={(e) => {
+                    setMessage(e.target.value)
+                    if (phase.name === 'error') setPhase({ name: 'idle' })
+                  }}
+                  disabled={sending}
+                />
+                {/* The honeypot: hidden from people, so only a bot fills it. */}
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
                 />
                 <button
                   type="submit"
-                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-white transition-transform hover:scale-[1.02]"
+                  disabled={sending}
+                  className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-white transition-transform hover:scale-[1.02] disabled:opacity-60 disabled:hover:scale-100"
                 >
-                  <Mail size={16} />
-                  Send message
+                  {sending ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />}
+                  {sending ? 'Sending...' : 'Send message'}
                 </button>
+                {phase.name === 'fallback' && (
+                  <p className="text-sm text-warn" role="alert">
+                    Not sent: {phase.reason}{' '}
+                    <a href={feedbackMailto(draft())} className="font-semibold underline">
+                      Send it by email instead
+                    </a>
+                    , with your message filled in.
+                  </p>
+                )}
+                {phase.name === 'error' && (
+                  <p className="text-sm text-danger" role="alert">
+                    Not sent: {phase.reason}
+                  </p>
+                )}
                 <p className="text-xs text-foreground/40">
-                  Preview form. No data leaves your browser.
+                  Sent to the team inbox, {CONTACT.hello}.
                 </p>
               </form>
             )}
