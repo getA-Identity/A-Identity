@@ -149,12 +149,14 @@ export default function App() {
         <Route path="/arc" element={<Arc />} />
         {/* The one page someone arriving from the Algorand ecosystem needs. */}
         <Route path="/algorand" element={<Algorand />} />
-        {/* Before you pay: paste an Algorand address, get a plain answer. ?q= runs it on load. */}
-        <Route path="/check" element={<Check />} />
+        {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}
+        <Route path="/check" element={<ChainCheck slug="arbitrum" frontDoor />} />
         <Route path="/check/robinhood" element={<ChainCheck slug="robinhood" />} />
         <Route path="/check/arbitrum" element={<ChainCheck slug="arbitrum" />} />
         {/* The paid check on Celo mainnet: the visitor's own EVM wallet signs one x402 payment. */}
         <Route path="/check/celo" element={<CeloCheck />} />
+        {/* The Algorand check. It was /check once, so links of that kind arrive here from there. */}
+        <Route path="/check/algorand" element={<Check />} />
         <Route path="/celo-payment" element={<CeloPayment />} />
         {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
         <Route path="/stellar" element={<Stellar />} />

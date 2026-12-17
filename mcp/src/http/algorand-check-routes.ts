@@ -1,7 +1,8 @@
 /**
- * GET /api/algorand/check?q=<address or link>: the free "Before you pay" answer the /check page
- * shows. The same engine is sold per call to agents as pay_check on the Algorand x402 rail,
- * which adds the per-payer breakdown; this route returns the verdict, reasons and facts only.
+ * GET /api/algorand/check?q=<address or link>: the free "Before you pay" answer that
+ * /check/algorand shows. The same engine is sold per call to agents as pay_check on the Algorand
+ * x402 rail, which adds the per-payer breakdown; this route returns the verdict, reasons and
+ * facts only.
  *
  * Free and public, so it is bounded twice: per client IP in rate-budget.ts, and by a short
  * per-query cache here, because a shared link opened by many people is the same question.

@@ -39,12 +39,13 @@ if (serve) {
 }
 // /stats and /intro were missing, which is how a redesign of /stats reached a build
 // without this catching anything. /brand-kit stays listed even though it now redirects
-// to /brand: the redirect itself is worth a check.
+// to /brand: the redirect itself is worth a check. So is the old Algorand link on /check,
+// which goes on to /check/algorand.
 // /app/vault/stellar sits in the console shell but outside the sign-in gate, so it belongs
 // here and not in CONSOLE: a reviewer opens it with no account and no wallet. /app/vault/arc
 // likewise, once bare and once with the mainnet named, the way a shared link opens it, and
 // /app/vault/near (testnet) bare and with its planned demo vault named, which reads live.
-const PUBLIC = ['/', '/explorer?q=849980', '/arc', '/stellar', '/stellar?network=testnet', '/app/vault/stellar', '/app/vault/arc', '/app/vault/arc?network=eip155:5042', '/app/vault/near', '/app/vault/near?vault=vault.aid-demo-owner.testnet', '/algorand', '/check', '/check?q=WHZ74ZGNGZGAVEQZTHESENVP5RTHMEQ4BOUKF7UHWOADQMKXDKAK3FESJE', '/check/robinhood', '/check/robinhood?q=%230', '/check/arbitrum', '/check/celo', '/check/celo?q=%239759', '/celo-proof', '/celo-payment', '/proof', '/proof/arc', '/proof/stellar',
+const PUBLIC = ['/', '/explorer?q=849980', '/arc', '/stellar', '/stellar?network=testnet', '/app/vault/stellar', '/app/vault/arc', '/app/vault/arc?network=eip155:5042', '/app/vault/near', '/app/vault/near?vault=vault.aid-demo-owner.testnet', '/algorand', '/check', '/check?q=WHZ74ZGNGZGAVEQZTHESENVP5RTHMEQ4BOUKF7UHWOADQMKXDKAK3FESJE', '/check/algorand', '/check/robinhood', '/check/robinhood?q=%230', '/check/arbitrum', '/check/celo', '/check/celo?q=%239759', '/celo-proof', '/celo-payment', '/proof', '/proof/arc', '/proof/stellar',
   '/proof/algorand', '/proof/base', '/proof/robinhood', '/proof/arbitrum', '/proof/celo',
   '/stats', '/intro', '/brand-kit', '/manifesto', '/roadmap', '/brand', '/contact', '/connect', '/start', '/feedback', '/faq', '/blog', '/architecture', '/login', '/bozuk-link']
 const CONSOLE = ['/app', '/app/checks', '/app/agent-id', '/app/wallet', '/app/settlements', '/app/permissions', '/app/marketplace', '/app/earnings']

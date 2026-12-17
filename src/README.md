@@ -44,6 +44,10 @@ is what keeps the console, the explorer and viem out of the homepage's first chu
 | `/tr/blog`, `/tr/blog/:slug` | the same two files | Turkish lives under a locale prefix, so each translation has its own crawlable URL |
 | `/use-cases/:slug` | [`routes/UseCase.tsx`](routes/UseCase.tsx) | Content from `lib/usecases.ts` |
 | `/explorer` | [`routes/Explorer.tsx`](routes/Explorer.tsx) | The public Agent Trust Explorer. No login |
+| `/check` | [`routes/ChainCheck.tsx`](routes/ChainCheck.tsx) | The front door to the checks: the per-chain check on Arbitrum One, under its own title. An old link that carries an Algorand address or a bare domain goes on to `/check/algorand` (`lib/check-query.ts`) |
+| `/check/arbitrum`, `/check/robinhood` | the same file | The free check on one chain, from `GET /api/:chain/check` |
+| `/check/celo` | [`routes/CeloCheck.tsx`](routes/CeloCheck.tsx) | The paid check on Celo mainnet: the visitor's own wallet signs one x402 payment |
+| `/check/algorand` | [`routes/Check.tsx`](routes/Check.tsx) | The Algorand check. Linked from `/algorand`, not from the menus |
 | `/celo-proof` | [`routes/CeloProof.tsx`](routes/CeloProof.tsx) | The Celo x402 settlement log, `GET /api/celo/proof` verbatim |
 | `/proof/:rail` | [`routes/ChainProof.tsx`](routes/ChainProof.tsx) | Provenance per rail (mints, deploys, addresses) from `GET /api/proof/:rail`. Deliberately not a copy of `/celo-proof`: that one is a settlement log, this one is the artifact ledger |
 | `/architecture` | [`routes/Architecture.tsx`](routes/Architecture.tsx) | |

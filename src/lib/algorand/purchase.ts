@@ -1,8 +1,8 @@
 /**
  * One purchase from the Algorand x402 rail, step by step, for any paid tool: the terms, the
  * wallet, the USDC check, the signature, the paid call. This is the flow the detailed report
- * shipped with, lifted out of the page so every paid check on /check runs the same steps and
- * ends in the same honest sentences.
+ * shipped with, lifted out of the page so every paid check on /check/algorand runs the same
+ * steps and ends in the same honest sentences.
  *
  * The caller owns the screen: it is told each step, and says through `alive()` whether it
  * still wants the result. Until the signed payment leaves the page, a caller that moved on

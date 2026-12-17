@@ -33,7 +33,7 @@ import {
   NavigationMenuPanel,
   NavigationMenuTrigger,
 } from '../ui/navigation-menu'
-import { APP_NAME, NAV_MENU } from '../../lib/brand'
+import { APP_NAME, NAV_DIRECT, NAV_MENU } from '../../lib/brand'
 
 /** Leading icon per dropdown item (base.org's icon-tile rows). Keyed by label so
     the data in brand.ts stays plain and framework-free. */
@@ -66,6 +66,10 @@ const ITEM_ICONS: Record<string, ComponentType<{ size?: number | string }>> = {
  * Semantic tokens only, both states work in the light and the scoped-dark
  * subtrees (Landing wraps this in its own `.dark`). Holds the mobile-menu
  * open state and renders the slide-in sheet.
+ *
+ * What the bar shows grows with the room it has, so nothing ever sits on anything else: the
+ * direct links and the two doors from 768 px, the dropdown groups from 1024 px, Architecture
+ * from 1152 px. Below 1024 px the sheet holds the rest.
  */
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -101,24 +105,27 @@ export default function Navbar() {
               <Lockup height={40} eager alt="" />
             </Link>
 
-            {/* Center: truly centered (absolute, so uneven logo/auth widths cannot
-                pull it sideways). One direct link, three dropdown groups promoted
+            {/* Center: truly centered from 1280 px (absolute, so uneven logo/auth widths
+                cannot pull it sideways). Below that the sides are too wide for it, so it sits
+                in the row between them. Two direct links, three dropdown groups promoted
                 from the footer, and the Architecture hover-swap. Dropdowns share
                 one animated viewport that morphs between panel sizes. */}
-            <NavigationMenu className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block">
+            <NavigationMenu className="hidden md:block xl:absolute xl:left-1/2 xl:top-1/2 xl:-translate-x-1/2 xl:-translate-y-1/2">
               <NavigationMenuList>
-                <NavigationMenuItem>
-                  <NavigationMenuLink
-                    href="/explorer"
-                    className="inline-block rounded-lg px-3.5 py-2 text-sm font-medium text-foreground/70 transition-colors duration-200 hover:bg-foreground/[0.06] hover:text-foreground"
-                  >
-                    Explorer
-                  </NavigationMenuLink>
-                </NavigationMenuItem>
+                {NAV_DIRECT.map((link) => (
+                  <NavigationMenuItem key={link.label}>
+                    <NavigationMenuLink
+                      href={link.href}
+                      className="inline-block rounded-lg px-3 py-2 text-sm font-medium text-foreground/70 transition-colors duration-200 hover:bg-foreground/[0.06] hover:text-foreground"
+                    >
+                      {link.label}
+                    </NavigationMenuLink>
+                  </NavigationMenuItem>
+                ))}
 
                 {NAV_MENU.map((group) => (
-                  <NavigationMenuItem key={group.label}>
-                    <NavigationMenuTrigger>{group.label}</NavigationMenuTrigger>
+                  <NavigationMenuItem key={group.label} className="hidden lg:block">
+                    <NavigationMenuTrigger className="px-3">{group.label}</NavigationMenuTrigger>
                     <NavigationMenuContent>
                       <NavigationMenuPanel>
                         <ul
@@ -170,10 +177,10 @@ export default function Navbar() {
 
                 {/* Architecture: label swaps to "For developers" on hover. Both texts are
                     stacked in one grid cell so the width never shifts as they cross-fade. */}
-                <NavigationMenuItem>
+                <NavigationMenuItem className="hidden min-[72rem]:block">
                   <Link
                     to="/architecture"
-                    className="group grid rounded-lg px-3.5 py-2 text-sm font-medium transition-colors duration-200 hover:bg-foreground/[0.06]"
+                    className="group grid rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-200 hover:bg-foreground/[0.06]"
                   >
                     <span className="col-start-1 row-start-1 text-foreground/70 transition-opacity duration-200 group-hover:opacity-0">
                       Architecture
@@ -186,28 +193,24 @@ export default function Navbar() {
               </NavigationMenuList>
             </NavigationMenu>
 
-            {/* Right: theme toggle + the two doors (desktop only). Returning users had
+            {/* Right: theme toggle + the two doors from 768 px. Returning users had
                 to guess that "Start For Free" also signs them in, so the quiet cream
-                pill now says so out loud, with the primary CTA still last on the row.
-                Same pair, same variants, as the mobile sheet renders via AuthButtons. */}
-            <div className="hidden items-center gap-2 md:flex">
+                pill now says so out loud, with the primary CTA still last of the two.
+                Same pair, same variants, as the mobile sheet renders via AuthButtons.
+                The hamburger stays until the dropdown groups are in the bar. */}
+            <div className="flex items-center gap-1 md:gap-2">
               <ThemeToggle />
-              <Button asChild variant="secondary">
+              <Button asChild variant="secondary" className="hidden md:inline-flex">
                 <Link to="/login">Sign in</Link>
               </Button>
-              <Button asChild>
+              <Button asChild className="hidden md:inline-flex">
                 <Link to="/signup">Start For Free</Link>
               </Button>
-            </div>
-
-            {/* Mobile: theme toggle + hamburger */}
-            <div className="flex items-center gap-1 md:hidden">
-              <ThemeToggle />
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
                 aria-label="Open menu"
-                className="grid h-10 w-10 place-items-center rounded-full text-foreground transition-colors hover:bg-foreground/5"
+                className="grid h-10 w-10 place-items-center rounded-full text-foreground transition-colors hover:bg-foreground/5 lg:hidden"
               >
                 <Menu size={26} />
               </button>

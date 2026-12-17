@@ -8,7 +8,7 @@
  * for a reason that says nothing about the seller. This answers the question an Algorand payer
  * actually has: does this address look like a real seller that real wallets pay?
  *
- * Deterministic rules, stated in RULES below and on the /check page in the same words. Every
+ * Deterministic rules, stated in RULES below and on /check/algorand in the same words. Every
  * reason a caller sees comes from one of them. Heuristics, not a judgement: the verdict says
  * what the public record shows, and "not enough history" is an answer, not a failure.
  *
@@ -97,8 +97,8 @@ export type PayCheckDeps = {
 
 /**
  * The paid report, per call. Deliberately priced as a report a person decides to buy, not a
- * fraction of a cent an agent spends without noticing: the free answer on /check stays free,
- * and X402_ALGORAND_PAY_CHECK_USD can move this without a deploy of new code.
+ * fraction of a cent an agent spends without noticing: the free answer on /check/algorand
+ * stays free, and X402_ALGORAND_PAY_CHECK_USD can move this without a deploy of new code.
  */
 export const PAY_CHECK_PRICE_USD = 5
 

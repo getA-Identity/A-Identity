@@ -9,7 +9,7 @@ import { shortAddress } from './format'
 import { CheckWalletContext, useCheckWallet, type Balance, type CheckWallet } from './walletContext'
 
 /**
- * The Algorand wallet the /check page pays from. Connected once, from the wallet bar or from
+ * The Algorand wallet /check/algorand pays from. Connected once, from the wallet bar or from
  * the first Pay; remembered for this tab (which wallet, never an address) and picked up again
  * silently on load where the wallet can do that without a prompt (Pera and Defly keep a
  * session; Lute has none to resume, so it asks again). Nothing is ever picked for the
@@ -296,7 +296,7 @@ function balanceText(b: Balance | null, address: string): string | null {
   return b.holding.optedIn ? `${formatUsdc(holdingUsdc(b.holding))} USDC` : 'No USDC'
 }
 
-/** The wallet bar at the top of /check: connect, or the connected address, its USDC, and Disconnect. */
+/** The wallet bar at the top of /check/algorand: connect, or the connected address, its USDC, and Disconnect. */
 export function WalletBar() {
   const { wallet, restoring, balance, openConnect, disconnect, paying } = useCheckWallet()
   if (!wallet) {

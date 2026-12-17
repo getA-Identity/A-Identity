@@ -78,6 +78,7 @@ const STATIC = [
   ['/check/robinhood', 'weekly', '0.8'],
   ['/check/arbitrum', 'weekly', '0.7'],
   ['/check/celo', 'weekly', '0.7'],
+  ['/check/algorand', 'weekly', '0.5'],
   ['/signup', 'yearly', '0.5'],
   ['/login', 'yearly', '0.5'],
   ['/brand', 'monthly', '0.4'],
