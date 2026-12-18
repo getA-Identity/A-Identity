@@ -30,6 +30,7 @@ const Stats = lazy(() => import('./routes/Stats'))
 const Contact = lazy(() => import('./routes/Contact'))
 const Feedback = lazy(() => import('./routes/Feedback'))
 const Faq = lazy(() => import('./routes/Faq'))
+const Privacy = lazy(() => import('./routes/Privacy'))
 const Blog = lazy(() => import('./routes/Blog'))
 const BlogPost = lazy(() => import('./routes/BlogPost'))
 const UseCase = lazy(() => import('./routes/UseCase'))
@@ -134,6 +135,12 @@ export default function App() {
         {/* The short link from the deck; vercel.json redirects it too, before the app loads. */}
         <Route path="/start" element={<Navigate to="/connect" replace />} />
         <Route path="/faq" element={<Faq />} />
+        <Route path="/privacy" element={<Privacy />} />
+        {/* Addresses people type by hand. vercel.json redirects these three as well, and
+            lib/short-addresses.test.ts holds the two lists to each other. */}
+        <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
+        <Route path="/company" element={<Navigate to="/manifesto" replace />} />
+        <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
         <Route path="/blog" element={<Blog />} />
         <Route path="/blog/:slug" element={<BlogPost />} />
         {/* Turkish lives under a locale prefix rather than a query string or a

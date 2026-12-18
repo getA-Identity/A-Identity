@@ -151,6 +151,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Network stats', href: '/stats' },
       { label: 'Contact', href: '/contact' },
       { label: 'Connect', href: '/connect' },
+      { label: 'Privacy and terms', href: '/privacy' },
     ],
   },
 ]

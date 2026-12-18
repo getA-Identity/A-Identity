@@ -39,7 +39,9 @@ is what keeps the console, the explorer and viem out of the homepage's first chu
 | `/brand` | [`routes/BrandKit.tsx`](routes/BrandKit.tsx) | `/brand-kit` is a `<Navigate replace>` to it, so old links still land |
 | `/contact` | [`routes/Contact.tsx`](routes/Contact.tsx) | |
 | `/connect`, `/feedback` | [`routes/Feedback.tsx`](routes/Feedback.tsx) | Feedback, inquiries and requests, emailed to the team; the deck's QR points here |
-| `/faq` | [`routes/Faq.tsx`](routes/Faq.tsx) | Renders all of `lib/faq.ts`, then appends the landing cut |
+| `/faq` | [`routes/Faq.tsx`](routes/Faq.tsx) | Renders all of `lib/faq.ts`, then appends the landing cut. Every question has its own address (`/faq#what-does-it-cost`) |
+| `/privacy` | [`routes/Privacy.tsx`](routes/Privacy.tsx) | Privacy and terms on one page. It says what the code does, so a change to what we send or store changes it too |
+| `/start`, `/pricing`, `/company`, `/terms` | redirects in [`App.tsx`](App.tsx) | Short addresses for `/connect`, the cost question on `/faq`, `/manifesto` and the terms on `/privacy`. The same list is in `vercel.json`; `lib/short-addresses.test.ts` holds the two to each other |
 | `/blog`, `/blog/:slug` | [`routes/Blog.tsx`](routes/Blog.tsx), [`routes/BlogPost.tsx`](routes/BlogPost.tsx) | Content from `lib/blog.ts` |
 | `/tr/blog`, `/tr/blog/:slug` | the same two files | Turkish lives under a locale prefix, so each translation has its own crawlable URL |
 | `/use-cases/:slug` | [`routes/UseCase.tsx`](routes/UseCase.tsx) | Content from `lib/usecases.ts` |
@@ -101,7 +103,7 @@ checked, and bouncing early would sign out a signed-in user.
   `AgentVitrine` and `ProtocolsWall` are no longer placed on any page; backend copy tests
   (`mcp/src/frontend-arc-copy.test.ts`, `mcp/src/chains/public-copy.test.ts`) still read
   them, so they stay until those tests change. Two sections are not landing-only:
-  `SiteFooter` is imported by 24 route files, and `LandingFaq` by both `/` and `/faq`.
+  `SiteFooter` is imported by 25 route files, and `LandingFaq` by both `/` and `/faq`.
 - **`components/landing/`** is the opposite: pieces bound to a single page. `Hero`,
   `MouseDither` and `TrustSpotlight` belong to `/`; `TractionPanel` and `VerifyStepper`
   belong to `/explorer`.

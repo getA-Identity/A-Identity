@@ -5,7 +5,8 @@ import ThemeScope from '../components/ThemeScope'
 import SiteFooter from '../components/sections/SiteFooter'
 import ScrollTopButton from '../components/layout/ScrollTopButton'
 import { Button } from '../components/ui/button'
-import { GROUPS, FAQ_ITEMS, PRINCIPLE, plainAnswer } from '../lib/faq'
+import { useHashScroll } from '../hooks/useHashScroll'
+import { GROUPS, FAQ_ITEMS, PRINCIPLE, faqSlug, plainAnswer } from '../lib/faq'
 import { usePageMeta } from '../lib/head'
 import { LANDING_FAQ } from '../components/sections/LandingFaq'
 
@@ -63,6 +64,9 @@ export default function Faq() {
     },
   })
 
+  // Every question has its own address, so a link can open the page on one answer.
+  useHashScroll()
+
   const sections = [...GROUPS.map((g) => g.category), OBJECTIONS.category]
 
   return (
@@ -87,7 +91,7 @@ export default function Faq() {
           {sections.map((c) => (
             <a
               key={c}
-              href={`#${slug(c)}`}
+              href={`#${faqSlug(c)}`}
               className="rounded-full border border-border px-3.5 py-1.5 text-sm font-medium text-foreground/65 transition-colors hover:border-accent/50 hover:text-foreground"
             >
               {c}
@@ -96,13 +100,13 @@ export default function Faq() {
         </nav>
 
         {GROUPS.map((group) => (
-          <section key={group.category} id={slug(group.category)} className="mt-16 scroll-mt-24">
+          <section key={group.category} id={faqSlug(group.category)} className="mt-16 scroll-mt-24">
             <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-foreground/40">
               {group.category}
             </h2>
             <div className="mt-6 divide-y divide-border border-y border-border">
               {group.items.map((item) => (
-                <article key={item.q} className="py-7">
+                <article key={item.q} id={faqSlug(item.q)} className="scroll-mt-24 py-7">
                   <h3 className="text-lg font-semibold leading-snug tracking-tight text-foreground">
                     {item.q}
                   </h3>
@@ -133,14 +137,14 @@ export default function Faq() {
           </section>
         ))}
 
-        <section id={slug(OBJECTIONS.category)} className="mt-16 scroll-mt-24">
+        <section id={faqSlug(OBJECTIONS.category)} className="mt-16 scroll-mt-24">
           <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-foreground/40">
             {OBJECTIONS.category}
           </h2>
           <p className="mt-2 text-sm text-foreground/45">{OBJECTIONS.blurb}</p>
           <div className="mt-6 divide-y divide-border border-y border-border">
             {LANDING_FAQ.map((item) => (
-              <article key={item.q} className="py-7">
+              <article key={item.q} id={faqSlug(item.q)} className="scroll-mt-24 py-7">
                 <h3 className="text-lg font-semibold leading-snug tracking-tight text-foreground">
                   {item.q}
                 </h3>
@@ -190,11 +194,4 @@ export default function Faq() {
       <SiteFooter />
     </ThemeScope>
   )
-}
-
-function slug(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
 }

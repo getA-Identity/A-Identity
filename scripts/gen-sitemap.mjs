@@ -82,6 +82,7 @@ const STATIC = [
   ['/signup', 'yearly', '0.5'],
   ['/login', 'yearly', '0.5'],
   ['/brand', 'monthly', '0.4'],
+  ['/privacy', 'yearly', '0.3'],
   ['/intro', 'monthly', '0.7'],
   ['/stats', 'weekly', '0.6'],
   ['/celo-proof', 'weekly', '0.6'],
