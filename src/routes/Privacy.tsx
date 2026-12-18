@@ -16,7 +16,7 @@ import { usePageMeta } from '../lib/head'
  * the sentence here too, and the date with it.
  */
 
-const UPDATED = '17 December 2026'
+const UPDATED = '20 December 2026'
 
 type Row = { label: string; text: ReactNode }
 
@@ -59,7 +59,7 @@ const PRIVACY: readonly Row[] = [
   },
   {
     label: 'Other companies',
-    text: 'Vercel serves the site, Render runs our server, Neon holds the database, Cloudflare runs our domain and incoming mail, Resend sends our email, WorkOS signs in AI apps that use our tools, and Google counts visits. Jobs you give our worker agents go to an AI model company, and some paid checks go through a payment service. Some pages load a video, a 3D viewer or a booking calendar from other companies, or talk to public network nodes and your wallet.',
+    text: 'Vercel serves the site, Render runs our server, Neon holds the database, Cloudflare runs our domain and passes incoming mail to our mailboxes at Google and Zoho, Resend sends our email, WorkOS signs in AI apps that use our tools, and Google Analytics counts visits. Jobs you give our worker agents go to an AI model company, and some paid checks go through a payment service. Some pages load a video, a 3D viewer or a booking calendar from other companies, or talk to public network nodes and your wallet.',
   },
   {
     label: 'Asking and deleting',
