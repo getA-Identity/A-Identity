@@ -30,6 +30,7 @@ const Stats = lazy(() => import('./routes/Stats'))
 const Contact = lazy(() => import('./routes/Contact'))
 const Feedback = lazy(() => import('./routes/Feedback'))
 const Faq = lazy(() => import('./routes/Faq'))
+const Privacy = lazy(() => import('./routes/Privacy'))
 const Blog = lazy(() => import('./routes/Blog'))
 const BlogPost = lazy(() => import('./routes/BlogPost'))
 const UseCase = lazy(() => import('./routes/UseCase'))
@@ -134,6 +135,12 @@ export default function App() {
         {/* The short link from the deck; vercel.json redirects it too, before the app loads. */}
         <Route path="/start" element={<Navigate to="/connect" replace />} />
         <Route path="/faq" element={<Faq />} />
+        <Route path="/privacy" element={<Privacy />} />
+        {/* Addresses people type by hand. vercel.json redirects these three as well, and
+            lib/short-addresses.test.ts holds the two lists to each other. */}
+        <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
+        <Route path="/company" element={<Navigate to="/manifesto" replace />} />
+        <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
         <Route path="/blog" element={<Blog />} />
         <Route path="/blog/:slug" element={<BlogPost />} />
         {/* Turkish lives under a locale prefix rather than a query string or a
@@ -149,12 +156,14 @@ export default function App() {
         <Route path="/arc" element={<Arc />} />
         {/* The one page someone arriving from the Algorand ecosystem needs. */}
         <Route path="/algorand" element={<Algorand />} />
-        {/* Before you pay: paste an Algorand address, get a plain answer. ?q= runs it on load. */}
-        <Route path="/check" element={<Check />} />
+        {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}
+        <Route path="/check" element={<ChainCheck slug="arbitrum" frontDoor />} />
         <Route path="/check/robinhood" element={<ChainCheck slug="robinhood" />} />
         <Route path="/check/arbitrum" element={<ChainCheck slug="arbitrum" />} />
         {/* The paid check on Celo mainnet: the visitor's own EVM wallet signs one x402 payment. */}
         <Route path="/check/celo" element={<CeloCheck />} />
+        {/* The Algorand check. It was /check once, so links of that kind arrive here from there. */}
+        <Route path="/check/algorand" element={<Check />} />
         <Route path="/celo-payment" element={<CeloPayment />} />
         {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
         <Route path="/stellar" element={<Stellar />} />

@@ -1,5 +1,5 @@
 /**
- * The six paid Algorand services as the /check page sells them: the live price list, what
+ * The six paid Algorand services as /check/algorand sells them: the live price list, what
  * each one is sent, and how each paid answer is read back. Pure functions only, so a Node
  * script can check them against the backend the page talks to.
  *

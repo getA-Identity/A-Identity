@@ -40,10 +40,16 @@ export const PROTOCOLS = [
 
 export type NavLink = { label: string; href: string; external?: boolean }
 
+/** What anyone can try with no account. Plain links, first in the desktop bar and in the sheet. */
+export const NAV_DIRECT: readonly NavLink[] = [
+  { label: 'Explorer', href: '/explorer' },
+  { label: 'Check', href: '/check' },
+]
+
 // The landing stays lean; the deeper material lives off it, reachable here. Order matters
 // (left to right): try the product, read how it works, then the developer surfaces.
 export const NAV_LINKS: readonly NavLink[] = [
-  { label: 'Explorer', href: '/explorer' },
+  ...NAV_DIRECT,
   { label: 'Developers', href: `${DOCS_URL}/developers/quickstart`, external: true },
   { label: 'Blog', href: '/blog' },
   { label: 'Docs', href: DOCS_URL, external: true },
@@ -125,6 +131,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Docs', href: DOCS_URL, external: true },
       { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, external: true },
       { label: 'Trust Explorer', href: '/explorer' },
+      { label: 'Check', href: '/check' },
       { label: 'For agents', href: '/intro' },
       // One link, not two. The footer used to carry a separate entry per proof surface,
       // which meant the evidence for eight chains was reachable only if you already knew
@@ -144,6 +151,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Network stats', href: '/stats' },
       { label: 'Contact', href: '/contact' },
       { label: 'Connect', href: '/connect' },
+      { label: 'Privacy and terms', href: '/privacy' },
     ],
   },
 ]

@@ -97,6 +97,12 @@ const GROUPS: Group[] = [
   {
     category: 'Payments',
     items: [
+      // /pricing lands here, at /faq#what-does-it-cost. A new wording is a new address, so the
+      // redirects in vercel.json and App.tsx have to follow it (short-addresses.test.ts).
+      {
+        q: `What does it cost?`,
+        a: `Looking up an agent is free, and so are the checks on Arbitrum One and Robinhood Chain. A paid check is paid per call, mostly in USDC, starting at $0.001, and you see the price before you pay. There is no subscription, and you do not need an account.`,
+      },
       {
         q: `How do agents pay each other?`,
         a: `A-Identity uses x402 for agent payments. The agent receives a payment request, proves its identity, passes the policy check, and completes the payment.`,
@@ -280,6 +286,14 @@ export const PRINCIPLE = {
 
 /** Flat list in reading order, for counts and for the FAQPage schema. */
 export const FAQ_ITEMS = GROUPS.flatMap((g) => g.items)
+
+/** The address of a question or a category on /faq: /faq#what-does-it-cost. */
+export function faqSlug(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
 
 /** The answer as one plain string, for structured data. */
 export function plainAnswer(item: Item): string {

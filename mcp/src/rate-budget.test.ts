@@ -97,7 +97,7 @@ test('a GET is never rate budgeted, and an unknown path is not accidentally limi
 
 test('the free pay checks on Robinhood Chain and Arbitrum One are budgeted in their own bucket', () => {
   // The two public GETs that read a chain on every call, and one of them fetches a link the
-  // caller chose. Their own bucket, so a burst on them cannot lock anyone out of /check.
+  // caller chose. Their own bucket, so a burst on them cannot lock anyone out of /check/algorand.
   for (const path of ['/api/robinhood/check', '/api/arbitrum/check']) {
     assert.deepEqual(rateBudget('GET', path), { bucket: 'evm-pay-check', max: 30, windowMs: 60_000 })
   }

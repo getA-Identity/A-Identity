@@ -14,12 +14,16 @@
  *    point, a product whose pitch is "we only keep a hash of your portfolio
  *    state" has no business shipping identifiers to an ad company.
  *  - It never sends a full URL with a query string, because our own lookup puts
- *    the thing being looked up in `?q=`. Paths only.
+ *    the thing being looked up in `?q=`. Paths only, plus the utm_ tags of a link
+ *    we shared. The tag would read the address bar by itself, so it is handed the
+ *    address to report instead (page-address.ts).
  *
  * Consent Mode v2 is initialised BEFORE the tag loads, denying ad storage and
  * personalisation outright. Analytics storage follows the visitor's own signals:
  * Do Not Track and Global Privacy Control both switch it off.
  */
+
+import { publicAddress } from './page-address'
 
 type ConsentState = 'granted' | 'denied'
 type DataLayerEntry = Record<string, unknown> | IArguments
@@ -82,6 +86,24 @@ function initConsent(analytics: ConsentState): void {
   window.gtag('set', 'url_passthrough', false)
 }
 
+/** The last address given to the tag, so the next one can name it as its referrer. */
+let reported = ''
+
+/**
+ * Give the tag the address to report, in place of the one in the address bar.
+ *
+ * It holds for every later hit until it is set again, so a scroll or an outbound click carries
+ * it too. Two events of the tag's own do not listen and read the address bar: the page view it
+ * makes on a history change, and the site search it makes out of `?q=`. Both are switches of the
+ * GA4 data stream (Enhanced measurement), so no code here can turn them off.
+ */
+function reportAddress(): void {
+  const next = publicAddress(window.location.href)
+  if (next === reported) return
+  window.gtag?.('set', { page_location: next, page_referrer: reported || publicAddress(document.referrer) })
+  reported = next
+}
+
 function injectScript(src: string, onError: () => void): void {
   const s = document.createElement('script')
   s.async = true
@@ -113,6 +135,7 @@ export function initAnalytics(): boolean {
   // individual does not become identifiable.
 
   started = true
+  reportAddress()
 
   if (GTM_ID && GTM_PATTERN.test(GTM_ID)) {
     push({ 'gtm.start': Date.now(), event: 'gtm.js' })
@@ -156,6 +179,7 @@ export function initAnalytics(): boolean {
  */
 export function trackPageView(path: string, title?: string): void {
   if (!started) return
+  reportAddress()
   const clean = path.split('?')[0].split('#')[0]
   push({ event: 'page_view', page_path: clean, page_title: title ?? document.title })
   if (GA4_ID && GA4_PATTERN.test(GA4_ID)) {

@@ -358,7 +358,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
   },
   {
     id: 'check-algorand',
-    title: '/check: paste an Algorand address, get one answer',
+    title: '/check/algorand: paste an Algorand address, get one answer',
     summary:
       'Before you pay an Algorand address, ask whether it looks safe: one box and one plain answer, written for someone who has never heard of an AI agent. The detailed report costs five dollars, bought from your own Algorand wallet, and the page says who pays.',
     status: 'shipped',
@@ -366,7 +366,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     date: '2026-09-26',
     chains: ['algorand'],
     evidence: [
-      { label: 'Run a check', href: '/check' },
+      { label: 'Run a check', href: '/check/algorand' },
       { label: 'Algorand on A-Identity', href: '/algorand' },
     ],
   },

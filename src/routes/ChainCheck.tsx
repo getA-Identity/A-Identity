@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { AlertTriangle, ArrowUpRight, Check as CheckMark, CheckCircle2, ChevronDown, Info, Link2, Search, ShieldCheck, XCircle } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
@@ -12,6 +12,7 @@ import { DisplayHeading } from '../components/ui/display'
 import Owl, { type Mood } from '../components/check/Owl'
 import { EASE } from '../components/check/format'
 import { apiFetch, readJson } from '../lib/api'
+import { isAlgorandQuery } from '../lib/check-query'
 import { ago, short } from '../lib/format'
 import { usePageMeta } from '../lib/head'
 import { cn } from '../lib/utils'
@@ -22,8 +23,12 @@ import { cn } from '../lib/utils'
  * id or an x402 link. The verdict is computed by the backend (GET /api/<slug>/check, see
  * mcp/src/evm-pay-check/check.ts); this page presents it and never upgrades or softens it.
  *
- * Same contract as /check: the URL is the state (?q=), the first render never depends on it
- * so it matches the prerendered snapshot, and the check starts in an effect after.
+ * /check is the front door to the checks: this page on Arbitrum One, with its own title and
+ * address. It used to be the Algorand check, so a link that only that check can read goes on
+ * to /check/algorand with its query kept (lib/check-query.ts).
+ *
+ * The URL is the state (?q=), the first render never depends on it so it matches the
+ * prerendered snapshot, and the check starts in an effect after.
  */
 
 export type PayCheckSlug = 'robinhood' | 'arbitrum'
@@ -388,16 +393,28 @@ const RULES: { tone: Tone; label: string; text: (sym: string) => string }[] = [
 
 const curlFor = (slug: PayCheckSlug, q: string) => `curl -s 'https://a-identity.xyz/api/${slug}/check?q=${encodeURIComponent(q)}'`
 
-export default function ChainCheck({ slug }: { slug: PayCheckSlug }) {
+export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheckSlug; frontDoor?: boolean }) {
   const page = PAGES[slug]
-  usePageMeta({
-    title: `Before you pay on ${page.name}: is it the real ${page.symbol}? | A-Identity`,
-    description: `Paste a token, a wallet, an agent id or an x402 link and see, read live from ${page.name}, whether the dollar is the real ${page.symbol} and whether the payee is a registered agent.`,
-    canonical: `https://a-identity.xyz/check/${slug}`,
-  })
+  usePageMeta(
+    frontDoor
+      ? {
+          title: 'Check before you pay | A-Identity',
+          description:
+            'Before your agent pays, paste a token, a wallet, an agent id or an x402 link and see, read live from the chain, whether the dollar is real and who gets paid.',
+          canonical: 'https://a-identity.xyz/check',
+        }
+      : {
+          title: `Before you pay on ${page.name}: is it the real ${page.symbol}? | A-Identity`,
+          description: `Paste a token, a wallet, an agent id or an x402 link and see, read live from ${page.name}, whether the dollar is the real ${page.symbol} and whether the payee is a registered agent.`,
+          canonical: `https://a-identity.xyz/check/${slug}`,
+        },
+  )
 
   const [params, setParams] = useSearchParams()
+  const { search } = useLocation()
+  const navigate = useNavigate()
   const urlQ = (params.get('q') ?? '').trim()
+  const algorandLink = frontDoor && isAlgorandQuery(urlQ) ? `/check/algorand${search}` : null
   const [input, setInput] = useState('')
   const [view, setView] = useState<View>({ s: 'idle' })
   const [about, setAbout] = useState<About | null>(null)
@@ -429,6 +446,10 @@ export default function ChainCheck({ slug }: { slug: PayCheckSlug }) {
   )
 
   useEffect(() => {
+    if (algorandLink) {
+      navigate(algorandLink, { replace: true })
+      return
+    }
     if (!urlQ) {
       seq.current++
       setInput('')
@@ -437,7 +458,7 @@ export default function ChainCheck({ slug }: { slug: PayCheckSlug }) {
     }
     setInput(urlQ)
     void run(urlQ)
-  }, [urlQ, run])
+  }, [urlQ, run, algorandLink, navigate])
 
   const submit = (raw: string) => {
     const q = raw.trim()
@@ -476,7 +497,7 @@ export default function ChainCheck({ slug }: { slug: PayCheckSlug }) {
               <Link
                 key={s}
                 to={`/check/${s}`}
-                aria-current={s === slug ? 'page' : undefined}
+                aria-current={s !== slug ? undefined : frontDoor ? 'true' : 'page'}
                 className={cn(
                   'rounded-full border px-3 py-1 font-semibold transition-colors',
                   s === slug ? 'border-accent/50 bg-accent/10 text-foreground' : 'border-border text-foreground/60 hover:text-foreground',

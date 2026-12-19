@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
 import { Bot, Check, Handshake, Loader2, Mail, Megaphone } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
@@ -13,6 +13,13 @@ import {
   submitFeedback,
   type FeedbackDraft,
 } from '../lib/feedback'
+
+/**
+ * The server allows 2000 characters for the whole message, and the name and the topic lead it.
+ * The box takes 1800, so a name this long always fits. The address limit is the server's own.
+ */
+const NAME_MAX = 120
+const EMAIL_MAX = 254
 
 const reveal = {
   initial: { opacity: 0, y: 24 },
@@ -77,14 +84,36 @@ export default function Contact() {
   const messageLength = message.trim().length
   const sending = phase.name === 'sending'
 
+  // The form leaves the page when a message is sent, and the focus would be left on nothing.
+  const sentRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (phase.name === 'sent') sentRef.current?.focus()
+  }, [phase.name])
+
+  // A refusal is about what was typed, so any edit takes it away.
+  const edited = () => {
+    if (phase.name === 'error') setPhase({ name: 'idle' })
+  }
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (sending || messageLength < FEEDBACK_MESSAGE_MIN) return
+    if (sending) return
+    // The browser's own checks count spaces and line breaks. These count what would be sent, and
+    // say why nothing was, in the server's words.
+    if (!name.trim()) {
+      setPhase({ name: 'error', reason: 'Add your name.' })
+      return
+    }
+    if (messageLength < FEEDBACK_MESSAGE_MIN) {
+      setPhase({ name: 'error', reason: `Say a little more: at least ${FEEDBACK_MESSAGE_MIN} characters.` })
+      return
+    }
     setPhase({ name: 'sending' })
     const outcome = await submitFeedback(draft())
     if (outcome.kind === 'sent') setPhase({ name: 'sent' })
     else if (outcome.kind === 'fallback') setPhase({ name: 'fallback', reason: outcome.reason })
-    else setPhase({ name: 'error', reason: outcome.reason })
+    // The server words its refusals for forms where the address is optional. Here it is not.
+    else setPhase({ name: 'error', reason: outcome.reason.replace(' Leave it empty if you do not want a reply.', '') })
   }
 
   const reset = () => {
@@ -124,9 +153,11 @@ export default function Contact() {
             {phase.name === 'sent' ? (
               <div className="flex flex-col items-center justify-center py-16 text-center" role="status">
                 <div className="grid h-12 w-12 place-items-center rounded-full bg-ok/15 text-ok">
-                  <Check size={24} />
+                  <Check size={24} aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 text-xl font-bold text-foreground">Message sent.</h2>
+                <h2 ref={sentRef} tabIndex={-1} className="mt-4 text-xl font-bold text-foreground outline-none">
+                  Message sent.
+                </h2>
                 <p className="mt-2 max-w-sm text-sm text-foreground/55">
                   It reached the team inbox. We reply to the email you gave.
                 </p>
@@ -147,8 +178,12 @@ export default function Contact() {
                     aria-label="Name"
                     autoComplete="name"
                     required
+                    maxLength={NAME_MAX}
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value)
+                      edited()
+                    }}
                     disabled={sending}
                   />
                   <input
@@ -158,8 +193,12 @@ export default function Contact() {
                     aria-label="Email"
                     autoComplete="email"
                     required
+                    maxLength={EMAIL_MAX}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value)
+                      edited()
+                    }}
                     disabled={sending}
                   />
                 </div>
@@ -185,7 +224,7 @@ export default function Contact() {
                   value={message}
                   onChange={(e) => {
                     setMessage(e.target.value)
-                    if (phase.name === 'error') setPhase({ name: 'idle' })
+                    edited()
                   }}
                   disabled={sending}
                 />
@@ -205,11 +244,15 @@ export default function Contact() {
                   disabled={sending}
                   className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-white transition-transform hover:scale-[1.02] disabled:opacity-60 disabled:hover:scale-100"
                 >
-                  {sending ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />}
+                  {sending ? (
+                    <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Mail size={16} aria-hidden="true" />
+                  )}
                   {sending ? 'Sending...' : 'Send message'}
                 </button>
                 {phase.name === 'fallback' && (
-                  <p className="text-sm text-warn" role="alert">
+                  <p className="text-sm text-term-warn" role="alert">
                     Not sent: {phase.reason}{' '}
                     <a href={feedbackMailto(draft())} className="font-semibold underline">
                       Send it by email instead
@@ -222,8 +265,9 @@ export default function Contact() {
                     Not sent: {phase.reason}
                   </p>
                 )}
-                <p className="text-xs text-foreground/40">
-                  Sent to the team inbox, {CONTACT.hello}.
+                <p className="text-xs leading-relaxed text-foreground/60">
+                  This goes to the team inbox, {CONTACT.hello}. With it we send the page, your browser details,
+                  your account if you are signed in, and a hashed connection marker. Never your IP address.
                 </p>
               </form>
             )}

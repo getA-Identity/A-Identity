@@ -187,13 +187,13 @@ Newest first. Each item names the day it landed and where to check it.
 
   Chains: Stellar, Algorand. Evidence: [The package](trust-mcp), [The MCP server](https://a-identity.mintlify.site/developers/mcp-server).
 
-- **/check: paste an Algorand address, get one answer** (2026-09-26; Trust and security)
+- **/check/algorand: paste an Algorand address, get one answer** (2026-09-26; Trust and security)
 
   Before you pay an Algorand address, ask whether it looks safe: one box and one plain
   answer, written for someone who has never heard of an AI agent. The detailed report
   costs five dollars, bought from your own Algorand wallet, and the page says who pays.
 
-  Chains: Algorand. Evidence: [Run a check](https://a-identity.xyz/check), [Algorand on A-Identity](https://a-identity.xyz/algorand).
+  Chains: Algorand. Evidence: [Run a check](https://a-identity.xyz/check/algorand), [Algorand on A-Identity](https://a-identity.xyz/algorand).
 
 - **Arc Mainnet vault: agent key split from owner key, source verified** (2026-09-25; Spending limits)
 
