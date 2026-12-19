@@ -21,7 +21,7 @@ export const NEAR_CHECK_BUDGET = { bucket: 'near-check', max: 20, windowMs: 60_0
 
 /** Per-path rate budget, or null when the path isn't limited. */
 export function rateBudget(method: string, pathname: string): { bucket: string; max: number; windowMs: number } | null {
-  // The free "Before you pay" check behind /check: each call reads the Algorand indexer a
+  // The free "Before you pay" check behind /check/algorand: each call reads the Algorand indexer a
   // dozen times, and it is the one public GET here that anyone can link to.
   if (method === 'GET' && pathname === '/api/algorand/check') return { bucket: 'algorand-check', max: 20, windowMs: 60_000 }
   // The same check for Robinhood Chain and Arbitrum One: a handful of RPC reads, and for an

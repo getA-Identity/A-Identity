@@ -10,7 +10,7 @@ type MobileMenuProps = {
 }
 
 /**
- * Right-side slide-in navigation sheet for small viewports.
+ * Right-side slide-in navigation sheet, for every width below the full desktop bar (1024 px).
  * Backdrop + sheet are mounted/unmounted via AnimatePresence so the exit
  * transition runs before the nodes leave the tree.
  */
@@ -21,7 +21,7 @@ export default function MobileMenu({ open, onClose }: MobileMenuProps) {
         <>
           {/* Backdrop */}
           <motion.div
-            className="fixed inset-0 z-40 md:hidden"
+            className="fixed inset-0 z-40 lg:hidden"
             style={{
               background: 'rgba(25,40,55,0.35)',
               backdropFilter: 'blur(4px)',
@@ -36,7 +36,7 @@ export default function MobileMenu({ open, onClose }: MobileMenuProps) {
 
           {/* Sheet */}
           <motion.aside
-            className="fixed right-0 top-0 z-50 flex flex-col md:hidden"
+            className="fixed right-0 top-0 z-50 flex flex-col lg:hidden"
             style={{
               width: 'min(88vw, 360px)',
               height: '100dvh',

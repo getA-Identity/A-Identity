@@ -12,6 +12,21 @@
       "permanent": false
     },
     {
+      "source": "/pricing",
+      "destination": "/faq#what-does-it-cost",
+      "permanent": false
+    },
+    {
+      "source": "/company",
+      "destination": "/manifesto",
+      "permanent": false
+    },
+    {
+      "source": "/terms",
+      "destination": "/privacy#terms",
+      "permanent": false
+    },
+    {
       "source": "/mascot",
       "destination": "/brand",
       "permanent": true

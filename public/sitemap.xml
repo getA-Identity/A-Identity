@@ -138,6 +138,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://a-identity.xyz/check/algorand</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://a-identity.xyz/signup</loc>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
@@ -151,6 +156,11 @@
     <loc>https://a-identity.xyz/brand</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://a-identity.xyz/privacy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
   </url>
   <url>
     <loc>https://a-identity.xyz/intro</loc>

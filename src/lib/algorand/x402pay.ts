@@ -1,6 +1,6 @@
 /**
- * Buying from the Algorand x402 rail with the visitor's own wallet: the detailed /check
- * report (pay_check) and the other paid tools, all through the same steps.
+ * Buying from the Algorand x402 rail with the visitor's own wallet: the detailed report on
+ * /check/algorand (pay_check) and the other paid tools, all through the same steps.
  *
  * A browser port of trust-guard's algorandPayer (trust-guard/src/algorand.ts), which is the
  * proven way to pay this rail, with the mnemonic replaced by the person's wallet. What the

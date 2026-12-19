@@ -1,4 +1,4 @@
-/** Small text helpers shared by the /check page and its paid checks. */
+/** Small text helpers shared by the /check/algorand page and its paid checks. */
 
 export const n = (v: number) => v.toLocaleString('en-US')
 export const plural = (v: number, one: string, many: string) => `${n(v)} ${v === 1 ? one : many}`

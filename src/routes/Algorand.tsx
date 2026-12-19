@@ -175,7 +175,7 @@ export default function Algorand() {
           {/* The same question for a person: paste an address, get a plain answer, no agent needed. */}
           <motion.div {...revealAt(3)} className="mt-7">
             <Button asChild size="lg">
-              <Link to="/check">
+              <Link to="/check/algorand">
                 Check an address before you pay <ArrowRight size={16} />
               </Link>
             </Button>

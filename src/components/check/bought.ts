@@ -1,7 +1,7 @@
 /**
- * What was bought on /check, kept for this tab (sessionStorage) so a reload or a detour does
- * not lose what was paid for. Storage can be off or full; then the answer is still on screen,
- * it just does not survive a reload.
+ * What was bought on /check/algorand, kept for this tab (sessionStorage) so a reload or a
+ * detour does not lose what was paid for. Storage can be off or full; then the answer is still
+ * on screen, it just does not survive a reload.
  */
 import type { PaidReport, PaidTool } from '../../lib/algorand/x402pay'
 

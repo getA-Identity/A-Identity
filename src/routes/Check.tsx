@@ -25,13 +25,13 @@ import { usePageMeta } from '../lib/head'
 import { cn } from '../lib/utils'
 
 /**
- * /check: paste an Algorand address (or an x402 service link) and see, in plain words,
+ * /check/algorand: paste an Algorand address (or an x402 service link) and see, in plain words,
  * whether it looks safe to pay. Built for someone we send a link to, not for a developer:
  * one input, one big answer, a few short reasons, the owl reacting to the verdict.
  *
- * The URL is the state. /check?q=<address or link> runs the check on load, a submit writes
- * ?q= back, and the back button returns to the previous answer, so every answer is a link
- * someone can forward. The first render never depends on ?q=, which keeps it identical to
+ * The URL is the state. /check/algorand?q=<address or link> runs the check on load, a submit
+ * writes ?q= back, and the back button returns to the previous answer, so every answer is a
+ * link someone can forward. The first render never depends on ?q=, which keeps it identical to
  * the prerendered snapshot (the neutral empty state); the check starts in an effect after.
  *
  * The verdict itself is computed by the backend (GET /api/algorand/check). This page only
@@ -210,7 +210,7 @@ function Reasons({ reasons }: { reasons: CheckResult['reasons'] }) {
 function CopyLink({ q }: { q: string }) {
   const [copied, setCopied] = useState(false)
   const copy = () => {
-    const link = `${window.location.origin}/check?q=${encodeURIComponent(q)}`
+    const link = `${window.location.origin}/check/algorand?q=${encodeURIComponent(q)}`
     void navigator.clipboard?.writeText(link).then(
       () => {
         setCopied(true)
@@ -543,7 +543,7 @@ export default function Check() {
     title: 'Before you pay: check an Algorand address | A-Identity',
     description:
       'Paste an Algorand address or an x402 service link and see in seconds whether it looks safe to pay. Read live from the Algorand ledger and public x402 records.',
-    canonical: 'https://a-identity.xyz/check',
+    canonical: 'https://a-identity.xyz/check/algorand',
   })
 
   const [params, setParams] = useSearchParams()

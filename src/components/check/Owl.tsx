@@ -3,8 +3,8 @@ import { EASE } from './format'
 import { cn } from '../../lib/utils'
 
 /**
- * The owl that reacts to a check's verdict. Shared by /check and the per-chain pay checks, so
- * every "Before you pay" page answers with the same face.
+ * The owl that reacts to a check's verdict. Shared by /check, the per-chain pay checks and
+ * /check/algorand, so every "Before you pay" page answers with the same face.
  */
 export type Mood = 'idle' | 'thinking' | 'happy' | 'cautious' | 'alarmed' | 'curious' | 'error'
 
