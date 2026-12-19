@@ -95,7 +95,9 @@ let reported = ''
  * It holds for every later hit until it is set again, so a scroll or an outbound click carries
  * it too. Two events of the tag's own do not listen and read the address bar: the page view it
  * makes on a history change, and the site search it makes out of `?q=`. Both are switches of the
- * GA4 data stream (Enhanced measurement), so no code here can turn them off.
+ * GA4 data stream (Enhanced measurement), so no code here can turn them off. Both have been off
+ * since 2026-12-20. Switching either back on sends what a visitor typed again, and /privacy has
+ * to say so.
  */
 function reportAddress(): void {
   const next = publicAddress(window.location.href)
