@@ -8,7 +8,7 @@ The React app that serves **two surfaces out of one bundle**.
 2. The **`/app` console**, the authenticated side where a human registers an agent, funds
    it, sets its limits, and watches what it spends.
 
-React 19 + Vite 6, react-router-dom 7, Tailwind v4, framer-motion, viem for the wallet
+React 19 + Vite 8, react-router-dom 7, Tailwind v4, framer-motion, viem for the wallet
 sign-in, zustand for the two stores. There is no server component and no meta-framework:
 the browser gets a single-page app, and crawlers get a committed prerendered snapshot of
 every public route (see [Build pipeline](#build-pipeline)).

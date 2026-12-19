@@ -924,7 +924,7 @@ not a rewrite (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Tech stack
 
-- **Frontend** - React 19, Vite 6, Tailwind v4, Framer Motion, React Router v7, Zustand, viem
+- **Frontend** - React 19, Vite 8, Tailwind v4, Framer Motion, React Router v7, Zustand, viem
 - **Backend** - TypeScript, Node.js, Arc Testnet (viem), Model Context Protocol SDK, Zod
 - **Circle** - USDC / EURC, Wallets (`@circle-fin/developer-controlled-wallets`), Gateway,
   CCTP / Bridge Kit (`@circle-fin/bridge-kit`), Nanopayments (`@circle-fin/x402-batching`),
