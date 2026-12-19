@@ -155,7 +155,10 @@ for (const route of routes()) {
       }
     })
 
-    const html = await page.content()
+    // Vite 8 writes the modulepreload links it adds for a lazy route with this server's origin
+    // (http://localhost:4317/assets/...), where Vite 6 wrote /assets/.... Only our own assets
+    // lose the origin here, so any other localhost address a page holds still trips the guard.
+    const html = (await page.content()).split(`${BASE}/assets/`).join('/assets/')
 
     const words = await page.evaluate(() => (document.body.innerText || '').split(/\s+/).filter(Boolean).length)
     if (words < 30) problems.push(`${route}: only ${words} words rendered`)
