@@ -23,7 +23,7 @@ type Row = { label: string; text: ReactNode }
 const PRIVACY: readonly Row[] = [
   {
     label: 'Visits',
-    text: 'Google Analytics counts visits, with its advertising features switched off. Google gets the address of each page you open and of the page you came from, basic facts about your browser and device, and the links you follow to other sites. On a check or lookup page, that address can include what was typed. If your browser sends Do Not Track or Global Privacy Control, no analytics cookie is set, but Google still gets the visit.',
+    text: 'Google Analytics counts visits, with its advertising features switched off. Google gets the address of each page you open and of the page you came from, basic facts about your browser and device, and the links you follow to other sites. If your browser sends Do Not Track or Global Privacy Control, no analytics cookie is set, but Google still gets the visit.',
   },
   {
     label: 'Signing in',
