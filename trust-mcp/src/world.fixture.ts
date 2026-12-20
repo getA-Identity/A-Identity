@@ -122,15 +122,29 @@ export function world() {
       baret.calls.push({ url: input, headers: new Headers(init.headers), body: JSON.parse(String(init.body)) as Record<string, unknown>, redirect: init.redirect })
       order.push('baret')
       if (baret.down) throw new TypeError('fetch failed')
+      // The caller's own timer (AbortSignal.timeout) does not keep Node's event loop alive, and on
+      // Node 22 the test runner cancels a test whose loop goes empty. A guard timer keeps it alive
+      // until the abort fires, and fails the test plainly if the caller never aborts.
       if (baret.hang) {
         const signal = init.signal
         return new Promise<Response>((_, reject) => {
+          const guard = setTimeout(() => reject(new Error('fixture: the request was never aborted')), 5_000)
           if (!signal) return
-          if (signal.aborted) reject(signal.reason)
-          signal.addEventListener('abort', () => reject(signal.reason))
+          const stop = () => (clearTimeout(guard), reject(signal.reason))
+          if (signal.aborted) stop()
+          else signal.addEventListener('abort', stop, { once: true })
         })
       }
-      if (baret.hangBody) return new Response(new ReadableStream({ start() {} }), { status: 200 })
+      if (baret.hangBody) {
+        const signal = init.signal
+        const body = new ReadableStream({
+          start(c) {
+            const guard = setTimeout(() => c.error(new Error('fixture: the body was never aborted')), 5_000)
+            signal?.addEventListener('abort', () => (clearTimeout(guard), c.error(signal.reason)), { once: true })
+          },
+        })
+        return new Response(body, { status: 200 })
+      }
       return json(baret.answer.body, baret.answer.status)
     }
     // SideShift

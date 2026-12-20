@@ -360,6 +360,41 @@ test('state left without its wallets is set aside, so new wallets are never take
   assert.equal(loadBuy(env.A_IDENTITY_BUY_STATE).round, 1)
 })
 
+test('the commands take the Baret key from their environment: buy, its worker and refund all ask Baret with it', async () => {
+  const key = 'baret_test_placeholder_not_a_key'
+  const { w, env, run, burner } = cliWorld({ isAlive: () => false })
+  Object.assign(env, { BARET_API_KEY: key, BARET_API_URL: BARET })
+  const start = await run('buy')
+  w.xlm.set(burner(start), 60)
+  await run('buy', '--worker')
+  const home = Keypair.random().publicKey()
+  w.xlm.set(home, 5)
+  await run('refund', '--to', home)
+  assert.deepEqual(
+    w.baret.calls.map((c) => c.body.integratorRequestId),
+    ['a-identity-trust-mcp:buy', 'a-identity-trust-mcp:buy', 'a-identity-trust-mcp:refund'],
+  )
+  assert.ok(w.baret.calls.every((c) => c.headers.get('authorization') === `Bearer ${key}`))
+  assert.equal(w.submitted.length, 3)
+})
+
+test('stellar run and stellar return ask Baret too, with the key from their environment', async () => {
+  const key = 'baret_test_placeholder_not_a_key'
+  const { w, env, run, wallets } = cliWorld({ isAlive: () => false })
+  Object.assign(env, { BARET_API_KEY: key, BARET_API_URL: BARET })
+  await run('stellar', 'start')
+  w.xlm.set(wallets().stellar, 60)
+  await run('stellar', 'run')
+  const home = Keypair.random().publicKey()
+  w.xlm.set(home, 5)
+  await run('stellar', 'return', home)
+  assert.deepEqual(
+    w.baret.calls.map((c) => c.body.integratorRequestId),
+    ['a-identity-trust-mcp:buy', 'a-identity-trust-mcp:buy', 'a-identity-trust-mcp:refund'],
+  )
+  assert.ok(w.baret.calls.every((c) => c.headers.get('authorization') === `Bearer ${key}`))
+})
+
 test('a Baret refusal stops the background buy at once, with nothing sent and the way to get the XLM back', async () => {
   const { w, env, run, burner } = cliWorld({ isAlive: () => false })
   Object.assign(env, { BARET_API_KEY: 'baret_test_placeholder_not_a_key', BARET_API_URL: BARET })

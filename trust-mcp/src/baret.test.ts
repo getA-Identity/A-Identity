@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as algosdk from 'algosdk'
 import { Account, Asset, Keypair, Memo, Networks, Operation, TransactionBuilder, type xdr } from '@stellar/stellar-base'
-import { baretConfig, baretPolicy, BaretRefused, baretRetryable, baretStatusLine, BaretUnavailable, checkStellarSend, preSignCheck, StellarSendMismatch, type BaretConfig, type StellarSend } from './baret.js'
+import { analyzeWithBaret, baretConfig, baretPolicy, BaretRefused, baretRetryable, baretStatusLine, BaretUnavailable, checkStellarSend, preSignCheck, StellarSendMismatch, type BaretConfig, type StellarSend } from './baret.js'
 import { loadState, runBack, runIn, type Ctx } from './bridge.js'
 import { buildXlmPayment } from './stellar.js'
 import { ALGOD, BARET, HORIZON, world } from './world.fixture.js'
@@ -239,6 +239,8 @@ test('the refund: Baret sees the merge into the address the user gave, with merg
   assert.deepEqual(call.body.policy, MERGE_POLICY)
   const asked = String(call.body.transactionXdr)
   assert.deepEqual(decode(asked).operations.map((o) => [o.type, o.destination]), [['accountMerge', home]])
+  assert.equal(decode(asked).signatures.length, 0, 'Baret gets the merge before it is signed')
+  assert.equal(decode(w.submitted[0]).signatures.length, 1, 'Horizon gets it signed')
   assert.equal(hashOf(asked), hashOf(w.submitted[0]))
   assert.deepEqual(w.order, ['baret', 'horizon'])
   assert.ok(!w.xlm.has(ctx.stellar.address), 'the one-time wallet was merged away')
@@ -335,6 +337,32 @@ test('a payment that is not exactly the one recorded is refused before Baret is 
   for (const [env, code] of cases) {
     assert.throws(() => checkStellarSend(env, want), (e: unknown) => e instanceof StellarSendMismatch && e.code === code, code)
   }
+
+  // The refund: one merge into the address given, from the one-time wallet, and nothing else.
+  const home = Keypair.random().publicKey()
+  const merge: StellarSend = { kind: 'merge', from, to: home }
+  checkStellarSend(build([Operation.accountMerge({ destination: home })]).toXDR(), merge)
+  const mergeCases: [string, string][] = [
+    [build([Operation.payment({ destination: home, asset: Asset.native(), amount: '1' })]).toXDR(), 'OPERATION_TYPE'],
+    [build([Operation.accountMerge({ destination: home }), Operation.setOptions({ masterWeight: 0 })]).toXDR(), 'OPERATION_COUNT'],
+    [build([Operation.accountMerge({ destination: home })], Keypair.random().publicKey()).toXDR(), 'SOURCE'],
+    [build([Operation.accountMerge({ destination: Keypair.random().publicKey() })]).toXDR(), 'DESTINATION'],
+  ]
+  for (const [env, code] of mergeCases) {
+    assert.throws(() => checkStellarSend(env, merge), (e: unknown) => e instanceof StellarSendMismatch && e.code === code, `merge ${code}`)
+  }
+})
+
+test('the default server and a URL with a trailing slash both lead to /v1/analyze', async () => {
+  const urls: string[] = []
+  const fetchImpl = (async (input: string) => {
+    urls.push(input)
+    return new Response(JSON.stringify({ safe: true, reasons: [], riskFindings: [] }), { status: 200 })
+  }) as never
+  const base = { kind: 'pay' as const, userWallet: Keypair.random().publicKey(), purpose: 'buy' as const, apiKey: KEY, fetchImpl }
+  await analyzeWithBaret('AAAA', base)
+  await analyzeWithBaret('AAAA', { ...base, url: 'https://baret.test/' })
+  assert.deepEqual(urls, ['https://baret-api-mainnet.onrender.com/v1/analyze', 'https://baret.test/v1/analyze'])
 })
 
 test('an address Baret lists as malicious, medium or high, is refused here even when Baret says safe; a low listing is noted', async () => {

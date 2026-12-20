@@ -67,6 +67,14 @@ jobs:
       - name: trust-guard's own tests
         run: npm test --prefix trust-guard
 
+      # trust-mcp moves a user's XLM through SideShift from a one-time wallet, and since the Baret
+      # pre-sign check its tests are what hold every Stellar transaction to that check. They are
+      # hermetic: a fake world answers every request, and no key or network is used.
+      - name: trust-mcp's own tests
+        run: |
+          npm install --prefix trust-mcp --no-audit --no-fund
+          npm test --prefix trust-mcp
+
       - name: Full E2E flow (start backend, drive the whole product, tear down)
         run: |
           node mcp/dist/http.js &
