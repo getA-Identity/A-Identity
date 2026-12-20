@@ -14,11 +14,16 @@
  * hash computed ahead of submitting, so a run that is interrupted resumes by checking what
  * landed instead of paying twice. Each call advances as far as it can within `maxWaitMs`, then
  * says what it is waiting for; calling it again continues.
+ *
+ * Every Stellar transaction passes the pre-sign check in baret.ts before its hash is recorded
+ * and it is submitted. A refusal throws with nothing recorded and nothing sent, so the next run
+ * builds and checks the transaction afresh.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { FetchLike } from '@a-identity/trust-guard'
+import { preSignCheck, type BaretConfig } from './baret.js'
 import { createShift, pair, shiftStatus, type Coin } from './sideshift.js'
 import { buildXlmPayment, HORIZON, isStellarAddress, readXlm, STELLAR_KEEP_XLM, stellarTxLanded, submitStellar, type StellarWalletFile } from './stellar.js'
 import { algorandTxLanded, buildTransfer, DEFAULT_ALGOD, optIn, params, readStatus, submit, usdcCreator, type WalletFile } from './wallet.js'
@@ -47,6 +52,11 @@ export type Ctx = {
   out: (line: string) => void
   now?: () => number
   sleep?: (ms: number) => Promise<void>
+  /**
+   * The Baret pre-sign check for Stellar transactions (baret.ts). Required, so every caller says
+   * which: `baretConfig(env)` in the commands, an explicit object in the tests.
+   */
+  baret: BaretConfig
 }
 
 /** Without a wallet of its own: what the way back and the waiting need. */
@@ -100,7 +110,8 @@ async function sendXlmOnce(ctx: Ctx, st: BridgeState, rec: ShiftRec) {
   }
   const acct = await readXlm(ctx.stellar.address, horizon, f)
   if (!acct.sequence) throw new Error('The Stellar wallet does not exist on the ledger yet.')
-  const { hash, xdr } = buildXlmPayment(ctx.stellar, acct.sequence, { kind: 'pay', to: rec.depositAddress, amountXlm: rec.amount, memo: rec.depositMemo })
+  const { hash, xdr, unsignedXdr } = buildXlmPayment(ctx.stellar, acct.sequence, { kind: 'pay', to: rec.depositAddress, amountXlm: rec.amount, memo: rec.depositMemo })
+  await preSignCheck(unsignedXdr, { kind: 'pay', from: ctx.stellar.address, to: rec.depositAddress, amountXlm: rec.amount }, { baret: ctx.baret, fetchImpl: f, out: ctx.out })
   rec.tx = hash
   saveState(ctx.statePath, st)
   await submitStellar(xdr, horizon, f)
@@ -310,7 +321,8 @@ export async function runBack(ctx: BackCtx, to: string, maxWaitMs = 80_000): Pro
     if (st.back.merge.hash && (await stellarTxLanded(st.back.merge.hash, horizon, f))) st.back.merge.done = true
     else if (!sw || !me?.exists) st.back.merge.done = true
     else {
-      const { hash, xdr } = buildXlmPayment(sw, me.sequence!, { kind: 'merge', to })
+      const { hash, xdr, unsignedXdr } = buildXlmPayment(sw, me.sequence!, { kind: 'merge', to })
+      await preSignCheck(unsignedXdr, { kind: 'merge', from: sw.address, to }, { baret: ctx.baret, fetchImpl: f, out: ctx.out })
       st.back.merge.hash = hash
       saveState(ctx.statePath, st)
       await submitStellar(xdr, horizon, f)

@@ -24,6 +24,7 @@ function setup() {
     out: (l) => lines.push(l),
     now: () => 0,
     sleep: async () => {},
+    baret: {},
   }
   return { ctx, w, lines }
 }

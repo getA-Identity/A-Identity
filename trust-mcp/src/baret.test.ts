@@ -1,0 +1,265 @@
+/**
+ * The Baret pre-sign check in front of every Stellar transaction the bridge sends (baret.ts): what
+ * Baret is asked, that it reads each transaction before it is signed and that the same
+ * transaction goes out, that a refusal or no usable answer stops the send with nothing reaching
+ * Horizon, that a transaction other than the one meant is refused before Baret is asked, and
+ * that the only way past Baret is a missing key, said in one line.
+ */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import * as algosdk from 'algosdk'
+import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder, type xdr } from '@stellar/stellar-base'
+import { baretConfig, baretPolicy, BaretRefused, BaretUnavailable, checkStellarSend, preSignCheck, StellarSendMismatch, type BaretConfig, type StellarSend } from './baret.js'
+import { loadState, runBack, runIn, type Ctx } from './bridge.js'
+import { buildXlmPayment } from './stellar.js'
+import { ALGOD, BARET, HORIZON, world } from './world.fixture.js'
+
+/** A placeholder. No real Baret key is ever written into a test. */
+const KEY = 'baret_test_placeholder_not_a_key'
+const ON: BaretConfig = { apiKey: KEY, url: BARET }
+const OFF_LINE = 'Baret pre-sign check is off: BARET_API_KEY is not set, so this transaction goes out without it.'
+const PAY_POLICY = { blockAccountMerge: true, blockSignerChanges: true, blockMasterKeyRemoval: true, blockSetOptions: true }
+const MERGE_POLICY = { blockAccountMerge: false, blockSignerChanges: true, blockMasterKeyRemoval: true, blockSetOptions: true }
+
+function setup(baret: BaretConfig = ON) {
+  const dir = mkdtempSync(join(tmpdir(), 'aid-baret-'))
+  const a = algosdk.generateAccount()
+  const s = Keypair.random()
+  const lines: string[] = []
+  const w = world()
+  const ctx: Ctx = {
+    algorand: { version: 1, network: 'algorand-mainnet', address: a.addr.toString(), mnemonic: algosdk.secretKeyToMnemonic(a.sk), createdAt: '', purpose: '' },
+    stellar: { version: 1, network: 'stellar-pubnet', address: s.publicKey(), secret: s.secret(), createdAt: '', purpose: '' },
+    statePath: join(dir, 'state.json'),
+    algod: ALGOD,
+    horizon: HORIZON,
+    fetchImpl: w.fetchImpl,
+    out: (l) => lines.push(l),
+    now: () => 0,
+    sleep: async () => {},
+    baret,
+  }
+  return { ctx, w, lines }
+}
+
+type Decoded = { hash(): Buffer; signatures: xdr.DecoratedSignature[]; operations: { type: string; destination?: string }[] }
+const decode = (env: string) => TransactionBuilder.fromXDR(env, Networks.PUBLIC) as unknown as Decoded
+const hashOf = (env: string) => decode(env).hash().toString('hex')
+
+test('a safe verdict: Baret reads each payment before it is signed, then that same transaction goes out', async () => {
+  const { ctx, w, lines } = setup()
+  w.xlm.set(ctx.stellar.address, 60)
+  assert.equal(await runIn(ctx), true)
+
+  assert.equal(w.submitted.length, 2, 'the XLM into the ALGO shift, then into the USDC shift')
+  assert.deepEqual(w.order, ['baret', 'horizon', 'baret', 'horizon'], 'Baret answers before each transaction is sent')
+  for (const [i, call] of w.baret.calls.entries()) {
+    assert.equal(call.url, `${BARET}/v1/analyze`)
+    assert.equal(call.headers.get('authorization'), `Bearer ${KEY}`)
+    assert.equal(call.headers.get('content-type'), 'application/json')
+    assert.deepEqual(Object.keys(call.body).sort(), ['integratorRequestId', 'network', 'policy', 'transactionXdr', 'userWallet'])
+    assert.equal(call.body.network, 'pubnet')
+    assert.equal(call.body.userWallet, ctx.stellar.address, 'the one-time wallet is the wallet at risk')
+    assert.equal(call.body.integratorRequestId, 'a-identity-trust-mcp:buy')
+    assert.deepEqual(call.body.policy, PAY_POLICY)
+    const asked = String(call.body.transactionXdr)
+    assert.equal(decode(asked).signatures.length, 0, 'Baret gets the transaction before it is signed')
+    assert.equal(decode(w.submitted[i]).signatures.length, 1, 'Horizon gets it signed')
+    assert.equal(hashOf(asked), hashOf(w.submitted[i]), 'and it is the same transaction')
+  }
+  assert.equal(lines.filter((l) => l === 'Baret pre-sign check: safe to send.').length, 2)
+  assert.ok(!lines.includes(OFF_LINE))
+  assert.ok(!lines.join('\n').includes(KEY), 'the key is never printed')
+})
+
+test('an unsafe verdict: nothing reaches Horizon, the error names the reasons and the codes, and a later run starts afresh', async () => {
+  const { ctx, w } = setup()
+  w.baret.answer = {
+    status: 200,
+    body: {
+      safe: false,
+      reasons: ['The destination is listed as a drainer'],
+      riskFindings: [
+        { code: 'KNOWN_MALICIOUS_ADDRESS', severity: 'high', message: 'listed' },
+        { code: 'EXCESSIVE_BASE_FEE', severity: 'medium', message: 'fee' },
+      ],
+      meta: { network: 'pubnet' },
+    },
+  }
+  w.xlm.set(ctx.stellar.address, 60)
+  await assert.rejects(
+    () => runIn(ctx),
+    (e: unknown) => {
+      assert.ok(e instanceof BaretRefused)
+      assert.deepEqual(e.codes, ['KNOWN_MALICIOUS_ADDRESS', 'EXCESSIVE_BASE_FEE'])
+      assert.deepEqual(e.reasons, ['The destination is listed as a drainer'])
+      assert.match(e.message, /^Baret refused this transaction, so it was not sent: The destination is listed as a drainer\. Finding codes: KNOWN_MALICIOUS_ADDRESS, EXCESSIVE_BASE_FEE\.$/)
+      return true
+    },
+  )
+  assert.equal(w.submitted.length, 0, 'nothing reached Horizon')
+  const st = loadState(ctx.statePath)
+  assert.ok(st.fundIn.algo, 'the exchange was set up')
+  assert.equal(st.fundIn.algo!.tx, undefined, 'but no transaction was recorded as sent')
+
+  w.baret.answer = { status: 200, body: { safe: true, reasons: [], riskFindings: [] } }
+  assert.equal(await runIn(ctx), true, 'once Baret says safe, the next run sends')
+  assert.equal(w.submitted.length, 2)
+})
+
+test('a transaction Baret could not judge is refused too, and the message says which it was', async () => {
+  const { ctx, w } = setup()
+  w.baret.answer = { status: 200, body: { safe: false, reasons: ['Not enough data to judge'], riskFindings: [{ code: 'LOW_CONFIDENCE_INCOMPLETE_DATA', severity: 'high', message: 'x' }] } }
+  w.xlm.set(ctx.stellar.address, 60)
+  await assert.rejects(
+    () => runIn(ctx),
+    (e: unknown) =>
+      e instanceof BaretRefused &&
+      e.message === 'Baret could not judge this transaction, so it was not sent: Not enough data to judge. Finding codes: LOW_CONFIDENCE_INCOMPLETE_DATA. Run the same command again later.',
+  )
+  assert.equal(w.submitted.length, 0)
+})
+
+type Fault = { name: string; set: (w: ReturnType<typeof world>) => void; why: RegExp }
+const faults: Fault[] = [
+  { name: 'is down', set: (w) => void (w.baret.down = true), why: /\(the request failed: fetch failed\)/ },
+  { name: 'answers 500', set: (w) => void (w.baret.answer = { status: 500, body: { error: { code: 'INTERNAL_ERROR', message: 'boom' } } }), why: /\(Baret answered HTTP 500 INTERNAL_ERROR\)/ },
+  { name: 'answers 502', set: (w) => void (w.baret.answer = { status: 502, body: { error: { code: 'RPC_ERROR', message: 'horizon' } } }), why: /\(Baret answered HTTP 502 RPC_ERROR\)/ },
+  { name: 'refuses the key', set: (w) => void (w.baret.answer = { status: 401, body: { error: { code: 'UNAUTHORIZED', message: 'bad key' } } }), why: /\(Baret did not accept the key in BARET_API_KEY \(HTTP 401\)\)/ },
+  {
+    name: 'rate limits the key',
+    set: (w) => void (w.baret.answer = { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'slow down', details: { retryAfterSeconds: 12 } } } }),
+    why: /\(Baret is limiting requests from this key for 12 s \(HTTP 429\)\)/,
+  },
+  { name: 'answers with no verdict', set: (w) => void (w.baret.answer = { status: 200, body: { reasons: ['?'] } }), why: /\(its answer had no verdict\)/ },
+  { name: 'answers with a list', set: (w) => void (w.baret.answer = { status: 200, body: [{ safe: true }] }), why: /\(its answer was not a JSON object\)/ },
+  { name: 'answers for testnet', set: (w) => void (w.baret.answer = { status: 200, body: { safe: true, meta: { network: 'testnet' } } }), why: /\(it answered for testnet, not for mainnet\)/ },
+]
+
+for (const f of faults) {
+  test(`Baret ${f.name}: fail closed, nothing reaches Horizon`, async () => {
+    const { ctx, w, lines } = setup()
+    f.set(w)
+    w.xlm.set(ctx.stellar.address, 60)
+    await assert.rejects(
+      () => runIn(ctx),
+      (e: unknown) => {
+        assert.ok(e instanceof BaretUnavailable, String(e))
+        assert.match(e.message, /^The Baret pre-sign check could not be completed \(/)
+        assert.match(e.message, f.why)
+        assert.match(e.message, /so nothing was sent\. Run the same command again to retry\.$/)
+        assert.ok(!e.message.includes(KEY), 'the key is never in a message')
+        return true
+      },
+    )
+    assert.equal(w.submitted.length, 0, 'nothing reached Horizon')
+    assert.equal(w.baret.calls.length, 1)
+    assert.equal(loadState(ctx.statePath).fundIn.algo!.tx, undefined)
+    assert.ok(!lines.join('\n').includes(KEY))
+  })
+}
+
+test('no answer within the time limit: fail closed', async () => {
+  const { ctx, w } = setup({ ...ON, timeoutMs: 25 })
+  w.baret.hang = true
+  w.xlm.set(ctx.stellar.address, 60)
+  await assert.rejects(() => runIn(ctx), /could not be completed \(no answer within 25 ms\), so nothing was sent/)
+  assert.equal(w.submitted.length, 0)
+})
+
+test('no key: Baret is not asked, one line per transaction says the check is off, and the payments go out', async () => {
+  const { ctx, w, lines } = setup({})
+  w.xlm.set(ctx.stellar.address, 60)
+  assert.equal(await runIn(ctx), true)
+  assert.equal(w.baret.calls.length, 0, 'Baret is not asked')
+  assert.equal(w.submitted.length, 2)
+  assert.equal(lines.filter((l) => l === OFF_LINE).length, 2)
+})
+
+test('the refund: Baret sees the merge into the address the user gave, with merges allowed', async () => {
+  const { ctx, w, lines } = setup()
+  w.xlm.set(ctx.stellar.address, 20)
+  const home = Keypair.random().publicKey()
+  w.xlm.set(home, 5)
+  assert.equal(await runBack({ ...ctx, algorand: null }, home), true)
+
+  assert.equal(w.baret.calls.length, 1)
+  const call = w.baret.calls[0]
+  assert.equal(call.body.integratorRequestId, 'a-identity-trust-mcp:refund')
+  assert.equal(call.body.userWallet, ctx.stellar.address)
+  assert.deepEqual(call.body.policy, MERGE_POLICY)
+  const asked = String(call.body.transactionXdr)
+  assert.deepEqual(decode(asked).operations.map((o) => [o.type, o.destination]), [['accountMerge', home]])
+  assert.equal(hashOf(asked), hashOf(w.submitted[0]))
+  assert.deepEqual(w.order, ['baret', 'horizon'])
+  assert.ok(!w.xlm.has(ctx.stellar.address), 'the one-time wallet was merged away')
+  assert.ok(lines.includes('Baret pre-sign check: safe to send.'))
+})
+
+test('a refused refund sends nothing and records nothing', async () => {
+  const { ctx, w } = setup()
+  w.baret.answer = { status: 200, body: { safe: false, reasons: ['Destination account is new'], riskFindings: [{ code: 'RISKY_CONTRACT_INTERACTION', severity: 'high', message: 'x' }] } }
+  w.xlm.set(ctx.stellar.address, 20)
+  const home = Keypair.random().publicKey()
+  w.xlm.set(home, 5)
+  await assert.rejects(() => runBack({ ...ctx, algorand: null }, home), BaretRefused)
+  assert.equal(w.submitted.length, 0)
+  assert.ok(w.xlm.has(ctx.stellar.address), 'the XLM is still in the one-time wallet')
+  assert.equal(loadState(ctx.statePath).back?.merge?.hash, undefined)
+})
+
+test('a merge into any address but the one given for the refund is refused before Baret is asked, key or no key', async () => {
+  const { ctx, w, lines } = setup()
+  const given = Keypair.random().publicKey()
+  const elsewhere = Keypair.random().publicKey()
+  const { unsignedXdr } = buildXlmPayment(ctx.stellar, '100', { kind: 'merge', to: elsewhere })
+  for (const baret of [ON, {}]) {
+    await assert.rejects(
+      () => preSignCheck(unsignedXdr, { kind: 'merge', from: ctx.stellar.address, to: given }, { baret, fetchImpl: w.fetchImpl, out: (l) => lines.push(l) }),
+      (e: unknown) => e instanceof StellarSendMismatch && e.code === 'DESTINATION' && e.message.includes(given) && e.message.includes(elsewhere),
+    )
+  }
+  assert.equal(w.baret.calls.length, 0, 'Baret was never asked')
+  assert.ok(!lines.includes(OFF_LINE), 'nothing goes out, so nothing says it went out unchecked')
+})
+
+test('a payment that is not exactly the one recorded is refused before Baret is asked', () => {
+  const from = Keypair.random().publicKey()
+  const deposit = Keypair.random().publicKey()
+  const want: StellarSend = { kind: 'pay', from, to: deposit, amountXlm: '12.5000000' }
+  const build = (ops: xdr.Operation[], source = from) => {
+    const b = new TransactionBuilder(new Account(source, '100'), { fee: '1000', networkPassphrase: Networks.PUBLIC })
+    for (const o of ops) b.addOperation(o)
+    return b.setTimeout(300).build()
+  }
+  const pay = (to = deposit, amount = '12.5') => Operation.payment({ destination: to, asset: Asset.native(), amount })
+
+  checkStellarSend(build([pay()]).toXDR(), want)
+
+  const cases: [string, string][] = [
+    [build([pay(), Operation.setOptions({ masterWeight: 0 })]).toXDR(), 'OPERATION_COUNT'],
+    [build([Operation.setOptions({ signer: { ed25519PublicKey: Keypair.random().publicKey(), weight: 1 } })]).toXDR(), 'OPERATION_TYPE'],
+    [build([Operation.accountMerge({ destination: deposit })]).toXDR(), 'OPERATION_TYPE'],
+    [build([pay(Keypair.random().publicKey())]).toXDR(), 'DESTINATION'],
+    [build([pay(deposit, '12.6')]).toXDR(), 'AMOUNT'],
+    [build([Operation.payment({ destination: deposit, asset: new Asset('USDC', Keypair.random().publicKey()), amount: '12.5' })]).toXDR(), 'ASSET'],
+    [build([Operation.payment({ destination: deposit, asset: Asset.native(), amount: '12.5', source: Keypair.random().publicKey() })]).toXDR(), 'OPERATION_SOURCE'],
+    [build([pay()], Keypair.random().publicKey()).toXDR(), 'SOURCE'],
+    [TransactionBuilder.buildFeeBumpTransaction(Keypair.random(), '2000', build([pay()]), Networks.PUBLIC).toXDR(), 'FEE_BUMP'],
+    ['not a transaction', 'UNREADABLE'],
+  ]
+  for (const [env, code] of cases) {
+    assert.throws(() => checkStellarSend(env, want), (e: unknown) => e instanceof StellarSendMismatch && e.code === code, code)
+  }
+})
+
+test('the settings: a blank key is no key, and the policy blocks a merge only for a payment', () => {
+  assert.deepEqual(baretConfig({}), { apiKey: undefined, url: undefined })
+  assert.deepEqual(baretConfig({ BARET_API_KEY: '   ', BARET_API_URL: '' }), { apiKey: undefined, url: undefined })
+  assert.deepEqual(baretConfig({ BARET_API_KEY: ' k ', BARET_API_URL: 'https://baret.example/ ' }), { apiKey: 'k', url: 'https://baret.example/' })
+  assert.deepEqual(baretPolicy('pay'), PAY_POLICY)
+  assert.deepEqual(baretPolicy('merge'), MERGE_POLICY)
+})

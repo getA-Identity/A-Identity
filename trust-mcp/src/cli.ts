@@ -21,6 +21,7 @@ import { spawn } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createStellarWallet, HORIZON, isStellarAddress, loadStellarWallet, readXlm, STELLAR_KEEP_XLM, stellarKeyfilePath } from './stellar.js'
+import { baretConfig } from './baret.js'
 import { bridgeStatePath, exchangeUnderway, loadState, planIn, retireFiles, runBack, runIn } from './bridge.js'
 import { advanceBuy, buyStatePath, loadBuy, saveBuy, statusLines } from './buy.js'
 import { askOne, checkBeforePay, checksLedgerPath, explain, type Gate, type PayDecision, type Tool } from './checks.js'
@@ -207,7 +208,7 @@ export async function runCli(
       const walletsCtx = () => {
         const aw = loadWallet(path)
         const sw = loadStellarWallet(spath)
-        return aw && sw ? { algorand: aw, stellar: sw, statePath, buyPath, algod, horizon, fetchImpl, baseUrl: configFromEnv(env).baseUrl } : null
+        return aw && sw ? { algorand: aw, stellar: sw, statePath, buyPath, algod, horizon, fetchImpl, baseUrl: configFromEnv(env).baseUrl, baret: baretConfig(env) } : null
       }
 
       if (cmd === 'status') {
@@ -255,7 +256,7 @@ export async function runCli(
           }
         }
         const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
-        return (await refundAll({ algorandPath: path, stellarPath: spath, statePath, to, algod, horizon, fetchImpl, out, now: deps.now, sleep })) ? 0 : 2
+        return (await refundAll({ algorandPath: path, stellarPath: spath, statePath, to, algod, horizon, fetchImpl, out, now: deps.now, sleep, baret: baretConfig(env) })) ? 0 : 2
       }
 
       // The background worker: advances until everything is done, then exits.
@@ -435,7 +436,7 @@ export async function runCli(
         out(`No one-time wallets yet. Run: ${CMD} stellar start`)
         return 1
       }
-      const ctx = { algorand: aw, stellar: sw, statePath, algod, horizon, fetchImpl, out }
+      const ctx = { algorand: aw, stellar: sw, statePath, algod, horizon, fetchImpl, out, baret: baretConfig(env) }
       if (sub === 'run') return (await runIn(ctx)) ? 0 : 2
       if (sub === 'return') {
         if (!arg) {

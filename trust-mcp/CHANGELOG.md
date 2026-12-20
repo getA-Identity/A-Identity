@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- A pre-sign check on every Stellar mainnet transaction that `buy`, `refund`, `stellar run` and
+  `stellar return` send from the one-time wallet. First, on this computer, the transaction must
+  hold exactly the one operation the step means: the payment of the recorded amount of XLM to the
+  SideShift deposit address, or the merge into the address given to `refund`. Then Baret
+  (https://baret-docs.vercel.app) analyzes it before it is signed, with a policy that blocks
+  account merges (except for the refund, which is one), signer changes and master-key removal.
+  Not safe, no answer within 60 s, an HTTP error or an answer without a verdict: nothing is sent,
+  nothing is recorded as sent, and the error says why, with Baret's finding codes. The key comes
+  from `BARET_API_KEY`, the server from `BARET_API_URL` (mainnet by default). Without a key the
+  Baret check is off, and each transaction sent without it says so in one line; the first check
+  runs either way.
+
 ### Security
 
 - zod moves from ^3.25.76 to ^4.6.7, past GHSA-mrhx-c7xc-m3w5 (memory exhaustion when an
