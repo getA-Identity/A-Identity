@@ -11,10 +11,13 @@
   (https://baret-docs.vercel.app) analyzes it before it is signed, with a policy that blocks
   account merges (except for the refund, which is one), signer changes and master-key removal.
   Not safe, no answer within 60 s, an HTTP error or an answer without a verdict: nothing is sent,
-  nothing is recorded as sent, and the error says why, with Baret's finding codes. The key comes
-  from `BARET_API_KEY`, the server from `BARET_API_URL` (mainnet by default). Without a key the
-  Baret check is off, and each transaction sent without it says so in one line; the first check
-  runs either way.
+  nothing is recorded as sent, and the error says why, with Baret's finding codes; a refused key
+  (HTTP 401) or a server for another network says how to fix it instead of asking to run again.
+  A refund still sends the USDC and the ALGO home while Baret holds the merge back, and is not
+  done until the merge is sent. The key comes from `BARET_API_KEY`, the server from
+  `BARET_API_URL` (mainnet by default); `buy` says on one line whether the check is on. Without a
+  key the Baret check is off, and each transaction sent without it says so in one line; the first
+  check runs either way.
 
 ### Security
 

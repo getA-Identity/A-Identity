@@ -101,6 +101,10 @@ test('buy says what the money is for and where to send it, the worker only excha
 
   const start = await run('buy')
   assert.equal(calls.code, 0)
+  assert.ok(
+    start.split('\n').includes('Baret pre-sign check: off. BARET_API_KEY is not set, so the Stellar transactions go out without it.'),
+    'buy says in the foreground that the Baret check is off',
+  )
   assert.match(
     start,
     new RegExp(

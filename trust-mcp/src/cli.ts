@@ -21,7 +21,7 @@ import { spawn } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createStellarWallet, HORIZON, isStellarAddress, loadStellarWallet, readXlm, STELLAR_KEEP_XLM, stellarKeyfilePath } from './stellar.js'
-import { baretConfig } from './baret.js'
+import { baretConfig, baretStatusLine } from './baret.js'
 import { bridgeStatePath, exchangeUnderway, loadState, planIn, retireFiles, runBack, runIn } from './bridge.js'
 import { advanceBuy, buyStatePath, loadBuy, saveBuy, statusLines } from './buy.js'
 import { askOne, checkBeforePay, checksLedgerPath, explain, type Gate, type PayDecision, type Tool } from './checks.js'
@@ -354,6 +354,7 @@ export async function runCli(
 
       if (alive(st)) {
         out('Already working on it.')
+        out(`${baretStatusLine(baretConfig(env))} (A change to BARET_API_KEY applies when the background work starts again.)`)
         const ctx = walletsCtx()
         if (ctx) for (const l of await statusLines({ ...ctx, ledgerPath }, true)) out(l)
         return 0
@@ -409,6 +410,7 @@ export async function runCli(
       out(`or from a terminal: ${CMD} check <ADDRESS, LINK OR AGENT ID> <AMOUNT ABOUT TO BE PAID, IN USD>`)
       out(`To see how it is going: ${CMD} status`)
       out(`(Wallets on this computer, secrets never printed: Stellar ${x.address}, Algorand ${a.address}.)`)
+      out(baretStatusLine(baretConfig(env)))
       const pid = (deps.spawnWorker ?? spawnDetached)(['buy', '--worker'], logPath)
       const fresh = loadBuy(buyPath)
       fresh.worker = { pid, startedAt: new Date(now()).toISOString() }

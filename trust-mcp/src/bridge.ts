@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { FetchLike } from '@a-identity/trust-guard'
-import { preSignCheck, type BaretConfig } from './baret.js'
+import { BaretRefused, BaretUnavailable, preSignCheck, StellarSendMismatch, type BaretConfig } from './baret.js'
 import { createShift, pair, shiftStatus, type Coin } from './sideshift.js'
 import { buildXlmPayment, HORIZON, isStellarAddress, readXlm, STELLAR_KEEP_XLM, stellarTxLanded, submitStellar, type StellarWalletFile } from './stellar.js'
 import { algorandTxLanded, buildTransfer, DEFAULT_ALGOD, optIn, params, readStatus, submit, usdcCreator, type WalletFile } from './wallet.js'
@@ -313,27 +313,39 @@ export async function runBack(ctx: BackCtx, to: string, maxWaitMs = 80_000): Pro
   const dest = await readXlm(to, horizon, f)
   if (!dest.exists) throw new Error(`${to} does not exist on Stellar yet. Use an address that already holds XLM.`)
 
-  // 1. The Stellar wallet: merge it, which sends every XLM it holds, reserve included.
+  // 1. The Stellar wallet: merge it, which sends every XLM it holds, reserve included. If the
+  //    pre-sign check holds the merge back, the Algorand side below still goes, and the merge
+  //    waits for the next run: the refund is not done until it lands.
   st.back.merge = st.back.merge ?? {}
   const sw = ctx.stellar
+  let held: string | null = null
   if (!st.back.merge.done) {
     const me = sw ? await readXlm(sw.address, horizon, f) : null
     if (st.back.merge.hash && (await stellarTxLanded(st.back.merge.hash, horizon, f))) st.back.merge.done = true
     else if (!sw || !me?.exists) st.back.merge.done = true
     else {
       const { hash, xdr, unsignedXdr } = buildXlmPayment(sw, me.sequence!, { kind: 'merge', to })
-      await preSignCheck(unsignedXdr, { kind: 'merge', from: sw.address, to }, { baret: ctx.baret, fetchImpl: f, out: ctx.out })
-      st.back.merge.hash = hash
-      saveState(ctx.statePath, st)
-      await submitStellar(xdr, horizon, f)
-      st.back.merge.done = true
-      ctx.out(`Sent the Stellar wallet's ${me.xlm} XLM back to ${to}.`)
+      try {
+        await preSignCheck(unsignedXdr, { kind: 'merge', from: sw.address, to }, { baret: ctx.baret, fetchImpl: f, out: ctx.out })
+      } catch (e) {
+        if (!(e instanceof BaretRefused || e instanceof BaretUnavailable || e instanceof StellarSendMismatch)) throw e
+        held = e.message
+        ctx.out(`The Stellar wallet's ${me.xlm} XLM stays in it for now. ${held}`)
+      }
+      if (!held) {
+        st.back.merge.hash = hash
+        saveState(ctx.statePath, st)
+        await submitStellar(xdr, horizon, f)
+        st.back.merge.done = true
+        ctx.out(`Sent the Stellar wallet's ${me.xlm} XLM back to ${to}.`)
+      }
     }
     saveState(ctx.statePath, st)
   }
 
   const aw = ctx.algorand
   if (!aw) {
+    if (held) return false
     st.back.done = true
     saveState(ctx.statePath, st)
     ctx.out(`Done. Everything that could go back was sent to ${to} as XLM.`)
@@ -388,6 +400,8 @@ export async function runBack(ctx: BackCtx, to: string, maxWaitMs = 80_000): Pro
   // 4. Both exchanges settle to the user's address.
   if (st.back.usdc && !(await settled(ctx, st, st.back.usdc, 'USDC to XLM', deadline))) return false
   if (st.back.algo && !(await settled(ctx, st, st.back.algo, 'ALGO to XLM', deadline))) return false
+  // The merge was held back by the pre-sign check: everything else is done, the refund is not.
+  if (held) return false
 
   st.back.done = true
   saveState(ctx.statePath, st)

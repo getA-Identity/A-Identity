@@ -68,9 +68,10 @@ export type BaretVerdict = { safe: boolean; reasons: string[]; codes: string[] }
 
 /**
  * Findings that mean Baret could not judge the transaction, rather than that it found something
- * wrong in it. Both stop the transaction; the message differs.
+ * wrong in it. Both stop the transaction; the message differs. SIMULATION_FAILED is not one of
+ * them: it means the transaction would fail, which is a reason not to send it.
  */
-const UNJUDGED = new Set(['SIMULATION_FAILED', 'SIMULATION_ERROR', 'LOW_CONFIDENCE_INCOMPLETE_DATA'])
+const UNJUDGED = new Set(['SIMULATION_ERROR', 'LOW_CONFIDENCE_INCOMPLETE_DATA'])
 
 /** Baret answered, and the answer was: do not send. Nothing was sent. */
 export class BaretRefused extends Error {
@@ -93,11 +94,22 @@ export class BaretRefused extends Error {
 /** No usable answer from Baret, so nothing was sent (fail closed). */
 export class BaretUnavailable extends Error {
   readonly why: string
-  constructor(why: string) {
-    super(`The Baret pre-sign check could not be completed (${why}), so nothing was sent. Run the same command again to retry.`)
+  constructor(why: string, advice = 'Run the same command again to retry.') {
+    super(`The Baret pre-sign check could not be completed (${why}), so nothing was sent. ${advice}`)
     this.name = 'BaretUnavailable'
     this.why = why
   }
+}
+
+/** What to do when Baret refuses the key: running again cannot help. */
+const NEW_KEY =
+  'Make a new key with the command in the trust-mcp README: a key works only on the Baret server that made it, and can stop working when that server restarts. Or unset BARET_API_KEY to send without the Baret check.'
+
+/** The one line `buy` prints about the check, on or off, from the settings it starts with. */
+export function baretStatusLine(cfg: BaretConfig): string {
+  return cfg.apiKey
+    ? 'Baret pre-sign check: on. Every Stellar transaction is checked by Baret before it is sent.'
+    : 'Baret pre-sign check: off. BARET_API_KEY is not set, so the Stellar transactions go out without it.'
 }
 
 /** The transaction is not the one the flow meant to send. Baret was not asked and nothing was sent. */
@@ -148,23 +160,29 @@ function timedOut(e: unknown): boolean {
   return name === 'TimeoutError' || name === 'AbortError'
 }
 
-/** Why a non-200 answer is not a verdict, in a few words. */
-function httpProblem(status: number, body: unknown, headers: Headers): string {
+/** Why a non-200 answer is not a verdict, in a few words, and what to do about it. */
+function httpProblem(status: number, body: unknown, headers: Headers): BaretUnavailable {
   const err = isRecord(body) && isRecord(body.error) ? body.error : null
   const code = err && typeof err.code === 'string' ? err.code : null
-  if (status === 401) return 'Baret did not accept the key in BARET_API_KEY (HTTP 401)'
+  if (status === 401) return new BaretUnavailable('Baret did not accept the key in BARET_API_KEY (HTTP 401)', NEW_KEY)
+  if (status === 400 && code === 'WRONG_NETWORK') {
+    return new BaretUnavailable('the Baret server at BARET_API_URL is not a Stellar mainnet server (HTTP 400 WRONG_NETWORK)', "Point BARET_API_URL at Baret's mainnet server, or unset it.")
+  }
   if (status === 429) {
     const details = err && isRecord(err.details) ? err.details : null
     const wait = Number(details?.retryAfterSeconds) || Number(headers.get('retry-after')) || 0
-    return `Baret is limiting requests from this key${wait > 0 ? ` for ${wait} s` : ''} (HTTP 429)`
+    return new BaretUnavailable(`Baret is limiting requests from this key${wait > 0 ? ` for ${wait} s` : ''} (HTTP 429)`)
   }
-  return `Baret answered HTTP ${status}${code ? ` ${code}` : ''}`
+  return new BaretUnavailable(`Baret answered HTTP ${status}${code ? ` ${code}` : ''}`)
 }
 
-/** The verdict in a 200 answer. The docs put it at the top level; a `verdict` object is read the same way. */
+/**
+ * The verdict in a 200 answer. Baret's docs put it at the top level, and the top level is what
+ * counts whenever it holds a verdict; a `verdict` object is read only when it does not.
+ */
 function readVerdict(body: unknown): BaretVerdict {
   if (!isRecord(body)) throw new BaretUnavailable('its answer was not a JSON object')
-  const v = isRecord(body.verdict) ? body.verdict : body
+  const v = typeof body.safe !== 'boolean' && isRecord(body.verdict) ? body.verdict : body
   if (typeof v.safe !== 'boolean') throw new BaretUnavailable('its answer had no verdict')
   const meta = isRecord(body.meta) ? body.meta : null
   if (meta && typeof meta.network === 'string' && meta.network !== 'pubnet') throw new BaretUnavailable(`it answered for ${meta.network}, not for mainnet`)
@@ -213,7 +231,7 @@ export async function analyzeWithBaret(
   } catch {
     body = undefined
   }
-  if (status !== 200) throw new BaretUnavailable(httpProblem(status, body, headers))
+  if (status !== 200) throw httpProblem(status, body, headers)
   return readVerdict(body)
 }
 

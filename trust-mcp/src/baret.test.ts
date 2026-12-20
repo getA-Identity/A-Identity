@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as algosdk from 'algosdk'
 import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder, type xdr } from '@stellar/stellar-base'
-import { baretConfig, baretPolicy, BaretRefused, BaretUnavailable, checkStellarSend, preSignCheck, StellarSendMismatch, type BaretConfig, type StellarSend } from './baret.js'
+import { baretConfig, baretPolicy, BaretRefused, baretStatusLine, BaretUnavailable, checkStellarSend, preSignCheck, StellarSendMismatch, type BaretConfig, type StellarSend } from './baret.js'
 import { loadState, runBack, runIn, type Ctx } from './bridge.js'
 import { buildXlmPayment } from './stellar.js'
 import { ALGOD, BARET, HORIZON, world } from './world.fixture.js'
@@ -81,9 +81,9 @@ test('an unsafe verdict: nothing reaches Horizon, the error names the reasons an
     status: 200,
     body: {
       safe: false,
-      reasons: ['The destination is listed as a drainer'],
+      reasons: ['The transaction would fail'],
       riskFindings: [
-        { code: 'KNOWN_MALICIOUS_ADDRESS', severity: 'high', message: 'listed' },
+        { code: 'SIMULATION_FAILED', severity: 'high', message: 'op_underfunded' },
         { code: 'EXCESSIVE_BASE_FEE', severity: 'medium', message: 'fee' },
       ],
       meta: { network: 'pubnet' },
@@ -94,9 +94,9 @@ test('an unsafe verdict: nothing reaches Horizon, the error names the reasons an
     () => runIn(ctx),
     (e: unknown) => {
       assert.ok(e instanceof BaretRefused)
-      assert.deepEqual(e.codes, ['KNOWN_MALICIOUS_ADDRESS', 'EXCESSIVE_BASE_FEE'])
-      assert.deepEqual(e.reasons, ['The destination is listed as a drainer'])
-      assert.match(e.message, /^Baret refused this transaction, so it was not sent: The destination is listed as a drainer\. Finding codes: KNOWN_MALICIOUS_ADDRESS, EXCESSIVE_BASE_FEE\.$/)
+      assert.deepEqual(e.codes, ['SIMULATION_FAILED', 'EXCESSIVE_BASE_FEE'])
+      assert.deepEqual(e.reasons, ['The transaction would fail'])
+      assert.equal(e.message, 'Baret refused this transaction, so it was not sent: The transaction would fail. Finding codes: SIMULATION_FAILED, EXCESSIVE_BASE_FEE.')
       return true
     },
   )
@@ -123,12 +123,23 @@ test('a transaction Baret could not judge is refused too, and the message says w
   assert.equal(w.submitted.length, 0)
 })
 
-type Fault = { name: string; set: (w: ReturnType<typeof world>) => void; why: RegExp }
+type Fault = { name: string; set: (w: ReturnType<typeof world>) => void; why: RegExp; advice?: RegExp }
 const faults: Fault[] = [
   { name: 'is down', set: (w) => void (w.baret.down = true), why: /\(the request failed: fetch failed\)/ },
   { name: 'answers 500', set: (w) => void (w.baret.answer = { status: 500, body: { error: { code: 'INTERNAL_ERROR', message: 'boom' } } }), why: /\(Baret answered HTTP 500 INTERNAL_ERROR\)/ },
   { name: 'answers 502', set: (w) => void (w.baret.answer = { status: 502, body: { error: { code: 'RPC_ERROR', message: 'horizon' } } }), why: /\(Baret answered HTTP 502 RPC_ERROR\)/ },
-  { name: 'refuses the key', set: (w) => void (w.baret.answer = { status: 401, body: { error: { code: 'UNAUTHORIZED', message: 'bad key' } } }), why: /\(Baret did not accept the key in BARET_API_KEY \(HTTP 401\)\)/ },
+  {
+    name: 'refuses the key',
+    set: (w) => void (w.baret.answer = { status: 401, body: { error: { code: 'UNAUTHORIZED', message: 'bad key' } } }),
+    why: /\(Baret did not accept the key in BARET_API_KEY \(HTTP 401\)\), so nothing was sent\. Make a new key with the command in the trust-mcp README/,
+    advice: /Or unset BARET_API_KEY to send without the Baret check\.$/,
+  },
+  {
+    name: 'is a server for another network',
+    set: (w) => void (w.baret.answer = { status: 400, body: { error: { code: 'WRONG_NETWORK', message: 'testnet', details: { serverNetwork: 'testnet' } } } }),
+    why: /\(the Baret server at BARET_API_URL is not a Stellar mainnet server \(HTTP 400 WRONG_NETWORK\)\)/,
+    advice: /Point BARET_API_URL at Baret's mainnet server, or unset it\.$/,
+  },
   {
     name: 'rate limits the key',
     set: (w) => void (w.baret.answer = { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'slow down', details: { retryAfterSeconds: 12 } } } }),
@@ -150,7 +161,7 @@ for (const f of faults) {
         assert.ok(e instanceof BaretUnavailable, String(e))
         assert.match(e.message, /^The Baret pre-sign check could not be completed \(/)
         assert.match(e.message, f.why)
-        assert.match(e.message, /so nothing was sent\. Run the same command again to retry\.$/)
+        assert.match(e.message, f.advice ?? /so nothing was sent\. Run the same command again to retry\.$/)
         assert.ok(!e.message.includes(KEY), 'the key is never in a message')
         return true
       },
@@ -199,16 +210,45 @@ test('the refund: Baret sees the merge into the address the user gave, with merg
   assert.ok(lines.includes('Baret pre-sign check: safe to send.'))
 })
 
-test('a refused refund sends nothing and records nothing', async () => {
-  const { ctx, w } = setup()
-  w.baret.answer = { status: 200, body: { safe: false, reasons: ['Destination account is new'], riskFindings: [{ code: 'RISKY_CONTRACT_INTERACTION', severity: 'high', message: 'x' }] } }
+test('a refund whose merge Baret refuses: the merge waits, nothing is sent or recorded, and the refund is not done', async () => {
+  const { ctx, w, lines } = setup()
+  w.baret.answer = { status: 200, body: { safe: false, reasons: ['The transaction would fail'], riskFindings: [{ code: 'SIMULATION_FAILED', severity: 'high', message: 'x' }] } }
   w.xlm.set(ctx.stellar.address, 20)
   const home = Keypair.random().publicKey()
   w.xlm.set(home, 5)
-  await assert.rejects(() => runBack({ ...ctx, algorand: null }, home), BaretRefused)
+  assert.equal(await runBack({ ...ctx, algorand: null }, home), false)
   assert.equal(w.submitted.length, 0)
   assert.ok(w.xlm.has(ctx.stellar.address), 'the XLM is still in the one-time wallet')
-  assert.equal(loadState(ctx.statePath).back?.merge?.hash, undefined)
+  const back = loadState(ctx.statePath).back
+  assert.equal(back?.merge?.hash, undefined)
+  assert.notEqual(back?.done, true)
+  assert.ok(lines.some((l) => /^The Stellar wallet's 20 XLM stays in it for now\. Baret refused this transaction/.test(l)))
+
+  w.baret.answer = { status: 200, body: { safe: true, reasons: [], riskFindings: [] } }
+  assert.equal(await runBack({ ...ctx, algorand: null }, home), true, 'the next run sends it once Baret says safe')
+  assert.equal(w.submitted.length, 1)
+})
+
+test('Baret down during a refund: the USDC and the ALGO still go home, the merge waits for the next run', async () => {
+  const { ctx, w, lines } = setup({})
+  w.xlm.set(ctx.stellar.address, 60)
+  assert.equal(await runIn(ctx), true, 'funded without the check')
+  const home = Keypair.random().publicKey()
+  w.xlm.set(home, 5)
+  ctx.baret = ON
+  w.baret.down = true
+  const before = w.sends.length
+  assert.equal(await runBack(ctx, home), false, 'not done while the merge waits')
+  const after = w.sends.slice(before).map((s) => s.split(':')[0])
+  assert.ok(after.includes('usdc') && after.includes('algo'), `the Algorand side went: ${after.join(', ')}`)
+  assert.ok(!after.includes('merge'), 'the merge did not')
+  assert.ok(w.xlm.has(ctx.stellar.address))
+  assert.ok(lines.some((l) => /stays in it for now\. The Baret pre-sign check could not be completed \(the request failed: fetch failed\)/.test(l)))
+
+  w.baret.down = false
+  assert.equal(await runBack(ctx, home), true, 'the next run merges and finishes')
+  assert.ok(!w.xlm.has(ctx.stellar.address), 'the Stellar wallet was merged away')
+  assert.equal(loadState(ctx.statePath).back?.done, true)
 })
 
 test('a merge into any address but the one given for the refund is refused before Baret is asked, key or no key', async () => {
@@ -256,7 +296,32 @@ test('a payment that is not exactly the one recorded is refused before Baret is 
   }
 })
 
+test("an advisory finding is shown, not enforced: Baret's own verdict decides", async () => {
+  const { ctx, w, lines } = setup()
+  w.baret.answer = { status: 200, body: { safe: true, reasons: [], riskFindings: [{ code: 'KNOWN_MALICIOUS_ADDRESS', severity: 'medium', message: 'listed somewhere' }] } }
+  w.xlm.set(ctx.stellar.address, 60)
+  assert.equal(await runIn(ctx), true)
+  assert.equal(w.submitted.length, 2)
+  assert.equal(lines.filter((l) => l === 'Baret pre-sign check: safe to send (noted, not blocking: KNOWN_MALICIOUS_ADDRESS).').length, 2)
+})
+
+test('the documented top-level verdict wins over a verdict object', async () => {
+  const { ctx, w } = setup()
+  w.baret.answer = { status: 200, body: { safe: false, reasons: ['blocked by policy'], riskFindings: [{ code: 'ACCOUNT_MERGE_DETECTED' }], verdict: { safe: true } } }
+  w.xlm.set(ctx.stellar.address, 60)
+  await assert.rejects(() => runIn(ctx), (e: unknown) => e instanceof BaretRefused && e.codes.includes('ACCOUNT_MERGE_DETECTED'))
+  assert.equal(w.submitted.length, 0)
+
+  const second = setup()
+  second.w.baret.answer = { status: 200, body: { verdict: { safe: false, reasons: ['wrapped'], riskFindings: [{ code: 'SIGNER_CHANGE_DETECTED' }] } } }
+  second.w.xlm.set(second.ctx.stellar.address, 60)
+  await assert.rejects(() => runIn(second.ctx), (e: unknown) => e instanceof BaretRefused && e.codes.includes('SIGNER_CHANGE_DETECTED'), 'a wrapped verdict is still read')
+  assert.equal(second.w.submitted.length, 0)
+})
+
 test('the settings: a blank key is no key, and the policy blocks a merge only for a payment', () => {
+  assert.equal(baretStatusLine({ apiKey: KEY }), 'Baret pre-sign check: on. Every Stellar transaction is checked by Baret before it is sent.')
+  assert.equal(baretStatusLine({}), 'Baret pre-sign check: off. BARET_API_KEY is not set, so the Stellar transactions go out without it.')
   assert.deepEqual(baretConfig({}), { apiKey: undefined, url: undefined })
   assert.deepEqual(baretConfig({ BARET_API_KEY: '   ', BARET_API_URL: '' }), { apiKey: undefined, url: undefined })
   assert.deepEqual(baretConfig({ BARET_API_KEY: ' k ', BARET_API_URL: 'https://baret.example/ ' }), { apiKey: 'k', url: 'https://baret.example/' })

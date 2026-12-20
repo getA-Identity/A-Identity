@@ -90,41 +90,52 @@ still there.
 
 ### Every Stellar transaction is checked before it is sent
 
+This comes with the next release after 0.4.7; 0.4.7 itself does not have it and ignores
+`BARET_API_KEY`.
+
 `buy` sends XLM from the one-time Stellar wallet to SideShift, and `refund` merges that wallet into
 your own address (so do `stellar run` and `stellar return`). Before any of these goes out on
 Stellar mainnet, two checks run:
 
-1. On your computer: the transaction holds exactly one operation, either the payment of the
-   recorded amount of XLM to the SideShift deposit address, or the merge into the address you gave
-   to `refund`. Anything else is refused, and Baret is not asked.
-2. [Baret](https://baret-docs.vercel.app), a pre-sign transaction firewall run by its own
-   developers, reads the transaction and the accounts it touches and answers whether it is safe
-   to send. It is told to block a transaction that would merge the account, change its signers
-   or remove its master key; for the refund, which is a merge, the merge is allowed. If Baret
-   says it is not safe, the transaction is not sent, and the error names Baret's reasons and
-   finding codes.
+1. On your computer, always: the transaction holds exactly one operation, either the payment of
+   the recorded amount of XLM to the SideShift deposit address, or the merge into the address you
+   gave to `refund`. Anything else is refused, and Baret is not asked.
+2. When `BARET_API_KEY` is set: [Baret](https://baret-docs.vercel.app), a pre-sign transaction
+   firewall run by its own developers, reads the transaction and the accounts it touches and
+   answers whether it is safe to send. It is told to block a transaction that would merge the
+   account, change its signers or remove its master key; for the refund, which is a merge, the
+   merge is allowed. If Baret says it is not safe, the transaction is not sent, and the error
+   names Baret's reasons and finding codes. Findings Baret itself treats as advice, such as an
+   address on a watch list, are shown and do not stop the transaction.
 
-Baret gets the transaction before it is signed, and the one-time wallet's public address: never
-a secret word and never a signature. The transaction that is then signed and sent has the same
-hash, so what Baret judged is what goes out. Baret's docs do not say how long it keeps what it is
-sent.
+Baret gets the transaction before it is signed, the one-time wallet's public address and a label
+(`a-identity-trust-mcp:buy` or `:refund`): never a secret word and never a signature. The
+transaction that is then signed and sent has the same hash, so what Baret judged is what goes
+out. Baret keeps its last 10,000 analyses in memory until its server restarts, and any holder of a
+Baret key can read them, with the wallet address, the label and the verdict (Baret's Audit page).
 
 It fails closed. If Baret does not answer within 60 seconds, answers with an error, or gives no
-verdict, nothing is sent: run the same command again later (a refund waits too). The background
-`buy` tries again, as it does after any problem, and after 10 failures in a row it stops and
-`status` says why.
+verdict, nothing is sent; run the same command again later. The background `buy` tries again, as
+it does after any problem, and after 10 failures in a row it stops and `status` says why. A
+`refund` still sends the USDC and the ALGO home; only the merge of the Stellar wallet waits, and
+`refund` says it is not finished until that merge is sent.
 
-The Baret check needs a key of your own in `BARET_API_KEY`. It is free; create one once, and copy
-it from the answer, because it is shown only once:
+The Baret check needs a key of your own. It is free; create it with this command and copy it from
+the answer, because it is shown only once:
 
 ```bash
 curl -s -X POST https://baret-api-mainnet.onrender.com/v1/keys \
   -H 'content-type: application/json' -d '{"name":"a-identity-trust-mcp"}'
 ```
 
-Keep the key in your own environment, never in a file you share or commit. Without a key the
-Baret check is off, and every transaction that goes out without it prints one line saying so.
-That is the only way past it. The first check runs either way.
+A key works only on the Baret server that made it (one from Baret's testnet server does not work
+here), and it can stop working when that server restarts; then Baret answers HTTP 401 and the
+error says to make a new one. Export it as `BARET_API_KEY` in the shell where you run `buy`,
+before you run it: the background work keeps the setting it started with, and `buy` says on one
+line whether the check is on. Keep the key in your own environment, never in a file you share or
+commit. Without a key the Baret check is off, and every transaction that goes out without it says
+so in one line. That is the only way past it, also when Baret is down and you want your XLM back
+now. The first check runs either way.
 
 ### One prompt for Claude Code (paying with XLM)
 
