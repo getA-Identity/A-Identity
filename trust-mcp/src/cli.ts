@@ -21,7 +21,7 @@ import { spawn } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createStellarWallet, HORIZON, isStellarAddress, loadStellarWallet, readXlm, STELLAR_KEEP_XLM, stellarKeyfilePath } from './stellar.js'
-import { baretConfig, baretStatusLine } from './baret.js'
+import { baretConfig, baretRetryable, baretStatusLine, BaretRefused, StellarSendMismatch } from './baret.js'
 import { bridgeStatePath, exchangeUnderway, loadState, planIn, retireFiles, runBack, runIn } from './bridge.js'
 import { advanceBuy, buyStatePath, loadBuy, saveBuy, statusLines } from './buy.js'
 import { askOne, checkBeforePay, checksLedgerPath, explain, type Gate, type PayDecision, type Tool } from './checks.js'
@@ -283,6 +283,12 @@ export async function runCli(
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e)
             stamp(`Problem: ${msg}`)
+            // A refusal, or a Baret setting to fix, does not clear by trying again.
+            if (!baretRetryable(e)) {
+              const back = e instanceof BaretRefused || e instanceof StellarSendMismatch ? ` To get the XLM back instead: ${CMD} refund --to <YOUR STELLAR ADDRESS>` : ''
+              mark((s) => (s.stopped = `${msg}${back}`))
+              break
+            }
             if (++errors >= WORKER_MAX_ERRORS) {
               mark((s) => (s.stopped = `${msg} Run the buy command again to try again.`))
               break

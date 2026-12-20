@@ -111,7 +111,7 @@ async function sendXlmOnce(ctx: Ctx, st: BridgeState, rec: ShiftRec) {
   const acct = await readXlm(ctx.stellar.address, horizon, f)
   if (!acct.sequence) throw new Error('The Stellar wallet does not exist on the ledger yet.')
   const { hash, xdr, unsignedXdr } = buildXlmPayment(ctx.stellar, acct.sequence, { kind: 'pay', to: rec.depositAddress, amountXlm: rec.amount, memo: rec.depositMemo })
-  await preSignCheck(unsignedXdr, { kind: 'pay', from: ctx.stellar.address, to: rec.depositAddress, amountXlm: rec.amount }, { baret: ctx.baret, fetchImpl: f, out: ctx.out })
+  await preSignCheck(unsignedXdr, { kind: 'pay', from: ctx.stellar.address, to: rec.depositAddress, amountXlm: rec.amount, memo: rec.depositMemo }, { baret: ctx.baret, fetchImpl: f, out: ctx.out })
   rec.tx = hash
   saveState(ctx.statePath, st)
   await submitStellar(xdr, horizon, f)

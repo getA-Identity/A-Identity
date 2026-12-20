@@ -98,25 +98,32 @@ your own address (so do `stellar run` and `stellar return`). Before any of these
 Stellar mainnet, two checks run:
 
 1. On your computer, always: the transaction holds exactly one operation, either the payment of
-   the recorded amount of XLM to the SideShift deposit address, or the merge into the address you
-   gave to `refund`. Anything else is refused, and Baret is not asked.
+   the recorded amount of XLM to the SideShift deposit address with the memo SideShift gave, or
+   the merge into the address you gave to `refund`, with a fee of at most 0.01 XLM and a time
+   limit of at most 15 minutes. Anything else is refused, and Baret is not asked.
 2. When `BARET_API_KEY` is set: [Baret](https://baret-docs.vercel.app), a pre-sign transaction
    firewall run by its own developers, reads the transaction and the accounts it touches and
    answers whether it is safe to send. It is told to block a transaction that would merge the
    account, change its signers or remove its master key; for the refund, which is a merge, the
    merge is allowed. If Baret says it is not safe, the transaction is not sent, and the error
-   names Baret's reasons and finding codes. Findings Baret itself treats as advice, such as an
-   address on a watch list, are shown and do not stop the transaction.
+   names Baret's reasons and finding codes. Baret itself never blocks on its list of malicious
+   addresses; here, a listing of medium or high severity stops the transaction too. Other
+   findings Baret treats as advice are shown and do not stop it. After the first check, what
+   Baret adds is an independent reading of the transaction, its list of malicious addresses, and
+   a refusal when it cannot judge the transaction or the transaction would fail.
 
-Baret gets the transaction before it is signed, the one-time wallet's public address and a label
-(`a-identity-trust-mcp:buy` or `:refund`): never a secret word and never a signature. The
-transaction that is then signed and sent has the same hash, so what Baret judged is what goes
-out. Baret keeps its last 10,000 analyses in memory until its server restarts, and any holder of a
+Baret gets the unsigned form of the transaction, the one-time wallet's public address and a
+label (`a-identity-trust-mcp:buy` or `:refund`): never a secret word and never a signature. The
+signed form has the same hash and goes to Stellar only after Baret answers safe, so what Baret
+judged is what goes out. Only an `https://` address is accepted for `BARET_API_URL`, and an
+answer that redirects elsewhere is refused. Baret keeps its last 10,000 analyses in memory until its server restarts, and any holder of a
 Baret key can read them, with the wallet address, the label and the verdict (Baret's Audit page).
 
 It fails closed. If Baret does not answer within 60 seconds, answers with an error, or gives no
 verdict, nothing is sent; run the same command again later. The background `buy` tries again, as
-it does after any problem, and after 10 failures in a row it stops and `status` says why. A
+it does after any problem, and after 10 failures in a row it stops and `status` says why. When
+Baret refuses the transaction, or a setting has to be fixed (the key, the address), it stops at
+once and `status` says what to do. A
 `refund` still sends the USDC and the ALGO home; only the merge of the Stellar wallet waits, and
 `refund` says it is not finished until that merge is sent.
 

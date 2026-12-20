@@ -7,9 +7,12 @@
 - A pre-sign check on every Stellar mainnet transaction that `buy`, `refund`, `stellar run` and
   `stellar return` send from the one-time wallet. First, on this computer, the transaction must
   hold exactly the one operation the step means: the payment of the recorded amount of XLM to the
-  SideShift deposit address, or the merge into the address given to `refund`. Then Baret
-  (https://baret-docs.vercel.app) analyzes it before it is signed, with a policy that blocks
-  account merges (except for the refund, which is one), signer changes and master-key removal.
+  SideShift deposit address with its memo, or the merge into the address given to `refund`, with
+  a fee of at most 0.01 XLM and a time limit of at most 15 minutes. Then Baret
+  (https://baret-docs.vercel.app) analyzes its unsigned form, with a policy that blocks account
+  merges (except for the refund, which is one), signer changes and master-key removal; an
+  address Baret lists as malicious (medium or high) is refused here, since Baret never blocks on
+  it. A refusal or a setting to fix stops the background `buy` at once.
   Not safe, no answer within 60 s, an HTTP error or an answer without a verdict: nothing is sent,
   nothing is recorded as sent, and the error says why, with Baret's finding codes; a refused key
   (HTTP 401) or a server for another network says how to fix it instead of asking to run again.

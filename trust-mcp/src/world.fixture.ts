@@ -43,10 +43,12 @@ export function world() {
    * test sets another). down: the connection fails. hang: no answer until the caller gives up.
    */
   const baret = {
-    calls: [] as { url: string; headers: Headers; body: Record<string, unknown> }[],
+    calls: [] as { url: string; headers: Headers; body: Record<string, unknown>; redirect: RequestRedirect | undefined }[],
     answer: { status: 200, body: { safe: true, reasons: [], riskFindings: [], meta: { network: 'pubnet' } } as unknown },
     down: false,
     hang: false,
+    /** Headers arrive, the body never does. */
+    hangBody: false,
   }
   /** Every transaction envelope posted to Horizon, as it was sent. */
   const submitted: string[] = []
@@ -117,7 +119,7 @@ export function world() {
     // Baret
     if (url.origin === BARET) {
       if (path !== '/v1/analyze' || init?.method !== 'POST') return json({ error: { code: 'NOT_FOUND', message: `unexpected ${input}` } }, 404)
-      baret.calls.push({ url: input, headers: new Headers(init.headers), body: JSON.parse(String(init.body)) as Record<string, unknown> })
+      baret.calls.push({ url: input, headers: new Headers(init.headers), body: JSON.parse(String(init.body)) as Record<string, unknown>, redirect: init.redirect })
       order.push('baret')
       if (baret.down) throw new TypeError('fetch failed')
       if (baret.hang) {
@@ -128,6 +130,7 @@ export function world() {
           signal.addEventListener('abort', () => reject(signal.reason))
         })
       }
+      if (baret.hangBody) return new Response(new ReadableStream({ start() {} }), { status: 200 })
       return json(baret.answer.body, baret.answer.status)
     }
     // SideShift

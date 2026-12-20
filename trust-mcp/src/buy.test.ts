@@ -10,7 +10,7 @@ import { retireFiles } from './bridge.js'
 import { runCli } from './cli.js'
 import { loadWallet } from './wallet.js'
 import { loadStellarWallet } from './stellar.js'
-import { ALGOD, HORIZON, ORACLE, world } from './world.fixture.js'
+import { ALGOD, BARET, HORIZON, ORACLE, world } from './world.fixture.js'
 import { CMD } from './version.js'
 
 /** The command this build prints, escaped for a RegExp, so the version is never hard-coded here. */
@@ -358,4 +358,19 @@ test('state left without its wallets is set aside, so new wallets are never take
   assert.match(out, /at least 44 XLM/)
   assert.doesNotMatch(out, /at least 15 XLM/)
   assert.equal(loadBuy(env.A_IDENTITY_BUY_STATE).round, 1)
+})
+
+test('a Baret refusal stops the background buy at once, with nothing sent and the way to get the XLM back', async () => {
+  const { w, env, run, burner } = cliWorld({ isAlive: () => false })
+  Object.assign(env, { BARET_API_KEY: 'baret_test_placeholder_not_a_key', BARET_API_URL: BARET })
+  w.baret.answer = { status: 200, body: { safe: false, reasons: ['The transaction would fail'], riskFindings: [{ code: 'SIMULATION_FAILED', severity: 'high', message: 'x' }] } }
+  const start = await run('buy')
+  assert.ok(start.split('\n').includes('Baret pre-sign check: on. Every Stellar transaction is checked by Baret before it is sent.'))
+  w.xlm.set(burner(start), 60)
+  await run('buy', '--worker')
+  assert.equal(w.baret.calls.length, 1, 'asked once, not ten times')
+  assert.equal(w.submitted.length, 0, 'nothing reached Horizon')
+  const stopped = loadBuy(env.A_IDENTITY_BUY_STATE).stopped ?? ''
+  assert.match(stopped, /^Baret refused this transaction, so it was not sent: The transaction would fail\. Finding codes: SIMULATION_FAILED\. To get the XLM back instead: /)
+  assert.match(stopped, new RegExp(`${cmd} refund --to <YOUR STELLAR ADDRESS>$`))
 })
