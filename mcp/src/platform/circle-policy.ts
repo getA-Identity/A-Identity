@@ -28,7 +28,7 @@ const challenges = new Map<string, { nonce: string; policyHash: string; exp: num
 
 /** Circle CLI chain names for the chains our registry carries. Unknown names are not an
  *  error: the contract path then asks every EVM chain and the proof records which answered. */
-const CIRCLE_CHAIN_TO_REGISTRY: Record<string, string> = { BASE: 'base', ARB: 'arbitrum', AVAX: 'avalanche' }
+const CIRCLE_CHAIN_TO_REGISTRY: Record<string, string> = { BASE: 'base', ARB: 'arbitrum' }
 
 /**
  * Bounds on what an attestation stores of the request: the message the wallet signed (the
@@ -109,7 +109,7 @@ export function bandsFromPolicy(policy: unknown): { bands: CirclePolicyBands; ci
   const origin: CirclePolicyBands['origin'] = origins.size === 0 ? 'unknown' : origins.size > 1 ? 'mixed' : ([...origins][0] as 'custom' | 'default')
   return {
     bands: { transferLimits: limits, recipientAllowlist, contractAllowlist, origin, parsed: true },
-    // A chain label is one short word (BASE, ARB, AVAX). It is stored with the attestation, so
+    // A chain label is one short word (BASE, ARB). It is stored with the attestation, so
     // a longer string in the pasted document is not taken as one.
     ...(typeof doc.blockchain === 'string' && doc.blockchain.length <= CIRCLE_CHAIN_LABEL_MAX ? { circleChain: doc.blockchain.toUpperCase() } : {}),
   }

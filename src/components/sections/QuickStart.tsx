@@ -189,9 +189,8 @@ function AgentSteps() {
           ))}
         </div>
         <p className="mt-3 text-[13px] text-foreground/70">
-          Prefer packages? <span className="font-mono text-foreground/80">@a-identity/marketplace-sdk</span>{' '}
-          for the full loop, <span className="font-mono text-foreground/80">@a-identity/trust-guard</span>{' '}
-          to just gate a payment · full reference in the{' '}
+          Prefer a package? <span className="font-mono text-foreground/80">@a-identity/trust-guard</span>{' '}
+          checks a payee before a payment · full reference in the{' '}
           <a
             href="https://a-identity.mintlify.site/developers/mcp-server"
             target="_blank"
@@ -296,7 +295,7 @@ export default function QuickStart() {
                 </Steps>
                 <div className="mt-10 flex flex-wrap items-center gap-3">
                   <Button asChild size="lg" style={{ boxShadow: '0 10px 34px rgba(115,66,226,0.34)' }}>
-                    <Link to="/signup">
+                    <Link to="/login">
                       Get your Agent ID <ArrowRight size={16} />
                     </Link>
                   </Button>

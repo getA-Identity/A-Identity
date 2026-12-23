@@ -15,9 +15,9 @@
 import { CHAINS, CHAIN_BY_ID, type Chain } from './chains'
 import type { Eip1193 } from './evm-chain'
 
-// The chain switch and the rejection test live in evm-chain.ts, which has no runtime imports so
-// the Arc vault's send path can be tested under Node; every caller still imports them from here.
-export { askForAnotherAccount, ensureEvmChain, evmChainHex, isWalletRejection, walletChainName, type Eip1193 } from './evm-chain'
+// The chain switch lives in evm-chain.ts, which has no runtime imports so the Arc vault's send
+// path can be tested under Node; wallet screens import it from here.
+export { askForAnotherAccount, ensureEvmChain, type Eip1193 } from './evm-chain'
 
 export type WalletOption = {
   id: string
@@ -71,16 +71,6 @@ export function getInjectedWallets(): WalletOption[] {
     }
   }
   return list
-}
-
-/**
- * The best available injected EIP-1193 provider: EIP-6963 discovery first, legacy
- * `window.ethereum` as a fallback. Use this instead of reaching into `window.ethereum`
- * directly, so every surface (login, x402 payment, and more) selects wallets the same way.
- */
-export function getActiveInjectedProvider(): Eip1193 | null {
-  refreshInjectedWallets()
-  return getInjectedWallets()[0]?.provider ?? null
 }
 
 /**

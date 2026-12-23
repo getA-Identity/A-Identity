@@ -17,7 +17,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import algosdk from 'algosdk'
-import { KeyPair } from '@near-js/crypto'
 import { Keypair } from '@stellar/stellar-sdk'
 import { MAX_JSON_DEPTH } from './json-text.js'
 import { ARC_CHAIN, getChainById } from './chains/index.js'
@@ -28,10 +27,6 @@ import { algorandRailServeTool, algorandRailStatus } from './x402-algorand/rail.
 import { railServeTool as gatewayServeTool, railStatus as gatewayStatus } from './x402-gateway/rail.js'
 import { clearKindCache, type GatewayDeps, type GatewayKind } from './x402-gateway/facilitator.js'
 import { celoServeTool, celoToolRequirements, celoX402Status } from './celo-x402.js'
-import { __resetNearX402ForTests, NEAR_X402_PAY_TO, nearX402Check, type NearX402Deps } from './near-x402/rail.js'
-import { __resetRelayForTests } from './near-x402/relay.js'
-import { fakeNear } from './near-x402/fake-near.js'
-import type { NearCheckAnswer } from './near-check/check.js'
 import { decodePayment } from './verify-then-pay/core.js'
 import { settleNano } from './nanopay.js'
 
@@ -188,42 +183,6 @@ test('Celo rail: a payment document one level past the nesting limit is answered
     unreadable: { httpStatus: 402, reason: 'malformed payment header (PAYMENT-SIGNATURE or X-PAYMENT): expected base64 of an x402 v2 payment payload in JSON' },
   })
   assert.deepEqual(facilitatorCalls, [])
-})
-
-test('NEAR rail: a payment document one level past the nesting limit is answered as a header that cannot be read, and one at the limit is read', async () => {
-  __resetNearX402ForTests()
-  __resetRelayForTests()
-  const relayer = 'x402-relayer.a-identity.testnet'
-  const relayerKey = KeyPair.fromRandom('ed25519')
-  // A NEAR testnet that answers the reads a challenge needs: the relayer, its key, and the token.
-  const chain = fakeNear({
-    token: getChainById('near-testnet')!.documentedTokens!.find((t) => t.symbol === 'USDC')!.address,
-    accounts: {
-      [relayer]: { amount: '2000000000000000000000000', keys: { [relayerKey.getPublicKey().toString()]: { nonce: 100n, permission: 'FullAccess' } } },
-      [NEAR_X402_PAY_TO]: {},
-    },
-    registered: [NEAR_X402_PAY_TO],
-  })
-  const deps: NearX402Deps = {
-    env: { NEAR_X402_RELAYER_ACCOUNT: relayer, NEAR_X402_RELAYER_KEY: relayerKey.toString() },
-    fetchImpl: chain.fetch,
-    check: async (account) => ({ account, verdict: 'WARN' }) as unknown as NearCheckAnswer,
-    loadSpent: async () => [],
-    persistSpent: async () => {},
-    log: () => {},
-    sleep: async () => {},
-    pollMs: 0,
-    lookupMs: 0,
-  }
-  const serve = async (header: string) => {
-    const out = await nearX402Check({ account: 'aid-demo-merchant.testnet', paymentHeader: header }, deps)
-    return { httpStatus: out.httpStatus, refused: out.body.refused }
-  }
-  await holds(serve, { x402Version: 2, accepted: { scheme: 'exact', network: 'near:mainnet' }, payload: { signedDelegateAction: 'AAAA' } }, {
-    read: { httpStatus: 402, refused: { code: 'wrong_network', reason: 'accepted.network is "near:mainnet", and this resource asks for exactly "near:testnet"' } },
-    unreadable: { httpStatus: 402, refused: { code: 'malformed_payload', reason: 'PAYMENT-SIGNATURE is not base64 of an x402 v2 payment payload ({ x402Version, accepted, payload })' } },
-  })
-  assert.equal(chain.calls.filter((c) => c.method === 'send_tx').length, 0)
 })
 
 test('verify-then-pay: a payment document one level past the nesting limit is answered as a header that cannot be read, and one at the limit is read', async () => {

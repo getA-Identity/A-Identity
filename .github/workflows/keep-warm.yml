@@ -1,18 +1,18 @@
 name: keep-warm
 
 # Keep the free-tier Render backend from spinning down (it sleeps after ~15 min idle,
-# then needs ~50s to wake — which, through the Vercel proxy's ~30s cap, shows up as a
+# then needs ~50s to wake, which, through the Vercel proxy's ~30s cap, shows up as a
 # hard 502 in the app). Pinging /health every ~10 min keeps it hot so a live demo never
 # hits a cold start. This is the free mitigation; the definitive fix is upgrading Render
-# to a paid Starter plan (no spin-down) — see README "Reliability / keeping the backend warm".
+# to a paid Starter plan (no spin-down), see README "Reliability / keeping the backend warm".
 on:
   schedule:
     - cron: '*/10 * * * *' # every 10 minutes (GitHub may delay under load; margin vs the 15-min idle window)
   workflow_dispatch: {} # allow a manual "wake it now" run
 
-# Override in repo Settings → Secrets and variables → Actions → Variables if the host changes.
-# ASP_URL is the OKX ASP gateway (a second free Render service); set the repo variable
-# ASP_URL to its real host once created (default assumes it is named "a-identity-asp").
+# Override in repo Settings, Secrets and variables, Actions, Variables if the host changes.
+# ASP_URL is the standalone trust tools service (mcp/src/asp-gateway.ts, declared in
+# render.yaml as "a-identity-asp"), a second free Render service that sleeps the same way.
 env:
   BACKEND_URL: ${{ vars.BACKEND_URL || 'https://a-identity-backend.onrender.com' }}
   ASP_URL: ${{ vars.ASP_URL || 'https://a-identity-asp.onrender.com' }}
@@ -36,16 +36,16 @@ jobs:
           # Do not fail the workflow: a transient miss shouldn't spam failure emails.
           exit 0
 
-      - name: Ping the OKX ASP gateway /health until it responds
+      - name: Ping the trust tools service /health until it responds
         run: |
           for i in $(seq 1 12); do
             code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$ASP_URL/health" || echo 000)
             echo "asp attempt $i -> HTTP $code"
             if [ "$code" = "200" ]; then
-              echo "asp gateway is warm"
+              echo "trust tools service is warm"
               break
             fi
             sleep 8
           done
-          # The ASP service may not exist yet (before the demo) — never fail the run.
+          # Same as above: a transient miss does not fail the run.
           exit 0

@@ -30,7 +30,7 @@ export function Row({
 
 /** `label` is the switch's accessible name: the control is icon-only, so without it a
  *  screen reader announces "switch, checked" and never says what was switched. */
-export function Toggle({
+function Toggle({
   on,
   danger,
   onChange,

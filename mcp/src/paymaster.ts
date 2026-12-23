@@ -100,7 +100,7 @@ export async function paymasterStatus(
  * Circle Paymaster reads its instructions from `paymasterData`: a version byte, the USDC
  * address being permitted, the permitted amount, and the account's EIP-2612 signature.
  * Callers pass this to a bundler alongside the UserOperation; Circle Paymaster is only
- * the paymaster, so a bundler (Pimlico, in our case) is still required.
+ * the paymaster, so a bundler is still required.
  */
 export function encodePaymasterData(input: {
   usdc: `0x${string}`

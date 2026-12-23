@@ -150,7 +150,7 @@ test('the rail resolves Base by CAIP-2 and by slug, and refuses a network it was
   assert.match(other.reason ?? '', /does not sell on/)
 })
 
-test('prices are read from the OKX listing table, not restated, and agree with the EIP-3009 rail', () => {
+test('prices are read from the shared price list, not restated, and agree with the EIP-3009 rail', () => {
   for (const t of GATEWAY_TOOLS) {
     assert.equal(toolPriceUsd(t), Number(PRICES[`POST /tools/${t}`].replace('$', '')))
   }

@@ -5,7 +5,7 @@ order. Dates appear on things that already happened and on the program milestone
 signed, nowhere else. Every shipped item names the day it landed and a place to check it.
 The same data renders https://a-identity.xyz/roadmap.
 
-Updated 2026-11-11.
+Updated 2026-12-23.
 
 ## How to read this
 
@@ -34,18 +34,17 @@ The rules this document keeps:
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Identity | 1 | 0 | 0 | 1 | 0 |
 | Spending limits | 12 | 0 | 1 | 0 | 0 |
-| Payment rails | 4 | 0 | 0 | 2 | 1 |
-| Chains | 6 | 0 | 0 | 0 | 1 |
+| Payment rails | 4 | 0 | 0 | 1 | 1 |
+| Chains | 6 | 0 | 0 | 0 | 0 |
 | Platform and console | 4 | 0 | 0 | 1 | 1 |
 | Trust and security | 7 | 2 | 0 | 0 | 1 |
 | Ecosystem | 5 | 0 | 1 | 0 | 1 |
-| **All tracks** | **39** | **2** | **2** | **4** | **5** |
+| **All tracks** | **39** | **2** | **2** | **3** | **4** |
 
-Chains in the registry: 9 live (Arc Mainnet, Circle Arc (Testnet), Stellar, Algorand,
-Base, Robinhood Chain, Arbitrum One, OKX X Layer, Celo), 5 beta (Stellar Testnet, Algorand
-Testnet, Robinhood Chain Testnet, Celo Sepolia (Testnet), NEAR Testnet), 1 planned
-(Avalanche C-Chain). Read from `mcp/src/chains/registry.ts` through its generated mirror,
-never typed here.
+Chains in the registry: 8 live (Arc Mainnet, Circle Arc (Testnet), Stellar, Algorand,
+Base, Robinhood Chain, Arbitrum One, Celo), 4 beta (Stellar Testnet, Algorand Testnet,
+Robinhood Chain Testnet, Celo Sepolia (Testnet)). Read from `mcp/src/chains/registry.ts`
+through its generated mirror, never typed here.
 
 ## Shipped
 
@@ -72,13 +71,13 @@ Newest first. Each item names the day it landed and where to check it.
 
   Evidence: [The server side](mcp/src/feedback.ts), [The widget](src/components/feedback/FeedbackWidget.tsx).
 
-- **/stats and /proof read one list of settlement logs** (2026-10-22; Trust and security)
+- **One list of settlement logs behind every count** (2026-10-22; Trust and security)
 
-  The two pages used to carry their own lists of which logs exist and drifted apart. One
-  module now feeds both, and a log that fails to answer is an error on the page, never a
-  zero.
+  Two pages used to carry their own lists of which logs exist and drifted apart. One
+  module now feeds every count, and a log that fails to answer is an error on the page,
+  never a zero.
 
-  Evidence: [Network stats](https://a-identity.xyz/stats), [The proof index](https://a-identity.xyz/proof), [The shared spec](src/lib/settlement-logs.ts).
+  Evidence: [The proof index](https://a-identity.xyz/proof), [The shared spec](src/lib/settlement-logs.ts).
 
 - **Arc Acceleration Season progress, computed from the logs** (2026-10-19; Ecosystem)
 
@@ -107,7 +106,7 @@ Newest first. Each item names the day it landed and where to check it.
   wired, so KYA stays off-chain everywhere we sell, and X Layer sells nothing since the
   OKX.AI delisting.
 
-  Chains: Arc Mainnet, Base, Arbitrum One, Robinhood Chain, OKX X Layer, Celo, Stellar. Evidence: [The proof index](https://a-identity.xyz/proof).
+  Chains: Arc Mainnet, Base, Arbitrum One, Robinhood Chain, Celo, Stellar. Evidence: [The proof index](https://a-identity.xyz/proof).
 
 - **Stellar SoW 2, D3: an owner action signed by a device passkey** (2026-10-04; Spending limits)
 
@@ -193,7 +192,7 @@ Newest first. Each item names the day it landed and where to check it.
   answer, written for someone who has never heard of an AI agent. The detailed report
   costs five dollars, bought from your own Algorand wallet, and the page says who pays.
 
-  Chains: Algorand. Evidence: [Run a check](https://a-identity.xyz/check/algorand), [Algorand on A-Identity](https://a-identity.xyz/algorand).
+  Chains: Algorand. Evidence: [Run a check](https://a-identity.xyz/check/algorand).
 
 - **Arc Mainnet vault: agent key split from owner key, source verified** (2026-09-25; Spending limits)
 
@@ -206,8 +205,9 @@ Newest first. Each item names the day it landed and where to check it.
 - **A SEP-1 stellar.toml, a Soroswap quote labeled as a quote, and the stock x402 payload** (2026-09-20; Payment rails)
 
   The Stellar rail accepts the payload shape a stock @x402/stellar client sends, the site
-  publishes a stellar.toml that also states what it does not claim, and the passkey page
-  quotes a swap off the Soroswap router live, saying plainly it is only a quote.
+  publishes a stellar.toml that also states what it does not claim, and the console quoted
+  a swap off the Soroswap router live, saying plainly it was only a quote. That quote is
+  no longer offered.
 
   Chains: Stellar, Stellar Testnet. Evidence: [stellar.toml](https://a-identity.xyz/.well-known/stellar.toml), [The Stellar page](https://a-identity.xyz/stellar).
 
@@ -299,7 +299,7 @@ Newest first. Each item names the day it landed and where to check it.
   USDC under a 1 USDC daily cap, walked through the same settle-refuse-freeze-override
   ladder as the Stellar releases.
 
-  Chains: Algorand, Algorand Testnet. Evidence: [Algorand proof](https://a-identity.xyz/proof/algorand), [Algorand on A-Identity](https://a-identity.xyz/algorand).
+  Chains: Algorand, Algorand Testnet. Evidence: [Algorand proof](https://a-identity.xyz/proof/algorand), [Run a check on Algorand](https://a-identity.xyz/check/algorand).
 
 - **Base went live** (2026-08-28; Chains)
 
@@ -447,9 +447,9 @@ Newest first. Each item names the day it landed and where to check it.
   our own buyer wallet, published with transaction hashes.
 
   OKX.AI delisted the listing on 2026-09-26. The gateway answers in free mode and nothing
-  sells on X Layer now; the identity reads there stay live.
+  of ours sells on X Layer now.
 
-  Chains: OKX X Layer. Evidence: [The settlement proof](https://a-identity-asp.onrender.com/proof), [The proof index](https://a-identity.xyz/proof).
+  Evidence: [The settlement proof](https://a-identity-asp.onrender.com/proof), [The proof index](https://a-identity.xyz/proof).
 
 - **The first AgentSpendPolicy vault: on-chain spend limits on Arc** (2026-07-10; Spending limits)
 
@@ -528,15 +528,6 @@ What follows the current work, in order. Undated, deliberately.
   recommendation are done; the prototype follows the Arc x402 rail's durable-store
   discipline.
 
-- **X Layer: a rail that sells again** (Payment rails)
-
-  Identity reads on X Layer are live; the paid listing was delisted on 2026-09-26 and
-  nothing sells there now. The payment rail returns as one deliberate listing update, with
-  the OKX payment-surface expansion (subscription-style monitoring, an escrow-gated tool,
-  batched settlement) bundled into it.
-
-  Chains: OKX X Layer.
-
 - **Spend preflight in the console** (Platform and console)
 
   The API is live. The Permissions screen gets a would-this-pass panel that runs the whole
@@ -565,15 +556,6 @@ Direction rather than schedule: known and wanted, not dated.
 
   One quote layer answering 402s with the union of rails we accept (x402 exact,
   Nanopayments, MPP session) and routing settlement.
-
-- **Avalanche, the only planned entry in the registry** (Chains)
-
-  The descriptor is there and the canonical ERC-8004 identity and reputation registries
-  are already live on the chain, deployed by their authors. What is missing is ours: an
-  agent on them and a rail pointed at them. It stays planned until both exist, because a
-  descriptor is not an integration.
-
-  Chains: Avalanche C-Chain.
 
 - **Cross-operator Sybil detection** (Trust and security)
 

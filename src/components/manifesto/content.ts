@@ -342,7 +342,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
 ]
 
 /** Our own row, built from the live chain counts so the numbers cannot go stale. */
-export function ourRow(counts: { live: number; beta: number; planned: number }): LandscapeRow {
+export function ourRow(counts: { live: number; beta: number }): LandscapeRow {
   return {
     name: 'A-Identity',
     who: 'A-Identity, open source. Composes ERC-8004, x402 and MCP rather than replacing them.',
@@ -351,7 +351,7 @@ export function ourRow(counts: { live: number; beta: number; planned: number }):
     limits:
       'In an AgentSpendPolicy vault with separate owner and operator roles, which reverts an agent payment past the caps. A server pre-check and the Circle wallet screening sit around it.',
     access: 'Open. No key for reads, no sign-in for the explorer or the proof pages.',
-    status: `${counts.live} chains live, ${counts.beta} in beta, ${counts.planned} planned, per the chain registry. Nearly every mainnet payment so far is our own and labeled internal; the few checks paid by wallets off our internal lists are labeled external. On Stellar pubnet the vault owner signs from their own wallet, and so does the owner of an Arc Mainnet vault deployed from /app/vault/arc; the EVM mainnet vaults we deployed ourselves are owned by the former operating wallet, an address A-Identity retired on 2026-11-11, so those vaults are retired and not ours any more, as the proof pages say.`,
+    status: `${counts.live} chains live and ${counts.beta} in beta, per the chain registry. Nearly every mainnet payment so far is our own and labeled internal; the few checks paid by wallets off our internal lists are labeled external. On Stellar pubnet the vault owner signs from their own wallet, and so does the owner of an Arc Mainnet vault deployed from /app/vault/arc; the EVM mainnet vaults we deployed ourselves are owned by the former operating wallet, an address A-Identity retired on 2026-11-11, so those vaults are retired and not ours any more, as the proof pages say.`,
     refs: [],
     ours: true,
   }

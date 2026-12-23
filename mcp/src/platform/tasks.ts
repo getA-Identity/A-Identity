@@ -86,9 +86,9 @@ const locksInFlight = new Set<string>()
 const ESCROW_LOCK_STALE_MS = 3 * 60_000
 
 /**
- * True while a task's escrow lock is still running. Release and refund are refused then, and
- * the house worker leaves the task alone, because the lock has not said yet which on-chain job
- * (if any) holds the money: settling now would settle a different one.
+ * True while a task's escrow lock is still running. Release and refund are refused then,
+ * because the lock has not said yet which on-chain job (if any) holds the money: settling now
+ * would settle a different one.
  */
 export function escrowLocking(task: Pick<Task, 'escrowLockingAt'> & { id?: string }, now: number = Date.now()): boolean {
   if (task.id !== undefined && locksInFlight.has(task.id)) return true
@@ -273,141 +273,6 @@ export function deliverTask(taskId: string, deliverable: string, caller?: string
   pushActivity(agent, `Delivered task ${task.id}`)
   save(state)
   return task
-}
-
-// ── the house worker's side ─────────────────────────────────────────────────────────
-//
-// Some worker agents are operated by the platform itself. The operator names them in
-// HOUSE_WORKER_AGENT_IDS, and ../house-worker delivers their hires from inside this process.
-// Nothing here decides which agents those are: every function takes the set the worker was
-// started with, and a task hired from any other agent is refused, whatever the caller says.
-
-/** Funded tasks hired from one of the given agents, oldest first: the house worker's queue. */
-export function listFundedTasksForAgents(agentIds: ReadonlySet<string>): Task[] {
-  if (agentIds.size === 0) return []
-  return state.tasks
-    .filter((t) => t.status === 'funded' && agentIds.has(t.agentId) && !escrowLocking(t))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-}
-
-/**
- * The house worker delivers a result. The allowlist stands in for ownsAgent, and the row
- * records that the platform delivered it and with which model, so a card can say so.
- * funded -> delivered.
- */
-export function deliverHouseTask(input: {
-  taskId: string
-  deliverable: string
-  model: string
-  allowedAgentIds: ReadonlySet<string>
-}): Task | { error: string } {
-  const task = state.tasks.find((t) => t.id === input.taskId)
-  if (!task) return { error: 'Unknown task' }
-  if (!input.allowedAgentIds.has(task.agentId)) return { error: 'Forbidden: the hired agent is not a house worker' }
-  const agent = state.agents.find((a) => a.id === task.agentId)
-  if (!agent) return { error: 'Unknown agent' }
-  const deliverable = String(input.deliverable ?? '').trim()
-  if (!deliverable) return { error: 'An empty result is not a delivery' }
-  if (!canTransition(task.status, 'delivered')) return { error: `Cannot deliver from status ${task.status}` }
-  task.deliverable = deliverable.slice(0, 5000)
-  task.deliveredBy = 'house'
-  task.deliveredAt = new Date().toISOString()
-  task.deliveryModel = String(input.model ?? '').slice(0, 80)
-  delete task.workerNote
-  transitionTask(task, 'delivered')
-  pushActivity(agent, `Delivered task ${task.id} (A-Identity house worker)`)
-  save(state)
-  return task
-}
-
-/**
- * The house worker says why a task is still waiting and, when it tried, how many tries that
- * makes. The task stays funded: a note is not a delivery, and the client can still refund it.
- * A note that repeats the stored one writes nothing.
- */
-export function noteHouseTask(input: {
-  taskId: string
-  note: string
-  /** The attempt count after this one. Left out when nothing was tried. */
-  attempts?: number
-  allowedAgentIds: ReadonlySet<string>
-}): Task | { error: string } {
-  const task = state.tasks.find((t) => t.id === input.taskId)
-  if (!task) return { error: 'Unknown task' }
-  if (!input.allowedAgentIds.has(task.agentId)) return { error: 'Forbidden: the hired agent is not a house worker' }
-  if (task.status !== 'funded') return { error: `Cannot note a task in status ${task.status}` }
-  const note = String(input.note ?? '').trim().slice(0, 300)
-  const attempts =
-    typeof input.attempts === 'number' && Number.isInteger(input.attempts) && input.attempts >= 0
-      ? Math.min(input.attempts, 99)
-      : task.workerAttempts
-  if (task.workerNote === note && task.workerAttempts === attempts) return task
-  task.workerNote = note
-  if (attempts !== undefined) task.workerAttempts = attempts
-  task.updatedAt = new Date().toISOString()
-  save(state)
-  return task
-}
-
-/** The most model calls one task may ever take, whatever came of them. */
-export const HOUSE_CALLS_PER_TASK = 6
-
-/**
- * The house worker records that it is about to call a model for a task. Written BEFORE the
- * call, so a call that fails, is cut off or is thrown away still counts: it is billed either
- * way, and the ceilings exist to bound the bill. Refused for a task that is no longer waiting,
- * so a hire cancelled a moment ago costs nothing.
- */
-export function claimHouseCall(input: { taskId: string; allowedAgentIds: ReadonlySet<string> }): Task | { error: string } {
-  const task = state.tasks.find((t) => t.id === input.taskId)
-  if (!task) return { error: 'Unknown task' }
-  if (!input.allowedAgentIds.has(task.agentId)) return { error: 'Forbidden: the hired agent is not a house worker' }
-  if (task.status !== 'funded') return { error: `Cannot work a task in status ${task.status}` }
-  if (escrowLocking(task)) return { error: STILL_LOCKING }
-  const calls = task.workerCalls ?? []
-  if (calls.length >= HOUSE_CALLS_PER_TASK) return { error: 'This task has used every model call it may take' }
-  task.workerCalls = [...calls, new Date().toISOString()]
-  save(state)
-  return task
-}
-
-/**
- * The house worker gives back the call it recorded for a task, after a failure that was on the
- * operator's side and not about the job.
- *
- * `billable: false` is for an answer that proves no model ran: the API turned the request away
- * over the credential, the account or the rate. The record is removed, so the failure costs
- * the task, its client and the day nothing, and the work goes on the moment the cause is fixed.
- *
- * `billable: true` is for a failure that may still have been billed: the service broke, or no
- * answer came back. The call stops counting against the task and its client, who did nothing
- * wrong, and keeps counting against the day, which is the ceiling that bounds the bill.
- */
-export function releaseHouseCall(input: { taskId: string; billable: boolean; allowedAgentIds: ReadonlySet<string> }): Task | { error: string } {
-  const task = state.tasks.find((t) => t.id === input.taskId)
-  if (!task) return { error: 'Unknown task' }
-  if (!input.allowedAgentIds.has(task.agentId)) return { error: 'Forbidden: the hired agent is not a house worker' }
-  const calls = task.workerCalls ?? []
-  const last = calls[calls.length - 1]
-  if (last === undefined) return { error: 'This task has no recorded call to give back' }
-  task.workerCalls = calls.slice(0, -1)
-  if (input.billable) task.workerOutageCalls = [...(task.workerOutageCalls ?? []), last]
-  save(state)
-  return task
-}
-
-/** Model calls the house worker made at or after `sinceIso`. For everyone, that is every call
- *  that may have been billed, the ones given back after an outage included. For one client it
- *  is only the calls that count against a client. Read from the stored rows, so a restart does
- *  not reset a ceiling. */
-export function countHouseCallsSince(sinceIso: string, client?: string): number {
-  let n = 0
-  for (const t of state.tasks) {
-    if (client !== undefined && t.client !== client) continue
-    for (const at of t.workerCalls ?? []) if (at >= sinceIso) n++
-    if (client === undefined) for (const at of t.workerOutageCalls ?? []) if (at >= sinceIso) n++
-  }
-  return n
 }
 
 /**

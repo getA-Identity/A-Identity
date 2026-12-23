@@ -24,7 +24,7 @@
  *     the fix, so the arms are mapped deliberately and `pending` is NOT called success:
  *     a submitted-but-unconfirmed policy write has not changed the policy yet.
  */
-import { getChainById, CHAINS, addressUrl, isNearAccountId } from '../chains/index.js'
+import { getChainById, CHAINS, addressUrl } from '../chains/index.js'
 import type { BroadcastHooks, ChainDescriptor, VaultResult } from '../chains/types.js'
 import type { PlatformAgent } from './core.js'
 
@@ -146,21 +146,14 @@ async function stellar(chain: ChainDescriptor) {
 /** True for a chain whose vaults this platform cannot speak to: no adapter here, so every
  *  vault call refuses before it reaches the Soroban adapter, the only non-EVM one there is. */
 function hasNoVaultPort(chain: ChainDescriptor): boolean {
-  return chain.ecosystem === 'algorand' || chain.ecosystem === 'near'
+  return chain.ecosystem === 'algorand'
 }
 
 /** The one refusal every vault write shares on a chain with no vault port yet. The
  *  AgentSpendPolicy exists in Solidity and Rust; the Algorand (AVM) port is planned and
  *  routing its calls into the Soroban adapter would produce StrKey errors wearing the
- *  wrong chain's name. NEAR is refused the same way, in its own words: no NEAR adapter is
- *  wired into the platform, and the sentence does not depend on what is deployed there. */
+ *  wrong chain's name. */
 function noVaultPortYet(chain: ChainDescriptor): VaultWriteResult {
-  if (chain.ecosystem === 'near') {
-    return {
-      ok: false,
-      reason: `The platform does not operate vaults on ${chain.name}: no NEAR vault adapter is wired here, so nothing was submitted.`,
-    }
-  }
   return {
     ok: false,
     reason: `No AgentSpendPolicy vault is deployed on ${chain.name} yet; the ${chain.ecosystem} port is planned and nothing was submitted.`,
@@ -359,12 +352,9 @@ export async function payFromVault(
  *
  * Only Stellar has a reader of its own here, and today that covers every hash this can be
  * asked about. A vault is recorded on an agent only when one was deployed on Arc or Stellar
- * (platform/vault.ts), and a chain with no vault port (Algorand, NEAR) refuses every vault
- * call before anything is broadcast. So every other hash held for an agent was sent by the
- * Arc rails, and Arc's reader is the right one. Before platform/vault.ts may record a NEAR
- * vault, the NEAR vault work must add a NEAR reader here, and a stop like the Stellar one in
- * platform/instructions.ts so that vault's payments never fall through to the Arc rails;
- * otherwise a NEAR hash would be asked of Arc.
+ * (platform/vault.ts), and a chain with no vault port (Algorand) refuses every vault call
+ * before anything is broadcast. So every other hash held for an agent was sent by the Arc
+ * rails, and Arc's reader is the right one.
  */
 export async function vaultReceiptStatus(agent: PlatformAgent | undefined, hash: string, held?: { nonce?: number; from?: string }) {
   const chain = agent?.vaultAddress ? vaultChainFor(agent) : null
@@ -529,9 +519,7 @@ export function vaultPolicyPlan(input: {
 
 /** The address shape this chain's vault allowlist accepts. An EVM vault takes 0x
  *  addresses; a Soroban one takes StrKey, and mirroring one onto the other silently
- *  writes an entry that can never match a payee. A NEAR payee is an account id, so only
- *  a valid one is kept: a checksummed 0x address is not one (NEAR ids are lowercase), and
- *  a lowercase one is kept because on NEAR it names that key's eth-implicit account.
+ *  writes an entry that can never match a payee.
  *  Exhaustive on purpose: a new ecosystem is a compile error here, not a silent default. */
 export function allowlistEntriesFor(chain: ChainDescriptor, entries: string[]): string[] {
   switch (chain.ecosystem) {
@@ -539,8 +527,6 @@ export function allowlistEntriesFor(chain: ChainDescriptor, entries: string[]): 
       return entries.filter((x) => /^0x[0-9a-fA-F]{40}$/.test(x))
     case 'algorand':
       return entries.filter((x) => /^[A-Z2-7]{58}$/.test(x))
-    case 'near':
-      return entries.filter((x) => isNearAccountId(x))
     case 'stellar':
       return entries.filter((x) => /^[GC][A-Z2-7]{55}$/.test(x))
   }

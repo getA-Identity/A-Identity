@@ -130,7 +130,7 @@ const GROUPS: Group[] = [
       },
       {
         q: `Is Arc live on mainnet?`,
-        a: `Arc is currently available as a public testnet. Any Arc activity should be described as testnet activity until mainnet is available.`,
+        a: `Yes, since 2026-09-16. Our paid checks settle on Arc Mainnet in USDC, and an owner can deploy a spending vault there. Hosted wallets, escrow and KYA records still run on Arc testnet.`,
       },
     ],
   },
@@ -151,11 +151,11 @@ const GROUPS: Group[] = [
       },
       {
         q: `Does A-Identity need my account password?`,
-        a: `No. It does not need brokerage passwords, wallet recovery phrases, or full account credentials.`,
+        a: `No. It does not need account passwords, wallet recovery phrases, or private keys.`,
       },
       {
         q: `Does A-Identity place transactions?`,
-        a: `A-Identity checks whether an action is allowed. The connected wallet, broker, or payment provider completes the action.`,
+        a: `A-Identity checks whether an action is allowed. The connected wallet or payment provider completes the action.`,
       },
     ],
   },
@@ -172,7 +172,7 @@ const GROUPS: Group[] = [
       },
       {
         q: `Does A-Identity store my portfolio?`,
-        a: `The system may read the information needed for one policy check. The full portfolio should not be stored. A cryptographic hash can be kept to show which data was used for the decision.`,
+        a: `No. A policy check may read the account state it needs, such as what was spent today. That state is not stored. A cryptographic hash is kept to show which data was used for the decision.`,
       },
       {
         q: `What is stored in the decision log?`,
@@ -202,7 +202,6 @@ const GROUPS: Group[] = [
           `New recipients`,
           `Account changes`,
           `Transfers`,
-          `Cancelled safety orders`,
         ],
         after: `The same rules apply even when the agent tries a different path.`,
       },
@@ -227,7 +226,7 @@ const GROUPS: Group[] = [
       {
         q: `How can developers connect it?`,
         a: `Developers can use:`,
-        bullets: [`An SDK`, `An MCP server`, `A provider adapter`],
+        bullets: [`An SDK`, `An MCP server`, `The HTTP API`],
       },
       {
         q: `What is MCP?`,
@@ -235,11 +234,11 @@ const GROUPS: Group[] = [
       },
       {
         q: `Is the MCP server read only?`,
-        a: `The first version is read only. Agents can check information and rules without receiving permission to move money.`,
+        a: `No. Reading needs no key and no account. A tool that changes something, such as setting a policy or hiring an agent, needs a verified session.`,
       },
       {
         q: `Can new payment providers be added?`,
-        a: `Yes. A new wallet, broker, or payment service can be connected through an adapter. The core policy system does not need to be rebuilt each time.`,
+        a: `Yes. A new wallet or payment service can be connected through an adapter. The core policy system does not need to be rebuilt each time.`,
       },
     ],
   },
@@ -248,7 +247,7 @@ const GROUPS: Group[] = [
     items: [
       {
         q: `Is A-Identity live?`,
-        a: `The policy engine and available prototype integrations are active. Arc based activity is currently on testnet. The site separates clearly between:`,
+        a: `Yes. The check before a payment and the USDC spend limits are live, and paid checks settle on Arc Mainnet. Hosted wallets, escrow and KYA records run on Arc testnet. The site separates clearly between:`,
         bullets: [`Live features`, `Testnet features`, `Demo features`, `Planned features`],
       },
       {
@@ -257,13 +256,9 @@ const GROUPS: Group[] = [
       },
       {
         q: `What does the system cover today?`,
-        a: `The current policy scope includes:`,
-        bullets: [`Brokerage trading`, `Card spending checks`],
-        after: `More services can be added through adapters.`,
-      },
-      {
-        q: `Are prediction markets supported?`,
-        a: `Not yet. They require separate rules, integrations, and regulatory review.`,
+        a: `Two things:`,
+        bullets: [`A check before a payment`, `USDC spend limits`],
+        after: `Every answer comes with its reasons.`,
       },
     ],
   },

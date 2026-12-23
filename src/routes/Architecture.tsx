@@ -70,7 +70,7 @@ const STAGES: Stage[] = [
     kicker: 'pay at machine speed',
     icon: Coins,
     standard: 'x402',
-    ref: 'eip155:196',
+    ref: 'eip155:5042',
     line: 'How does value actually move, per call or per job?',
     nodes: [
       { icon: Zap, name: 'x402', meta: 'HTTP 402', desc: 'Pay-per-call over the 402 standard, settled in stablecoins.' },
@@ -217,8 +217,8 @@ function System() {
 type TLine = { kind: 'cmd' | 'in' | 'out'; text: string; tone?: 'deny' | 'ok' }
 const CALL: TLine[] = [
   { kind: 'cmd', text: 'POST /tools/risk_check  { "agentId": "0x…" }' },
-  { kind: 'out', text: '402  PAYMENT-REQUIRED   eip155:196 · USD₮0 · $0.005' },
-  { kind: 'cmd', text: 'sign + retry            X-PAYMENT: <settled on X Layer>' },
+  { kind: 'out', text: '402  PAYMENT-REQUIRED   eip155:5042 · USDC · $0.005' },
+  { kind: 'cmd', text: 'sign + retry            PAYMENT-SIGNATURE: <signed, no gas>' },
   { kind: 'in', text: 'resolve identity        ERC-8004 · owner verified' },
   { kind: 'in', text: 'know your agent         KYA revoked · incident' },
   { kind: 'in', text: 'score                   90 / 1000 · on our platform' },
@@ -299,10 +299,10 @@ function Terminal() {
 // while the registry carried seven identity chains, which is the drift class this page is
 // otherwise about.
 const STATS = [
-  { k: '120', v: 'real x402 settlements', mono: 'X Layer mainnet' },
-  { k: '3041', v: 'unit tests, green', mono: 'deterministic' },
+  { k: '120', v: 'real x402 settlements', mono: 'X Layer, fixed record' },
+  { k: '2853', v: 'unit tests, green', mono: 'deterministic' },
   { k: '7', v: 'services, one free', mono: '$0 to $0.01' },
-  { k: '9', v: 'chains read live', mono: 'ERC-8004 registries' },
+  { k: '8', v: 'chains read live', mono: 'ERC-8004 registries' },
 ]
 
 export default function Architecture() {
@@ -360,8 +360,8 @@ export default function Architecture() {
                 An agent verifies, then pays.
               </h2>
               <p className="mt-3 max-w-md text-[15px] leading-relaxed text-foreground/55">
-                A buyer calls a paid tool, hits a real 402 on X Layer mainnet, settles in
-                USD₮0, and gets a deterministic verdict with its reasons. A counterparty we
+                A buyer calls a paid tool, hits a real 402 on Arc Mainnet, pays in USDC
+                without gas, and gets a deterministic verdict with its reasons. A counterparty we
                 hold evidence against is denied before any money moves, and so is one where we
                 could not read our record, with reasons that say which. One we know
                 nothing about gets WARN, which holds the payment for a person. The call on
@@ -374,9 +374,9 @@ export default function Architecture() {
             <Terminal />
           </section>
 
-          {/* bento: proof + OKX */}
+          {/* bento: the oracle and its numbers */}
           <section className="mt-16">
-            <Index n="03" label="on OKX.AI until 2026-09-26" />
+            <Index n="03" label="the trust oracle" />
             <div className="mt-5 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
               {/* wide cell */}
               <div className="relative bg-background p-6 sm:col-span-2 sm:row-span-2">
@@ -385,14 +385,13 @@ export default function Architecture() {
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
                   </span>
-                  AGENT #6271
+                  PAY PER CALL
                 </div>
                 <h3 className="mt-4 text-xl font-bold tracking-tight text-foreground" style={{ fontFamily: 'var(--font-heading)' }}>
                   A-Identity Trust Oracle
                 </h3>
                 <p className="mt-2 max-w-sm text-sm leading-relaxed text-foreground/55">
-                  The identity layer, exposed as six pay-per-call tools over x402 on X Layer
-                  mainnet, so any agent can compose a trust check into its own flow. Every
+                  The identity layer, exposed as six pay-per-call tools over x402, so any agent can compose a trust check into its own flow. Every
                   number is real and verifiable on-chain.
                 </p>
                 <Link to="/explorer" className="mt-6 inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90">

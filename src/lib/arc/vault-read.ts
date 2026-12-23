@@ -682,17 +682,6 @@ export async function readNativeBalance(chain: Chain, address: string): Promise<
   }
 }
 
-/** The registry USDC's ERC-20 balance for an address, in its 6-decimal units. */
-export async function readUsdcBalance(chain: Chain, address: string): Promise<bigint | null> {
-  const usdc = usdcOf(chain)
-  if (!usdc || !isAddress(address)) return null
-  try {
-    return (await onFirstHost(chain, (c) => c.readContract({ address: usdc.address, abi: erc20Abi, functionName: 'balanceOf', args: [getAddress(address)] }))).value
-  } catch {
-    return null
-  }
-}
-
 /**
  * The USDC contract's own symbol and decimals, read live and checked against the registry,
  * failing closed: a mismatch would make every amount on the page wrong by a power of ten.
@@ -742,16 +731,6 @@ export async function readAllowed(chain: Chain, vault: string, payee: string): P
       return { allowed, block: head.number }
     })
     return { ...value, host }
-  } catch {
-    return null
-  }
-}
-
-/** The code at an address on the first host that answers; '0x' when there is none, null when no host answered. */
-export async function readCode(chain: Chain, address: string): Promise<Hex | null> {
-  if (!isAddress(address)) return null
-  try {
-    return ((await onFirstHost(chain, (c) => c.getCode({ address: getAddress(address) }))).value ?? '0x') as Hex
   } catch {
     return null
   }

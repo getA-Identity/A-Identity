@@ -86,9 +86,6 @@ export type { RailToolName }
  */
 export type Broadcaster = 'self' | 'oz' | 'buyer'
 
-/** The two a rail can be CONFIGURED to use. `buyer` is observed, never chosen. */
-export type ConfigurableBroadcaster = 'self' | 'oz'
-
 export type StellarRailStatus = {
   configured: boolean
   /** CAIP-2 of the settlement network. */

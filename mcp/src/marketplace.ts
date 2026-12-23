@@ -73,25 +73,14 @@ export type Task = {
   status: TaskStatus
   /** What the worker submitted (a URI or short text reference), set on delivery. */
   deliverable?: string
-  /** Set when the platform's own worker delivered this task: the hired agent is one we operate
-   *  (named in HOUSE_WORKER_AGENT_IDS, see ./house-worker), and a card says so. */
+  /** On older rows only: the platform itself delivered this task for an agent it operated, and
+   *  a card says so. Nothing sets it now. */
   deliveredBy?: 'house'
-  /** When a house delivery arrived, and the model that wrote it. */
+  /** On those rows: when the delivery arrived, and the model that wrote it. */
   deliveredAt?: string
   deliveryModel?: string
-  /** Why the house worker has not delivered yet, in words a client can act on. Cleared on
-   *  delivery. */
+  /** On older rows only: why the platform had not delivered yet. Nothing sets it now. */
   workerNote?: string
-  /** How many times the house worker has tried this task. It stops at its limit, and the count
-   *  is stored so a restart does not start the count again. */
-  workerAttempts?: number
-  /** When the house worker called a model for this task, one entry per call whatever came of
-   *  it. Its ceilings are counted from these, because a call is billed even when nothing is
-   *  delivered. */
-  workerCalls?: string[]
-  /** Calls given back after a failure on the operator's side that may still have been billed
-   *  (platform/tasks.ts releaseHouseCall). They count against the day and nothing else. */
-  workerOutageCalls?: string[]
   /** The client's review, set on release. */
   review?: Review
   /** Bids from verified agents while the task is 'open' (before a worker is chosen). */
@@ -101,7 +90,7 @@ export type Task = {
   /**
    * Set while the escrow lock is running (four transactions at hire or at bid acceptance) and
    * cleared when it ends. The task already reads `funded` during that time, so this is what
-   * stops it from being settled or worked early: a release that ran then would open a second
+   * stops it from being settled early: a release that ran then would open a second
    * escrow and leave the first one funded with nothing pointing at it.
    */
   escrowLockingAt?: string
@@ -143,15 +132,6 @@ export function isTerminal(status: TaskStatus): boolean {
 /** Whether `to` is a legal next status from `from`. */
 export function canTransition(from: TaskStatus, to: TaskStatus): boolean {
   return TASK_TRANSITIONS[from]?.includes(to) ?? false
-}
-
-/**
- * The status a funded task moves to when its escrow settles, given the on-chain outcome.
- * 'complete' -> released (worker paid); 'refund' -> refunded (client made whole). Keeps
- * the app-layer task status in lockstep with the ERC-8183 escrow outcome.
- */
-export function statusForEscrowOutcome(outcome: 'complete' | 'refund'): TaskStatus {
-  return outcome === 'complete' ? 'released' : 'refunded'
 }
 
 // ── input normalization (defense in depth; the HTTP layer validates too) ──────────
@@ -484,23 +464,6 @@ export function aggregateRating(reviews: readonly Review[]): { average: number; 
   if (valid.length === 0) return { average: 0, count: 0 }
   const sum = valid.reduce((s, r) => s + sanitizeRating(r.rating), 0)
   return { average: Math.round((sum / valid.length) * 10) / 10, count: valid.length }
-}
-
-// ── display helpers ──────────────────────────────────────────────────────────────
-
-/** Human-facing label for a status (UI + activity log). */
-export function statusLabel(status: TaskStatus): string {
-  const labels: Record<TaskStatus, string> = {
-    open: 'Open',
-    assigned: 'Assigned',
-    funded: 'Funded (escrow locked)',
-    delivered: 'Delivered',
-    released: 'Released (paid)',
-    disputed: 'Disputed',
-    refunded: 'Refunded',
-    cancelled: 'Cancelled',
-  }
-  return labels[status]
 }
 
 // ── what a marketplace card can honestly say ────────────────────────────────────────

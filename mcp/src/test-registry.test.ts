@@ -7,8 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs'
  * built output, and a glob would also pick up stale files in dist). The cost of that choice
  * is that a new test file can be written, pass locally under a glob, and never run in CI.
  *
- * That already happened once: bet-schema.test.ts was added in Phase 7 and was missing from
- * the list. So the list is asserted rather than maintained by hand.
+ * That already happened once, so the list is asserted rather than maintained by hand.
  */
 
 const root = new URL('../', import.meta.url)

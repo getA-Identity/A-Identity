@@ -3,7 +3,8 @@
 > not an audit. Labels such as "Audit Provenance" and "Files audited" are the tool's own names for
 > its review passes. Olympix returned its results on 2026-11-02 and we are answering them. One
 > correction to the text below: F-08 says "within a few minutes", and the contract allows two caps
-> one second of chain time apart.
+> one second of chain time apart. `MerkleAirdrop.sol` has since been removed from this repository; it
+> is readable at that commit.
 
 # Olympix pre-audit submission: A-Identity Solidity contracts
 

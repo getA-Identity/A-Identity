@@ -796,14 +796,13 @@ export function batchPaymentPlan(ix: Instruction, to: string): { to: string; amo
 // is the same env-gated signer this path already uses. The claim is grounded on a read of
 // the vault, never inferred from configuration, and it is never made about `ownerPay`.
 //
-// WHAT IS NOT IMPLEMENTED, AND WHY. The ERC-4337 flavour in `aa-wallet.ts` mints a fresh
-// session-key private key per run and throws it away; it is never persisted anywhere. For
-// this server to settle an instruction by SIGNING a UserOperation with such a key, the key
-// would have to survive the request: in the database, in an env var, or in process memory
-// across calls. That is autonomous key custody, which this project does not do, so it is
-// not done here. The same rule blocks the "persisted smart contract account per agent": a
-// Kernel account is only per-agent if its owner is the agent owner's own wallet, and then
-// the session-key grant and the UserOperation are theirs to sign, not ours. The honest
+// WHAT IS NOT IMPLEMENTED, AND WHY. An ERC-4337 session key is a fresh signer with its own
+// private key. For this server to settle an instruction by SIGNING a UserOperation with such
+// a key, the key would have to survive the request: in the database, in an env var, or in
+// process memory across calls. That is autonomous key custody, which this project does not do,
+// so it is not done here. The same rule blocks the "persisted smart contract account per
+// agent": a smart account is only per-agent if its owner is the agent owner's own wallet, and
+// then the session-key grant and the UserOperation are theirs to sign, not ours. The honest
 // shape of that feature is client-side signing, and it does not live in this function.
 //
 // The vault IS the per-agent, persisted, on-chain bounded-authority account we actually

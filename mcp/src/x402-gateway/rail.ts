@@ -9,16 +9,16 @@
  *   Circle's GatewayWalletBatched domain, spending a balance it deposited into the
  *   GatewayWallet once. We broadcast nothing and pay no gas: Gateway nets thousands of
  *   authorizations into one on-chain batch. So there is no settlement fee here, and the
- *   price is the base price, byte-identical to the OKX listing it is read from.
+ *   price is the base price, byte-identical to the price list it is read from.
  * - The receipt is Gateway's, not the chain's, at first. A settled call is confirmed by
  *   reading the transfer back from Gateway's transfers API (nonce, payTo, amount) before
  *   it is recorded or served; the on-chain batch hash arrives later and is attached by a
  *   bounded refresh. The proof says which rows have one and which are still credits.
- * - Sold as a second distribution channel next to OKX.AI, on a mainnet Gateway chain
- *   chosen from the registry (Base first). The OKX surface in asp/ is imported read-only
+ * - Sold on a mainnet Gateway chain chosen from the registry (Base first). The trust tools
+ *   and the price list in asp/ are imported read-only
  *   and byte-for-byte untouched; the Arc-testnet demo in nanopay.ts is not repointed.
  */
-import { getChain, getChainById, tokenUnits, fromTokenUnits, type ChainDescriptor } from '../chains/index.js'
+import { getChain, getChainById, tokenUnits, type ChainDescriptor } from '../chains/index.js'
 import { txUrl } from '../chains/explorer.js'
 import { isRetired, retiredPayToRefusal, retiredPublic } from '../chains/retired.js'
 import { PRICES } from '../asp/payment.js'
@@ -50,7 +50,7 @@ export type GatewayToolName = (typeof GATEWAY_TOOLS)[number]
 export const GATEWAY_FREE_TOOL = 'trust_preview' as const
 
 /**
- * Per-call prices, READ from the OKX listing's table rather than restated. One product,
+ * Per-call prices, READ from asp/payment.ts rather than restated. One product,
  * one price list; a second copy is a second place to be wrong. `$0.001` -> 0.001.
  */
 export function toolPriceUsd(tool: GatewayToolName): number {
@@ -373,9 +373,9 @@ export type RailServeResult = { httpStatus: number; body: unknown; headers?: Rec
 const RAIL_PROOF_PATH = '/api/x402/gateway/proof'
 
 /**
- * The ASP tools stamp every answer with the OKX.AI surface's `_meta`: its network line
- * (X Layer) and its proof link (that submission's proof page). Neither is true of a call
- * made here, so this rail restates both, as the Celo rail does: the network(s) the payment
+ * The trust tools stamp every answer with a shared `_meta`: it names no network, and its
+ * proof link is the free service's record page. A call made here has both of its own, so this
+ * rail states them, as the Celo rail does: the network(s) the payment
  * settles on, and this rail's own proof. The rest (methodology, the deterministic-score
  * note) is the same product and passes through.
  */
@@ -811,11 +811,6 @@ export async function refreshCreditedRows(deps: RailDeps = {}, limit = 25): Prom
     }),
   )
   return { checked: pending.length, upgraded }
-}
-
-/** USD value of a base-unit amount, for display next to a settlement. */
-export function usdOf(record: GatewaySettlementRecord): number {
-  return fromTokenUnits(record.assetDecimals, BigInt(record.value))
 }
 
 // ── OpenAPI, the listing prerequisite ─────────────────────────────────────────────

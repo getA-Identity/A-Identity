@@ -261,11 +261,6 @@ export function lookalikeTier(canonical: { symbol: string; name: string | null }
   return null
 }
 
-/** True when a token presents itself as the settlement dollar in any tier. Pure. */
-export function looksLike(canonical: { symbol: string; name: string | null }, token: { symbol: string | null; name: string | null }): boolean {
-  return lookalikeTier(canonical, token) !== null
-}
-
 // ── small helpers ──────────────────────────────────────────────────────────────────────
 
 const ZERO = '0x0000000000000000000000000000000000000000'

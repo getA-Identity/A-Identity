@@ -477,7 +477,7 @@ test("the real server's paid path accepts the header the page builds, settles on
   assert.equal(end.answer.decision, 'WARN')
   assert.deepEqual(end.answer.reasons, ['no record for this id'])
   assert.equal(end.answer.agentId, `${celo.caip2}:8004/9759`, 'the tool was asked about Celo #9759, not another chain\'s token of that number')
-  // The answer names the chain its identity and reputation were resolved against: Celo, not the X Layer line of the ASP meta.
+  // The answer names the chain its identity and reputation were resolved against: Celo, and no other.
   assert.ok(end.answer.resolvedOn?.includes(`(${celo.caip2})`), `resolved on: ${end.answer.resolvedOn}`)
   assert.doesNotMatch(end.answer.resolvedOn ?? '', /X Layer/)
   assert.equal(end.answer.tx, SETTLE_TX)

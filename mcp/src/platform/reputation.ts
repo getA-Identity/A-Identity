@@ -4,7 +4,6 @@
  * Layering: L2 domain module; imports ./core.js and flat ../ modules only.
  */
 import { state, type PlatformAgent } from './core.js'
-import type { Task } from '../marketplace.js'
 import { computeAgentReputation } from '../reputation.js'
 import { resolveActionPolicy } from '../policy/index.js'
 import { classifySybil, type SybilSignals } from '../asp/risk.js'
@@ -141,7 +140,7 @@ export function agentReputation(agentId: string) {
     state.agents.find((a) => a.id === q) ??
     state.agents.find((a) => a.onchainAgentId && (a.onchainAgentId === q || `#${a.onchainAgentId}` === q))
   if (!agent) return { error: 'Unknown agent' }
-  // A transparent echo of the behavioral inputs so a caller (or an OKX reviewer) sees WHY the
+  // A transparent echo of the behavioral inputs so a caller sees WHY the
   // behavior band moved the score, not just the number. Every field is real, from state.tasks.
   const b = behavioralSignals(agent)
   const terminalHired = b.completedTasks + b.disputedTasks

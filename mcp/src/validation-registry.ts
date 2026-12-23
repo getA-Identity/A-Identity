@@ -19,7 +19,7 @@
  * would reach viem with an undefined address and come back as a generic read error, which
  * is a third thing again and the least informative of the three.
  */
-import { CHAINS, createEvmAdapter, getChainById, type ChainDescriptor, type EvmAdapter } from './chains/index.js'
+import { createEvmAdapter, getChainById, type ChainDescriptor, type EvmAdapter } from './chains/index.js'
 
 /** The chain carries no ValidationRegistry we can read, and we did not pretend to look. */
 export type ValidationUnsupported = {
@@ -50,17 +50,6 @@ function adapterFor(chain: ChainDescriptor): EvmAdapter {
     ADAPTERS.set(chain.id, a)
   }
   return a
-}
-
-/** Every chain whose descriptor declares a ValidationRegistry we could read today. */
-export function validationChains(): ChainDescriptor[] {
-  return CHAINS.filter((c) => c.ecosystem === 'evm' && Boolean(c.contracts.validationRegistry))
-}
-
-/** Whether an attestation on this chain is readable at all. */
-export function supportsValidation(chainId: string): boolean {
-  const chain = getChainById(chainId)
-  return Boolean(chain && chain.ecosystem === 'evm' && chain.contracts.validationRegistry)
 }
 
 /**

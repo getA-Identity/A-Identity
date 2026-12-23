@@ -193,23 +193,14 @@ export function trackPageView(path: string, title?: string): void {
  *  error rather than a category that quietly never appears in a report. */
 export type TrackedEvent =
   | 'agent_lookup'
-  | 'signup_start'
-  | 'signup_complete'
-  | 'mcp_endpoint_copied'
-  | 'docs_opened'
   | 'proof_opened'
   | 'faq_opened'
-  | 'demo_run'
-  | 'cta_clicked'
   | 'console_opened'
   | 'stellar_vault_read'
   // The Arc vault page: network ('mainnet' | 'testnet'), outcome and action only, never an address.
   | 'arc_vault_read'
   | 'arc_vault_deploy'
   | 'arc_vault_owner_action'
-  // The NEAR vault page (testnet): outcome and contract method only, never an account id.
-  | 'near_vault_read'
-  | 'near_vault_owner_action'
 
 /**
  * Record something a visitor did.

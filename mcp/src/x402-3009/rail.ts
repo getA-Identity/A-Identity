@@ -21,7 +21,6 @@ import {
   getChain,
   getChainById,
   tokenUnits,
-  fromTokenUnits,
   type ChainDescriptor,
   type SettlementToken,
 } from '../chains/index.js'
@@ -912,9 +911,4 @@ export async function railReconcileOnProofRead(deps: EngineDeps = {}, at: number
   lastProofReconcileAt = at
   const totals = await reconcileAmbiguousSettlements({ ...deps, receipts: { ...PROOF_RECONCILE_RECEIPTS, ...deps.receipts } })
   return { ...totals, skipped: false }
-}
-
-/** USD value of a base-unit amount, for display next to a settlement. */
-export function usdOf(record: X402SettlementRecord): number {
-  return fromTokenUnits(record.assetDecimals, BigInt(record.value))
 }

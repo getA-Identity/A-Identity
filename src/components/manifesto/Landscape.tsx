@@ -200,7 +200,6 @@ export function Landscape() {
   const counts = {
     live: CHAINS.filter((c) => c.status === 'live').length,
     beta: CHAINS.filter((c) => c.status === 'beta').length,
-    planned: CHAINS.filter((c) => c.status === 'planned').length,
   }
   const groups: readonly LandscapeGroup[] = [...LANDSCAPE, { label: 'This project', rows: [ourRow(counts)] }]
   return (

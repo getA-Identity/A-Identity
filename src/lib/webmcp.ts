@@ -95,7 +95,7 @@ const TOOLS: WebMcpTool[] = [
   {
     name: 'get_settlement_proof',
     description:
-      'Every x402 settlement A-Identity has taken, with the transaction hash for each. Use it to verify that the payment rail works end to end and composes with the identity layer; the amounts are sub-cent by design, so this is proof of infrastructure, not a revenue figure.',
+      'The fixed record of the 120 x402 settlements the A-Identity Trust Oracle took on X Layer mainnet, with where to find the transaction hash of each. All were paid from our own buyer wallet and the amounts are sub-cent by design, so this is proof that the payment rail works, not a revenue figure. The live settlement logs are on https://a-identity.xyz/proof.',
     inputSchema: { type: 'object', properties: {} },
     execute: async () => {
       const proof = (await readJson(`${ASP_BASE}/proof`)) as Record<string, unknown>
@@ -110,12 +110,12 @@ const TOOLS: WebMcpTool[] = [
   {
     name: 'get_a_identity_pricing',
     description:
-      'What A-Identity charges per call and how payment works. Prices are in USDC and settled per request over x402: no account, no API key, no subscription.',
+      'What A-Identity charges per call and how payment works. Paid calls are priced in USDC and settled per request over x402: no account, no API key, no subscription.',
     inputSchema: { type: 'object', properties: {} },
     execute: async () => {
       const health = (await readJson(`${ASP_BASE}/health`)) as Record<string, unknown>
       return text({
-        model: 'Pay per call in USDC over x402. An unpaid request returns HTTP 402 with the payment requirements.',
+        model: 'Pay per call in USDC over x402 on the A-Identity API, where an unpaid request returns HTTP 402 with the payment requirements. The Trust Oracle service read here answers the same tools; the payment field below says whether it charges right now.',
         tools: health?.tools ?? 'unavailable',
         payment: health?.payment ?? 'unavailable',
         freeTier: 'POST /tools/trust_preview needs no payment and no key (20 calls per hour per IP).',
@@ -138,7 +138,7 @@ const TOOLS: WebMcpTool[] = [
         ],
         status: {
           arc: 'Arc Mainnet is live for us since it opened on 2026-09-16: agent #0, a spend vault that held real USDC until it was emptied by the founder and retired on 2026-11-11 (its owner is the former operating wallet, an address A-Identity retired that day), and paid checks settled in real USDC (live split at https://a-identity.xyz/proof/arc). Escrow and KYA anchoring still run on Arc testnet, in test money.',
-          settlement: 'Listed on OKX.AI as agent #6271 until OKX.AI delisted it on 2026-09-26, with real x402 settlements on X Layer mainnet, published as proof the rail works rather than as revenue.',
+          settlement: 'Every settlement log is live at https://a-identity.xyz/proof, with payments from our own wallets labeled wherever the log can tell. The 120 x402 settlements on X Layer mainnet are a fixed record, all from our own buyer wallet, published as proof the rail works rather than as revenue.',
         },
         documents: {
           summary: 'https://a-identity.xyz/llms.txt',

@@ -494,7 +494,7 @@ export const POSTS: BlogPost[] = [
         body: [
           'Use per-call on-chain settlement when payments are large enough that the fee is noise, when you need on-chain finality before acting, or when you want each payment to be independently verifiable by a third party without asking a facilitator anything.',
           'Use batched nanopayments when payments are genuinely small, when volume is high, and when the buyer should not have to hold a gas token to participate.',
-          'We run both. The trust oracle settles per call on X Layer, which is why every one of those 120 settlements has its own transaction hash you can check. The Arc rail uses Gateway batching. Same protocol, different economics, chosen per use rather than as a religion.',
+          'We have run both. The trust oracle settled per call on X Layer, which is why every one of those 120 settlements has its own transaction hash you can check. The Arc rail uses Gateway batching. Same protocol, different economics, chosen per use rather than as a religion.',
         ],
       },
       {
@@ -559,7 +559,7 @@ export const POSTS: BlogPost[] = [
           body: [
             'Ödemeler ücretin gürültü kaldığı kadar büyükse, harekete geçmeden önce zincir üstü kesinliğe ihtiyacınız varsa ya da her ödemenin bir aracıya hiçbir şey sormadan üçüncü bir tarafça bağımsız doğrulanabilmesini istiyorsanız çağrı başına zincir üstü settlement kullanın.',
             'Ödemeler gerçekten küçükse, hacim yüksekse ve alıcının katılmak için gas token tutmak zorunda kalmaması gerekiyorsa toplu nanopayment kullanın.',
-            'Biz ikisini de işletiyoruz. Güven oracle\'ı X Layer üzerinde çağrı başına gerçekleştiriyor, o 120 settlement\'ın her birinin kontrol edebileceğiniz kendi işlem özetinin olmasının sebebi bu. Arc rayı Gateway toplu işlemini kullanıyor. Aynı protokol, farklı ekonomi, bir inanç olarak değil kullanıma göre seçilmiş.',
+            'Biz ikisini de işlettik. Güven oracle\'ı X Layer üzerinde çağrı başına gerçekleştirdi, o 120 settlement\'ın her birinin kontrol edebileceğiniz kendi işlem özetinin olmasının sebebi bu. Arc rayı Gateway toplu işlemini kullanıyor. Aynı protokol, farklı ekonomi, bir inanç olarak değil kullanıma göre seçilmiş.',
           ],
         },
         {
@@ -762,7 +762,7 @@ export const POSTS: BlogPost[] = [
         heading: 'Chains do not have to agree',
         body: [
           'Here is the part that catches people building their first cross-chain flow: the chain where identity lives and the chain where money moves are not required to be the same chain, and frequently are not.',
-          'An agent can hold an ERC-8004 registration on one network and settle x402 payments on another. Our own trust oracle does exactly this: identity reads against Circle Arc, settlement on X Layer.',
+          'An agent can hold an ERC-8004 registration on one network and settle x402 payments on another. Our own trust oracle has done exactly this: identity reads against Circle Arc, settlement on X Layer.',
           'Nothing is wrong with that, but it means your verification and your payment are two different chain reads against two different sources of truth, and they can disagree. An identity revoked on one chain does not automatically stop a payment settling on another. If your risk logic assumes both facts came from the same place, it will be confidently wrong at exactly the wrong moment.',
         ],
       },
@@ -833,7 +833,7 @@ export const POSTS: BlogPost[] = [
           heading: 'Zincirlerin aynı olması gerekmiyor',
           body: [
             'İlk zincirler arası akışını kuran insanları yakalayan kısım şu: kimliğin yaşadığı zincir ile paranın hareket ettiği zincirin aynı olması gerekmez ve sıklıkla aynı değildir.',
-            'Bir ajan bir ağda ERC-8004 kaydı tutup x402 ödemelerini başka bir ağda gerçekleştirebilir. Bizim güven oracle\'ımız tam olarak bunu yapıyor: kimlik okumaları Circle Arc üzerinde, settlement X Layer üzerinde.',
+            'Bir ajan bir ağda ERC-8004 kaydı tutup x402 ödemelerini başka bir ağda gerçekleştirebilir. Bizim güven oracle\'ımız tam olarak bunu yaptı: kimlik okumaları Circle Arc üzerinde, settlement X Layer üzerinde.',
             'Bunda yanlış bir şey yok, ama şu anlama geliyor: doğrulamanız ve ödemeniz, iki farklı doğruluk kaynağına karşı yapılan iki farklı zincir okumasıdır ve birbirleriyle çelişebilirler. Bir zincirde iptal edilmiş bir kimlik, başka bir zincirde gerçekleşen ödemeyi otomatik olarak durdurmaz. Risk mantığınız iki bilginin de aynı yerden geldiğini varsayıyorsa, tam da en yanlış anda kendinden emin biçimde yanılacaktır.',
           ],
         },
@@ -1321,7 +1321,7 @@ export const POSTS: BlogPost[] = [
       {
         heading: 'Live, not a whitepaper',
         body: [
-          'This is running today. A-Identity is listed on OKX.AI as an agent service other agents call and pay per use, with x402 settling each call in stablecoins on X Layer, and real on-chain settlements you can verify.',
+          'This has already run on a mainnet. A-Identity was listed on OKX.AI until 2026-09-26 as a pay-per-use agent service, with x402 settling each call in stablecoins on X Layer. Those 120 settlements, all paid from our own buyer wallet, are on-chain and you can verify them.',
           'The agentic economy will be built on money that moves at machine speed. It will only be worth building if trust moves that fast too.',
         ],
       },

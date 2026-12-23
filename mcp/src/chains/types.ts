@@ -7,7 +7,7 @@
  */
 
 /** Which virtual machine family a chain belongs to. Selects the adapter. */
-export type Ecosystem = 'evm' | 'stellar' | 'algorand' | 'near'
+export type Ecosystem = 'evm' | 'stellar' | 'algorand'
 
 /** Lifecycle status. Only `live` chains are fully wired end to end. */
 export type ChainStatus = 'live' | 'beta' | 'planned' | 'deprecated'
@@ -38,13 +38,6 @@ export interface ChainContracts {
    * there": deploying against an absent factory fails in a confusing way.
    */
   create2Factory?: string
-  /**
-   * ONE per-agent AgentSpendPolicy vault we deployed on this chain, kept for
-   * verification. Deliberately NOT `spendVault`: that field means a factory or template
-   * a caller may read, and pointing it at a single instance would invite exactly that
-   * misuse. This is evidence, not infrastructure.
-   */
-  spendVaultExample?: string
   /**
    * Self Protocol's Agent ID registry: a THIRD-PARTY ERC-8004 identity registry with the
    * proof-of-human extension (IERC8004ProofOfHuman), where an agent key is bound to a
@@ -90,7 +83,7 @@ export interface ChainContracts {
   stellar8004?: { identity: string; reputation?: string; validation?: string; verified: string }
   /**
    * ONE AgentSpendPolicy vault whose OWNER is a passkey smart account (a C... contract) rather
-   * than a G... account, kept as evidence the same way `spendVaultExample` is: the owner
+   * than a G... account, kept for verification: the owner
    * entrypoints on it were signed through the smart account's `execute`, and the vault's
    * `owner.require_auth()` was satisfied because the smart account was the direct invoker.
    * A REHEARSAL: the signing credential was a software P-256 key in our own script, not a
@@ -146,23 +139,6 @@ export interface ChainContracts {
     formerWebauthnVerifiers?: string[]
     formerEd25519Verifiers?: string[]
   }
-  /**
-   * The Stellar Asset Contract for the native asset, XLM (Stellar only).
-   *
-   * Derived with `stellar contract id asset --asset native`, never typed. It is here rather
-   * than in `settlementTokens` because we do not settle in XLM and never will: it is the
-   * other side of a swap quote and the asset a fee is paid in, which are reads, not sales.
-   */
-  nativeSac?: string
-  /**
-   * Soroswap, the Soroban AMM and DEX aggregator (Stellar only). THIRD-PARTY.
-   *
-   * Only the ROUTER is recorded, deliberately. The router answers `get_factory()` and
-   * `router_pair_for(a, b)`, so the factory and any pair are derived from it live, the same
-   * way an explorer link is derived rather than typed. One id can go stale here; three
-   * would go stale independently and disagree.
-   */
-  soroswap?: { router: string; verified: string }
 }
 
 /**
@@ -283,7 +259,7 @@ export interface ChainDescriptor {
   cctpDomain: number | null
 
   nativeCurrency: { name: string; symbol: string; decimals: number }
-  /** Decimals of the ERC-20 (or SEP-41 / SPL / NEP-141) USDC interface. Arc's native USDC is
+  /** Decimals of the ERC-20 (or SEP-41 / SPL) USDC interface. Arc's native USDC is
    *  18 decimals but its ERC-20 interface is 6 - this is the 6. */
   usdcDecimals: number
 
@@ -295,21 +271,6 @@ export interface ChainDescriptor {
    * use in this codebase, and every write still goes through Soroban RPC.
    */
   horizonUrls?: string[]
-  /**
-   * Archival JSON-RPC endpoints (NEAR only), primary first. A regular NEAR node keeps a few
-   * epochs of state, so a read pinned to an older block (the NEAR verdict engine's 72 hour and
-   * 30 day probes, a re-collection with --at-block) needs a node that keeps history. The
-   * engine's collectors read these for archival reads only, and try them after `rpcUrls` for
-   * every other read.
-   */
-  archivalRpcUrls?: string[]
-  /**
-   * Indexer APIs (NEAR only): an account's oldest transactions, which no JSON-RPC call answers.
-   * `fastnearTx` is FastNEAR's transactions API base (POST /v0/account), `nearblocks` the
-   * NearBlocks API base (v3 only; v1 was retired on 2026-11-05). Read-only, and recorded
-   * verbatim in a verdict snapshot as evidence that is not consensus data.
-   */
-  indexerUrls?: { fastnearTx: string; nearblocks: string }
   wsUrl?: string
   explorer: string | null
   faucet?: string
@@ -324,11 +285,7 @@ export interface ChainDescriptor {
   settlementTokens?: SettlementToken[]
   /** Dollars an issuer documents on this chain that our rail does NOT settle in. The pay check
    *  recognizes them as real instead of calling them "another token", and names them when a
-   *  lookalike copies them. Nothing settles in them, so they never enter a 402 challenge, with
-   *  one exception, stated rather than implied: the NEAR testnet x402 rail (near-x402/, off
-   *  unless its relayer is configured) settles in Circle's testnet USDC on near:testnet and
-   *  reads its account from here, so the registry stays the one place that address is written.
-   *  It is a NEP-141 token relayed as a NEP-366 delegate, not a SettlementToken kind. */
+   *  lookalike copies them. Nothing settles in them, so they never enter a 402 challenge. */
   documentedTokens?: DocumentedToken[]
 
   /**

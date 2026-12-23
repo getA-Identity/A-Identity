@@ -44,9 +44,9 @@ name: Security
 # WHAT IS DELIBERATELY NOT GATED HERE
 #
 # The threshold is HIGH, not MODERATE, and that is a decision with a paper trail rather
-# than a default. `mcp/` carries 22 open advisories (15 moderate, 7 low), every one of
-# them arriving through `@circle-fin/*` -> `@coral-xyz/anchor` -> `@solana/web3.js`, two
-# of the leaves with no published fix at all. SECURITY.md says why they are accepted and
+# than a default. `mcp/` carries open moderate and low advisories that arrive through
+# `@circle-fin/*` -> `@coral-xyz/anchor` -> `@solana/web3.js`, two of the leaves with no
+# published fix at all. SECURITY.md says why they are accepted and
 # what bounds the exposure. Gating on moderate would fail this workflow on day one for
 # reasons already written down, and a gate that is red for a known reason is a gate
 # people learn to ignore.
@@ -62,10 +62,6 @@ on:
       - 'package-lock.json'
       - 'mcp/package.json'
       - 'mcp/package-lock.json'
-      - 'sdk/package.json'
-      - 'sdk/package-lock.json'
-      - 'tools/discord/package.json'
-      - 'tools/discord/package-lock.json'
       - 'trust-guard/package.json'
       - 'trust-guard/package-lock.json'
       - '.github/workflows/security.yml'
@@ -85,7 +81,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Node 20, the same version ci.yml and soroban.yml use. The npm that ships with it
+      # Node 22, the same version ci.yml and soroban.yml use. The npm that ships with it
       # is what resolves the lockfiles in this repository, so the audit reads the tree
       # the project actually installs.
       - uses: actions/setup-node@v7
@@ -97,10 +93,10 @@ jobs:
       # in seconds without a node_modules tree. That is also what makes it honest: it
       # audits what is COMMITTED, not what a fresh install happened to hoist.
       #
-      # `/` and `/mcp` are the two trees that ship. The other three carry committed
-      # lockfiles, are clean today, and are covered by neither `.github/dependabot.yml`
-      # (which lists npm for `/` and `/mcp` only) nor any other gate, so they are
-      # included here rather than left to nobody.
+      # `/` and `/mcp` are the two trees that ship. trust-guard is a published library with
+      # its own committed lockfile, covered by neither `.github/dependabot.yml` (which lists
+      # npm for `/` and `/mcp` only) nor any other gate, so it is included here rather than
+      # left to nobody.
       - name: npm audit, every committed lockfile
         shell: bash
         env:
@@ -111,8 +107,8 @@ jobs:
           ACCEPTED_ADVISORIES: |
             [
               { "tree": "backend (/mcp)", "id": "GHSA-mrhx-c7xc-m3w5", "package": "zod",
-                "paths": ["node_modules/@circle-fin/", "node_modules/@okxweb3/", "node_modules/@x402/"], "until": "2027-01-31",
-                "why": "Our own schemas and the MCP SDK run zod 4.6.7. These copies stay on zod 3 on purpose. Circle App Kit, Bridge Kit and the viem adapter pin 3.25.67 exactly, in their latest releases too, and fail at import under zod 4 (z.function().returns). The OKX and x402 packages verify payment headers on live listings and rails, and swapping their validator unrehearsed is a behaviour change we do not make blind. Everything they parse is bounded: headers by Node's 16 KB limit, bodies by the 256 KiB cap before any parse. Lift: Circle on zod 4.6.6 or later; @x402 2.29 (zod 4) after a paid rehearsal; OKX when it ships zod 4." },
+                "paths": ["node_modules/@circle-fin/"], "until": "2027-01-31",
+                "why": "Our own schemas and the MCP SDK run zod 4.6.7. These copies stay on zod 3 on purpose. Circle App Kit, Bridge Kit and the viem adapter pin 3.25.67 exactly, in their latest releases too, and fail at import under zod 4 (z.function().returns). Everything they parse is bounded: headers by Node's 16 KB limit, bodies by the 256 KiB cap before any parse. Lift: Circle on zod 4.6.6 or later." },
               { "tree": "frontend (/)", "id": "GHSA-mrhx-c7xc-m3w5", "package": "zod",
                 "paths": ["node_modules/@creit.tech/stellar-wallets-kit/", "node_modules/@reown/appkit-wallet/", "node_modules/zod"], "until": "2027-01-31",
                 "why": "Browser bundle only: these copies validate wallet-kit and WalletConnect data inside the visitor's own tab, so exhausting memory can only stop that tab. No server in this tree validates request bodies with zod. The wallet kits pin zod 3." },
@@ -204,9 +200,7 @@ jobs:
           # Every tree is audited before the job fails, so one red tree does not hide
           # another. rc is collected rather than short-circuited for that reason.
           rc=0
-          audit_tree "."             "frontend (/)"         || rc=1
-          audit_tree "mcp"           "backend (/mcp)"       || rc=1
-          audit_tree "sdk"           "sdk (/sdk)"           || rc=1
-          audit_tree "tools/discord" "tools/discord"        || rc=1
-          audit_tree "trust-guard"   "trust-guard"          || rc=1
+          audit_tree "."           "frontend (/)"   || rc=1
+          audit_tree "mcp"         "backend (/mcp)" || rc=1
+          audit_tree "trust-guard" "trust-guard"    || rc=1
           exit $rc

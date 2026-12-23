@@ -1,13 +1,9 @@
 import { useEffect, useState } from 'react'
 import {
   checkHealth,
-  getArcStatus,
-  getChainStatus,
   getReputation,
   resolveAgent,
   type AgentIdentity,
-  type ArcStatus,
-  type ChainStatusReport,
   type Reputation,
 } from '../lib/mcp-client'
 import { wakeBackend } from '../lib/api'
@@ -127,68 +123,6 @@ export function useAgentReputation(agentId: string | null, enabled = true) {
     })
     return () => { cancelled = true }
   }, [agentId, enabled])
-
-  return state
-}
-
-// ── chains ────────────────────────────────────────────────────────────────────
-
-type ChainsState = {
-  loading: boolean
-  chains: ChainStatusReport[]
-  error: string | null
-}
-
-export function useMcpChains() {
-  const [state, setState] = useState<ChainsState>({ loading: false, chains: [], error: null })
-
-  useEffect(() => {
-    let cancelled = false
-    setState({ loading: true, chains: [], error: null })
-    getChainStatus().then((res) => {
-      if (cancelled) return
-      if (!res.ok) {
-        setState({ loading: false, chains: [], error: res.error })
-        return
-      }
-      setState({ loading: false, chains: res.data.chains, error: null })
-    })
-    return () => { cancelled = true }
-  }, [])
-
-  return state
-}
-
-// ── Arc live status ───────────────────────────────────────────────────────────
-
-type ArcState = {
-  loading: boolean
-  arc: ArcStatus | null
-  error: string | null
-}
-
-/** Polls live Circle Arc testnet status (chainId, latest block) from the MCP server. */
-export function useArcStatus(pollMs = 15_000) {
-  const [state, setState] = useState<ArcState>({ loading: true, arc: null, error: null })
-
-  useEffect(() => {
-    let cancelled = false
-    const load = () =>
-      getArcStatus().then((res) => {
-        if (cancelled) return
-        if (!res.ok) {
-          setState({ loading: false, arc: null, error: res.error })
-          return
-        }
-        setState({ loading: false, arc: res.data, error: null })
-      })
-    load()
-    const id = setInterval(load, pollMs)
-    return () => {
-      cancelled = true
-      clearInterval(id)
-    }
-  }, [pollMs])
 
   return state
 }

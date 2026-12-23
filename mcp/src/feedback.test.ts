@@ -66,7 +66,7 @@ test('a short message, an over-long message and an unknown kind are refused with
   assert.ok(validateFeedback({ kind: 'bug', message: 'x'.repeat(2000) }).ok, 'exactly the maximum is fine')
   const kind = validateFeedback({ kind: 'rant', message: GOOD.message })
   assert.equal(kind.ok, false)
-  // The /feedback page's three kinds are accepted alongside the widget's four.
+  // The contact form's kinds and a request are accepted alongside the widget's four.
   for (const pageKind of ['feedback', 'inquiry', 'request']) {
     assert.ok(validateFeedback({ kind: pageKind, message: GOOD.message }).ok, pageKind)
   }

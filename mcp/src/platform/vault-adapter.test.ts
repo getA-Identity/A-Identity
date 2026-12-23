@@ -120,12 +120,9 @@ test('an allowlist entry is filtered to the address shape its own chain accepts'
   const mixed = ['0x000000000000000000000000000000000000dEaD', 'GBLHNAL57WLA5GKTIGPBHCJTQDNEZFX2CVH53EDUOGWIERNKECRENHQ5', 'agent://x']
   assert.deepEqual(allowlistEntriesFor(arc, mixed), ['0x000000000000000000000000000000000000dEaD'])
   assert.deepEqual(allowlistEntriesFor(stellar, mixed), ['GBLHNAL57WLA5GKTIGPBHCJTQDNEZFX2CVH53EDUOGWIERNKECRENHQ5'])
-  // NEAR keeps account ids only. The checksummed 0x and the G... are not NEAR ids at all (NEAR
-  // is lowercase); the lowercase 0x is kept, because on NEAR it names that key's eth-implicit
-  // account. This arm used to be the default, which kept StrKeys and dropped every NEAR id.
-  const near = CHAINS.find((c) => c.ecosystem === 'near')!
-  const lower = '0x000000000000000000000000000000000000dead'
-  assert.deepEqual(allowlistEntriesFor(near, [...mixed, 'alice.testnet', lower]), ['alice.testnet', lower])
+  const algorand = CHAINS.find((c) => c.ecosystem === 'algorand')!
+  const account = 'A'.repeat(58)
+  assert.deepEqual(allowlistEntriesFor(algorand, [...mixed, account]), [account])
 })
 
 // ── the Soroban payment, mapped onto the shape the settlement ladder branches on ──
@@ -238,32 +235,33 @@ test('a Stellar payee is a G... account and an Arc one is 0x, on the same helper
   assert.deepEqual(allowlistEntriesFor(stellar, [g, c, '0x000000000000000000000000000000000000dEaD']), [g, c])
 })
 
-test('a NEAR vault is refused in its own words, before the Soroban adapter or the Arc deployer is reached', async () => {
-  // Without the NEAR arms every call below fell through: reads and writes into the Soroban
+test('a vault on a chain with no vault port is refused, before the Soroban adapter or the Arc deployer is reached', async () => {
+  // Without these arms every call below would fall through: reads and writes into the Soroban
   // adapter, which throws on a chain that is not Stellar, and a deploy into the Arc path, which
-  // would have put an EVM vault on Arc testnet for a caller who asked for NEAR.
-  const near = CHAINS.find((c) => c.ecosystem === 'near')!
-  const a = agent({ vaultChainCaip2: near.caip2 })
-  assert.equal(vaultChainFor(a)?.id, near.id)
+  // would put an EVM vault on Arc testnet for a caller who asked for Algorand.
+  const algorand = CHAINS.find((c) => c.ecosystem === 'algorand')!
+  const a = agent({ vaultChainCaip2: algorand.caip2 })
+  assert.equal(vaultChainFor(a)?.id, algorand.id)
   assert.equal(isEvmVault(a), false)
-  assert.equal(await readVaultPolicy(a, 'vault.example.testnet'), null)
+  assert.equal(await readVaultPolicy(a, '1001'), null)
+  const refusal = `No AgentSpendPolicy vault is deployed on ${algorand.name} yet; the algorand port is planned and nothing was submitted.`
   for (const w of [
-    await writeVaultFrozen(a, 'vault.example.testnet', true),
-    await writeVaultSessionExpiry(a, 'vault.example.testnet', 1_893_456_000),
+    await writeVaultFrozen(a, '1001', true),
+    await writeVaultSessionExpiry(a, '1001', 1_893_456_000),
   ]) {
     assert.equal(w.ok, false)
-    assert.match((w as { reason: string }).reason, /no NEAR vault adapter is wired here, so nothing was submitted/)
+    assert.equal((w as { reason: string }).reason, refusal)
   }
-  const paid = await payFromVault(a, 'vault.example.testnet', 'alice.testnet', 1, false)
+  const paid = await payFromVault(a, '1001', 'A'.repeat(58), 1, false)
   assert.equal(paid.executed, false)
   assert.equal((paid as { reverted?: boolean }).reverted, true, 'refused, so the ladder cannot read it as in flight')
-  assert.match((paid as { reason: string }).reason, /no NEAR vault adapter/)
+  assert.equal((paid as { reason: string }).reason, refusal)
 
   __resetPlatformStateForTests()
   const OWNER = 'owner@test'
-  const made = createAgent({ name: 'NEAR vault', description: 'Seeded for the NEAR deploy refusal.', category: 'Research', capabilities: [], permissions: {}, owner: OWNER })
-  const r = await provisionAgentVault(made.id, { caller: OWNER, ownerAddress: '0x000000000000000000000000000000000000dEaD', chain: near.id })
-  assert.match((r as { error?: string }).error ?? '', new RegExp(`does not deploy vaults on ${near.name}`))
+  const made = createAgent({ name: 'Algorand vault', description: 'Seeded for the deploy refusal.', category: 'Research', capabilities: [], permissions: {}, owner: OWNER })
+  const r = await provisionAgentVault(made.id, { caller: OWNER, ownerAddress: '0x000000000000000000000000000000000000dEaD', chain: algorand.id })
+  assert.equal((r as { error?: string }).error, `No AgentSpendPolicy vault is deployed on ${algorand.name} yet; the AVM port is planned and nothing was deployed.`)
   assert.equal(state.agents.find((x) => x.id === made.id)?.vaultAddress ?? null, null, 'a refused deploy records nothing')
 })
 

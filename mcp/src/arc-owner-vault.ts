@@ -172,12 +172,10 @@ export const OUR_KEY_PUBLIC_ADDRESSES: Readonly<Record<string, string | null>> =
   RHCHAIN_SIGNER_KEY: null,
   RHCHAIN_TESTNET_SIGNER_KEY: null,
   ARB_SIGNER_KEY: null,
-  XLAYER_SIGNER_KEY: null,
   // The old key derived 0xF43F...742D, the former Celo pay-to, which is retired and compromised
   // (chains/retired.ts) and not ours.
   CELO_SIGNER_KEY: null,
   CELO_SEPOLIA_SIGNER_KEY: null,
-  AVAX_SIGNER_KEY: null,
 }
 
 /** Env vars that hold an EVM address of ours: the wallets the rails are paid to. */
@@ -1020,7 +1018,7 @@ export type PasteReady =
 
 /**
  * The entry with its full note when that passes the chain-constant guard, else with the
- * note's numbers left out (a cap of 196 USDC reads as X Layer's chain id to that guard), and
+ * note's numbers left out (a cap of 4663 USDC reads as Robinhood Chain's chain id to that guard), and
  * no entry at all when even that would not pass.
  */
 export function pasteReadyEntry(i: EntryInput, chains: readonly ChainDescriptor[] = CHAINS): PasteReady {
