@@ -34,16 +34,6 @@ const ALLOWED: Record<string, string> = {
   'aa-wallet.ts':
     'AA_RPCS deliberately EXCLUDES Arc\'s primary RPC: Kernel getSenderAddress needs eth_call revert data in viem\'s shape and the primary does not provide it, so this list is a hand-picked subset, not the registry order',
 
-  // The ASP is a separate deployable whose OKX.AI listings (#6271, #8913) are registered
-  // against this exact surface, and CLAUDE.md says a re-registration resets the review
-  // clock. Deriving these from the registry would not change a single published byte, so
-  // the reason to leave them is process rather than correctness: not worth the review
-  // clock on its own. Revisit the day the ASP is redeployed for another reason.
-  'payment.ts': 'frozen OKX ASP surface: X Layer is what the registered listings settle on',
-  'proof.ts': 'frozen OKX ASP surface: published proof copy names the network in prose',
-  'stats.ts': 'frozen OKX ASP surface: reads the payout balance off X Layer directly',
-  'tools.ts': 'frozen OKX ASP surface',
-
   // Celo arrived through the first-party facilitator rather than the generic adapter, so
   // its constants live with the rail that uses them. Worth folding into the registry the
   // next time that rail is touched; not worth a payment-path change on its own.

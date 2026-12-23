@@ -32,10 +32,8 @@ export const CHAIN_NAMES = [
   'rhchain',
   'rhchain-testnet',
   'arbitrum',
-  'xlayer',
   'celo',
   'celo-sepolia',
-  'avalanche',
 ] as const
 
 export type ChainName = (typeof CHAIN_NAMES)[number]
@@ -62,7 +60,7 @@ export type AgentIdentity = {
   registeredAtSource?: 'onchain-mint' | 'self-reported'
   chain: ChainName
   /** True when only EXISTENCE could be proven (owner holds an identity token) but the
-   *  token id could not be enumerated (e.g. X Layer's public RPC caps getLogs), so
+   *  token id could not be enumerated (e.g. Celo's public RPC refuses getLogs from block 0), so
    *  tokenId/tokenURI fields are unset. Resolve by token id for the full identity. */
   partial?: boolean
   /**

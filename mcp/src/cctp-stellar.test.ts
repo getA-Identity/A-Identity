@@ -128,7 +128,7 @@ test('a side needs a domain, Circle-verified contracts and USDC; the registry sa
 
 test('every registry CCTP declaration is Circle\'s: one EVM address set per environment, C... ids and a forwarder on Stellar, domains and citations present', () => {
   const declared = CHAINS.filter((c) => c.contracts.cctp)
-  for (const id of ['arc', 'base', 'arbitrum', 'xlayer', 'stellar', 'stellar-testnet']) assert.ok(declared.some((c) => c.id === id), `${id} declares CCTP`)
+  for (const id of ['arc', 'base', 'arbitrum', 'stellar', 'stellar-testnet']) assert.ok(declared.some((c) => c.id === id), `${id} declares CCTP`)
   const evmMain = declared.filter((c) => c.ecosystem === 'evm' && !c.testnet)
   const evmTest = declared.filter((c) => c.ecosystem === 'evm' && c.testnet)
   for (const group of [evmMain, evmTest]) {
@@ -148,7 +148,7 @@ test('every registry CCTP declaration is Circle\'s: one EVM address set per envi
       assert.equal(c.contracts.cctp!.forwarder, undefined, `${c.id}: a forwarder is a Stellar thing`)
     }
   }
-  assert.equal(getChainById('xlayer')!.cctpDomain, 37)
+  assert.equal(getChainById('arbitrum')!.cctpDomain, 3)
   assert.equal(getChainById('base')!.cctpDomain, 6)
 })
 
@@ -393,7 +393,7 @@ test('the status names every CCTP side, its Circle contracts, and whether a sign
   const s = cctpStellarStatus({} as NodeJS.ProcessEnv)
   assert.equal(s.mainnetAllowed, false)
   assert.equal(s.maxUsd, 5)
-  for (const id of ['arc', 'base', 'stellar', 'stellar-testnet', 'xlayer']) assert.ok(s.sides.some((x) => x.chain === id), id)
+  for (const id of ['arc', 'base', 'arbitrum', 'stellar', 'stellar-testnet']) assert.ok(s.sides.some((x) => x.chain === id), id)
   assert.ok(s.sides.every((x) => x.signer.configured === false))
   const withKeys = cctpStellarStatus({ CCTP_EVM_SIGNER_KEY: EVM_KEY, CCTP_STELLAR_TESTNET_SECRET: SEED } as NodeJS.ProcessEnv)
   const st = withKeys.sides.find((x) => x.chain === 'stellar-testnet')!

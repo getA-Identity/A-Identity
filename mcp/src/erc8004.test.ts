@@ -34,7 +34,7 @@ test('blocks non-http(s) schemes and garbage', () => {
 
 test('a bare token id is resolved on every identity chain, not just the first', async () => {
   // The bug this replaced: resolve stopped at the first chain in registry order, so typing
-  // our own OKX agent number returned an unrelated Arc token's owner as if it were ours.
+  // an agent number from another chain returned an unrelated Arc token's owner as the answer.
   // A fake client pair proves the branch without touching a live chain.
   const { RpcIdentityProvider } = await import('./erc8004.js')
   const provider = new RpcIdentityProvider([

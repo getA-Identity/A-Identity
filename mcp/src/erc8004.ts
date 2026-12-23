@@ -256,9 +256,9 @@ export class RpcIdentityProvider implements IdentityProvider {
     const tokenMatch = q.match(/^#?(\d+)$/)
     if (tokenMatch) {
       const tokenId = BigInt(tokenMatch[1])
-      // A bare token id is CHAIN-AMBIGUOUS: token #6271 on Arc and token #6271 on X Layer are
+      // A bare token id is CHAIN-AMBIGUOUS: token #6271 on Arc and token #6271 on Base are
       // unrelated agents. This used to stop at the first chain in registry order, which meant
-      // typing our own OKX agent number returned an unrelated Arc token's owner, presented as
+      // typing an agent number from another chain returned an unrelated Arc token's owner, presented as
       // the answer. Probe every chain and DISCLOSE a collision instead of silently picking one.
       const probed = await Promise.all(
         this.clients.map(async (client) => ({
@@ -463,7 +463,7 @@ export class RpcIdentityProvider implements IdentityProvider {
           toBlock: 'latest',
         })
       } catch {
-        // Some public RPCs (X Layer caps getLogs at 100 blocks) can't enumerate the
+        // Some public RPCs (Forno on Celo refuses getLogs from block 0) can't enumerate the
         // owner's tokens. balanceOf > 0 is still a REAL on-chain proof that this address
         // holds an identity in the registry - return a partial identity rather than
         // pretending the agent doesn't exist. Callers surface "resolve by token id for

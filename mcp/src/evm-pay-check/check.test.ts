@@ -267,9 +267,8 @@ test('cardClaims: both registration shapes, and a file that lists someone else',
   }
   assert.equal(cardClaims(ours, { ...on('rhchain-testnet'), tokenId: '0' }), 'claims')
   assert.equal(cardClaims(ours, { ...on('arc'), tokenId: '849980' }), 'does_not_claim')
-  // Every other registration is one of those agents; the X Layer one is the oracle's OKX.AI listing, which no ledger entry records.
-  const xlayer = on('xlayer').caip2
-  assert.equal(claimed, ours.registrations.filter((r) => r.chain !== xlayer).length, 'the card registers a token that is no agent of ours in the ledger')
+  // Every registration is one of those agents.
+  assert.equal(claimed, ours.registrations.length, 'the card registers a token that is no agent of ours in the ledger')
 })
 
 test('readChallenge: the v2 header wins, the v1 body still reads', () => {

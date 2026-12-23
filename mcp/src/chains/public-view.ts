@@ -60,8 +60,8 @@ export type PublicChain = {
   /**
    * The canonical ERC-8004 addresses the chain registry lists for this chain: nothing is
    * listed that eth_getCode did not confirm. An absent key means the chain registry lists no
-   * canonical ERC-8004 address here, not that none is deployed (Avalanche carries the
-   * canonical pair, and several chains carry a ValidationRegistry the registry does not list).
+   * canonical ERC-8004 address here, not that none is deployed (several chains carry a
+   * ValidationRegistry the registry does not list).
    *
    * This exists because the frontend had no way to know which chains carry a registry,
    * so it guessed - and the console told every non-Arc chain it had "no live agents yet"
@@ -221,7 +221,7 @@ export type Chain = {
   x402: boolean
   /** Canonical ERC-8004 addresses the chain registry lists for this chain. An absent key
    *  means the chain registry lists no canonical ERC-8004 address here, not that none is
-   *  deployed (Avalanche). The UI must never infer it. */
+   *  deployed. The UI must never infer it. */
   registries: { identity?: string; reputation?: string; validation?: string }
   /** True when a live identity read works on this chain today. */
   identityLive: boolean

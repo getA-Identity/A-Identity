@@ -204,12 +204,8 @@ test('every rail is published, routable and covered by the site checks', () => {
  */
 test('every live chain is covered by a proof rail, or named here with a reason', () => {
   const covered = new Set(PROOF_RAILS.flatMap((r) => r.chains))
-  const excused: Record<string, string> = {
-    xlayer:
-      'The OKX submission settles here and its evidence is served by the ASP deployment at ' +
-      '/proof on the ASP host, which the index links out to. No provenance entry exists in ' +
-      'this repo, so a rail here would have nothing of its own to show.',
-  }
+  // Empty today: every live chain has a rail.
+  const excused: Record<string, string> = {}
   const uncovered = CHAINS.filter((c) => c.status === 'live' && !covered.has(c.id)).map((c) => c.id)
   for (const id of uncovered) {
     assert.ok(

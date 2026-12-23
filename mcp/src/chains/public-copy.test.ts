@@ -58,7 +58,7 @@ test('no live or beta chain is described with stale words nearby', () => {
 })
 
 test('the llms-full status buckets hold the right chains', () => {
-  // The three markers are load-bearing: restructuring the file fails this test instead of
+  // The markers are load-bearing: restructuring the file fails this test instead of
   // silently disabling the check.
   const text = repo('public/llms-full.txt')
   // The middle marker gained "(test networks)" on 2026-08-27, when stellar pubnet and base
@@ -67,7 +67,9 @@ test('the llms-full status buckets hold the right chains', () => {
   // wired and credential-gated but a mainnet, so the old title had become false. The
   // rename failing this test is the mechanism working: the marker is load-bearing, so a
   // restructure has to be deliberate rather than silently disabling the check below.
-  const markers = ['Live today:', 'Beta, wired and readable:', 'Planned, descriptor only:']
+  // The planned bucket exists only while the registry carries a planned chain.
+  const anyPlanned = CHAINS.some((x) => x.status === 'planned')
+  const markers = ['Live today:', 'Beta, wired and readable:', ...(anyPlanned ? ['Planned, descriptor only:'] : [])]
   for (const m of markers) assert.ok(text.includes(m), `public/llms-full.txt lost its "${m}" bucket marker`)
   const slice = (start: string) => {
     const from = text.indexOf(start) + start.length
@@ -77,7 +79,7 @@ test('the llms-full status buckets hold the right chains', () => {
     return text.slice(from, Math.min(...ends))
   }
   const live = slice(markers[0])
-  const planned = slice(markers[2])
+  const planned = anyPlanned ? slice(markers[2]) : ''
   for (const c of CHAINS.filter((x) => x.status === 'live')) {
     assert.ok(live.includes(c.shortName) || live.includes(c.name), `${c.name} is live but missing from the "Live today" bucket`)
   }
@@ -154,8 +156,7 @@ test('the agent card registers exactly our agents whose tokenURI is the card, an
     assert.equal(hit.agentId, Number(agent.tokenId), `agent-card.json writes the agentId of ${what} as ${JSON.stringify(hit.agentId)}`)
   }
   // On a chain where the ledger records our agent, the card registers that agent and no other token: Robinhood Chain #1
-  // carries this file's URL too, minted by someone else (the ledger's caveats). X Layer #6271 is in no ledger entry: it is
-  // the oracle's OKX.AI listing, whose file OKX.AI hosts.
+  // carries this file's URL too, minted by someone else (the ledger's caveats).
   for (const r of regs) {
     const ours = PROVENANCE.find((p) => p.agent && CHAINS.find((c) => c.id === p.chain)?.caip2 === r.chain)?.agent
     if (ours) assert.equal(String(r.agentId), ours.tokenId, `agent-card.json registers ${r.chain} #${String(r.agentId)}, but our agent there is #${ours.tokenId}`)

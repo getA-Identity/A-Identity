@@ -238,7 +238,7 @@ test('the public surface reports exactly the wired chains as live/beta', () => {
     live.map((c) => ({ id: c.id, status: c.status })),
     [
       // 2026-08-30: the registry order itself was re-set as the product's display
-      // ranking (Arc, Stellar, Algorand as the flagship trio, Avalanche last), so this
+      // ranking (Arc, Stellar, Algorand as the flagship trio), so this
       // list follows: still derived by the same status-then-registry rule, never
       // hand-placed here.
       // 2026-09-16: Arc Mainnet goes live, and sorts first because the registry puts the
@@ -250,7 +250,6 @@ test('the public surface reports exactly the wired chains as live/beta', () => {
       { id: 'base', status: 'live' },
       { id: 'rhchain', status: 'live' },
       { id: 'arbitrum', status: 'live' },
-      { id: 'xlayer', status: 'live' },
       { id: 'celo', status: 'live' },
       { id: 'stellar-testnet', status: 'beta' },
       { id: 'algorand-testnet', status: 'beta' },
