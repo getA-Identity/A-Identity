@@ -71,7 +71,7 @@ import {
 
 // The send path and its typed failures live in send.ts, where the suite can drive them; the
 // page's components keep importing them from here.
-export { STEP_LABEL, TxStop, failureOf, sendPrepared, type TxFailure, type TxFailureCode, type TxStep } from './send.ts'
+export { STEP_LABEL, TxStop, failureOf, sendPrepared, type TxFailure, type TxStep } from './send.ts'
 
 export type TxAction = 'deploy' | 'expiry' | 'fund' | 'freeze' | 'unfreeze' | 'policy' | 'withdraw' | 'extend' | 'revoke' | 'operator' | 'ownerPay'
 
