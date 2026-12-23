@@ -4,7 +4,7 @@
  * Layering: L7 domain module; imports ./core.js, ./feed.js and flat ../ modules only.
  */
 import { state, save, id, ownsAgent, pushActivity, short, type PlatformAgent } from './core.js'
-import { isShowcase } from './feed.js'
+import { isShowcase, RETIRED_WORKERS } from './feed.js'
 import {
   type Task, type TaskStatus, type Review, type Bid,
   canTransition, isTerminal, normalizePriceUsd, normalizeDeadlineHours, deadlineFrom,
@@ -115,6 +115,7 @@ export async function hireAgent(input: {
   if (!input.client) return { error: 'Forbidden: sign in with a verified session to hire' }
   const agent = state.agents.find((a) => a.id === input.agentId)
   if (!agent) return { error: 'Unknown agent' }
+  if (RETIRED_WORKERS.has(agent.id)) return { error: `${agent.name} no longer takes jobs` }
   if (agent.kya !== 'verified') return { error: 'Only KYA-verified agents can be hired (the trusted-marketplace rule)' }
   const service = String(input.service ?? '').slice(0, 200).trim()
   if (!service) return { error: 'service required' }
