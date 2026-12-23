@@ -27,8 +27,8 @@
  * The two commands do different jobs. Generating fetches the issuer's live document and is run
  * by hand. --check runs inside every site build, so it reads files only: it fails when the
  * committed copy no longer parses, names another issuer, points an endpoint somewhere else or
- * loses the agent_auth block below. It does not compare with the live issuer, because then a
- * change on the issuer's side, an optional grant type added or removed, stopped our own deploys.
+ * loses the agent_auth block below. It does not compare with the live issuer: an optional field
+ * on that side must not decide whether our site builds.
  *
  * Run:   node scripts/gen-oauth-mirror.mjs
  * Check: node scripts/gen-oauth-mirror.mjs --check

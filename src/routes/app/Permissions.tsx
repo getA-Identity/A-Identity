@@ -29,7 +29,8 @@ import CirclePolicyPanel from '../../components/app/permissions/CirclePolicyPane
 import { CHAIN_BY_ID } from '../../lib/chains'
 
 /** Payments is the USDC payment policy, governed by `permissions` and enforced by the
- *  on-chain vault. Audit is the record of every decision. */
+ *  on-chain vault. Audit is the record of the policy checks the agent asked for; a payment
+ *  and its verdict are on the Settlements screen. */
 const TABS = [
   {
     id: 'payments',
@@ -39,7 +40,7 @@ const TABS = [
   {
     id: 'audit',
     label: 'Audit',
-    note: 'Every decision, why it went that way, and what happened next.',
+    note: 'Every policy check your agent asked for, why it went that way, and what happened next.',
   },
 ] as const
 type Tab = (typeof TABS)[number]['id']

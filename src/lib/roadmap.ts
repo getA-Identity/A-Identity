@@ -381,9 +381,9 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
   },
   {
     id: 'stellar-rail-tooling',
-    title: 'A SEP-1 stellar.toml, and the stock x402 payload',
+    title: 'A SEP-1 stellar.toml, a Soroswap quote labeled as a quote, and the stock x402 payload',
     summary:
-      'The Stellar rail accepts the payload shape a stock @x402/stellar client sends, and the site publishes a stellar.toml that also states what it does not claim.',
+      'The Stellar rail accepts the payload shape a stock @x402/stellar client sends, the site publishes a stellar.toml that also states what it does not claim, and the console quoted a swap off the Soroswap router live, saying plainly it was only a quote. That quote is no longer offered.',
     status: 'shipped',
     track: 'payment-rails',
     date: '2026-09-20',

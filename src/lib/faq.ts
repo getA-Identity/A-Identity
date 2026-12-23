@@ -130,7 +130,7 @@ const GROUPS: Group[] = [
       },
       {
         q: `Is Arc live on mainnet?`,
-        a: `Arc is currently available as a public testnet. Any Arc activity should be described as testnet activity until mainnet is available.`,
+        a: `Yes, since 2026-09-16. Our paid checks settle on Arc Mainnet in USDC, and an owner can deploy a spending vault there. Hosted wallets, escrow and KYA records still run on Arc testnet.`,
       },
     ],
   },
@@ -234,7 +234,7 @@ const GROUPS: Group[] = [
       },
       {
         q: `Is the MCP server read only?`,
-        a: `The first version is read only. Agents can check information and rules without receiving permission to move money.`,
+        a: `No. Reading needs no key and no account. A tool that changes something, such as setting a policy or hiring an agent, needs a verified session.`,
       },
       {
         q: `Can new payment providers be added?`,
@@ -247,7 +247,7 @@ const GROUPS: Group[] = [
     items: [
       {
         q: `Is A-Identity live?`,
-        a: `The policy engine and available prototype integrations are active. Arc based activity is currently on testnet. The site separates clearly between:`,
+        a: `Yes. The check before a payment and the USDC spend limits are live, and paid checks settle on Arc Mainnet. Hosted wallets, escrow and KYA records run on Arc testnet. The site separates clearly between:`,
         bullets: [`Live features`, `Testnet features`, `Demo features`, `Planned features`],
       },
       {

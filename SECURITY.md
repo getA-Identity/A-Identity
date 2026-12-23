@@ -237,33 +237,31 @@ the first one is tracked as an open audit finding rather than a settled decision
   sequence. Writing them surfaced a real defect, since fixed: a submission that threw
   returned before the settlement record was built, so a transaction that may have been in
   the ledger left no trace and its fee never reached the daily budget.
-- **Transitive dependency advisories we cannot close.** Both HIGH advisories are gone: the
-  frontend's axios (through WalletConnect) and `tmp` (through the `solc` devDependency) are
-  pinned forward with npm `overrides`, and `bn.js` with them. The frontend tree is clean.
-  The backend still carries 22 (15 moderate, 7 low), and every one of them arrives through
-  `@circle-fin/*` -> `@coral-xyz/anchor` -> `@solana/web3.js`. They are left open
-  deliberately, for two reasons rather than one. The fix npm proposes is a downgrade of
-  `@circle-fin/app-kit` to 1.0.0, which is a breaking change to a rail that settles real
-  money. And two of the leaves have no fix at all: `elliptic` has published nothing above
-  the vulnerable 6.6.1, and `uuid` would need a major bump that breaks `jayson`. None of it
-  is on a path we call, because we run no Solana adapter; that bounds the exposure without
-  removing it. Re-check whenever Circle ships a new app-kit.
-- **New advisories on main, read from Dependabot on 2026-11-16, status as of 2026-11-21.** The
-  line above that says both HIGH advisories are gone was true when written; it is not now. Four
-  high were open in the lockfiles this repository carries today. Where each one stands:
+- **Dependency advisories we cannot close.**
+  [`.github/workflows/security.yml`](.github/workflows/security.yml) runs `npm audit` over every
+  committed lockfile, on each lockfile change and once a day, and fails on HIGH or above. No count
+  is written here, because the advisory database changes daily; the run prints the current one.
+  What can move forward without breaking a rail is pinned with npm `overrides` in the two
+  manifests (`axios`, `es-toolkit`, `tmp`, `bn.js`). A HIGH with no compatible fix passes only with
+  an acceptance in that file, which names its install paths, its reason and the date it lapses. Two
+  do:
   - *high,* `zod` (GHSA-mrhx-c7xc-m3w5, fixed in 4.6.6): validating an oversized array can
     exhaust memory. Every copy of ours is on 4.6.7: `mcp` and `trust-guard`, and `trust-mcp`
     since 2026-11-21 (unreleased: the published 0.4.7 still declares zod 3). The copies left
-    on zod 3 are pinned by third-party packages (Circle's kits and x402 in `mcp`; the
-    wallet kits and the Coinbase CDP SDK in the frontend). Each is accepted with its reason and
-    a lapse date in `.github/workflows/security.yml`.
+    on zod 3 are pinned by third-party packages: Circle's kits in `mcp`, and the wallet kits and
+    the Coinbase CDP SDK in the frontend.
   - *high,* `decode-uri-component` in `package-lock.json` (GHSA-qr28-fpjm-wq7f, fixed in
     0.5.1): quadratic work on runs of percent-encoded input. No compatible fix: 0.5.1 is
     ESM-only, and the one consumer, query-string 6 under Defly connect's WalletConnect v1,
     loads it with `require` and calls the result as a function. Forcing it with an override
-    would break the Defly wallet connection. Accepted in `.github/workflows/security.yml`; the
-    input is the Defly session URI in the visitor's own tab.
-  None of them touches a key or a payment path.
+    would break the Defly wallet connection. The input is the Defly session URI in the visitor's
+    own tab.
+
+  The moderate and low ones left open arrive through Circle's kits, the browser wallet kits and
+  the lint tools. One of them has no fix at all: `elliptic` has published nothing above the
+  vulnerable 6.6.1. Our own signing goes through viem, the Stellar SDK and algosdk, and none of
+  them uses it, which bounds the exposure without removing it. Re-check whenever Circle ships a
+  new app-kit.
 - **Postgres TLS verifies the server certificate** as of 2026-08-27. It did not before:
   `storage.ts` set `rejectUnauthorized: false` unconditionally, which keeps the encryption
   and discards the identity check, leaving the connection open to an active

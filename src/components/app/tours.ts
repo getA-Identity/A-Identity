@@ -36,7 +36,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'network',
         title: 'Where your agent can operate',
-        body: 'Every live and beta network in the chain registry, each with its status. Planned chains join once they go live or beta. Each one links to its explorer.',
+        body: 'Every live and beta network in the chain registry, each with its status. Each one links to its explorer.',
       },
       {
         target: 'last7',
@@ -151,7 +151,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'tabs',
         title: 'Rules and record',
-        body: 'Payments sets what the agent may spend in USDC. Audit shows every decision and why it went that way.',
+        body: 'Payments sets what the agent may spend in USDC; each payment and its verdict is on the Settlements screen. Audit lists the policy checks your agent asked for, and why each went that way.',
       },
       {
         target: 'today',

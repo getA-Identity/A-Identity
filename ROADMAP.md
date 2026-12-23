@@ -202,10 +202,12 @@ Newest first. Each item names the day it landed and where to check it.
 
   Chains: Arc Mainnet. Evidence: [Arc proof](https://a-identity.xyz/proof/arc).
 
-- **A SEP-1 stellar.toml, and the stock x402 payload** (2026-09-20; Payment rails)
+- **A SEP-1 stellar.toml, a Soroswap quote labeled as a quote, and the stock x402 payload** (2026-09-20; Payment rails)
 
-  The Stellar rail accepts the payload shape a stock @x402/stellar client sends, and the
-  site publishes a stellar.toml that also states what it does not claim.
+  The Stellar rail accepts the payload shape a stock @x402/stellar client sends, the site
+  publishes a stellar.toml that also states what it does not claim, and the console quoted
+  a swap off the Soroswap router live, saying plainly it was only a quote. That quote is
+  no longer offered.
 
   Chains: Stellar, Stellar Testnet. Evidence: [stellar.toml](https://a-identity.xyz/.well-known/stellar.toml), [The Stellar page](https://a-identity.xyz/stellar).
 

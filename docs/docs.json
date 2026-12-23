@@ -110,6 +110,11 @@
       "permanent": true
     },
     {
+      "source": "/arbitrum-open-house",
+      "destination": "/chains/arbitrum",
+      "permanent": true
+    },
+    {
       "source": "/developers/cli",
       "destination": "/developers/quickstart",
       "permanent": true

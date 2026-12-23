@@ -855,6 +855,7 @@ Nanopayments) are **permissionless** on Arc testnet - they need only a funded
   → [`mcp/src/nanopay.ts`](mcp/src/nanopay.ts) · permissionless (`ARC_SIGNER_KEY` only) · seller
   `GET /api/x402/nano/data`, one-click `POST /api/arc/nanopay-demo`, autonomous
   `POST /api/arc/agent-run` (the agent pays a burst on its own, then stops at its budget).
+
 ## Circle Product Feedback
 
 Which Circle products we used, why, what worked, and what we'd improve.

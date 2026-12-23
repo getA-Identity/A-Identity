@@ -229,7 +229,7 @@
         }
       ],
       "wallets": "circle-agent-wallets",
-      "status": "planned"
+      "status": "live"
     },
     "connectivity": {
       "standard": "model-context-protocol",
@@ -237,7 +237,6 @@
         "stdio",
         "http"
       ],
-      "paid_tools": "x402-mcp",
       "status": "preview"
     },
     "reputation": {

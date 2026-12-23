@@ -32,7 +32,7 @@ const PAYER = '0x169ead25d35c146f3f3a7d2936ae37eab2e256d1'
  */
 const SETTLED_TO = '0x6a5f1b8e56a19d456b799c2fa00e513244f58ce6'
 
-// All real settlements (round 0 = live demo, rounds 1-29 = seeding incl. campaign 2), each + an OKLink link.
+// All real settlements (round 0 = live demo, rounds 1-30 = seeding incl. campaign 2), each + an OKLink link.
 const WITH_URLS = SETTLEMENTS.map((s) => ({ ...s, txUrl: `${OKLINK_TX}${s.txHash}` }))
 const FEATURED = WITH_URLS.filter((s) => s.round === 0)
 const TOTAL_USD = Math.round(SETTLEMENTS.reduce((a, s) => a + s.amountUsd, 0) * 1000) / 1000
@@ -53,7 +53,7 @@ export const PROOF = {
     registrationTxUrl: `${OKLINK_TX}0x03a614a902ed742526047dffa165378cb16350a81bf083d4672f6d7a9ecfb078`,
   },
   // REAL x402 pay-per-call settlements on X Layer mainnet - round 0 = the live demo,
-  // rounds 1-29 = seeding (campaign 2 adds counterparty_check). Every row is a real
+  // rounds 1-30 = seeding (campaign 2 adds counterparty_check). Every row is a real
   // USD₮0 transfer to settledTo.
   realOnchainRevenue: {
     network: 'X Layer mainnet (eip155:196)',
@@ -179,7 +179,7 @@ export const METHODOLOGY = {
   // The tools (each a thin wrapper over the live engine). Free on this address; the price is the
   // base price of the same tool on the x402 rails.
   tools: {
-    trust_preview: 'free - coarse trust band + revoked/Sybil flags for one agent (rate-limited per IP); the adoption on-ramp to the paid depth',
+    trust_preview: 'free - coarse trust band + revoked/Sybil flags for one agent (rate-limited per IP)',
     verify_agent: '$0.001 - ERC-8004 identity + KYA status',
     reputation_score: '$0.002 - the deterministic 0-1000 score (+ its on-chain attestation, if published)',
     risk_check: '$0.005 - pre-transaction ALLOW / WARN / DENY on a counterparty',

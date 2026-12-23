@@ -63,7 +63,7 @@ command bar, the per-screen tour and the `.dark` scope for the console.
 | --- | --- | --- |
 | `/app` | [`routes/app/Dashboard.tsx`](routes/app/Dashboard.tsx) | Overview: reputation, balance, settlements, today's cap, activity |
 | `/app/agent-id` | [`routes/app/AgentId.tsx`](routes/app/AgentId.tsx) | Register an ERC-8004 passport and pass KYA |
-| `/app/wallet` | [`routes/app/Wallet.tsx`](routes/app/Wallet.tsx) | Balances, Circle Agent Wallet, treasury |
+| `/app/wallet` | [`routes/app/Wallet.tsx`](routes/app/Wallet.tsx) | USDC and EURC balances, Circle Agent Wallet |
 | `/app/settlements` | [`routes/app/Settlements.tsx`](routes/app/Settlements.tsx) | Every payment rail, one panel each |
 | `/app/permissions` | [`routes/app/Permissions.tsx`](routes/app/Permissions.tsx) | The policy: caps, allowlist, freeze, vault |
 | `/app/marketplace` | [`routes/app/Marketplace.tsx`](routes/app/Marketplace.tsx) | Hire a worker, Agent House, Leaderboard |
@@ -257,8 +257,8 @@ npm run build        # check + tsc --noEmit + vite build + apply the snapshot
 npm run smoke        # build, serve, and render every route against the live backend
 ```
 
-`npm run build` runs `npm run check` first, which is six guards: `check:seo` (the FAQ
-schema above), `check:skills`, `check:sitemap`, `check:prerender`,
+`npm run build` runs `npm run check` first, which is seven guards: `check:seo` (the FAQ
+schema above), `check:skills`, `check:oauth`, `check:sitemap`, `check:prerender`,
 `check:roadmap` (the root `ROADMAP.md` must match `lib/roadmap.ts`; `npm run roadmap`
 regenerates it) and `check:contracts` (the browser's copy of the vault build must match the
 backend's).

@@ -189,7 +189,7 @@
                 "name": "Do you hold my keys, move my money, or see my portfolio?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "No to all three. A check needs no private key, no seed phrase and no account password: your agent says who it is about to pay and how much, we answer allow, ask a human or no, and the agent pays from its own wallet or does not. The spend limits sit in a vault contract you can deploy from your own wallet, and then only your signature changes them. Account state sent with a policy check is never stored. The decision log keeps a hash of it instead, so a refusal stays auditable and your balances stay yours."
+                  "text": "No to all three for an agent that holds its own key. A check needs no private key, no seed phrase and no account password: your agent says who it is about to pay and how much, we answer allow, ask a human or no, and the agent pays from its own wallet or does not. Our server sends a payment itself only where you choose that: from the hosted test wallet on Arc testnet, whose key Circle holds, and from a demo vault that names our server as its payer, always inside the limits you set. The spend limits sit in a vault contract you can deploy from your own wallet, and then only your signature changes them. Account state sent with a policy check is never stored. The decision log keeps a hash of it instead, so a refusal stays auditable and your balances stay yours."
                 }
               },
               {
@@ -197,7 +197,7 @@
                 "name": "Can the agent talk its way past the limits?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "No, because the limits are not a prompt: they are checked outside the model. The server holds a payment against your daily cap, your approval line and your payee list before it is sent, and when the agent pays from a vault the contract checks the same USDC limits again, so a payment over the cap reverts even if our server is wrong. A refusal cannot be overwritten, and attempts to overwrite one are counted rather than quietly rejected."
+                  "text": "No, because the limits are not a prompt: they are checked outside the model. The server holds a payment against your daily cap, your approval line and your payee list before it is sent, and when the agent pays from a vault the contract checks the same USDC limits again, so a payment over the cap reverts even if our server is wrong. Anything over a limit waits for you, and only you can approve it. When your agent asks for a policy check, a refusal cannot be recorded as carried out afterwards, and attempts to do that are counted."
                 }
               },
               {
@@ -205,7 +205,7 @@
                 "name": "What happens if you go down while my agent is running?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Your money stays where it is, because the agent pays from its own wallet and not through us. When our own package cannot get a verdict it refuses to pay rather than guessing, which is the safe direction to fail in, and a limit in a vault contract is enforced by the chain whether we are up or not. You do not have to take our word for whether the engine is up: this endpoint (https://a-identity-backend.onrender.com/api/guardrail-status) runs the real engine on request and answers 503 if it is not enforcing, and a monitor checks it every hour."
+                  "text": "Your money stays where it is. An agent that holds its own key pays from its own wallet and not through us, and a hosted test wallet or a demo vault makes no payment until we are back. When our own package cannot get a verdict it refuses to pay rather than guessing, which is the safe direction to fail in, and a limit in a vault contract is enforced by the chain whether we are up or not. You do not have to take our word for whether the engine is up: this endpoint (https://a-identity-backend.onrender.com/api/guardrail-status) runs the real engine on request and answers 503 if it is not enforcing, and a monitor checks it every hour."
                 }
               },
               {

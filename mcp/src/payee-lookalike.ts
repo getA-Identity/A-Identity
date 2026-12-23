@@ -8,8 +8,7 @@
  *
  * It reads the text of the addresses and nothing else: no network call, no chain id, no verdict.
  * The caller brings the payees the owner already knows and decides what a match means. Nothing
- * calls it yet. It comes from the NEAR check that used to live in this repository, where a new
- * account imitating a known payee was refused, and it is kept here for the payee check.
+ * calls it yet.
  */
 import { isAddress } from 'viem'
 import { isAlgorandAddress } from './chains/algorand/ids.js'

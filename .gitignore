@@ -60,13 +60,6 @@ tsconfig.tsbuildinfo
 # scaffold cruft. Kept on disk, never pushed to the public repo.
 _internal/
 
-# OKX 6-day hackathon plan + feature-fit + ideation phase docs (local-only planning;
-# already covered by _internal/, listed by name too so a root copy is never pushed)
-OKX-6DAY-PLAN.md
-OKX-6DAY-FEATURE-FIT.md
-FEATURE-IDEATION-PHASE1.md
-FEATURE-IDEATION-PHASE2.md
-
 # Meriç's personal task list (local-only, never pushed)
 new-tasks.md
 

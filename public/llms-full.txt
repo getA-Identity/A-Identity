@@ -9,7 +9,7 @@ This is the expanded document. The short version is at
 https://a-identity.xyz/llms.txt. Authentication is at
 https://a-identity.xyz/auth.md.
 
-Last reviewed: 2026-07-30.
+Last reviewed: 2026-12-23.
 
 ---
 
