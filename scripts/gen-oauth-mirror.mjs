@@ -24,10 +24,11 @@
  * mirror /.well-known/openid-configuration. Access tokens are opaque to clients;
  * ID tokens are not.
  *
- * The remaining risk is staleness, which is what --check is for: it refetches
- * AuthKit's live document and fails if ours has drifted, so a rotated endpoint
- * surfaces as a red build rather than as a login that mysteriously stopped
- * working.
+ * The two commands do different jobs. Generating fetches the issuer's live document and is run
+ * by hand. --check runs inside every site build, so it reads files only: it fails when the
+ * committed copy no longer parses, names another issuer, points an endpoint somewhere else or
+ * loses the agent_auth block below. It does not compare with the live issuer, because then a
+ * change on the issuer's side, an optional grant type added or removed, stopped our own deploys.
  *
  * Run:   node scripts/gen-oauth-mirror.mjs
  * Check: node scripts/gen-oauth-mirror.mjs --check
@@ -35,12 +36,20 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'public/.well-known/oauth-authorization-server')
+const RESOURCE = join(ROOT, 'public/.well-known/oauth-protected-resource')
+const checking = process.argv.includes('--check')
 
-/** Single source of truth for the issuer; change it here when moving to production. */
-const ISSUER = process.env.OAUTH_ISSUER ?? 'https://artistic-olive-45-staging.authkit.app'
+/**
+ * Single source of truth for the issuer; change it here when moving to production. The
+ * environment can point a generate run elsewhere, never the check: that one is about the
+ * committed files.
+ */
+const PUBLISHED_ISSUER = 'https://artistic-olive-45-staging.authkit.app'
+const ISSUER = checking ? PUBLISHED_ISSUER : (process.env.OAUTH_ISSUER ?? PUBLISHED_ISSUER)
 
 /**
  * Our own registration story, per the auth.md protocol, which places the
@@ -49,13 +58,13 @@ const ISSUER = process.env.OAUTH_ISSUER ?? 'https://artistic-olive-45-staging.au
  */
 const AGENT_AUTH = {
   skill: 'https://a-identity.xyz/auth.md',
-  register_uri: 'https://a-identity.xyz/signup',
+  register_uri: 'https://a-identity.xyz/login',
   revocation_uri: 'https://a-identity.xyz/app',
   identity_types_supported: ['identity_assertion'],
   identity_assertion: {
     assertion_types_supported: ['verified_email'],
     credential_types_supported: ['oauth_access_token'],
-    claim_uri: 'https://a-identity.xyz/signup',
+    claim_uri: 'https://a-identity.xyz/login',
   },
   registration_methods: [
     {
@@ -89,59 +98,53 @@ async function fetchUpstream() {
   return doc
 }
 
-/**
- * In --check mode a network failure must not fail the build. The question this
- * guard answers is "has AuthKit changed its endpoints", and "we could not reach
- * AuthKit from a build container" is not an answer to it. Drift fails hard;
- * unreachability warns and passes. Generation still fails loudly, because
- * writing the file from a failed fetch would produce garbage.
- */
-const checking = process.argv.includes('--check')
-let upstream
-try {
-  upstream = await fetchUpstream()
-} catch (e) {
-  if (!checking) throw e
-  console.warn(`OAuth mirror check skipped: could not reach the issuer (${e.message})`)
-  process.exit(0)
-}
-const doc = {
-  ...upstream,
-  // Kept exactly as AuthKit publishes it. A client that validates strictly will
-  // notice this does not match our origin and fall back to PRM, which is the
-  // correct outcome and the reason we do not rewrite it.
-  issuer: upstream.issuer,
-  agent_auth: AGENT_AUTH,
-  'x-mirror-note':
-    'Mirrored from the issuer named above so that MCP clients probing this origin find a document. Authoritative copy: ' +
-    `${ISSUER}/.well-known/oauth-authorization-server`,
-}
-const next = JSON.stringify(doc, null, 2) + '\n'
-
-if (process.argv.includes('--check')) {
-  let current
+/** What is wrong with the committed copy, from the files alone. Empty when nothing is. */
+function problemsInCommittedCopy() {
+  let mine
+  let resource
   try {
-    current = readFileSync(OUT, 'utf8')
-  } catch {
-    console.error(`missing ${OUT}. Run: node scripts/gen-oauth-mirror.mjs`)
+    mine = JSON.parse(readFileSync(OUT, 'utf8'))
+    resource = JSON.parse(readFileSync(RESOURCE, 'utf8'))
+  } catch (e) {
+    return [`could not read the published metadata: ${e.message}`]
+  }
+  const problems = []
+  if (mine.issuer !== ISSUER) problems.push(`issuer is ${mine.issuer}, expected ${ISSUER}`)
+  for (const field of ['authorization_endpoint', 'token_endpoint', 'jwks_uri']) {
+    if (typeof mine[field] !== 'string') problems.push(`${field} is missing`)
+  }
+  for (const [field, value] of Object.entries(mine)) {
+    if (!field.endsWith('_endpoint') && field !== 'jwks_uri') continue
+    if (!String(value).startsWith(`${ISSUER}/`)) problems.push(`${field} is not on the issuer: ${value}`)
+  }
+  if (!mine.grant_types_supported?.includes('authorization_code')) problems.push('the authorization_code grant is missing')
+  if (!mine.code_challenge_methods_supported?.includes('S256')) problems.push('PKCE S256 is missing')
+  if (!isDeepStrictEqual(mine.agent_auth, AGENT_AUTH)) problems.push('agent_auth differs from the block in this script')
+  if (!resource.authorization_servers?.includes(ISSUER)) problems.push('oauth-protected-resource names another issuer')
+  return problems
+}
+
+if (checking) {
+  const problems = problemsInCommittedCopy()
+  if (problems.length) {
+    console.error(`${OUT}\n  ${problems.join('\n  ')}\nRun: node scripts/gen-oauth-mirror.mjs`)
     process.exit(1)
   }
-  // Compare only the upstream-derived fields: agent_auth is ours and a local edit
-  // to it is legitimate, while a changed AuthKit endpoint is what must fail.
-  const mine = JSON.parse(current)
-  const drifted = Object.keys(upstream).filter(
-    (k) => JSON.stringify(mine[k]) !== JSON.stringify(upstream[k]),
-  )
-  if (drifted.length) {
-    console.error(
-      `the OAuth metadata mirror has drifted from ${ISSUER} on: ${drifted.join(', ')}\n` +
-        'Run: node scripts/gen-oauth-mirror.mjs',
-    )
-    process.exit(1)
-  }
-  console.log(`OAuth mirror matches ${ISSUER} (${Object.keys(upstream).length} upstream fields)`)
+  console.log(`OAuth metadata copy is complete and names ${ISSUER}`)
 } else {
-  writeFileSync(OUT, next)
+  const upstream = await fetchUpstream()
+  const doc = {
+    ...upstream,
+    // Kept exactly as AuthKit publishes it. A client that validates strictly will
+    // notice this does not match our origin and fall back to PRM, which is the
+    // correct outcome and the reason we do not rewrite it.
+    issuer: upstream.issuer,
+    agent_auth: AGENT_AUTH,
+    'x-mirror-note':
+      'Mirrored from the issuer named above so that MCP clients probing this origin find a document. Authoritative copy: ' +
+      `${ISSUER}/.well-known/oauth-authorization-server`,
+  }
+  writeFileSync(OUT, JSON.stringify(doc, null, 2) + '\n')
   console.log(`wrote ${OUT}`)
   console.log(`  issuer: ${doc.issuer}`)
   console.log(`  endpoints: ${Object.keys(upstream).filter((k) => k.endsWith('_endpoint')).join(', ')}`)

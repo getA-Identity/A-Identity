@@ -7,7 +7,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, createSign, randomBytes } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 // Configure before importing: the module reads env once at load.
 process.env.OAUTH_ISSUER = 'https://test-issuer.example'
@@ -180,4 +182,13 @@ test('no phantom agent_key credential survives on any published auth surface', (
       `${url.pathname.split('/').pop()} still advertises a phantom agent_key credential; the code implements no such thing.`,
     )
   }
+})
+
+test('the site build checks the published login metadata without the network', () => {
+  // The check runs inside every site build. If it asked the issuer for its live document, any
+  // change on that side would stop our own deploys, so here every fetch is a failure.
+  const script = fileURLToPath(new URL('../../../scripts/gen-oauth-mirror.mjs', import.meta.url))
+  const noNetwork = 'data:text/javascript,globalThis.fetch=()=>{throw new Error("the check used the network")}'
+  const run = spawnSync(process.execPath, ['--import', noNetwork, script, '--check'], { encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stdout + run.stderr)
 })
