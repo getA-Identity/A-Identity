@@ -240,6 +240,9 @@ npm test             # tsc + node:test unit tests (2853 across 146 files, as of 
 npm run e2e          # full end-to-end flow against a running server (E2E_BASE=...)
 ```
 
+The host runs the Node version named in `mcp/.node-version`. Raise it there: the `backend-on-host-node`
+job in CI runs the tests and the server on that version.
+
 The server does **not** auto-load `.env`. Run it with the key inline or via `--env-file`:
 
 ```bash
