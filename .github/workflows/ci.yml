@@ -88,3 +88,37 @@ jobs:
       # build here used to let drift pass CI green and fail only at deploy.
       - name: Build frontend (check + typecheck + vite build + prerender)
         run: npm run build
+
+  # The host runs the Node version named in mcp/.node-version; the job above runs 22. This
+  # one builds, tests and starts the backend on the host's version, so raising that version
+  # is checked here first. Without the file a Render service keeps the default of the day it
+  # was created and never moves on.
+  backend-on-host-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: mcp/.node-version
+
+      # The backend tests read files the root packages provide.
+      - name: Install frontend deps
+        run: npm install
+
+      - name: Install backend deps
+        run: npm install --prefix mcp
+
+      - name: Build backend + unit tests
+        run: npm test --prefix mcp
+
+      - name: Start the backend and drive it end to end
+        run: |
+          node mcp/dist/http.js &
+          BACKEND=$!
+          for i in $(seq 1 30); do curl -sf http://localhost:3399/health >/dev/null && break; sleep 1; done
+          curl -sf http://localhost:3399/health | grep "\"node\": \"v$(cat mcp/.node-version)\""
+          npm run e2e --prefix mcp
+          npm run e2e:guardrail --prefix mcp
+          npm run http-smoke --prefix mcp
+          kill $BACKEND 2>/dev/null || true
