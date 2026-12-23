@@ -147,10 +147,6 @@ export function readBody(req: http.IncomingMessage): Promise<unknown> {
 export function validAmount(v: unknown, max = 1_000_000): v is number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max
 }
-/** Clamp a client-supplied USD amount into [0, max]; non-numbers -> `fallback`. */
-export function clampUsd(v: unknown, max: number, fallback: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : fallback
-}
 /** The on-chain demo endpoints spend the shared server signer. Cap client-chosen amounts
  *  so an internet caller can't force a large deposit/transfer from the house key. Returns
  *  `undefined` for a missing/invalid value so the runner falls back to its own small default. */

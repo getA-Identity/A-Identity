@@ -198,7 +198,7 @@ export default function BlogPost() {
                     : 'Give your agent a verified identity and a wallet. Verify first, pay at machine speed.'}
                 </p>
                 <Link
-                  to="/signup"
+                  to="/login"
                   className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2.5 text-sm font-semibold text-background transition-transform hover:scale-[1.03]"
                 >
                   {lang === 'tr' ? 'Ajan kimliğini al' : 'Get Your Agent ID'} <ArrowUpRight size={14} />

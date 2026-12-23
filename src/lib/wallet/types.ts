@@ -47,12 +47,6 @@ export type ConnectedWallet = {
   connectedAt: string
 }
 
-export const ECOSYSTEM_LABEL: Record<Ecosystem, string> = {
-  evm: 'Ethereum and EVM chains',
-  stellar: 'Stellar',
-  algorand: 'Algorand',
-}
-
 /** The registry chains a wallet of this family can be used on, live and beta only. */
 export function chainsFor(ecosystem: Ecosystem, chains: readonly Chain[]): Chain[] {
   return chains.filter((c) => c.ecosystem === ecosystem && (c.status === 'live' || c.status === 'beta'))
@@ -60,15 +54,6 @@ export function chainsFor(ecosystem: Ecosystem, chains: readonly Chain[]): Chain
 
 export function shortAddress(address: string): string {
   return address.length > 12 ? `${address.slice(0, 6)}...${address.slice(-4)}` : address
-}
-
-/** Which ecosystem an address belongs to, from its shape; null when it is none. */
-export function ecosystemOfAddress(address: string): Ecosystem | null {
-  const a = address.trim()
-  if (/^0x[0-9a-fA-F]{40}$/.test(a)) return 'evm'
-  if (/^G[A-Z2-7]{55}$/.test(a)) return 'stellar'
-  if (/^[A-Z2-7]{58}$/.test(a)) return 'algorand'
-  return null
 }
 
 /**

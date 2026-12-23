@@ -422,7 +422,7 @@ export default function Intro() {
             </div>
             <div className="flex flex-wrap items-center gap-4">
               <Link
-                to="/signup"
+                to="/login"
                 className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-white transition-transform hover:scale-[1.03]"
               >
                 Claim an Agent ID <ArrowRight size={16} />

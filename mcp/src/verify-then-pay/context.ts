@@ -33,7 +33,6 @@ import type { VtpReadClient } from './reads.js'
 export const VTP_CHAIN_ID = 'arc-mainnet'
 /** Where the public flow records are linked from. The site proxies /api to the backend. */
 export const VTP_PUBLIC_ORIGIN = 'https://a-identity.xyz'
-export const VTP_ROUTE = '/api/x402/gateway/verify-then-pay'
 
 export function vtpChain(): ChainDescriptor {
   const chain = getChainById(VTP_CHAIN_ID)

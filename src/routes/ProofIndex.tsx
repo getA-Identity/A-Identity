@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowRight, ArrowUpRight, RefreshCw } from 'lucide-react'
+import { ArrowRight, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
-import { LogTile, LogsAgreementLine } from '../components/stats/LogTile'
+import { LogTile, LogsReadLine } from '../components/stats/LogTile'
 import { NetworkSplitTable } from '../components/stats/NetworkSplitTable'
 import { DisplayHeading, Eyebrow, Lede } from '../components/ui/display'
 import { SectionShell, SectionIntro, reveal, revealAt } from '../components/ui/section'
@@ -70,18 +70,13 @@ type Rail = {
 
 const REFRESH_MS = 60_000
 
-/** The OKX submission's settlement proof, served by the ASP deployment rather than here. */
-const ASP_PROOF_URL = 'https://a-identity-asp.onrender.com/proof'
-
 /**
- * The settlement logs come from src/lib/settlement-logs.ts, the one spec /stats reads too.
+ * The settlement logs come from src/lib/settlement-logs.ts, the one spec of what we publish.
  *
- * This strip used to show the EIP-3009 facilitator's totals alone under the caption
- * "Networks settling: chains where a payment has actually cleared", which counted four
- * networks while payments had cleared on eight: Stellar, Algorand, Celo and X Layer keep
- * their own logs and were simply not read. Summing every log into one number would be the
- * opposite mistake, a figure that describes no rail, so each log keeps its own tile and only
- * the network count spans them. /stats does print a cross-log total, and labels it as one.
+ * This strip used to show the EIP-3009 facilitator's totals alone, while other rails keep their
+ * own logs and were simply not read. Summing every log into one number would be the opposite
+ * mistake, a figure that describes no rail, so each log keeps its own tile and only the network
+ * count spans them.
  */
 
 async function getJson<T>(path: string): Promise<T> {
@@ -257,8 +252,9 @@ export default function ProofIndex() {
     return CHAINS.filter((c) => c.status === 'live' && !covered.has(c.id))
   }, [rails])
 
-  /** Mainnets with a settled payment in any log. A count of networks, not of payments, so
-   *  it can span logs without adding one log's payments to another's. */
+  /** Registry mainnets with a settled payment in any log. A count of networks, not of payments,
+   *  so it can span logs without adding one log's payments to another's. X Layer is not one of
+   *  them: its tile is a fixed record, not a network we run on. */
   const read = okReads(logs)
   const settledMainnets = [
     ...new Set(read.flatMap((l) => l.networks).filter((caip) => CHAINS.some((c) => c.caip2 === caip && !c.testnet))),
@@ -303,8 +299,8 @@ export default function ProofIndex() {
                 value={read.length === 0 ? <Bar /> : settledMainnets.length}
                 sub={
                   read.length === 0
-                    ? 'Mainnets where a payment has actually cleared.'
-                    : `Where a payment has actually cleared: ${settledMainnets.map(chainName).join(', ') || 'none yet'}.`
+                    ? 'Mainnets we run on where a payment has actually cleared.'
+                    : `Mainnets we run on where a payment has actually cleared: ${settledMainnets.map(chainName).join(', ') || 'none yet'}.`
                 }
               />
               {SETTLEMENT_LOGS.map((spec) => (
@@ -325,12 +321,7 @@ export default function ProofIndex() {
               </p>
             )}
             <div className="mt-4">
-              <LogsAgreementLine
-                readAt={logsReadAt}
-                answered={read.length}
-                total={SETTLEMENT_LOGS.length}
-                other={{ to: '/stats', label: '/stats' }}
-              />
+              <LogsReadLine readAt={logsReadAt} answered={read.length} total={SETTLEMENT_LOGS.length} />
             </div>
           </motion.div>
 
@@ -437,14 +428,13 @@ export default function ProofIndex() {
             </div>
           </div>
 
-          {/* Chains that are live but carry no rail of their own. Today that is X Layer,
-              whose evidence sits on the ASP deployment the OKX listing points at. */}
+          {/* Chains that are live but carry no rail of their own. */}
           {uncovered.length > 0 && (
             <motion.section
               {...reveal}
               className="mt-14 rounded-3xl border border-border bg-card p-6 sm:p-8"
             >
-              <h2 className="text-lg font-bold tracking-tight text-foreground">Live, with its evidence elsewhere</h2>
+              <h2 className="text-lg font-bold tracking-tight text-foreground">Live, with no rail published yet</h2>
               <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-foreground/55">
                 These chains are live in the registry but have no provenance rail published on
                 this site yet. Listing them empty-handed beats leaving them off the page.
@@ -459,18 +449,7 @@ export default function ProofIndex() {
                       <ChainChip name={c.name} color={c.color} testnet={c.testnet} />
                       <span className="font-mono text-[11px] text-foreground/45">{c.caip2}</span>
                     </div>
-                    {c.id === 'xlayer' ? (
-                      <a
-                        href={ASP_PROOF_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline"
-                      >
-                        Settlement proof on the ASP <ArrowUpRight size={14} />
-                      </a>
-                    ) : (
-                      <span className="text-xs text-foreground/50">No published proof surface yet.</span>
-                    )}
+                    <span className="text-xs text-foreground/50">No published proof surface yet.</span>
                   </div>
                 ))}
               </div>

@@ -6,7 +6,7 @@ credentials, how to use them safely, and which calls need no credential at all.
 Three hosts are relevant:
 
 - **Platform and MCP server**: `https://a-identity.xyz` and `https://a-identity.xyz/mcp`
-- **Trust Oracle (paid tools)**: `https://a-identity-asp.onrender.com`
+- **Trust Oracle (the trust tools, free)**: `https://a-identity-asp.onrender.com`
 - **Console**: `https://a-identity.xyz/app`, where a human owner manages agents and limits
 
 ## Current state
@@ -29,12 +29,13 @@ this counterparty before I pay it", you are done here.
 | --- | --- |
 | `POST https://a-identity-asp.onrender.com/tools/trust_preview` | Coarse trust band plus revoked and Sybil flags |
 | `POST https://a-identity.xyz/mcp` | MCP server, all read tools |
-| `GET https://a-identity-asp.onrender.com/proof` | Every settlement taken, with transaction hashes |
+| `GET https://a-identity-asp.onrender.com/proof` | The closed record of 120 settlements on X Layer, with transaction hashes |
 | `GET https://a-identity-asp.onrender.com/methodology` | How the reputation score is computed |
 | `GET https://a-identity-asp.onrender.com/openapi.json` | Full OpenAPI 3.1 description |
+| `POST https://a-identity-asp.onrender.com/tools/<name>` | The full trust tools, such as `risk_check`, without payment |
 
-Rate limiting is per IP: 20 calls per hour on the free tier. If you need more,
-pay for the call rather than asking us for a key.
+`trust_preview` is rate limited per IP, 20 calls per hour. There is no key to ask
+us for.
 
 ## Option 2: payment as authentication (x402)
 
@@ -47,18 +48,19 @@ challenge naming the price, network, asset, address to pay, the input schema and
 a worked example. Settle it, attach the proof, replay the identical request.
 
 ```http
-POST /tools/risk_check HTTP/1.1
-Host: a-identity-asp.onrender.com
+POST /api/x402/gateway/tools/risk_check HTTP/1.1
+Host: a-identity.xyz
 Content-Type: application/json
 
 {"agentId": "#849980", "txContext": {"amountUsd": 25}}
 ```
 
-Two rails are live: per-call settlement on X Layer (`eip155:196`), and gasless
-nanopayments on Circle Arc (`eip155:5042002`) where you sign an EIP-3009
-authorization off-chain and Circle Gateway batches the on-chain settlement.
-Prices run $0.001 to $0.01. Probe the Arc rail unauthenticated at
-`GET https://a-identity.xyz/api/x402/nano/data`.
+That rail is Circle Gateway nanopayments on Arc Mainnet (`eip155:5042`) and Base
+(`eip155:8453`): you sign an EIP-3009 authorization off-chain and pay no gas, and
+Gateway batches the on-chain settlement. The challenge names the networks it takes.
+Prices run $0.001 to $0.01. To rehearse with test money, probe the Arc testnet rail
+unauthenticated at `GET https://a-identity.xyz/api/x402/nano/data`. The other rails,
+Stellar and Celo among them, are in [/llms-full.txt](/llms-full.txt).
 
 This is the preferred path for autonomous agents. It needs no onboarding, leaves
 no long-lived secret in your context, and cannot be revoked out from under you.
@@ -110,8 +112,6 @@ on `/mcp` and on the REST routes alike. Tokens expire; on a `401`, sign in again
    `{"address": "0x...", "message": "<the message>", "signature": "0x..."}`. The
    answer carries `token`.
 
-The marketplace SDK runs those steps in one call: `MarketplaceClient.withWallet`.
-
 **Email link**, for whoever reads that mailbox:
 
 1. `POST https://a-identity.xyz/api/auth/magic/request` with
@@ -151,7 +151,7 @@ signer key, not a missing caller session.)
 | `402` | Payment required for a paid tool. | Settle the challenge in the body and replay the request. |
 | `401` | No session, or the token is expired or invalid. | Sign in again (Option 4, or the wallet or email link steps above), then retry. |
 | `403` | Signed in, but the action is outside this agent's policy, you do not own it, or the token is a guest token from the plain email login. | Do not retry with the same token. A guest token: sign in with a wallet or an email link. Otherwise call `policy_get` to see the limit, then escalate to the human. |
-| `429` | Rate limited on the free tier. | Back off, honor `Retry-After`, or pay for the call. |
+| `429` | Rate limited on the free tier. | Back off and honor `Retry-After`. |
 
 ### Rotation and revocation
 

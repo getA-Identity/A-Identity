@@ -20,7 +20,7 @@ export function Stat({
 }: {
   label: ReactNode
   value: ReactNode
-  /** Sits beside the label, e.g. the "Yielding" tag on a treasury balance. */
+  /** Sits beside the label, e.g. a tag that says the figure is off chain. */
   badge?: ReactNode
   /** The slightly lifted treatment the balance tiles use. */
   raised?: boolean
@@ -49,14 +49,5 @@ export function Stat({
         {value}
       </div>
     </div>
-  )
-}
-
-/** The green "Yielding" tag the treasury balances carry. Kept here so it travels with Stat. */
-export function StatBadge({ children }: { children: ReactNode }) {
-  return (
-    <span className="rounded-full bg-emerald-100 dark:bg-emerald-500/15 px-1.5 py-[1px] text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
-      {children}
-    </span>
   )
 }

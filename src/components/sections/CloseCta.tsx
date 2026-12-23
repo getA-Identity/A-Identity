@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowRight, ArrowUpRight, ShieldCheck } from 'lucide-react'
 import { Button } from '../ui/button'
-import { CAL_URL, EASE_OUT_EXPO } from '../../lib/brand'
+import { EASE_OUT_EXPO, MEETING_URL } from '../../lib/brand'
 import { OwlMascot } from '../brand/OwlMascot'
 import { SectionBackdrop } from '../ui/section-backdrop'
 
@@ -58,7 +58,7 @@ export default function CloseCta() {
           <Button
             type="button"
             size="lg"
-            onClick={() => navigate('/signup')}
+            onClick={() => navigate('/login')}
             className="px-7 py-3.5 text-[15px] sm:text-base"
             style={{ boxShadow: '0 10px 34px rgba(115,66,226,0.34)' }}
           >
@@ -75,7 +75,7 @@ export default function CloseCta() {
             Verify an agent
           </Button>
           <Button asChild variant="ghost" size="lg" className="text-foreground/80 hover:text-foreground">
-            <a href={CAL_URL} target="_blank" rel="noopener noreferrer">
+            <a href={MEETING_URL} target="_blank" rel="noopener noreferrer">
               Book a call <ArrowUpRight size={15} />
             </a>
           </Button>

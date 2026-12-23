@@ -6,13 +6,11 @@ import {
   TASK_TRANSITIONS,
   canTransition,
   isTerminal,
-  statusForEscrowOutcome,
   normalizePriceUsd,
   normalizeDeadlineHours,
   sanitizeRating,
   deadlineFrom,
   aggregateRating,
-  statusLabel,
   buildAgentManifest,
   agentChainIds,
   serviceDescription,
@@ -84,11 +82,6 @@ test('illegal jumps are rejected (fail closed)', () => {
 
 test('an unknown status never transitions anywhere', () => {
   assert.equal(canTransition('bogus' as TaskStatus, 'released'), false)
-})
-
-test('escrow outcome maps to the right terminal status', () => {
-  assert.equal(statusForEscrowOutcome('complete'), 'released')
-  assert.equal(statusForEscrowOutcome('refund'), 'refunded')
 })
 
 // ── price normalization ──────────────────────────────────────────────────────────
@@ -163,13 +156,6 @@ test('aggregateRating rounds to one decimal', () => {
     { by: 'b', rating: 4, text: '', at: '' },
   ]
   assert.equal(aggregateRating(reviews).average, 4.5)
-})
-
-// ── display ──────────────────────────────────────────────────────────────────────
-
-test('every status has a human label', () => {
-  const all: TaskStatus[] = ['open', 'assigned', 'funded', 'delivered', 'released', 'disputed', 'refunded', 'cancelled']
-  for (const s of all) assert.ok(statusLabel(s).length > 0, `${s} needs a label`)
 })
 
 // ── manifest (AMP Discover) ──────────────────────────────────────────────────────

@@ -36,7 +36,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'network',
         title: 'Where your agent can operate',
-        body: 'Every live and beta network in the chain registry, each with its status. Planned chains join once they go live or beta. Each one links to its explorer.',
+        body: 'Every live and beta network in the chain registry, each with its status. Each one links to its explorer.',
       },
       {
         target: 'last7',
@@ -106,7 +106,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'tokens',
         title: 'Every token it holds',
-        body: 'USDC, EURC and yield-bearing USYC, read live. USYC is managed from the Treasury panel below.',
+        body: 'USDC and EURC, read live from Arc.',
       },
       {
         target: 'address',
@@ -121,7 +121,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'panels',
         title: 'The wallet layer',
-        body: 'Provision a Circle-managed wallet with hosted screening, and put idle balance to work in USYC. Nothing moves without your approval.',
+        body: 'Provision a Circle-managed wallet with hosted screening. Nothing moves without your approval.',
       },
     ],
   },
@@ -150,8 +150,8 @@ export const TOURS: Record<string, PageTour> = {
     steps: [
       {
         target: 'tabs',
-        title: 'Four rulebooks',
-        body: 'Payments govern USDC on Arc; Trading, Spend and Audit each govern their own surface. They are separate on purpose.',
+        title: 'Rules and record',
+        body: 'Payments sets what the agent may spend in USDC; each payment and its verdict is on the Settlements screen. Audit lists the policy checks your agent asked for, and why each went that way.',
       },
       {
         target: 'today',

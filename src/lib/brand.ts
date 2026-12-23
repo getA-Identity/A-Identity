@@ -5,7 +5,6 @@
  */
 
 export const APP_NAME = 'A-Identity'
-export const APP_TAGLINE = 'The passport and wallet for the agentic economy'
 
 /**
  * Base URL of the Mintlify docs site. Overridable via VITE_DOCS_URL so each
@@ -17,26 +16,12 @@ export const APP_TAGLINE = 'The passport and wallet for the agentic economy'
  */
 const DOCS_ENV = (import.meta.env.VITE_DOCS_URL as string | undefined)?.trim()
 /**
- * The founders' booking page. One constant because it appears in the hero, the closing CTA
- * and the contact page, and a booking link that differs between them is an embarrassment.
- */
-export const CAL_URL = 'https://cal.com/meric-cintosun-knbum1/secret'
-
-/**
- * The company's own meeting calendar (Google Calendar booking page), which the /connect and
- * /feedback page and its investor-call button use. CAL_URL stays where it is embedded, because a
- * Google booking page does not render inside an iframe.
+ * The company's meeting calendar (Google Calendar booking page), one constant for the closing CTA
+ * and the contact page. Always a link: a Google booking page does not render inside an iframe.
  */
 export const MEETING_URL = 'https://calendar.app.google/V4ZWdcrRSn3aTfro7'
 
 export const DOCS_URL = DOCS_ENV ? DOCS_ENV.replace(/\/$/, '') : 'https://a-identity.mintlify.site'
-
-/** The three open protocols A-Identity connects, each with its own color. */
-export const PROTOCOLS = [
-  { label: 'ERC-8004', color: '#7342E2', href: `${DOCS_URL}/protocols/erc-8004` },
-  { label: 'x402', color: '#2775CA', href: `${DOCS_URL}/protocols/x402` },
-  { label: 'MCP', color: '#1AAB7A', href: `${DOCS_URL}/protocols/mcp` },
-] as const
 
 export type NavLink = { label: string; href: string; external?: boolean }
 
@@ -78,8 +63,7 @@ export const NAV_MENU: readonly NavMenuGroup[] = [
     label: 'Developers',
     items: [
       { label: 'Quickstart', href: `${DOCS_URL}/developers/quickstart`, desc: 'Register and verify in minutes', external: true },
-      { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, desc: 'Hire and settle in ~10 lines', external: true },
-      { label: 'CLI', href: `${DOCS_URL}/developers/cli`, desc: 'The console from your terminal', external: true },
+      { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, desc: 'Check a payee before you pay, in TypeScript', external: true },
       { label: 'Agent Manifest', href: `${DOCS_URL}/developers/agent-manifest`, desc: 'Machine-readable discovery', external: true },
       { label: 'Docs', href: DOCS_URL, desc: 'Everything, in one place', external: true },
       { label: 'Live Proof', href: '/proof', desc: 'Every chain, every claim, one page' },
@@ -93,8 +77,7 @@ export const NAV_MENU: readonly NavMenuGroup[] = [
       { label: 'Blog', href: '/blog', desc: 'Notes from the build' },
       { label: 'FAQ', href: '/faq', desc: 'The questions we actually get' },
       { label: 'Brand', href: '/brand', desc: 'The owl, the marks, the rules' },
-      { label: 'Contact', href: '/contact', desc: 'Talk to the founders' },
-      { label: 'Connect', href: '/connect', desc: 'Verify an agent, book a call, or write to us' },
+      { label: 'Contact', href: '/contact', desc: 'Write to us, or book a call' },
     ],
   },
 ]
@@ -108,7 +91,7 @@ export type FooterColumn = { title: string; links: FooterLink[] }
  *
  * Trimmed deliberately. The footer used to repeat the entire top nav, eighteen links
  * over three columns, which is how a footer stops being read. What went: the docs
- * deep links a reader reaches from Docs itself (CLI, Reputation, Agent Manifest),
+ * deep links a reader reaches from Docs itself (Reputation, Agent Manifest),
  * each of which is still one hover away in the navbar dropdowns. What stayed: every
  * page that only exists here, and the live-proof index, because an honest-status claim
  * that is hard to find is not much of a claim.
@@ -136,7 +119,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       // One link, not two. The footer used to carry a separate entry per proof surface,
       // which meant the evidence for eight chains was reachable only if you already knew
       // which two to click. /proof is the index over all of them, and it links onward to
-      // the surfaces that live elsewhere (the ASP settlement proof, the Celo log).
+      // the surfaces that live elsewhere (the X Layer record, the Celo log).
       { label: 'Live proof', href: '/proof' },
     ],
   },
@@ -148,9 +131,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Blog', href: '/blog' },
       { label: 'FAQ', href: '/faq' },
       { label: 'Brand', href: '/brand' },
-      { label: 'Network stats', href: '/stats' },
       { label: 'Contact', href: '/contact' },
-      { label: 'Connect', href: '/connect' },
       { label: 'Privacy and terms', href: '/privacy' },
     ],
   },
@@ -160,8 +141,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
  * Public places to find us. One source, because a social link that lives in three files
  * is a social link that is wrong in two of them.
  *
- * The Discord invite is a PERMANENT one (no expiry, unlimited uses), created with
- * `npm run invite --prefix tools/discord`. Discord's default invite dies after 7 days,
+ * The Discord invite is a PERMANENT one (no expiry, unlimited uses). Discord's default invite dies after 7 days,
  * which is exactly how a landing page ends up with a dead Join button nobody notices.
  *
  * An empty string means "not published yet", and every surface that renders these skips

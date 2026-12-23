@@ -9,7 +9,7 @@ import { ARC_CHAIN, CHAINS } from './registry.js'
  *
  * This guard exists because the audit that produced the registry found Arc's chain id,
  * RPC host, CAIP-2 id, USDC address and CCTP domain restated across erc8004.ts,
- * gateway.ts, nanopay.ts, x402.ts, trust-oracle.ts, treasury.ts, aa-wallet.ts and arc.ts.
+ * gateway.ts, nanopay.ts, x402.ts, trust-oracle.ts, treasury.ts, arc.ts and others.
  * Every one of those was a place a second chain would have had to be wired by hand, and a
  * place a value could drift without a test noticing. Removing them once is not enough:
  * the next hardcoded literal is one hurried commit away, so it fails the build instead.
@@ -31,18 +31,6 @@ const SRC = fileURLToPath(new URL('../../src/', import.meta.url))
  */
 const ALLOWED: Record<string, string> = {
   'server.ts': 'example agent id inside a user-facing tool description',
-  'aa-wallet.ts':
-    'AA_RPCS deliberately EXCLUDES Arc\'s primary RPC: Kernel getSenderAddress needs eth_call revert data in viem\'s shape and the primary does not provide it, so this list is a hand-picked subset, not the registry order',
-
-  // The ASP is a separate deployable whose OKX.AI listings (#6271, #8913) are registered
-  // against this exact surface, and CLAUDE.md says a re-registration resets the review
-  // clock. Deriving these from the registry would not change a single published byte, so
-  // the reason to leave them is process rather than correctness: not worth the review
-  // clock on its own. Revisit the day the ASP is redeployed for another reason.
-  'payment.ts': 'frozen OKX ASP surface: X Layer is what the registered listings settle on',
-  'proof.ts': 'frozen OKX ASP surface: published proof copy names the network in prose',
-  'stats.ts': 'frozen OKX ASP surface: reads the payout balance off X Layer directly',
-  'tools.ts': 'frozen OKX ASP surface',
 
   // Celo arrived through the first-party facilitator rather than the generic adapter, so
   // its constants live with the rail that uses them. Worth folding into the registry the
@@ -90,8 +78,7 @@ function codeOnly(text: string): string {
  * a numeric chain id, an RPC or explorer host, a token address. Those are what this catches.
  *
  * One limit, stated: an explorer host is matched as a substring, so a host that CONTAINS one
- * is caught too. NearBlocks' API host (api-testnet.nearblocks.io) contains its explorer host,
- * which is the intended result: it is a chain constant and belongs in the registry as well.
+ * is caught too, which is the intended result.
  */
 function fromRegistry(): { pattern: RegExp; what: string }[] {
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -107,24 +94,13 @@ function fromRegistry(): { pattern: RegExp; what: string }[] {
       const h = host(u)
       if (h) out.push({ pattern: new RegExp(esc(h), 'g'), what: `${c.id}'s RPC host` })
     }
-    // NEAR's archival hosts and indexers (2026-11-12): the NEAR verdict engine reads them, and
-    // a copy outside the registry would be a second place for one of them to go stale.
-    for (const u of c.archivalRpcUrls ?? []) {
-      const h = host(u)
-      if (h) out.push({ pattern: new RegExp(esc(h), 'g'), what: `${c.id}'s archival RPC host` })
-    }
-    for (const u of Object.values(c.indexerUrls ?? {})) {
-      const h = host(u)
-      if (h) out.push({ pattern: new RegExp(esc(h), 'g'), what: `${c.id}'s indexer host` })
-    }
     const eh = c.explorer ? host(c.explorer) : ''
     if (eh) out.push({ pattern: new RegExp(esc(eh), 'g'), what: `${c.id}'s explorer host` })
     for (const t of c.settlementTokens ?? []) {
       out.push({ pattern: new RegExp(esc(t.address), 'gi'), what: `${c.id}'s settlement token address` })
     }
     // Documented tokens too (2026-11-12): nothing settles in them, but a pay check names them to
-    // a person deciding whether to pay, so a copy outside the registry is the same risk. This
-    // is what guards NEAR's Circle USDC account, which is a documented token, not a settled one.
+    // a person deciding whether to pay, so a copy outside the registry is the same risk.
     for (const t of c.documentedTokens ?? []) {
       out.push({ pattern: new RegExp(esc(t.address), 'gi'), what: `${c.id}'s documented ${t.symbol} address` })
     }

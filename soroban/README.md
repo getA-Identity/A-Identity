@@ -4,7 +4,7 @@ The Rust half of A-Identity. One contract today: `AgentSpendPolicy`, the Soroban
 [`mcp/contracts/AgentSpendPolicy.sol`](../mcp/contracts/AgentSpendPolicy.sol).
 
 A workspace sibling of `mcp/` rather than a directory inside it, following the precedent
-`sdk/`, `trust-guard/` and `agents/` already set. `mcp/` is an npm package installed with
+`trust-guard/` and `trust-mcp/` already set. `mcp/` is an npm package installed with
 `npm install --prefix mcp`, and a Cargo workspace inside it would muddy both toolchains.
 
 ## What the contract is

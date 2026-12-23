@@ -49,8 +49,6 @@ type Task = {
   /** Set when A-Identity's own worker delivered it, with the model that wrote the result. */
   deliveredBy?: 'house'
   deliveryModel?: string
-  /** Why the worker has not delivered yet, in the worker's own words. */
-  workerNote?: string
   /** True while the escrow lock is still running on chain, decided by the server. Until it
    *  ends the hire can be neither paid nor cancelled. */
   escrowLocking?: boolean
@@ -90,10 +88,7 @@ function hireStage(t: Task, worker: string): { step: number; next: string; tone:
     case 'assigned':
     case 'funded':
       if (t.escrowLocking) return { step: 0, next: `Locking ${usdc} in escrow on Arc. This takes up to a minute.`, tone: 'wait' }
-      // When the worker said why it has not delivered, that is the thing to read.
-      return t.workerNote
-        ? { step: 1, next: t.workerNote, tone: 'act' }
-        : { step: 1, next: `${usdc} is locked. Waiting for ${worker} to deliver.`, tone: 'wait' }
+      return { step: 1, next: `${usdc} is locked. Waiting for ${worker} to deliver.`, tone: 'wait' }
     case 'delivered':
       return { step: 2, next: `${worker} delivered. Check the work, then approve or dispute.`, tone: 'act' }
     case 'disputed':
@@ -724,7 +719,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                           their own agent; the server refuses anyone else. Folded away so a
                           client is never asked to "deliver" their own order. */}
                       {t.status === 'funded' && !t.escrowLocking && (
-                        <details className="w-full" open={Boolean(t.workerNote) || undefined}>
+                        <details className="w-full">
                           <summary className="cursor-pointer text-xs font-semibold text-foreground/45 hover:text-foreground/70">
                             Taking too long? Cancel and get a refund
                           </summary>

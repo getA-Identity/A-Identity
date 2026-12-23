@@ -1,7 +1,7 @@
 /**
  * Arc route group (split from http.ts): the /api/arc/* on-chain demos and reads
  * (ERC-8004 register, ERC-8183 jobs, Gateway, nanopay, AppKit, CCTP, agent-run,
- * batching, session keys, trust oracle). Handlers return true when the request was
+ * batching, trust oracle). Handlers return true when the request was
  * handled; order within this file mirrors the original http.ts order.
  */
 import { readArcContracts, registerAgentOnchain, createJobOnchain, runEscrowJobDemo, readMemosOnchain, rejectJobOnchain, claimJobRefundOnchain, readJobOnchain, payUsdcBatchOnchain } from '../arc-contracts.js'
@@ -12,7 +12,6 @@ import { appKitCapabilities, quoteArcSwap, runArcSwapDemo } from '../appkit.js'
 import { paymasterStatus } from '../paymaster.js'
 import { runAgentRun } from '../autopilot.js'
 import { runTrustOracleDogfood } from '../trust-oracle.js'
-import { runSessionKeyDemo } from '../aa-wallet.js'
 import { MAX_DEMO_USD, cappedDemoUsd, readBody, sendJson, type RouteCtx } from './shared.js'
 
 /** Parse a caller-supplied ERC-8183 jobId (string or number) into a non-negative bigint,
@@ -195,18 +194,6 @@ export async function handleArcRoutes(ctx: RouteCtx): Promise<boolean> {
     ]
     const payments = Array.from({ length: count }, (_, i) => ({ to: demoPayees[i % demoPayees.length], amountUsd }))
     sendJson(res, 200, await payUsdcBatchOnchain(payments))
-    return true
-  }
-
-  // ── ERC-4337 session-key smart account (idea C2): deploy a Kernel SCA, grant a session
-  //    key scoped to cap/allowlist/expiry, and settle a REAL UserOp within bounds while an
-  //    out-of-bounds payment is rejected on-chain by the policy validator. Credential-gated
-  //    on PIMLICO_API_KEY (prepared without it).
-  if (req.method === 'POST' && url.pathname === '/api/arc/session-key-demo') {
-    const body = (await readBody(req).catch(() => null)) as { capUsd?: number; expirySeconds?: number; sponsorGas?: boolean } | null
-    const expirySeconds = typeof body?.expirySeconds === 'number' && Number.isFinite(body.expirySeconds)
-      ? Math.min(Math.max(body.expirySeconds, 60), 86400) : undefined
-    sendJson(res, 200, await runSessionKeyDemo({ capUsd: cappedDemoUsd(body?.capUsd, 1), expirySeconds, sponsorGas: body?.sponsorGas === true }))
     return true
   }
 

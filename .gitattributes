@@ -18,5 +18,3 @@ ROADMAP.md linguist-generated=true
 public/sitemap.xml linguist-generated=true
 # cd mcp && npm run gen:chains
 src/lib/chains.ts linguist-generated=true
-# cd mcp && npm run gen:near
-mcp/src/chains/near/sdk.generated/** linguist-generated=true

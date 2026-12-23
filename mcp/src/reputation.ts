@@ -7,7 +7,7 @@
  * from the same signals (the score can later be anchored on-chain, e.g. a hash in the
  * ERC-8004 Reputation Registry).
  *
- * Historical note: an earlier version of this file scored from a mock `AgentActionHistory`
+ * Historical note: an earlier version of this file scored from a mock action history
  * with different constants and was never wired into the running backend - so the tested
  * scorer and the production scorer had drifted apart. They are now the same function.
  *

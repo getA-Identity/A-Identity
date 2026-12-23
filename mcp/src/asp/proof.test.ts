@@ -2,7 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { getAddress } from 'viem'
 import { RETIRED_COMPROMISED } from '../chains/retired.js'
+import { PROOF } from './proof.js'
+import { SETTLEMENTS } from './settlements.js'
 
 /**
  * The proof document serves a test count to reviewers, and it does so as a hardcoded
@@ -71,16 +74,12 @@ test('the proof document claims no traction number, only a link to the live one'
  * its source of truth, so the next count bump cannot silently rewrite an address.
  */
 
-test('the /proof settlement asset address matches the one stats.ts reads on-chain', () => {
+test('the /proof settlement asset address still carries its own checksum', () => {
+  // Nothing else in the repo names this token, so the EIP-55 casing is the source of truth: a
+  // changed digit no longer matches it.
   const asset = /asset:\s*'[^']*\((0x[0-9a-fA-F]{40})\)'/.exec(read('asp/proof.ts'))?.[1]
-  const usdt0 = /const USDT0 = '(0x[0-9a-fA-F]{40})'/.exec(read('asp/stats.ts'))?.[1]
   assert.ok(asset, 'proof.ts no longer quotes an asset address')
-  assert.ok(usdt0, 'stats.ts no longer defines USDT0')
-  assert.equal(
-    asset,
-    usdt0,
-    `the /proof asset address (${asset}) drifted from stats.ts (${usdt0}); a count bump likely corrupted a hex literal.`,
-  )
+  assert.equal(asset, getAddress(asset.toLowerCase()), 'a count bump likely corrupted a hex literal in the /proof asset address.')
 })
 
 test('every ValidationRegistry address the README quotes is one the registry declares', () => {
@@ -114,26 +113,30 @@ test('the mint block the README and ARCHITECTURE quote matches provenance.ts', (
   }
 })
 
-test('/proof never names a retired PAY_TO_ADDRESS as where revenue settles, in JSON or in HTML', () => {
-  // PAY_TO is read once at load, so each spelling gets a fresh process with only that env.
-  const render = (payTo: string) => {
+test('/proof names only the recorded recipient, whatever PAY_TO_ADDRESS holds, in JSON and in HTML', () => {
+  // The document is built once at load, so each spelling gets a fresh process with only that env.
+  const render = (payTo?: string) => {
     const script =
       `const { PROOF } = await import(${JSON.stringify(new URL('./proof.js', import.meta.url).href)});` +
       `const { renderProofHtml } = await import(${JSON.stringify(new URL('./proof-html.js', import.meta.url).href)});` +
       'process.stdout.write(JSON.stringify(PROOF) + "\\n" + renderProofHtml())'
-    const out = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', PAY_TO_ADDRESS: payTo } })
+    const out = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...(payTo ? { PAY_TO_ADDRESS: payTo } : {}) } })
     assert.equal(out.status, 0, out.stderr)
     return out.stdout.toLowerCase()
   }
-  for (const r of RETIRED_COMPROMISED) {
-    for (const spelled of [r.address, r.checksum]) {
-      const page = render(spelled)
-      assert.ok(!page.includes(r.address.slice(2)), `${r.label} (${spelled}) is named on /proof`)
-      assert.ok(!page.includes('revenue now settles to'), 'a retired pay-to reads as unset, so nothing says revenue moved to it')
-    }
+  const page = render()
+  for (const r of RETIRED_COMPROMISED) assert.ok(!page.includes(r.address.slice(2)), `${r.label} is named on /proof`)
+  for (const set of [RETIRED_COMPROMISED[0].address, '0x' + '7c'.repeat(20)]) {
+    assert.equal(render(set), page, `/proof changed with PAY_TO_ADDRESS=${set}`)
   }
-  // The env is still read: an address that is not retired is published as the pay-to.
-  const ours = '0x' + '7c'.repeat(20)
-  assert.ok(render(ours).includes(`revenue now settles to ${ours}`))
+})
+
+test('/proof keeps the whole settlement record, each row with its explorer link', () => {
+  const rev = PROOF.realOnchainRevenue
+  assert.equal(rev.totalSettlements, SETTLEMENTS.length)
+  assert.equal(rev.settlements.length, SETTLEMENTS.length)
+  for (const s of rev.settlements) assert.equal(s.txUrl, `https://www.oklink.com/x-layer/evm/tx/${s.txHash}`)
+  assert.equal(rev.network, 'X Layer mainnet (eip155:196)')
+  assert.equal(rev.settledToUrl, `https://www.oklink.com/x-layer/evm/address/${rev.settledTo}`)
 })
 

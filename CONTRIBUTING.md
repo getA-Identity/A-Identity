@@ -20,13 +20,10 @@ top-level folder is a planned change made together with those settings, not a ti
 | `src/`, `public/`, `index.html`, `prerendered/`, `scripts/` | The site and the `/app` console (React + Vite). Map: [`src/README.md`](src/README.md) | Vercel, built from the repository root |
 | `mcp/` | The backend: REST API, MCP server, chain registry, and the Solidity sources with their Foundry tests (`mcp/contracts`, `mcp/test-sol`). Map: the Module map in [`mcp/README.md`](mcp/README.md) | Render, root directory `mcp` |
 | `docs/` | The docs site (`docs/docs.json`) | Mintlify |
-| `trust-guard/`, `trust-mcp/`, `sdk/` | The npm packages `@a-identity/trust-guard`, `@a-identity/trust-mcp` and `@a-identity/marketplace-sdk` | npm |
-| `agents/` | Reference worker agents for the marketplace | Run by hand |
+| `trust-guard/`, `trust-mcp/` | The npm packages `@a-identity/trust-guard` and `@a-identity/trust-mcp` | npm |
 | `soroban/` | The Stellar contract, a Cargo workspace | Deployed by hand, see its README |
-| `near/` | The NEAR entry, with its own package and Cargo workspace | Deployed by hand, see [`near/README.md`](near/README.md) |
 | `algorand/` | The Algorand spend-policy contract source and its compiled artifacts | Deployed by hand |
 | `audit/` | The security review archive | Not shipped |
-| `tools/discord/` | An internal Discord tool | Not shipped |
 | `.github/` | CI workflows and Dependabot | GitHub Actions |
 
 The generated files, with the command that regenerates each, are listed under Structure
@@ -58,7 +55,7 @@ logic is chain-agnostic. The single source of truth is
 `GET /api/chains` payload, the `get_chain_status` MCP tool (both via `CHAIN_CONFIG` in
 `data.ts`), and the frontend's `src/lib/chains.ts`, which is a GENERATED file.
 
-**Adding an EVM chain (Base, Arbitrum, Avalanche, X Layer) is a data edit:**
+**Adding an EVM chain (Base, Arbitrum One, Celo) is a data edit:**
 
 1. Add one **descriptor** to `mcp/src/chains/registry.ts` (CAIP-2 as the primary key,
    `evmChainId`, `cctpDomain`, RPC list, explorer, `shortName`/`color`/`role` for the

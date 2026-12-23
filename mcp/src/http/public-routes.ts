@@ -126,9 +126,7 @@ export async function handlePublicRoutes(ctx: RouteCtx): Promise<boolean> {
   // agent: one is the list of action surfaces and their honest lifecycle status, the other
   // is which callers we can translate and how strong each one's enforcement actually is.
   //
-  // The console derives its tabs from /api/surfaces so a `planned` surface renders as
-  // deliberately-not-live instead of quietly disappearing, which is the drift that made
-  // `bet` invisible even though its schema shipped.
+  // A planned surface is listed with its status, so a reader sees it is deliberately not live.
   if (req.method === 'GET' && url.pathname === '/api/surfaces') {
     res.setHeader('Cache-Control', 'public, max-age=300')
     sendJson(res, 200, {

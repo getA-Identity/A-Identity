@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion, type Variants } from 'framer-motion'
 import { ArrowRight, ArrowUpRight, Search } from 'lucide-react'
 import { EASE_OUT_EXPO } from '../../lib/brand'
+import { CHAINS } from '../../lib/chains'
 import { useTheme } from '../ThemeProvider'
 
 /*
@@ -21,6 +22,8 @@ import { useTheme } from '../ThemeProvider'
  */
 
 const ACCENT = '#7342E2'
+/** Counted from the chain list, so the badge cannot fall behind it. */
+const LIVE_MAINNETS = CHAINS.filter((c) => c.status === 'live' && !c.testnet).length
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent || '')
 
 const fadeUp: Variants = {
@@ -76,11 +79,11 @@ export default function Hero() {
           order of emphasis is a product decision (Arc, then Stellar, then Algorand), so
           swap the copy when that decision changes, not only when a chain goes live. */}
       <motion.div custom={0} variants={fadeUp} initial="hidden" animate="visible" className="mb-6 flex flex-col items-center">
-        {/* The network count, as a quiet badge over the featured network (eight mainnets
-            are live; the FAQ lists them and which accept real payments). */}
+        {/* The network count, as a quiet badge over the featured network (the FAQ lists
+            them and which accept real payments). */}
         <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/70 px-2.5 py-0.5 text-[11px] font-semibold text-foreground/70 backdrop-blur">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
-          Works on 8 mainnets
+          Works on {LIVE_MAINNETS} mainnets
         </span>
         <Link
           to="/arc"

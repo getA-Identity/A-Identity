@@ -29,7 +29,7 @@ export const BACKEND_DIRECT_URL = import.meta.env.PROD
   : ((import.meta.env.VITE_MCP_URL as string | undefined) ?? 'http://localhost:3399')
 
 /**
- * Fetch base for the OKX ASP gateway, a separate Render service with open CORS.
+ * Fetch base for the Trust Oracle service (the ASP), a separate Render service with open CORS.
  * Production: '/asp', so reads ride the same-origin Vercel rewrite (/asp/:path* in
  * vercel.json) instead of hitting *.onrender.com directly, for exactly the ad-blocker
  * reason MCP_BASE is same-origin. Dev: the live ASP directly, since there is no local

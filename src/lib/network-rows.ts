@@ -8,10 +8,8 @@ import { CHAIN_SETTLEMENT_PAUSED, type Chain } from './chains.ts'
 /**
  * Which chains get a row on the Network list: live and beta only, the same status rule the
  * wallet lists use (chainsFor in lib/wallet/types.ts). A planned entry is descriptor only, so
- * a row for it would describe nothing of ours. On 2026-11-28 that is Avalanche: the canonical
- * ERC-8004 registries are live there, but we hold no agent on them and no rail of ours is
- * wired. The filter reads the registry status, never a list of ids, so promoting a chain in
- * mcp/src/chains/registry.ts brings its row back with no edit here.
+ * a row for it would describe nothing of ours. The filter reads the registry status, never a
+ * list of ids, so promoting a chain in mcp/src/chains/registry.ts adds its row with no edit here.
  */
 export const onNetworkList = (c: Chain): boolean => c.status === 'live' || c.status === 'beta'
 
@@ -23,9 +21,8 @@ export const onNetworkList = (c: Chain): boolean => c.status === 'live' || c.sta
  * ERC-8004 registry is not enumerable), so the row states what the chain registry does know:
  * which canonical ERC-8004 addresses it lists for that chain, and the token of a settlement
  * rail it declares there. An absent key means the chain registry lists no canonical ERC-8004
- * address here: not that none is deployed (Avalanche), and not that nothing of ours reads one
- * (the NEAR engine reads Arras's NEAR registries). So a row with neither claims no absence:
- * the fallback says only that we read there.
+ * address here, not that none is deployed. So a row with neither claims no absence: the
+ * fallback says only that we read there.
  */
 export function registryLine(c: Chain): string {
   const parts = [

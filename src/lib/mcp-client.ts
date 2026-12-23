@@ -15,7 +15,7 @@ let _reqId = 1
  * never mutate, so retrying the POST is safe). Mirrors the GET posture in lib/api.ts:
  * a 502/503/504 from the Vercel proxy or a network throw during Render's ~50s free-tier
  * wake is retried with a wake ping between attempts, instead of surfacing a false
- * "MCP server offline" on the public Explorer / TrustSpotlight / AgentVitrine surfaces.
+ * "MCP server offline" on the public Explorer / TrustSpotlight surfaces.
  * Credentials ride along like every other backend call (harmless on public reads).
  */
 const RETRY_STATUS = new Set([502, 503, 504])
@@ -155,20 +155,6 @@ export type Reputation = {
   computedAt: string
 }
 
-/** One chain's row from the get_chain_status tool. Named -Report because the generated
- *  src/lib/chains.ts already exports a DIFFERENT `ChainStatus` (the lifecycle union
- *  'live' | 'beta' | ...); a file importing both used to collide on the name. */
-export type ChainStatusReport = {
-  id: string
-  name: string
-  shortName: string
-  chainId: number | null
-  evmCompatible: boolean
-  role: string
-  status: string
-  agentCount: number
-}
-
 // ── API surface ───────────────────────────────────────────────────────────────
 
 export async function resolveAgent(
@@ -197,44 +183,6 @@ export async function readPayee(query: string): Promise<{ identity: AgentIdentit
     identity = viaWallet.ok && viaWallet.data.found ? (viaWallet.data.agent ?? null) : null
   }
   return { identity, reputation, read, unreachable: !idRes.ok && !repRes.ok }
-}
-
-export async function getChainStatus(): Promise<
-  { ok: true; data: { chains: ChainStatusReport[] } } | { ok: false; error: string }
-> {
-  return callTool('get_chain_status', {})
-}
-
-export type ArcStatus = {
-  chain: string
-  online: boolean
-  chainId: number | null
-  blockNumber: string | null
-  rpc: string
-  explorer: string
-  faucet: string
-  gasToken: string
-  nativeDecimals: number
-  checkedAt: string
-  note?: string
-}
-
-/** Live Circle Arc testnet status via the MCP REST companion. */
-export async function getArcStatus(): Promise<
-  { ok: true; data: ArcStatus } | { ok: false; error: string }
-> {
-  try {
-    // The endpoint returns 200 when online, 503 when the Arc RPC is unreachable; both
-    // carry the body. A 503 here is therefore ambiguous during a cold start, and the
-    // retry loop treats it as retryable: a genuinely offline Arc RPC re-answers 503 on
-    // the last attempt and still lands in the `online: false` payload below.
-    const res = await fetchWithWake(`${BASE}/api/arc`, {}, 8000)
-    const data = (await res.json()) as ArcStatus
-    return { ok: true, data }
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    return { ok: false, error: msg.includes('fetch') ? 'MCP server offline' : msg }
-  }
 }
 
 export type FeedAgent = {

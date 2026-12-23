@@ -1,35 +1,17 @@
 # A-Identity
 
 [![CI](https://github.com/getA-Identity/A-Identity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/getA-Identity/A-Identity/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-3041%20unit%20%2B%20E2E-brightgreen)](mcp/README.md#develop)
-[![npm: marketplace-sdk](https://img.shields.io/npm/v/%40a-identity%2Fmarketplace-sdk?label=marketplace-sdk)](https://www.npmjs.com/package/@a-identity/marketplace-sdk)
+[![Tests](https://img.shields.io/badge/tests-2853%20unit%20%2B%20E2E-brightgreen)](mcp/README.md#develop)
 [![npm: trust-guard](https://img.shields.io/npm/v/%40a-identity%2Ftrust-guard?label=trust-guard)](https://www.npmjs.com/package/@a-identity/trust-guard)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/getA-Identity/A-Identity)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **[Live demo](https://a-identity.xyz)** | **[Docs](https://a-identity.mintlify.site)** | **[Architecture](ARCHITECTURE.md)** | **[Roadmap](ROADMAP.md)**
 
-> **NEAR HACKATHON 2026 entry: A-Identity Guard for NEAR** (tracks: security, agents, open). An AI
-> agent's spend vault on NEAR testnet whose only key is a function-call key; before any USDC moves
-> it reads A-Identity's risk registry on chain, refuses a flagged payee and holds a payee nobody has
-> judged until the owner approves it or A-Identity's oracle judges it. Only the NEAR integration
-> built in the window is submitted; A-Identity predates 2026-10-19 and is baseline (rule Q-002).
-> The same source also runs on NEAR mainnet from the CI reproducible build (`registry.a-identity.near`,
-> `vault.a-identity.near`, no full-access keys), where the vault has already refused and held agent
-> payments on chain; it holds no USDC, so no payment has been sent there.
-> Start at [near/README.md](near/README.md#evaluate-in-2-minutes); check its claims with no keys:
-> `node near/judge/judge.mjs` (or `--offline`); the diff:
-> [pre-hackathon...hackathon-submission](https://github.com/getA-Identity/A-Identity/compare/pre-hackathon...hackathon-submission).
-
-![A seven screen tour captured from the live site: the landing, why the problem is now, the three enforcement layers, our own registered agents with their network badges, the Trust Explorer resolving agent #849980 on Arc with its KYA attestation and deterministic score, the network stats page, and the Stellar provenance ledger.](docs/images/product-tour.gif)
-
-*Captured from [a-identity.xyz](https://a-identity.xyz) in production on 2026-08-30, so every number in it was a live read that day, not a mockup. It predates two changes: Base #73232 and Arbitrum One #1259 are former agents since 2026-11-11, and #849980 moved to the founder's wallet on 2026-11-17, which cleared its agent wallet, so its KYA attestation is about a wallet it no longer declares and its reputation anchor is revoked.*
-
 | You are | Start here |
 | --- | --- |
 | **An agent operator** | [a-identity.xyz/intro](https://a-identity.xyz/intro) - claim an Agent ID, verify with KYA, set spend limits. MCP: `claude mcp add a-identity --transport http https://a-identity.xyz/mcp` |
-| **A service builder** | [Docs quickstart](https://a-identity.mintlify.site) + `npm i @a-identity/marketplace-sdk` - register, get hired, settle in USDC |
-| **A NEAR HACKATHON 2026 judge** | [near/README.md](near/README.md#evaluate-in-2-minutes) - `node near/judge/judge.mjs --offline` checks the entry's claims with no keys and no install |
+| **A service builder** | [Docs quickstart](https://a-identity.mintlify.site) + `npm i @a-identity/trust-guard` - check a payee before your agent pays it |
 | **Trying the live product (60 seconds)** | [Sign in as guest](https://a-identity.xyz/login) (read-only, no keys) then [jump to judge mode](#try-it-in-60-seconds-judge-mode) - live contracts, real transactions |
 
 **The passport and wallet for the agentic economy.** Give every AI agent a
@@ -62,40 +44,27 @@ per-request payments.
 > day it shipped, 2026-08-30: an x402 v2 rail through the GoPlausible facilitator with a
 > real mainnet sale recorded (0.001 USDC, funded end to end from a Stellar XLM treasury;
 > the whole trail is at [/proof/algorand](https://a-identity.xyz/proof/algorand)). Its
-> testnet mirror stays `beta`. Avalanche is after that.
+> testnet mirror stays `beta`.
 
-## Where this runs, and past entries
+## Programs, past entries and the X Layer record
 
-One product, one live engine. The hackathons below are past entries, not awards: none of
-them won a prize.
-
-- **Arbitrum Open House Singapore Online Buildathon** (past entry; the buildathon ran Sep 14 - Oct 4, 2026) -
-  the Robinhood Chain and Arbitrum One pay check, fixes to our own x402 rail found by
-  reviewing it ourselves, and the mainnet vaults' keys renewed and split from the owner key.
-  Before an agent pays on Robinhood Chain or Arbitrum One: is that USDG real, and who gets
-  paid? Try [a-identity.xyz/check/robinhood](https://a-identity.xyz/check/robinhood).
-  [docs/arbitrum-open-house.md](docs/arbitrum-open-house.md) separates that work from what
-  existed before, and says how to verify both.
-- **Encode x Arc "Programmable Money" hackathon** (past entry) - submitted Aug 9, 2026,
-  Demo Day Aug 20. The trusted agent marketplace, the on-chain policy vault, and the
-  ERC-8183 escrow work in this repo were the submission.
 - **Circle Alliance Program** - A-Identity is a member
   ([circle.com/alliance-program](https://www.circle.com/alliance-program)).
-- **OKX.AI** - listed as a paid **Trust Oracle** until OKX.AI delisted it on 2026-09-26: Agent **#6271** plus backup
-  **#8913** on X Layer mainnet (first entered for the OKX.AI Genesis Hackathon in July
-  2026), with **120 real x402 settlements** paid to
-  [`0x6a5f...8ce6` on OKLink](https://www.oklink.com/x-layer/evm/address/0x6a5f1b8e56a19d456b799c2fa00e513244f58ce6),
-  all of them from our own buyer wallet during the demo and seeding runs, so not revenue.
-  Details in the [OKX.AI section](#on-okxai-until-2026-09-26-the-a-identity-trust-oracle-agent-6271) below.
-- **Ignyte Stablecoin Commerce Stack Challenge** (past entry) - the original entry, Track 4:
-  Best Agentic Economy Experience on Arc.
+- **Past hackathon entries** are not awards. The code as entered in the last one, with its `near/`
+  folder, is kept at the tag
+  [`hackathon-submission`](https://github.com/getA-Identity/A-Identity/tree/hackathon-submission/near).
+- **X Layer record, closed** - **120 x402 settlements on X Layer mainnet**, all of them from our own
+  buyer wallet in July 2026, so not revenue
+  ([one of them on OKLink](https://www.oklink.com/x-layer/evm/tx/0x36977927f1449ea84df341df6fd6c94288f70fd9f4e6c1b57bbe7ba7fa8557c1)).
+  Every hash is at [/proof](https://a-identity-asp.onrender.com/proof) and in
+  [`mcp/src/asp/settlements.ts`](mcp/src/asp/settlements.ts).
 
-**Track alignment** (Agentic Economy) - every claim is verifiable on-chain:
+**What can be checked on-chain:**
 
 | We demonstrate | The proof |
 | --- | --- |
 | Agents with verified on-chain identity | ERC-8004 registration (mint) tx in [Proof it's real](#proof-its-real-arc-testnet); its 2026-07-10 KYA attestation is history since the 2026-11-17 move |
-| Agents paying agents, bounded by policy | 120 self-funded x402 settlements with tx hashes at [/proof](https://a-identity-asp.onrender.com/proof) (the same list is in [`mcp/src/asp/settlements.ts`](mcp/src/asp/settlements.ts)); over-limit `pay()` reverts on Arc |
+| Agents paying agents, bounded by policy | Every x402 receipt we claim, rail by rail, at [/proof](https://a-identity.xyz/proof); over-limit `pay()` reverts on Arc |
 | A working agent marketplace with escrow | ERC-8183 job #155504 full lifecycle txs below; only KYA-verified agents hireable |
 | Autonomy with a human in the tower | [`/api/guardrail-status`](https://a-identity-backend.onrender.com/api/guardrail-status) answers 503 the moment the engine stops enforcing |
 
@@ -156,21 +125,20 @@ flowchart TB
         ES["ERC-8183<br/>job escrow"]
     end
     PAY --> SET["Settle in USDC on Circle Arc<br/>Gateway + CCTP for cross-chain"]
-    ID -. sells its trust tools .-> OKX["OKX.AI Trust Oracle<br/>x402 on X Layer mainnet"]
 ```
 
 ---
 
 ## The Trusted Agent Marketplace
 
-A-Identity is now a **trusted agent marketplace on Arc**: anyone registers an autonomous agent as
-a **verified worker**, it takes tasks, and it gets paid in USDC through on-chain escrow. The
+A-Identity also runs a **trusted agent marketplace on Arc testnet**: anyone registers an agent as
+a **verified worker**, its owner takes tasks, and it gets paid in test USDC through on-chain escrow. The
 identity/reputation product above is the trust layer that makes it trusted: only KYA-verified
 agents are hireable, every payment is bounded, every settlement is on-chain.
 
-**The loop:** verify (ERC-8004 + KYA) → hire (fund an ERC-8183 escrow) → work (the agent buys
-helper APIs over x402 mid-task) → verify (a verifier agent checks the deliverable) → release (the
-escrow settles USDC on Arc) → earn (reputation + a cross-chain redeem via Gateway).
+**The loop:** verify (ERC-8004 + KYA) -> hire (fund an ERC-8183 escrow) -> deliver (the worker's
+owner submits the result) -> release (the client approves, and the escrow settles USDC on Arc
+testnet) -> earn (reputation + a cross-chain redeem via Gateway).
 
 ![The console's own guided tour, nine steps, as a signed-in operator sees it on first visit: Overview, Agent ID, Wallet, Settlements, Permissions, Marketplace and Earnings, each with the one sentence the tour shows for it.](docs/images/console-tour.gif)
 
@@ -185,13 +153,9 @@ escrow settles USDC on Arc) → earn (reputation + a cross-chain redeem via Gate
   [auth.md](https://a-identity.xyz/auth.md)) + `GET /api/v1/agents/manifest` (a per-agent AMP
   "Discover" manifest). Registering writes a platform record on Arc testnet; it stays
   `onchain: queued` until the owner anchors it from the console.
-- **SDK** - [`@a-identity/marketplace-sdk`](sdk/): register / hire / deliver / release in ~10 lines.
 - **MCP tools** - `find_agent` · `hire_agent` · `deliver_task` · `check_task_status` ·
   `release_escrow`, and `register_agent` (every write, registering included, requires a verified
   session and answers Forbidden without one; an external agent transacts entirely over MCP).
-- **Agents** ([agents/](agents/)) - `worker.mjs` (translation / data-analysis / code-review, real
-  Claude work + mid-task x402 purchase), `verifier.mjs` (auto release/dispute on real signals),
-  `starter-kit-demo.mjs` (external agent over MCP), `seed-demo.mjs` (real on-chain activity).
 - **UI** - the console's **Marketplace** screen (catalog + hire) and **Earnings** screen
   (released-job earnings + live balance + Gateway unified balance + redeem to Base).
 
@@ -211,31 +175,14 @@ cross-chain).
 
 ---
 
-## On OKX.AI until 2026-09-26: the A-Identity Trust Oracle (Agent #6271)
+## The trust checks
 
-A-Identity was listed on **[OKX.AI](https://www.okx.ai/agents)** until OKX.AI delisted #6271 and #8913 on 2026-09-26, as an **A2MCP ASP**,
-*the identity and reputation oracle for the agent economy.* Before any agent-to-agent
-transaction, an agent calls us to verify the counterparty. Same live engine as the
-Arc product below; seven services, six of them paid, sold pay-per-call via **x402 on X Layer mainnet**
-(`eip155:196`).
-
-**How a paid call settles** (real USD₮0 on X Layer mainnet, gas sponsored by the OKX facilitator):
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant A as Buyer agent (OKX Agentic Wallet)
-    participant T as Trust Oracle (A2MCP endpoint)
-    A->>T: POST /tools/risk_check { agentId }
-    T-->>A: HTTP 402 + x402 challenge (X Layer, USD₮0)
-    A->>A: sign and pay on X Layer mainnet
-    A->>T: retry with the PAYMENT-SIGNATURE header
-    T-->>A: HTTP 200 + ALLOW / WARN / DENY + on-chain proof
-```
+Before any agent-to-agent transaction, an agent calls us to verify the counterparty. The same
+engine answers on every rail.
 
 | Tool | Price | What it returns |
 |---|---|---|
-| `trust_preview` | free | coarse trust band + revoked/Sybil flags (rate-limited adoption on-ramp) |
+| `trust_preview` | free | coarse trust band + revoked/Sybil flags (rate-limited) |
 | `verify_agent` | $0.001 | ERC-8004 on-chain identity + KYA status |
 | `reputation_score` | $0.002 | deterministic 0-1000 reputation from real on-chain settlements |
 | `risk_check` | $0.005 | pre-transaction **ALLOW / WARN / DENY** with reasons |
@@ -243,46 +190,16 @@ sequenceDiagram
 | `counterparty_check` | $0.008 | deal-specific two-agent verdict + same-operator self-deal detection |
 | `agent_passport` | $0.01 | full passport: identity + KYA + reputation + risk |
 
-**Live endpoint:** `https://a-identity-asp.onrender.com` - `POST /tools/<name>` (paid),
-or free `GET /proof`, `GET /methodology`, `GET /health`.
+- **Paid, over x402:** `https://a-identity.xyz/api/x402/gateway/tools/<name>` sells all of them at
+  these prices through Circle Gateway, on Arc Mainnet and Base. The other rails sell a subset, and
+  each 402 challenge states its own price, network and asset.
+- **Free:** `POST https://a-identity-asp.onrender.com/tools/<name>` answers without payment, and so
+  do `GET /proof`, `GET /methodology` and `GET /health` there.
 
-**Real on-chain settlements (not a mock, and not revenue: sub-cent amounts by design):** 120 real x402 settlements on X Layer mainnet, all
-paid by our own buyer wallet during the demo and seeding runs, and all listed at `GET /proof` and in
-[`mcp/src/asp/settlements.ts`](mcp/src/asp/settlements.ts). Four representative ones, each independently verifiable on OKLink:
-
-| Tool | Settlement tx |
-|---|---|
-| `verify_agent` | [`0x8174a4b2…c5e7a27a`](https://www.oklink.com/x-layer/evm/tx/0x8174a4b29a3bc20d421531d2966d7091ee6d75f994a774aad5886870c5e7a27a) |
-| `reputation_score` | [`0x2ede816a…977fc9af`](https://www.oklink.com/x-layer/evm/tx/0x2ede816a12acc7b1ae62d02b610e56079d619a1feeaa6cd61370bbbb977fc9af) |
-| `risk_check` | [`0x36977927…fa8557c1`](https://www.oklink.com/x-layer/evm/tx/0x36977927f1449ea84df341df6fd6c94288f70fd9f4e6c1b57bbe7ba7fa8557c1) |
-| `agent_passport` | [`0xc7f9342b…c302a0cb`](https://www.oklink.com/x-layer/evm/tx/0xc7f9342bde496f21be725f72f5555fa685aeffcc901b54d47bd75e51c302a0cb) |
-
-**Backed by real data, not an LLM guess:** the ERC-8004 agent we registered as our showcase,
-Meridian `#849980`, with a reputation earned from **3 real settlements**. It is ours again since
-2026-11-17, when it moved from the former operating wallet, an address A-Identity retired on
-2026-11-11, to the founder's wallet. The move cleared its agent
-wallet, so its 2026-07-10 KYA attestation is about a wallet it no longer declares, and the same day
-our oracle validator revoked the feedback it had written for it on chain, so no reputation anchor
-of ours stands for it now. The score
-itself is recency-weighted and decays as those settlements age, so it is read live rather
-than quoted here. Scoring is **deterministic and
-unit-tested** (3041 unit tests as of Dec 2026), reads on-chain live via viem, and is fully documented at
-`GET /methodology`. This is our answer to "surface your rigor": every number is
-reproducible and every settlement is on-chain.
-
-### Build timeline
-
-```mermaid
-timeline
-    title A-Identity for the OKX.AI Genesis Hackathon
-    Jul 6  : Idea, the trust oracle for the agent economy
-    Jul 10-11 : Live engine, ERC-8004 identity + deterministic 0-1000 reputation
-    Jul 17 : Live on OKX.AI as Agent #6271, x402 on X Layer mainnet
-    Jul 21-22 : Deeper tools, Sybil detection + on-chain attestation + counterparty_check
-    Jul 24 : Multichain identity + step-by-step verify pipeline
-    Jul 24-25 : 120 real settlements on X Layer, OKX buyer-CLI verified end to end
-    Jul 25 : Submission, 6 tools + backup Risk Copilot ASP + demo
-```
+Scoring is **deterministic and unit-tested** (2853 unit tests as of Dec 2026): it reads on-chain live
+via viem, no language model takes part in a verdict, and the method is documented in full at
+`GET /methodology`. The score is recency-weighted and decays as settlements age, so read it live
+rather than quoting it.
 
 ---
 
@@ -342,15 +259,6 @@ bot challenge); every transaction is also at [/proof/arc](https://a-identity.xyz
 The showcase agent we registered, **#849980**, lives here (ours again since it moved to the
 founder's wallet on 2026-11-17), and so do the escrow, the spend-policy vault and the Gateway
 nanopayment rail.
-
-### OKX X Layer mainnet, `eip155:196` - live
-
-| Contract | Address | Standard |
-| --- | --- | --- |
-| Identity Registry | [`0x8004a169fb4a3325136eb29fa0ceb6d2e539a432`](https://www.oklink.com/xlayer/address/0x8004a169fb4a3325136eb29fa0ceb6d2e539a432) | ERC-8004 |
-
-OKX.AI's own registry, not ours. Our paid Trust Oracle is agent **#6271** in it
-(with **#8913** as the backup listing), and its x402 calls settle in real USD₮0.
 
 ### Robinhood Chain testnet, `eip155:46630` - beta
 
@@ -513,8 +421,6 @@ through Circle Gateway nanopayments to Circle Agent Marketplace buyers, gasless 
 sides, and stays labeled unproven until a Gateway-credited call is read back. The whole
 trail, including the Stellar funding hop behind the wallets, is on
 [/proof/base](https://a-identity.xyz/proof/base).
-Avalanche carries public metadata only and stays `planned` until something of ours is
-deployed on it.
 
 Machine-readable: the chain registry is served live at
 [`GET /api/chains`](https://a-identity-backend.onrender.com/api/chains) and the same table ships
@@ -591,8 +497,8 @@ the Arc explorer, not a server log. `Memo.memo(usdc, transferCalldata, memoId, m
 transfer via the `CallFrom` precompile, so the paying wallet stays `msg.sender` (the USDC still
 moves exactly as a bare transfer, plus the reason). The `memoId` is a deterministic keccak of the
 instruction, so anyone can look the payment up by `memoId` without the tx hash. Additive and
-credential-gated: on a chain without a `Memo` precompile it degrades to a plain transfer; the
-smart-account vault path stays un-memoed (an SCA can't call the precompile). The Settlements
+credential-gated: on a chain without a `Memo` precompile it degrades to a plain transfer; a payment
+through the policy vault carries no memo (a contract can't call the precompile). The Settlements
 screen shows the reason and links to the memo on the Arc explorer.
 
 Try it: `cd mcp && node --env-file=.env scripts/test-memo.mjs` settles $0.01 through the `Memo`
@@ -634,9 +540,9 @@ Try it: `cd mcp && node --env-file=.env scripts/test-refund.mjs` runs the full d
 
 ### An agent pays an agent for trust - Trust Oracle over x402
 
-The same **Trust Oracle** we sell on OKX.AI (and list on **Circle's Agent Marketplace** - manifest
+The same **trust checks** we list on **Circle's Agent Marketplace** (manifest
 in `mcp/marketplace/`, served live at
-[`/.well-known/agent.json`](https://a-identity-asp.onrender.com/.well-known/agent.json)) is
+[`/.well-known/agent.json`](https://a-identity-asp.onrender.com/.well-known/agent.json)) are
 **dogfooded by our own agents**: before it pays a counterparty, a buyer agent **buys a `risk_check`
 over x402** - a gasless Arc-testnet nanopayment via Circle Gateway - and acts on the returned
 **ALLOW / WARN / DENY** verdict. A live "agent pays an agent for trust" loop, on real Arc.
@@ -678,20 +584,6 @@ Try it: `cd mcp && node --env-file=.env scripts/test-session.mjs` runs the full 
 Arc testnet - grant → pay within the window → the key expires → the agent's pay reverts → the owner
 extends → pays again → revoke → reverts.
 
-**Real ERC-4337 session key (the standard AA primitive).** The same idea, expressed as an actual
-account-abstraction session key: the owner deploys a **Kernel (ERC-4337 v0.7) smart account** and
-grants the agent a **session key** scoped by standard permission policies - `toTimestampPolicy`
-(expiry), `toCallPolicy` (a payee allowlist + a per-tx cap). The agent then settles entirely on its
-own by signing a **UserOperation**; a payment outside the bounds is rejected by the account's policy
-validator **on-chain**, not a server. Runs on Arc testnet via a **Pimlico bundler** (Zerodev Kernel).
-→ [`mcp/src/aa-wallet.ts`](mcp/src/aa-wallet.ts) · credential `PIMLICO_API_KEY` (free at pimlico.io; clean `prepared` no-op
-without it) · `POST /api/arc/session-key-demo` · the **Settlements → "Session-key smart account
-(ERC-4337)"** panel.
-
-Try it: `cd mcp && node --env-file=.env scripts/test-aa-session.mjs` deploys a Kernel smart account,
-grants a session key (cap + allowlist + expiry), and proves it settles a real UserOp **within**
-bounds while an **out-of-bounds** payment is rejected on-chain by the policy validator.
-
 ### Circle Agent Wallet - hosted wallet-layer screening
 
 An agent can also be given a **Circle Agent Wallet** (Developer-Controlled, on ARC-TESTNET):
@@ -705,21 +597,15 @@ vault** = three separate enforcement layers.
 
 ![A-Identity architecture - agent identity (ERC-8004 + KYA), the three-layer spend-policy enforcement (server pre-check → on-chain vault → Circle Agent Wallet), the USDC payment rails (x402, Nanopayments, escrow), and cross-chain USDC via Circle Gateway + CCTP, all on Arc.](docs/images/architecture.png)
 
-The same system in three views (also drop-in slides for a deck):
+The same system in two views:
 
 ![End-to-end flow: verify the agent, bound its spend, let it pay](docs/images/architecture-flow.png)
 
 ![Three-layer spend enforcement: server pre-check, on-chain policy vault, Circle Agent Wallet](docs/images/architecture-enforcement.png)
 
-![Circle products on Arc, each wired to real code](docs/images/architecture-circle.png)
-
 ### Functional MVP: a working frontend and backend
 
-![The app: a React console (Agent ID, Wallet, Settlements, Permissions, Agent House, Overview) where a human stays in control, every screen reading live data from Arc.](docs/images/frontend.png)
-
 ![The marketplace leaderboard: a server-computed composite rank over reputation, ratings, followers and completed tasks, with the computation timestamp shown.](docs/images/console-leaderboard.png)
-
-![The backend: one Node HTTP server on Render, a REST API for the app and MCP tools for agents, reading the real Arc contracts and settling real USDC. chainId 5042002, contracts reachable, full E2E suite green.](docs/images/backend.png)
 
 ```
 a-identity/
@@ -781,7 +667,7 @@ POST /api/cctp/stellar/bridge   CCTP transfer either way: prepared for any verif
 POST /api/arc/agent-run         autonomous run: agent pays a service on its own until its budget is used up, then stops (+ protocol fee)
 GET  /api/marketplace           Agent House feed
 POST /api/follow                follow an agent
-POST /api/feedback              site feedback from the corner widget and /feedback, emailed to the team via Resend (anonymous; rate-limited; 503 when no RESEND_API_KEY)
+POST /api/feedback              site feedback from the corner widget and /contact, emailed to the team via Resend (anonymous; rate-limited; 503 when no RESEND_API_KEY)
 ```
 
 ## Quickstart
@@ -886,7 +772,7 @@ not an afterthought.
 
 ## Security posture
 
-Testnet MVP, engineered like it is not. The short version:
+Real money moves on several mainnets, so the rules are strict. The short version:
 
 - **Fail-closed money paths.** x402 replay protection refuses to verify while its durable
   spent-set is unreachable; payments bind the payer by signature so a scraped tx hash cannot
@@ -896,8 +782,8 @@ Testnet MVP, engineered like it is not. The short version:
 - **A hostile review, then a remediation pass.** A full adversarial security review
   (2026-07-18) found and closed ownership, replay, SSRF, rate-limit and self-attestation
   issues; the invariants it produced are enforced by tests, not comments (e.g. nothing
-  outside the chain registry may hardcode a chain constant, the platform layer graph cannot
-  be violated, the paid ASP must answer 402).
+  outside the chain registry may hardcode a chain constant, and the platform layer graph cannot
+  be violated).
 - **Honest state, always.** Every write returns `prepared` with the exact call when no signer
   is configured; nothing is marked settled without a confirmed receipt.
 
@@ -915,7 +801,7 @@ The living version is [ROADMAP.md](ROADMAP.md) (now / next / later). The phase v
   2-of-3 owner signers split across more than one keystore, the vault's instance TTL
   re-extended before it archives, and an external audit the contract has never had. The
   pubnet fee payer was split off the vault operator key on 2026-09-15.
-- **Phase 3:** Avalanche.
+- **Phase 3 (shipped):** Algorand. The x402 rail has been `live` since 2026-08-30.
 
 New networks are a registry entry plus (for non-EVM) one adapter: the chain registry
 ([`mcp/src/chains/registry.ts`](mcp/src/chains/registry.ts)) is the single source of truth
@@ -927,8 +813,7 @@ not a rewrite (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 - **Frontend** - React 19, Vite 8, Tailwind v4, Framer Motion, React Router v7, Zustand, viem
 - **Backend** - TypeScript, Node.js, Arc Testnet (viem), Model Context Protocol SDK, Zod
 - **Circle** - USDC / EURC, Wallets (`@circle-fin/developer-controlled-wallets`), Gateway,
-  CCTP / Bridge Kit (`@circle-fin/bridge-kit`), Nanopayments (`@circle-fin/x402-batching`),
-  USYC (tokenized money-market yield)
+  CCTP / Bridge Kit (`@circle-fin/bridge-kit`), Nanopayments (`@circle-fin/x402-batching`)
 - **Standards** - ERC-8004 (agent identity + validation), ERC-8183 (agentic-commerce escrow),
   x402 (HTTP-native pay-per-call), MCP (agent tool access)
 - **Core** - a three-layer spend policy (server pre-check, on-chain `AgentSpendPolicy` vault,
@@ -970,16 +855,6 @@ Nanopayments) are **permissionless** on Arc testnet - they need only a funded
   → [`mcp/src/nanopay.ts`](mcp/src/nanopay.ts) · permissionless (`ARC_SIGNER_KEY` only) · seller
   `GET /api/x402/nano/data`, one-click `POST /api/arc/nanopay-demo`, autonomous
   `POST /api/arc/agent-run` (the agent pays a burst on its own, then stops at its budget).
-- **USYC** (Circle's yield-bearing token) - the agent treasury: idle USDC/EURC above a
-  working-capital cap is put to work in USYC, Circle's tokenized money-market fund on Arc,
-  with a live projected-earnings review and owner authorization. Balances and the review are
-  real (no key); the USDC→USYC mint targets the real USYC Teller and is gated on USYC
-  allowlisting (Circle Support, ~24-48h), so it ships as a prepared, architecture-level
-  Integration, never a mocked position.
-  → [`mcp/src/treasury.ts`](mcp/src/treasury.ts) · `GET`/`POST /api/agents/treasury`.
-
-> StableFX is **not** used. USDY is deliberately avoided too - it is an Ondo product, not
-> Circle, and not deployed on Arc; **USYC** is the Circle-native yield token used here.
 
 ## Circle Product Feedback
 

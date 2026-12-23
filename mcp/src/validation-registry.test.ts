@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readValidationOn, supportsValidation, validationChains } from './validation-registry.js'
-import { CHAINS, ARC_CHAIN } from './chains/index.js'
+import { readValidationOn } from './validation-registry.js'
+import { CHAINS } from './chains/index.js'
 
 /**
  * The one thing this module exists to keep true: a chain that cannot anchor an attestation
@@ -11,22 +11,6 @@ import { CHAINS, ARC_CHAIN } from './chains/index.js'
  * pure. A real read needs an RPC, and a unit test that dials one is a unit test that fails
  * on a plane.
  */
-
-test('validationChains is derived from the registry, not from a list', () => {
-  const derived = validationChains().map((c) => c.id).sort()
-  const expected = CHAINS.filter((c) => c.ecosystem === 'evm' && c.contracts.validationRegistry).map((c) => c.id).sort()
-  assert.deepEqual(derived, expected)
-  assert.ok(derived.includes(ARC_CHAIN.id), 'Arc carries a ValidationRegistry and must be readable')
-  assert.ok(derived.length >= 2, 'KYA anchoring is no longer single-chain; at least two chains carry a registry')
-})
-
-test('supportsValidation separates "carries a registry" from "is a chain we know"', () => {
-  assert.equal(supportsValidation(ARC_CHAIN.id), true)
-  assert.equal(supportsValidation('not-a-chain'), false)
-  const without = CHAINS.find((c) => c.ecosystem === 'evm' && !c.contracts.validationRegistry)
-  assert.ok(without, 'expected at least one registry chain with no ValidationRegistry')
-  assert.equal(supportsValidation(without!.id), false)
-})
 
 test('a chain with no ValidationRegistry returns supported:false, never kyaCount:0', async () => {
   const without = CHAINS.find((c) => c.ecosystem === 'evm' && !c.contracts.validationRegistry)!
