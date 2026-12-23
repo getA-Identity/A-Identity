@@ -6,31 +6,24 @@ human sets, and can then pay other agents.
 
 Live: **https://a-identity.xyz** · backend **https://a-identity-backend.onrender.com**.
 
-The registry holds **15 chains**. Nine are `live`, and eight of those are mainnets that have carried
+The registry holds **12 chains**. Eight are `live`, and seven of those are mainnets that have carried
 our own traffic and real money: **Arc Mainnet** (live since it opened on 2026-09-16),
-**OKX X Layer**, **Celo**, **Robinhood Chain**, **Arbitrum One**, **Base**, **Stellar**
-(pubnet) and **Algorand**. Nothing of ours has sold on X Layer since OKX.AI delisted the oracle
-on 2026-09-26, or on Arbitrum One since our EIP-3009 rail paused there on 2026-11-11. The ninth
-live chain is
+**Celo**, **Robinhood Chain**, **Arbitrum One**, **Base**, **Stellar**
+(pubnet) and **Algorand**. Nothing of ours has sold on Arbitrum One since our EIP-3009 rail paused
+there on 2026-11-11. The eighth live chain is
 **Circle Arc** (5042002), which is a testnet, so value moving there is test value; Arc is
 where phase 1 started and it still carries all three ERC-8004 registries (identity +
 reputation + validation), which is what makes KYA anchorable there. No mainnet descriptor
 in the registry carries a ValidationRegistry we wire, so KYA is anchored on none of them. The four
-testnet mirrors (Stellar, Algorand, Robinhood Chain, Celo Sepolia) are `beta`, and so is
-**NEAR Testnet** (added 2026-11-12): read-only for the hosted backend, with no mainnet entry and no signer. Two contracts of
-ours were deployed there on 2026-11-12 (the NEAR verdict registry and a demo spend vault),
-and our x402 rail for it is off on the hosted backend. Avalanche is the only `planned` entry. This header
-said "eleven registry entries" and described Stellar pubnet as merely holding a vault until
-2026-08-30; both had gone stale, and understating the blast radius is the expensive direction
-for that kind of error to point.
+testnet mirrors (Stellar, Algorand, Robinhood Chain, Celo Sepolia) are `beta`.
 
 [`mcp/src/chains/registry.ts`](mcp/src/chains/registry.ts) is the source of truth for which
 chain is which, [`mcp/src/chains/provenance.ts`](mcp/src/chains/provenance.ts) is the ledger
 of transactions behind each claim (served at `/proof/:rail`), and [SECURITY.md](SECURITY.md)
 lists every signer and what it can spend.
 
-Everything below is real code broadcasting real transactions, except the USYC and StableFX
-section, which is architecture-level only; there are no mocks in the core flow.
+Everything below is real code broadcasting real transactions, except the USYC path, which only
+prepares; there are no mocks in the core flow.
 
 ---
 
@@ -159,8 +152,8 @@ send, or nothing is sent. Approving it again reads the hash first and sends noth
 If that transaction reverted, or can never land (its nonce is used and no RPC has it), the
 instruction returns to a human with the reason named and the cap given back, and only the next
 approval pays. The browser vault page and the verify-then-pay receipt route read every RPC the same
-way. Other modules that wait on a receipt through a fallback client (`aa-wallet.ts`, `airdrop.ts`,
-`cctp-stellar.ts`, `gateway.ts`) have not moved to this reader.
+way. Other modules that wait on a receipt through a fallback client (`cctp-stellar.ts`,
+`gateway.ts`) have not moved to this reader.
 
 ## Standards
 
@@ -208,19 +201,11 @@ here precisely because none of them is the thesis.
 > Circle products used: **USDC, Wallets, Gateway, Nanopayments, CCTP** - all live on Arc testnet. On Arc
 > Mainnet, USDC, Gateway nanopayments and a CCTP V2 mint are live too; Circle developer wallets stay on testnet.
 
-### Gated products - architecture-level (USYC, StableFX)
+### Prepared only: USYC
 
-USYC and StableFX are enterprise-gated (access by request). Per the hackathon rules,
-conceptual/architecture-level integration is accepted with no penalty. Where they fit:
-
-- **USYC - idle-treasury yield.** An agent treasury spends in bursts; between bursts USDC
-  sits idle. The policy layer parks the surplus above a liquidity floor in **USYC** (Circle's
-  tokenized money-market fund) and pulls it back when spending picks up - yield without losing
-  the ability to pay. Surfaced today in the *"idle USDC parks itself in USYC"* use case; the
-  `AgentSpendPolicy` vault is the natural on-chain home for the park/unpark rule once access is granted.
-- **StableFX - cross-currency settlement.** An agent paid in USDC that must settle a EURC
-  invoice (or vice-versa) uses **StableFX** to convert at settlement time, so the bounded-authority
-  policy and reputation travel across currencies for cross-border agent-to-agent commerce.
+USYC is access-gated by Circle. `mcp/src/treasury.ts` (`/api/agents/treasury`) reads an agent's
+balances and returns the call it would make as `prepared`. It executes nothing, and no position is
+held.
 
 ### Autonomy - the agent runs itself, bounded
 
@@ -442,7 +427,7 @@ flowchart TD
     PLAT --> REG
     RAILS --> REG
   end
-  BE -->|reads and writes| CH[(15 chains<br/>9 live)]
+  BE -->|reads and writes| CH[(12 chains<br/>8 live)]
   BE -->|durable state| DB[(Postgres, JSON fallback)]
   REG -.generates.-> UI
 ```
@@ -459,7 +444,7 @@ day it lands rather than the day someone remembers to add it.
   `/health` to the backend (first-party → dodges ad-blocker false "offline").
 - **Backend** - Node HTTP + **MCP** (Model Context Protocol) server (Render). REST companion for the UI,
   `/mcp` JSON-RPC for agents. Durable state via Postgres (`DATABASE_URL`), JSON-file fallback for dev.
-- **Auth** - wallet sign-in on the EVM, Stellar and Algorand families (EVM personal_sign, Stellar SEP-43 signMessage, an Algorand signed zero-value self-payment; mcp/src/wallet-proof.ts; NEAR, the registry's fourth family, has no wallet sign-in yet) + email magic link (Resend) are *verified*; a plain guest
+- **Auth** - wallet sign-in on the EVM, Stellar and Algorand families (EVM personal_sign, Stellar SEP-43 signMessage, an Algorand signed zero-value self-payment; mcp/src/wallet-proof.ts) + email magic link (Resend) are *verified*; a plain guest
   session is read-only. Agent ownership is bound to a verified identity.
 - **Tests / CI** - `node:test` unit suite: **3041 tests across 159 colocated `*.test.ts` files**
   (as of Nov 2026; `npm test` in `mcp/`) + a full E2E (`mcp/e2e.mjs`) of about **67 checks** that
@@ -493,10 +478,10 @@ day it lands rather than the day someone remembers to add it.
   agent does not sign its own payments - moving those is the roadmap (agent-held key / Circle
   programmable wallet). We say this plainly.
 - **Which money is real**: Arc testnet is a testnet, so everything in the "Arc testnet" section above is
-  real tech and test money. The eight live mainnets above are not: Arc Mainnet, X Layer, Celo, Robinhood
+  real tech and test money. The seven live mainnets above are not: Arc Mainnet, Celo, Robinhood
   Chain, Arbitrum One, Base, Stellar pubnet and Algorand have settled real value, in small deliberate
-  amounts (nothing of ours has sold on X Layer since OKX.AI delisted the oracle on 2026-09-26, or on
-  Arbitrum One since our EIP-3009 rail paused there on 2026-11-11), and [SECURITY.md](SECURITY.md)
+  amounts (nothing of ours has sold on Arbitrum One since our EIP-3009 rail paused there on
+  2026-11-11), and [SECURITY.md](SECURITY.md)
   says which key spends where. This line used to read
   "Testnet: Arc testnet, test USDC" and nothing else, which was true of Arc and wrong about the
   product.
