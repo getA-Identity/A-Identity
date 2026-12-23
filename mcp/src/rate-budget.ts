@@ -69,7 +69,7 @@ export function rateBudget(method: string, pathname: string): { bucket: string; 
     return { bucket: 'auth', max: 20, windowMs: 60_000 }
   // Passwordless email: sends a real email, so limit hardest.
   if (pathname === '/api/auth/magic/request') return { bucket: 'magic', max: 5, windowMs: 60_000 }
-  // Site feedback, from the corner widget and the /feedback page: anonymous, and each accepted call
+  // Site feedback, from the corner widget and the contact form: anonymous, and each accepted call
   // sends a real email. Through the site the key is a shared proxy address, not the visitor's (a
   // few Vercel egress addresses per region, measured), and the deck's closing slide sends a whole
   // Demo Day audience here at once, so the bucket is sized for an audience rather than a person.

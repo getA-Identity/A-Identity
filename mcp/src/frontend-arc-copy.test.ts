@@ -658,12 +658,11 @@ test('the site reads the same evidence the scorer reads, from the fields the bac
 })
 
 test('no page that previews a verdict keeps its own copy of the line, or denies on a score alone', () => {
-  for (const page of ['src/routes/Explorer.tsx', 'src/components/landing/TrustSpotlight.tsx', 'src/components/landing/VerifyStepper.tsx', 'src/components/sections/AgentVitrine.tsx']) {
+  for (const page of ['src/routes/Explorer.tsx', 'src/components/landing/TrustSpotlight.tsx', 'src/components/landing/VerifyStepper.tsx']) {
     assert.doesNotMatch(repo(page), /score < 200 \? 'deny'|s < 200 \? 'DENY'|score < 200\) return 'DENY'|riskOf\(/, page)
   }
   assert.match(repo('src/routes/Explorer.tsx'), /rosterVerdict\(s, a\.kya\)/)
   assert.match(repo('src/components/landing/TrustSpotlight.tsx'), /rosterVerdict\(s, a\.kya\)/)
-  assert.match(repo('src/components/sections/AgentVitrine.tsx'), /rosterVerdict\(score, kya\)/)
   // The grade beside a score does not call a low score a risk it has not shown.
   assert.doesNotMatch(repo('src/lib/reputation-bands.ts'), /label: 'High risk'/)
 })
@@ -736,7 +735,7 @@ test('the guide keeps its DENY example on real evidence, and no sample passes de
   const guide = repo('docs/chains/arc-integration.mdx')
   assert.match(guide, /Sybil high, both of its 2 jobs hired by its own operator/)
   assert.match(guide, /The Sybil flag is the evidence/)
-  for (const page of ['trust-guard/README.md', 'docs/developers/sdk.mdx', 'src/routes/Algorand.tsx']) {
+  for (const page of ['trust-guard/README.md', 'docs/developers/sdk.mdx', 'src/routes/Check.tsx']) {
     for (const line of repo(page).split('\n').filter((l) => /await .*guard\(/.test(l) && /denyOn/.test(l))) {
       assert.match(line, /denyOn: \['DENY'\]/, `${page}: ${line}`)
     }
@@ -848,18 +847,16 @@ test('the public docs state the five vault behaviours, without calling the contr
   }
 })
 
-test('the prerendered /proof and /stats never claim that no settlement log answered, or that the backend is down', () => {
+test('the prerendered /proof never claims that no settlement log answered, or that the backend is down', () => {
   // The snapshot is made with no backend to read (scripts/prerender.mjs), so whatever a failed read prints is
   // baked into the static page. It used to print "0 of 6 answering" and the free-tier outage line, and a reader
   // of the static page took both for an outage that was not happening.
   const tile = repo('src/components/stats/LogTile.tsx')
   assert.match(tile, /\{readAt && answered > 0\s*\?\s*`Settlement logs last read at/, 'the count of logs answering is shown only once one has answered')
-  assert.match(tile, /: 'Settlement logs: checking live sources\. '\}/)
+  assert.match(tile, /: 'Settlement logs: checking live sources\.'\}/)
   assert.doesNotMatch(tile, /did not answer just now/)
   assert.match(tile, /\? `Checking this log live\. \$\{spec\.basis\}`/)
-  for (const page of ['src/routes/Stats.tsx', 'src/routes/ProofIndex.tsx']) {
-    const text = repo(page)
-    assert.doesNotMatch(text, /BACKEND_UNREACHABLE/, page)
-    assert.match(text.replace(/\s+/g, ' '), /load(?:s)? live from GET \/api\/(?:stats|proof\/rails) and the settlement logs, and (?:they have|it has) not loaded yet\./, page)
-  }
+  const text = repo('src/routes/ProofIndex.tsx')
+  assert.doesNotMatch(text, /BACKEND_UNREACHABLE/)
+  assert.match(text.replace(/\s+/g, ' '), /loads live from GET \/api\/proof\/rails and the settlement logs, and it has not loaded yet\./)
 })

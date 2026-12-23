@@ -1,5 +1,5 @@
 /**
- * Site feedback: the widget in the corner of every page and the /feedback page, emailed to the
+ * Site feedback: the widget in the corner of every page and the form on /contact, emailed to the
  * team inbox.
  *
  * Anonymous by design (the public pages have no sign-in), bounded by the site-feedback rate
@@ -15,8 +15,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 
 /**
- * The widget offers the first four. The /feedback page, where the Demo Day deck sends people,
- * offers the last three: feedback, a general inquiry, or a request.
+ * The widget offers the first four. The form on /contact sends feedback or a general inquiry; a
+ * request is accepted too.
  */
 export const FEEDBACK_KINDS = ['bug', 'idea', 'question', 'other', 'feedback', 'inquiry', 'request'] as const
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number]

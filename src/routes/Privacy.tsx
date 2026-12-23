@@ -51,7 +51,7 @@ const PRIVACY: readonly Row[] = [
   },
   {
     label: 'Messages',
-    text: 'The contact, feedback and connect forms and the corner button email us your message, your name and email address if you give them, the address of the page you were on, which browser and system you use, your account if you are signed in, and a code made from your IP address. We do not store messages in our database.',
+    text: 'The contact form and the corner button email us your message, your name and email address if you give them, the address of the page you were on, which browser and system you use, your account if you are signed in, and a code made from your IP address. We do not store messages in our database.',
   },
   {
     label: 'IP address',

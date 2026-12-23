@@ -296,7 +296,7 @@ export default function QuickStart() {
                 </Steps>
                 <div className="mt-10 flex flex-wrap items-center gap-3">
                   <Button asChild size="lg" style={{ boxShadow: '0 10px 34px rgba(115,66,226,0.34)' }}>
-                    <Link to="/signup">
+                    <Link to="/login">
                       Get your Agent ID <ArrowRight size={16} />
                     </Link>
                   </Button>

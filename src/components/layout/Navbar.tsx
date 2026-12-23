@@ -204,7 +204,7 @@ export default function Navbar() {
                 <Link to="/login">Sign in</Link>
               </Button>
               <Button asChild className="hidden md:inline-flex">
-                <Link to="/signup">Start For Free</Link>
+                <Link to="/login">Start For Free</Link>
               </Button>
               <button
                 type="button"

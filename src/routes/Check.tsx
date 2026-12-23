@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { AlertTriangle, ArrowUpRight, Check as CheckMark, CheckCircle2, ChevronDown, FileText, Info, Link2, Loader2, Search, XCircle } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
@@ -90,6 +90,15 @@ const AGENT_ENDPOINT = 'https://a-identity.xyz/api/x402/algorand/tools/pay_check
 
 const curlFor = (address: string) =>
   `curl -i -X POST ${AGENT_ENDPOINT} \\\n  -H 'content-type: application/json' \\\n  -d '{"address":"${address}"}'`
+
+/** Put the check inside an agent: the MCP server for any MCP client, the library for TypeScript. */
+const MCP_COMMAND = 'claude mcp add a-identity-trust \\\n  -e A_IDENTITY_ALGORAND_MNEMONIC="your 25 words" \\\n  -e A_IDENTITY_MAX_USD_PER_CALL=10 \\\n  -- npx -y @a-identity/trust-mcp'
+
+const SDK_SNIPPET = `import { TrustGuard } from '@a-identity/trust-guard'
+import { algorandPayer } from '@a-identity/trust-guard/algorand'
+
+const oracle = new TrustGuard({ rail: 'algorand', onPaymentRequired: algorandPayer({ mnemonic, maxUsdPerCall: 10 }) })
+await oracle.guard(agentId) // throws unless it is ALLOW`
 
 const VERDICTS: Verdict[] = ['safe', 'careful', 'dont_pay', 'unknown']
 
@@ -717,6 +726,17 @@ export default function Check() {
                     text={curlFor(result?.address ?? '<ALGORAND_ADDRESS>')}
                   />
                 </div>
+                <p className="mt-6 text-[15px] leading-relaxed text-foreground/75">
+                  Or add the check to your agent. It pays from its own account, and anything above its limit is refused before it
+                  signs.
+                </p>
+                <div className="mt-4 space-y-4">
+                  <CopyBlock title="Claude, Cursor, any MCP client" subtitle="One command" text={MCP_COMMAND} />
+                  <CopyBlock title="TypeScript" subtitle="npm install @a-identity/trust-guard algosdk" text={SDK_SNIPPET} />
+                </div>
+                <Link to="/proof/algorand" className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">
+                  Every payment, with its transaction <ArrowUpRight size={14} aria-hidden="true" />
+                </Link>
               </Fold>
             </div>
           </div>
