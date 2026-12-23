@@ -106,7 +106,7 @@ export async function handleMarketplaceRoutes(ctx: RouteCtx): Promise<boolean> {
         resetsAt: quota.resetsAt,
         premium: {
           via: 'x402',
-          note: 'Metered semantic search is available as a paid x402 service on the A-Identity ASP (OKX.AI agent #6271); standard search stays free here.',
+          note: 'The free semantic searches come back at resetsAt; standard search stays free here.',
           priceUsd: 0.01,
         },
       })

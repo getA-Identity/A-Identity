@@ -16,7 +16,7 @@
  * settle is not idempotent from our side, so an ambiguous failure returns 502 and
  * the client retries with a FRESH payment rather than us double-settling this one.
  *
- * Tools and prices are the same trust suite the OKX ASP sells (asp/payment.ts):
+ * Tools and prices are the shared trust suite (prices in asp/payment.ts):
  * the handlers are the pure exports of asp/tools.ts (imported read-only - no ASP
  * route/gateway code), so a Celo buyer gets byte-for-byte the same trust product.
  * Chain constants (USDC address, decimals, CAIP-2 ids, RPCs) come from the chain
@@ -175,7 +175,7 @@ const USDC_EIP712_DOMAIN = { name: 'USDC', version: '2' }
 export const CELO_TOOLS = ['verify_agent', 'reputation_score', 'risk_check', 'agent_passport'] as const
 export type CeloToolName = (typeof CELO_TOOLS)[number]
 
-/** Per-call USD prices - the SAME numbers the OKX trust suite charges (asp/payment.ts
+/** Per-call USD prices - the SAME numbers as the shared price list (asp/payment.ts
  *  PRICES). Pinned by celo-x402.test.ts so the two rails cannot drift apart silently. */
 export const CELO_TOOL_PRICES_USD: Record<CeloToolName, number> = {
   verify_agent: 0.001,
@@ -313,8 +313,8 @@ export function celoX402Status(env: NodeJS.ProcessEnv = process.env): CeloX402St
 }
 
 /** The pure paywall decision the routes apply: unconfigured means 501, NEVER a free
- *  serve. (The ASP's fail-open x402 is the documented exception on OKX; this rail is
- *  fail-closed on purpose, and the tests pin it.) */
+ *  serve. (The service in asp-gateway.ts answers the same tools for free and says so; this
+ *  rail is fail-closed on purpose, and the tests pin it.) */
 export function celoPaywallGate(
   status: CeloX402Status,
 ): { ok: true } | { ok: false; httpStatus: 501; body: { error: string; reason?: string } } {
@@ -871,15 +871,14 @@ function resolvedOn(agentId: string, result: Record<string, unknown>): string {
 }
 
 /**
- * This rail's labels on a paid answer. They replace the ASP tool meta's network line, which
- * names X Layer (where the OKX listings settled), so a Celo buyer's receipt never claims a
- * chain it did not touch. Everything else in that meta (methodology, the deterministic-score
+ * This rail's labels on a paid answer. The shared tool meta names no network, so this rail
+ * adds its own, and a Celo buyer's receipt never claims a chain it did not touch. Everything
+ * else in that meta (methodology, the deterministic-score
  * note) is the same product and stays.
  *
  * HONEST SCOPE: two chains, each said by name. `network` is where the PAYMENT settled, this
  * Celo rail. `homeRegistryNetwork` is where the identity, KYA and reputation body was resolved
- * (resolvedOn above): the field keeps its name, but it used to copy the ASP meta's X Layer line
- * whatever chain the resolver had read, and now names the one it read. The Celo-side facts
+ * (resolvedOn above): the field names the chain the resolver read. The Celo-side facts
  * travel in the dedicated `celoIdentity` / `celoReputation` fields. Applied to every answer the
  * rail serves, whichever handler produced it.
  */

@@ -1,5 +1,5 @@
 /**
- * The A-Identity ASP tools sold on OKX.AI, each a THIN wrapper over logic the
+ * The A-Identity trust tools, each a THIN wrapper over logic the
  * backend already runs live - no new trust claims, no mocks:
  *
  *   verify_agent       -> on-chain ERC-8004 resolve (erc8004.ts) + KYA (readValidation)
@@ -225,7 +225,7 @@ async function gather(agentId: string, deps: GatherDeps = {}): Promise<Bundle> {
       : null
 
   // An ERC-8004 token id is only meaningful on the chain that minted it: the same numeric
-  // id on X Layer (OKX.AI) belongs to a different agent, so a read must be scoped to the
+  // id on another chain belongs to a different agent, so a read must be scoped to the
   // right chain rather than defaulted to one. This used to be `identity.chain === 'arc'`,
   // which silently dropped every other chain's attestations; now the chain comes from
   // whatever anchored the id, and the registry decides whether that chain can answer.
@@ -272,8 +272,8 @@ async function gather(agentId: string, deps: GatherDeps = {}): Promise<Bundle> {
   let kyaStatus: Bundle['kyaStatus'] = 'unknown'
   // The platform now stores a fourth state, `unclaimed`: a record we built from someone
   // else's on-chain agent, which the controlling party has never claimed here. This tool's
-  // published schema carries four values and the OKX.AI listings are registered against
-  // it, so the state is narrowed HERE rather than widening the schema and resetting review.
+  // published schema carries four values and callers parse against it, so the state is
+  // narrowed HERE rather than widening the schema.
   //
   // It narrows to `unverified`, the closest true statement in the existing vocabulary:
   // wallet control is not attested. Not `unknown`, which says we hold no record at all.
@@ -468,12 +468,12 @@ async function checkLiveness(b: Bundle): Promise<Liveness> {
   }
 }
 
-/** Attached to every tool response so each paid call is self-documenting and points a
- *  caller (or a reviewer) at the verifiable proof + the exact scoring methodology. */
+/** Attached to every tool response so each call is self-documenting and points a caller at
+ *  the verifiable proof + the exact scoring methodology. It names no network: a rail that
+ *  takes payment adds the one its payment settled on. */
 const TOOL_META = {
   service: 'A-Identity Trust Oracle',
   standard: 'ERC-8004',
-  network: 'X Layer mainnet (eip155:196)',
   methodology: 'https://a-identity-asp.onrender.com/methodology',
   proof: 'https://a-identity-asp.onrender.com/proof',
   note: 'reputation is deterministic + unit-tested; identity/KYA read live on-chain (no LLM guess)',
