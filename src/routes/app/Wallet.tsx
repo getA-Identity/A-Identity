@@ -20,7 +20,7 @@ import { authHeaders } from '../../store/auth'
 import { fetchPlatformAgents, subscribePlatformAgents } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { short } from '../../lib/format'
-import { CircleWalletPanel, TreasuryPanel } from '../../components/app/WalletPanels'
+import { CircleWalletPanel } from '../../components/app/WalletPanels'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
 import ChainLogo from '../../components/app/ChainLogo'
@@ -32,7 +32,7 @@ const FAUCET = 'https://faucet.circle.com'
 
 type Agent = { id: string; name: string; walletAddress: string | null }
 type Balance = { address: string; balance: string | null; symbol: string; source: string }
-type AssetBalances = { usdcUsd: number; eurcUsd: number; usycUsd: number; idleUsd: number; totalUsd: number }
+type AssetBalances = { usdcUsd: number; eurcUsd: number }
 type Gateway = { available: number; pending: number }
 type Instruction = {
   id: string
@@ -53,16 +53,11 @@ type Instruction = {
  */
 type Scope = 'all' | 'arc' | 'gateway'
 
-/**
- * All three files share one geometry (a r=9 circle inset in a 24 box), so the marks
- * line up optically at any size. USYC used to fall through to a green "Y" badge that
- * was full-bleed while the other two were inset, which is why the row looked uneven:
- * the odd one out rendered visibly larger and in a colour USYC does not use.
- */
+/** Both files share one geometry (a r=9 circle inset in a 24 box), so the marks line up
+ *  optically at any size. */
 const TOKEN_ICON: Record<string, string> = {
   USDC: '/tokens/usdc.svg',
   EURC: '/tokens/eurc.svg',
-  USYC: '/tokens/usyc.svg',
 }
 
 function TokenIcon({ symbol, size = 22 }: { symbol: string; size?: number }) {
@@ -129,7 +124,7 @@ export default function Wallet() {
       .then((d: { instructions: Instruction[] }) => { if (isActive()) setTxs([...d.instructions].reverse().slice(0, 8)) })
       .catch(() => { if (isActive()) setTxs([]) })
       .finally(() => { if (isActive()) setTxsLoaded(true) })
-    // Live multi-asset balances (USDC / EURC / USYC) read from Arc via the treasury read.
+    // Live USDC and EURC balances read from Arc via the treasury read.
     apiFetch(`/api/agents/treasury?agentId=${a.id}`)
       .then((r) => readJson<{ balances?: AssetBalances; error?: string }>(r))
       .then((d) => { if (isActive()) setAssets(d.balances ?? null) })
@@ -222,8 +217,8 @@ export default function Wallet() {
     scope === 'arc' ? bal : scope === 'gateway' ? (gw ? gwAvailable : null) : bal == null ? null : bal + gwAvailable
 
   // 'all' used to be labeled "All chains", which it is not: it sums the Arc wallet and
-  // the Circle Gateway unified balance. Celo and X Layer are live and settle their own
-  // traffic, and neither is in this figure. The qualifier that admitted this was in the
+  // the Circle Gateway unified balance. Celo is live and settles its own
+  // traffic, and it is not in this figure. The qualifier that admitted this was in the
   // desktop-only sub-line, so on a phone the overclaim stood alone. The label now says
   // what it actually reads.
   const SCOPES: { id: Scope; label: string; icon: React.ReactNode; sub: string }[] = [
@@ -325,7 +320,6 @@ export default function Wallet() {
                             [
                               ['USDC', assets.usdcUsd],
                               ['EURC', assets.eurcUsd],
-                              ['USYC', assets.usycUsd],
                             ] as const
                           ).map(([sym, v]) => (
                             <span
@@ -460,8 +454,8 @@ export default function Wallet() {
                   <Coins size={15} className="text-accent" /> Token Balances
                 </h3>
                 <dl className="mt-3 flex flex-col divide-y divide-border">
-                  {(['USDC', 'EURC', 'USYC'] as const).map((t) => {
-                    const v = assets ? { USDC: assets.usdcUsd, EURC: assets.eurcUsd, USYC: assets.usycUsd }[t] : null
+                  {(['USDC', 'EURC'] as const).map((t) => {
+                    const v = assets ? { USDC: assets.usdcUsd, EURC: assets.eurcUsd }[t] : null
                     return (
                       <div key={t} className="flex items-center justify-between py-2.5 first:pt-0 last:pb-0">
                         <dt className="flex items-center gap-2 text-sm font-semibold text-foreground/80">
@@ -476,9 +470,7 @@ export default function Wallet() {
                     )
                   })}
                 </dl>
-                <p className="mt-3 text-xs leading-relaxed text-foreground/60">
-                  Read live from Arc. USYC is yield-bearing, manage it in Treasury below.
-                </p>
+                <p className="mt-3 text-xs leading-relaxed text-foreground/60">Read live from Arc.</p>
               </section>
 
               {/* Address utilities */}
@@ -519,13 +511,9 @@ export default function Wallet() {
             </div>
           </div>
 
-          {/* Wallet-layer panels, paired. */}
-          <div data-tour="panels" className="mt-4 grid items-start gap-4 xl:grid-cols-2">
-            {/* Circle Agent Wallet: hosted wallet-layer screening */}
+          {/* Circle Agent Wallet: hosted wallet-layer screening */}
+          <div data-tour="panels" className="mt-4">
             <CircleWalletPanel agentId={agentId} />
-
-            {/* Treasury: idle-balance auto-yield into USYC */}
-            <TreasuryPanel agentId={agentId} />
           </div>
         </>
       )}

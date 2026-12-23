@@ -22,7 +22,6 @@ import { Skeleton } from '../../components/ui/skeleton'
    mounted at once, each firing its own request, and the page you actually came for was
    buried. They are grouped into tabs and code-split, so only the panels you open load. */
 const AutopilotPanel = lazy(() => import('../../components/app/settlements/AutopilotPanel'))
-const SessionKeyPanel = lazy(() => import('../../components/app/settlements/SessionKeyPanel'))
 const BatchPanel = lazy(() => import('../../components/app/settlements/BatchPanel'))
 const X402Panel = lazy(() => import('../../components/app/settlements/X402Panel'))
 const NanopayPanel = lazy(() => import('../../components/app/settlements/NanopayPanel'))
@@ -31,7 +30,6 @@ const TrustOraclePanel = lazy(() => import('../../components/app/settlements/Tru
 const GatewayPanel = lazy(() => import('../../components/app/settlements/GatewayPanel'))
 const CctpPanel = lazy(() => import('../../components/app/settlements/CctpPanel'))
 const AppKitPanel = lazy(() => import('../../components/app/settlements/AppKitPanel'))
-const SoroswapPanel = lazy(() => import('../../components/app/settlements/SoroswapPanel'))
 const GasPanel = lazy(() => import('../../components/app/settlements/GasPanel'))
 
 type Tab = 'payments' | 'automation' | 'commerce' | 'rails'
@@ -846,7 +844,6 @@ export default function Settlements() {
           {shownTab === 'automation' && (
             <>
               <AutopilotPanel />
-              <SessionKeyPanel />
               <BatchPanel />
             </>
           )}
@@ -863,9 +860,6 @@ export default function Settlements() {
               <GatewayPanel />
               <CctpPanel />
               <AppKitPanel />
-              {/* Next to App Kit on purpose: one converts and the other only prices the
-                  conversion, and the pair makes that difference impossible to miss. */}
-              <SoroswapPanel />
               <GasPanel />
             </>
           )}
