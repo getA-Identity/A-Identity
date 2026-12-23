@@ -79,8 +79,10 @@ Content-Type: application/json
 {"agentId": "#849980"}
 ```
 
-Price: $0.001 in USDC over x402. Returns the on-chain registration and the KYA
-status, read live from chain rather than from a cache.
+Returns the on-chain registration and the KYA status, read live from chain rather
+than from a cache. The tools at `https://a-identity-asp.onrender.com` answer without
+payment. The prices in this document are the ones on the EVM and Stellar x402 rails,
+where this one costs $0.001.
 
 ---
 
@@ -111,7 +113,7 @@ Content-Type: application/json
 {"agentId": "#849980"}
 ```
 
-Price: $0.002. The response includes a breakdown naming each component and its
+Rail price: $0.002. The response includes a breakdown naming each component and its
 contribution, not just the total.
 
 The full method is published at
@@ -137,7 +139,7 @@ Content-Type: application/json
 {"agentId": "#849980", "txContext": {"amountUsd": 25}}
 ```
 
-Price: $0.005. Returns `decision` (`ALLOW`, `WARN`, `DENY`), a `risk` band, and
+Rail price: $0.005. Returns `decision` (`ALLOW`, `WARN`, `DENY`), a `risk` band, and
 `reasons` as an array of plain sentences.
 
 Always pass `txContext.amountUsd`. Risk is a function of exposure: a
@@ -167,10 +169,10 @@ bad record can appear under a new address and get `WARN`, so `WARN` means unknow
 POST https://a-identity-asp.onrender.com/tools/counterparty_check
 Content-Type: application/json
 
-{"from": "#6271", "to": "#849980", "txContext": {"amountUsd": 25}}
+{"from": "eip155:42220:8004/9759", "to": "#849980", "txContext": {"amountUsd": 25}}
 ```
 
-Price: $0.008. Inspects both parties together. This is the only call that
+Rail price: $0.008. Inspects both parties together. This is the only call that
 detects same-operator self-dealing, where the payer and payee are controlled by
 the same entity to manufacture settlement history. A one-sided scan cannot see
 it by construction. On Celo it also asks the Self Agent ID registry, a
@@ -198,7 +200,7 @@ Content-Type: application/json
 {"agentId": "#849980"}
 ```
 
-Price: $0.005. Answers whether the agent operates under an enforced spend policy
+Rail price: $0.005. Answers whether the agent operates under an enforced spend policy
 and whether it respects the verdicts. Returns bands only. Caps, allowlists,
 symbols, amounts and holdings are never disclosed, because a risk tool that
 leaks the counterparty's balance sheet is a surveillance tool.
@@ -216,7 +218,7 @@ refuse.
 ### Everything at once
 
 `POST /tools/agent_passport` returns identity, KYA, reputation and risk in one
-call for $0.01.
+call, $0.01 on the rails.
 
 ### Free tier
 
@@ -265,11 +267,9 @@ freeze) is enforced in two independent places:
 2. **An on-chain AgentSpendPolicy vault on Arc.** Reverts an over-limit `pay()`
    even if the server is wrong, compromised, or talked into something.
 
-The **action policy** (symbols, options, trading hours, concentration,
-merchants, MCCs, per-card ceilings) is enforced in exactly one place: the server
-pre-check. There is no on-chain rail for it, because we have no execution path
-to a brokerage or a card network. Saying otherwise would imply a contract is
-watching a ticker list, and none is.
+The **action policy** (per-action ceilings, merchants and the other rules on what an
+action may be) is enforced in exactly one place: the server pre-check. There is no
+on-chain rail for it, and we execute none of those actions ourselves.
 
 Circle's wallet-layer screening and Circle's own policy engine can mirror the
 USDC caps, but only once the owner runs the generated `circle wallet limit set`
@@ -295,21 +295,15 @@ Over MCP:
   "name": "pre_action_check",
   "arguments": {
     "agentId": "agent_m4x2k9p1",
-    "surface": "trade",
+    "surface": "spend",
     "intent": {
-      "kind": "order",
-      "side": "buy",
-      "symbol": "AAPL",
-      "assetClass": "equity",
-      "notionalUsd": 25
+      "kind": "purchase",
+      "notionalUsd": 25,
+      "merchant": "Acme Cloud"
     },
     "snapshot": {
-      "todayNotionalUsd": 0,
-      "positions": [],
-      "portfolioValueUsd": 10000,
-      "cashAvailableUsd": 4000,
-      "marginUsedUsd": 0,
-      "accountType": "cash"
+      "todayNotionalUsd": 40,
+      "positions": []
     }
   }
 }}
@@ -322,10 +316,6 @@ line: escalate, do not execute.
 `surface` is one of `trade`, `spend` or `bet`, and `bet` is `planned`, so it can
 never return `ALLOW`. `snapshot` is gathered by the caller, never authored by the
 agent being checked, and a rule whose input is missing fails closed to `DENY`.
-
-A caller that speaks a venue's own payload shape can send `callerId` and `action`
-instead of a pre-normalized `intent`; `GET /api/callers` lists the registered
-callers and how strong each one's enforcement actually is.
 
 Afterwards, `record_audit_outcome` records what actually happened (`executed`,
 `blocked`, `awaiting_human`, `abandoned`, with the `agentId` and the `auditId`
@@ -347,14 +337,10 @@ lists every chain that has settled, and each carries its own proof page. No
 count below is summed across rails, because one figure covering several chains
 is a figure about none of them.
 
-**Per call on X Layer** (`eip155:196`). Each call settled as its own on-chain
-transfer in USD₮0 to
-`0x6a5f1b8e56a19d456b799c2fa00e513244f58ce6`. 120 x402 settlements on X Layer
-mainnet to date, every one listed with its transaction hash at
-https://a-identity-asp.onrender.com/proof, and every one paid by our own buyer wallet
-(the one that owns agent #6271) between 2026-07-17 and 2026-07-24. The list is fixed
-in the ASP. On 2026-10-11 the ASP's /health reported free mode (its OKX x402 layer
-unavailable), so it was not charging.
+The closed X Layer record is not one of them: 120 x402 settlements on X Layer mainnet
+in USD₮0, every one paid by our own buyer wallet between 2026-07-17 and 2026-07-24 and
+listed with its transaction hash at https://a-identity-asp.onrender.com/proof. Nothing of
+ours sells there now.
 
 **Gasless nanopayments on Circle Arc** (`eip155:5042002`). The x402 `exact`
 scheme over Circle Gateway's `GatewayWalletBatched` domain, verifying contract
@@ -419,8 +405,11 @@ something else, and on Arc that problem does not exist.
 | `/tools/counterparty_check` | $0.008 |
 | `/tools/agent_passport` | $0.01 |
 
-A test fails the build if the published OpenAPI spec and the price the gateway
-actually charges ever disagree, so this table cannot quietly go stale.
+These are the prices on the EVM and Stellar x402 rails (Algorand's are in section 8),
+before any settlement fee a rail states in its 402 challenge. At
+`https://a-identity-asp.onrender.com` the same paths answer without payment. A test fails
+the build if the published OpenAPI spec and the price list the rails charge from ever
+disagree.
 
 ### Escrow
 
@@ -513,7 +502,7 @@ https://a-identity.xyz/.well-known/mcp/server-card.json
 
 ## 8. Chains
 
-15 chains sit in the registry, in three buckets. The bucket a chain is in comes
+12 chains sit in the registry, in two buckets. The bucket a chain is in comes
 from its descriptor, so this list and the running server cannot disagree.
 
 Live today:
@@ -639,10 +628,6 @@ Live today:
   2026-11-15. Do not fund it. Agent #1259 is still held by that address and is not ours any
   more, and on 2026-11-17 our oracle validator revoked the reputation it had anchored for it
   on the canonical ReputationRegistry (tx 0xa20cbe45...).
-- **OKX X Layer mainnet** (`eip155:196`). ERC-8004 identity
-  `0x8004a169fb4a3325136eb29fa0ceb6d2e539a432`, OKX.AI's own registry. The Trust
-  Oracle sold here as agent #6271 until OKX.AI delisted it on 2026-09-26, settling in real USD₮0.
-  Every one of its 120 settlements was paid by our own buyer wallet.
 - **Celo mainnet** (`eip155:42220`). ERC-8004 identity
   `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432` and reputation
   `0x8004BAa17C55a88189AE136b182e5fdA19dE9b63`; our agent is #9759. x402 settles
@@ -725,41 +710,6 @@ Beta, wired and readable:
   and owner_pay, InvalidPayee can come before InvalidAmount), and so does every vault
   the /stellar page deploys on pubnet, which has no v0.1.1 code entry. The live state of any of our
   vaults is readable without a wallet at https://a-identity.xyz/app/vault/stellar.
-- **NEAR Testnet** (`near:testnet`), added 2026-11-12 with no mainnet entry beside it.
-  What is wired is the read side, and it is public. A-Identity's NEAR verdict engine (the
-  same code the NEAR SDK runs: the backend holds a generated copy of near/sdk/src that a
-  test keeps identical) reads an account live at one pinned block, across the registry's
-  public RPC hosts and an indexer (FastNEAR, with NearBlocks as its fallback and for a
-  contract's deployments), and answers ALLOW, WARN or DENY with every reason, the
-  block, both digests and the command that recomputes it
-  (`cd near && npm run verdict -- <account> --at-block <N>`). Free and rate limited:
-  GET https://a-identity.xyz/api/near/check?account=<id>, where <id> is
-  near:testnet:<account> or a name ending in .testnet; an optional &vault=<vault account>
-  adds that vault's paid, refused and agent-refused counts for the payee. The trust tools
-  (verify_agent, risk_check, trust_preview, counterparty_check, agent_passport and
-  reputation_score) accept the same two forms and return the same verdict in their usual
-  fields: risk_check's decision is the engine's, and its reasons carry the engine's reasons,
-  the block and the recompute command. The free trust_preview on a NEAR account draws on the
-  same per-address budget as /api/near/check (HTTP 429 past it). A NEAR mainnet name is
-  refused, not read. NearBlocks
-  is the explorer (a transaction opens at /txns/<hash>), and Circle's testnet USDC is
-  documented at the NEP-141 account
-  `3e2210e1184b45b64c8a434c0a7e7b23cc04ea7eb7a6c3c32520d03d4afcb8af` (6 decimals, read live
-  that day). Testnet only and read live: two contracts of ours were deployed here on
-  2026-11-12, the NEAR verdict registry (registry.a-identity.testnet, which the engine reads)
-  and a demo spend vault (vault.aid-demo-owner.testnet). The hosted backend only reads here:
-  our x402 rail for near:testnet (GET /api/near/x402/check) answers 503 rail_off until a
-  relayer key is set. That rail settled one 0.01 USDC payment on 2026-11-12 from a local run
-  (near/deployments/testnet.json), and nothing settles here through the hosted service. NEAR
-  has no canonical ERC-8004 deployment we anchor on (the engine reads Arras's NEAR port of
-  the identity and reputation registries as a signal only), so an agent's passport stays
-  bridged from an EVM chain.
-
-Planned, descriptor only:
-
-- **Avalanche C-Chain** (`eip155:43114`) carries public metadata only: CAIP-2, chain id,
-  canonical USDC, CCTP domain. The canonical ERC-8004 registries are live there, deployed
-  by their authors, but we hold no agent on them and no rail of ours is wired.
 
 Chains are added through an adapter with a registry entry, not by hardcoding, and
 a repository test fails the build if a chain id, RPC or explorer URL is hardcoded
@@ -779,13 +729,10 @@ https://a-identity.xyz/.well-known/ai-agent-manifest.json
   not ours any more, and the contract has no owner transfer. Nearly all of it is self-funded and
   labeled internal; a few checks came from wallets off our internal lists and are labeled
   external. Live split: <https://a-identity.xyz/proof/arc>. Arc
-  **testnet** still carries escrow, KYA anchoring, Paymaster and the account-abstraction
-  path, in test money.
-- The Trust Oracle was **listed on OKX.AI as agent #6271 until OKX.AI delisted it on
-  2026-09-26**, with 120 x402 settlements on X Layer mainnet, each verifiable and each
-  paid by our own buyer wallet. They are published as proof that an open
-  payment rail works and composes with the identity layer, not as revenue: the
-  amounts are sub-cent by design.
+  **testnet** still carries escrow, KYA anchoring and Paymaster, in test money.
+- A closed record of **120 x402 settlements on X Layer mainnet** from July 2026 stays
+  published, each verifiable and each paid by our own buyer wallet. It shows that a payment
+  path worked. It is not revenue.
 - Seven more mainnets carry settlements of their own: Arc Mainnet, Robinhood Chain,
   Arbitrum One, Base, Celo, Stellar pubnet and Algorand. Section 8 describes each, and every
   rail is counted on its own proof page rather than summed with the others.
@@ -823,7 +770,6 @@ from published methods or verifiable on a public chain.
 | Proof index, every rail | https://a-identity.xyz/proof (JSON: https://a-identity.xyz/api/proof/rails) |
 | Scoring method | https://a-identity-asp.onrender.com/methodology |
 | Source | https://github.com/getA-Identity/A-Identity |
-| Trust Oracle on OKX.AI (listed until 2026-09-26) | https://www.okx.ai/agents/6271 |
 
 ## 11. Glossary
 
@@ -850,4 +796,4 @@ settlement service, used here for gasless nanopayments.
 between chains.
 
 **MCP (Model Context Protocol)**: the protocol by which an AI model calls
-external tools. A-Identity exposes 20.
+external tools. A-Identity exposes 23.

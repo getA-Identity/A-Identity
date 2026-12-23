@@ -1,7 +1,7 @@
 {
   "$schema": "https://a-identity.xyz/schemas/agent-manifest-0.2.json",
   "name": "A-Identity",
-  "description": "The passport and wallet for the agentic economy. On-chain agent identity (ERC-8004), x402 micro-payments, MCP-native tool access, and USDC settlement, live today on Circle Arc. Multi-chain identity is already live on OKX X Layer, Arbitrum One, Robinhood Chain, Celo and Base; Stellar cannot carry an ERC-8004 registry because the standard is EVM-only, and Avalanche is planned.",
+  "description": "The passport and wallet for the agentic economy. On-chain agent identity (ERC-8004), x402 micro-payments, MCP-native tool access, and USDC settlement, live today on Circle Arc. Multi-chain identity is already live on Arbitrum One, Robinhood Chain, Celo and Base; Stellar cannot carry an ERC-8004 registry because the standard is EVM-only.",
   "version": "0.2.0",
   "audience": [
     "ai-agent",
@@ -80,7 +80,7 @@
           "caip2": "eip155:4663",
           "identity": "ERC-8004",
           "erc8004Native": true,
-          "note": "Identity + Reputation registries LIVE (same canonical addresses as X Layer/Celo); agent #0, the registry's first mint, is ours (2026-08-12). A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired, so KYA is not anchored on-chain here.",
+          "note": "Identity + Reputation registries LIVE (same canonical addresses as Celo); agent #0, the registry's first mint, is ours (2026-08-12). A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired, so KYA is not anchored on-chain here.",
           "status": "live"
         },
         {
@@ -102,15 +102,6 @@
           "status": "live"
         },
         {
-          "id": "xlayer",
-          "chainId": 196,
-          "caip2": "eip155:196",
-          "identity": "ERC-8004",
-          "erc8004Native": true,
-          "note": "OKX.AI identity registry LIVE (read-side wired); agents #6271 and #8913 are ours. A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired.",
-          "status": "live"
-        },
-        {
           "id": "celo",
           "chainId": 42220,
           "caip2": "eip155:42220",
@@ -127,23 +118,6 @@
           "erc8004Native": true,
           "note": "Identity + Reputation registries LIVE (same addresses as Arc). A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired, mirroring mainnet.",
           "status": "beta"
-        },
-        {
-          "id": "near-testnet",
-          "caip2": "near:testnet",
-          "identity": "NEAR account id",
-          "erc8004Native": false,
-          "note": "NEAR has no canonical ERC-8004 deployment we anchor on: Arras's NEAR port of the identity and reputation registries (identity-registry.erc-8004.testnet and reputation-registry.erc-8004.testnet) is only a signal the verdict engine reads, so the passport is bridged from an EVM chain and KYA is not anchored here. Two contracts of ours were deployed on this network on 2026-11-12, the NEAR verdict registry and a demo spend vault; neither is an agent identity registry.",
-          "status": "beta"
-        },
-        {
-          "id": "avalanche",
-          "chainId": 43114,
-          "caip2": "eip155:43114",
-          "identity": "ERC-8004",
-          "erc8004Native": true,
-          "note": "Canonical ERC-8004 identity + reputation registries are live here; we hold no agent on them yet and no rail of ours is wired.",
-          "status": "planned"
         }
       ],
       "multiChain": true
@@ -238,14 +212,6 @@
           "status": "live"
         },
         {
-          "id": "xlayer",
-          "name": "OKX X Layer",
-          "chainId": 196,
-          "role": "OKX.AI marketplace rail: identity reads live from OKX ERC-8004; the Trust Oracle settled x402 calls here in USD₮0 until OKX.AI delisted it on 2026-09-26.",
-          "x402": true,
-          "status": "live"
-        },
-        {
           "id": "celo",
           "name": "Celo",
           "chainId": 42220,
@@ -260,22 +226,6 @@
           "role": "Celo testnet rail (Alfajores is deprecated): same ERC-8004 registry pair as Arc, x402 USDC via the Sepolia facilitator.",
           "x402": true,
           "status": "beta"
-        },
-        {
-          "id": "near-testnet",
-          "name": "NEAR Testnet",
-          "caip2": "near:testnet",
-          "role": "NEAR testnet, where the hosted backend only reads: A-Identity's NEAR verdict engine reads accounts, contract views and Circle's testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. Two contracts of ours were deployed here on 2026-11-12, the NEAR verdict registry registry.a-identity.testnet and the demo spend vault vault.aid-demo-owner.testnet. Our x402 rail for this network is off on the hosted backend (no relayer key), so nothing settles here through the hosted service; it settled one 0.01 USDC payment on 2026-11-12 from a local run.",
-          "x402": false,
-          "status": "beta"
-        },
-        {
-          "id": "avalanche",
-          "name": "Avalanche C-Chain",
-          "chainId": 43114,
-          "role": "Fast-finality EVM: native Circle USDC, low latency for burst settlement.",
-          "x402": true,
-          "status": "planned"
         }
       ],
       "wallets": "circle-agent-wallets",
@@ -302,17 +252,15 @@
       "status": "preview"
     }
   },
-  "okx_ai_asp": {
-    "status": "delisted",
-    "delisted": "OKX.AI delisted #6271 and #8913 on 2026-09-26; the ASP endpoint still answers and was in free mode on 2026-10-11",
-    "marketplace": "OKX.AI",
-    "type": "A2MCP",
-    "agentId": "#6271",
-    "network": "X Layer mainnet (eip155:196)",
-    "settlement": "x402 pay-per-call in USD₮0",
-    "positioning": "the identity & reputation oracle for the agent economy",
+  "trust_tools": {
+    "status": "live",
     "endpoint": "https://a-identity-asp.onrender.com",
-    "proof": "https://a-identity-asp.onrender.com/proof",
+    "payment": "free at this endpoint; priced per call over x402 at paid_endpoint",
+    "paid_endpoint": "https://a-identity.xyz/api/x402/gateway/tools/{name}",
+    "paid_networks": [
+      "eip155:5042",
+      "eip155:8453"
+    ],
     "methodology": "https://a-identity-asp.onrender.com/methodology",
     "paid_tools": [
       {
@@ -352,10 +300,14 @@
         "returns": "full identity + KYA + reputation + risk"
       }
     ],
-    "realOnchainRevenue": {
+    "closed_record": {
       "settlements": 120,
       "network": "X Layer mainnet (eip155:196)",
-      "asset": "USD₮0"
+      "asset": "USD₮0",
+      "from": "2026-07-17",
+      "to": "2026-07-24",
+      "payer": "our own buyer wallet, so not revenue",
+      "proof": "https://a-identity-asp.onrender.com/proof"
     }
   },
   "tools": [
@@ -374,7 +326,7 @@
     {
       "name": "list_agents",
       "kind": "read",
-      "input": "chain? (any registry chain id, e.g. arc|base|arbitrum|xlayer)",
+      "input": "chain? (any registry chain id, e.g. arc|base|arbitrum|celo)",
       "returns": "registered agents on that chain or all"
     },
     {
@@ -400,7 +352,7 @@
         "deliver"
       ],
       "trust": "Both agents verify each other via ERC-8004 before value moves. Reputation gate (default: 300+).",
-      "settlement": "x402 in stablecoins. Eight mainnets have settled real payments: Arc Mainnet, Stellar pubnet, Algorand, Base, Robinhood Chain, Arbitrum One, OKX X Layer and Celo. On Arc Mainnet and Robinhood Chain the buyer signs an EIP-3009 authorization and our own facilitator broadcasts it, as it did on Base and Arbitrum One until that rail paused there on 2026-11-11; Arc Mainnet and Base also sell through Circle Gateway nanopayments, the only rail of ours on Base now; on Stellar the buyer signs a Soroban authorization entry and pays no fee; on Algorand the buyer signs a fee-zero ASA transfer and the GoPlausible facilitator broadcasts it; on Celo the facilitator Celo operates settles. Each rail is proven on its own page under https://a-identity.xyz/proof, and nearly every payment on every rail came from wallets we own and is labeled internal; a few checks on Arc Mainnet were paid by wallets off our internal lists and are labeled external (live split: https://a-identity.xyz/api/arc/season). The testnet mirrors stay beta and Avalanche is planned. No shared accounts or API keys.",
+      "settlement": "x402 in stablecoins. Seven mainnets have settled real payments: Arc Mainnet, Stellar pubnet, Algorand, Base, Robinhood Chain, Arbitrum One and Celo. On Arc Mainnet and Robinhood Chain the buyer signs an EIP-3009 authorization and our own facilitator broadcasts it, as it did on Base and Arbitrum One until that rail paused there on 2026-11-11; Arc Mainnet and Base also sell through Circle Gateway nanopayments, the only rail of ours on Base now; on Stellar the buyer signs a Soroban authorization entry and pays no fee; on Algorand the buyer signs a fee-zero ASA transfer and the GoPlausible facilitator broadcasts it; on Celo the facilitator Celo operates settles. Each rail is proven on its own page under https://a-identity.xyz/proof, and nearly every payment on every rail came from wallets we own and is labeled internal; a few checks on Arc Mainnet were paid by wallets off our internal lists and are labeled external (live split: https://a-identity.xyz/api/arc/season). The testnet mirrors stay beta. No shared accounts or API keys.",
       "chains_supported": [
         "arc-mainnet",
         "arc",
@@ -412,11 +364,8 @@
         "rhchain",
         "rhchain-testnet",
         "arbitrum",
-        "xlayer",
         "celo",
-        "celo-sepolia",
-        "near-testnet",
-        "avalanche"
+        "celo-sepolia"
       ]
     },
     "agent_to_human": {
