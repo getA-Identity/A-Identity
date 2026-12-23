@@ -71,9 +71,6 @@ const NAV_MORE = [
   // Public: reads any Arc vault with no session; deploy and owner actions are signed in the
   // owner's own wallet, never by us.
   { to: '/app/vault/arc', label: 'Arc vault', icon: Vault },
-  // Public, testnet only: reads any NEAR vault with no session; its owner signs in their own
-  // NEAR wallet, never with us.
-  { to: '/app/vault/near', label: 'NEAR vault', icon: Vault },
 ] as const
 
 /** Whether More was left open, per browser. */
@@ -82,9 +79,13 @@ const MORE_OPEN_KEY = 'aid-rail-more-open'
 /**
  * Destinations that are reachable but deliberately absent from the rail. The account
  * profile is opened from the avatar, where people look for it; the rail stays about the
- * agent. The breadcrumb still has to be able to name it, which is what this is for.
+ * agent. The NEAR vault page is static instructions, opened by its address. The breadcrumb
+ * still has to be able to name both, which is what this is for.
  */
-const OFF_RAIL = [{ to: '/app/profile', label: 'Profile', icon: User }] as const
+const OFF_RAIL = [
+  { to: '/app/profile', label: 'Profile', icon: User },
+  { to: '/app/vault/near', label: 'NEAR vault', icon: Vault },
+] as const
 
 /** Flat list of every destination, for the breadcrumb. */
 const ALL_NAV = [

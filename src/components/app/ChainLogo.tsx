@@ -10,22 +10,19 @@ import { cn } from '../../lib/utils'
  * contrast on the light theme. The disc colours are deliberately theme-FIXED:
  * the badge is the brand's own ground, not one of our surfaces.
  */
-const LOGO: Record<ChainId, string> = {
+const LOGO: Partial<Record<ChainId, string>> = {
   arc: '/chains/arc.svg',
   'arc-mainnet': '/chains/arc.svg',
   base: '/chains/base.svg',
   arbitrum: '/chains/arbitrum.svg',
-  avalanche: '/chains/avalanche.svg',
   algorand: '/chains/algorand.svg',
   'algorand-testnet': '/chains/algorand.svg',
-  xlayer: '/chains/xlayer.svg',
   'rhchain-testnet': '/chains/rhchain.svg',
   rhchain: '/chains/rhchain.svg',
   celo: '/chains/celo.svg',
   'celo-sepolia': '/chains/celo.svg',
   stellar: '/chains/stellar.svg',
   'stellar-testnet': '/chains/stellar.svg',
-  'near-testnet': '/chains/near.svg',
 }
 
 /** Marks too light to survive a white disc. */
