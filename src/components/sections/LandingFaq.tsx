@@ -22,7 +22,7 @@ import { Button } from '../ui/button'
  *
  * The rule for every answer: it must be checkable. Where a claim can be verified by opening
  * a URL, the URL is in the answer. Where the honest answer is unflattering, the public
- * counters read zero, the card surface has a limit we cannot close, it says so, because a
+ * counters read zero, a vault bounds only the money inside it, it says so, because a
  * FAQ containing only good news reads as marketing and gets believed less than one that
  * admits something.
  *
@@ -66,43 +66,45 @@ export const LANDING_FAQ: Item[] = [
   {
     q: 'Do you hold my keys, move my money, or see my portfolio?',
     plain:
-      'No to all three. There is no endpoint that accepts your brokerage credentials: we never hold a key, never move a dollar, and never place the order. Your agent asks whether an action is inside the limits you set, we answer allow, ask a human or no, and the account stays exactly where it was. Account state arrives with the question and is never stored. The decision log keeps a hash of it instead, so a refusal stays auditable and your positions stay yours.',
+      'No to all three. A check needs no private key, no seed phrase and no account password: your agent says who it is about to pay and how much, we answer allow, ask a human or no, and the agent pays from its own wallet or does not. The spend limits sit in a vault contract you can deploy from your own wallet, and then only your signature changes them. Account state sent with a policy check is never stored. The decision log keeps a hash of it instead, so a refusal stays auditable and your balances stay yours.',
     a: (
       <>
-        No to all three. There is no endpoint that accepts your brokerage credentials: we never
-        hold a key, never move a dollar, and never place the order. Your agent asks whether an
-        action is inside the limits <em>you</em> set, we answer <strong>allow</strong>,{' '}
-        <strong>ask a human</strong> or <strong>no</strong>, and the account stays exactly where
-        it was. Account state arrives with the question and is never stored. The decision log
-        keeps a <strong>hash</strong> of it instead, so a refusal stays auditable and your
-        positions stay yours.
+        No to all three. A check needs no private key, no seed phrase and no account password:
+        your agent says who it is about to pay and how much, we answer <strong>allow</strong>,{' '}
+        <strong>ask a human</strong> or <strong>no</strong>, and the agent pays from its own
+        wallet or does not. The spend limits sit in a vault contract you can deploy from your own
+        wallet, and then only <em>your</em> signature changes them. Account state sent with a
+        policy check is never stored. The decision log keeps a <strong>hash</strong> of it
+        instead, so a refusal stays auditable and your balances stay yours.
       </>
     ),
   },
   {
     q: 'Can the agent talk its way past the limits?',
     plain:
-      'No, because the limits are not a prompt: they are checked outside the model, on every path that moves money rather than only on orders. A recurring buy, an account setting, money wired out, a cancelled protective position: that last one is where naive guardrails leak, because an agent blocked from buying can simply schedule the buy instead. A refusal cannot be overwritten, and attempts to overwrite one are counted rather than quietly rejected.',
+      'No, because the limits are not a prompt: they are checked outside the model. The server holds a payment against your daily cap, your approval line and your payee list before it is sent, and when the agent pays from a vault the contract checks the same USDC limits again, so a payment over the cap reverts even if our server is wrong. A refusal cannot be overwritten, and attempts to overwrite one are counted rather than quietly rejected.',
     a: (
       <>
-        No, because the limits are not a prompt: they are checked outside the model, on{' '}
-        <em>every</em> path that moves money rather than only on orders. A recurring buy, an
-        account setting, money wired out, a cancelled protective position: that last one is where
-        naive guardrails leak, because an agent blocked from buying can simply schedule the buy
-        instead. A refusal cannot be overwritten, and attempts to overwrite one are counted rather
-        than quietly rejected.
+        No, because the limits are not a prompt: they are checked outside the model. The server
+        holds a payment against your daily cap, your approval line and your payee list before it
+        is sent, and when the agent pays from a vault the contract checks the same USDC limits{' '}
+        <em>again</em>, so a payment over the cap reverts even if our server is wrong. A refusal
+        cannot be overwritten, and attempts to overwrite one are counted rather than quietly
+        rejected.
       </>
     ),
   },
   {
     q: 'What happens if you go down while my agent is running?',
     plain:
-      'Nothing of ours can break a trade, because we are not in the execution path. When our own package cannot get a verdict it refuses to act rather than guessing, which is the safe direction to fail in. You do not have to take our word for whether the engine is up: this endpoint (https://a-identity-backend.onrender.com/api/guardrail-status) runs the real engine on request and answers 503 if it is not enforcing, and a monitor checks it every hour.',
+      'Your money stays where it is, because the agent pays from its own wallet and not through us. When our own package cannot get a verdict it refuses to pay rather than guessing, which is the safe direction to fail in, and a limit in a vault contract is enforced by the chain whether we are up or not. You do not have to take our word for whether the engine is up: this endpoint (https://a-identity-backend.onrender.com/api/guardrail-status) runs the real engine on request and answers 503 if it is not enforcing, and a monitor checks it every hour.',
     a: (
       <>
-        Nothing of ours can break a trade, because we are not in the execution path. When our own
-        package cannot get a verdict it refuses to act rather than guessing, which is the safe
-        direction to fail in. You do not have to take our word for whether the engine is up:{' '}
+        Your money stays where it is, because the agent pays from its own wallet and not through
+        us. When our own package cannot get a verdict it refuses to pay rather than guessing,
+        which is the safe direction to fail in, and a limit in a vault contract is enforced by
+        the chain whether we are up or not. You do not have to take our word for whether the
+        engine is up:{' '}
         <a
           href="https://a-identity-backend.onrender.com/api/guardrail-status"
           target="_blank"
@@ -119,12 +121,15 @@ export const LANDING_FAQ: Item[] = [
   {
     q: 'Is this live, and what does it cover today?',
     plain:
-      'Live, on brokerage trading and card spending. Here is the part most products would hide: the public counters read zero, because the engine is enforcing but no live agent has produced a decision yet, and we would rather show a zero you can verify on the public endpoint (https://a-identity-backend.onrender.com/api/traction) than a number you cannot reproduce. Two honest limits: on a card we can refuse a charge before it happens but we cannot stop an agent that already holds the card number, and prediction markets are designed and deliberately not built.',
+      'Live, on two things: a check before a payment, and USDC spend limits. The check reads who an agent or an address is and answers allow, warn or deny with its reasons. The limits are a daily cap, an approval line, a payee list and a freeze, held by the server and by a vault contract on chain. Here is the part most products would hide: the public policy counters read zero, because the engine is enforcing but no live agent has produced a decision yet, and we would rather show a zero you can verify on the public endpoint (https://a-identity-backend.onrender.com/api/traction) than a number you cannot reproduce. Two honest limits: a check weighs evidence and is not a guarantee, and a vault only bounds the money inside it, so an agent that also holds another funded wallet can still spend from that one.',
     a: (
       <>
-        Live, on brokerage trading and card spending. Here is the part most products would hide:
-        the public counters read <strong>zero</strong>, because the engine is enforcing but no
-        live agent has produced a decision yet, and we would rather show a zero you can verify on{' '}
+        Live, on two things: a check before a payment, and USDC spend limits. The check reads who
+        an agent or an address is and answers allow, warn or deny with its reasons. The limits
+        are a daily cap, an approval line, a payee list and a freeze, held by the server and by a
+        vault contract on chain. Here is the part most products would hide: the public policy
+        counters read <strong>zero</strong>, because the engine is enforcing but no live agent has
+        produced a decision yet, and we would rather show a zero you can verify on{' '}
         <a
           href="https://a-identity-backend.onrender.com/api/traction"
           target="_blank"
@@ -133,16 +138,16 @@ export const LANDING_FAQ: Item[] = [
         >
           the public endpoint
         </a>{' '}
-        than a number you cannot reproduce. Two honest limits: on a card we can refuse a charge
-        before it happens but we cannot stop an agent that already holds the card number, and
-        prediction markets are <em>designed and deliberately not built</em>.
+        than a number you cannot reproduce. Two honest limits: a check weighs evidence and is{' '}
+        <em>not a guarantee</em>, and a vault only bounds the money inside it, so an agent that
+        also holds another funded wallet can still spend from that one.
       </>
     ),
   },
   {
     q: 'Which chains can my agent pay on today?',
     plain:
-      'Six networks accept real payments today, led by Arc Mainnet, the newest: live since the day it opened, where an agent pays in USDC, the gas is USDC too, and Circle Gateway nanopayments make a check gasless on both sides. Then Stellar and Algorand, where the buyer also pays no fee; Robinhood Chain and Celo; and Base, where only Circle Gateway nanopayments sell now and its proof page still labels that rail unproven. Arbitrum One and OKX X Layer are live too, with real payments on record, but nothing of ours sells there now: our rail on Arbitrum One has been paused since 2026-11-11, and OKX.AI delisted the X Layer listing on 2026-09-26. Testnet mirrors rehearse every change first. Every chain publishes a proof page with real transactions (https://a-identity.xyz/proof/arc is the newest), and a chain is only called live here after a real payment has been recorded on it.',
+      'Six networks accept real payments today, led by Arc Mainnet, the newest: live since the day it opened, where an agent pays in USDC, the gas is USDC too, and Circle Gateway nanopayments make a check gasless on both sides. Then Stellar and Algorand, where the buyer also pays no fee; Robinhood Chain and Celo; and Base, where only Circle Gateway nanopayments sell now and its proof page still labels that rail unproven. Arbitrum One is live too, with real payments on record, but nothing of ours sells there now: our rail there has been paused since 2026-11-11. Testnet mirrors rehearse every change first. Every chain publishes a proof page with real transactions (https://a-identity.xyz/proof/arc is the newest), and a chain is only called live here after a real payment has been recorded on it.',
     a: (
       <>
         Six networks accept real payments today, led by <strong>Arc Mainnet</strong>, the newest:
@@ -150,10 +155,9 @@ export const LANDING_FAQ: Item[] = [
         Circle Gateway nanopayments make a check gasless on both sides. Then Stellar and
         Algorand, where the buyer also pays no fee; Robinhood Chain and Celo; and Base, where only
         Circle Gateway nanopayments sell now and its proof page still labels that rail unproven.
-        Arbitrum One and OKX X Layer are live too, with real payments on record, but nothing of ours sells
-        there now: our rail on Arbitrum One has been paused since 2026-11-11, and OKX.AI delisted
-        the X Layer listing on 2026-09-26. Testnet mirrors rehearse every change first. Every
-        chain publishes a proof page with real transactions (
+        Arbitrum One is live too, with real payments on record, but nothing of ours sells there
+        now: our rail there has been paused since 2026-11-11. Testnet mirrors rehearse every
+        change first. Every chain publishes a proof page with real transactions (
         <a href="/proof/arc" className={linkClass}>
           /proof/arc
         </a>{' '}

@@ -12,8 +12,9 @@ Content-Type: application/json
 {"agentId": "#849980"}
 ```
 
-Costs $0.002 in USDC over x402. The response carries the score and a breakdown
-naming each component and its contribution.
+This address answers without payment. The paid rails charge $0.002 in USDC for the
+same tool. The response carries the score and a breakdown naming each component and
+its contribution.
 
 ## What goes into it
 
@@ -41,7 +42,7 @@ so if you disagree with a number you can recompute it from the method and the
 public chain data and find exactly where you diverge. That is the point: a
 score nobody can reproduce is a rumour with a decimal point.
 
-Every settlement the service has taken is listed with its transaction hash at
+Every settlement this service took is listed with its transaction hash at
 `https://a-identity-asp.onrender.com/proof`, so the input data is checkable too.
 
 ## A caveat worth stating

@@ -9,23 +9,19 @@ Call the endpoint normally. If you have not paid, you get HTTP 402 and a body
 describing exactly what is owed:
 
 ```http
-POST https://a-identity-asp.onrender.com/tools/verify_agent
+POST https://a-identity.xyz/api/x402/gateway/tools/verify_agent
 Content-Type: application/json
 
 {"agentId": "#849980"}
 ```
 
-The 402 body names the price, the network, the asset, the address to pay, and
-the input schema with a worked example, so you can learn how to call the tool
-correctly before spending anything.
+The 402 body names the price, the network, the asset and the address to pay, so
+you know what the call costs before spending anything.
 
 Settle the payment, attach the proof, and replay the identical request. The
 resource is served on the retry.
 
-## Three rails, pick by what you have
-
-**Per call on X Layer.** Each call settles as its own on-chain transfer. Prices
-run from $0.001 to $0.01 depending on the tool.
+## Two rails, pick by what you have
 
 **Gasless nanopayments on Circle Arc.** Sign an EIP-3009 authorization off-chain
 and pay no gas at all. Circle Gateway verifies it, credits instantly, and

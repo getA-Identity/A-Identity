@@ -16,14 +16,11 @@ Over MCP at `https://a-identity.xyz/mcp`:
 ```
 
 Returns the per-action cap, the daily cap, the line above which a human must
-approve, the symbol allow and deny lists, the merchant and category rules, and
-whether the agent is frozen, plus the policy version. Owner only: the caller
-must hold a verified session for that agent.
+approve, and whether the agent is frozen, plus the policy version. Owner only:
+the caller must hold a verified session for that agent.
 
 The payee allowlist is a different policy on a different surface (the Arc USDC
-payment rail) and is read from `/api/agents/policy`, not from here. They are
-kept apart on purpose: a list of wallet addresses and a list of tickers do not
-belong in the same object.
+payment rail) and is read from `/api/agents/policy`, not from here.
 
 ## Ask before acting
 
@@ -73,15 +70,11 @@ same number of places. Stating that plainly is more useful than a bigger number.
 | Auto-approve ceiling | yes | yes | Same contract, same revert |
 | Payee allowlist | yes | yes | On-chain flag plus a per-payee mapping |
 | Freeze | yes | yes | The vault has its own owner-only freeze |
-| Symbols, options, trading hours | yes | no | There is no on-chain rail: we have no execution path to a brokerage |
-| Merchant, MCC, per-card ceiling | yes | no | Same reason. A card network is not a chain we can write to |
-| Concentration limit | yes | no | Needs portfolio state, which exists only in the snapshot |
+| Every rule `pre_action_check` applies | yes | no | No contract sits in that path, so the server is the only place it holds |
 
 So the USDC payment policy is enforced in two independent places, and an agent
-that talks its way past the server still cannot move that money. The ACTION
-policy, which is the interesting half, has exactly one enforcement point today:
-this server. It is honest about that rather than implying a contract is watching
-your ticker list.
+that talks its way past the server still cannot move that money. The policy
+behind `pre_action_check` has exactly one enforcement point today: this server.
 
 Circle's wallet-layer screening can mirror the USDC caps, but only after the
 owner runs the generated commands themselves from their own wallet. We never
@@ -105,8 +98,8 @@ After acting, record what happened:
 
 Valid outcomes are `executed`, `blocked`, `awaiting_human` and `abandoned`.
 `auditId` is the one `pre_action_check` returned. `evidenceRef` is optional and
-is your post-action proof, for example a venue order id, so an entry can be
-reconciled against the venue rather than believed.
+is your post-action proof, for example a transaction hash or an order id, so an
+entry can be checked rather than believed.
 
 A `DENY` can never be recorded as `executed`. The attempt is counted before it
 is refused, because repeated attempts are the most informative signal there is.
@@ -117,10 +110,8 @@ the fact rather than only preventable before it.
 
 ## Honest limits
 
-`policy_set` sanitizes what it accepts: caps are clamped and symbols are
-normalized, so a policy cannot be widened past what the owner allowed by
-sending a malformed patch. Margin cannot be enabled at all; it is off by
-construction rather than off by default.
+`policy_set` sanitizes what it accepts: caps are clamped, so a policy cannot be
+widened past what the owner allowed by sending a malformed patch.
 
 Freezing is enforced by the server and the on-chain vault. Circle's engine can
 narrow what moves but has no single stop switch.

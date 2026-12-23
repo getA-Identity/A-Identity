@@ -126,54 +126,6 @@ export const USE_CASES: UseCase[] = [
     ],
   },
   {
-    slug: 'idle-usdc-parked-in-usyc',
-    service: 'Wallet and Yield',
-    title: 'Idle USDC parks itself in USYC until it is needed',
-    teaser: 'A treasury rule for agents: money that is not working should not sit still.',
-    accent: '#0E7490',
-    seed: 12,
-    metrics: [
-      { value: '3 tokens', label: 'on Arc', note: 'USDC, EURC, and USYC side by side' },
-      { value: '1 balance', label: 'across chains', note: 'unified through Circle Gateway' },
-      { value: 'Planned', label: 'honest status', note: 'the park rule ships after custody rails land' },
-    ],
-    products: [
-      { name: 'Unified balance (App Kit)', href: `${DOCS_URL}/chains/arc`, external: true },
-      { name: 'Wallet', href: '/app/wallet' },
-      { name: 'USYC by Circle', href: 'https://www.circle.com/usyc', external: true },
-    ],
-    principle:
-      'The human sets the rule once; the agent runs it forever. Nothing converts without a policy you wrote.',
-    sections: [
-      {
-        heading: 'The problem',
-        body: [
-          'An agent treasury spends in bursts. Between bursts the USDC just sits there, and idle dollars quietly cost you the yield they could have earned.',
-          'A human treasurer would sweep the excess into a money market fund. Agents deserve the same reflex.',
-        ],
-      },
-      {
-        heading: 'How it works',
-        body: [
-          'You write the rule once: keep fifty USDC liquid for calls, park the rest in USYC, Circle\'s tokenized money market fund. When the balance climbs past the line, the surplus moves; when spending picks up, it moves back.',
-          'The wallet shows both sides at all times, so the split is never a mystery.',
-        ],
-      },
-      {
-        heading: 'Where it stands',
-        body: [
-          'The dashboard already shows USDC, EURC, and USYC on Arc, and the unified balance is live in preview. The automatic park rule is planned and labeled that way in the product, because a roadmap you can trust matters more than a demo that pretends.',
-        ],
-      },
-      {
-        heading: 'The human line',
-        body: [
-          'Conversions follow the same permission model as every payment: inside the policy they run, outside it they wait for you. Yield is never worth losing control.',
-        ],
-      },
-    ],
-  },
-  {
     slug: 'know-your-agent',
     service: 'Verify',
     title: 'A marketplace checks an agent\'s passport before it trades',

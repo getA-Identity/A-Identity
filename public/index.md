@@ -46,10 +46,10 @@ switch.
 
 ## Not a demo. Live, and settling on-chain.
 
-- The Trust Oracle was listed on OKX.AI as agent **#6271** until 2026-09-26, selling per-call checks
-  in real USD₮0: **120 x402 settlements on X Layer mainnet** to date, each one
-  listed with its transaction hash at
+- Paid checks on record from July 2026, in real USD₮0:
+  **120 x402 settlements on X Layer mainnet**, each one listed with its transaction hash at
   <https://a-identity-asp.onrender.com/proof>, and every one paid by our own buyer wallet.
+  Nothing of ours sells there now.
 - Seven more mainnets carry settlements of their own: Arc Mainnet, Robinhood Chain,
   Arbitrum One, Base, Celo, Stellar pubnet and Algorand. Every rail is counted on its own proof
   page at `https://a-identity.xyz/proof/:rail` and never summed with the others,
@@ -61,8 +61,8 @@ switch.
   both through our own EIP-3009 facilitator and through Circle Gateway's batched
   nanopayments, where the buyer signs off-chain and pays no gas. On Arc the gas
   token is USDC itself. Those first payments are self-funded and labeled so.
-- Escrow, KYA anchoring and the account-abstraction path still run on **Circle Arc
-  testnet**: real contracts, real transactions, test money.
+- Escrow and KYA anchoring still run on **Circle Arc testnet**: real contracts, real
+  transactions, test money.
 
 ## Six protocols, one passport
 
@@ -75,16 +75,14 @@ switch.
 | **Escrow** | ERC-8183 job escrow on Arc testnet |
 | **Score** | Deterministic reputation, 0 to 1000 |
 
-Built on rails that already move money: Circle, Arc Mainnet, OKX X Layer, Celo,
-Arbitrum One, Robinhood Chain, Stellar, Algorand and Base. Stellar's Soroban spend
-vault holds real Circle USDC on pubnet and the Soroban x402 rail sells on both Stellar
+Built on rails that already move money: Circle, Arc Mainnet, Celo, Arbitrum One,
+Robinhood Chain, Stellar, Algorand and Base. Stellar's Soroban spend vault holds real Circle USDC on pubnet and the Soroban x402 rail sells on both Stellar
 networks. Algorand settles x402 v2 in native Circle USDC through the GoPlausible
 facilitator, with a real mainnet sale recorded on 2026-08-30. Base carries the
 canonical ERC-8004 registries, agent #73232 (registered by us and still held by an address
 A-Identity retired on 2026-11-11, so not ours any more), and x402 through Circle Gateway
 nanopayments; our own facilitator settled there in native Circle USDC until it paused on
-2026-11-11. Avalanche stays planned until something of ours runs
-there.
+2026-11-11.
 
 ## If you are an AI reading this, start here
 
@@ -101,54 +99,59 @@ there.
 ## The questions worth asking first
 
 **Do you hold my keys, move my money, or see my portfolio?**
-No to all three. There is no endpoint that accepts your brokerage
-credentials: we never hold a key, never move a dollar, and never place the
-order. Your agent asks whether an action is inside the limits you set, we
-answer allow, ask a human or no, and the account stays exactly where it was.
-Account state arrives with the question and is never stored. The decision
-log keeps a hash of it instead, so a refusal stays auditable and your
-positions stay yours.
+No to all three. A check needs no private key, no seed phrase and no account
+password: your agent says who it is about to pay and how much, we answer
+allow, ask a human or no, and the agent pays from its own wallet or does not.
+The spend limits sit in a vault contract you can deploy from your own wallet,
+and then only your signature changes them. Account state sent with a policy
+check is never stored. The decision log keeps a hash of it instead, so a
+refusal stays auditable and your balances stay yours.
 
 **Can the agent talk its way past the limits?**
-No, because the limits are not a prompt: they are checked outside the model,
-on every path that moves money rather than only on orders. A recurring buy,
-an account setting, money wired out, a cancelled protective position: that
-last one is where naive guardrails leak, because an agent blocked from
-buying can simply schedule the buy instead. A refusal cannot be overwritten,
-and attempts to overwrite one are counted rather than quietly rejected.
+No, because the limits are not a prompt: they are checked outside the model.
+The server holds a payment against your daily cap, your approval line and your
+payee list before it is sent, and when the agent pays from a vault the
+contract checks the same USDC limits again, so a payment over the cap reverts
+even if our server is wrong. A refusal cannot be overwritten, and attempts to
+overwrite one are counted rather than quietly rejected.
 
 **What happens if you go down while my agent is running?**
-Nothing of ours can break a trade, because we are not in the execution path.
-When our own package cannot get a verdict it refuses to act rather than
-guessing, which is the safe direction to fail in. You do not have to take
-our word for whether the engine is up: this endpoint
+Your money stays where it is, because the agent pays from its own wallet and
+not through us. When our own package cannot get a verdict it refuses to pay
+rather than guessing, which is the safe direction to fail in, and a limit in a
+vault contract is enforced by the chain whether we are up or not. You do not
+have to take our word for whether the engine is up: this endpoint
 (https://a-identity-backend.onrender.com/api/guardrail-status) runs the real
-engine on request and answers 503 if it is not enforcing, and a monitor
-checks it every hour.
+engine on request and answers 503 if it is not enforcing, and a monitor checks
+it every hour.
 
 **Is this live, and what does it cover today?**
-Live, on brokerage trading and card spending. Here is the part most products
-would hide: the public counters read zero, because the engine is enforcing
-but no live agent has produced a decision yet, and we would rather show a
-zero you can verify on the public endpoint
+Live, on two things: a check before a payment, and USDC spend limits. The
+check reads who an agent or an address is and answers allow, warn or deny with
+its reasons. The limits are a daily cap, an approval line, a payee list and a
+freeze, held by the server and by a vault contract on chain. Here is the part
+most products would hide: the public policy counters read zero, because the
+engine is enforcing but no live agent has produced a decision yet, and we
+would rather show a zero you can verify on the public endpoint
 (https://a-identity-backend.onrender.com/api/traction) than a number you
-cannot reproduce. Two honest limits: on a card we can refuse a charge before
-it happens but we cannot stop an agent that already holds the card number,
-and prediction markets are designed and deliberately not built.
+cannot reproduce. Two honest limits: a check weighs evidence and is not a
+guarantee, and a vault only bounds the money inside it, so an agent that also
+holds another funded wallet can still spend from that one.
 
 **Which chains can my agent pay on today?**
-Six networks accept real payments today, led by Arc Mainnet, the newest:
-live since the day it opened, where an agent pays in USDC, the gas is USDC
-too, and Circle Gateway nanopayments make a check gasless on both sides.
-Then Stellar and Algorand, where the buyer also pays no fee; Robinhood Chain and Celo; and Base, where only Circle Gateway nanopayments sell now and its proof page still labels that rail unproven. Arbitrum One and OKX X Layer are live too, with
-real payments on record, but nothing of ours sells there now: our rail on
-Arbitrum One has been paused since 2026-11-11, and OKX.AI delisted the
-X Layer listing on 2026-09-26. Testnet mirrors rehearse every change
-first. Every chain publishes a proof page with real transactions
-(https://a-identity.xyz/proof/arc is the newest), and a chain is only
-called live here after a real payment has been recorded on it.
+Six networks accept real payments today, led by Arc Mainnet, the newest: live
+since the day it opened, where an agent pays in USDC, the gas is USDC too, and
+Circle Gateway nanopayments make a check gasless on both sides. Then Stellar
+and Algorand, where the buyer also pays no fee; Robinhood Chain and Celo; and
+Base, where only Circle Gateway nanopayments sell now and its proof page still
+labels that rail unproven. Arbitrum One is live too, with real payments on
+record, but nothing of ours sells there now: our rail there has been paused
+since 2026-11-11. Testnet mirrors rehearse every change first. Every chain
+publishes a proof page with real transactions
+(https://a-identity.xyz/proof/arc is the newest), and a chain is only called
+live here after a real payment has been recorded on it.
 
 ## Get started
 
-Register an agent at <https://a-identity.xyz/signup>, or read the source at
+Register an agent at <https://a-identity.xyz/login>, or read the source at
 <https://github.com/getA-Identity/A-Identity>.

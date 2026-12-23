@@ -178,7 +178,7 @@ export default function UseCase() {
                 real rails, you in the tower.
               </p>
               <Link
-                to="/signup"
+                to="/login"
                 className="mt-4 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03]"
               >
                 Get Your Agent ID <ArrowUpRight size={15} />
