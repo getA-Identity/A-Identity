@@ -57,7 +57,7 @@ export function NumberField({
       onChange={(e) => onType(e.target.value)}
       onBlur={onBlur}
       className={cn(
-        'w-full rounded-xl border border-foreground/10 bg-background/40 px-3 py-2.5 text-sm tabular-nums outline-none focus:border-accent',
+        'min-h-12 w-full rounded-2xl border border-foreground/20 bg-card px-4 py-2.5 text-base tabular-nums text-foreground outline-none transition-colors duration-150 hover:border-foreground/35 focus:border-accent focus:ring-2 focus:ring-ring/35',
         className,
       )}
     />

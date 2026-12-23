@@ -1,30 +1,28 @@
-import { Github } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Github } from 'lucide-react'
+import { animate, motion, useInView, useMotionValue, useReducedMotion } from 'framer-motion'
 import { Lockup } from '../brand/Logo'
 import DiscordIcon from '../icons/DiscordIcon'
 import XIcon from '../icons/XIcon'
 import LinkedInIcon from '../icons/LinkedInIcon'
 import YouTubeIcon from '../icons/YouTubeIcon'
+import { Owl } from '../site/Owl'
+import { Coin, Rail } from '../site/Rail'
+import { Button } from '../ui/button'
+import { Ring } from '../site/Ring'
 import { APP_NAME, ASK_AI_LINKS, FOOTER_COLUMNS, SOCIALS, type FooterLink } from '../../lib/brand'
 import { MEMBERSHIPS } from '../../lib/memberships'
-import { SectionBackdrop } from '../ui/section-backdrop'
+import { DUR, EASE_GLIDE, driven } from '../../lib/motion'
+import { cn } from '../../lib/utils'
 
 /**
- * The footer, leaned out.
+ * The end of the line: the footer is the gate.
  *
- * The previous one carried a raised card, ten bordered icon tiles, an accent-coloured
- * paragraph and eighteen links, and the weight of all that is what made the bottom of
- * every page feel like a second homepage. Nothing here is a new destination and almost
- * nothing was dropped: the card became plain background, the tiles became plain marks,
- * and the two machine-facing rows moved into one quiet block above the legal line.
- *
- * The manifest link survives on purpose. It is the one line on the page written for a
- * crawler rather than a reader, so it stays reachable and stops shouting.
- */
-
-/**
- * The social row, in reading order: broadest reach first, then community, then code.
- * Kept as data so adding a channel is one line and the markup stays single-copy.
+ * It is the same ink block as the one in the picture, drawn wide enough to hold the links, with
+ * the round window on the rail and the owl on top looking down at what arrives. When a visitor
+ * reaches it, the token rolls into the window once and the ring turns green: the page has been
+ * read. Under it, on the floor, the legal lines.
  */
 const SOCIAL_LINKS = [
   { key: 'x', href: SOCIALS.x, label: 'A-Identity on X', Icon: XIcon },
@@ -34,150 +32,194 @@ const SOCIAL_LINKS = [
   { key: 'github', href: SOCIALS.github, label: 'A-Identity on GitHub', Icon: Github },
 ] as const
 
-/** Render an internal route link or an external (new-tab) anchor. */
+const onInk = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#a884ff]'
+
 function FooterItem({ link }: { link: FooterLink }) {
-  /* 14px at 75% rather than 13px at 60%. The footer did not read as empty because it was
-     missing content, it read as empty because fifteen links were set below the size the
-     rest of the page treats as its smallest readable step. */
-  const className = 'text-sm text-foreground/80 transition-colors hover:text-foreground'
-  if (link.external) {
-    return (
-      <a href={link.href} target="_blank" rel="noopener noreferrer" className={className}>
-        {link.label}
-      </a>
-    )
-  }
-  return (
+  const className = cn('inline-flex min-h-11 items-center rounded-md text-[15px] text-cream/80 sm:min-h-9 transition-colors hover:text-cream', onInk)
+  return link.external ? (
+    <a href={link.href} target="_blank" rel="noopener noreferrer" className={className}>
+      {link.label}
+    </a>
+  ) : (
     <Link to={link.href} className={className}>
       {link.label}
     </Link>
   )
 }
 
-export default function SiteFooter() {
-  return (
-    <footer className="relative w-full overflow-hidden border-t border-border bg-background px-5 pb-8 pt-14 text-foreground/70 sm:px-8">
-      <SectionBackdrop name="footer" position="right" />
-      <div className="relative mx-auto max-w-[1100px]">
-        <div className="grid gap-10 lg:grid-cols-[1fr_1.7fr] lg:gap-16">
-          {/* Brand block: who this is, and where else to find it. The lockup replaced a
-              22px mark beside 16px text, which is roughly half the size the same brand
-              gets in the navbar; a footer signature smaller than the header's is a
-              footer that looks like it gave up. */}
-          <div>
-            <Lockup height={48} />
-            <p className="mt-3.5 max-w-[30ch] text-[15px] leading-relaxed text-foreground/80">
-              The passport and wallet for the agentic economy.
-            </p>
+/** The window: the token arrives once, when the visitor does. */
+function Arrival() {
+  const ref = useRef<HTMLDivElement>(null)
+  const seen = useInView(ref, { once: true, amount: 0.55 })
+  const reduced = useReducedMotion() ?? false
+  const x = useMotionValue(0)
+  const rotate = useMotionValue(0)
+  const [lit, setLit] = useState(false)
 
-            {/* Socials. Each renders only when its link is set, so an unpublished channel
-                is simply absent rather than a button that goes nowhere. Bigger and darker
-                than they were: at 16px and 45% these were five grey smudges. */}
-            <div className="mt-6 flex items-center gap-5">
-              {SOCIAL_LINKS.filter((s) => s.href).map(({ key, href, label, Icon }) => (
-                <a
-                  key={key}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={label}
-                  title={label}
-                  className="text-foreground/80 transition-colors hover:text-accent"
-                >
-                  <Icon size={21} />
+  useEffect(() => {
+    if (reduced || driven()) return
+    if (!seen) {
+      // Out of the window, waiting behind the block, long before anyone is here to see it go.
+      x.set(-130)
+      rotate.set(-150)
+      return
+    }
+    const roll = animate(x, 0, { duration: DUR.scene, ease: EASE_GLIDE })
+    const spin = animate(rotate, 0, { duration: DUR.scene, ease: EASE_GLIDE })
+    const light = window.setTimeout(() => setLit(true), (DUR.scene + 0.15) * 1000)
+    return () => {
+      roll.stop()
+      spin.stop()
+      window.clearTimeout(light)
+    }
+  }, [seen, reduced, x, rotate])
+
+  return (
+    <div ref={ref} aria-hidden="true" className="relative w-full">
+      <Ring tone={lit ? 'ok' : 'violet'} tones={['violet', 'ok']} sizes="300px">
+        <motion.span className="absolute left-[9.5%] top-[9.5%] block h-[81%] w-[81%]" style={{ x: x, rotate, opacity: 1 }}>
+          <Coin size={190} className="h-full w-full" />
+        </motion.span>
+      </Ring>
+    </div>
+  )
+}
+
+/** The last word of a page, said by the owl on top of the gate: its wing points at the button. */
+export type FooterCall = {
+  title: string
+  /** One sentence under the button. */
+  text?: string
+  to: string
+  label: string
+  /** A second, quieter way to do the same thing. */
+  second?: { href: string; label: string; external?: boolean }
+}
+
+function Call({ call }: { call: FooterCall }) {
+  return (
+    <div className="footer-call mx-auto max-w-[1240px] px-3 sm:px-8">
+      <div className="footer-call-head">
+        <h2 className="max-w-[15ch] text-[clamp(2.125rem,1.2rem+3.1vw,4rem)] font-semibold leading-[1.02] tracking-[-0.036em]">{call.title}</h2>
+      </div>
+      <div className="footer-call-owl">
+        <span aria-hidden="true" className="absolute bottom-[6%] left-[-6%] hidden aspect-square w-[92%] rounded-full bg-disc dark:block" />
+        <Owl pose="pointing" decorative className="w-full" />
+      </div>
+      <div className="footer-call-act">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {/* Beside the owl on a phone there is room for about 14 letters: a longer label wraps. */}
+          <Button asChild size="lg" className="max-sm:whitespace-normal max-sm:px-6 max-sm:text-center max-sm:leading-tight">
+            <Link to={call.to}>{call.label}</Link>
+          </Button>
+          {call.second &&
+            (call.second.external ? (
+              <Button asChild size="lg" variant="ghost" className="hidden sm:inline-flex">
+                <a href={call.second.href} target="_blank" rel="noopener noreferrer">
+                  {call.second.label}
                 </a>
+              </Button>
+            ) : (
+              <Button asChild size="lg" variant="ghost" className="hidden sm:inline-flex">
+                <Link to={call.second.href}>{call.second.label}</Link>
+              </Button>
+            ))}
+        </div>
+        {call.text && <p className="footer-call-text max-w-[40ch] text-[17px] leading-normal text-foreground/75">{call.text}</p>}
+      </div>
+    </div>
+  )
+}
+
+export default function SiteFooter({ owl = true, call }: { owl?: boolean; call?: FooterCall }) {
+  return (
+    <footer className="relative w-full overflow-x-clip bg-background text-foreground print:hidden">
+      <div className={cn('relative mx-auto max-w-[1400px] px-3 sm:px-6', call ? 'pt-20 sm:pt-28' : owl ? 'pt-[210px] sm:pt-[262px]' : 'pt-12')}>
+        {call && <Call call={call} />}
+        <div className="relative">
+          {owl && !call && (
+            <div className="pointer-events-none absolute right-[18px] w-[230px] sm:right-[5%] sm:w-[280px]" style={{ bottom: 'calc(100% - 13px)' }}>
+              <span aria-hidden="true" className="absolute bottom-[-12%] left-1/2 hidden aspect-square w-[92%] -translate-x-1/2 rounded-full bg-disc dark:block" />
+              <Owl pose="down" decorative className="z-[2] w-full" />
+            </div>
+          )}
+        <div className="footer-block relative overflow-hidden rounded-t-[36px] bg-block text-cream sm:rounded-t-[52px]">
+          <div className="grid gap-x-14 gap-y-12 px-6 pt-12 sm:px-12 sm:pt-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.6fr)_300px]">
+            <div className="lg:pb-16">
+              <Lockup height={46} on="dark" className="-ml-1.5" />
+              <p className="mt-4 max-w-[26ch] text-lg leading-snug text-cream/85">We check who gets paid, before your AI agent pays.</p>
+              <div className="-ml-3 mt-6 flex items-center">
+                {SOCIAL_LINKS.map(({ key, href, label, Icon }) => (
+                  <a
+                    key={key}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={label}
+                    title={label}
+                    className={cn('grid h-11 w-11 place-items-center rounded-full text-cream/70 transition-colors hover:bg-white/10 hover:text-cream', onInk)}
+                  >
+                    <Icon size={19} />
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:pb-16">
+              {FOOTER_COLUMNS.map((col) => (
+                <div key={col.title}>
+                  <h3 className="text-sm font-medium text-cream/65">{col.title}</h3>
+                  <ul className="mt-2">
+                    {col.links.map((l) => (
+                      <li key={l.label}>
+                        <FooterItem link={l} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
+            </nav>
+
+            <div className="mx-auto -mb-[3.2%] w-[240px] self-end lg:w-full">
+              <Arrival />
             </div>
           </div>
-
-          {/* Three groups. On a phone they stack and their LINKS split into two columns
-              instead; putting the groups themselves side by side is what made the footer
-              look broken. A grid row is as tall as its tallest cell, and Developers has
-              six links against Protocol's three, so the first row left a link-height hole
-              under Protocol and pushed Company down into a second row on its own. Stacking
-              the groups removes the hole, and paired links keep the block from becoming a
-              fifteen-item ladder. From `sm` up the original three-across returns, with each
-              group's links back in a single column. */}
-          <nav aria-label="Footer" className="grid grid-cols-1 gap-8 sm:grid-cols-3">
-            {FOOTER_COLUMNS.map((col) => (
-              <div key={col.title}>
-                {/* The hairline is the structure. Three headings floating at 11px and 40%
-                    over three ragged link stacks read as one undifferentiated block; a
-                    rule under each heading makes the columns visibly columns without
-                    adding a border box around them. */}
-                <h3 className="border-b border-border pb-2.5 text-xs font-bold uppercase tracking-[0.14em] text-foreground/80">
-                  {col.title}
-                </h3>
-                <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:flex sm:flex-col sm:gap-2.5">
-                  {col.links.map((l) => (
-                    <li key={l.label} className="min-w-0">
-                      <FooterItem link={l} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
         </div>
+        </div>
+      </div>
 
-        {/* The quiet block: the machine-facing line, the ask-an-AI row and the legal
-            line, all at one small size so none of them competes with the links above. */}
-        <div className="mt-14 flex flex-col gap-3 border-t border-border pt-6 text-[13px] text-foreground/70">
+      <Rail height={24} />
+
+      {/* The right-hand room is the feedback button's: it sits in that corner of the window. */}
+      <div className="mx-auto flex max-w-[1400px] flex-col gap-x-10 gap-y-3 px-6 pb-24 pt-10 text-sm text-foreground/75 sm:px-12 lg:flex-row lg:flex-wrap lg:pb-10 lg:pr-[120px]">
+        <p>
+          © {new Date().getFullYear()} {APP_NAME}
+        </p>
+        {MEMBERSHIPS.length > 0 && (
           <p>
-            This site speaks agent too:{' '}
-            <a
-              href="/.well-known/ai-agent-manifest.json"
-              className="underline-offset-2 transition-colors hover:text-foreground hover:underline"
-            >
-              machine-readable manifest
-            </a>
-            .
-          </p>
-
-          {/* The programs that admitted us, from the same list the landing strip reads. */}
-          {MEMBERSHIPS.length > 0 && (
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>Member of:</span>
-              {MEMBERSHIPS.map((m) => (
-                <a
-                  key={m.id}
-                  href={m.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline-offset-2 transition-colors hover:text-foreground hover:underline"
-                >
-                  {m.org} {m.program}
-                </a>
-              ))}
-            </p>
-          )}
-
-          {/* Each link carries the question AND the URL, so the answer is built from the
-              page rather than from whatever the model half-remembers. */}
-          {/* The label gets its own line on a phone. Inline, it left the five model names
-              wrapping mid-row with the last two stranded under the sentence. */}
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="w-full sm:w-auto">Ask an AI about {APP_NAME}:</span>
-            {ASK_AI_LINKS.map(({ key, label, href }) => (
-              <a
-                key={key}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline-offset-2 transition-colors hover:text-foreground hover:underline"
-              >
-                {label}
+            Member of{' '}
+            {MEMBERSHIPS.map((m) => (
+              <a key={m.id} href={m.href} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:text-foreground hover:underline">
+                {m.org} {m.program}
               </a>
             ))}
           </p>
-
-          {/* No back-to-top button here: the floating ScrollTopButton already covers it,
-              and two arrows in the same viewport read as a bug. */}
-          <p className="mt-1">
-            © {new Date().getFullYear()} {APP_NAME}. Built for autonomous agents and the humans
-            who supervise them.
-          </p>
-        </div>
+        )}
+        <p>
+          For agents:{' '}
+          <a href="/.well-known/ai-agent-manifest.json" className="underline-offset-4 hover:text-foreground hover:underline">
+            machine-readable manifest
+          </a>
+        </p>
+        <p className="flex flex-wrap gap-x-3 gap-y-1">
+          <span>Ask an AI about us:</span>
+          {ASK_AI_LINKS.map(({ key, label, href }) => (
+            <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:text-foreground hover:underline">
+              {label}
+            </a>
+          ))}
+        </p>
+        <p className="w-full">Other names and logos on this site belong to their owners. Naming a network does not mean it endorses us.</p>
       </div>
     </footer>
   )

@@ -17,9 +17,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Loader2, RefreshCw } from 'lucide-react'
 import AppPage from '../../components/app/AppPage'
-import { Skeleton } from '../../components/ui/skeleton'
 import FailureNotice from '../../components/app/stellar/FailureNotice'
 import OwnerControls from '../../components/app/stellar/OwnerControls'
 import OwnerMatch from '../../components/app/stellar/OwnerMatch'
@@ -28,6 +26,8 @@ import VaultPicker from '../../components/app/stellar/VaultPicker'
 import VaultStatus from '../../components/app/stellar/VaultStatus'
 import WalletBar from '../../components/app/stellar/WalletBar'
 import { Chip } from '../../components/app/stellar/bits'
+import { BLOCK, BLOCK_TITLE, NOTE, SAY } from '../../components/app/stellar/look'
+import { Problem, ReadingSoon, VaultHead } from '../../components/app/stellar/PagePieces'
 import { useStellarWallet } from '../../components/app/stellar/useStellarWallet'
 import { track } from '../../lib/analytics'
 import {
@@ -116,64 +116,43 @@ export default function StellarVault() {
   return (
     <AppPage
       title="Stellar vault"
-      description="The live state of any AgentSpendPolicy vault on Stellar, read from the ledger. The owner of a testnet vault can freeze it and withdraw from it here, signing in their own wallet."
+      description="Read any spending vault on Stellar live, with no account. The owner of a testnet vault can freeze it and withdraw from it here, signing in their own wallet."
     >
-      <div className="space-y-4">
+      <div className="space-y-6 sm:space-y-8">
         <WalletBar wallet={wallet} />
         <VaultPicker network={network} contract={contract} autoPick={!contractParam && !(networkParam && !chain)} onPick={pick} />
 
         {networkParam && !chain && (
-          <FailureLine
+          <Problem
             title={`"${networkParam}" is not a Stellar network we know.`}
             next="Pick testnet or pubnet in the box above. The network is never guessed: the same contract id means different things on each."
           />
         )}
         {contractParam && !contract && (
-          <FailureLine title="That is not a vault contract id." next="A vault id starts with C and is 56 characters long. Paste it in the box above." />
+          <Problem title="That is not a vault contract id." next="A vault id starts with C and is 56 characters long. Paste it in the box above." />
         )}
         {contract && !networkParam && (
-          <FailureLine
+          <Problem
             title="The link names a vault but no network."
             next="Pick testnet or pubnet above and press Read live. The network is never guessed: the same contract id means different things on each."
           />
         )}
 
         {network && contract && (
-          <section aria-label="Vault" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold text-foreground">
-                  {v?.role ? ROLE_NAME[v.role] : 'Vault'} on Stellar {networkWord(network)}
-                </h2>
-                {((chain && !chain.testnet) || v?.realMoney) && (
-                  <span className="rounded-full border border-warn/40 bg-warn/15 px-3 py-1 text-xs font-bold uppercase tracking-wide text-warn">
-                    Real money - view only
-                  </span>
-                )}
-                {v?.role === 'rehearsal' && <Chip tone="warn">Rehearsal</Chip>}
-              </div>
-              <button
-                type="button"
-                onClick={() => void load()}
-                disabled={read.loading}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-              >
-                {read.loading ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={12} aria-hidden="true" />}
-                {read.loading ? (read.waking ? 'Waking the backend...' : 'Reading...') : 'Refresh'}
-              </button>
-            </div>
+          <section aria-label="Vault" className="space-y-5">
+            <VaultHead
+              title={`${v?.role ? ROLE_NAME[v.role] : 'Vault'} on Stellar ${networkWord(network)}`}
+              tags={
+                <>
+                  {(chain && !chain.testnet) || v?.realMoney ? <Chip tone="warn">Real money, view only</Chip> : <Chip tone="muted">Testnet, not real money</Chip>}
+                  {v?.role === 'rehearsal' && <Chip tone="warn">Rehearsal</Chip>}
+                </>
+              }
+              busy={read.loading ? (read.waking ? 'Waking the backend...' : 'Reading...') : null}
+              onRefresh={() => void load()}
+            />
 
-            {v?.roleLabel && (
-              <p
-                className={
-                  v.role === 'rehearsal'
-                    ? 'rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85'
-                    : 'text-xs text-foreground/65'
-                }
-              >
-                {v.roleLabel}
-              </p>
-            )}
+            {v?.roleLabel && <p className={v.role === 'rehearsal' ? NOTE.careful : 'max-w-[75ch] text-[16px] leading-relaxed text-foreground/75'}>{v.roleLabel}</p>}
 
             {/* Above the values and outside anything the refetch replaces, so the hash
                 stays on screen while the vault's new state loads under it. */}
@@ -186,70 +165,52 @@ export default function StellarVault() {
             )}
 
             {read.failure && read.key === key && (
-              <div role="alert" className="rounded-2xl border border-danger/25 bg-danger/[0.07] p-4 text-sm">
-                <div className="font-semibold text-foreground">
-                  Read failed at {localTime(read.failure.at)}: {READ_FAILURE_TITLE[read.failure.kind]}.
-                </div>
-                <div className="mt-1 text-foreground/80">{read.failure.reason}.</div>
-                {read.failure.wasmHash && (
-                  <div className="mt-1 break-all font-mono text-xs text-foreground/70">Code hash: {read.failure.wasmHash}</div>
-                )}
-                <div className="mt-2 text-foreground/80">
-                  <span className="font-semibold text-foreground">Next step: </span>
-                  {READ_FAILURE_NEXT[read.failure.kind]}
-                </div>
+              <Problem
+                title={
+                  <>
+                    Read failed at {localTime(read.failure.at)}: {READ_FAILURE_TITLE[read.failure.kind]}.
+                  </>
+                }
+                next={READ_FAILURE_NEXT[read.failure.kind]}
+              >
+                <p>This page only failed to look. Reading a vault moves nothing, so what is in it is not affected.</p>
                 {read.lastGood && (
-                  <div className="mt-2 text-xs text-foreground/60">
+                  <p className="mt-2">
                     The last good read was at ledger {read.lastGood.ledger.toLocaleString('en-US')}, {localTime(read.lastGood.readAt)}. Its
                     numbers are not shown because they may no longer be true.
-                  </div>
+                  </p>
                 )}
-              </div>
+                <p className="mt-2 break-words text-[15px]">What came back: {read.failure.reason}.</p>
+                {read.failure.wasmHash && <p className="mt-1 break-all font-mono text-[14px]">Code hash: {read.failure.wasmHash}</p>}
+              </Problem>
             )}
 
             {!v && read.loading && !read.failure && (
-              <div className="space-y-3" aria-busy="true" aria-label="Reading the vault">
-                <Skeleton className="h-20 w-full rounded-2xl" />
-                <div className="grid gap-3 lg:grid-cols-2">
-                  <Skeleton className="h-32 w-full rounded-2xl" />
-                  <Skeleton className="h-32 w-full rounded-2xl" />
-                </div>
-                {read.waking && <p className="text-xs text-foreground/60">Waking up the backend (free tier), usually under a minute...</p>}
-              </div>
+              <ReadingSoon>
+                {read.waking && <p className={SAY}>Our server is waking up, usually under a minute...</p>}
+              </ReadingSoon>
             )}
 
-            {v && <VaultStatus v={v} refreshing={read.loading} />}
-
             {v && (
-              <section aria-label="Owner" className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-                <h3 className="text-sm font-semibold text-foreground">Owner</h3>
-                <div className="mt-2 space-y-3">
-                  <OwnerSection
-                    vault={v}
-                    wallet={wallet}
-                    signerAddress={signerAddress}
-                    onReceipt={onReceipt}
-                    pending={shownReceipt?.outcome === 'pending'}
-                  />
-                </div>
-              </section>
+              <VaultStatus v={v} refreshing={read.loading}>
+                <section aria-label="Owner" className={BLOCK}>
+                  <h3 className={BLOCK_TITLE}>Owner</h3>
+                  <div className="mt-4 space-y-5">
+                    <OwnerSection
+                      vault={v}
+                      wallet={wallet}
+                      signerAddress={signerAddress}
+                      onReceipt={onReceipt}
+                      pending={shownReceipt?.outcome === 'pending'}
+                    />
+                  </div>
+                </section>
+              </VaultStatus>
             )}
           </section>
         )}
       </div>
     </AppPage>
-  )
-}
-
-function FailureLine({ title, next }: { title: string; next: string }) {
-  return (
-    <div role="alert" className="rounded-2xl border border-danger/25 bg-danger/[0.07] p-4 text-sm">
-      <div className="font-semibold text-foreground">{title}</div>
-      <div className="mt-1 text-foreground/80">
-        <span className="font-semibold text-foreground">Next step: </span>
-        {next}
-      </div>
-    </div>
   )
 }
 
@@ -280,7 +241,7 @@ function OwnerSection({
     return (
       <>
         {signerAddress && ownerLine}
-        <p className="text-sm text-foreground/75">
+        <p className={SAY}>
           This is a pubnet vault holding real money. This panel is view-only for it and offers no controls, whoever is connected.
         </p>
       </>
@@ -297,7 +258,7 @@ function OwnerSection({
     return (
       <>
         {signerAddress && ownerLine}
-        <p className="text-sm text-foreground/75">
+        <p className={SAY}>
           This vault runs code that is not an AgentSpendPolicy build we published, so this console builds no owner calls for it,
           whoever is connected.
         </p>
@@ -317,7 +278,7 @@ function OwnerSection({
     return (
       <>
         {ownerLine}
-        <p className="text-sm text-foreground/65">Reading which network your wallet is on...</p>
+        <p className={SAY}>Reading which network your wallet is on...</p>
       </>
     )
   if (!reading.reported)

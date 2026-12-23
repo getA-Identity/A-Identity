@@ -1,5 +1,6 @@
 /**
- * The dated SoW 2 section of /proof/stellar, rendered in the open rather than folded.
+ * The dated SoW 2 section of /proof/stellar: each deliverable is one line with its date and state,
+ * and opens to its links and transactions. What the evidence does not prove stands open.
  *
  * Everything here arrives from GET /api/proof/stellar (the `sow2` block and each network's
  * `accountsLinked`), which the backend builds from mcp/src/chains/provenance.ts. Nothing is
@@ -15,9 +16,12 @@
  * accounts are ours and which are an owner's, who holds which authority, and what all of
  * this does not prove.
  */
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Check, Copy, RefreshCw } from 'lucide-react'
+import { CopyButton } from '../site/CopyButton'
+import { Fold, Folds } from '../site/Fold'
+import { Notice } from '../site/Notice'
+import { Button } from '../ui/button'
+import { Chip, OutLink, Stop, linkClass } from './parts'
 
 export type Sow2Status = 'live' | 'pending' | 'not-delivered'
 
@@ -68,67 +72,28 @@ const STATUS_LABEL: Record<Sow2Status, string> = {
   'not-delivered': 'not delivered',
 }
 
-function StatusChip({ status }: { status: Sow2Status }) {
-  const cls =
-    status === 'live' ? 'bg-ok/10 text-ok' : status === 'pending' ? 'bg-warn/10 text-warn' : 'bg-danger/10 text-danger'
-  return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>
-      {STATUS_LABEL[status]}
-    </span>
-  )
-}
+const STATUS_TONE = { live: 'ok', pending: 'warn', 'not-delivered': 'danger' } as const
 
 /**
  * Custody, toned by whose key it is. An owner's key we never hold reads as the good news it
- * is; a key of ours is neutral, because holding it is a fact to publish, not a fault.
+ * is; a key of ours is marked, because holding it is a fact to publish, not a fault.
  */
 function CustodyChip({ custody }: { custody: string }) {
-  const cls = custody.startsWith('owner:')
-    ? 'bg-ok/10 text-ok'
-    : custody.startsWith('third party')
-      ? 'bg-foreground/[0.06] text-foreground/70'
-      : 'bg-warn/10 text-warn'
-  return <span className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{custody}</span>
-}
-
-function CopyButton({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <button
-      type="button"
-      aria-label="Copy address"
-      title="Copy address"
-      onClick={() => {
-        void navigator.clipboard
-          ?.writeText(value)
-          .then(() => {
-            setCopied(true)
-            window.setTimeout(() => setCopied(false), 1500)
-          })
-          .catch(() => {
-            /* a browser that refuses the clipboard leaves the address selectable */
-          })
-      }}
-      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border text-foreground/60 transition-colors hover:bg-foreground/[0.04]"
-    >
-      {copied ? <Check size={12} className="text-ok" /> : <Copy size={12} />}
-    </button>
-  )
+  return <Chip tone={custody.startsWith('owner:') ? 'ok' : custody.startsWith('third party') ? 'muted' : 'warn'}>{custody}</Chip>
 }
 
 function SiteOrExternalLink({ label, url }: { label: string; url: string }) {
-  const cls = 'inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline'
   if (url.startsWith('/')) {
     return (
-      <Link to={url} className={cls}>
-        {label} <ArrowUpRight size={12} className="shrink-0" />
+      <Link to={url} className={linkClass}>
+        {label}
       </Link>
     )
   }
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className={cls}>
-      {label} <ArrowUpRight size={12} className="shrink-0" />
-    </a>
+    <OutLink href={url} mono={false}>
+      {label}
+    </OutLink>
   )
 }
 
@@ -146,152 +111,124 @@ export default function StellarSow2Evidence({
   const accounts = networks.flatMap((n) => (n.accountsLinked ?? []).map((a) => ({ ...a, networkName: n.name })))
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-6 sm:p-8" aria-labelledby="sow2-evidence">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="sow2-evidence" className="text-lg font-bold tracking-tight text-foreground">
-            SoW 2 evidence
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-foreground/60">
+    <Stop
+      id="delivered"
+      title="What was delivered."
+      text={
+        <>
+          <p>
             {sow2
-              ? `Sprint started ${sow2.sprintStart}. Each deliverable says whether it is live, with its date, or what will appear here when it is.`
+              ? `The SoW 2 evidence. The sprint started ${sow2.sprintStart}. Each deliverable says whether it is live, with its date, or what will appear here when it is.`
               : 'Each SoW 2 deliverable, dated, with the accounts we publish and what the evidence does not prove.'}
           </p>
-        </div>
-        <Link
-          to="/app/vault/stellar"
-          className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground/75 transition-colors hover:bg-foreground/[0.04]"
+          <Button asChild variant="secondary" className="mt-6">
+            <Link to="/app/vault/stellar">Open the live vault panel</Link>
+          </Button>
+        </>
+      }
+    >
+      {!sow2 && state === 'loading' && <p className="border-y border-foreground/15 py-6 text-[17px] text-foreground/75">The evidence loads live from GET /api/proof/stellar.</p>}
+      {!sow2 && state !== 'loading' && (
+        <Notice
+          action={
+            state === 'unreachable' && onRetry ? (
+              <Button variant="secondary" onClick={onRetry}>
+                Try again
+              </Button>
+            ) : undefined
+          }
         >
-          Open the live vault panel <ArrowUpRight size={13} className="shrink-0" />
-        </Link>
-      </div>
-
-      {!sow2 && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-background px-5 py-4">
-          <p className="text-sm leading-relaxed text-foreground/60">
-            {state === 'ready'
-              ? 'The backend answered without a SoW 2 section, so it is running an older build. Nothing is shown rather than a copy that could be stale.'
-              : 'The evidence loads from the live backend; it may take up to a minute to wake (free tier). Nothing here is cached in the page, so until it answers this section stays empty rather than showing old numbers.'}
-          </p>
-          {state === 'unreachable' && onRetry && (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground/70 transition-colors hover:bg-foreground/[0.04]"
-            >
-              <RefreshCw size={13} /> Retry now
-            </button>
-          )}
-        </div>
+          {state === 'ready'
+            ? 'The backend answered without a SoW 2 section, so it is running an older build. Nothing is shown rather than a copy that could be stale.'
+            : 'The evidence loads from the live backend, which may take up to a minute to answer. Nothing here is cached in the page, so until it answers this section stays empty rather than showing old numbers.'}
+        </Notice>
       )}
 
       {sow2 && (
-        <>
-          {/* Deliverables: date, status, one line of caption, links, then any artifacts. */}
-          <div className="mt-6 grid gap-px overflow-hidden rounded-2xl border border-border bg-border">
-            {sow2.deliverables.map((d) => (
-              <div key={d.id} className="bg-background p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    <span className="font-mono text-foreground/50">{d.id}</span> {d.title}
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[11px] text-foreground/50">{d.date ?? 'not yet'}</span>
-                    <StatusChip status={d.status} />
-                  </div>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-foreground/65">{d.caption}</p>
-                {d.links.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                    {d.links.map((l) => (
-                      <SiteOrExternalLink key={l.url} label={l.label} url={l.url} />
-                    ))}
-                  </div>
-                )}
-                {(d.artifactsLinked ?? []).length > 0 && (
-                  <ul className="mt-3 flex flex-col gap-1.5">
-                    {(d.artifactsLinked ?? []).map((a) => (
-                      <li key={a.txHash} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <span className="text-xs text-foreground/75">
-                          <span className="font-mono text-foreground/50">{a.date ?? '-'}</span> {a.label}
-                        </span>
-                        {a.explorerUrl ? (
-                          <a
-                            href={a.explorerUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-mono text-[11px] text-accent hover:underline"
-                          >
-                            <span className="break-all">{a.txHash}</span>
-                            <ArrowUpRight size={11} className="shrink-0" />
-                          </a>
-                        ) : (
-                          <span className="break-all font-mono text-[11px] text-foreground/60">{a.txHash}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
+        <Folds>
+          {/* Deliverables: date and status on the line; caption, links and transactions inside. */}
+          {sow2.deliverables.map((d) => (
+            <Fold
+              key={d.id}
+              title={
+                <>
+                  <span className="block [text-wrap:pretty]">
+                    {d.id}. {d.title}
+                  </span>
+                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[15px] font-normal tracking-normal text-foreground/75">
+                    <Chip tone={STATUS_TONE[d.status]}>{STATUS_LABEL[d.status]}</Chip>
+                    {d.date ?? 'not yet'}
+                  </span>
+                </>
+              }
+            >
+              <p>{d.caption}</p>
+              {d.links.length > 0 && (
+                <ul className="mt-4 grid gap-2.5">
+                  {d.links.map((l) => (
+                    <li key={l.url}>
+                      <SiteOrExternalLink label={l.label} url={l.url} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {(d.artifactsLinked ?? []).length > 0 && (
+                <ul className="mt-5 border-t border-foreground/15 text-[15px]">
+                  {(d.artifactsLinked ?? []).map((a) => (
+                    <li key={a.txHash} className="border-b border-foreground/15 py-3.5 leading-snug last:border-0">
+                      <span className="block text-foreground">{a.label}</span>
+                      <span className="mt-1 block">
+                        {a.date && `${a.date} `}
+                        {a.explorerUrl ? <OutLink href={a.explorerUrl}>{a.txHash}</OutLink> : <span className="break-all font-mono">{a.txHash}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Fold>
+          ))}
 
           {/* Accounts: every key we hold and every owner we do not, side by side. */}
-          <h3 className="mt-8 text-sm font-semibold text-foreground">Accounts we publish</h3>
-          <p className="mt-1 text-xs leading-relaxed text-foreground/55">
-            The backend and owner accounts on both Stellar networks. An owner action is evidence that we did not sign it
-            only if every key we do hold is listed here to compare against.
-          </p>
-          {accounts.length === 0 ? (
-            <p className="mt-3 text-xs text-foreground/50">The backend published no accounts with this answer.</p>
-          ) : (
-            <div className="mt-3 grid gap-px overflow-hidden rounded-2xl border border-border bg-border">
-              {accounts.map((a) => (
-                <div key={`${a.network}-${a.address}`} className="bg-background p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-foreground/85">{a.role}</span>
-                    <span className="text-[11px] text-foreground/50">
+          <Fold title="Accounts we publish" aside={accounts.length > 0 ? String(accounts.length) : undefined}>
+            <p>
+              The backend and owner accounts on both Stellar networks. An owner action is evidence that we did not sign it
+              only if every key we do hold is listed here to compare against.
+            </p>
+            {accounts.length === 0 ? (
+              <p className="mt-3">The backend published no accounts with this answer.</p>
+            ) : (
+              <ul className="mt-4 border-t border-foreground/15 text-[15px]">
+                {accounts.map((a) => (
+                  <li key={`${a.network}-${a.address}`} className="border-b border-foreground/15 py-5 last:border-0">
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <span className="text-[17px] font-medium text-foreground">{a.role}</span>
+                      <CustodyChip custody={a.custody} />
+                    </span>
+                    <span className="mt-1 block">
                       {a.networkName}, published {a.publishedAt}
                     </span>
-                  </div>
-                  <div className="mt-2 flex items-center gap-2">
-                    <CopyButton value={a.address} />
-                    {a.explorerUrl ? (
-                      <a
-                        href={a.explorerUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-w-0 items-center gap-1 font-mono text-[11px] text-accent hover:underline"
-                      >
-                        <span className="break-all">{a.address}</span>
-                        <ArrowUpRight size={11} className="shrink-0" />
-                      </a>
-                    ) : (
-                      <span className="break-all font-mono text-[11px] text-foreground/70">{a.address}</span>
-                    )}
-                  </div>
-                  <div className="mt-2">
-                    <CustodyChip custody={a.custody} />
-                  </div>
-                  <p className="mt-2 text-[11px] leading-relaxed text-foreground/55">{a.usedFor}</p>
-                </div>
+                    <span className="mt-1.5 block">{a.explorerUrl ? <OutLink href={a.explorerUrl}>{a.address}</OutLink> : <span className="break-all font-mono">{a.address}</span>}</span>
+                    <p className="mt-1.5 leading-relaxed">{a.usedFor}</p>
+                    <CopyButton value={a.address} label="Copy address" what={a.role} className="-ml-4" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Fold>
+
+          <Fold title="Who holds which authority">
+            <p>{sow2.trustModel}</p>
+          </Fold>
+
+          <Fold title="What this evidence does not prove" open>
+            <ul className="flex list-disc flex-col gap-3 pl-5">
+              {sow2.caveats.map((c) => (
+                <li key={c}>{c}</li>
               ))}
-            </div>
-          )}
-
-          <h3 className="mt-8 text-sm font-semibold text-foreground">Who holds which authority</h3>
-          <p className="mt-2 max-w-[75ch] text-sm leading-relaxed text-foreground/70">{sow2.trustModel}</p>
-
-          <h3 className="mt-8 text-sm font-semibold text-foreground">What this evidence does not prove</h3>
-          <ul className="mt-2 flex list-disc flex-col gap-2 pl-5">
-            {sow2.caveats.map((c) => (
-              <li key={c} className="text-sm leading-relaxed text-foreground/65">
-                {c}
-              </li>
-            ))}
-          </ul>
-        </>
+            </ul>
+          </Fold>
+        </Folds>
       )}
-    </section>
+    </Stop>
   )
 }

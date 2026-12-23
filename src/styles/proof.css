@@ -1,0 +1,72 @@
+/* The proof pages: a skyline of payments on one rail, and the three numbers a network page
+   opens with. Everything is in the components layer, so a utility on the element still wins. */
+@layer components {
+/* --t (0 to 1) is a network's height on the ruler. One payment is --sky-base high and
+   --sky-range is what the busiest network adds to it. The block is always as tall as the
+   tallest one can be and is pushed down behind the rail, so only a transform moves. */
+.sky {
+  --sky-base: 92px;
+  --sky-range: 236px;
+  --sky-head: 34px;
+  --sky-h: calc(var(--sky-base) + var(--sky-range) + var(--sky-head));
+  position: relative;
+}
+@media (min-width: 640px) { .sky { --sky-base: 100px; --sky-range: 300px; } }
+@media (min-width: 1024px) { .sky { --sky-base: 112px; --sky-range: 330px; } }
+
+.sky-row {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(107px, 1fr);
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 20px;
+}
+@media (min-width: 640px) { .sky-row { grid-auto-columns: minmax(88px, 1fr); scroll-padding-inline: 32px; } }
+@media (min-width: 1024px) { .sky-row { gap: 16px; } }
+.sky-row > li { scroll-snap-align: start; }
+
+/* The rail stands still while the row is swiped: it looks the same everywhere. */
+.sky-rail { position: absolute; top: var(--sky-h); left: calc(50% - 50vw); width: 100vw; }
+
+.sky-shaft { position: relative; height: var(--sky-h); overflow: hidden; }
+.sky-block {
+  position: absolute;
+  inset: var(--sky-head) 0 0;
+  border-radius: 22px 22px 0 0;
+  transform: translateY(calc(var(--sky-range) * (1 - var(--t, 0))));
+  transition: transform 700ms var(--ease-enter), background-color 150ms linear;
+  transition-delay: calc(var(--i, 0) * 45ms), 0s;
+}
+.sky-block[data-state='zero'] { border-radius: 5px 5px 0 0; transform: translateY(calc(100% - 12px)); }
+.sky-block[data-state='wait'],
+.sky-block[data-state='none'] { transform: translateY(100%); }
+.sky-over { position: absolute; inset: auto 0 0; }
+
+/* The ruler behind the blocks: ten, a hundred, a thousand payments. */
+.sky-line { position: absolute; left: 0; right: 0; bottom: calc(var(--sky-base) + var(--sky-range) * var(--at)); border-top: 1px dashed color-mix(in srgb, var(--foreground) 20%, transparent); }
+
+/* Three numbers on the header's rail. */
+.trio { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: end; gap: 8px; width: 100%; }
+.trio > :nth-child(1) { grid-row: 1 / span 2; align-self: stretch; }
+.trio > :nth-child(2) { grid-row: 2; border-radius: 0; }
+.trio > :nth-child(3) { grid-row: 1; }
+@media (min-width: 640px) {
+  .trio { grid-template-columns: 196px 178px 160px; gap: 12px; width: auto; }
+  .trio > :nth-child(n) { grid-row: 1; align-self: end; border-radius: 26px 26px 0 0; }
+  .trio > :nth-child(1) { min-height: 372px; }
+  .trio > :nth-child(2) { min-height: 282px; }
+  .trio > :nth-child(3) { min-height: 212px; }
+}
+
+/* A table wider than its column scrolls by itself, with a finger or with the arrow keys. */
+.proof-scroll { overflow-x: auto; border-radius: 6px; }
+.proof-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-block { transition: none; }
+}
+}

@@ -22,7 +22,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, Loader2, Snowflake, Sun } from 'lucide-react'
 import type { Chain } from '../../../lib/chains'
 import { track } from '../../../lib/analytics'
-import { DAILY_LIMIT_TWICE, LOWERING_THE_CAP, OWNER_PAYMENT_COUNTS } from '../../../lib/arc/deploy-copy'
+import { CALL_FEE_ABOUT, DAILY_LIMIT_TWICE, LOWERING_THE_CAP, OWNER_PAYMENT_COUNTS } from '../../../lib/arc/deploy-copy'
 import type { TxRecord } from '../../../lib/arc/pending'
 import { networkName, networkWord, type VaultSnapshot } from '../../../lib/arc/vault-read'
 import {
@@ -41,13 +41,13 @@ import {
 import { STEP_LABEL, prepareOwnerCall, preparedStale, sendPrepared, type OwnerCall, type PreparedTx, type TxAction } from '../../../lib/arc/vault-write'
 import type { Eip1193 } from '../../../lib/wallets'
 import { Button } from '../../ui/button'
+import { Action, ActionList } from '../stellar/Action'
+import { OpenMark } from '../stellar/bits'
+import { INPUT, INPUT_MONO, LABEL, NOTE, SUMMARY, TICK, TICK_BOX } from '../stellar/look'
 import FailureNotice from './FailureNotice'
 import PreparedView from './PreparedView'
 import { recordOf, useArcTx } from './useArcTx'
 import { useLiveField } from './useLiveField'
-
-const INPUT =
-  'mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring'
 
 type Shared = {
   chain: Chain
@@ -65,7 +65,7 @@ const SENT_LABEL = 'Sent, waiting for it to land'
 /** Said under Freeze and Revoke while another transaction from this page is pending. */
 function NonceOrder() {
   return (
-    <p className="mt-2 text-[11px] text-foreground/70">
+    <p className="text-[15px] leading-relaxed text-foreground/75">
       Another transaction from this page is still pending. Your wallet usually gives this one the next nonce, so it lands only after the
       pending one: if that one is stuck (for example under Arc's 20 gwei floor), speed it up or cancel it in your wallet first. This page
       then tracks this transaction instead.
@@ -88,12 +88,18 @@ function useOwnerAction({ chain, vault, provider, onSubmitted }: Shared) {
   return { ...tx, act }
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+/** What each action does, in one sentence, beside its control. */
+const DOES = {
+  Freeze: 'Stops every payment by the agent, or lets the limits decide again. The money stays in the vault.',
+  'Session key': "Sets the date the agent's key stops working, or ends that key now.",
+  'Withdraw USDC': 'Sends USDC out of the vault, to your account or to an address you type.',
+} as const
+
+function Card({ title, children }: { title: keyof typeof DOES; children: ReactNode }) {
   return (
-    <section aria-label={title} className="rounded-xl border border-border bg-background/60 p-4">
-      <h4 className="text-sm font-semibold text-foreground">{title}</h4>
-      <div className="mt-2">{children}</div>
-    </section>
+    <Action title={title} about={DOES[title]}>
+      {children}
+    </Action>
   )
 }
 
@@ -102,24 +108,30 @@ const working = (busy: string | null, step: keyof typeof STEP_LABEL | null, idle
 export default function OwnerControls(props: Shared) {
   const { chain, held } = props
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {!chain.testnet && (
-        <p className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
+        <p className={NOTE.careful}>
           {networkName(chain)}: these controls move real USDC and pay real network fees, signed by your own wallet. The contract has had
           internal reviews only, no external audit.
         </p>
       )}
       {held && (
-        <p className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
+        <p className={NOTE.careful}>
           A transaction for this vault is still pending. The controls that change limits or move money come back once it lands or you stop
           tracking it, so nothing is signed twice. Freeze and Revoke stay available: they are how you stop the agent.
         </p>
       )}
-      <FreezeControl {...props} />
-      <SessionKeyControl {...props} />
-      <WithdrawControl {...props} />
-      <PolicyControl {...props} />
-      <OperatorControl {...props} />
+      <p className="max-w-[70ch] text-[16px] leading-relaxed text-foreground/80">
+        Each action is one transaction from your own wallet and costs {CALL_FEE_ABOUT} in network fees while Arc's fee is at its usual level. It is tried for
+        free first, and nothing is signed until your wallet asks.
+      </p>
+      <ActionList>
+        <FreezeControl {...props} />
+        <SessionKeyControl {...props} />
+        <WithdrawControl {...props} />
+        <PolicyControl {...props} />
+        <OperatorControl {...props} />
+      </ActionList>
     </div>
   )
 }
@@ -131,28 +143,26 @@ function FreezeControl(props: Shared) {
   const sent = props.inFlight === (next ? 'freeze' : 'unfreeze')
   return (
     <Card title="Freeze">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" size="sm" onClick={() => void act('freeze', { fn: 'setFrozen', frozen: next })} disabled={busy !== null || sent || (held && !next)}>
+      <div className="space-y-3">
+        <Button variant="secondary" onClick={() => void act('freeze', { fn: 'setFrozen', frozen: next })} disabled={busy !== null || sent || (held && !next)}>
           {busy ? (
-            <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
           ) : next ? (
-            <Snowflake size={14} className="text-danger" aria-hidden="true" />
+            <Snowflake size={17} className="text-danger" aria-hidden="true" />
           ) : (
-            <Sun size={14} className="text-ok" aria-hidden="true" />
+            <Sun size={17} className="text-ok" aria-hidden="true" />
           )}
           {sent ? SENT_LABEL : working(busy, step, next ? 'Freeze the vault' : 'Unfreeze the vault')}
         </Button>
-        <span className="text-xs text-foreground/65">
+        <p className="text-[15px] leading-relaxed text-foreground/75">
           {vault.frozen
             ? 'Frozen on-chain: every agent payment reverts. Unfreezing lets the policy decide again.'
             : 'Freezing stops every agent payment on-chain at once. Your wallet prompt is the confirmation.'}
-        </span>
+        </p>
       </div>
       {held && next && !sent && <NonceOrder />}
       {failure && (
-        <div className="mt-3">
-          <FailureNotice failure={failure} />
-        </div>
+        <FailureNotice failure={failure} />
       )}
     </Card>
   )
@@ -169,16 +179,16 @@ function SessionKeyControl(props: Shared) {
   return (
     <Card title="Session key">
       {vault.sessionKeyExpiry === 0n && (
-        <p className="mb-2 rounded-lg border border-danger/25 bg-danger/[0.07] px-3 py-2 text-xs font-semibold text-foreground">
+        <p className={`${NOTE.stop} font-medium`}>
           This vault's operator key has no time bound. Set an expiry now.
         </p>
       )}
       {reArms && (
-        <div className="mb-2 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
+        <div className={NOTE.careful}>
           <p>{reArms.text}</p>
           {reArms.mustTick && (
-            <label className="mt-2 flex items-center gap-2 font-semibold text-foreground">
-              <input type="checkbox" checked={knowsReArm} onChange={(e) => setKnowsReArm(e.target.checked)} className="h-4 w-4 accent-accent" />
+            <label className={`${TICK} mt-3 font-medium`}>
+              <input type="checkbox" checked={knowsReArm} onChange={(e) => setKnowsReArm(e.target.checked)} className={TICK_BOX} />
               {reArms.tick}
             </label>
           )}
@@ -186,7 +196,7 @@ function SessionKeyControl(props: Shared) {
       )}
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label htmlFor={id} className="text-[11px] font-semibold text-foreground/65">
+          <label htmlFor={id} className={LABEL}>
             Valid for, from the chain's current time
           </label>
           <select id={id} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className={INPUT}>
@@ -198,36 +208,34 @@ function SessionKeyControl(props: Shared) {
           </select>
         </div>
         <Button
-          size="sm"
+          variant="inverse"
+          className="min-h-12"
           onClick={() => {
             setKnowsReArm(false)
             void act('extend', { fn: 'extend', seconds })
           }}
           disabled={busy !== null || held || (reArms?.mustTick === true && !knowsReArm)}
         >
-          {busy === 'extend' && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+          {busy === 'extend' && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
           {busy === 'extend' ? working(busy, step, '') : vault.sessionKeyExpiry === 0n ? 'Set the expiry' : 'Extend or shorten'}
         </Button>
         <Button
-          variant="outline"
-          size="sm"
-          className="border-danger/40 text-danger hover:bg-danger/10"
+          variant="secondary"
+          className="min-h-12 text-danger"
           onClick={() => void act('revoke', { fn: 'revoke' })}
           disabled={busy !== null || vault.expired || revokeSent}
         >
-          {busy === 'revoke' && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+          {busy === 'revoke' && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
           {busy === 'revoke' ? working(busy, step, '') : revokeSent ? SENT_LABEL : 'Revoke now'}
         </Button>
       </div>
-      <p className="mt-2 text-[11px] text-foreground/60">
+      <p className="text-[15px] leading-relaxed text-foreground/75">
         The expiry is the latest block's time plus the lifetime chosen, never this browser's clock. Revoking writes 1, a second already past on
         every chain; this page never writes 0, which would mean no time bound at all.
       </p>
       {held && !vault.expired && !revokeSent && <NonceOrder />}
       {failure && (
-        <div className="mt-3">
-          <FailureNotice failure={failure} />
-        </div>
+        <FailureNotice failure={failure} />
       )}
     </Card>
   )
@@ -264,60 +272,59 @@ function PolicyControl(props: Shared) {
   }
 
   return (
-    <details className="rounded-xl border border-border bg-background/60 p-4">
-      <summary className="cursor-pointer text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <details className="group py-4 last:pb-0">
+      <summary className={SUMMARY}>
         Change the policy (daily cap, per-payment ceiling, allowlist)
+        <OpenMark />
       </summary>
-      <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-3 sm:items-end">
+      <form onSubmit={submit} className="grid gap-x-5 gap-y-5 pb-4 pt-3 xl:grid-cols-3 xl:items-end">
         <div>
-          <label htmlFor={`cap-${id}`} className="text-[11px] font-semibold text-foreground/65">
+          <label htmlFor={`cap-${id}`} className={LABEL}>
             Daily cap (USDC, above 0)
           </label>
           <input id={`cap-${id}`} inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} className={INPUT} />
         </div>
         <div>
-          <label htmlFor={`ceiling-${id}`} className="text-[11px] font-semibold text-foreground/65">
+          <label htmlFor={`ceiling-${id}`} className={LABEL}>
             Largest auto-approved payment (USDC, above 0)
           </label>
           <input id={`ceiling-${id}`} inputMode="decimal" value={ceiling} onChange={(e) => setCeiling(e.target.value)} className={INPUT} />
         </div>
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input type="checkbox" checked={allowlist} onChange={(e) => setAllowlist(e.target.checked)} className="h-4 w-4 accent-accent" />
+        <label className={`${TICK} min-h-12 items-center`}>
+          <input type="checkbox" checked={allowlist} onChange={(e) => setAllowlist(e.target.checked)} className={`${TICK_BOX} mt-0`} />
           Enforce the allowlist
         </label>
         {allowlist && !vault.allowlistEnabled && (
-          <p className="text-xs text-foreground/75 sm:col-span-3">
+          <p className="max-w-[75ch] text-[15px] leading-relaxed text-foreground/75 xl:col-span-3">
             With the allowlist on, the agent can pay only payees the owner has added with setAllowed. This page does not add payees, so
             turning it on here blocks every agent payment until payees are added.
           </p>
         )}
         {!allowlist && vault.allowlistEnabled && (
-          <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85 sm:col-span-3">
+          <p className={`${NOTE.careful} xl:col-span-3`}>
             This turns the allowlist off: the agent key can then pay any address, within the cap and the ceiling. The list itself stays on the
             contract, so turning it on again brings the same payees back.
           </p>
         )}
-        {warn && <p className="text-xs text-foreground/75 sm:col-span-3">{warn}</p>}
-        <p className="text-xs text-foreground/75 sm:col-span-3">
+        {warn && <p className="max-w-[75ch] text-[15px] leading-relaxed text-foreground/75 xl:col-span-3">{warn}</p>}
+        <p className="max-w-[75ch] text-[15px] leading-relaxed text-foreground/75 xl:col-span-3">
           The day resets at 00:00 UTC. {DAILY_LIMIT_TWICE} {LOWERING_THE_CAP} {OWNER_PAYMENT_COUNTS}
         </p>
-        <div className="sm:col-span-3">
-          <Button type="submit" size="sm" disabled={busy !== null || held}>
-            {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 xl:col-span-3">
+          <Button type="submit" variant="inverse" disabled={busy !== null || held}>
+            {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
             {working(busy, step, 'Set the policy')}
           </Button>
-          <span className="ml-2 text-xs text-foreground/60">0 is refused: in this contract 0 means no limit. This one call writes both limits and the allowlist setting, as shown here.</span>
+          <span className="max-w-[60ch] flex-1 basis-[280px] text-[15px] leading-relaxed text-foreground/75">0 is refused: in this contract 0 means no limit. This one call writes both limits and the allowlist setting, as shown here.</span>
         </div>
       </form>
       {invalid && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-danger">
+        <p role="alert" className="text-[15px] font-medium text-danger">
           {invalid}
         </p>
       )}
       {failure && (
-        <div className="mt-3">
-          <FailureNotice failure={failure} />
-        </div>
+        <FailureNotice failure={failure} />
       )}
     </details>
   )
@@ -342,13 +349,14 @@ function OperatorControl(props: Shared) {
   }
 
   return (
-    <details className="rounded-xl border border-border bg-background/60 p-4">
-      <summary className="cursor-pointer text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <details className="group py-4 last:pb-0">
+      <summary className={SUMMARY}>
         Replace the operator (the agent's key)
+        <OpenMark />
       </summary>
-      <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+      <form onSubmit={submit} className="grid gap-4 pt-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
         <div className="min-w-0">
-          <label htmlFor={id} className="text-[11px] font-semibold text-foreground/65">
+          <label htmlFor={id} className={LABEL}>
             New operator address (a key the agent holds, never the owner)
           </label>
           <input
@@ -359,24 +367,22 @@ function OperatorControl(props: Shared) {
             value={operator}
             onChange={(e) => setOperator(e.target.value)}
             placeholder="0x..."
-            className={`${INPUT} font-mono text-xs`}
+            className={INPUT_MONO}
           />
         </div>
-        <Button type="submit" size="sm" disabled={busy !== null || held}>
-          {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+        <Button type="submit" variant="inverse" className="min-h-12" disabled={busy !== null || held}>
+          {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
           {working(busy, step, 'Replace the operator')}
         </Button>
       </form>
-      <p className="mt-2 text-xs text-foreground/75">{replaceKeyNotice(vault)}</p>
+      <p className="max-w-[75ch] pb-4 pt-4 text-[15px] leading-relaxed text-foreground/75">{replaceKeyNotice(vault)}</p>
       {invalid && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-danger">
+        <p role="alert" className="text-[15px] font-medium text-danger">
           {invalid}
         </p>
       )}
       {failure && (
-        <div className="mt-3">
-          <FailureNotice failure={failure} />
-        </div>
+        <FailureNotice failure={failure} />
       )}
     </details>
   )
@@ -443,33 +449,32 @@ function WithdrawControl(props: Shared) {
         <div className="space-y-3">
           <PreparedView p={prepared} decimals={vault.decimals} />
           {raw !== null && aboveSoftWarn(raw, vault.decimals) && (
-            <p className="text-xs font-semibold text-warn">This is more than 10 USDC. Check the destination address character by character.</p>
+            <p className="text-[16px] font-medium text-warn">This is more than 10 USDC. Check the destination address character by character.</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={confirm} disabled={busy !== null || held}>
-              {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+            <Button onClick={confirm} disabled={busy !== null || held}>
+              {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
               {working(busy, step, 'Confirm in wallet')}
             </Button>
             <Button
-              size="sm"
-              variant="outline"
+              variant="ghost"
               onClick={() => {
                 setPrepared(null)
                 setFailure(null)
               }}
               disabled={busy !== null}
             >
-              <ArrowLeft size={14} aria-hidden="true" /> Back
+              <ArrowLeft size={16} aria-hidden="true" /> Back
             </Button>
           </div>
         </div>
       ) : (
-        <form onSubmit={review} className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] sm:items-end">
+        <form onSubmit={review} className="grid gap-4">
           <div>
-            <label htmlFor={`withdraw-amount-${id}`} className="text-[11px] font-semibold text-foreground/65">
+            <label htmlFor={`withdraw-amount-${id}`} className={LABEL}>
               Amount (USDC)
             </label>
-            <div className="flex items-center gap-1.5">
+            <div className="flex max-w-[320px] items-end gap-2">
               <input
                 id={`withdraw-amount-${id}`}
                 inputMode="decimal"
@@ -479,17 +484,13 @@ function WithdrawControl(props: Shared) {
                 placeholder="0.00"
                 className={INPUT}
               />
-              <button
-                type="button"
-                onClick={() => setAmount(max)}
-                className="mt-1 shrink-0 rounded-lg border border-border px-2 py-2 text-xs font-semibold text-foreground/75 hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <Button type="button" variant="secondary" className="min-h-12" onClick={() => setAmount(max)}>
                 Max
-              </button>
+              </Button>
             </div>
           </div>
           <div className="min-w-0">
-            <label htmlFor={`withdraw-to-${id}`} className="text-[11px] font-semibold text-foreground/65">
+            <label htmlFor={`withdraw-to-${id}`} className={LABEL}>
               Destination (defaults to your owner account)
             </label>
             <input
@@ -499,29 +500,29 @@ function WithdrawControl(props: Shared) {
               autoComplete="off"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              className={`${INPUT} font-mono text-xs`}
+              className={INPUT_MONO}
             />
           </div>
-          <Button type="submit" size="sm" disabled={busy !== null || held}>
-            {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-            {working(busy, step, 'Review')}
-          </Button>
+          <div>
+            <Button type="submit" variant="inverse" disabled={busy !== null || held}>
+              {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+              {working(busy, step, 'Review')}
+            </Button>
+          </div>
         </form>
       )}
       {!prepared && (
-        <p className="mt-2 text-[11px] text-foreground/55">
+        <p className="text-[15px] leading-relaxed text-foreground/75">
           Review simulates the exact withdraw call as the owner. Nothing is signed until you confirm on the next screen.
         </p>
       )}
       {invalid && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-danger">
+        <p role="alert" className="text-[15px] font-medium text-danger">
           {invalid}
         </p>
       )}
       {failure && (
-        <div className="mt-3">
-          <FailureNotice failure={failure} />
-        </div>
+        <FailureNotice failure={failure} />
       )}
     </Card>
   )

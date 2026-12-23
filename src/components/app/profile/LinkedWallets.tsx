@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, ExternalLink, Link2, Loader2, Lock, Unlink, Wallet } from 'lucide-react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import ChainLogo from '../ChainLogo'
+import TextLink from '../TextLink'
+import { Notice } from '../../site/Notice'
+import { Tag } from '../../site/Tag'
+import { Button } from '../../ui/button'
+import { DisplayHeading } from '../../ui/display'
+import { Panel } from '../../ui/panel'
+import { Skeleton } from '../../ui/skeleton'
+import { cn } from '../../../lib/utils'
 import { currentEvmWallet, ensureEvmChain, EVM_WALLET_CHAINS, getConnectedProvider, walletErrorText } from '../../../lib/wallets'
 import WalletModal from '../../auth/WalletModal'
 import { apiFetch, readJson } from '../../../lib/api'
@@ -137,7 +145,7 @@ export default function LinkedWallets({ isGuest }: { isGuest: boolean }) {
   for (const w of listing?.wallets ?? []) rows.push({ ecosystem: w.ecosystem, address: w.address, label: w.wallet ?? 'Linked by signature', linkedAt: w.linkedAt, session: false, circle: w.circleAgentWallet ?? null })
 
   return (
-    <div className="mt-4 rounded-2xl border border-border bg-card p-5">
+    <Panel>
       <WalletModal
         open={pickerOpen}
         mode="link"
@@ -148,133 +156,135 @@ export default function LinkedWallets({ isGuest }: { isGuest: boolean }) {
           void load()
         }}
       />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-bold text-foreground/80">Wallets</h3>
-          <p className="mt-0.5 text-xs text-foreground/55">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 max-w-[48ch]">
+          <DisplayHeading size="sub" as="h2">
+            Wallets
+          </DisplayHeading>
+          <p className="mt-2 text-base leading-relaxed text-foreground/80">
             Every wallet this account has proven control of. Linking signs one message; nothing is sent and no key leaves your wallet.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setPickerOpen(true)}
-          disabled={isGuest || busy !== null}
-          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          <Link2 size={13} /> Link a wallet
-        </button>
+        {!isGuest && (
+          <Button type="button" onClick={() => setPickerOpen(true)} disabled={busy !== null}>
+            Link a wallet
+          </Button>
+        )}
       </div>
 
       {isGuest && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-warn/25 bg-warn/10 p-3 text-xs font-medium text-foreground/80">
-          <Lock size={13} className="shrink-0 text-warn" />
-          A guest session cannot link wallets.
-          <Link to="/login" className="font-semibold underline underline-offset-2 hover:text-foreground">
-            Sign in with a wallet or an email link
-          </Link>
-        </div>
+        <Notice
+          tone="careful"
+          className="mt-5"
+          title="A guest session cannot link wallets."
+          action={
+            <Button asChild variant="secondary">
+              <Link to="/login">Sign in with a wallet or an email link</Link>
+            </Button>
+          }
+        />
       )}
 
-      <div className="mt-3 flex flex-col gap-2">
-        {listing === null && !error && <p className="text-xs text-foreground/45">Loading...</p>}
-        {listing !== null && rows.length === 0 && (
-          <p className="text-xs text-foreground/45">No wallet on this account yet. Link one to be reachable on its chains.</p>
+      <div className="mt-6 border-t border-foreground/15">
+        {listing === null && !error && (
+          <div className="py-5">
+            <span className="sr-only">Reading your wallets</span>
+            <Skeleton className="h-6 w-52" />
+          </div>
         )}
-        {rows.map((r) => {
-          const marks = networkMarks(r.ecosystem, CHAINS)
-          const shown = marks.slice(0, 5)
-          const extra = marks.length - shown.length
-          const conn = connected[r.ecosystem]
-          const live = conn?.address === r.address
-          const explorer = explorerFor(r.ecosystem, r.address)
-          return (
-            <div key={`${r.ecosystem}:${r.address}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background/40 px-3.5 py-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-background/60">
-                {live && conn?.icon ? <img src={conn.icon} alt="" className="h-6 w-6 rounded-md object-contain" /> : <Wallet size={17} className="text-foreground/55" />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-semibold text-foreground">{shortAddress(r.address)}</span>
-                  {live && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-ok">
-                      <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" /> connected
+        {listing !== null && rows.length === 0 && (
+          <p className="py-5 text-[17px] text-foreground/75">No wallet on this account yet. Link one to be reachable on its chains.</p>
+        )}
+        {rows.length > 0 && (
+          <ul>
+            {rows.map((r) => {
+              const marks = networkMarks(r.ecosystem, CHAINS)
+              const shown = marks.slice(0, 5)
+              const extra = marks.length - shown.length
+              const conn = connected[r.ecosystem]
+              const live = conn?.address === r.address
+              const explorer = explorerFor(r.ecosystem, r.address)
+              return (
+                <li key={`${r.ecosystem}:${r.address}`} className="border-b border-foreground/15 py-5">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <div className="min-w-0 flex-1 basis-[220px]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        {live && conn?.icon && <img src={conn.icon} alt="" className="h-6 w-6 rounded-md object-contain" />}
+                        <span className="font-mono text-[17px] font-medium" title={r.address}>
+                          {shortAddress(r.address)}
+                        </span>
+                        {live && <Tag tone="live">Connected</Tag>}
+                        {r.circle && (
+                          <span
+                            className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-foreground/[0.07] px-3 text-sm font-medium text-foreground/80"
+                            title={`Circle agent wallet: its owner attested a Circle spending policy for agent ${r.circle.agentName} on ${r.circle.attestedAt.slice(0, 10)}, verified by ${r.circle.method === 'erc1271-signature' ? 'an ERC-1271 contract signature' : 'a wallet signature'}. Owner-attested, not enforcement we can see.`}
+                          >
+                            <CheckCircle2 size={15} aria-hidden="true" /> Circle agent wallet
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[15px] text-foreground/75">{r.label}</p>
+                    </div>
+                    <span className="flex shrink-0 items-center" role="img" title={marks.map((c) => c.shortName).join(', ')} aria-label={`Works on ${marks.map((c) => c.shortName).join(', ')}`}>
+                      {shown.map((c, i) => (
+                        <ChainLogo key={c.id} id={c.id} size={30} className={i > 0 ? '-ml-2 ring-2 ring-card' : 'ring-2 ring-card'} />
+                      ))}
+                      {extra > 0 && <span className="ml-2 text-[15px] text-foreground/75">+{extra}</span>}
                     </span>
-                  )}
-                  {r.circle && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-foreground/80"
-                      title={`Circle agent wallet: its owner attested a Circle spending policy for agent ${r.circle.agentName} on ${r.circle.attestedAt.slice(0, 10)}, verified by ${r.circle.method === 'erc1271-signature' ? 'an ERC-1271 contract signature' : 'a wallet signature'}. Owner-attested, not enforcement we can see.`}
-                    >
-                      <CheckCircle2 size={11} className="text-accent" /> Circle agent wallet
+                    <span className="flex items-center gap-x-4">
+                      {explorer && <TextLink href={explorer} className="min-h-11">Explorer</TextLink>}
+                      {!r.session && (
+                        <Button type="button" variant="ghost" size="sm" onClick={() => unlink(r.address)} disabled={isGuest || busy !== null} aria-label={`Unlink ${shortAddress(r.address)}`} className="-mr-3">
+                          {busy === r.address ? 'Unlinking...' : 'Unlink'}
+                        </Button>
+                      )}
                     </span>
+                  </div>
+                  {r.ecosystem === 'evm' && live && (
+                    <div className="mt-4">
+                      <p className="text-[15px] text-foreground/75">
+                        {evmChainId != null
+                          ? `On ${EVM_WALLET_CHAINS.find((c) => c.chainId === evmChainId)?.shortName ?? `chain ${evmChainId}`}. Switch to:`
+                          : 'Switch its network to:'}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {EVM_WALLET_CHAINS.filter((c) => !c.testnet || c.id === 'arc').map((c) => {
+                          const active = c.chainId === evmChainId
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => switchTo(c)}
+                              disabled={switching !== null || active}
+                              title={active ? `${c.name} (current)` : `Switch the wallet to ${c.name}`}
+                              className={cn(
+                                'inline-flex min-h-11 items-center gap-2 rounded-full pl-2.5 pr-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default',
+                                active ? 'bg-ink text-cream dark:bg-foreground dark:text-background' : 'bg-foreground/[0.07] hover:bg-foreground/[0.13]',
+                              )}
+                            >
+                              {switching === c.id ? <Loader2 size={20} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <ChainLogo id={c.id} size={24} />}
+                              {c.shortName}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
                   )}
-                </div>
-                <div className="mt-0.5 truncate text-xs text-foreground/50">{r.label}</div>
-              </div>
-              <span className="flex shrink-0 items-center" title={marks.map((c) => c.shortName).join(', ')} aria-label={`Works on ${marks.map((c) => c.shortName).join(', ')}`}>
-                {shown.map((c, i) => (
-                  <ChainLogo key={c.id} id={c.id} size={22} className={i > 0 ? '-ml-2 ring-2 ring-card' : 'ring-2 ring-card'} />
-                ))}
-                {extra > 0 && (
-                  <span className="-ml-2 grid h-[22px] w-[22px] place-items-center rounded-full border border-border bg-background text-[9px] font-bold text-foreground/60 ring-2 ring-card">
-                    +{extra}
-                  </span>
-                )}
-              </span>
-              {explorer && (
-                <a href={explorer} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-foreground/55 hover:text-foreground">
-                  Explorer <ExternalLink size={12} />
-                </a>
-              )}
-              {r.ecosystem === 'evm' && live && (
-                <div className="flex w-full flex-wrap items-center gap-1.5 pl-[30px] pt-1">
-                  <span className="mr-1 text-[11px] text-foreground/45">
-                    {evmChainId != null
-                      ? `On ${EVM_WALLET_CHAINS.find((c) => c.chainId === evmChainId)?.shortName ?? `chain ${evmChainId}`}. Switch:`
-                      : 'Switch network:'}
-                  </span>
-                  {EVM_WALLET_CHAINS.filter((c) => !c.testnet || c.id === 'arc').map((c) => {
-                    const active = c.chainId === evmChainId
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => switchTo(c)}
-                        disabled={switching !== null || active}
-                        title={active ? `${c.name} (current)` : `Switch the wallet to ${c.name}`}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors disabled:cursor-default ${
-                          active ? 'border-accent/50 bg-accent/10 text-foreground' : 'border-border text-foreground/60 hover:border-accent/40 hover:text-foreground'
-                        }`}
-                      >
-                        {switching === c.id ? <Loader2 size={11} className="animate-spin" /> : <ChainLogo id={c.id} size={14} />}
-                        {c.shortName}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-              {!r.session && (
-                <button
-                  type="button"
-                  onClick={() => unlink(r.address)}
-                  disabled={isGuest || busy !== null}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-foreground/45 transition-colors hover:text-danger disabled:opacity-50"
-                >
-                  {busy === r.address ? <Loader2 size={12} className="animate-spin" /> : <Unlink size={12} />}
-                  Unlink
-                </button>
-              )}
-            </div>
-          )
-        })}
+                </li>
+              )
+            })}
+          </ul>
+        )}
       </div>
 
-      {error && <p className="mt-2 text-xs font-semibold text-danger">{error}</p>}
-      {!error && note && (
-        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-ok">
-          <CheckCircle2 size={13} /> {note}
-        </p>
-      )}
-    </div>
+      <div aria-live="polite">
+        {error && <p className="mt-4 text-base font-medium text-danger">{error}</p>}
+        {!error && note && (
+          <p className="mt-4 inline-flex items-center gap-2 text-base font-medium text-ok">
+            <CheckCircle2 size={18} aria-hidden="true" /> {note}
+          </p>
+        )}
+      </div>
+    </Panel>
   )
 }

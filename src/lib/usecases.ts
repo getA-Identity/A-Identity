@@ -90,7 +90,7 @@ export const USE_CASES: UseCase[] = [
       { value: '100%', label: 'audit trail', note: 'every step lands in the agent\'s activity feed' },
     ],
     products: [
-      { name: 'Instructions and permissions', href: '/app/permissions' },
+      { name: 'Limits', href: '/app/permissions' },
       { name: 'Agent House', href: '/app/marketplace' },
       { name: 'Build on Arc', href: `${DOCS_URL}/chains/arc`, external: true },
     ],
@@ -177,8 +177,8 @@ export const USE_CASES: UseCase[] = [
       { value: 'Onchain', label: 'receipt', note: 'a transaction hash in the activity feed' },
     ],
     products: [
-      { name: 'Instructions and permissions', href: '/app/permissions' },
-      { name: 'Settlements', href: '/app/settlements' },
+      { name: 'Limits', href: '/app/permissions' },
+      { name: 'Payments', href: '/app/settlements' },
       { name: 'Build on Arc', href: `${DOCS_URL}/chains/arc`, external: true },
     ],
     principle: 'Every payment leaves a trail. Settlement and proof are the same act.',
@@ -218,7 +218,7 @@ export const USE_CASES: UseCase[] = [
     products: [
       { name: 'Nanopayments', href: `${DOCS_URL}/protocols/nanopayments`, external: true },
       { name: 'x402 payments', href: `${DOCS_URL}/protocols/x402`, external: true },
-      { name: 'Settlements', href: '/app/settlements' },
+      { name: 'Payments', href: '/app/settlements' },
     ],
     principle: 'Autonomy with a ceiling. The agent moves fast, but never past the budget you drew.',
     sections: [

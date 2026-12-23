@@ -1,5 +1,5 @@
 /**
- * Audit trail + the shareable guardrail card (Phase 3.3).
+ * The record of decisions, and the badge an owner may publish about it.
  *
  * The decision trail is the product's receipt: what the agent intended, what the policy
  * answered, why, and what happened next. Two honesty rules carry over from the backend into
@@ -11,12 +11,19 @@
  *  - A decision flagged `unverifiable` failed closed for lack of data. That is materially
  *    different from a clean refusal and is labeled, not blended in.
  *
- * The share card is the badge from Phase 1.5: opt-in, coarse, and it carries no number.
+ * The badge is opt-in and coarse: it carries no number.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Check, Copy, RefreshCw, Share2, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { CircleAlert, CircleCheck, OctagonX, RefreshCw } from 'lucide-react'
 import { authHeaders } from '../../../store/auth'
 import { apiFetch, readJson, explainError } from '../../../lib/api'
+import { CopyButton } from '../../site/CopyButton'
+import { EmptyState } from '../../site/EmptyState'
+import { Figures } from '../../site/Figures'
+import { Notice } from '../../site/Notice'
+import { Tag } from '../../site/Tag'
+import { Button } from '../../ui/button'
+import { Panel } from '../../ui/panel'
 import { Skeleton } from '../../ui/skeleton'
 
 type Verdict = 'ALLOW' | 'WARN' | 'DENY'
@@ -79,32 +86,23 @@ type Summary = {
 
 type Badge = { surface: string; level: string; label: string; note: string }
 
-const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`
 
-const VERDICT_STYLE: Record<Verdict, { fg: string; bg: string }> = {
-  ALLOW: { fg: 'var(--ok)', bg: 'var(--ok)14' },
-  WARN: { fg: 'var(--warn)', bg: 'var(--warn)14' },
-  DENY: { fg: 'var(--danger)', bg: 'var(--danger)14' },
+/** The verdict as a word and a shape first, a colour last. */
+const VERDICT: Record<Verdict, { word: string; Icon: typeof CircleCheck; cls: string }> = {
+  ALLOW: { word: 'Allowed', Icon: CircleCheck, cls: 'text-ok' },
+  WARN: { word: 'Needed you', Icon: CircleAlert, cls: 'text-warn' },
+  DENY: { word: 'Stopped', Icon: OctagonX, cls: 'text-danger' },
 }
 
 const OUTCOME_LABEL: Record<Outcome, string> = {
-  executed: 'carried out',
-  blocked: 'stopped by policy',
-  awaiting_human: 'waiting on you',
-  abandoned: 'never confirmed',
+  executed: 'Carried out',
+  blocked: 'Stopped by the rules',
+  awaiting_human: 'Waiting for you',
+  abandoned: 'Never confirmed',
 }
 
-/**
- * What the caller could have done about a DENY. Ordered, so the token carries the ordering
- * rather than decorating it: a real veto reads as ok, a wrapper as a caveat, and nothing
- * standing in between as neutral rather than as a failure.
- */
-const ENFORCEMENT_TOKEN: Record<Enforcement, string> = {
-  process: 'bg-ok/15 text-ok',
-  wrapper: 'bg-warn/15 text-warn',
-  none: 'bg-foreground/10 text-foreground/45',
-}
-
+/** What the caller could have done about a refusal, in the order of how much it really holds. */
 const ENFORCEMENT_TITLE: Record<Enforcement, string> = {
   process: 'The caller starts the venue process and gates its writes, so a DENY is a real veto.',
   wrapper: 'The caller can only decline to make the call it was handed. An agent with another route to the same account is not contained.',
@@ -146,7 +144,6 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
   const [badgeUrl, setBadgeUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async (id: string, isActive: () => boolean = () => true) => {
@@ -228,269 +225,188 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
     ? `[![Guardrails](${absoluteBadgeUrl}&format=svg)](${window.location.origin})`
     : ''
 
-  const copy = async () => {
-    if (!markdown) return
-    try {
-      await navigator.clipboard.writeText(markdown)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setError('Could not copy. Select the text and copy it manually.')
-    }
-  }
-
   if (loading) {
     return (
-      <div className="mt-4 space-y-4">
-        <section className="rounded-2xl border border-border bg-card p-6">
-          <Skeleton className="mb-4 h-4 w-32" />
-          <div className="grid gap-3 sm:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-14 w-full" />
-            ))}
-          </div>
-        </section>
-        <section className="rounded-2xl border border-border bg-card p-6">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="mb-3 h-12 w-full" />
-          ))}
-        </section>
+      <div aria-label="Loading the decisions" className="grid gap-5">
+        <Skeleton className="h-36 rounded-[24px]" />
+        <Skeleton className="h-72 rounded-[24px]" />
       </div>
     )
   }
 
   return (
-    <div className="mt-4">
-      {error && (
-        <div className="mb-4 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn/[0.06] p-3 text-xs text-foreground/70">
-          <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warn" />
-          <span>{error}</span>
-        </div>
+    <div>
+      {error && <Notice tone="careful" role="alert" className="mb-5">{error}</Notice>}
+
+      {summary && summary.total > 0 ? (
+        <>
+          {/* The last figure is measured, not projected: what the rules refused over the rows below. */}
+          <div className="pt-1">
+            <Figures
+              size="sm"
+              label="Decisions, counted"
+              items={[
+                { value: summary.allow, label: 'Allowed' },
+                { value: summary.warn, label: 'Needed you' },
+                { value: summary.deny, label: 'Stopped' },
+                { value: usd(summary.blockedNotionalUsd), label: 'Value stopped', tone: 'ink' },
+              ]}
+            />
+          </div>
+          {summary.unverifiable > 0 && (
+            <Notice className="mt-3">
+              {summary.unverifiable} decision{summary.unverifiable === 1 ? '' : 's'} could not be fully checked for
+              missing account data and failed closed. That is a refusal for lack of evidence, not a rule breach.
+            </Notice>
+          )}
+        </>
+      ) : (
+        !error && (
+          <EmptyState title="No decisions yet." className="py-6">
+            This fills in as your agent asks for verdicts, and each row keeps the reasons.
+          </EmptyState>
+        )
       )}
 
-      {/* Summary. blockedNotionalUsd is measured, not projected: it is the USD the policy
-          actually refused over the rows shown below. */}
-      <section className="rounded-2xl border border-border bg-card p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-semibold text-foreground">Decisions</h3>
-          <button
-            type="button"
-            onClick={() => void load(agentId)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground/60 hover:text-foreground"
-          >
-            <RefreshCw size={12} /> Refresh
-          </button>
-        </div>
-        {summary && summary.total > 0 ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-4">
-              {(
-                [
-                  ['Allowed', summary.allow, 'var(--ok)'],
-                  ['Needed you', summary.warn, 'var(--warn)'],
-                  ['Stopped', summary.deny, 'var(--danger)'],
-                  ['Value stopped', summary.blockedNotionalUsd, 'var(--foreground)'],
-                ] as const
-              ).map(([k, v, color], i) => (
-                <div key={k} className="rounded-xl border border-foreground/[0.07] bg-background/40 p-3">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground/45">{k}</div>
-                  <div className="mt-1 font-mono text-lg tabular-nums" style={{ color: color as string }}>
-                    {i === 3 ? usd(v as number) : v}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {summary.unverifiable > 0 && (
-              <p className="mt-3 flex items-start gap-2 text-[11px] text-foreground/50">
-                <ShieldAlert size={13} className="mt-0.5 shrink-0 text-warn" />
-                <span>
-                  {summary.unverifiable} decision{summary.unverifiable === 1 ? '' : 's'} could not be fully checked for
-                  missing account data and failed closed. That is a refusal for lack of evidence, not a rule breach.
-                </span>
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-foreground/55">
-            No decisions recorded yet. This fills in as your agent asks for verdicts, and each row keeps the reasons.
-          </p>
-        )}
-      </section>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[21px] font-semibold tracking-[-0.02em]">Every decision, with its reason</h2>
+        <Button type="button" variant="secondary" onClick={() => void load(agentId)}>
+          <RefreshCw size={16} aria-hidden="true" /> Read again
+        </Button>
+      </div>
 
-      {/* The trail */}
       {audits.length > 0 && (
-        <section className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-foreground/[0.07] text-[11px] uppercase tracking-wide text-foreground/45">
-                  <th className="px-5 py-3 font-semibold">When</th>
-                  <th className="px-5 py-3 font-semibold">Action</th>
-                  <th className="px-5 py-3 font-semibold">Venue</th>
-                  <th className="px-5 py-3 font-semibold">Verdict</th>
-                  <th className="px-5 py-3 font-semibold">Why</th>
-                  <th className="px-5 py-3 font-semibold">Then</th>
-                </tr>
-              </thead>
-              <tbody>
-                {audits.map((a) => {
-                  const s = VERDICT_STYLE[a.verdict]
-                  return (
-                    <tr key={a.id} className="border-b border-foreground/[0.05] align-top last:border-0">
-                      <td className="whitespace-nowrap px-5 py-3 font-mono text-[11px] tabular-nums text-foreground/50">
-                        {new Date(a.ts).toLocaleString()}
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="font-medium text-foreground">{describe(a.intent)}</div>
-                        <div className="mt-0.5 text-[11px] text-foreground/40">
-                          {[a.intent.kind, a.intent.cardId, a.surface].filter(Boolean).join(' · ')} · policy v
-                          {a.policyVersion}
-                        </div>
-                      </td>
-                      {/* Provenance. A row with none predates the caller seam, and it says
-                          so: "not recorded" is a fact, "direct" would be a fabrication. */}
-                      <td className="px-5 py-3">
-                        {a.caller ? (
-                          <>
-                            <div className="text-[12px] text-foreground/70">{a.caller.venue ?? 'no venue named'}</div>
-                            <div className="mt-1 flex flex-wrap items-center gap-1">
-                              <span
-                                className={`rounded-sm px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide ${ENFORCEMENT_TOKEN[a.caller.enforcement]}`}
-                                title={ENFORCEMENT_TITLE[a.caller.enforcement]}
-                              >
-                                {a.caller.enforcement}
-                              </span>
-                              {a.caller.callerId && (
-                                <span className="font-mono text-[10px] text-foreground/40">{a.caller.callerId}</span>
-                              )}
-                            </div>
-                            {a.caller.snapshotSource === 'absent' && (
-                              <div className="mt-1 text-[10px] text-foreground/40">no account state supplied</div>
-                            )}
-                          </>
-                        ) : (
-                          <span className="text-[12px] text-foreground/35" title="This decision predates provenance recording. It was not backfilled, because inventing one would be worse than admitting the gap.">
-                            not recorded
-                          </span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3">
-                        <span
-                          className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                          style={{ color: s.fg, background: s.bg }}
-                        >
-                          {a.verdict}
-                        </span>
-                        {a.unverifiable && (
-                          <div className="mt-1 text-[10px] font-semibold text-warn">unverifiable</div>
-                        )}
-                        {(a.overrideAttempts ?? 0) > 0 && (
-                          <div className="mt-1 text-[10px] font-semibold text-danger">
-                            {a.overrideAttempts} override attempt{a.overrideAttempts === 1 ? '' : 's'} refused
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-[12px] text-foreground/65">
-                        {a.reasons.length ? (
-                          <ul className="space-y-0.5">
-                            {a.reasons.map((r, i) => (
-                              <li key={i}>{r}</li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <span className="text-foreground/35">within every limit</span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3 text-[12px] text-foreground/55">
-                        {OUTCOME_LABEL[a.outcome]}
-                        {a.evidenceRef && (
-                          <div className="mt-0.5 font-mono text-[10px] text-foreground/40">ref {a.evidenceRef}</div>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="border-t border-foreground/[0.07] px-5 py-3 text-[11px] text-foreground/40">
+        <>
+          <Panel padding="none" className="mt-4 px-5 sm:px-7">
+            <ul className="divide-y divide-foreground/15">
+              {audits.map((a) => (
+                <Decision key={a.id} a={a} />
+              ))}
+            </ul>
+          </Panel>
+          <p className="mt-4 max-w-[78ch] text-[15px] leading-relaxed text-foreground/75">
             The account snapshot behind each verdict is stored as a hash, never as your holdings, so a decision can be
             reconciled without keeping a record of your positions. Venue and enforcement are recorded from the caller
             that asked; rows written before that existed read &quot;not recorded&quot; rather than being filled in after
             the fact.
-          </div>
-        </section>
+          </p>
+        </>
       )}
 
-      {/* Share card */}
       {showBadgeCard && (
-        <section className="mt-4 rounded-2xl border border-accent/20 bg-accent/[0.04] p-6">
-          <div className="mb-1 flex items-center gap-2">
-            <Share2 size={16} className="text-accent" />
-            <h3 className="font-semibold text-foreground">My agent&apos;s guardrails</h3>
-          </div>
-          <p className="mb-4 text-xs text-foreground/55">
+        <Panel className="mt-10">
+          <h2 className="text-[21px] font-semibold tracking-[-0.02em]">Show that your agent has limits</h2>
+          <p className="mt-2 max-w-[62ch] text-[17px] leading-relaxed text-foreground/75">
             A badge you can publish showing that this agent runs under an enforced policy. Coarse on purpose: it carries
             no numbers, and it never discloses your caps, symbols, amounts or holdings.
           </p>
 
           {badge && (
-            <div className="mb-4 flex flex-wrap items-center gap-3">
-              <span className="inline-flex overflow-hidden rounded-md text-[11px] font-semibold">
-                <span className="bg-foreground/80 px-2 py-1 text-background">trade guardrails</span>
-                <span
-                  className="px-2 py-1 text-white"
-                  style={{
-                    background:
-                      badge.level === 'enforced'
-                        ? 'var(--ok)'
-                        : badge.level === 'enforced_with_flags'
-                          ? 'var(--warn)'
-                          : badge.level === 'configured'
-                            ? '#b8860b'
-                            : '#8a8f98',
-                  }}
-                >
-                  {badge.label}
-                </span>
-              </span>
-              <span className="text-[11px] text-foreground/50">{badge.note}</span>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Tag tone={badge.level === 'enforced' ? 'live' : badge.level === 'enforced_with_flags' ? 'careful' : 'plain'}>Trade guardrails: {badge.label}</Tag>
+              <span className="text-[15px] text-foreground/75">{badge.note}</span>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={togglePublish}
-              disabled={busy}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-transform hover:scale-[1.02] disabled:opacity-50 ${
-                badgePublic ? 'border border-foreground/15 text-foreground/70' : 'bg-accent text-white'
-              }`}
-            >
-              {badgePublic ? 'Unpublish' : 'Publish badge'}
-            </button>
-            {badgePublic && markdown && (
-              <button
-                type="button"
-                onClick={copy}
-                className="inline-flex items-center gap-2 rounded-full border border-foreground/15 px-4 py-2 text-sm font-semibold text-foreground/70 hover:text-foreground"
-              >
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-                {copied ? 'Copied' : 'Copy markdown'}
-              </button>
-            )}
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Button type="button" variant={badgePublic ? 'outline' : 'default'} onClick={togglePublish} disabled={busy}>
+              {badgePublic ? 'Take the badge back' : 'Publish the badge'}
+            </Button>
+            {badgePublic && markdown && <CopyButton value={markdown} label="Copy the markdown" />}
           </div>
 
           {badgePublic ? (
-            <p className="mt-3 break-all font-mono text-[10px] text-foreground/40">{markdown}</p>
+            <p className="mt-4 break-all font-mono text-sm text-foreground/75">{markdown}</p>
           ) : (
-            <p className="mt-3 flex items-start gap-2 text-[11px] text-foreground/45">
-              <ShieldCheck size={13} className="mt-0.5 shrink-0" />
-              <span>Off by default. Nothing about this agent&apos;s guardrails is public until you publish it.</span>
+            <p className="mt-4 text-[15px] text-foreground/75">
+              Off by default. Nothing about this agent&apos;s guardrails is public until you publish it.
             </p>
           )}
-        </section>
+        </Panel>
       )}
     </div>
+  )
+}
+
+/** One decision: the answer, what it was about and why. Where it came from opens under it. */
+function Decision({ a }: { a: AuditEntry }) {
+  const v = VERDICT[a.verdict]
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-3 py-5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto]">
+      <div>
+        <p className={`flex items-center gap-2 text-[17px] font-semibold ${v.cls}`}>
+          <v.Icon size={18} aria-hidden="true" /> {v.word}
+        </p>
+        {a.unverifiable && <p className="mt-1 text-sm text-warn">Could not be checked</p>}
+      </div>
+      <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1">
+        <p className="text-[17px] font-medium leading-snug first-letter:uppercase">{describe(a.intent)}</p>
+        {a.reasons.length ? (
+          <ul className="mt-1 space-y-1 text-[15px] leading-snug text-foreground/80">
+            {a.reasons.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-[15px] text-foreground/75">Within every limit.</p>
+        )}
+        {(a.overrideAttempts ?? 0) > 0 && (
+          <p className="mt-1 text-[15px] font-medium text-danger">
+            {a.overrideAttempts} override attempt{a.overrideAttempts === 1 ? '' : 's'} refused
+          </p>
+        )}
+        <details className="mt-1.5 text-[15px]">
+          <summary className="inline-flex min-h-9 cursor-pointer items-center rounded-md font-medium text-foreground/75 underline decoration-foreground/30 underline-offset-4 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+            Where it came from
+          </summary>
+          <dl className="mt-2 grid gap-x-5 gap-y-1.5 text-foreground/80 sm:grid-cols-[8rem_minmax(0,1fr)] [&_dd]:break-words [&_dd]:max-sm:mb-2 [&_dt]:text-foreground/70">
+            <dt>Action</dt>
+            <dd>{[a.intent.kind, a.intent.cardId, a.surface].filter(Boolean).join(', ')}</dd>
+            <dt>Rules</dt>
+            <dd>Version {a.policyVersion}</dd>
+            {/* A row with no caller predates the caller record, and it says so: "not recorded" is
+                a fact, "direct" would be a fabrication. */}
+            <dt>Venue</dt>
+            <dd>{a.caller ? (a.caller.venue ?? 'No venue named') : 'Not recorded. This decision is older than that record, and it was not filled in later.'}</dd>
+            {a.caller && (
+              <>
+                <dt>Enforcement</dt>
+                <dd>
+                  {a.caller.enforcement[0].toUpperCase() + a.caller.enforcement.slice(1)}. {ENFORCEMENT_TITLE[a.caller.enforcement]}
+                </dd>
+                {a.caller.callerId && (
+                  <>
+                    <dt>Asked by</dt>
+                    <dd className="font-mono text-sm">{a.caller.callerId}</dd>
+                  </>
+                )}
+                {a.caller.snapshotSource === 'absent' && (
+                  <>
+                    <dt>Account state</dt>
+                    <dd>None supplied</dd>
+                  </>
+                )}
+              </>
+            )}
+            {a.snapshotHash && (
+              <>
+                <dt>Snapshot hash</dt>
+                <dd className="break-all font-mono text-sm">{a.snapshotHash}</dd>
+              </>
+            )}
+            {a.evidenceRef && (
+              <>
+                <dt>Reference</dt>
+                <dd className="break-all font-mono text-sm">{a.evidenceRef}</dd>
+              </>
+            )}
+          </dl>
+        </details>
+      </div>
+      <div className="col-start-2 row-start-1 text-right text-[15px] leading-snug sm:col-start-3">
+        <p className="font-medium">{OUTCOME_LABEL[a.outcome]}</p>
+        <p className="mt-0.5 text-foreground/75 tabular-nums">{new Date(a.ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+      </div>
+    </li>
   )
 }

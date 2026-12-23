@@ -22,6 +22,9 @@ import { ownerAction, STEP_LABEL } from '../../../lib/stellar/vault'
 import { readVault, type VaultRead } from '../../../lib/stellar/vault-read'
 import FailureNotice from '../stellar/FailureNotice'
 import FreezeButton from '../stellar/FreezeButton'
+import { Tag } from '../../site/Tag'
+import { Button } from '../../ui/button'
+import { Input } from '../../ui/input'
 import TxReceipt, { type Receipt } from '../stellar/TxReceipt'
 import WithdrawFlow from '../stellar/WithdrawFlow'
 import { receiptOf, useOwnerRun } from '../stellar/useOwnerRun'
@@ -36,11 +39,14 @@ function untilLabel(expiryUnix?: number): string {
   return h > 0 ? `~${h}h ${m}m left` : `~${m}m left`
 }
 
-const BTN = 'rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
-const BTN_DANGER =
-  'rounded-full border border-danger/40 px-3 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
-const INPUT = 'mt-1 rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-foreground outline-none focus:border-accent'
-const LABEL = 'text-[10px] font-semibold text-foreground/50'
+const LINK = 'font-medium text-accent underline underline-offset-4 dark:text-[#b79cff]'
+
+/** How long the agent's key still works, in words. Shared with the Arc side of the vault panel. */
+export function KeyState({ active, expired, left }: { active: boolean; expired: boolean; left: string }) {
+  if (active) return <Tag tone="live">Active, {left}</Tag>
+  if (expired) return <Tag tone="stop">Expired</Tag>
+  return <Tag>No time limit</Tag>
+}
 
 export default function StellarVaultPanel({
   network,
@@ -125,103 +131,85 @@ export default function StellarVaultPanel({
   const held = receipt?.outcome === 'pending'
 
   return (
-    <div className="mt-2 space-y-3">
+    <div className="mt-6 grid gap-6">
       {receipt && <TxReceipt receipt={receipt} onUpdate={setReceipt} onSettled={() => void onDone()} />}
       {held && (
-        <p className="text-[11px] text-warn">
+        <p role="status" className="text-[15px] text-warn">
           A transaction is still pending. The controls come back once it lands or fails, so nothing is signed twice.
         </p>
       )}
 
-      <div className="rounded-xl border border-border bg-background/40 p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-semibold text-foreground/70">Owner controls</div>
-          <Link to={fullPanel} className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline">
-            Open the live vault panel <ExternalLink size={11} />
+      <div className="border-t border-foreground/15 pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h4 className="text-[17px] font-medium">Freeze it</h4>
+          <Link to={fullPanel} className={`inline-flex min-h-9 items-center gap-1.5 text-[15px] ${LINK}`}>
+            Open the live vault panel <ExternalLink size={14} aria-hidden="true" />
           </Link>
         </div>
-        <p className="mt-1 text-[11px] text-foreground/45">
+        <p className="mb-4 mt-1 max-w-[68ch] text-[15px] leading-relaxed text-foreground/75">
           You sign with your wallet; the server never holds your key. It prepares each call and broadcasts what your wallet signs.
         </p>
-        <div className="mt-2">
-          <FreezeButton network={network} contract={contract} owner={owner} frozen={frozen} onReceipt={onReceipt} held={held} />
-        </div>
+        <FreezeButton network={network} contract={contract} owner={owner} frozen={frozen} onReceipt={onReceipt} held={held} />
       </div>
 
       {/* Withdraw: the owner takes USDC back out of the vault, after a review screen. */}
-      <div className="rounded-xl border border-border bg-background/40 p-3">
-        <div className="text-xs font-semibold text-foreground/70">Withdraw {live?.tokenSymbol || 'USDC'}</div>
-        <div className="mt-2">
-          {live ? (
-            <WithdrawFlow
-              network={network}
-              contract={contract}
-              owner={owner}
-              balance={live.balance}
-              decimals={live.decimals}
-              tokenSymbol={live.tokenSymbol}
-              onReceipt={onReceipt}
-              held={held}
-            />
-          ) : liveFailed ? (
-            <p className="text-[11px] text-foreground/60">
-              The live balance could not be read just now, so the withdrawal form is not shown with a guessed one.{' '}
-              <button type="button" onClick={() => void readLive()} className="font-semibold text-accent underline underline-offset-2">
-                Read again
-              </button>{' '}
-              or use the{' '}
-              <Link to={fullPanel} className="font-semibold text-accent underline underline-offset-2">
-                live vault panel
-              </Link>
-              .
-            </p>
-          ) : (
-            <p className="text-[11px] text-foreground/60">Reading the live balance...</p>
-          )}
-        </div>
+      <div className="border-t border-foreground/15 pt-6">
+        <h4 className="mb-3 text-[17px] font-medium">Withdraw {live?.tokenSymbol || 'USDC'}</h4>
+        {live ? (
+          <WithdrawFlow
+            network={network}
+            contract={contract}
+            owner={owner}
+            balance={live.balance}
+            decimals={live.decimals}
+            tokenSymbol={live.tokenSymbol}
+            onReceipt={onReceipt}
+            held={held}
+          />
+        ) : liveFailed ? (
+          <p className="max-w-[68ch] text-[15px] leading-relaxed text-foreground/75">
+            The live balance could not be read just now, so the withdrawal form is not shown with a guessed one.{' '}
+            <button type="button" onClick={() => void readLive()} className={`cursor-pointer ${LINK}`}>
+              Read again
+            </button>{' '}
+            or use the{' '}
+            <Link to={fullPanel} className={LINK}>
+              live vault panel
+            </Link>
+            .
+          </p>
+        ) : (
+          <p className="text-[15px] text-foreground/75">Reading the live balance...</p>
+        )}
       </div>
 
       {/* Session key: a deadline on the operator's authority to spend. */}
-      <div className="rounded-xl border border-border bg-background/40 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-xs font-semibold text-foreground/70">Session key (bounded authority)</div>
-          {keyActive ? (
-            <span className="rounded-full bg-ok/10 px-2 py-0.5 text-[10px] font-bold text-ok">active, {untilLabel(sessionKeyExpiry)}</span>
-          ) : sessionKeyExpired ? (
-            <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[10px] font-bold text-danger">expired</span>
-          ) : (
-            <span className="rounded-full bg-foreground/10 px-2 py-0.5 text-[10px] font-bold text-foreground/50">no time limit</span>
+      <div className="border-t border-foreground/15 pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-[17px] font-medium">How long the agent may use it</h4>
+          <KeyState active={keyActive} expired={!!sessionKeyExpired} left={untilLabel(sessionKeyExpiry)} />
+        </div>
+        <div className="mt-4 flex flex-wrap items-end gap-2.5">
+          <div>
+            <label className="text-[15px] font-medium" htmlFor="stellar-vault-hours">
+              Hours from now
+            </label>
+            <Input id="stellar-vault-hours" type="number" min="0" step="1" value={hours} onChange={(e) => setHours(e.target.value)} className="mt-1.5 w-28 tabular-nums" />
+          </div>
+          <Button type="button" variant="inverse" onClick={() => grantKey(false)} disabled={keyRun.busy !== null || held} className="min-h-12">
+            {keyLabel(keyActive ? 'Extend the key' : 'Set the end time')}
+          </Button>
+          {keyActive && (
+            <Button type="button" variant="outline" onClick={() => grantKey(true)} disabled={keyRun.busy !== null || held} className="min-h-12">
+              Revoke now
+            </Button>
           )}
         </div>
-        <p className="mt-1 text-[11px] text-foreground/45">
+        <p className="mt-4 max-w-[68ch] text-[15px] leading-relaxed text-foreground/75">
           Give the agent's spend authority a deadline. When it passes, the vault reverts the agent's payments until you extend it. A new date turns the current key back on, even after Revoke, because the date belongs to the vault and not to one key. If the key may have leaked, freeze the vault and keep it frozen: this page cannot replace the key, that takes a set_operator call signed by the owner key.
         </p>
-        <div className="mt-2 flex flex-wrap items-end gap-2">
-          <div>
-            <label className={LABEL} htmlFor="stellar-vault-hours">
-              Valid for (hours)
-            </label>
-            <input
-              id="stellar-vault-hours"
-              type="number"
-              min="0"
-              step="1"
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-              className={`${INPUT} w-24`}
-            />
-          </div>
-          <button type="button" onClick={() => grantKey(false)} disabled={keyRun.busy !== null || held} className={BTN}>
-            {keyLabel(keyActive ? 'Extend / re-grant' : 'Grant session key')}
-          </button>
-          {keyActive && (
-            <button type="button" onClick={() => grantKey(true)} disabled={keyRun.busy !== null || held} className={BTN_DANGER}>
-              Revoke now
-            </button>
-          )}
-        </div>
         {keyRun.failure && (
-          <div className="mt-2">
+          <div className="mt-4">
             <FailureNotice failure={keyRun.failure} owner={owner} network={network} />
           </div>
         )}

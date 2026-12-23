@@ -4,8 +4,7 @@ import { cn } from '../../lib/utils'
 
 /**
  * shadcn-style DropdownMenu over Radix, themed with the console's tokens. Used
- * for the topbar account menu; the content pops with the console's `--ease-pop`
- * feel via the data-state animations below.
+ * for the account menu in the top bar.
  */
 const DropdownMenu = DropdownMenuPrimitive.Root
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
@@ -24,7 +23,7 @@ const DropdownMenuContent = React.forwardRef<
     ref={ref}
     sideOffset={sideOffset}
     className={cn(
-      'cn-pop-in z-50 min-w-[220px] overflow-hidden rounded-xl border border-border bg-card p-1.5 text-foreground shadow-lg',
+      'cn-pop-in z-50 min-w-[220px] overflow-hidden rounded-[20px] bg-card p-2 text-foreground shadow-[0_18px_50px_-16px_rgba(25,40,55,0.45)] dark:bg-[#223140]',
       'origin-[var(--radix-dropdown-menu-content-transform-origin)]',
       className,
     )}
@@ -40,7 +39,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      'flex cursor-pointer select-none items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground/75 outline-none transition-colors duration-[120ms]',
+      'flex cursor-pointer select-none items-center gap-2.5 rounded-xl px-3 py-2 text-[15px] text-foreground/80 outline-none transition-colors duration-[120ms]',
       'focus:bg-foreground/[0.05] focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}
@@ -55,7 +54,7 @@ const DropdownMenuLabel = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn('px-3 py-2 text-xs text-foreground/50', className)}
+    className={cn('px-3 py-2 text-[13px] text-foreground/75', className)}
     {...props}
   />
 ))

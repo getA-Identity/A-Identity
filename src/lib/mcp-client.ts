@@ -15,7 +15,7 @@ let _reqId = 1
  * never mutate, so retrying the POST is safe). Mirrors the GET posture in lib/api.ts:
  * a 502/503/504 from the Vercel proxy or a network throw during Render's ~50s free-tier
  * wake is retried with a wake ping between attempts, instead of surfacing a false
- * "MCP server offline" on the public Explorer / TrustSpotlight surfaces.
+ * "MCP server offline" on the public Explorer.
  * Credentials ride along like every other backend call (harmless on public reads).
  */
 const RETRY_STATUS = new Set([502, 503, 504])

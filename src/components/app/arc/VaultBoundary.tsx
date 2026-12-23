@@ -6,6 +6,7 @@
  * Give it key={the vault} so another vault starts clean.
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Notice } from '../../site/Notice'
 import { Button } from '../../ui/button'
 
 type Props = { what: string; children: ReactNode }
@@ -25,16 +26,19 @@ export default class VaultBoundary extends Component<Props, State> {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <div role="alert" className="rounded-2xl border border-danger/25 bg-danger/[0.07] p-4 text-sm">
-        <div className="font-semibold text-foreground">{this.props.what} could not be shown.</div>
-        <p className="mt-1 text-foreground/80">
-          This page hit a value it could not display. Nothing was sent, and nothing in your wallet changed. Do not send USDC to this vault from
-          here. Pick another vault, or try again.
-        </p>
-        <Button size="sm" variant="outline" className="mt-2" onClick={() => this.setState({ failed: false })}>
-          Try again
-        </Button>
-      </div>
+      <Notice
+        tone="stop"
+        role="alert"
+        title={`${this.props.what} could not be shown.`}
+        action={
+          <Button variant="secondary" onClick={() => this.setState({ failed: false })}>
+            Try again
+          </Button>
+        }
+      >
+        This page hit a value it could not display. Nothing was sent, and nothing in your wallet changed. Do not send USDC to this vault from
+        here. Pick another vault, or try again.
+      </Notice>
     )
   }
 }

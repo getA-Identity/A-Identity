@@ -10,12 +10,24 @@
  * The cost of that is stated rather than hidden: the prerendered snapshot cannot reach the
  * backend, so the snapshot and a cold backend both say that the numbers load live and where
  * from, instead of an invented row or a claim about the backend that is not true when it is read.
+ *
+ * On the page each measure is one line: what was asked, how far it got, and a short rail with the
+ * token as far along as the count is. The evidence is inside the line. Our own use and everybody
+ * else's stand side by side above the measures, because that is the first question a reader has.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowUpRight, RefreshCw } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { apiFetch } from '../../lib/api'
 import { short } from '../../lib/format'
-import { Skeleton } from '../ui/skeleton'
+import { Fold, Folds } from '../site/Fold'
+import { Notice } from '../site/Notice'
+import { Coin, Rail } from '../site/Rail'
+import { Shelf } from '../site/Shelf'
+import { Button } from '../ui/button'
+import { DisplayHeading, Lede } from '../ui/display'
+import { SectionShell } from '../ui/section'
+import { cn } from '../../lib/utils'
+import { Fact, OutLink } from './parts'
 
 // incomplete: a log this number reads could not be read, so the count is a lower limit.
 // mayIncludeTeamKeys: the flow log could not be read, so the agent key of a vault labeled team, or of the launch-day vault, could be in it: an upper limit.
@@ -173,47 +185,56 @@ const countLabel = (m: Metric) => {
   return m.mayIncludeTeamKeys ? `at most ${m.count}` : String(m.count)
 }
 
-/** One metric: label, count over target, a thin bar, then the sentence a reader needs first (lead), then the reason while the count is 0 or cannot be trusted (with keepNote, always). */
-function MetricRow({ label, metric, lead, detail, keepNote }: { label: string; metric: Metric; lead?: string; detail?: string; keepNote?: boolean }) {
+/**
+ * One measure: the label, the count and its target on the line, and the token on its rail. Opened,
+ * the sentence a reader needs first (lead), then the detail, then the reason while the count is 0
+ * or cannot be trusted (with keepNote, always), then the evidence itself.
+ */
+function MetricRow({ label, metric, lead, detail, keepNote, children }: { label: string; metric: Metric; lead?: string; detail?: string; keepNote?: boolean; children?: React.ReactNode }) {
   const pct = metric.target > 0 ? Math.min(100, Math.round((metric.count / metric.target) * 100)) : 0
   const met = metric.count >= metric.target && !metric.mayIncludeTeamKeys
   return (
-    <div className="border-b border-border/60 py-3 last:border-0">
-      <div className="flex items-baseline justify-between gap-x-4">
-        <span className="text-xs text-foreground/75">{label}</span>
-        <span className={`shrink-0 font-mono text-xs tabular-nums ${met ? 'text-ok' : 'text-foreground/85'}`}>
-          {countLabel(metric)} / {metric.target}
+    <Fold
+      title={
+        <span className="block">
+          <span className="flex items-baseline justify-between gap-x-5">
+            <span className="min-w-0 text-[17px] leading-snug sm:text-[19px]">{label}</span>
+            <span className="shrink-0 text-right">
+              <span className="text-[clamp(1.5rem,1.3rem+0.8vw,2rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums">{countLabel(metric)}</span>
+              <span className="ml-2 text-[15px] font-normal text-foreground/75">of {metric.target}</span>
+            </span>
+          </span>
+          <span
+            className="relative mt-2 block h-9"
+            role="progressbar"
+            aria-label={label}
+            aria-valuemin={0}
+            aria-valuemax={metric.target}
+            aria-valuenow={Math.min(metric.count, metric.target)}
+          >
+            <span className="absolute inset-x-0 bottom-1 block"><Rail height={8} className="rounded-[2px]" /></span>
+            <span className="absolute bottom-[11px] block h-[26px] w-[26px]" style={{ left: `calc((100% - 26px) * ${pct / 100})` }}><Coin size={26} className="h-full w-full rounded-full ring-[1.5px] ring-foreground/60" /></span>
+            {met && <span className="absolute bottom-[14px] right-9 inline-flex items-center gap-1.5 bg-background pl-2 text-[15px] font-medium text-ok"><Check size={16} strokeWidth={2.5} aria-hidden="true" />Target met</span>}
+          </span>
         </span>
-      </div>
-      <div
-        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-border"
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={metric.target}
-        aria-valuenow={Math.min(metric.count, metric.target)}
-      >
-        <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
-      </div>
-      {lead && <p className="mt-1.5 text-[11px] font-semibold leading-relaxed text-foreground/80">{lead}</p>}
-      {detail && <p className="mt-1.5 font-mono text-[11px] text-foreground/50">{detail}</p>}
+      }
+    >
+      {lead && <p className="font-semibold leading-snug text-foreground">{lead}</p>}
+      {detail && <p className={cn('leading-relaxed', lead && 'mt-3')}>{detail}</p>}
       {(metric.count === 0 || metric.incomplete || keepNote) && metric.note && (
-        <p className="mt-1.5 text-[11px] leading-relaxed text-foreground/50">{metric.note}</p>
+        <p className={cn('text-[15px] leading-relaxed [overflow-wrap:anywhere]', (lead || detail) && 'mt-3')}>{metric.note}</p>
       )}
-    </div>
+      {children}
+    </Fold>
   )
 }
 
 function MilestoneCard({ id, title, due, children }: { id: number; title: string; due: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-border bg-background p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="text-sm font-semibold text-foreground">
-          <span className="font-mono text-foreground/50">M{id}</span> {title}
-        </h3>
-        <span className="font-mono text-[11px] text-foreground/50">target {due}</span>
-      </div>
-      <div className="mt-2">{children}</div>
+    <div>
+      <h3 className="text-[clamp(1.25rem,1.14rem+0.5vw,1.625rem)] font-semibold leading-[1.2] tracking-[-0.018em]">{title}</h3>
+      <p className="mt-2 text-[15px] text-foreground/75">Milestone {id}, target date {due}</p>
+      <Folds className="mt-5">{children}</Folds>
     </div>
   )
 }
@@ -245,7 +266,7 @@ function VaultOwnerActions({ vault }: { vault: VaultItem }) {
   if (!read) return null
   const complete = read.state === 'complete'
   return (
-    <div className="mt-0.5 pl-3 text-foreground/60">
+    <div className="mt-1.5">
       <OwnerActionLine label="Frozen by the owner's wallet" none="Not frozen by the owner's wallet yet." txs={vault.freezeTxs ?? []} complete={complete} />
       <OwnerActionLine label="USDC taken out by the owner's wallet" none="No USDC taken out by the owner's wallet yet." txs={vault.withdrawTxs ?? []} complete={complete} />
       {read.state === 'reading' && <div>Still reading this vault's history from the chain{read.scannedToBlock ? ` (up to block ${read.scannedToBlock} so far)` : ''}, so there may be more.</div>}
@@ -257,15 +278,15 @@ function VaultOwnerActions({ vault }: { vault: VaultItem }) {
 /** A link's note and how strong it is, in the open, and the transactions behind it one click down, each one a reader can open. */
 function LinkLine({ tracedOn, confidence, note, evidence }: { tracedOn: string; confidence: string; note: string; evidence: LinkEvidence[] }) {
   return (
-    <div className="mt-0.5 pl-3 text-foreground/55">
+    <div className="mt-1.5">
       <p>
         {note} {confidence} Traced by hand on {tracedOn}, not read live.
       </p>
-      <details className="mt-0.5">
-        <summary className="cursor-pointer font-semibold text-foreground/65">
+      <details className="mt-1">
+        <summary className="min-h-11 cursor-pointer content-center font-medium text-foreground underline underline-offset-4">
           {evidence.length === 1 ? 'The transaction behind this link' : `The ${evidence.length} transactions behind this link`}
         </summary>
-        <ul className="mt-1 flex flex-col gap-0.5">
+        <ul className="mt-1 flex flex-col gap-2.5">
           {evidence.map((e, i) => (
             <li key={e.txHash ?? e.url ?? i}>
               {e.what} {e.explorerUrl ? <OutLink href={e.explorerUrl}>{e.txHash ? short(e.txHash) : 'open'}</OutLink> : null}
@@ -281,12 +302,12 @@ function LinkLine({ tracedOn, confidence, note, evidence }: { tracedOn: string; 
 function VaultOwnersLine({ owners }: { owners: VaultOwners }) {
   if (owners.linked.length === 0 && owners.alsoPaid.length === 0) return null
   return (
-    <div className="mb-1 mt-1 text-[11px] leading-relaxed text-foreground/65">
+    <div className="mt-5 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
       {owners.linked.map((l) => (
         <LinkLine key={l.owners.join(',')} tracedOn={l.tracedOn} confidence={l.confidence} note={l.note} evidence={l.evidence} />
       ))}
       {owners.alsoPaid.map((p) => (
-        <p key={p.wallets.join(',')} className="mt-1 pl-3 text-foreground/55">
+        <p key={p.wallets.join(',')} className="mt-3">
           {p.note}
         </p>
       ))}
@@ -298,12 +319,12 @@ function VaultOwnersLine({ owners }: { owners: VaultOwners }) {
 function PayersLine({ payers }: { payers: Payers }) {
   if (payers.linked.length === 0) return null
   return (
-    <div className="mb-1 mt-1 text-[11px] leading-relaxed text-foreground/65">
+    <div className="mt-5 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
       {payers.linked.map((l) => (
-        <div key={l.wallets.join(',')} className="mt-1">
-          <p className="pl-3 font-mono text-foreground/70">
+        <div key={l.wallets.join(',')} className="mt-3">
+          <p className="font-mono text-foreground">
             {l.wallets.map((w) => short(w)).join(' and ')}
-            {l.team && <span className="font-sans font-semibold text-foreground/80"> {l.team}</span>}
+            {l.team && <span className="font-sans font-semibold"> {l.team}</span>}
             <span className="font-sans">, {plural(l.checks, 'check', 'checks')}</span>
           </p>
           <LinkLine tracedOn={l.tracedOn} confidence={l.confidence} note={l.note} evidence={l.evidence} />
@@ -322,13 +343,12 @@ const OUR_SIDE_LABEL: Record<OurSideLink['kind'], string> = {
 /** What the hand trace found between what is counted and our own side, and everything else it tied together. */
 function LinkedWalletsSection({ data }: { data: LinkedWallets }) {
   return (
-    <div className="mt-6">
-      <h3 className="text-sm font-semibold text-foreground">Linked wallets, and links to our side</h3>
-      <p className="mt-1 max-w-[80ch] text-xs leading-relaxed text-foreground/55">{data.reads}</p>
-      <ul className="mt-3 flex flex-col gap-2">
+    <Fold title="Linked wallets, and links to our side" aside={`traced ${data.tracedOn}`}>
+      <p className="[overflow-wrap:anywhere]">{data.reads}</p>
+      <ul className="mt-5 flex flex-col gap-4 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
         {data.ourSide.map((item) => (
-          <li key={item.note} className="text-[11px] leading-relaxed text-foreground/70">
-            <span className="font-semibold text-foreground/85">{OUR_SIDE_LABEL[item.kind]}:</span> {item.note}{' '}
+          <li key={item.note}>
+            <span className="font-semibold text-foreground">{OUR_SIDE_LABEL[item.kind]}:</span> {item.note}{' '}
             {item.evidence.map((e, i) => (
               <span key={e.txHash ?? e.url ?? i}>
                 {i > 0 && '; '}
@@ -338,43 +358,25 @@ function LinkedWalletsSection({ data }: { data: LinkedWallets }) {
           </li>
         ))}
       </ul>
-      <ul className="mt-3 flex list-disc flex-col gap-1 pl-4">
+      <h4 className="mt-7 font-semibold text-foreground">How far the trace goes</h4>
+      <ul className="mt-2 flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
         {data.limits.map((l) => (
-          <li key={l} className="text-[11px] leading-relaxed text-foreground/55">
-            {l}
-          </li>
+          <li key={l}>{l}</li>
         ))}
       </ul>
       {data.groups.length > 0 && (
-        <details className="mt-3">
-          <summary className="cursor-pointer text-[11px] font-semibold text-foreground/70">
-            Every group of wallets the trace tied together, outside the named teams' own wallets ({data.groups.length})
-          </summary>
-          <ul className="mt-2 flex flex-col gap-3">
+        <Fold size="sm" className="mt-5 border-t" title={<>Every group of wallets the trace tied together, outside the named teams' own wallets ({data.groups.length})</>}>
+          <ul className="flex flex-col gap-6 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
             {data.groups.map((g) => (
-              <li key={g.wallets.join(',')} className="text-[11px] leading-relaxed text-foreground/65">
-                <div className="font-mono text-foreground/70">{g.wallets.map((w) => short(w)).join(', ')}</div>
+              <li key={g.wallets.join(',')}>
+                <div className="font-mono text-foreground">{g.wallets.map((w) => short(w)).join(', ')}</div>
                 <LinkLine tracedOn={g.tracedOn} confidence={g.confidence} note={g.note} evidence={g.evidence} />
               </li>
             ))}
           </ul>
-        </details>
+        </Fold>
       )}
-    </div>
-  )
-}
-
-function OutLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 font-mono text-[11px] text-accent hover:underline"
-    >
-      <span className="break-all">{children}</span>
-      <ArrowUpRight size={11} className="shrink-0" />
-    </a>
+    </Fold>
   )
 }
 
@@ -390,20 +392,20 @@ function FlowLine({ f }: { f: FlowItem }) {
   const record = f.recordUrl ?? f.evidenceUrl
   const check = f.checkSettlement
   return (
-    <li className="text-[11px] text-foreground/65">
-      <span className="font-mono text-foreground/50">{f.at.slice(0, 16).replace('T', ' ')} UTC</span>{' '}
-      <span className={`font-semibold ${f.outcome === 'paid' ? 'text-ok' : 'text-foreground/80'}`}>{f.outcome}</span> payee {short(f.payee)}
+    <li className="border-b border-foreground/15 py-3 text-[15px] leading-relaxed last:border-0">
+      <span className="tabular-nums">{f.at.slice(0, 16).replace('T', ' ')} UTC</span>{' '}
+      <span className={`font-semibold ${f.outcome === 'paid' ? 'text-ok' : 'text-foreground'}`}>{f.outcome}</span> payee {short(f.payee)}
       {f.payeeInternal ? (
-        <span className="font-semibold text-foreground/80"> ({f.payeeInternal})</span>
+        <span className="font-semibold text-foreground"> ({f.payeeInternal})</span>
       ) : (
-        f.payeeTiedToPayer && <span className="font-semibold text-foreground/80"> (the payee is tied to the wallet that paid for the check)</span>
+        f.payeeTiedToPayer && <span className="font-semibold text-foreground"> (the payee is tied to the wallet that paid for the check)</span>
       )}
       {f.vaultKind && <span>, {FLOW_VAULT_LABEL[f.vaultKind]}</span>}{' '}
       {record && <OutLink href={record}>flow record</OutLink>}{' '}
       {check?.batchExplorerUrl ? (
         <OutLink href={check.batchExplorerUrl}>Gateway batch</OutLink>
       ) : (
-        check && <span className="text-foreground/50">check {check.outcome}{check.outcome === 'credited' ? ', no batch hash read yet' : ''}</span>
+        check && <span>check {check.outcome}{check.outcome === 'credited' ? ', no batch hash read yet' : ''}</span>
       )}{' '}
       {f.explorerUrl && <OutLink href={f.explorerUrl}>transaction</OutLink>}
     </li>
@@ -414,43 +416,42 @@ function FlowLine({ f }: { f: FlowItem }) {
 function FlowList({ items, title = 'Every flow, newest first' }: { items: FlowItem[]; title?: string }) {
   const newestFirst = [...items].sort((a, b) => b.at.localeCompare(a.at))
   return (
-    <details className="mt-3">
-      <summary className="cursor-pointer text-[11px] font-semibold text-foreground/70">{title} ({items.length})</summary>
-      <ul className="mt-2 flex max-h-72 flex-col gap-1 overflow-y-auto pr-1">
+    <Fold size="sm" className="mt-5 border-t" title={title} aside={String(items.length)}>
+      <ul className="max-h-[26rem] overflow-y-auto pr-2">
         {newestFirst.map((f) => (
           <FlowLine key={f.checkNonce} f={f} />
         ))}
       </ul>
-    </details>
+    </Fold>
   )
 }
 
 /** External use per UTC week: small, and it says which wallets came back. */
 function WeeklyTable({ weeks }: { weeks: WeekRow[] }) {
   return (
-    <div className="mt-2 overflow-x-auto">
-      <table className="w-full min-w-[32rem] text-left text-[11px] text-foreground/70">
+    <div className="proof-scroll mt-5" tabIndex={0} role="region" aria-label="External use per week">
+      <table className="w-full min-w-[36rem] text-left text-[15px] leading-snug">
         <caption className="sr-only">External use per UTC week</caption>
         <thead>
-          <tr className="border-b border-border text-foreground/45">
-            <th scope="col" className="py-1.5 pr-3 font-medium">Week (UTC)</th>
-            <th scope="col" className="py-1.5 pr-3 font-medium">External checks</th>
-            <th scope="col" className="py-1.5 pr-3 font-medium">Active wallets</th>
-            <th scope="col" className="py-1.5 pr-3 font-medium">Active days</th>
-            <th scope="col" className="py-1.5 font-medium">Came back from an earlier week</th>
+          <tr className="border-b border-foreground/15 text-foreground/75">
+            <th scope="col" className="py-2.5 pr-4 font-medium">Week (UTC)</th>
+            <th scope="col" className="py-2.5 pr-4 font-medium">External checks</th>
+            <th scope="col" className="py-2.5 pr-4 font-medium">Active wallets</th>
+            <th scope="col" className="py-2.5 pr-4 font-medium">Active days</th>
+            <th scope="col" className="py-2.5 font-medium">Came back from an earlier week</th>
           </tr>
         </thead>
-        <tbody className="font-mono tabular-nums">
+        <tbody className="tabular-nums text-foreground/90">
           {weeks.map((w) => (
-            <tr key={w.weekStart} className="border-b border-border/60 last:border-0">
-              <td className="py-1.5 pr-3">
+            <tr key={w.weekStart} className="border-b border-foreground/15 last:border-0">
+              <td className="py-3 pr-4">
                 {w.weekStart} to {w.weekEnd}
-                {w.inProgress && <span className="font-sans text-foreground/50"> (so far)</span>}
+                {w.inProgress && <span className="text-foreground/75"> (so far)</span>}
               </td>
-              <td className="py-1.5 pr-3">{w.checks}</td>
-              <td className="py-1.5 pr-3">{w.activeWallets.length}</td>
-              <td className="py-1.5 pr-3">{w.activeDays.length}</td>
-              <td className="py-1.5">{w.returningWallets.length > 0 ? w.returningWallets.map((a) => short(a)).join(', ') : 'none'}</td>
+              <td className="py-3 pr-4">{w.checks}</td>
+              <td className="py-3 pr-4">{w.activeWallets.length}</td>
+              <td className="py-3 pr-4">{w.activeDays.length}</td>
+              <td className="py-3">{w.returningWallets.length > 0 ? w.returningWallets.map((a) => short(a)).join(', ') : 'none'}</td>
             </tr>
           ))}
         </tbody>
@@ -459,7 +460,7 @@ function WeeklyTable({ weeks }: { weeks: WeekRow[] }) {
   )
 }
 
-function UsageCell({ title, caption, side, parties }: { title: string; caption: string; side: UsageSide; parties?: number | null }) {
+function UsageCell({ title, caption, side, parties, tone }: { title: string; caption: string; side: UsageSide; parties?: number | null; tone: 'ink' | 'card' }) {
   const rows: [string, string][] = [
     ['Checks', `${side.checks} (Gateway ${side.byRail.gateway.checks}, facilitator ${side.byRail.facilitator.checks})`],
     ['USD', usd(side.usd)],
@@ -467,18 +468,21 @@ function UsageCell({ title, caption, side, parties }: { title: string; caption: 
     ['Active days', String(side.activeDays.length)],
   ]
   return (
-    <div className="bg-background p-4">
-      <div className="text-xs font-semibold text-foreground/85">{title}</div>
-      <div className="mt-0.5 text-[11px] text-foreground/50">{caption}</div>
-      <div className="mt-2">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex items-baseline justify-between gap-x-3 border-b border-border/60 py-1.5 last:border-0">
-            <span className="text-[11px] uppercase tracking-wide text-foreground/45">{k}</span>
-            <span className="text-right font-mono text-xs tabular-nums text-foreground/80">{v}</span>
-          </div>
-        ))}
+    <li>
+      <div className={cn('rounded-t-[30px] px-6 pb-6 pt-7 sm:px-8 sm:pt-8', tone === 'ink' ? 'bg-ink text-cream dark:bg-block' : 'bg-card')}>
+        <h3 className="text-[17px] font-semibold">{title}</h3>
+        <p className="mt-3 text-[clamp(2.75rem,2rem+3vw,4.25rem)] font-semibold leading-none tracking-[-0.045em]">{side.checks.toLocaleString('en-US')}</p>
+        <p className={cn('mt-3 max-w-[38ch] text-[15px] leading-snug', tone === 'ink' ? 'text-cream/85' : 'text-foreground/75')}>{caption}</p>
+        <dl className="mt-5">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex items-baseline justify-between gap-x-4 border-t border-current/15 py-2.5 text-[15px]">
+              <dt className={tone === 'ink' ? 'text-cream/85' : 'text-foreground/75'}>{k}</dt>
+              <dd className="text-right font-medium tabular-nums">{v}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
-    </div>
+    </li>
   )
 }
 
@@ -501,17 +505,17 @@ function flowDetail(c: SeasonReport['milestone1']['checks']): string | undefined
 
 function WalletLine({ w }: { w: WalletRow }) {
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border/60 py-2 last:border-0">
-      <span className="font-mono text-xs text-foreground/80" title={w.wallet}>
+    <li className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 border-b border-foreground/15 py-3.5 text-[15px] leading-relaxed last:border-0">
+      <span className="font-mono text-foreground" title={w.wallet}>
         {short(w.wallet)}
-        {w.team && <span className="ml-2 font-sans font-semibold text-foreground/70"> {w.team}</span>}
-        {w.identity === 'not-team' && <span className="ml-2 font-sans text-foreground/55"> not a team wallet, on the founder's word{w.notTeamSaidOn ? ` of ${w.notTeamSaidOn}` : ''}</span>}
-        {w.identity === 'not-identified' && <span className="ml-2 font-sans text-foreground/55"> not identified</span>}
+        {w.team && <span className="ml-2 font-sans font-semibold"> {w.team}</span>}
+        {w.identity === 'not-team' && <span className="ml-2 font-sans text-foreground/80"> not a team wallet, on the founder's word{w.notTeamSaidOn ? ` of ${w.notTeamSaidOn}` : ''}</span>}
+        {w.identity === 'not-identified' && <span className="ml-2 font-sans text-foreground/80"> not identified</span>}
         {w.linkedWith && w.linkedWith.length > 0 && (
-          <span className="ml-2 font-sans text-foreground/55"> linked with {w.linkedWith.map((a) => short(a)).join(', ')}</span>
+          <span className="ml-2 font-sans text-foreground/80"> linked with {w.linkedWith.map((a) => short(a)).join(', ')}</span>
         )}
       </span>
-      <span className="font-mono text-[11px] tabular-nums text-foreground/55">
+      <span className="tabular-nums">
         {plural(w.checks, 'check', 'checks')}, {usd(w.usd)}, {plural(w.activeDays.length, 'day', 'days')}
         {w.activeDays.length > 1 && `: ${utcMinute(w.firstTs)} to ${utcMinute(w.lastTs)} UTC`}
       </span>
@@ -558,95 +562,88 @@ export default function ArcSeasonProgress() {
   const flowLogDown = Boolean(report?.logs.flows && !report.logs.flows.readable)
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-6 sm:p-8" aria-labelledby="arc-season">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="arc-season" className="text-lg font-bold tracking-tight text-foreground">
-            Arc Acceleration Season
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-foreground/60">
-            Progress against the success metrics Circle set on 2026-10-19, read from the settlement logs on every load.
-          </p>
-        </div>
-        <a
-          href={SEASON_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 font-mono text-[11px] text-foreground/70 transition-colors hover:bg-foreground/[0.04]"
-        >
-          GET /api/arc/season <ArrowUpRight size={12} className="shrink-0" />
-        </a>
-      </div>
+    <SectionShell id="season">
+      <DisplayHeading id="arc-season">Arc Acceleration Season.</DisplayHeading>
+      <Lede className="mt-4">Progress against the success metrics Circle set on 2026-10-19, read from the settlement logs on every load.</Lede>
 
-      {!report && state === 'loading' && (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {[0, 1].map((i) => (
-            <div key={i} className="rounded-2xl border border-border bg-background p-5">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="mt-4 h-3 w-full" />
-              <Skeleton className="mt-3 h-3 w-full" />
-              <Skeleton className="mt-3 h-3 w-5/6" />
-            </div>
-          ))}
-        </div>
-      )}
+      {!report && state === 'loading' && <p className="mt-8 border-y border-foreground/15 py-6 text-[17px] text-foreground/75">The measures load live from GET /api/arc/season.</p>}
 
       {!report && state !== 'loading' && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-background px-5 py-4">
-          <p className="text-sm leading-relaxed text-foreground/60">
-            {state === 'missing'
-              ? 'The backend answered without this endpoint, so it is running an older build. Nothing is shown rather than a copy that could be stale.'
-              : 'The numbers in this section load live from GET /api/arc/season, and they have not loaded yet. Nothing here is cached in the page, so until they load this section stays empty rather than showing old numbers.'}
-          </p>
-          {state === 'unreachable' && (
-            <button
-              type="button"
-              onClick={load}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground/70 transition-colors hover:bg-foreground/[0.04]"
-            >
-              <RefreshCw size={13} /> Retry now
-            </button>
-          )}
-        </div>
+        <Notice
+          className="mt-8 max-w-[760px]"
+          action={
+            state === 'unreachable' ? (
+              <Button variant="secondary" onClick={load}>
+                Try again
+              </Button>
+            ) : undefined
+          }
+        >
+          {state === 'missing'
+            ? 'The backend answered without this endpoint, so it is running an older build. Nothing is shown rather than a copy that could be stale.'
+            : 'The numbers in this section load live from GET /api/arc/season, and they have not loaded yet. Nothing here is cached in the page, so until they load this section stays empty rather than showing old numbers.'}
+        </Notice>
       )}
 
       {report && m1 && m2 && external && after && (
         <>
-          <p className="mt-4 text-xs leading-relaxed text-foreground/50">
-            As of {report.asOf}. Deliverable 2 was due {report.program.deliverable2Due}. {report.note}
-          </p>
+          <div className="mt-8 grid max-w-[860px] gap-3 empty:hidden">
+            {settlementLogsDown.length > 0 && (
+              <Notice tone="careful">
+                The {settlementLogsDown.join(' and ')} log could not be read on this request, so what it holds is missing from every
+                number below until it answers.
+              </Notice>
+            )}
 
-          {settlementLogsDown.length > 0 && (
-            <p className="mt-3 rounded-xl bg-warn/10 px-4 py-2.5 text-xs leading-relaxed text-warn">
-              The {settlementLogsDown.join(' and ')} log could not be read on this request, so what it holds is missing from every
-              number below until it answers.
-            </p>
-          )}
+            {flowLogDown && (
+              <Notice tone="careful">
+                The verify-then-pay flow log could not be read on this request, so the flows it holds are missing from the flow and
+                refusal counts below until it answers.
+                {external.mayIncludeTeamKeys && ' The agent key of a vault labeled team, or of the launch-day vault, is known from that log, so it could be counted as external, and the external numbers below could be too high.'}
+              </Notice>
+            )}
 
-          {flowLogDown && (
-            <p className="mt-3 rounded-xl bg-warn/10 px-4 py-2.5 text-xs leading-relaxed text-warn">
-              The verify-then-pay flow log could not be read on this request, so the flows it holds are missing from the flow and
-              refusal counts below until it answers.
-              {external.mayIncludeTeamKeys && ' The agent key of a vault labeled team, or of the launch-day vault, is known from that log, so it could be counted as external, and the external numbers below could be too high.'}
-            </p>
-          )}
+            {skippedFlows.length > 0 && (
+              <Notice tone="careful">
+                {`${plural(skippedFlows.length, 'flow record', 'flow records')} could not be read and ${skippedFlows.length === 1 ? 'is' : 'are'} not counted below: `}
+                {skippedFlows.map((row) => (row.flowId ? short(row.flowId) : 'a row with no id')).join(', ')}.
+              </Notice>
+            )}
+          </div>
 
-          {skippedFlows.length > 0 && (
-            <p className="mt-3 rounded-xl bg-warn/10 px-4 py-2.5 text-xs leading-relaxed text-warn">
-              {`${plural(skippedFlows.length, 'flow record', 'flow records')} could not be read and ${skippedFlows.length === 1 ? 'is' : 'are'} not counted below: `}
-              {skippedFlows.map((row) => (row.flowId ? short(row.flowId) : 'a row with no id')).join(', ')}.
-            </p>
-          )}
+          <Shelf cols={2} className="mt-10" label="Paid checks on Arc Mainnet, ours and everybody else's">
+            <UsageCell tone="ink" title="Paid by others" caption={external.mayIncludeTeamKeys ? 'Wallets A-Identity does not control, and possibly the agent key of a vault labeled team, or of the launch-day vault, until the flow log answers.' : 'Wallets A-Identity does not control.'} side={external} parties={m2.externalChecks.incomplete ? undefined : m2.externalChecks.payers?.parties} />
+            <UsageCell tone="card" title="Paid by us" caption="Our own buyer wallets, labeled, never hidden." side={report.usage.internal} />
+          </Shelf>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div className="mt-16 grid items-start gap-x-14 gap-y-14 lg:grid-cols-2">
             <MilestoneCard id={1} title={m1.title} due={m1.due}>
               {/* The note names the launch-day vault and why it is not counted, which stays true at any count. */}
               {/* The lead says it first: how many vaults, how many owner wallets and how many of them are linked, without hiding the count. */}
-              <MetricRow label="Owner-held vaults deployed by the owner's own wallet" metric={m1.vaults} keepNote lead={m1.vaults.items.length > 0 ? m1.vaults.owners?.summary : undefined} detail={ownerActionsLine(m1.vaults.ownerActions)} />
+              <MetricRow label="Owner-held vaults deployed by the owner's own wallet" metric={m1.vaults} keepNote lead={m1.vaults.items.length > 0 ? m1.vaults.owners?.summary : undefined} detail={ownerActionsLine(m1.vaults.ownerActions)}>
               {m1.vaults.owners && m1.vaults.items.length > 0 && <VaultOwnersLine owners={m1.vaults.owners} />}
+              {m1.vaults.items.length > 0 && (
+                <Fold size="sm" className="mt-5 border-t" title="Every vault" aside={String(m1.vaults.items.length)}>
+                  <ul>
+                    {m1.vaults.items.map((v) => (
+                      <li key={v.address} className="border-b border-foreground/15 py-4 text-[15px] leading-relaxed last:border-0 [overflow-wrap:anywhere]">
+                        <OutLink href={v.explorerUrl}>{short(v.address)}</OutLink> owner {short(v.owner)}
+                        {(v.ownerKind === 'team' || v.ownerKind === 'external') && <span className="font-semibold text-foreground"> ({v.ownerKind})</span>}
+                        {v.ownerKind === 'unstated' && <span className="font-semibold text-foreground"> (owner not identified)</span>}, deployed{' '}
+                        <OutLink href={v.deployExplorerUrl}>{v.deployedAt}</OutLink>
+                        {v.note && <div className="mt-1.5">{v.note}</div>}
+                        <VaultOwnerActions vault={v} />
+                      </li>
+                    ))}
+                  </ul>
+                </Fold>
+              )}
+              </MetricRow>
               {m1.checks.linked ? (
                 // The note says these are our own runs and through which vault, which stays true at any count.
-                <MetricRow label="Verify-then-pay flows through Circle Gateway" metric={m1.checks} keepNote detail={flowDetail(m1.checks)} />
+                <MetricRow label="Verify-then-pay flows through Circle Gateway" metric={m1.checks} keepNote detail={flowDetail(m1.checks)}>
+                  {m1.checks.items && m1.checks.items.length > 0 && <FlowList items={m1.checks.items} />}
+                </MetricRow>
               ) : (
                 <MetricRow
                   label="Verify-then-pay checks through Circle Gateway"
@@ -659,106 +656,94 @@ export default function ArcSeasonProgress() {
                 metric={m1.refusals}
                 keepNote
                 detail={m1.refusals.byKind && !m1.refusals.incomplete ? `${m1.refusals.byKind['vault-policy-on-chain'] ?? 0} reverted on chain, ${m1.refusals.byKind['deny-before-signing'] ?? 0} DENY stopped before signing` : undefined}
-              />
-              {m1.vaults.items.length > 0 && (
-                <ul className="mt-3 flex flex-col gap-1.5">
-                  {m1.vaults.items.map((v) => (
-                    <li key={v.address} className="text-[11px] text-foreground/65">
-                      <OutLink href={v.explorerUrl}>{short(v.address)}</OutLink> owner {short(v.owner)}
-                      {(v.ownerKind === 'team' || v.ownerKind === 'external') && <span className="font-semibold text-foreground/80"> ({v.ownerKind})</span>}
-                      {v.ownerKind === 'unstated' && <span className="font-semibold text-foreground/80"> (owner not identified)</span>}, deployed{' '}
-                      <OutLink href={v.deployExplorerUrl}>{v.deployedAt}</OutLink>
-                      {v.note && <div className="mt-0.5 pl-3 text-foreground/50">{v.note}</div>}
-                      <VaultOwnerActions vault={v} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {m1.refusals.items.length > 0 && (
-                <ul className="mt-3 flex flex-col gap-1.5">
-                  {/* One of each kind reads as the commitment; the rest are in the flow list below. */}
-                  {m1.refusals.items.filter((r, i, all) => all.findIndex((x) => x.kind === r.kind) === i).map((r) => (
-                    <li key={`${r.kind}-${r.at}-${r.evidenceUrl ?? r.txHash ?? ''}`} className="text-[11px] text-foreground/65">
-                      <span className="font-mono text-foreground/50">{r.kind}</span> {r.note}{' '}
-                      {r.payeeInternal && <span className="font-semibold text-foreground/80">Our own probe: {r.payeeInternal}. </span>}
-                      {r.explorerUrl ? (
-                        <OutLink href={r.explorerUrl}>{short(r.txHash ?? '')}</OutLink>
-                      ) : r.evidenceUrl ? (
-                        <OutLink href={r.evidenceUrl}>flow record</OutLink>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {m1.checks.items && m1.checks.items.length > 0 && <FlowList items={m1.checks.items} />}
+              >
+                {m1.refusals.items.length > 0 && (
+                  <ul className="mt-5 border-t border-foreground/15">
+                    {/* One of each kind reads as the commitment; the rest are in the flow list above. */}
+                    {m1.refusals.items.filter((r, i, all) => all.findIndex((x) => x.kind === r.kind) === i).map((r) => (
+                      <li key={`${r.kind}-${r.at}-${r.evidenceUrl ?? r.txHash ?? ''}`} className="border-b border-foreground/15 py-4 text-[15px] leading-relaxed last:border-0 [overflow-wrap:anywhere]">
+                        <span className="font-mono text-foreground">{r.kind}</span> {r.note}{' '}
+                        {r.payeeInternal && <span className="font-semibold text-foreground">Our own probe: {r.payeeInternal}. </span>}
+                        {r.explorerUrl ? (
+                          <OutLink href={r.explorerUrl}>{short(r.txHash ?? '')}</OutLink>
+                        ) : r.evidenceUrl ? (
+                          <OutLink href={r.evidenceUrl}>flow record</OutLink>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </MetricRow>
             </MilestoneCard>
 
             <MilestoneCard id={2} title={m2.title} due={m2.due}>
               {/* Every note stays: each says what its row means, which reads stronger than it is without it. */}
               <MetricRow label="External teams live on Arc Mainnet" metric={m2.externalTeamsLive} keepNote />
               {/* The note says who stands behind the checks and when a paying wallet also owns a vault, so it stays past 0. */}
-              <MetricRow label="Paid checks from wallets we do not control" metric={m2.externalChecks} keepNote lead={m2.externalChecks.count > 0 ? m2.externalChecks.payers?.summary : undefined} />
+              <MetricRow label="Paid checks from wallets we do not control" metric={m2.externalChecks} keepNote lead={m2.externalChecks.count > 0 ? m2.externalChecks.payers?.summary : undefined}>
               {m2.externalChecks.payers && m2.externalChecks.count > 0 && <PayersLine payers={m2.externalChecks.payers} />}
+              </MetricRow>
               {/* The note states the dates, because two UTC dates can be hours apart. */}
               <MetricRow label="External team active on several days" metric={m2.teamActiveOnSeveralDays} keepNote />
               {/* The note says what the reference is, because a count with nothing to open reads stronger than it is. */}
               <MetricRow label="External integration referenced in public" metric={m2.publicReference} keepNote />
               {m2.externalFlows && (
-                <div className="mt-3">
-                  <p className="text-[11px] leading-relaxed text-foreground/50">{m2.externalFlows.note}</p>
+                <Fold size="sm" title="Verify-then-pay flows by others" aside={String(m2.externalFlows.count)}>
+                  <p>{m2.externalFlows.note}</p>
                   {m2.externalFlows.items.length > 0 && <FlowList items={m2.externalFlows.items} title="External flows, newest first" />}
-                </div>
+                </Fold>
               )}
             </MilestoneCard>
           </div>
 
-          <h3 className="mt-8 text-sm font-semibold text-foreground">Internal vs external</h3>
-          <p className="mt-1 max-w-[80ch] text-xs leading-relaxed text-foreground/55">{report.usage.basis}</p>
-          <div className="mt-3 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2">
-            <UsageCell title="Internal" caption="Our own buyer wallets, labeled, never hidden." side={report.usage.internal} />
-            <UsageCell
-              title="External"
-              caption={external.mayIncludeTeamKeys ? 'Wallets A-Identity does not control, and possibly the agent key of a vault labeled team, or of the launch-day vault, until the flow log answers.' : 'Wallets A-Identity does not control.'}
-              side={external}
-              parties={m2.externalChecks.incomplete ? undefined : m2.externalChecks.payers?.parties}
-            />
-          </div>
-
-          <div className="mt-4">
-            <div className="text-[11px] uppercase tracking-wide text-foreground/45">External wallets</div>
+          <Folds className="mt-16">
+          <Fold title="Who paid: every outside wallet" aside={plural(external.byWallet.length, 'wallet', 'wallets')}>
             {external.byWallet.length === 0 ? (
-              <p className="mt-1.5 text-xs leading-relaxed text-foreground/55">
+              <p>
                 {settlementsUnreadable
                   ? 'None found in the logs that could be read on this request, which says nothing about the one that could not.'
                   : 'No external payment yet: every check settled on Arc Mainnet so far came from our own wallets.'}
               </p>
             ) : (
-              <ul className="mt-1.5">
+              <ul>
                 {external.byWallet.map((w) => (
                   <WalletLine key={w.wallet} w={w} />
                 ))}
               </ul>
             )}
-            {m2.unattributed.wallets > 0 && (
-              <p className="mt-2 text-[11px] leading-relaxed text-foreground/50">{m2.unattributed.note}</p>
-            )}
-          </div>
+            {m2.unattributed.wallets > 0 && <p className="mt-4 text-[15px]">{m2.unattributed.note}</p>}
+          </Fold>
 
           {report.linkedWallets && <LinkedWalletsSection data={report.linkedWallets} />}
 
-          <p className="mt-4 text-xs leading-relaxed text-foreground/55">
+          <Fold title="After the program" aside={`${countLabel(after)} of ${after.target}`}>
+          <p>
             After the program: {countLabel(after)} / {after.target} external wallets active in the last {after.windowDays} days.
           </p>
-          <p className="mt-1 max-w-[80ch] text-[11px] leading-relaxed text-foreground/50">{report.afterProgram.note}</p>
+          <p className="mt-4">{report.afterProgram.note}</p>
           {weekly && (
-            <div className="mt-3">
-              <div className="text-[11px] uppercase tracking-wide text-foreground/45">Weekly usage</div>
-              <p className="mt-1 max-w-[80ch] text-[11px] leading-relaxed text-foreground/50">{weekly.note}</p>
+            <>
+              <h4 className="mt-7 font-semibold text-foreground">Weekly usage</h4>
+              <p className="mt-2">{weekly.note}</p>
               {weekly.weeks.length > 0 && <WeeklyTable weeks={weekly.weeks} />}
-            </div>
+            </>
           )}
+          </Fold>
+
+          <Fold title="How these numbers are counted" aside={report.asOf.slice(0, 10)}>
+            <p>{report.note}</p>
+            <p className="mt-4 [overflow-wrap:anywhere]">{report.usage.basis}</p>
+            <dl className="mt-4">
+              <Fact label="Read at">{report.asOf}</Fact>
+              <Fact label="Deliverable 2 was due">{report.program.deliverable2Due}</Fact>
+              <Fact label="The same as JSON">
+                <OutLink href={SEASON_URL}>GET /api/arc/season</OutLink>
+              </Fact>
+            </dl>
+          </Fold>
+          </Folds>
         </>
       )}
-    </section>
+    </SectionShell>
   )
 }

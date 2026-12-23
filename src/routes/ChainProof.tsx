@@ -1,32 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import { ArrowUpRight, ChevronDown, RefreshCw } from 'lucide-react'
+import '../styles/proof.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import PageHeader from '../components/PageHeader'
+import ChainLogo from '../components/app/ChainLogo'
 import ArcSeasonProgress from '../components/proof/ArcSeasonProgress'
 import StellarSow2Evidence, { type PublishedAccount, type Sow2Report } from '../components/proof/StellarSow2Evidence'
 import StellarVaultsLive from '../components/proof/StellarVaultsLive'
+import { Chip, Fact, InkBlock, Limit, OutLink, Stop, TrioBlock, linkClass, tapRow } from '../components/proof/parts'
+import { plural } from '../components/proof/words'
 import SiteFooter from '../components/sections/SiteFooter'
+import { EmptyState } from '../components/site/EmptyState'
+import { Fold, Folds } from '../components/site/Fold'
+import { Notice } from '../components/site/Notice'
+import PageStage from '../components/site/PageStage'
+import SiteHeader from '../components/site/SiteHeader'
+import StopsNav, { type PageStop } from '../components/site/StopsNav'
 import ThemeScope from '../components/ThemeScope'
-import { DisplayHeading, Eyebrow, Lede } from '../components/ui/display'
-import { SectionShell, SectionIntro, reveal, revealAt } from '../components/ui/section'
+import { Button } from '../components/ui/button'
+import { DisplayHeading } from '../components/ui/display'
+import { SectionShell } from '../components/ui/section'
 import { track } from '../lib/analytics'
 import { apiFetch } from '../lib/api'
 import { ARC_LEDGER_RETIRED } from '../lib/arc-ledger'
 import { ago } from '../lib/format'
-import { CHAINS } from '../lib/chains'
+import { CHAINS, type ChainId } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
 import { ownRailSplit, sumPaidChecks, type ByNetwork } from '../lib/paidChecks'
 
 /**
  * /proof/:rail: what we actually did on a chain, with the transaction that proves it.
  *
- * The page leads with three numbers anyone can read (payments settled, the dollars behind
- * them, the latest one with its link) and keeps the full ledger one click down: the agent,
- * the contracts, every transaction, and how to check it yourself. The numbers and the ledger
- * come from the backend, so the prerendered snapshot holds neither and says they load live,
- * with no claim about the backend being down. What the ledger does not prove is shown in the
- * open, above the fold, for every network.
+ * The page opens with three numbers standing on the rail (payments settled, the dollars behind
+ * them, the latest one with its link). Straight after them comes what the page does not prove,
+ * on ink and at full width, because a reader should meet the limits before the evidence. Then
+ * the evidence: what is particular to the network, the latest payments, the full ledger folded
+ * per network, and how to check it yourself. The numbers and the ledger come from the backend,
+ * so the saved page holds neither and says they load live, with no claim about the backend
+ * being down.
  *
  * Settlements come from the rail that actually carries them. Algorand, Stellar and Celo keep
  * their own logs; the EIP-3009 chains share the facilitator's, filtered to this rail's
@@ -35,8 +45,8 @@ import { ownRailSplit, sumPaidChecks, type ByNetwork } from '../lib/paidChecks'
  * on a rail that had them, and reading its default network's asset used to label Arc's USDC
  * as Robinhood Chain's USDG.
  *
- * The live badge on the agent card re-reads ownerOf and tokenURI from the chain on every
- * load, so this page can say "this no longer matches" out loud.
+ * The live tag on the agent re-reads ownerOf and tokenURI from the chain on every load, so this
+ * page can say "this no longer matches" out loud.
  *
  * A former agent (one A-Identity registered that is still held by an address A-Identity retired,
  * because someone else holds its key) is shown apart from our agent: labeled not ours, with who
@@ -272,24 +282,18 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T
 }
 
-const Skeleton = () => (
-  <span className="inline-block h-5 w-14 animate-pulse rounded bg-foreground/10 align-middle" />
-)
-
-function Chip({ tone, children }: { tone: 'ok' | 'warn' | 'danger' | 'muted'; children: React.ReactNode }) {
-  const cls =
-    tone === 'ok'
-      ? 'bg-ok/10 text-ok'
-      : tone === 'warn'
-        ? 'bg-warn/10 text-warn'
-        : tone === 'danger'
-          ? 'bg-danger/10 text-danger'
-          : 'bg-foreground/[0.06] text-foreground/60'
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>
-      {children}
-    </span>
-  )
+/**
+ * What each page can say before anything has loaded: the network's name, its mark, and what runs
+ * there in one plain sentence.
+ */
+const HERE: Record<string, { name: string; chain: ChainId; runs: string }> = {
+  arc: { name: 'Arc', chain: 'arc-mainnet', runs: 'Paid checks settle here in USDC, and a company can hold its own spend vault.' },
+  stellar: { name: 'Stellar', chain: 'stellar', runs: 'Paid checks settle here in USDC, and a spend vault refuses a payment over its limit.' },
+  algorand: { name: 'Algorand', chain: 'algorand', runs: 'Paid checks settle here in USDC, and none counts before we have read the transfer ourselves.' },
+  base: { name: 'Base', chain: 'base', runs: 'Paid checks settled here in USDC through a payment service of our own, paused here since 2026-11-11. Circle Gateway can still take one; no payment through it is on this page yet.' },
+  robinhood: { name: 'Robinhood Chain', chain: 'rhchain', runs: 'Paid checks settle here in USDG, through a payment service we run ourselves.' },
+  arbitrum: { name: 'Arbitrum One', chain: 'arbitrum', runs: 'Paid checks settled here in USDC through a payment service of our own, which has been paused here since 2026-11-11.' },
+  celo: { name: 'Celo', chain: 'celo', runs: 'Paid checks settle here in USDC, through the payment service Celo runs.' },
 }
 
 /** A testnet's chip says so: a green 'live' on it reads as real money. */
@@ -299,19 +303,8 @@ function NetworkChip({ net }: { net: Network }) {
   return isTestnet(net) ? <Chip tone="warn">testnet</Chip> : <Chip tone={net.status === 'live' ? 'ok' : 'warn'}>{net.status}</Chip>
 }
 
-function ExplorerLink({ href, children }: { href: string | null | undefined; children: React.ReactNode }) {
-  if (!href) return <span className="font-mono text-xs text-foreground/70">{children}</span>
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 font-mono text-xs text-accent underline-offset-2 hover:underline"
-    >
-      <span className="break-all">{children}</span>
-      <ArrowUpRight size={12} className="shrink-0" />
-    </a>
-  )
+function ExplorerLink({ href, children, className }: { href: string | null | undefined; children: React.ReactNode; className?: string }) {
+  return href ? <OutLink href={href} className={className}>{children}</OutLink> : <span className="break-all font-mono text-[0.92em]">{children}</span>
 }
 
 /**
@@ -331,15 +324,6 @@ function AgentMatchChip({ agent, live }: { agent: { owner: string; tokenUri: str
     <Chip tone="ok">re-read live: ownerOf and tokenURI match</Chip>
   ) : (
     <Chip tone="danger">re-read live: ownerOf or tokenURI no longer matches</Chip>
-  )
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/60 py-2.5 last:border-0">
-      <span className="text-[11px] uppercase tracking-wide text-foreground/45">{label}</span>
-      <span className="font-mono text-xs text-foreground/80">{children}</span>
-    </div>
   )
 }
 
@@ -471,6 +455,8 @@ export default function ChainProof() {
   const [gateway, setGateway] = useState<GatewayProof | null>(null)
   const [gatewayUnread, setGatewayUnread] = useState(false)
   // Kept with the path it was read from, so a rail's own log never shows on another rail.
+  /** The settlement log was asked and did not answer: said in words, never shown as a zero. */
+  const [logDown, setLogDown] = useState(false)
   const [ownRail, setOwnRail] = useState<{ path: string; data: OwnRailProof } | null>(null)
   const [failure, setFailure] = useState<null | 'unreachable' | 'missing'>(null)
   const [, setTick] = useState(0)
@@ -501,10 +487,12 @@ export default function ChainProof() {
     if (ownRailPath) {
       getJson<OwnRailProof>(ownRailPath)
         .then((data) => {
-          if (seq === loadSeq.current) setOwnRail({ path: ownRailPath, data })
+          if (seq !== loadSeq.current) return
+          setOwnRail({ path: ownRailPath, data })
+          setLogDown(false)
         })
         .catch(() => {
-          /* the summary shows dashes; the ledger below is the page */
+          if (seq === loadSeq.current) setLogDown(true)
         })
       return
     }
@@ -516,6 +504,7 @@ export default function ChainProof() {
     ]).then(([fac, gw]) => {
       if (seq !== loadSeq.current) return
       if (fac.status === 'fulfilled') setFacilitator(fac.value)
+      setLogDown(fac.status === 'rejected')
       if (gw.status === 'fulfilled') setGateway(gw.value)
       setGatewayUnread(gw.status === 'rejected')
     })
@@ -560,139 +549,114 @@ export default function ChainProof() {
       ? fromEvmRails(facilitator, gateway, railNets)
       : null
   const latest = sales?.sales[0]
+  const noAnswer = !sales && (logDown || failure === 'unreachable') ? 'No answer' : null
+  const here = HERE[rail]
+  const name = here?.name ?? proof?.title ?? rail
+  const hasLimits = Boolean(proof?.networks.some((n) => n.caveats.length > 0))
+  const hasLedger = Boolean(proof)
+  // The row of stops is made again when the ledger lands, so it only ever names what is on the page.
+  const stops = useMemo<PageStop[]>(
+    () => [
+      ...(hasLimits ? [{ id: 'limits', label: 'Limits' }] : []),
+      ...(rail === 'arc' ? [{ id: 'season', label: 'Arc season' }] : []),
+      ...(rail === 'stellar' ? [{ id: 'delivered', label: 'What was delivered' }, { id: 'vaults', label: 'Vaults' }] : []),
+      { id: 'payments', label: 'Payments' },
+      ...(hasLedger ? [{ id: 'ledger', label: 'Ledger' }, { id: 'check', label: 'Check it yourself' }] : []),
+    ],
+    [rail, hasLimits, hasLedger],
+  )
   const liveNet = proof?.networks.find((n) => n.status === 'live' && !isTestnet(n)) ?? proof?.networks[0]
   const notLoaded = `The numbers on this page load live from GET /api/proof/${rail} and the settlement logs, and they have not loaded yet. Give it a few seconds, or use the button to try again.`
 
-  return (
-    <ThemeScope surface="background" className="w-full" style={{ fontFamily: 'var(--font-body)' }}>
-      <PageHeader />
+  const retry = (
+    <Button variant="secondary" onClick={load}>
+      Try again
+    </Button>
+  )
 
-      <main>
-        <SectionShell size="lg">
-          <SectionIntro
-            eyebrow={<Eyebrow>{proof?.title ?? 'On-chain proof'}</Eyebrow>}
-            heading={
-              <DisplayHeading size="display" className="max-w-[16ch]">
-                Every claim, with its transaction.
-              </DisplayHeading>
-            }
-            lede={<Lede>Real payments on {proof?.title ?? 'this chain'}. Open a transaction link on this page to see it on-chain.</Lede>}
-          />
-
-          {failure && !proof && (
-            <motion.div
-              {...reveal}
-              className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-5 py-4"
+  if (failure === 'missing' && !proof) {
+    return (
+      <ThemeScope className="min-h-screen">
+        <SiteHeader />
+        <main>
+          <SectionShell size="lg">
+            <h1 className="sr-only">No proof page here</h1>
+            <EmptyState
+              title="There is no proof page here yet."
+              action={
+                <Button asChild>
+                  <Link to="/proof">See every network</Link>
+                </Button>
+              }
             >
-              <p className="text-sm text-foreground/60">
-                {failure === 'missing'
-                  ? `No published proof for "${rail}" yet. This page reads the backend's own rail index, so it starts working the moment one is published.`
-                  : notLoaded}
-              </p>
-              <button
-                type="button"
-                onClick={load}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground/70 transition-colors hover:bg-foreground/[0.04]"
-              >
-                <RefreshCw size={13} /> Retry now
-              </button>
-            </motion.div>
-          )}
+              {`No published proof for "${rail}" yet. This page reads the backend's own rail index, so it starts working the moment one is published.`}
+            </EmptyState>
+          </SectionShell>
+        </main>
+        <SiteFooter owl={false} />
+      </ThemeScope>
+    )
+  }
 
-          {/* The summary: three numbers and a status, readable without knowing anything. */}
-          {!failure && (
-            <motion.div {...revealAt(3)} className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3">
-              <div className="bg-card p-5">
-                <div className="text-3xl font-bold tabular-nums tracking-tight text-foreground">{sales?.count ?? <Skeleton />}</div>
-                <div className="mt-1 text-sm text-foreground/60">
+  return (
+    <ThemeScope className="min-h-screen">
+      <SiteHeader />
+      <main>
+        <PageStage
+          title={`What we did on ${name}.`}
+          lede={`${here?.runs ?? `Real payments on ${name}.`} Open a transaction link on this page to see it on-chain.`}
+          above={
+            <Link to="/proof" className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-[15px] text-foreground/75 transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+              <ArrowLeft size={17} aria-hidden="true" />
+              Every network
+            </Link>
+          }
+          coin={false}
+          prop={{
+            node: (
+              <div className="trio">
+                <TrioBlock tone="ink" value={sales ? (sales.count?.toLocaleString('en-US') ?? 'No answer') : noAnswer} foot={here && <ChainLogo id={here.chain} size={44} />}>
                   {sales?.count === 1 ? 'payment' : 'payments'} settled
                   {sales?.window ? ` in the log's latest ${sales.window.keepsLatest.toLocaleString('en-US')} rows` : ''}
                   {sales?.allInternal && sales.count ? ', all from our own wallets' : ''}
                   {sales && !sales.allInternal && sales.count && sales.split ? `: ${sales.split.internal} from our own wallets, ${sales.split.external} from other wallets` : ''}
-                </div>
-              </div>
-              <div className="bg-card p-5">
-                <div className="text-3xl font-bold tabular-nums tracking-tight text-foreground">
-                  {sales?.usd != null ? `$${sales.usd}` : <Skeleton />}
-                </div>
-                <div className="mt-1 text-sm text-foreground/60">
+                </TrioBlock>
+                <TrioBlock tone="card" value={sales ? (sales.usd != null ? `$${sales.usd.toLocaleString('en-US', { maximumFractionDigits: 6 })}` : 'No answer') : noAnswer}>
                   paid {sales?.assetSymbol ? `in ${sales.assetSymbol}` : 'on-chain'}
                   {sales && !sales.allInternal && sales.split?.internalUsd != null ? `: $${sales.split.internalUsd} from our own wallets, $${sales.split.externalUsd} from other wallets` : ''}
-                </div>
-              </div>
-              <div className="bg-card p-5">
-                <div className="text-3xl font-bold tracking-tight text-foreground">{latest?.ts ? ago(latest.ts) : sales ? '-' : <Skeleton />}</div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-foreground/60">
+                </TrioBlock>
+                <TrioBlock tone="card" value={latest?.ts ? ago(latest.ts) : sales ? '-' : noAnswer} foot={liveNet && <NetworkChip net={liveNet} />}>
                   {latest?.explorerUrl ? (
-                    <a href={latest.explorerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
-                      latest payment <ArrowUpRight size={13} />
-                    </a>
+                    <OutLink href={latest.explorerUrl} mono={false}>
+                      the latest payment
+                    </OutLink>
                   ) : (
-                    'latest payment'
+                    'the latest payment'
                   )}
-                  {liveNet && <NetworkChip net={liveNet} />}
-                </div>
+                </TrioBlock>
               </div>
-            </motion.div>
-          )}
-          {!failure && sales?.window && (
-            <p className="mt-3 text-xs text-foreground/50">
-              This log keeps only its latest {sales.window.keepsLatest.toLocaleString('en-US')} rows
-              {sales.window.since ? `, which reach back to ${sales.window.since.slice(0, 10)}` : ''}, so the count and the
-              dollars above cover that window rather than every payment since the rail opened.
-            </p>
-          )}
-          {!failure && !ownRailPath && gatewayUnread && !gateway && (
-            <p className="mt-3 text-xs text-foreground/50">
-              The Circle Gateway log could not be read just now, so any Gateway payments on this chain are missing from
-              these numbers until it answers.
-            </p>
-          )}
+            ),
+          }}
+        />
+        <StopsNav stops={stops} />
 
-          {/* The Arc Acceleration Season block, in the open and above the folded ledger: the
-              success metrics Circle set, each counted from the settlement logs on every load.
-              It reads its own endpoint and renders before the backend answers, so the page
-              (and its prerendered snapshot) says the numbers load live and where from. */}
-          {rail === 'arc' && (
-            <div className="mt-8">
-              <ArcSeasonProgress />
-            </div>
-          )}
-
-          {/* The dated SoW 2 section, in the open. Rendered even when the backend has not
-              answered, so the page (and its prerendered snapshot) says where the evidence
-              comes from instead of leaving a hole where it should be. */}
-          {rail === 'stellar' && (
-            <div className="mt-8">
-              <StellarSow2Evidence
-                sow2={proof?.sow2}
-                networks={proof?.networks ?? []}
-                state={proof ? 'ready' : failure ? 'unreachable' : 'loading'}
-                onRetry={load}
-              />
-            </div>
-          )}
-
-          {/* The vaults that enforce the policy on this rail, re-read from the ledger. */}
-          {rail === 'stellar' && !failure && (
-            <motion.div {...revealAt(4)} className="mt-8">
-              <StellarVaultsLive
-                heading="Live vault state"
-                caption="Read from the ledger on every load, not copied from a deployment record."
-              />
-              <p className="mt-3 text-sm text-foreground/60">
-                The flagship vaults are ours, and so are their owner keys. A vault whose owner is a passkey rather than a
-                key we hold is what the testnet passkey page sets up:{' '}
-                <Link to="/stellar?network=testnet" className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
-                  the passkey vault on testnet <ArrowUpRight size={13} className="shrink-0" />
-                </Link>
-              </p>
-            </motion.div>
-          )}
-
-          {!proof && !failure && (
-            <div className="mt-5 rounded-3xl border border-border bg-card p-6 sm:p-8">
-              <Skeleton />
+        <div>
+          {(failure || sales?.window || (!ownRailPath && gatewayUnread && !gateway)) && (
+            <div className="mx-auto grid max-w-[1224px] gap-3 px-5 pt-10 sm:px-8">
+              {failure && !proof && <Notice action={retry}>{notLoaded}</Notice>}
+              {sales?.window && (
+                <Notice>
+                  This log keeps only its latest {sales.window.keepsLatest.toLocaleString('en-US')} rows
+                  {sales.window.since ? `, which reach back to ${sales.window.since.slice(0, 10)}` : ''}, so the count and the
+                  dollars above cover that window rather than every payment since the rail opened.
+                </Notice>
+              )}
+              {!ownRailPath && gatewayUnread && !gateway && (
+                <Notice tone="careful">
+                  The Circle Gateway log could not be read just now, so any Gateway payments on this chain are missing from
+                  these numbers until it answers.
+                </Notice>
+              )}
             </div>
           )}
 
@@ -700,149 +664,252 @@ export default function ChainProof() {
               first thing a reader should not have to go looking for. The caveats come from GET /api/proof/:rail,
               and chains/provenance.test.ts fails the build on an empty list. */}
           {proof && proof.networks.some((n) => n.caveats.length > 0) && (
-            <motion.section {...revealAt(4)} className="mt-8 rounded-3xl border border-border bg-card p-6 sm:p-8">
-              <h2 className="text-lg font-bold tracking-tight text-foreground">What this does not prove</h2>
-              {proof.networks.filter((n) => n.caveats.length > 0).map((net) => (
-                <div key={net.chain} className="mt-4">
-                  <h3 className="text-sm font-semibold text-foreground">{net.name}</h3>
-                  <ul className="mt-2 flex list-disc flex-col gap-2 pl-5">
-                    {net.caveats.map((c) => (
-                      <li key={c} className="text-xs leading-relaxed text-foreground/60">
-                        {c}
+            <SectionShell id="limits" className="pt-12 sm:pt-16">
+              <InkBlock>
+                <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)]">
+                  <div>
+                    <DisplayHeading>What this does not prove.</DisplayHeading>
+                    <p className="mt-4 max-w-[36ch] text-[17px] leading-relaxed text-foreground/80">
+                      Read this before the good news. Each line is one limit, and opens to the whole of it.
+                    </p>
+                  </div>
+                  <div className="space-y-9">
+                    {proof.networks.filter((n) => n.caveats.length > 0).map((net) => {
+                      const limits = (
+                        <div className="border-t border-foreground/15">
+                          {net.caveats.map((c) => (
+                            <Limit key={c} text={c} />
+                          ))}
+                        </div>
+                      )
+                      // Where real money moved, the limits stand open. The testnet's own wait on one line.
+                      return isTestnet(net) && proof.networks.some((n) => !isTestnet(n) && n.caveats.length > 0) ? (
+                        <Fold key={net.chain} size="sm" className="border-t [&>div]:max-w-none [&>div]:pr-0" title={`And on ${net.name}`} aside={plural(net.caveats.length, 'limit', 'limits')}>
+                          {limits}
+                        </Fold>
+                      ) : (
+                        <div key={net.chain}>
+                          {proof.networks.length > 1 && <h3 className="mb-2 text-[17px] font-semibold text-foreground/75">{net.name}</h3>}
+                          {limits}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </InkBlock>
+            </SectionShell>
+          )}
+
+          {/* The measures Circle set for the season, each counted from the settlement logs on every
+              load. It reads its own endpoint and renders before the backend answers, so the page
+              says the numbers load live and where from. */}
+          {rail === 'arc' && <ArcSeasonProgress />}
+
+          {/* The dated SoW 2 section. Rendered even when the backend has not answered, so the page
+              says where the evidence comes from instead of leaving a hole where it should be. */}
+          {rail === 'stellar' && (
+            <StellarSow2Evidence
+              sow2={proof?.sow2}
+              networks={proof?.networks ?? []}
+              state={proof ? 'ready' : failure ? 'unreachable' : 'loading'}
+              onRetry={load}
+            />
+          )}
+
+          {/* The vaults that enforce the policy on this rail, re-read from the ledger. */}
+          {rail === 'stellar' && (
+            <Stop
+              id="vaults"
+              title="The vaults, right now."
+              text={
+                <>
+                  <p>Read from the ledger on every load, not copied from a deployment record.</p>
+                  <p className="mt-4">
+                    The flagship vaults are ours, and so are their owner keys. A vault whose owner is a passkey rather than a
+                    key we hold is what the testnet passkey page sets up:{' '}
+                    <Link to="/stellar?network=testnet" className={linkClass}>
+                      the passkey vault on testnet
+                    </Link>
+                    .
+                  </p>
+                </>
+              }
+            >
+              <StellarVaultsLive />
+            </Stop>
+          )}
+
+          {/* The latest payments, from the log that actually carries this rail. */}
+          <Stop
+            id="payments"
+            title="The latest payments."
+            text={rail === 'celo' && (
+              <Link to="/celo-proof" className={linkClass}>
+                Open the Celo payment log
+              </Link>
+            )}
+          >
+            {!sales ? (
+              <p className="border-y border-foreground/15 py-6 text-[17px] text-foreground/75">{noAnswer ? 'The settlement log gave no answer just now. This page asks again every minute.' : 'The payments load live from the settlement log.'}</p>
+            ) : !sales.configured ? (
+              <p className="text-[17px] leading-relaxed text-foreground/80">
+                No payment rail is configured for this chain on the backend right now. This section fills
+                itself in the moment one is, and shows real zeros until then.
+              </p>
+            ) : (
+              <>
+                {sales.sales.length === 0 ? (
+                  <p className="border-y border-foreground/15 py-6 text-[17px] text-foreground/75">No settled payment on this rail yet.</p>
+                ) : (
+                  <ul className="border-t border-foreground/15">
+                    {sales.sales.slice(0, 8).map((s) => (
+                      <li key={s.key} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 border-b border-foreground/15 py-4">
+                        <span className="min-w-0">
+                          <span className="text-[17px] font-semibold tabular-nums">{s.amountLabel}</span>
+                          <span className="block text-[15px] text-foreground/75">
+                            for {s.tool}
+                            {s.via && ` via ${s.via}`}
+                            {s.ts && `, ${ago(s.ts)}`}
+                          </span>
+                        </span>
+                        <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[15px]">
+                          {s.pending && <Chip tone="muted">batch pending</Chip>}
+                          {s.internal && <Chip tone="warn">{s.retired ? 'internal: retired payer, not ours' : 'internal'}</Chip>}
+                          {s.tx && <ExplorerLink href={s.explorerUrl} className={tapRow}>{s.tx.length > 20 ? `${s.tx.slice(0, 8)}...${s.tx.slice(-6)}` : s.tx}</ExplorerLink>}
+                        </span>
                       </li>
                     ))}
                   </ul>
-                </div>
-              ))}
-            </motion.section>
-          )}
+                )}
+                <Fold size="sm" title="What counts as a payment here">
+                  <p>
+                    Read from {sales.source}. {sales.basis} Payments from our own wallets are labeled internal where the
+                    log records them, and so are payments from an address A-Identity retired: not ours, and
+                    never counted as external.
+                  </p>
+                  {sales.counters.length > 0 && (
+                    <dl className="mt-3">
+                      {sales.counters.map((c) => (
+                        <Fact key={c.label} label={c.label}>
+                          {c.value}
+                        </Fact>
+                      ))}
+                    </dl>
+                  )}
+                </Fold>
+              </>
+            )}
+          </Stop>
 
-          {/* The full ledger, folded. It arrives from the backend, so it is not in the prerendered
-              HTML; the page itself stays short, and a reader opens it to see every row. */}
+          {/* The full ledger, folded per network. It arrives from the backend, so it is not in the
+              saved page; the page itself stays short, and a reader opens it to see every row. */}
           {proof && (
-            <details className="group mt-8">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground/75 transition-colors hover:bg-foreground/[0.04] [&::-webkit-details-marker]:hidden">
-                Show the full ledger
-                <ChevronDown size={15} className="transition-transform group-open:rotate-180" />
-              </summary>
-
-              <div className="mt-6 flex flex-col gap-5">
-                <p className="max-w-[70ch] text-sm leading-relaxed text-foreground/60">{proof.lede}</p>
-
-                {proof.networks.map((net, i) => (
-                  <motion.section
-                    key={net.chain}
-                    {...revealAt(i)}
-                    className="rounded-3xl border border-border bg-card p-6 sm:p-8"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h2 className="text-lg font-bold tracking-tight text-foreground">{net.name}</h2>
-                      <div className="flex flex-wrap items-center gap-2">
+            <Stop id="ledger" title="The full ledger." text={<p>Everything we recorded: the agent, the contracts and every transaction. The agent and the contracts are read again from the chain on each load.</p>}>
+              <Folds>
+                <Fold size="sm" title="The story in short">
+                  <p>{proof.lede}</p>
+                </Fold>
+                {proof.networks.map((net) => (
+                  <Fold key={net.chain} title={<>Show the full ledger: {net.name}</>} aside={plural(net.artifactsLinked.length, 'transaction', 'transactions')}>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-3">
                         <NetworkChip net={net} />
-                        <span className="font-mono text-[11px] text-foreground/45">{net.caip2}</span>
+                        <span className="break-all font-mono text-[15px]">{net.caip2}</span>
                       </div>
                     </div>
-                    <p className="mt-2 text-sm leading-relaxed text-foreground/60">{net.summary}</p>
+                    <p className="mt-4">{net.summary}</p>
 
                     {/* The agent, and whether the chain still agrees with what we recorded. */}
                     {net.agent && (
-                      <div className="mt-6 rounded-2xl border border-border bg-background p-5">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <h3 className="text-sm font-semibold text-foreground">Agent #{net.agent.tokenId}</h3>
+                      <div className="mt-8">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <h3 className="text-xl font-semibold tracking-[-0.018em] text-foreground">Agent #{net.agent.tokenId}</h3>
                           {net.live.reachable ? (
                             <AgentMatchChip agent={net.agent} live={net.live} />
                           ) : (
                             <Chip tone="warn">chain unreachable right now</Chip>
                           )}
                         </div>
-                        <div className="mt-3">
-                          <Row label="CAIP id">{net.agent.caip}</Row>
-                          <Row label="Owner">
-                            <ExplorerLink href={net.explorer ? `${net.explorer}/address/${net.agent.owner}` : null}>
-                              {net.agent.owner}
-                            </ExplorerLink>
-                          </Row>
-                          <Row label="Token URI">{net.agent.tokenUri}</Row>
+                        <dl className="mt-2">
+                          <Fact label="CAIP id">{net.agent.caip}</Fact>
+                          <Fact label="Owner">
+                            <ExplorerLink href={net.explorer ? `${net.explorer}/address/${net.agent.owner}` : null}>{net.agent.owner}</ExplorerLink>
+                          </Fact>
+                          <Fact label="Token URI">{net.agent.tokenUri}</Fact>
                           {net.live.reachable && net.live.tokenUri !== undefined && net.live.tokenUri !== net.agent.tokenUri && (
-                            <Row label="Token URI, re-read live">{net.live.tokenUri}</Row>
+                            <Fact label="Token URI, re-read live">{net.live.tokenUri}</Fact>
                           )}
                           {net.live.reachable && (
-                            <Row label="Checked">
+                            <Fact label="Checked">
                               block {net.live.blockNumber}, {ago(net.live.checkedAt)}
-                            </Row>
+                            </Fact>
                           )}
-                          {!net.live.reachable && <Row label="Live read failed">{net.live.reason}</Row>}
-                        </div>
+                          {!net.live.reachable && <Fact label="Live read failed">{net.live.reason}</Fact>}
+                        </dl>
                       </div>
                     )}
 
                     {/* A former agent: registered by A-Identity, still held by a retired address, not ours. Who holds it
                         is re-read live, and nothing here is a green chip or an owner link: we do not vouch for it. */}
                     {net.formerAgent && (
-                      <div className="mt-6 rounded-2xl border border-warn/30 bg-warn/[0.06] p-5">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <h3 className="text-sm font-semibold text-foreground">Former agent #{net.formerAgent.tokenId}</h3>
+                      <div className="mt-8 rounded-[24px] bg-warn/10 px-5 py-6 sm:px-7">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <h3 className="text-xl font-semibold tracking-[-0.018em] text-foreground">Former agent #{net.formerAgent.tokenId}</h3>
                           <Chip tone="warn">not ours: held by a retired address</Chip>
                         </div>
-                        <p className="mt-2 text-xs leading-relaxed text-foreground/65">{net.formerAgent.note}</p>
-                        <div className="mt-3">
-                          <Row label="CAIP id">{net.formerAgent.caip}</Row>
-                          <Row label="Held by, as recorded">
-                            <span className="break-all">{net.formerAgent.heldBy}</span>
-                          </Row>
+                        <p className="mt-3 [overflow-wrap:anywhere]">{net.formerAgent.note}</p>
+                        <dl className="mt-2">
+                          <Fact label="CAIP id">{net.formerAgent.caip}</Fact>
+                          <Fact label="Held by, as recorded">{net.formerAgent.heldBy}</Fact>
                           {net.live.reachable && net.live.formerAgent && (
-                            <Row label="Re-read live">
+                            <Fact label="Re-read live">
                               {net.live.formerAgent.owner === null
                                 ? `could not be read: ${net.live.formerAgent.reason ?? 'no answer'}`
                                 : net.live.formerAgent.heldByRetired
                                   ? `still held by the retired address, block ${net.live.blockNumber}, ${ago(net.live.checkedAt)}`
                                   : `now held by ${net.live.formerAgent.owner}, block ${net.live.blockNumber}, ${ago(net.live.checkedAt)}`}
-                            </Row>
+                            </Fact>
                           )}
-                          {!net.live.reachable && <Row label="Live read failed">{net.live.reason}</Row>}
-                        </div>
+                          {!net.live.reachable && <Fact label="Live read failed">{net.live.reason}</Fact>}
+                        </dl>
                       </div>
                     )}
 
                     {/* Contracts, each with whether code is actually there right now. */}
-                    <div className="mt-6">
-                      <h3 className="text-sm font-semibold text-foreground">Contracts</h3>
-                      <div className="mt-2">
+                    <Fold size="sm" className="mt-8 border-t" title="Contracts" aside={String(net.contractsLinked.length)}>
+                      <ul>
                         {net.contractsLinked.map((c) => {
                           const live = net.live.reachable
                             ? net.live.contracts.find((x) => x.address.toLowerCase() === c.address.toLowerCase())
                             : undefined
                           return (
-                            <div key={c.address} className="border-b border-border/60 py-3 last:border-0">
-                              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                                <span className="text-xs font-semibold text-foreground/80">{c.name}</span>
-                                <span className="flex items-center gap-2">
-                                  {live && (
-                                    <span className={`text-[10px] uppercase tracking-wide ${live.archived ? 'text-warn' : live.deployed ? 'text-ok' : 'text-danger'}`}>
-                                      {live.archived ? 'archived' : live.deployed ? 'code present' : 'no code'}
-                                    </span>
-                                  )}
-                                  <ExplorerLink href={c.explorerUrl}>{c.address}</ExplorerLink>
-                                </span>
-                              </div>
-                              {c.note && <p className="mt-1 text-xs leading-relaxed text-foreground/50">{c.note}</p>}
-                            </div>
+                            <li key={c.address} className="border-b border-foreground/15 py-4 text-[15px] last:border-0">
+                              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <span className="text-[17px] font-medium text-foreground">{c.name}</span>
+                                {live && (
+                                  <Chip tone={live.archived ? 'warn' : live.deployed ? 'ok' : 'danger'}>{live.archived ? 'archived' : live.deployed ? 'code present' : 'no code'}</Chip>
+                                )}
+                              </span>
+                              <span className="mt-1 block">
+                                <ExplorerLink href={c.explorerUrl}>{c.address}</ExplorerLink>
+                              </span>
+                              {c.note && <p className="mt-1.5 leading-relaxed [overflow-wrap:anywhere]">{c.note}</p>}
+                            </li>
                           )
                         })}
-                      </div>
-                    </div>
+                      </ul>
+                    </Fold>
 
                     {/* The transactions. */}
-                    <div className="mt-6">
-                      <h3 className="text-sm font-semibold text-foreground">Transactions</h3>
-                      <div className="mt-2">
+                    <Fold size="sm" title="Transactions" aside={String(net.artifactsLinked.length)}>
+                      <ul>
                         {net.artifactsLinked.map((a) => (
-                          <div key={a.txHash} className="border-b border-border/60 py-3 last:border-0">
-                            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                              <span className="text-xs text-foreground/75">{a.label}</span>
+                          <li key={a.txHash} className="border-b border-foreground/15 py-4 text-[15px] last:border-0">
+                            <span className="block text-[17px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{a.label}</span>
+                            <span className="mt-1 block">
                               <ExplorerLink href={a.explorerUrl}>{a.txHash}</ExplorerLink>
-                            </div>
-                            <p className="mt-1 text-[11px] text-foreground/45">
+                            </span>
+                            <p className="mt-1.5 leading-relaxed [overflow-wrap:anywhere]">
                               {a.kind}
                               {a.date ? ` - ${a.date}` : ''}
                               {a.deliverable ? ` - ${a.deliverable}` : ''}
@@ -854,95 +921,30 @@ export default function ChainProof() {
                                   : ''}
                               {a.note ? ` - ${a.note}` : ''}
                             </p>
-                          </div>
+                          </li>
                         ))}
-                      </div>
-                    </div>
-
-                  </motion.section>
+                      </ul>
+                    </Fold>
+                  </Fold>
                 ))}
-
-                {/* Settlements, from the log that actually carries this rail's payments. */}
-                <motion.section {...revealAt(2)} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-lg font-bold tracking-tight text-foreground">Payments</h2>
-                    {sales?.configured ? (
-                      <Chip tone="ok">{sales.assetSymbol ?? 'configured'}</Chip>
-                    ) : (
-                      <Chip tone="muted">not configured</Chip>
-                    )}
-                  </div>
-                  {!sales || !sales.configured ? (
-                    <p className="mt-2 text-sm leading-relaxed text-foreground/55">
-                      No payment rail is configured for this chain on the backend right now. This section fills
-                      itself in the moment one is, and shows real zeros until then.
-                    </p>
-                  ) : (
-                    <>
-                      <p className="mt-2 text-sm leading-relaxed text-foreground/55">
-                        Read from {sales.source}. {sales.basis} Payments from our own wallets are labeled where the
-                        log records them, and so are payments from an address A-Identity retired: not ours, and
-                        never counted as external.
-                      </p>
-                      {sales.counters.length > 0 && (
-                        <div className="mt-4">
-                          {sales.counters.map((c) => (
-                            <Row key={c.label} label={c.label}>
-                              {c.value}
-                            </Row>
-                          ))}
-                        </div>
-                      )}
-                      <div className="mt-4">
-                        {sales.sales.length === 0 ? (
-                          <p className="text-xs leading-relaxed text-foreground/45">No settled payment on this rail yet.</p>
-                        ) : (
-                          sales.sales.slice(0, 8).map((s) => (
-                            <div
-                              key={s.key}
-                              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/60 py-2.5 last:border-0"
-                            >
-                              <span className="text-xs text-foreground/75">
-                                {s.tool} <span className="text-foreground/45">{s.amountLabel}</span>
-                                {s.via && <span className="ml-2 text-foreground/45">via {s.via}</span>}
-                                {s.ts && <span className="ml-2 text-foreground/40">{ago(s.ts)}</span>}
-                                {s.pending && (
-                                  <span className="ml-2 rounded-md bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-foreground/60">
-                                    batch pending
-                                  </span>
-                                )}
-                                {s.internal && (
-                                  <span className="ml-2 rounded-md bg-warn/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warn">
-                                    {s.retired ? 'internal: retired payer, not ours' : 'internal'}
-                                  </span>
-                                )}
-                              </span>
-                              <ExplorerLink href={s.explorerUrl}>{s.tx ?? ''}</ExplorerLink>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </>
-                  )}
-                </motion.section>
-
-                <motion.section {...revealAt(3)} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-                  <h2 className="text-lg font-bold tracking-tight text-foreground">How to check this yourself</h2>
-                  <ul className="mt-3 flex flex-col gap-2">
-                    {proof.howToVerify.map((h) => (
-                      <li key={h} className="text-sm leading-relaxed text-foreground/65">
-                        {h}
-                      </li>
-                    ))}
-                  </ul>
-                </motion.section>
-              </div>
-            </details>
+              </Folds>
+            </Stop>
           )}
-        </SectionShell>
-      </main>
 
-      <SiteFooter />
+          {proof && (
+            <Stop id="check" title="How to check this yourself." text={<p>You do not have to take our word for any of it.</p>}>
+              <ol className="border-t border-foreground/15">
+                {proof.howToVerify.map((h) => (
+                  <li key={h} className="border-b border-foreground/15 py-5 text-[17px] leading-relaxed text-foreground/85 [overflow-wrap:anywhere]">
+                    {h}
+                  </li>
+                ))}
+              </ol>
+            </Stop>
+          )}
+        </div>
+      </main>
+      <SiteFooter call={{ title: 'Check an address before you pay it.', to: '/check', label: 'Check it', second: { href: '/proof', label: 'Every network' } }} />
     </ThemeScope>
   )
 }

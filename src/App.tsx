@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { isValidElement, Suspense, useEffect } from 'react'
+import { BrowserRouter, createRoutesFromElements, matchRoutes, Navigate, Route, Routes } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import ScrollToTop from './components/layout/ScrollToTop'
 import PageViews from './components/layout/PageViews'
 import FeedbackWidget from './components/feedback/FeedbackWidget'
 import { initAnalytics } from './lib/analytics'
+import { lazyPage } from './lib/lazyPage'
 import { registerWebMcpTools } from './lib/webmcp'
 import { useAuth } from './store/auth'
 
@@ -20,52 +21,151 @@ import ProtectedRoute from './components/auth/ProtectedRoute'
  * surfaces, the explorer and viem, in a single 1 MB chunk of which Lighthouse
  * measured 162 KB as unused on first paint.
  */
-const Login = lazy(() => import('./routes/Login'))
-const AuthCallback = lazy(() => import('./routes/AuthCallback'))
-const Manifesto = lazy(() => import('./routes/Manifesto'))
-const Roadmap = lazy(() => import('./routes/Roadmap'))
-const Intro = lazy(() => import('./routes/Intro'))
-const Contact = lazy(() => import('./routes/Contact'))
-const Faq = lazy(() => import('./routes/Faq'))
-const Privacy = lazy(() => import('./routes/Privacy'))
-const Blog = lazy(() => import('./routes/Blog'))
-const BlogPost = lazy(() => import('./routes/BlogPost'))
-const UseCase = lazy(() => import('./routes/UseCase'))
-const Explorer = lazy(() => import('./routes/Explorer'))
-const CeloProof = lazy(() => import('./routes/CeloProof'))
-const ChainProof = lazy(() => import('./routes/ChainProof'))
-const Check = lazy(() => import('./routes/Check'))
-const ChainCheck = lazy(() => import('./routes/ChainCheck'))
-const CeloCheck = lazy(() => import('./routes/CeloCheck'))
-const CeloPayment = lazy(() => import('./routes/CeloPayment'))
-const Arc = lazy(() => import('./routes/Arc'))
-const Stellar = lazy(() => import('./routes/Stellar'))
-const ProofIndex = lazy(() => import('./routes/ProofIndex'))
-const Architecture = lazy(() => import('./routes/Architecture'))
-const BrandKit = lazy(() => import('./routes/BrandKit'))
-const Deck = lazy(() => import('./routes/Deck'))
-const NotFound = lazy(() => import('./routes/NotFound'))
-const AppLayout = lazy(() => import('./routes/app/AppLayout'))
-const Dashboard = lazy(() => import('./routes/app/Dashboard'))
-const AgentId = lazy(() => import('./routes/app/AgentId'))
-const Wallet = lazy(() => import('./routes/app/Wallet'))
-const Settlements = lazy(() => import('./routes/app/Settlements'))
-const Permissions = lazy(() => import('./routes/app/Permissions'))
-const Marketplace = lazy(() => import('./routes/app/Marketplace'))
-const AgentProfile = lazy(() => import('./routes/app/AgentProfile'))
+const Login = lazyPage(() => import('./routes/Login'))
+const AuthCallback = lazyPage(() => import('./routes/AuthCallback'))
+const Manifesto = lazyPage(() => import('./routes/Manifesto'))
+const Roadmap = lazyPage(() => import('./routes/Roadmap'))
+const Intro = lazyPage(() => import('./routes/Intro'))
+const Contact = lazyPage(() => import('./routes/Contact'))
+const Faq = lazyPage(() => import('./routes/Faq'))
+const Privacy = lazyPage(() => import('./routes/Privacy'))
+const Blog = lazyPage(() => import('./routes/Blog'))
+const BlogPost = lazyPage(() => import('./routes/BlogPost'))
+const UseCase = lazyPage(() => import('./routes/UseCase'))
+const Explorer = lazyPage(() => import('./routes/Explorer'))
+const CeloProof = lazyPage(() => import('./routes/CeloProof'))
+const ChainProof = lazyPage(() => import('./routes/ChainProof'))
+const Check = lazyPage(() => import('./routes/Check'))
+const ChainCheck = lazyPage(() => import('./routes/ChainCheck'))
+const CeloCheck = lazyPage(() => import('./routes/CeloCheck'))
+const CeloPayment = lazyPage(() => import('./routes/CeloPayment'))
+const Arc = lazyPage(() => import('./routes/Arc'))
+const Stellar = lazyPage(() => import('./routes/Stellar'))
+const ProofIndex = lazyPage(() => import('./routes/ProofIndex'))
+const Architecture = lazyPage(() => import('./routes/Architecture'))
+const BrandKit = lazyPage(() => import('./routes/BrandKit'))
+const Deck = lazyPage(() => import('./routes/Deck'))
+const NotFound = lazyPage(() => import('./routes/NotFound'))
+const AppLayout = lazyPage(() => import('./routes/app/AppLayout'))
+const Dashboard = lazyPage(() => import('./routes/app/Dashboard'))
+const AgentId = lazyPage(() => import('./routes/app/AgentId'))
+const Wallet = lazyPage(() => import('./routes/app/Wallet'))
+const Settlements = lazyPage(() => import('./routes/app/Settlements'))
+const Permissions = lazyPage(() => import('./routes/app/Permissions'))
+const Marketplace = lazyPage(() => import('./routes/app/Marketplace'))
+const AgentProfile = lazyPage(() => import('./routes/app/AgentProfile'))
 // The account profile (the person), distinct from AgentProfile above (an agent).
-const Profile = lazy(() => import('./routes/app/Profile'))
-const Earnings = lazy(() => import('./routes/app/Earnings'))
-const Checks = lazy(() => import('./routes/app/Checks'))
+const Profile = lazyPage(() => import('./routes/app/Profile'))
+const Earnings = lazyPage(() => import('./routes/app/Earnings'))
+const Checks = lazyPage(() => import('./routes/app/Checks'))
 // Public console screen: the live Stellar vault panel. Its own chunk, and the only route
 // that reaches Stellar Wallets Kit, which kit.ts loads with a dynamic import on first use.
-const StellarVault = lazy(() => import('./routes/app/StellarVault'))
+const StellarVault = lazyPage(() => import('./routes/app/StellarVault'))
 // Public console screen: the Arc vault panel, also its own chunk, carrying the vault's ABI and
 // creation code (src/lib/contracts, generated) so no other route downloads them.
-const ArcVault = lazy(() => import('./routes/app/ArcVault'))
+const ArcVault = lazyPage(() => import('./routes/app/ArcVault'))
 // Public console screen: how the owner of a NEAR vault freezes it and withdraws from the
 // command line. Static text, no wallet code.
-const NearVault = lazy(() => import('./routes/app/NearVault'))
+const NearVault = lazyPage(() => import('./routes/app/NearVault'))
+
+/** Every address of the site. Outside the component, so main.tsx can ask which page it is on. */
+const ROUTES = (
+  <>
+    <Route path="/" element={<Landing />} />
+    <Route path="/login" element={<Login />} />
+    <Route path="/auth/callback" element={<AuthCallback />} />
+    <Route path="/manifesto" element={<Manifesto />} />
+    {/* The roadmap page and the GitHub ROADMAP.md render the same data (lib/roadmap.ts). */}
+    <Route path="/roadmap" element={<Roadmap />} />
+    <Route path="/intro" element={<Intro />} />
+    {/* The brand kit is the brand page. There were two of them for a while: a thin
+        press page on the public URL and the real kit hidden at /brand-kit, which is
+        the wrong way round. One page, one indexable URL, and the old path redirects
+        so anything already pointing at it still lands. */}
+    <Route path="/brand" element={<BrandKit />} />
+    <Route path="/brand-kit" element={<Navigate to="/brand" replace />} />
+    <Route path="/contact" element={<Contact />} />
+    <Route path="/faq" element={<Faq />} />
+    <Route path="/privacy" element={<Privacy />} />
+    {/* Addresses people type by hand or still have from an older link, each one hop from the
+        page that answers it. vercel.json redirects them as well, before the app loads, and
+        lib/short-addresses.test.ts holds the two lists to each other. */}
+    <Route path="/start" element={<Navigate to="/contact" replace />} />
+    <Route path="/connect" element={<Navigate to="/contact" replace />} />
+    <Route path="/feedback" element={<Navigate to="/contact?topic=feedback" replace />} />
+    <Route path="/company" element={<Navigate to="/contact" replace />} />
+    <Route path="/signup" element={<Navigate to="/login" replace />} />
+    <Route path="/stats" element={<Navigate to="/proof" replace />} />
+    <Route path="/algorand" element={<Navigate to="/check/algorand" replace />} />
+    <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
+    <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
+    <Route path="/blog" element={<Blog />} />
+    <Route path="/blog/instant-finality-algorand-agents" element={<Navigate to="/blog/x402-on-algorand-gasless-agent-payments" replace />} />
+    <Route path="/blog/:slug" element={<BlogPost />} />
+    {/* Turkish lives under a locale prefix rather than a query string or a
+        cookie, so each translation has its own crawlable, linkable URL. */}
+    <Route path="/tr/blog" element={<Blog />} />
+    <Route path="/tr/blog/:slug" element={<BlogPost />} />
+    <Route path="/use-cases/idle-usdc-parked-in-usyc" element={<Navigate to="/check" replace />} />
+    <Route path="/use-cases/:slug" element={<UseCase />} />
+    <Route path="/explorer" element={<Explorer />} />
+    <Route path="/celo-proof" element={<CeloProof />} />
+    <Route path="/proof" element={<ProofIndex />} />
+    <Route path="/proof/:rail" element={<ChainProof />} />
+    {/* Arc Mainnet: the featured network, live since the day it opened. */}
+    <Route path="/arc" element={<Arc />} />
+    {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}
+    <Route path="/check" element={<ChainCheck slug="arbitrum" frontDoor />} />
+    <Route path="/check/robinhood" element={<ChainCheck slug="robinhood" />} />
+    <Route path="/check/arbitrum" element={<ChainCheck slug="arbitrum" />} />
+    {/* The paid check on Celo mainnet: the visitor's own EVM wallet signs one x402 payment. */}
+    <Route path="/check/celo" element={<CeloCheck />} />
+    {/* The Algorand check. It was /check once, so links of that kind arrive here from there. */}
+    <Route path="/check/algorand" element={<Check />} />
+    <Route path="/celo-payment" element={<CeloPayment />} />
+    {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
+    <Route path="/stellar" element={<Stellar />} />
+    <Route path="/architecture" element={<Architecture />} />
+    {/* The pitch deck. Unlinked and noindex; /deck?print=1 is the PDF source. */}
+    <Route path="/deck" element={<Deck />} />
+
+    {/* The Stellar vault panel lives in the console shell but OUTSIDE the sign-in gate:
+        a vault's state is a public read, and the page must work with no session and no
+        wallet. Only its owner actions ask for a session, at the moment they need one. */}
+    <Route path="/app/vault/stellar" element={<AppLayout />}>
+      <Route index element={<StellarVault />} />
+    </Route>
+    {/* The Arc vault panel: public like the Stellar one. Reads come straight from the
+        registry's Arc RPCs; every write is signed in the owner's own EVM wallet, and
+        A-Identity signs nothing. It needs no session at any point. */}
+    <Route path="/app/vault/arc" element={<AppLayout />}>
+      <Route index element={<ArcVault />} />
+    </Route>
+    {/* The NEAR vault page: public like the other two, and static. It says how an
+        owner freezes a vault and withdraws from it with the NEAR command line. */}
+    <Route path="/app/vault/near" element={<AppLayout />}>
+      <Route index element={<NearVault />} />
+    </Route>
+
+    <Route element={<ProtectedRoute />}>
+      <Route path="/app" element={<AppLayout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="checks" element={<Checks />} />
+        <Route path="agent-id" element={<AgentId />} />
+        <Route path="wallet" element={<Wallet />} />
+        <Route path="settlements" element={<Settlements />} />
+        <Route path="permissions" element={<Permissions />} />
+        <Route path="marketplace" element={<Marketplace />} />
+        <Route path="marketplace/:agentId" element={<AgentProfile />} />
+        <Route path="earnings" element={<Earnings />} />
+        <Route path="profile" element={<Profile />} />
+      </Route>
+    </Route>
+
+    {/* Was a silent redirect home, which made a dead link look like a working one. */}
+    <Route path="*" element={<NotFound />} />
+  </>
+)
 
 export default function App() {
   // Restore the session from the HttpOnly cookie once on load (the token isn't in
@@ -109,101 +209,7 @@ export default function App() {
           animations are crushed by its own media rule in console.css. */}
       <MotionConfig reducedMotion="user">
       <Suspense fallback={null}>
-      <Routes>
-        <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/auth/callback" element={<AuthCallback />} />
-        <Route path="/manifesto" element={<Manifesto />} />
-        {/* The roadmap page and the GitHub ROADMAP.md render the same data (lib/roadmap.ts). */}
-        <Route path="/roadmap" element={<Roadmap />} />
-        <Route path="/intro" element={<Intro />} />
-        {/* The brand kit is the brand page. There were two of them for a while: a thin
-            press page on the public URL and the real kit hidden at /brand-kit, which is
-            the wrong way round. One page, one indexable URL, and the old path redirects
-            so anything already pointing at it still lands. */}
-        <Route path="/brand" element={<BrandKit />} />
-        <Route path="/brand-kit" element={<Navigate to="/brand" replace />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/faq" element={<Faq />} />
-        <Route path="/privacy" element={<Privacy />} />
-        {/* Addresses people type by hand or still have from an older link, each one hop from the
-            page that answers it. vercel.json redirects them as well, before the app loads, and
-            lib/short-addresses.test.ts holds the two lists to each other. */}
-        <Route path="/start" element={<Navigate to="/contact" replace />} />
-        <Route path="/connect" element={<Navigate to="/contact" replace />} />
-        <Route path="/feedback" element={<Navigate to="/contact?topic=feedback" replace />} />
-        <Route path="/company" element={<Navigate to="/contact" replace />} />
-        <Route path="/signup" element={<Navigate to="/login" replace />} />
-        <Route path="/stats" element={<Navigate to="/proof" replace />} />
-        <Route path="/algorand" element={<Navigate to="/check/algorand" replace />} />
-        <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
-        <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
-        <Route path="/blog" element={<Blog />} />
-        <Route path="/blog/instant-finality-algorand-agents" element={<Navigate to="/blog/x402-on-algorand-gasless-agent-payments" replace />} />
-        <Route path="/blog/:slug" element={<BlogPost />} />
-        {/* Turkish lives under a locale prefix rather than a query string or a
-            cookie, so each translation has its own crawlable, linkable URL. */}
-        <Route path="/tr/blog" element={<Blog />} />
-        <Route path="/tr/blog/:slug" element={<BlogPost />} />
-        <Route path="/use-cases/idle-usdc-parked-in-usyc" element={<Navigate to="/check" replace />} />
-        <Route path="/use-cases/:slug" element={<UseCase />} />
-        <Route path="/explorer" element={<Explorer />} />
-        <Route path="/celo-proof" element={<CeloProof />} />
-        <Route path="/proof" element={<ProofIndex />} />
-        <Route path="/proof/:rail" element={<ChainProof />} />
-        {/* Arc Mainnet: the featured network, live since the day it opened. */}
-        <Route path="/arc" element={<Arc />} />
-        {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}
-        <Route path="/check" element={<ChainCheck slug="arbitrum" frontDoor />} />
-        <Route path="/check/robinhood" element={<ChainCheck slug="robinhood" />} />
-        <Route path="/check/arbitrum" element={<ChainCheck slug="arbitrum" />} />
-        {/* The paid check on Celo mainnet: the visitor's own EVM wallet signs one x402 payment. */}
-        <Route path="/check/celo" element={<CeloCheck />} />
-        {/* The Algorand check. It was /check once, so links of that kind arrive here from there. */}
-        <Route path="/check/algorand" element={<Check />} />
-        <Route path="/celo-payment" element={<CeloPayment />} />
-        {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
-        <Route path="/stellar" element={<Stellar />} />
-        <Route path="/architecture" element={<Architecture />} />
-        {/* The pitch deck. Unlinked and noindex; /deck?print=1 is the PDF source. */}
-        <Route path="/deck" element={<Deck />} />
-
-        {/* The Stellar vault panel lives in the console shell but OUTSIDE the sign-in gate:
-            a vault's state is a public read, and the page must work with no session and no
-            wallet. Only its owner actions ask for a session, at the moment they need one. */}
-        <Route path="/app/vault/stellar" element={<AppLayout />}>
-          <Route index element={<StellarVault />} />
-        </Route>
-        {/* The Arc vault panel: public like the Stellar one. Reads come straight from the
-            registry's Arc RPCs; every write is signed in the owner's own EVM wallet, and
-            A-Identity signs nothing. It needs no session at any point. */}
-        <Route path="/app/vault/arc" element={<AppLayout />}>
-          <Route index element={<ArcVault />} />
-        </Route>
-        {/* The NEAR vault page: public like the other two, and static. It says how an
-            owner freezes a vault and withdraws from it with the NEAR command line. */}
-        <Route path="/app/vault/near" element={<AppLayout />}>
-          <Route index element={<NearVault />} />
-        </Route>
-
-        <Route element={<ProtectedRoute />}>
-          <Route path="/app" element={<AppLayout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="checks" element={<Checks />} />
-            <Route path="agent-id" element={<AgentId />} />
-            <Route path="wallet" element={<Wallet />} />
-            <Route path="settlements" element={<Settlements />} />
-            <Route path="permissions" element={<Permissions />} />
-            <Route path="marketplace" element={<Marketplace />} />
-            <Route path="marketplace/:agentId" element={<AgentProfile />} />
-            <Route path="earnings" element={<Earnings />} />
-            <Route path="profile" element={<Profile />} />
-          </Route>
-        </Route>
-
-        {/* Was a silent redirect home, which made a dead link look like a working one. */}
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <Routes>{ROUTES}</Routes>
       </Suspense>
       {/* The feedback button in the corner of every page, the console included: inside the
           router so it can say which page a note came from, outside the routes so no page
@@ -214,3 +220,11 @@ export default function App() {
     </BrowserRouter>
   )
 }
+
+/** Fetches the file of the page at this address, so that the first render can already show it. */
+App.load = (pathname: string) =>
+  Promise.all(
+    (matchRoutes(createRoutesFromElements(ROUTES), pathname) ?? []).map(({ route }) =>
+      isValidElement(route.element) ? (route.element.type as { load?: () => Promise<unknown> }).load?.() : undefined,
+    ),
+  )

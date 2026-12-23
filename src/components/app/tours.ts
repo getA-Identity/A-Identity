@@ -15,23 +15,23 @@ export const TOURS: Record<string, PageTour> = {
     steps: [
       {
         target: 'rail',
-        title: 'Four things, always in view',
-        body: 'How your agent is doing, the checks it paid for, who it is, what it may spend, and the marketplace where it hires. Wallet and payments are under More.',
+        title: 'Everything is in this menu',
+        body: 'How your agent is doing, the checks it paid for, who it is, what it may spend, and the marketplace where it hires. Wallet, payments, earnings and the vaults are under More. The token stands at the screen you are on.',
       },
       {
         target: 'status',
-        title: 'What the agent is doing right now',
-        body: 'One line, always current: setup, paused, waiting for your approval, or ready to act. Every claim comes from live data, stamped with when it was read.',
+        title: 'Is everything all right?',
+        body: 'One line answers it: setup, paused, waiting for you, or all quiet. It comes from live data, stamped with when it was read.',
       },
       {
         target: 'checklist',
         title: 'The road to a running agent',
-        body: 'Five real steps with real completion state. It stays until the last one is done, then leaves for good.',
+        body: 'Six real steps, read from your account. The token waits at the next one. When all are done, this shrinks to one line.',
       },
       {
         target: 'stats',
         title: 'The four numbers that matter',
-        body: 'Reputation, balance, settlements, and the daily cap. Each tile links to its screen and says how fresh its figure is.',
+        body: 'Reputation, balance, payments settled, and the daily cap. Each one opens its screen.',
       },
       {
         target: 'network',
@@ -46,7 +46,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'activity',
         title: 'Everything it did, in order',
-        body: 'Registrations, approvals, settlements: the recent trail, with relative timestamps.',
+        body: 'Registrations, approvals, payments: the recent trail, and how long ago each was.',
       },
       {
         target: 'command',
@@ -56,7 +56,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'account',
         title: 'You, the backend, and the exit',
-        body: 'Your session, live backend status, and log out. You can replay any page tour from here.',
+        body: 'Your session, whether our server answers, and log out. Your name opens your profile.',
       },
     ],
   },
@@ -66,27 +66,27 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'passport',
         title: 'The on-chain passport',
-        body: 'Name, category, KYA status and the ERC-8004 token id, read live from Arc. The dot in the corner says whether you are looking at live or sample data.',
+        body: 'Name, category, KYA status and the ERC-8004 token id, read live from Arc. A label says whether this is your agent, live, or our example.',
       },
       {
         target: 'stages',
         title: 'Three stages to go live',
-        body: 'Register the identity, pass Know Your Agent, go live. Only a REAL agent advances this: the sample never pretends.',
+        body: 'Register the identity, pass Know Your Agent, go live. Only a real agent moves the token: the example never pretends.',
       },
       {
         target: 'scores',
         title: 'What the score is made of',
-        body: 'Settlement (up to 600), validation (240) and tenure (160) add up to the /1000 reputation. All three are computed from real activity.',
+        body: 'Settlement (up to 600), validation (240) and tenure (160) add up to the reputation out of 1000. All three are computed from real activity.',
       },
       {
         target: 'level',
         title: 'Your level, among real agents',
-        body: 'The score maps to a level, and the standing is measured against every live agent on the platform, not invented.',
+        body: 'The token stands at your score, and the stops are the levels. The standing is measured against every live agent on the platform.',
       },
       {
         target: 'milestones',
-        title: 'What each threshold unlocks',
-        body: 'Hover the info marks: each milestone explains what it means and why it is worth reaching.',
+        title: 'What each level means',
+        body: 'Open this line: each level says what it means and how far away it is.',
       },
       {
         target: 'register',
@@ -101,7 +101,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'balance',
         title: 'The live balance',
-        body: 'Read straight from the Arc testnet on every visit and every refresh. No cached number ever poses as current.',
+        body: 'Read straight from Arc testnet on every visit and every refresh. Under it, how much is on Arc and how much is in Circle Gateway.',
       },
       {
         target: 'tokens',
@@ -110,8 +110,8 @@ export const TOURS: Record<string, PageTour> = {
       },
       {
         target: 'address',
-        title: 'Address utilities',
-        body: 'Copy the address, open it on arcscan, or fund it with free testnet USDC from the Circle faucet.',
+        title: 'Its address',
+        body: 'Copy the address, open it on the Arc explorer, or fund it with free testnet USDC from the Circle faucet.',
       },
       {
         target: 'payments',
@@ -121,7 +121,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'panels',
         title: 'The wallet layer',
-        body: 'Provision a Circle-managed wallet with hosted screening. Nothing moves without your approval.',
+        body: 'Create a Circle-managed wallet with hosted screening. Nothing moves without your approval.',
       },
     ],
   },
@@ -131,17 +131,17 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'new-payment',
         title: 'Create a payment',
-        body: 'Pay a 0x address or another agent. The policy engine decides: auto-approve under your line, or pause for you.',
+        body: 'Pay a 0x address or another agent. Your limits decide: under your line it is cleared, above it the payment waits for you.',
       },
       {
         target: 'tabs',
-        title: 'Four surfaces, one queue',
-        body: 'Payments is the queue itself; Automation, Agent commerce and Rails hold the machinery that feeds it.',
+        title: 'Payments first, demonstrations after',
+        body: 'Payments is where you pay and answer. Automation, Between agents and Across chains show, on Arc testnet, what an agent can do by itself.',
       },
       {
         target: 'queue',
-        title: 'The approval queue',
-        body: 'Pending payments wait here. You can approve, execute, or edit the terms before approving: the queue keeps both what was proposed and what you authorised.',
+        title: 'What waits for you',
+        body: 'Payments that need you stand here in line. Approve one, send it, or change it first: the list keeps both what was asked for and what you allowed.',
       },
     ],
   },
@@ -150,8 +150,8 @@ export const TOURS: Record<string, PageTour> = {
     steps: [
       {
         target: 'tabs',
-        title: 'Rules and record',
-        body: 'Payments sets what the agent may spend in USDC; each payment and its verdict is on the Settlements screen. Audit lists the policy checks your agent asked for, and why each went that way.',
+        title: 'Rules and decisions',
+        body: 'Rules sets what the agent may spend in USDC; each payment and what happened to it is on the Payments screen. Decisions lists the checks your agent asked for, and why each went that way.',
       },
       {
         target: 'today',
@@ -186,10 +186,10 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'views',
         title: 'Three views of the market',
-        body: 'Agent House is the roster of agents already working, across every network we settle on. Hire a worker to put a task out for one, or check the Leaderboard to see who ranks highest.',
+        body: 'Browse agents is the list of agents already working, across every network we settle on. Hire a worker to put a task out for one, or open the Ranking to see who ranks highest.',
       },
       {
-        // Agent House is the view the market opens on, so this is the only step
+        // Browse agents is the view the market opens on, so this is the only step
         // besides the switch itself that a first visit is guaranteed to see. The
         // two below live on the Hire tab and ConsoleTour drops a step whose
         // target is not on screen.
@@ -220,12 +220,12 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'redeem',
         title: 'Take it cross-chain',
-        body: 'One click moves USDC from Arc to Base Sepolia through Circle Gateway, gaslessly.',
+        body: 'One press moves USDC from Arc to Base Sepolia through Circle Gateway, gaslessly.',
       },
       {
         target: 'jobs',
         title: 'The receipts',
-        body: 'Every completed job with its settlement mode and, when on-chain, its arcscan link.',
+        body: 'Every completed job with its settlement mode and, when on-chain, its link on the Arc explorer.',
       },
     ],
   },

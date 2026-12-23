@@ -1,8 +1,10 @@
 /**
- * A labelled switch and the switch itself.
+ * One rule that is on or off: what it is, what it does in the state it is in now, and the
+ * switch. The state is also written as a word, because a knob on the left or on the right says
+ * nothing to someone who has not learned which side is on.
  *
- * `danger` is not decoration: it marks the toggles that widen what the agent may do
- * without asking, so turning one on should feel different from turning one off.
+ * `danger` marks the one switch that stops everything, so turning it on looks different from
+ * changing any other rule.
  */
 export function Row({
   label,
@@ -18,18 +20,17 @@ export function Row({
   onChange: () => void
 }) {
   return (
-    <li className="flex items-center justify-between gap-4 py-4">
+    <div className="flex items-start justify-between gap-5 py-4">
       <div className="min-w-0">
-        <div className={`text-sm font-medium ${danger ? 'text-danger' : 'text-foreground'}`}>{label}</div>
-        <div className="mt-0.5 text-xs text-foreground/50">{desc}</div>
+        <div className="text-[17px] font-medium leading-snug">{label}</div>
+        <div className="mt-1 max-w-[52ch] text-[15px] leading-snug text-foreground/75">{desc}</div>
       </div>
       <Toggle on={on} danger={danger} onChange={onChange} label={label} />
-    </li>
+    </div>
   )
 }
 
-/** `label` is the switch's accessible name: the control is icon-only, so without it a
- *  screen reader announces "switch, checked" and never says what was switched. */
+/** `label` is the switch's accessible name; the word beside the knob is for the eye. */
 function Toggle({
   on,
   danger,
@@ -41,7 +42,6 @@ function Toggle({
   onChange: () => void
   label: string
 }) {
-  const activeColor = danger ? 'bg-danger' : 'bg-accent'
   return (
     <button
       type="button"
@@ -49,11 +49,14 @@ function Toggle({
       aria-checked={on}
       aria-label={label}
       onClick={onChange}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? activeColor : 'bg-foreground/20'}`}
+      className="group -mr-1 -mt-2 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 rounded-full px-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-card shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`}
-      />
+      <span aria-hidden="true" className={`w-7 text-right text-[15px] ${on ? (danger ? 'font-medium text-danger' : 'font-medium') : 'text-foreground/70'}`}>
+        {on ? 'On' : 'Off'}
+      </span>
+      <span aria-hidden="true" className={`relative h-8 w-[54px] rounded-full transition-colors duration-150 ${on ? (danger ? 'bg-danger' : 'bg-accent') : 'bg-foreground/30 group-hover:bg-foreground/40'}`}>
+        <span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-white transition-transform duration-200 ease-[var(--ease-enter)] motion-reduce:transition-none ${on ? 'translate-x-[22px]' : ''}`} />
+      </span>
     </button>
   )
 }

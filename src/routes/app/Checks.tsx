@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowUpRight, Search } from 'lucide-react'
 import AppPage from '../../components/app/AppPage'
 import CopyBlock from '../../components/app/CopyBlock'
-import { Input } from '../../components/ui/input'
+import TextLink from '../../components/app/TextLink'
+import { AddressField } from '../../components/site/AddressField'
+import { EmptyState } from '../../components/site/EmptyState'
+import { Notice } from '../../components/site/Notice'
 import { Skeleton } from '../../components/ui/skeleton'
 import { apiFetch } from '../../lib/api'
 import { ago } from '../../lib/format'
+import { cn } from '../../lib/utils'
 import { authHeaders } from '../../store/auth'
 
 /**
@@ -42,6 +44,7 @@ export default function Checks() {
   const [data, setData] = useState<Receipts | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldError, setFieldError] = useState<string | null>(null)
   const [walletsRead, setWalletsRead] = useState(false)
 
   // The signed-in person's Algorand addresses: the one they signed in with, then any linked.
@@ -93,117 +96,127 @@ export default function Checks() {
     e.preventDefault()
     const addr = input.trim().toUpperCase()
     if (!ALGORAND_ADDRESS.test(addr)) {
-      setError('Paste a 58-character Algorand address.')
+      setFieldError('Paste a 58-character Algorand address.')
       return
     }
-    setSelected(addr)
+    setFieldError(null)
+    // The same address again is a second try, which a state change alone would not start.
+    if (addr === selected) void load(addr)
+    else setSelected(addr)
   }
 
   const last = data?.receipts[0]
+  const count = data?.count ?? 0
 
   return (
     <AppPage title="Checks" description="Every agent check your account paid for on Algorand, with its receipt.">
-      <div className="mt-6 flex flex-col gap-4">
-        {/* Whose checks: the linked addresses as one-click chips, plus any address pasted in. */}
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            {!walletsRead && <Skeleton className="h-7 w-40" />}
-            {addresses.map((a) => (
-              <button
-                key={a}
-                type="button"
-                onClick={() => setSelected(a)}
-                className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${
-                  selected === a ? 'border-accent bg-accent/10 text-foreground' : 'border-border text-foreground/65 hover:text-foreground'
-                }`}
-              >
-                {shortAddr(a)}
-              </button>
-            ))}
-            {walletsRead && addresses.length === 0 && (
-              <span className="text-sm text-foreground/60">
-                No Algorand wallet linked.{' '}
-                <Link to="/app/profile" className="font-semibold text-accent hover:underline">
-                  Link one
-                </Link>{' '}
-                or paste an address.
-              </span>
+      <div className="grid items-start gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        {/* The slip: one strip of paper, one line per check, the total where a till prints it. */}
+        <section aria-live="polite" aria-busy={loading} className="min-w-0 xl:col-start-1 xl:row-start-1">
+          {error ? (
+            <Notice tone="careful" title="No receipts to show">
+              {error}
+            </Notice>
+          ) : loading || !walletsRead ? (
+            <div className="receipt-slip bg-card px-5 pb-12 pt-7 sm:px-8">
+              <span className="sr-only">Reading the receipts</span>
+              <Skeleton className="h-6 w-48" />
+              <Skeleton className="mt-8 h-5 w-full" />
+              <Skeleton className="mt-6 h-5 w-full" />
+              <Skeleton className="mt-6 h-5 w-2/3" />
+            </div>
+          ) : !selected ? (
+            <EmptyState title="No Algorand wallet linked">
+              Link one in your profile, or paste any address. Nothing here needs a key.
+            </EmptyState>
+          ) : data && data.receipts.length > 0 ? (
+            <div className="receipt-slip bg-card px-5 pb-12 pt-7 sm:px-8">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <h2 className="text-xl font-semibold tracking-[-0.02em]">
+                  {count === 1 ? '1 check paid' : `${count} checks paid`}
+                </h2>
+                {last && <p className="text-[15px] text-foreground/75">last one {ago(last.ts)}</p>}
+              </div>
+              <p className="mt-1 text-[15px] text-foreground/75">
+                by <span className="font-mono text-sm">{shortAddr(data.payer)}</span>
+              </p>
+              <ul className="mt-5 border-t border-foreground/15">
+                {data.receipts.map((r) => (
+                  <li key={r.tx ?? r.ts} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-foreground/15 py-4">
+                    <span className="text-[17px] font-medium leading-snug">{ASKED[r.tool] ?? r.tool}</span>
+                    <span className="justify-self-end text-[17px] font-semibold tabular-nums">${r.amountUsd}</span>
+                    <span className="mt-0.5 text-[15px] text-foreground/75">
+                      {ago(r.ts)}, <span className="font-mono text-sm">{r.tool}</span>
+                    </span>
+                    {r.explorerUrl && (
+                      <TextLink href={r.explorerUrl} className="justify-self-end" title="The payment on the Algorand explorer">
+                        Receipt
+                      </TextLink>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="flex items-baseline justify-between gap-5 pt-5">
+                <span className="text-[17px] text-foreground/80">Total, in USDC</span>
+                <span className="text-[28px] font-semibold tracking-[-0.03em] tabular-nums">${data.totalUsd}</span>
+              </p>
+            </div>
+          ) : (
+            <EmptyState title="No paid checks from this account yet">Connect your agent, and its first check shows up here.</EmptyState>
+          )}
+        </section>
+
+        {/* Whose checks: the linked addresses as one press each, plus any address pasted in. */}
+        <aside className="flex min-w-0 flex-col gap-10 xl:col-start-2 xl:row-start-1">
+          <div>
+            <h2 className="text-xl font-semibold tracking-[-0.02em]">Whose checks</h2>
+            {!walletsRead && <Skeleton className="mt-4 h-11 w-44 rounded-full" />}
+            {addresses.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {addresses.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    aria-pressed={selected === a}
+                    title={a}
+                    onClick={() => setSelected(a)}
+                    className={cn(
+                      'min-h-11 rounded-full px-4 font-mono text-sm transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                      selected === a ? 'bg-ink text-cream dark:bg-foreground dark:text-background' : 'bg-foreground/[0.07] hover:bg-foreground/[0.13]',
+                    )}
+                  >
+                    {shortAddr(a)}
+                  </button>
+                ))}
+              </div>
             )}
+            {walletsRead && addresses.length === 0 && (
+              <TextLink to="/app/profile" className="mt-2">
+                Link an Algorand wallet
+              </TextLink>
+            )}
+            <AddressField
+              id="checks-address"
+              className="mt-5"
+              label="Any Algorand address"
+              hint={<span role={fieldError ? 'alert' : undefined}>{fieldError ?? 'Payers are public on the ledger, so any address can be read.'}</span>}
+              placeholder="58 characters"
+              button="Show"
+              busy={loading}
+              busyLabel="Reading"
+              value={input}
+              onChange={setInput}
+              onSubmit={onLookup}
+            />
           </div>
-          <form onSubmit={onLookup} className="mt-3 flex gap-2">
-            <div className="relative flex-1">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground/40" />
-              <Input
-                id="checks-address"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                aria-label="Algorand address"
-                placeholder="Any Algorand address"
-                className="h-10 rounded-lg pl-9 font-mono text-xs"
-              />
-            </div>
-            <button type="submit" className="h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90">
-              Show
-            </button>
-          </form>
-        </div>
 
-        {error && <div className="rounded-xl border border-warn/25 bg-warn/10 p-4 text-sm text-foreground/75">{error}</div>}
-
-        {/* The numbers, then the receipts. */}
-        {selected && !error && (
-          <>
-            <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
-              <div className="bg-card p-5">
-                {loading ? <Skeleton className="h-8 w-12" /> : <div className="text-2xl font-bold tabular-nums text-foreground">{data?.count ?? 0}</div>}
-                <div className="mt-1 text-[12px] text-foreground/55">checks paid</div>
-              </div>
-              <div className="bg-card p-5">
-                {loading ? <Skeleton className="h-8 w-16" /> : <div className="text-2xl font-bold tabular-nums text-foreground">${data?.totalUsd ?? 0}</div>}
-                <div className="mt-1 text-[12px] text-foreground/55">USDC spent on checks</div>
-              </div>
-              <div className="bg-card p-5">
-                {loading ? <Skeleton className="h-8 w-20" /> : <div className="text-2xl font-bold text-foreground">{last ? ago(last.ts) : '-'}</div>}
-                <div className="mt-1 text-[12px] text-foreground/55">last check</div>
-              </div>
-            </div>
-
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              {loading ? (
-                <div className="flex flex-col gap-3 p-5">
-                  <Skeleton className="h-5 w-full" />
-                  <Skeleton className="h-5 w-full" />
-                </div>
-              ) : data && data.receipts.length > 0 ? (
-                data.receipts.map((r) => (
-                  <div key={r.tx ?? r.ts} className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-5 py-3.5 last:border-0">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-foreground">{ASKED[r.tool] ?? r.tool}</div>
-                      <div className="text-[11px] text-foreground/45">
-                        <span className="font-mono">{r.tool}</span> · {ago(r.ts)}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className="text-sm font-bold tabular-nums text-foreground">${r.amountUsd}</span>
-                      {r.explorerUrl && (
-                        <a href={r.explorerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-                          receipt <ArrowUpRight size={12} />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="p-5 text-sm text-foreground/60">No paid checks from this account yet. Connect your agent below and its first check shows up here.</p>
-              )}
-            </div>
-          </>
-        )}
-
-        <CopyBlock title="Connect your agent" subtitle="It pays from its own account, and never above its limit" text={MCP_COMMAND} />
-        <Link to="/check/algorand" className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-accent hover:underline">
-          Prices and a free try <ArrowUpRight size={14} />
-        </Link>
+          <div>
+            <CopyBlock title="Connect your agent" subtitle="It pays from its own account, and never above its limit" text={MCP_COMMAND} />
+            <TextLink to="/check/algorand" className="mt-4">
+              Prices and a free try
+            </TextLink>
+          </div>
+        </aside>
       </div>
     </AppPage>
   )

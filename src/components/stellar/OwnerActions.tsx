@@ -10,7 +10,8 @@ import {
   type PasskeyStep,
 } from '../../lib/stellar/passkey'
 import { readPasskeyVault, type VaultRead } from '../../lib/stellar/passkey-api'
-import { AddressLink, BTN, BTN_QUIET, Chip, INPUT, LABEL } from './bits'
+import { cn } from '../../lib/utils'
+import { AddressLink, BTN, BTN_QUIET, Chip, INPUT, LABEL, WELL } from './bits'
 import { fromRaw, money } from './format'
 import TxResult from './TxResult'
 
@@ -85,7 +86,7 @@ export default function OwnerActions({
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-foreground/60">
+      <div className="flex flex-wrap items-center gap-2 text-[15px] text-foreground/75">
         {state ? (
           <>
             <Chip tone={state.frozen ? 'danger' : 'ok'}>{state.frozen ? 'frozen' : 'not frozen'}</Chip>
@@ -95,8 +96,8 @@ export default function OwnerActions({
         ) : (
           <span>{reading ? 'Reading the vault...' : 'The vault could not be read right now.'}</span>
         )}
-        <button type="button" onClick={() => void refresh()} disabled={reading} className="inline-flex items-center gap-1 text-accent disabled:opacity-50" aria-label="Read the vault again">
-          <RefreshCw size={12} className={reading ? 'animate-spin' : ''} /> re-read
+        <button type="button" onClick={() => void refresh()} disabled={reading} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-medium text-accent hover:bg-foreground/[0.06] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 dark:text-[#b79cff]" aria-label="Read the vault again">
+          <RefreshCw size={15} aria-hidden="true" className={reading ? 'animate-spin' : ''} /> Read again
         </button>
       </div>
 
@@ -110,11 +111,11 @@ export default function OwnerActions({
           {busy === 'freeze' ? <Loader2 size={13} className="animate-spin" /> : frozen ? <LockOpen size={13} /> : <Lock size={13} />}
           {label('freeze', frozen ? 'Unfreeze with your passkey' : 'Freeze with your passkey')}
         </button>
-        <span className="text-xs text-foreground/50">While frozen, every pay() is refused with Frozen (#1). Withdraw still works: it is yours.</span>
+        <span className="max-w-[44ch] text-[15px] leading-snug text-foreground/75">While frozen, every pay() is refused with Frozen (#1). Withdraw still works: it is yours.</span>
       </div>
 
-      <div className="grid gap-3 rounded-xl border border-border bg-background/40 p-4">
-        <div className="text-sm font-semibold text-foreground">Withdraw</div>
+      <div className={`grid gap-4 ${WELL}`}>
+        <div className="text-[17px] font-semibold text-foreground">Withdraw</div>
         {!review ? (
           <>
             <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
@@ -131,7 +132,7 @@ export default function OwnerActions({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   placeholder={balance !== null ? String(balance) : '0'}
-                  className={INPUT}
+                  className={cn(INPUT, 'bg-card')}
                 />
               </div>
               <div>
@@ -145,9 +146,9 @@ export default function OwnerActions({
                   autoComplete="off"
                   value={to}
                   onChange={(e) => setTo(e.target.value)}
-                  className={`${INPUT} font-mono text-xs`}
+                  className={cn(INPUT, 'bg-card font-mono')}
                 />
-                {to.trim() === smartAccount && <p className="mt-1 text-[11px] text-foreground/50">Your own smart account, which this passkey also controls.</p>}
+                {to.trim() === smartAccount && <p className="mt-1.5 text-[15px] leading-snug text-foreground/75">Your own smart account, which this passkey also controls.</p>}
               </div>
             </div>
             <div>
@@ -158,7 +159,7 @@ export default function OwnerActions({
           </>
         ) : (
           <div className="grid gap-3">
-            <p className="text-[13px] leading-relaxed text-foreground/70">
+            <p className="text-[16px] leading-relaxed text-foreground/80">
               Your passkey will sign <span className="font-mono">withdraw</span> on the vault, through your smart account: {money(review.amountUsd)} USDC
               leaves the vault for the address below. This is the owner's path, outside the agent's policy, and it cannot be undone.
             </p>
@@ -192,7 +193,7 @@ export default function OwnerActions({
       </div>
 
       {last && <TxResult net={net} write={last.write} what={last.what} />}
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {error && <p className="text-[15px] text-danger">{error}</p>}
     </div>
   )
 }

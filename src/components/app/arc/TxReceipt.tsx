@@ -24,14 +24,15 @@
  * starts clean: TxReceipt is keyed by the hash.
  */
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Clock, ExternalLink, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { receiptBlocked } from '../../../lib/arc/deploy-copy'
 import type { TxRecord } from '../../../lib/arc/pending'
 import { FAST_FOR_MS, POLL_FAST_MS, POLL_FOR_MS, POLL_SLOW_MS, advance, feeLine } from '../../../lib/arc/receipt'
 import { retracked, saidNothing, untracked, walletRepriced } from '../../../lib/arc/tx-rules'
 import { arcChainFor, isWalletHost, localTime, networkName, rpcUrls, txUrl } from '../../../lib/arc/vault-read'
 import { formatUnitsExact, sameAddress } from '../../../lib/arc/vault-rules'
-import { CopyButton, Mono } from '../stellar/bits'
+import { CopyButton, Mono, Out } from '../stellar/bits'
+import { LINK } from '../stellar/look'
 
 const gwei = (wei: bigint) => `${formatUnitsExact(wei, 9)} gwei`
 
@@ -51,8 +52,6 @@ function changed(a: TxRecord, b: TxRecord): boolean {
     a.readBackTries !== b.readBackTries
   )
 }
-
-const LINK = 'font-semibold text-accent underline underline-offset-2'
 
 type ReceiptProps = {
   record: TxRecord
@@ -135,12 +134,12 @@ function ReceiptOf({ record, onUpdate, onSettled, serverJudges, oneOfSeveral }: 
 
   if (!chain)
     return (
-      <div role="alert" className="rounded-2xl border border-danger/25 bg-danger/[0.07] p-4 text-sm text-foreground">
+      <div role="alert" className="rounded-[18px] bg-danger/10 px-5 py-4 text-[15px] leading-relaxed text-foreground">
         <div className="font-semibold">
           {record.what}: this record names the network "{record.network}", which this page does not know, so it is not asked about anywhere.
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">Transaction</span>
+          <span className="text-[15px] font-medium text-foreground/80">Transaction</span>
           <Mono>{record.hash}</Mono>
           <CopyButton text={record.hash} label="Copy hash" />
         </div>
@@ -152,10 +151,10 @@ function ReceiptOf({ record, onUpdate, onSettled, serverJudges, oneOfSeveral }: 
   const settled = record.outcome === 'settled' && !serverJudges
   const tone =
     settled
-      ? 'border-ok/30 bg-ok/[0.07]'
+      ? 'bg-ok/[0.07]'
       : record.outcome === 'settled' || record.outcome === 'pending' || record.outcome === 'replaced' || record.outcome === 'untracked'
-        ? 'border-warn/30 bg-warn/10'
-        : 'border-danger/25 bg-danger/[0.07]'
+        ? 'bg-warn/10'
+        : 'bg-danger/[0.07]'
   const block = record.block !== undefined ? record.block.toLocaleString('en-US') : '(not reported)'
   const headline =
     settled
@@ -185,21 +184,21 @@ function ReceiptOf({ record, onUpdate, onSettled, serverJudges, oneOfSeveral }: 
   const receiptIn = record.block !== undefined
 
   return (
-    <div className={`rounded-2xl border p-4 text-sm ${tone}`} role="status" aria-live="polite">
-      <div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+    <div className={`rounded-[20px] px-5 py-4 text-[16px] leading-relaxed ${tone}`} role="status" aria-live="polite">
+      <div className="flex items-start gap-3 font-semibold text-foreground">
         {settled ? (
-          <CheckCircle2 size={16} className="text-ok" aria-hidden="true" />
+          <CheckCircle2 size={20} className="mt-[3px] shrink-0 text-ok" aria-hidden="true" />
         ) : record.outcome === 'settled' || record.outcome === 'pending' ? (
-          <Clock size={16} className="text-warn" aria-hidden="true" />
+          <Clock size={20} className="mt-[3px] shrink-0 text-warn" aria-hidden="true" />
         ) : record.outcome === 'replaced' || record.outcome === 'untracked' ? (
-          <AlertTriangle size={16} className="text-warn" aria-hidden="true" />
+          <AlertTriangle size={20} className="mt-[3px] shrink-0 text-warn" aria-hidden="true" />
         ) : (
-          <XCircle size={16} className="text-danger" aria-hidden="true" />
+          <XCircle size={20} className="mt-[3px] shrink-0 text-danger" aria-hidden="true" />
         )}
-        {headline}
+        <span className="min-w-0">{headline}</span>
       </div>
       {settled && (
-        <div className="mt-1 text-xs text-foreground/75">
+        <div className="mt-1 text-[15px] text-foreground/75">
           The receipt carries what this write was expected to emit
           {record.action === 'deploy' ? ' (a contract at the address the receipt names, reading back as asked)' : ''}
           {fee ? `. Network fee: ${fee}` : ''}
@@ -207,17 +206,17 @@ function ReceiptOf({ record, onUpdate, onSettled, serverJudges, oneOfSeveral }: 
         </div>
       )}
       {(record.outcome === 'reverted' || record.outcome === 'unexpected') && fee && (
-        <div className="mt-1 text-xs text-foreground/75">Network fee charged: {fee}.</div>
+        <div className="mt-1 text-[15px] text-foreground/75">Network fee charged: {fee}.</div>
       )}
-      {record.note && !record.unseen && <div className="mt-1 text-xs text-foreground/80">{record.note}</div>}
+      {record.note && !record.unseen && <div className="mt-1 text-[15px] text-foreground/80">{record.note}</div>}
       {record.outcome === 'pending' && silent && asked.blocked && (
-        <div className="mt-2 rounded-xl border border-warn/40 bg-warn/15 p-3 text-xs text-foreground">
+        <div className="mt-3 border-t border-foreground/15 pt-3 text-[15px]">
           <div className="font-semibold">No network node answered this page just now, so it does not know yet.</div>
           <p className="mt-1">{receiptBlocked(asked.total)}</p>
         </div>
       )}
       {record.outcome === 'pending' && silent && !asked.blocked && (
-        <div className="mt-2 rounded-xl border border-warn/40 bg-warn/15 p-3 text-xs text-foreground">
+        <div className="mt-3 border-t border-foreground/15 pt-3 text-[15px]">
           <div className="font-semibold">The network did not answer just now, so this page does not know yet.</div>
           <p className="mt-1">
             {asked.answered === 0 ? `None of the ${asked.total} network nodes` : `Only ${asked.answered} of the ${asked.total} network nodes`} answered the last check. They limit
@@ -226,14 +225,14 @@ function ReceiptOf({ record, onUpdate, onSettled, serverJudges, oneOfSeveral }: 
         </div>
       )}
       {record.outcome === 'pending' && record.unseen && !silent && (
-        <div className="mt-2 rounded-xl border border-warn/40 bg-warn/15 p-3 text-xs text-foreground">
+        <div className="mt-3 border-t border-foreground/15 pt-3 text-[15px]">
           <div className="font-semibold">{record.note}</div>
           <p className="mt-1">
             Open your wallet and find this transaction.
             {record.proposedMaxFee !== undefined && ` This page asked for a max fee of ${gwei(record.proposedMaxFee)}.`} Gwei is the tiny unit wallets
             use for this fee.
           </p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>If it shows a max fee under 20 gwei: speed it up in your wallet to at least 20 gwei, or cancel it there.</li>
             <li>If it shows 20 gwei or more and is still waiting: give it a little longer.</li>
             <li>If your wallet shows no such transaction, or says it was dropped: stop tracking it below.</li>
@@ -241,25 +240,25 @@ function ReceiptOf({ record, onUpdate, onSettled, serverJudges, oneOfSeveral }: 
         </div>
       )}
       {record.contractAddress && (
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-foreground/75">
-          <span className="font-semibold text-foreground/60">Contract:</span>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-[15px] text-foreground/75">
+          <span className="font-semibold text-foreground/75">Contract:</span>
           <Mono>{record.contractAddress}</Mono>
         </div>
       )}
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">Transaction</span>
+        <span className="text-[15px] font-medium text-foreground/80">Transaction</span>
         <Mono>{record.hash}</Mono>
         <CopyButton text={record.hash} label="Copy hash" />
         {href && (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-            View on the explorer <ExternalLink size={11} aria-hidden="true" />
-          </a>
+          <Out href={href} className="text-[15px]">
+              View on the explorer
+            </Out>
         )}
       </div>
 
       {record.sent && (
-        <div className={`mt-2 text-xs ${record.sent.belowFloor ? 'font-semibold text-danger' : 'text-foreground/70'}`}>
+        <div className={`mt-2 text-[15px] ${record.sent.belowFloor ? 'font-semibold text-danger' : 'text-foreground/75'}`}>
           {record.sent.belowFloor
             ? `Your wallet sent this with a max fee of ${gwei(record.sent.maxFeePerGas ?? record.sent.gasPrice ?? 0n)}, under the 20 gwei Arc needs${walletRepriced(record) && record.proposedMaxFee !== undefined ? ` (this page asked for ${gwei(record.proposedMaxFee)}, so your wallet changed it)` : ''}. Arc drops such a transaction without a receipt: speed it up in your wallet to at least 20 gwei, or cancel it. Once the replacement lands, this page sees that and stops waiting on this hash.`
             : `Read back from ${record.sent.host !== undefined && isWalletHost(record.sent.host) ? 'your wallet' : 'the network'}: your wallet sent it with a max fee of ${gwei(record.sent.maxFeePerGas ?? record.sent.gasPrice ?? 0n)}${walletRepriced(record) && record.proposedMaxFee !== undefined ? ` (this page asked for ${gwei(record.proposedMaxFee)}, so your wallet changed it)` : ''}, at or above the 20 gwei Arc needs.`}
@@ -269,7 +268,7 @@ function ReceiptOf({ record, onUpdate, onSettled, serverJudges, oneOfSeveral }: 
         </div>
       )}
 
-      <div className="mt-2 text-[11px] text-foreground/55">
+      <div className="mt-2 text-[15px] leading-relaxed text-foreground/75">
         Submitted at {localTime(record.submittedAt)} (local), on {networkName(chain)}.
         {record.outcome === 'pending' && receiptIn ? (
           <>

@@ -23,12 +23,12 @@ export const RECOVERY_FIRST_SENTENCE =
 
 function DocLinks() {
   return (
-    <span className="inline-flex flex-wrap gap-x-4 gap-y-1">
-      <a href={RECOVERY_DOC_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline">
-        The full recovery document <ArrowUpRight size={12} />
+    <span className="inline-flex flex-wrap gap-x-5">
+      <a href={RECOVERY_DOC_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-md font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-[#b79cff]">
+        The full recovery document <ArrowUpRight size={15} aria-hidden="true" />
       </a>
-      <a href={RECOVERY_DOC_SOURCE} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-foreground/55 underline-offset-2 hover:underline">
-        its source in the repository <ArrowUpRight size={12} />
+      <a href={RECOVERY_DOC_SOURCE} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-foreground/75 underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+        Its source in the repository <ArrowUpRight size={15} aria-hidden="true" />
       </a>
     </span>
   )
@@ -37,9 +37,12 @@ function DocLinks() {
 /** Step 2 of enrollment: the plain-language position and the required acknowledgement. */
 export function RecoveryNotice({ accepted, onAccept, realMoney, disabled }: { accepted: boolean; onAccept: (v: boolean) => void; realMoney: boolean; disabled?: boolean }) {
   return (
-    <div className="rounded-xl border border-warn/35 bg-warn/[0.06] p-4">
-      <p className="text-sm font-semibold leading-relaxed text-foreground">{RECOVERY_FIRST_SENTENCE}</p>
-      <ul className="mt-3 grid gap-1.5 text-[13px] leading-relaxed text-foreground/70">
+    <div>
+      <p className="flex gap-3.5 rounded-[20px] bg-warn/10 p-4 text-[17px] font-semibold leading-snug text-foreground sm:p-5">
+        <TriangleAlert size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
+        {RECOVERY_FIRST_SENTENCE}
+      </p>
+      <ul className="mt-2 divide-y divide-foreground/15 text-[16px] leading-relaxed text-foreground/80 [&>li]:py-3">
         <li>There is no seed phrase to write down. The passkey is the key, and it stays in the authenticator that made it (or in the password manager that syncs it).</li>
         <li>A synced passkey survives losing one phone; a passkey bound to one device or one security key does not. The page tells you which kind you made.</li>
         <li>
@@ -54,16 +57,16 @@ export function RecoveryNotice({ accepted, onAccept, realMoney, disabled }: { ac
         </li>
         {realMoney && <li>This is mainnet. The amounts are dust by design, and they are real.</li>}
       </ul>
-      <p className="mt-3 text-xs">
+      <p className="mt-1 text-[15px]">
         <DocLinks />
       </p>
-      <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm text-foreground">
+      <label className="mt-4 flex cursor-pointer items-start gap-4 rounded-[20px] bg-background p-4 text-[17px] font-medium leading-snug text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring sm:p-5">
         <input
           type="checkbox"
           checked={accepted}
           disabled={disabled}
           onChange={(e) => onAccept(e.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
+          className="h-6 w-6 shrink-0 accent-accent"
         />
         <span>I understand. Losing every device with this passkey loses the vault's funds, and A-Identity cannot recover them.</span>
       </label>
@@ -111,23 +114,23 @@ export function RecoveryBadge({
   const n = snap?.passkeys.length ?? null
   const single = n === 1
   return (
-    <div className={`rounded-2xl border p-4 ${single ? 'border-warn/40 bg-warn/[0.05]' : 'border-border bg-card'}`} aria-live="polite">
+    <div className={`rounded-[24px] p-5 sm:p-6 ${single ? 'bg-warn/10' : 'bg-card'}`} aria-live="polite">
       <div className="flex flex-wrap items-center gap-2">
-        <KeyRound size={15} className={single ? 'text-warn' : 'text-foreground/60'} />
-        <span className="text-sm font-semibold text-foreground">Recovery</span>
-        {loading && <Loader2 size={13} className="animate-spin text-foreground/50" />}
+        <KeyRound size={20} aria-hidden="true" className={single ? 'text-warn' : 'text-foreground/75'} />
+        <span className="text-[17px] font-semibold text-foreground">Recovery</span>
+        {loading && <Loader2 size={16} aria-label="Reading" className="animate-spin text-foreground/75" />}
         {n !== null && <Chip tone={single ? 'warn' : 'ok'}>{n === 1 ? '1 device can sign' : `${n} devices can sign`}</Chip>}
         <Chip tone="muted">read live</Chip>
       </div>
       {single && (
-        <p className="mt-2 flex items-start gap-2 text-[13px] font-semibold leading-relaxed text-warn">
-          <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+        <p className="mt-2 flex items-start gap-2 text-[16px] font-semibold leading-relaxed text-warn">
+          <TriangleAlert size={18} aria-hidden="true" className="mt-1 shrink-0" />
           Single device: losing it loses access.{' '}
           {vaultDeployed ? 'Add another device below.' : 'Add another device below once your vault is deployed.'}
         </p>
       )}
       {snap && snap.passkeys.length > 0 && (
-        <ul className="mt-2 grid gap-1 text-xs text-foreground/60">
+        <ul className="mt-2 grid gap-1 text-[15px] text-foreground/80">
           {snap.passkeys.map((p) => (
             <li key={`${p.ruleId}-${p.credentialId ?? 'x'}`}>
               Rule {p.ruleId} ({p.ruleName}): {p.label ? `"${p.label}", ` : ''}
@@ -138,12 +141,12 @@ export function RecoveryBadge({
         </ul>
       )}
       {snap && snap.otherSigners > 0 && (
-        <p className="mt-2 text-xs text-warn">
+        <p className="mt-2 text-[15px] text-warn">
           {snap.otherSigners} signer(s) on this account are not passkeys under this network's WebAuthn verifier. They can also sign.
         </p>
       )}
-      {error && <p className="mt-2 text-xs text-danger">The signers could not be read: {error}</p>}
-      <p className="mt-2 text-xs">
+      {error && <p className="mt-2 text-[15px] text-danger">The signers could not be read: {error}</p>}
+      <p className="mt-1 text-[15px]">
         <DocLinks />
       </p>
     </div>

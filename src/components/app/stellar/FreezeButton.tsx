@@ -8,6 +8,7 @@
  */
 import { Loader2, Snowflake, Sun } from 'lucide-react'
 import { ownerAction, STEP_LABEL } from '../../../lib/stellar/vault'
+import { Button } from '../../ui/button'
 import FailureNotice from './FailureNotice'
 import type { Receipt } from './TxReceipt'
 import { receiptOf, useOwnerRun } from './useOwnerRun'
@@ -44,27 +45,22 @@ export default function FreezeButton({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={go}
-          disabled={busy !== null || held}
-          className="inline-flex min-w-[9rem] items-center justify-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-        >
+      <div className="space-y-3">
+        <Button variant="secondary" onClick={go} disabled={busy !== null || held}>
           {busy ? (
-            <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
           ) : next ? (
-            <Snowflake size={14} className="text-danger" aria-hidden="true" />
+            <Snowflake size={17} className="text-danger" aria-hidden="true" />
           ) : (
-            <Sun size={14} className="text-ok" aria-hidden="true" />
+            <Sun size={17} className="text-ok" aria-hidden="true" />
           )}
           {busy ? `${step ? STEP_LABEL[step] : 'Working'}...` : next ? 'Freeze the vault' : 'Unfreeze the vault'}
-        </button>
-        <span className="text-xs text-foreground/65">
+        </Button>
+        <p className="text-[15px] leading-relaxed text-foreground/75">
           {frozen
             ? 'Frozen on-chain: every agent payment reverts. Unfreezing lets the policy decide again.'
             : 'Freezing stops every agent payment on-chain, not just on our server. Your wallet prompt is the confirmation.'}
-        </span>
+        </p>
       </div>
       {failure && <FailureNotice failure={failure} owner={owner} network={network} signIn={signIn} />}
     </div>

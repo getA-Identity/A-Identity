@@ -8,9 +8,8 @@
  * danger signal in a neutral, hopeful word, so the mapping lives here once instead of
  * being re-derived from a ternary on each screen.
  *
- * Each surface keeps its own paint: the profile hero sits on a theme-fixed dark ground
- * and mixes the semantic tokens toward white (.cn-pf2-chip-*), the console card paints
- * from the Badge variants. What they share is the label, the glyph, the tone and the
+ * Each surface keeps its own paint: the passport sits on ink in both themes, a row in a list
+ * follows the theme. What they share is the label, the glyph, the tone and the
  * verdict the agent's mark should report, which is why the fourth state, `unclaimed`,
  * was one row of this table rather than another ternary in two files.
  */

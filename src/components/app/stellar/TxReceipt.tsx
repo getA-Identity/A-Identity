@@ -8,9 +8,10 @@
  * saying FAILED is a failure.
  */
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Clock, ExternalLink, XCircle } from 'lucide-react'
+import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { localTime, pollTransaction, txExplorerUrl } from '../../../lib/stellar/vault-read'
-import { CopyButton, Mono } from './bits'
+import { CopyButton, Mono, Out } from './bits'
+import { LINK } from './look'
 
 export type Receipt = {
   /** What was done, in words: "Freeze", "Withdrawal of 5 USDC". */
@@ -82,52 +83,49 @@ export default function TxReceipt({
 
   const href = receipt.hash ? txExplorerUrl(receipt.network, receipt.hash) : null
   const tone =
-    receipt.outcome === 'settled' ? 'border-ok/30 bg-ok/[0.07]' : receipt.outcome === 'failed' ? 'border-danger/25 bg-danger/[0.07]' : 'border-warn/30 bg-warn/10'
+    receipt.outcome === 'settled' ? 'bg-ok/[0.07]' : receipt.outcome === 'failed' ? 'bg-danger/[0.07]' : 'bg-warn/10'
 
   return (
-    <div className={`rounded-2xl border p-4 text-sm ${tone}`} role="status" aria-live="polite">
-      <div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+    <div className={`rounded-[20px] px-5 py-4 text-[16px] leading-relaxed ${tone}`} role="status" aria-live="polite">
+      <div className="flex items-start gap-3 font-semibold text-foreground">
         {receipt.outcome === 'settled' ? (
-          <CheckCircle2 size={16} className="text-ok" aria-hidden="true" />
+          <CheckCircle2 size={20} className="mt-[3px] shrink-0 text-ok" aria-hidden="true" />
         ) : receipt.outcome === 'failed' ? (
-          <XCircle size={16} className="text-danger" aria-hidden="true" />
+          <XCircle size={20} className="mt-[3px] shrink-0 text-danger" aria-hidden="true" />
         ) : (
-          <Clock size={16} className="text-warn" aria-hidden="true" />
+          <Clock size={20} className="mt-[3px] shrink-0 text-warn" aria-hidden="true" />
         )}
-        {receipt.outcome === 'settled'
-          ? `${receipt.what}: settled in ledger ${receipt.ledger?.toLocaleString('en-US') ?? '(not reported)'}.`
-          : receipt.outcome === 'failed'
-            ? `${receipt.what}: landed in ledger ${receipt.ledger?.toLocaleString('en-US') ?? '(not reported)'} and FAILED. Nothing in the vault changed; the network fee was still charged.`
-            : `${receipt.what}: submitted, not in a ledger yet.`}
+        <span className="min-w-0">
+          {receipt.outcome === 'settled'
+            ? `${receipt.what}: settled in ledger ${receipt.ledger?.toLocaleString('en-US') ?? '(not reported)'}.`
+            : receipt.outcome === 'failed'
+              ? `${receipt.what}: landed in ledger ${receipt.ledger?.toLocaleString('en-US') ?? '(not reported)'} and FAILED. Nothing in the vault changed; the network fee was still charged.`
+              : `${receipt.what}: submitted, not in a ledger yet.`}
+        </span>
       </div>
       {receipt.summary && (
-        <div className="mt-1 text-xs text-foreground/70">
+        <div className="mt-1 text-[15px] text-foreground/75">
           {/* The backend's words about the call it prepared, before the wallet signed it, so a
               "NOT signed" here describes that preparation, not the settled transaction. */}
-          <span className="font-semibold text-foreground/55">The call as prepared, before your signature: </span>
+          <span className="font-semibold text-foreground/75">The call as prepared, before your signature: </span>
           {receipt.summary}
         </div>
       )}
       {receipt.hash ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">Transaction</span>
+          <span className="text-[15px] font-medium text-foreground/80">Transaction</span>
           <Mono>{receipt.hash}</Mono>
           <CopyButton text={receipt.hash} label="Copy hash" />
           {href && (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
-            >
-              View on the explorer <ExternalLink size={11} />
-            </a>
+            <Out href={href} className="text-[15px]">
+              View on the explorer
+            </Out>
           )}
         </div>
       ) : (
-        <div className="mt-2 text-xs text-foreground/70">The backend returned no transaction hash.</div>
+        <div className="mt-2 text-[15px] text-foreground/75">The backend returned no transaction hash.</div>
       )}
-      <div className="mt-2 text-[11px] text-foreground/55">
+      <div className="mt-2 text-[15px] leading-relaxed text-foreground/75">
         Submitted at {localTime(receipt.submittedAt)} (local).
         {receipt.outcome === 'pending' &&
           (gaveUp ? (
@@ -140,7 +138,8 @@ export default function TxReceipt({
                   setGaveUp(false)
                   setRound((n) => n + 1)
                 }}
-                className="font-semibold text-accent underline underline-offset-2">
+                className={LINK}
+              >
                 Check again
               </button>
             </>

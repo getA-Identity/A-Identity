@@ -25,59 +25,64 @@ export const DOCS_URL = DOCS_ENV ? DOCS_ENV.replace(/\/$/, '') : 'https://a-iden
 
 export type NavLink = { label: string; href: string; external?: boolean }
 
-/** What anyone can try with no account. Plain links, first in the desktop bar and in the sheet. */
-export const NAV_DIRECT: readonly NavLink[] = [
-  { label: 'Explorer', href: '/explorer' },
+/**
+ * The bar holds what a visitor needs first and nothing else: try it, ask about it, see that it
+ * is real. Everything else is one press away in the menu, on every page and at every width.
+ */
+export const NAV_MAIN: readonly NavLink[] = [
   { label: 'Check', href: '/check' },
-]
-
-// The landing stays lean; the deeper material lives off it, reachable here. Order matters
-// (left to right): try the product, read how it works, then the developer surfaces.
-export const NAV_LINKS: readonly NavLink[] = [
-  ...NAV_DIRECT,
-  { label: 'Developers', href: `${DOCS_URL}/developers/quickstart`, external: true },
-  { label: 'Blog', href: '/blog' },
+  { label: 'Questions', href: '/faq' },
+  { label: 'Proof', href: '/proof' },
   { label: 'Docs', href: DOCS_URL, external: true },
 ]
 
-export type NavMenuItem = { label: string; href: string; desc: string; external?: boolean }
-export type NavMenuGroup = { label: string; items: NavMenuItem[] }
+/** The large links of the menu, each with the half-sentence that says why to press it. */
+export const MENU_MAIN: readonly (NavLink & { desc: string })[] = [
+  { label: 'Check a payee', href: '/check', desc: 'Free, no account' },
+  { label: 'Questions', href: '/faq', desc: 'Short answers first' },
+  { label: 'Proof', href: '/proof', desc: 'Every claim, with its transaction' },
+  { label: 'Blog', href: '/blog', desc: 'Notes from the build' },
+  { label: 'Contact', href: '/contact', desc: 'Write, or book a call' },
+]
 
-/**
- * Desktop dropdown groups. The most important footer destinations, promoted
- * into the top nav: each item carries a one-line description so a dropdown
- * panel reads as a map, not a list of words. NAV_LINKS above stays the flat
- * fallback (mobile sheet).
- */
-export const NAV_MENU: readonly NavMenuGroup[] = [
+export type NavMenuGroup = { label: string; items: NavLink[] }
+
+/** The smaller links of the menu. A page that is worth keeping is worth finding here. */
+export const MENU_MORE: readonly NavMenuGroup[] = [
   {
-    label: 'Protocol',
+    label: 'Product',
     items: [
-      { label: 'ERC-8004 Identity', href: `${DOCS_URL}/protocols/erc-8004`, desc: 'The on-chain agent passport', external: true },
-      { label: 'x402 Payments', href: `${DOCS_URL}/protocols/x402`, desc: 'Pay-per-call over HTTP 402', external: true },
-      { label: 'MCP', href: `${DOCS_URL}/protocols/mcp`, desc: 'The tool layer agents call', external: true },
-      { label: 'Reputation', href: `${DOCS_URL}/concepts/reputation`, desc: 'A deterministic 0-1000 score', external: true },
+      { label: 'Explorer', href: '/explorer' },
+      { label: 'For agents', href: '/intro' },
+      { label: 'Architecture', href: '/architecture' },
+      { label: 'Use cases', href: '/use-cases/know-your-agent' },
+    ],
+  },
+  {
+    label: 'Networks',
+    items: [
+      { label: 'Arc', href: '/arc' },
+      { label: 'Stellar', href: '/stellar' },
+      { label: 'Celo', href: '/check/celo' },
+      { label: 'Algorand', href: '/check/algorand' },
     ],
   },
   {
     label: 'Developers',
     items: [
-      { label: 'Quickstart', href: `${DOCS_URL}/developers/quickstart`, desc: 'Register and verify in minutes', external: true },
-      { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, desc: 'Check a payee before you pay, in TypeScript', external: true },
-      { label: 'Agent Manifest', href: `${DOCS_URL}/developers/agent-manifest`, desc: 'Machine-readable discovery', external: true },
-      { label: 'Docs', href: DOCS_URL, desc: 'Everything, in one place', external: true },
-      { label: 'Live Proof', href: '/proof', desc: 'Every chain, every claim, one page' },
+      { label: 'Docs', href: DOCS_URL, external: true },
+      { label: 'Quickstart', href: `${DOCS_URL}/developers/quickstart`, external: true },
+      { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, external: true },
+      { label: 'Agent manifest', href: `${DOCS_URL}/developers/agent-manifest`, external: true },
     ],
   },
   {
     label: 'Company',
     items: [
-      { label: 'Manifesto', href: '/manifesto', desc: 'Why agents need a passport' },
-      { label: 'Roadmap', href: '/roadmap', desc: 'What shipped, and what is next' },
-      { label: 'Blog', href: '/blog', desc: 'Notes from the build' },
-      { label: 'FAQ', href: '/faq', desc: 'The questions we actually get' },
-      { label: 'Brand', href: '/brand', desc: 'The owl, the marks, the rules' },
-      { label: 'Contact', href: '/contact', desc: 'Write to us, or book a call' },
+      { label: 'Manifesto', href: '/manifesto' },
+      { label: 'Roadmap', href: '/roadmap' },
+      { label: 'Brand', href: '/brand' },
+      { label: 'Privacy and terms', href: '/privacy' },
     ],
   },
 ]
@@ -193,9 +198,6 @@ export const CONTACT = {
   hello: 'hello@a-identity.xyz',
   ceo: 'ceo@a-identity.xyz',
 } as const
-
-export const BACKGROUND_VIDEO =
-  'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260518_003132_8b7edcb6-c64d-4a52-a9ca-879942e122ad.mp4'
 
 /** Shared cubic-bezier easing used by the entry + sheet animations. */
 export const EASE_OUT_EXPO = [0.22, 1, 0.36, 1] as [number, number, number, number]

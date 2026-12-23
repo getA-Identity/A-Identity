@@ -1,13 +1,19 @@
+import '../styles/proof.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import { ArrowUpRight, RefreshCw } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import PageHeader from '../components/PageHeader'
+import ChainLogo from '../components/app/ChainLogo'
+import { Chip, Fact, InkBlock, OutLink, Stop, TrioBlock, linkClass, tapRow } from '../components/proof/parts'
 import SiteFooter from '../components/sections/SiteFooter'
+import { Fold, Folds } from '../components/site/Fold'
+import { Notice } from '../components/site/Notice'
+import PageStage from '../components/site/PageStage'
+import SiteHeader from '../components/site/SiteHeader'
+import StopsNav, { type PageStop } from '../components/site/StopsNav'
 import ThemeScope from '../components/ThemeScope'
-import { DisplayHeading, Eyebrow, Lede } from '../components/ui/display'
-import { SectionShell, SectionIntro, reveal, revealAt } from '../components/ui/section'
-import { Stat } from '../components/ui/stat'
+import { Button } from '../components/ui/button'
+import { DisplayHeading } from '../components/ui/display'
+import { SectionShell } from '../components/ui/section'
 import { apiFetch } from '../lib/api'
 import { CHAIN_BY_ID } from '../lib/chains'
 import { ago, short } from '../lib/format'
@@ -27,7 +33,10 @@ import { BACKEND_UNREACHABLE } from '../lib/mcpBase'
  * as internal render with a visible badge, because a proof page that quietly hides its
  * own traffic is not a proof page. Judges doing manual sybil review are the audience.
  *
- * While loading the tiles show skeletons. Fetches go through apiFetch, which retries a
+ * The page opens with three numbers on the rail, then whose money it was, on ink and at full
+ * width, then the log: ten rows in the open and the rest behind one line.
+ *
+ * While loading the numbers show placeholders. Fetches go through apiFetch, which retries a
  * sleeping free-tier backend through its cold start with wake pings, so the first
  * snapshot is usually only delayed; if nothing ever arrives the page says so instead of
  * inventing numbers. A sequence guard drops late responses from older polls, so a slow
@@ -65,6 +74,8 @@ type CeloProofData = {
   /** Optional: an older backend that predates the split simply omits these. */
   internalSettlements?: number
   externalSettlements?: number
+  internalUsd?: number
+  externalUsd?: number
   /** The backend sends { count, usd } per tool; a bare count is the older shape. Reading the
    *  object as a number is what printed NaN on every chip here. */
   byTool: Record<string, number | { count: number; usd: number }>
@@ -90,77 +101,59 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T
 }
 
-/** The loading placeholder a value shows before real data exists. Never a fake number. */
-const Skeleton = () => (
-  <span className="inline-block h-5 w-14 animate-pulse rounded bg-foreground/10 align-middle" />
-)
-
 /** An address that opens on the Celo explorer, because "you can open it" is the whole page. */
 function AddrLink({ addr }: { addr: string }) {
   if (!CELO_EXPLORER) return <span className="break-all font-mono">{addr}</span>
-  return (
-    <a
-      href={`${CELO_EXPLORER}/address/${addr}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 font-mono text-accent underline-offset-2 hover:underline"
-    >
-      <span className="break-all">{addr}</span>
-      <ArrowUpRight size={12} className="shrink-0" />
-    </a>
-  )
+  return <OutLink href={`${CELO_EXPLORER}/address/${addr}`}>{addr}</OutLink>
 }
 
-/** One labelled line of the status card. */
-function StatusRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/60 py-2.5 last:border-0">
-      <span className="text-[11px] uppercase tracking-wide text-foreground/45">{label}</span>
-      <span className="font-mono text-xs text-foreground/80">{children}</span>
-    </div>
-  )
-}
+const isAddress = (v: string) => /^0x[0-9a-fA-F]{40}$/.test(v)
 
-/** The label internal rows carry. Labeled, not hidden: that is the sybil-review deal. */
-function InternalBadge() {
-  return (
-    <span className="rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-      internal
-    </span>
-  )
-}
+/** Rows shown before the rest of the log opens. */
+const FIRST_ROWS = 10
 
-/** A cross-link card to a proof surface we do not get to edit after the fact. */
-function ProofLink({
-  href,
-  to,
-  title,
-  caption,
-}: {
-  href?: string
-  to?: string
-  title: string
-  caption: string
-}) {
-  const inner = (
-    <>
-      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-        {title}
-        <ArrowUpRight size={13} className="text-foreground/35 transition-colors group-hover:text-accent" />
-      </span>
-      <span className="text-xs leading-relaxed text-foreground/55">{caption}</span>
-    </>
-  )
-  const cls =
-    'group flex flex-col gap-1.5 rounded-2xl border border-border bg-background p-4 transition-colors hover:bg-foreground/[0.03]'
-  return to ? (
-    <Link to={to} className={cls}>
-      {inner}
-    </Link>
-  ) : (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
-      {inner}
-    </a>
+const STOPS: PageStop[] = [
+  { id: 'whose', label: 'Whose money' },
+  { id: 'log', label: 'The log' },
+  { id: 'rail', label: 'Where it is paid' },
+  { id: 'elsewhere', label: 'Check it elsewhere' },
+]
+
+/** The rows of the log. Our own rows say so in words: labeled, not hidden. */
+function LogRows({ rows }: { rows: CeloSettlement[] }) {
+  return (
+    <ul>
+      {rows.map((r, i) => {
+        const d = toDate(r.ts)
+        const valid = !Number.isNaN(d.getTime())
+        return (
+          <li key={`${r.tx ?? r.ts}-${i}`} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 border-b border-foreground/15 py-4">
+            <span className="min-w-0">
+              <span className="text-[17px] font-semibold tabular-nums text-foreground">{usd(r.amountUsd ?? 0)}</span>
+              <span className="block text-[15px] text-foreground/75" title={valid ? d.toLocaleString('en-US') : undefined}>
+                for {r.tool}
+                {valid ? `, ${ago(d.toISOString())}` : ''}
+              </span>
+            </span>
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[15px] text-foreground/75">
+              {r.internal && <Chip tone="warn">internal</Chip>}
+              {r.payer && (
+                <span>
+                  from <span className="font-mono">{short(r.payer, 4)}</span>
+                </span>
+              )}
+              {r.tx && CELO_EXPLORER ? (
+                <OutLink href={`${CELO_EXPLORER}/tx/${r.tx}`} className={tapRow}>{short(r.tx, 4)}</OutLink>
+              ) : r.tx ? (
+                <span className="font-mono">{short(r.tx, 4)}</span>
+              ) : (
+                'no transaction recorded'
+              )}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -178,7 +171,8 @@ export default function CeloProof() {
   // deserves honest copy of its own rather than a generic "unreachable".
   const [failure, setFailure] = useState<null | 'unreachable' | 'missing'>(null)
   const [checkedAt, setCheckedAt] = useState<number | null>(null)
-  const [now, setNow] = useState(() => Date.now())
+  // Read in an effect, never while rendering: the saved page carries no clock.
+  const [now, setNow] = useState(0)
   // Stale-response guard, same idiom as /proof: every load() takes the next ticket and
   // only the newest ticket may touch state. apiFetch can spend over a minute retrying
   // through a cold start, longer than the 60s poll, so a slow old fetch must never
@@ -233,316 +227,215 @@ export default function CeloProof() {
   const byTool = p ? Object.entries(p.byTool ?? {}) : []
   const recent = p && Array.isArray(p.recent) ? p.recent : []
 
+  const split = p && typeof p.internalSettlements === 'number' ? { own: p.internalSettlements, others: p.externalSettlements ?? 0 } : null
+  const ownShare = split && split.own + split.others > 0 ? split.own / (split.own + split.others) : 0
+  const noAnswer = !p && failure ? 'No answer' : null
+  const waiting = <p className="border-y border-foreground/15 py-6 text-[17px] text-foreground/75">{noAnswer ? 'The settlement log gave no answer just now. This page asks again every minute.' : 'This loads live from the settlement log.'}</p>
+
   return (
-    <ThemeScope surface="background" className="w-full" style={{ fontFamily: 'var(--font-body)' }}>
-      <PageHeader />
-
+    <ThemeScope className="min-h-screen">
+      <SiteHeader />
       <main>
-        <SectionShell size="lg">
-          <SectionIntro
-            eyebrow={<Eyebrow>Celo settlement proof</Eyebrow>}
-            heading={
-              <DisplayHeading size="display" className="max-w-[14ch]">
-                Trust, before you pay.
-              </DisplayHeading>
-            }
-            lede={
-              <Lede>
-                Every number below is a transaction you can open. This page reads the live
-                x402 settlement log for our Celo rail verbatim: totals, the per-tool
-                breakdown and the most recent settlements, with internal traffic labeled
-                instead of hidden. Nothing is projected and nothing is padded; when there
-                is nothing to show yet, it says zero.
-              </Lede>
-            }
-          />
+        <PageStage
+          title="Celo payments, one by one."
+          lede="The live x402 settlement log for our Celo rail, as the backend keeps it. Our own traffic is labeled, not hidden, and a zero is a real zero."
+          above={
+            <Link to="/proof" className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-[15px] text-foreground/75 transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+              <ArrowLeft size={17} aria-hidden="true" />
+              Every network
+            </Link>
+          }
+          coin={false}
+          prop={{
+            node: (
+              <div className="trio">
+                <TrioBlock tone="ink" value={p ? nf.format(p.totalSettlements ?? 0) : noAnswer} foot={<ChainLogo id="celo" size={44} />}>
+                  payments settled
+                  {split ? `: ${nf.format(split.own)} from our own wallets, ${nf.format(split.others)} from other wallets` : ''}
+                </TrioBlock>
+                <TrioBlock tone="card" value={p ? usd(p.totalUsd ?? 0) : noAnswer}>
+                  paid through x402 on Celo
+                </TrioBlock>
+                <TrioBlock tone="card" value={p ? nf.format(byTool.length) : noAnswer}>
+                  tools paid for
+                </TrioBlock>
+              </div>
+            ),
+          }}
+        />
+        <StopsNav stops={STOPS} />
 
-          {/* The honest failure states: shown only when no snapshot has ever arrived. */}
-          {failure && !proof && (
-            <motion.div
-              {...reveal}
-              className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-5 py-4"
+        {/* Shown only when no snapshot has ever arrived: a failed refresh keeps the last good read. */}
+        {failure && !proof && (
+          <div className="mx-auto max-w-[1224px] px-5 pt-10 sm:px-8">
+            <Notice
+              role="status"
+              action={
+                <Button variant="secondary" onClick={load}>
+                  Try again
+                </Button>
+              }
             >
-              <p className="text-sm text-foreground/60">
-                {failure === 'missing'
-                  ? 'The backend is up, but its Celo endpoints have not shipped yet. This page starts reading them the moment they deploy; nothing on it is faked in the meantime.'
-                  : BACKEND_UNREACHABLE}
-              </p>
-              <button
-                type="button"
-                onClick={load}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground/70 transition-colors hover:bg-foreground/[0.04]"
-              >
-                <RefreshCw size={13} /> Retry now
-              </button>
-            </motion.div>
-          )}
-
-          <div className="mt-12 flex flex-col gap-5">
-            {/* Rail status: the configuration the backend actually runs with, read live. */}
-            <motion.section {...revealAt(0)} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-bold tracking-tight text-foreground">Rail status</h2>
-                {st ? (
-                  st.configured ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-current" /> Configured
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-current" /> Not configured yet
-                    </span>
-                  )
-                ) : (
-                  <Skeleton />
-                )}
-              </div>
-              <p className="mt-1 text-sm leading-relaxed text-foreground/55">
-                Read from GET /api/celo/status on every refresh; none of it is hardcoded
-                into this page.
-              </p>
-
-              {st && !st.configured && (
-                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-4 text-sm text-foreground/70">
-                  <span className="font-semibold text-foreground">Not configured yet.</span>{' '}
-                  {st.reason ??
-                    'The backend has not been given its Celo settlement credentials.'}{' '}
-                  The counters below hold their honest zeros until the first real
-                  settlement; nothing is simulated to fill the gap.
-                </div>
-              )}
-
-              <div className="mt-4">
-                <StatusRow label="Network">{st ? (st.network ?? 'unknown') : <Skeleton />}</StatusRow>
-                <StatusRow label="Pay-to address">
-                  {st ? (
-                    st.payTo ? (
-                      <AddrLink addr={st.payTo} />
-                    ) : (
-                      <span className="text-foreground/40">not set</span>
-                    )
-                  ) : (
-                    <Skeleton />
-                  )}
-                </StatusRow>
-                {p?.previousPayTo?.map((prev) => (
-                  <StatusRow key={prev.address} label={`Pay-to until ${prev.until.slice(0, 16).replace('T', ' ')} UTC`}>
-                    <AddrLink addr={prev.address} />
-                    {prev.note && <span className="mt-1 block text-[10px] leading-relaxed text-term-warn">{prev.note}</span>}
-                  </StatusRow>
-                ))}
-                <StatusRow label="Facilitator">
-                  {st ? (st.facilitator ?? <span className="text-foreground/40">not set</span>) : <Skeleton />}
-                </StatusRow>
-                {typeof st?.registry === 'string' && st.registry && (
-                  <StatusRow label="Registry">
-                    {/^0x[0-9a-fA-F]{40}$/.test(st.registry) ? <AddrLink addr={st.registry} /> : st.registry}
-                  </StatusRow>
-                )}
-                {typeof st?.resolver === 'string' && st.resolver && (
-                  <StatusRow label="Resolver">
-                    {/^0x[0-9a-fA-F]{40}$/.test(st.resolver) ? <AddrLink addr={st.resolver} /> : st.resolver}
-                  </StatusRow>
-                )}
-              </div>
-            </motion.section>
-
-            {/* Counters: the settlement log in aggregate. Zero means zero. */}
-            <motion.section {...revealAt(1)} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-              <h2 className="text-lg font-bold tracking-tight text-foreground">
-                Settled through x402 on Celo
-              </h2>
-              <p className="mt-1 text-sm leading-relaxed text-foreground/55">
-                Counted from the settlement log, never estimated. A zero here is a real
-                zero; the first paid call moves it.
-              </p>
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <Stat
-                  label="Settlements"
-                  value={p ? nf.format(p.totalSettlements ?? 0) : <Skeleton />}
-                />
-                <Stat label="Settled volume" value={p ? usd(p.totalUsd ?? 0) : <Skeleton />} />
-                <Stat label="Tools paid for" value={p ? nf.format(byTool.length) : <Skeleton />} />
-              </div>
-              {/* The headline number without this line would read as demand it is not.
-                  The split comes from the backend, which names our own buyer wallets. */}
-              {p && typeof p.internalSettlements === 'number' && (
-                <p className="mt-4 text-xs leading-relaxed text-foreground/50">
-                  Of those, <span className="font-mono font-semibold text-foreground/70">{nf.format(p.internalSettlements)}</span>{' '}
-                  are internal: real on-chain payments from wallets of ours, run to
-                  exercise and demonstrate the rail, not third-party demand.{' '}
-                  <span className="font-mono font-semibold text-foreground/70">{nf.format(p.externalSettlements ?? 0)}</span>{' '}
-                  came from a wallet that is not ours. They are labeled, not filtered out:
-                  the money moved either way.
-                </p>
-              )}
-              {p && byTool.length > 0 && (
-                <div className="mt-5">
-                  <h3 className="text-sm font-bold text-foreground/70">By tool</h3>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {byTool.map(([tool, count]) => (
-                      <span
-                        key={tool}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground/70"
-                      >
-                        {tool}
-                        <span className="font-mono text-[10px] font-semibold text-foreground/45 tabular-nums">
-                          {nf.format(toolCount(count))}
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {p && byTool.length === 0 && (
-                <p className="mt-4 text-xs text-foreground/45">
-                  No per-tool breakdown yet; it appears with the first settlement.
-                </p>
-              )}
-            </motion.section>
-
-            {/* Recent settlements: the rows behind the totals, internal traffic labeled. */}
-            <motion.section {...revealAt(0)} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-              <h2 className="text-lg font-bold tracking-tight text-foreground">Recent settlements</h2>
-              <p className="mt-1 text-sm leading-relaxed text-foreground/55">
-                Internal and test traffic is labeled. Each row links to its settlement
-                transaction. A row recorded before a pay-to switch was paid to the earlier
-                address above, with its end date; later rows to the current one.
-              </p>
-              {p == null ? (
-                <div className="mt-5 space-y-2">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <div key={i} className="h-9 animate-pulse rounded-lg bg-foreground/[0.06]" />
-                  ))}
-                </div>
-              ) : recent.length === 0 ? (
-                <div className="mt-5 rounded-xl border border-border bg-background p-5 text-sm text-foreground/55">
-                  No settlements yet. The first paid x402 call on Celo appears here within
-                  a minute of settling; until then this table stays honestly empty.
-                </div>
-              ) : (
-                <div className="mt-5 overflow-x-auto rounded-xl border border-border">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-foreground/40">
-                        <th className="py-2.5 pl-4 font-medium">Time</th>
-                        <th className="py-2.5 font-medium">Tool</th>
-                        <th className="py-2.5 pr-4 text-right font-medium sm:pr-0">Amount</th>
-                        <th className="hidden py-2.5 pl-6 pr-4 text-right font-medium sm:table-cell">
-                          Payer
-                        </th>
-                        <th className="py-2.5 pl-2 pr-4 text-right font-medium">Transaction</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recent.map((r, i) => {
-                        const d = toDate(r.ts)
-                        const valid = !Number.isNaN(d.getTime())
-                        return (
-                          <tr key={`${r.ts}-${r.tool}-${i}`} className="border-b border-border/60 last:border-0">
-                            <td
-                              className="py-3 pl-4 font-mono text-xs text-foreground/55"
-                              title={valid ? d.toLocaleString('en-US') : undefined}
-                            >
-                              {valid ? ago(d.toISOString()) : '-'}
-                            </td>
-                            <td className="py-3 pr-3">
-                              <span className="inline-flex flex-wrap items-center gap-1.5">
-                                <span className="font-medium text-foreground">{r.tool}</span>
-                                {r.internal && <InternalBadge />}
-                              </span>
-                            </td>
-                            <td className="py-3 pr-4 text-right font-mono text-xs font-semibold tabular-nums text-foreground/80 sm:pr-0">
-                              {usd(r.amountUsd ?? 0)}
-                            </td>
-                            <td className="hidden py-3 pl-6 pr-4 text-right font-mono text-xs text-foreground/55 sm:table-cell">
-                              {r.payer ? short(r.payer, 6) : <span className="text-foreground/30">-</span>}
-                            </td>
-                            <td className="py-3 pl-2 pr-4 text-right font-mono text-xs">
-                              {r.tx && CELO_EXPLORER ? (
-                                <a
-                                  href={`${CELO_EXPLORER}/tx/${r.tx}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={r.tx}
-                                  className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
-                                >
-                                  {short(r.tx, 4)}
-                                  <ArrowUpRight size={11} className="shrink-0" />
-                                </a>
-                              ) : r.tx ? (
-                                <span title={r.tx} className="text-foreground/55">{short(r.tx, 4)}</span>
-                              ) : (
-                                <span className="text-foreground/30">-</span>
-                              )}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </motion.section>
-
-            {/* Cross-links: proof surfaces we do not get to edit after the fact. */}
-            <motion.section {...revealAt(1)} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-              <h2 className="text-lg font-bold tracking-tight text-foreground">
-                Check us somewhere we do not control
-              </h2>
-              <p className="mt-1 text-sm leading-relaxed text-foreground/55">
-                The same transparency on our other rails; a proof that only lives on its
-                own page is not much of a proof.
-              </p>
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                <ProofLink
-                  href="https://a-identity-asp.onrender.com/proof"
-                  title="X Layer record"
-                  caption="The fixed record of our 120 x402 settlements on X Layer, each with its transaction hash."
-                />
-                <ProofLink
-                  to="/explorer"
-                  title="Agent Trust Explorer"
-                  caption="Resolve any agent's on-chain identity, reputation and risk. No login, no mocks."
-                />
-                <ProofLink
-                  href="https://github.com/getA-Identity/A-Identity"
-                  title="Source on GitHub"
-                  caption="Every line of this page and the backend it reads, in the open."
-                />
-              </div>
-            </motion.section>
+              {failure === 'missing'
+                ? 'The backend is up, but its Celo endpoints have not shipped yet. This page starts reading them the moment they deploy; nothing on it is faked in the meantime.'
+                : BACKEND_UNREACHABLE}
+            </Notice>
           </div>
+        )}
 
-          {/* Provenance line: how fresh this read is, and where to make the same one. */}
-          <motion.p {...reveal} className="mt-10 text-xs text-foreground/45">
-            {checkedAt
-              ? `Checked ${Math.max(0, Math.round((now - checkedAt) / 1000))}s ago. `
-              : 'Waiting for the first read from the backend. '}
-            This page refreshes every 60 seconds from{' '}
-            <a
-              href="https://a-identity.xyz/api/celo/proof"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-mono text-accent underline-offset-2 hover:underline"
-            >
-              GET /api/celo/proof
-            </a>{' '}
-            and{' '}
-            <a
-              href="https://a-identity.xyz/api/celo/status"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-mono text-accent underline-offset-2 hover:underline"
-            >
-              GET /api/celo/status
-            </a>
-            , the same public endpoints any judge or agent can call.
-          </motion.p>
+        {/* The headline number without this block would read as demand it is not. The split comes
+            from the backend, which names our own buyer wallets. */}
+        <SectionShell id="whose" className="pt-12 sm:pt-16">
+          <InkBlock>
+            <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.28fr)]">
+              <DisplayHeading>{ownShare >= 0.9 ? 'Almost all of it is our own money.' : ownShare > 0.5 ? 'Most of it is our own money.' : 'Whose money this is.'}</DisplayHeading>
+              <div>
+                {split ? (
+                  <dl className="border-t border-foreground/15">
+                    <div className="grid items-baseline gap-x-6 gap-y-1 border-b border-foreground/15 py-5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                      <dt className="text-[2.5rem] font-semibold leading-none tracking-[-0.04em]">{nf.format(split.own)}</dt>
+                      <dd className="text-[17px] leading-relaxed text-foreground/85">
+                        are internal: real on-chain payments from wallets of ours, run to exercise and demonstrate the rail, not
+                        third-party demand.
+                      </dd>
+                    </div>
+                    <div className="grid items-baseline gap-x-6 gap-y-1 border-b border-foreground/15 py-5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                      <dt className="text-[2.5rem] font-semibold leading-none tracking-[-0.04em]">{nf.format(split.others)}</dt>
+                      <dd className="text-[17px] leading-relaxed text-foreground/85">
+                        came from a wallet that is not ours{typeof p?.externalUsd === 'number' ? `, ${usd(p.externalUsd)} in all` : ''}.
+                      </dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <p className="text-[17px] leading-relaxed text-foreground/85">
+                    Real on-chain payments from our own wallets are in this log, and each one is labeled internal.
+                    {p ? ' The backend did not split the total with this answer, so read the label on each row.' : ' The count of each loads live from the settlement log.'}
+                  </p>
+                )}
+                <p className="mt-6 text-[17px] leading-relaxed text-foreground/85">They are labeled, not filtered out: the money moved either way.</p>
+              </div>
+            </div>
+          </InkBlock>
         </SectionShell>
-      </main>
 
-      <SiteFooter />
+        <Stop
+          id="log"
+          title="The log, newest first."
+          text={<p>Internal and test traffic is labeled. Each row links to its settlement transaction.</p>}
+        >
+          {p == null ? (
+            waiting
+          ) : recent.length === 0 ? (
+            <p className="border-y border-foreground/15 py-6 text-[17px] text-foreground/75">
+              No settlements yet. The first paid x402 call on Celo appears here within a minute of settling; until then this list
+              stays honestly empty.
+            </p>
+          ) : (
+            <>
+              <div className="border-t border-foreground/15">
+                <LogRows rows={recent.slice(0, FIRST_ROWS)} />
+              </div>
+              {recent.length > FIRST_ROWS && (
+                <Fold size="sm" title={`Show ${nf.format(recent.length - FIRST_ROWS)} more`} className="[&>div]:max-w-none [&>div]:pr-0">
+                  <LogRows rows={recent.slice(FIRST_ROWS)} />
+                </Fold>
+              )}
+              {p.totalSettlements > recent.length && (
+                <p className="mt-4 text-[15px] leading-relaxed text-foreground/75">
+                  The backend sends its latest {nf.format(recent.length)} rows here; the totals count all {nf.format(p.totalSettlements)}.
+                </p>
+              )}
+            </>
+          )}
+          <Folds className="mt-10">
+            <Fold size="sm" title="By tool" aside={p && byTool.length > 0 ? String(byTool.length) : undefined}>
+              {byTool.length > 0 ? (
+                <dl>
+                  {byTool.map(([tool, count]) => (
+                    <Fact key={tool} label={<span className="font-mono">{tool}</span>}>
+                      {nf.format(toolCount(count))} paid{typeof count === 'number' ? '' : `, ${usd(count.usd)}`}
+                    </Fact>
+                  ))}
+                </dl>
+              ) : (
+                <p>No per-tool breakdown yet; it appears with the first settlement.</p>
+              )}
+            </Fold>
+            <Fold size="sm" title="How it is counted">
+              <p>
+                Counted from the settlement log, never estimated. A zero here is a real zero; the first paid call moves it. A row
+                recorded before a pay-to switch was paid to the earlier address below, with its end date; later rows to the
+                current one.
+              </p>
+            </Fold>
+          </Folds>
+        </Stop>
+
+        {/* The configuration the backend actually runs with, read live. */}
+        <Stop
+          id="rail"
+          title="Where it is paid."
+          text={<p>Read from GET /api/celo/status on every refresh; none of it is hardcoded into this page.</p>}
+        >
+          {!st ? (
+            <p className="border-y border-foreground/15 py-6 text-[17px] text-foreground/75">This loads live from the backend.</p>
+          ) : (
+            <>
+              {!st.configured && (
+                <Notice tone="careful" title="Not configured yet." className="mb-6">
+                  {st.reason ?? 'The backend has not been given its Celo settlement credentials.'} The counters hold their honest
+                  zeros until the first real settlement; nothing is simulated to fill the gap.
+                </Notice>
+              )}
+              <dl className="border-t border-foreground/15">
+                <Fact label="State">{st.configured ? <Chip tone="ok">configured</Chip> : <Chip tone="warn">not configured yet</Chip>}</Fact>
+                <Fact label="Network">{st.network ?? 'unknown'}</Fact>
+                <Fact label="Pay-to address">{st.payTo ? <AddrLink addr={st.payTo} /> : 'not set'}</Fact>
+                {p?.previousPayTo?.map((prev) => (
+                  <Fact key={prev.address} label={`Pay-to until ${prev.until.slice(0, 16).replace('T', ' ')} UTC`}>
+                    <AddrLink addr={prev.address} />
+                    {prev.note && <span className="mt-1.5 block leading-relaxed text-warn">{prev.note}</span>}
+                  </Fact>
+                ))}
+                <Fact label="Facilitator">{st.facilitator ?? 'not set'}</Fact>
+                {typeof st.registry === 'string' && st.registry && <Fact label="Registry">{isAddress(st.registry) ? <AddrLink addr={st.registry} /> : st.registry}</Fact>}
+                {typeof st.resolver === 'string' && st.resolver && <Fact label="Resolver">{isAddress(st.resolver) ? <AddrLink addr={st.resolver} /> : st.resolver}</Fact>}
+              </dl>
+            </>
+          )}
+        </Stop>
+
+        <Stop id="elsewhere" title="Check us somewhere else." text={<p>The same transparency on our other rails; a proof that only lives on its own page is not much of a proof.</p>}>
+          <ul className="border-t border-foreground/15 text-[17px]">
+            <li className="border-b border-foreground/15 py-5">
+              <OutLink href="https://a-identity-asp.onrender.com/proof" mono={false}>
+                X Layer record
+              </OutLink>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-foreground/75">The fixed record of our 120 x402 settlements on X Layer, each with its transaction hash.</p>
+            </li>
+            <li className="border-b border-foreground/15 py-5">
+              <Link to="/explorer" className={linkClass}>
+                Agent Trust Explorer
+              </Link>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-foreground/75">Resolve any agent's on-chain identity, reputation and risk. No login, no mocks.</p>
+            </li>
+            <li className="border-b border-foreground/15 py-5">
+              <OutLink href="https://github.com/getA-Identity/A-Identity" mono={false}>
+                Source on GitHub
+              </OutLink>
+              <p className="mt-1.5 text-[15px] leading-relaxed text-foreground/75">Every line of this page and the backend it reads, in the open.</p>
+            </li>
+          </ul>
+          {/* How fresh this read is, and where to make the same one. */}
+          <p className="mt-8 text-[15px] leading-relaxed text-foreground/75">
+            {checkedAt ? `Checked ${Math.max(0, Math.round((now - checkedAt) / 1000))}s ago. ` : 'Waiting for the first read from the backend. '}
+            This page refreshes every 60 seconds from <OutLink href="https://a-identity.xyz/api/celo/proof">GET /api/celo/proof</OutLink> and{' '}
+            <OutLink href="https://a-identity.xyz/api/celo/status">GET /api/celo/status</OutLink>, the same public endpoints anyone
+            can call.
+          </p>
+        </Stop>
+      </main>
+      <SiteFooter call={{ title: 'Check an address before you pay it.', to: '/check', label: 'Check it', second: { href: '/proof', label: 'Every network' } }} />
     </ThemeScope>
   )
 }

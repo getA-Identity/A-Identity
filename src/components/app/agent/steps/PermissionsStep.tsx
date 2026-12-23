@@ -1,7 +1,9 @@
+import { Input } from '../../../ui/input'
+import { Field } from '../Field'
+
 /**
- * Wizard step 3, permissions: the KYA spend limits (daily cap, auto-approve
- * threshold) and which payment directions the agent may use. Pure props pane:
- * the permission state stays in RegisterForm so hook order never changes.
+ * Wizard step 3: the KYA spend limits and which payment directions the agent may use. The values
+ * live in RegisterForm.
  */
 export default function PermissionsStep({
   dailyCap,
@@ -12,8 +14,6 @@ export default function PermissionsStep({
   setA2a,
   a2h,
   setA2h,
-  input,
-  label,
 }: {
   dailyCap: string
   setDailyCap: (v: string) => void
@@ -23,31 +23,30 @@ export default function PermissionsStep({
   setA2a: (v: boolean) => void
   a2h: boolean
   setA2h: (v: boolean) => void
-  input: string
-  label: string
 }) {
   return (
-    <div>
-      <div className={label}>Permissions (set at KYA, like card limits)</div>
-      <div className="mt-2 grid gap-3 sm:grid-cols-2">
-        <div>
-          <div className="mb-1 text-[11px] text-foreground/45">Daily cap (USD)</div>
-          <input className={input} type="number" min="0" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} />
-        </div>
-        <div>
-          <div className="mb-1 text-[11px] text-foreground/45">Auto-approve under (USD)</div>
-          <input className={input} type="number" min="0" step="0.1" value={autoApprove} onChange={(e) => setAutoApprove(e.target.value)} />
-        </div>
+    <div className="flex flex-col gap-6">
+      <p className="text-base">Permissions are set at KYA, like the limits on a card.</p>
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Field id="agent-cap" label="Daily cap (USD)" hint="It cannot spend more than this in a day.">
+          <Input id="agent-cap" type="number" inputMode="decimal" min="0" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} />
+        </Field>
+        <Field id="agent-auto" label="Auto-approve under (USD)" hint="Anything above waits for you.">
+          <Input id="agent-auto" type="number" inputMode="decimal" min="0" step="0.1" value={autoApprove} onChange={(e) => setAutoApprove(e.target.value)} />
+        </Field>
       </div>
-      <div className="mt-3 flex flex-wrap gap-4">
-        <label className="flex items-center gap-2 text-sm text-foreground/70">
-          <input type="checkbox" checked={a2a} onChange={(e) => setA2a(e.target.checked)} className="accent-accent" />
-          Agent-to-agent payments
-        </label>
-        <label className="flex items-center gap-2 text-sm text-foreground/70">
-          <input type="checkbox" checked={a2h} onChange={(e) => setA2h(e.target.checked)} className="accent-accent" />
-          Agent-to-human payments
-        </label>
+      <div className="flex flex-col gap-1">
+        {(
+          [
+            ['Agent-to-agent payments', a2a, setA2a],
+            ['Agent-to-human payments', a2h, setA2h],
+          ] as const
+        ).map(([text, on, set]) => (
+          <label key={text} className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-foreground">
+            <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-5 w-5 accent-accent" />
+            {text}
+          </label>
+        ))}
       </div>
     </div>
   )

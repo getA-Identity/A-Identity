@@ -1,16 +1,17 @@
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Check, CheckCircle2 } from 'lucide-react'
+import { Check } from 'lucide-react'
+import { RailSteps } from '../../site/RailSteps'
+import { Button } from '../../ui/button'
+import { DisplayHeading } from '../../ui/display'
+import { Panel } from '../../ui/panel'
+import TextLink from '../TextLink'
 
 /**
- * The zero state, as four steps instead of one sentence.
+ * From an empty account to a paying agent, as steps down a rail with the token at the next one.
  *
- * A brand-new console used to say "No agent registered yet" and leave the reader to work
- * out what the rest of the journey looks like. This shows the whole path with real
- * completion state read from the account, so the first session has a visible finish line.
- *
- * It stays on screen until every step is done, not only while the account is empty: the
- * gap between "registered an agent" and "made a payment" is exactly where people stall.
- * Once the last step lands, it disappears for good.
+ * Each step's state is read from the account. The list stays until every step is done, not only
+ * while the account is empty: between "registered" and "paid" is exactly where people stall.
+ * Then it shrinks to one line.
  */
 export type Step = {
   label: string
@@ -26,77 +27,55 @@ export default function SetupChecklist({ steps }: { steps: Step[] }) {
   const next = steps.find((s) => !s.done && !s.blockedBy)
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-foreground">Get your agent running</h3>
-        <span
-          className={`inline-flex items-center gap-1.5 text-xs font-bold tabular-nums ${
-            doneCount === steps.length ? 'text-ok' : doneCount > 0 ? 'text-ok' : 'text-danger'
-          }`}
-        >
-          <CheckCircle2 size={13} />
-          {doneCount} / {steps.length} done
+    <Panel className="h-full">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <DisplayHeading size="sub" as="h2">
+          Get your agent running
+        </DisplayHeading>
+        <span className="text-[15px] tabular-nums text-foreground/75">
+          {doneCount} of {steps.length} done
         </span>
       </div>
+      <RailSteps
+        name="setup"
+        size="sm"
+        className="mt-6"
+        steps={steps.map((s, i) => ({
+          id: `setup-${i + 1}`,
+          title: s.label,
+          state: s.done ? 'done' : s === next ? 'now' : 'next',
+          aside: s.done || s === next ? undefined : s.blockedBy ? s.blockedBy : <TextLink to={s.to}>Go</TextLink>,
+          children: s.done ? undefined : (
+            <>
+              <p className="max-w-[52ch]">{s.detail}</p>
+              {s === next && (
+                <Button asChild className="mt-3">
+                  <Link to={s.to}>{s.label}</Link>
+                </Button>
+              )}
+            </>
+          ),
+        }))}
+      />
+    </Panel>
+  )
+}
 
-      {/* Progress is a real fraction of real steps, not a decorative bar. */}
-      <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-foreground/10">
-        <div
-          className="h-full rounded-full bg-accent transition-all duration-500"
-          style={{ width: `${(doneCount / steps.length) * 100}%` }}
-        />
-      </div>
-
-      <ol className="mt-4 flex flex-col gap-1">
-        {steps.map((s, i) => {
-          const isNext = next?.label === s.label
-          return (
-            <li
-              key={s.label}
-              className={`flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors ${
-                isNext ? 'bg-accent/[0.06]' : ''
-              }`}
-            >
-              <div
-                className={`mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${
-                  s.done
-                    ? 'bg-accent text-white'
-                    : isNext
-                      ? 'border border-accent text-accent'
-                      : 'border border-foreground/20 text-foreground/35'
-                }`}
-              >
-                {s.done ? <Check size={12} /> : i + 1}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div
-                  className={`text-sm font-medium ${
-                    s.done ? 'text-foreground/45 line-through decoration-foreground/25' : 'text-foreground'
-                  }`}
-                >
-                  {s.label}
-                </div>
-                {!s.done && <div className="mt-0.5 text-xs text-foreground/50">{s.detail}</div>}
-              </div>
-
-              {!s.done &&
-                (s.blockedBy ? (
-                  <span className="shrink-0 self-center text-[11px] text-foreground/35">{s.blockedBy}</span>
-                ) : (
-                  <Link
-                    to={s.to}
-                    className="inline-flex shrink-0 items-center gap-1 self-center text-xs font-semibold text-accent hover:underline"
-                  >
-                    Go <ArrowUpRight size={12} />
-                  </Link>
-                ))}
-            </li>
-          )
-        })}
-      </ol>
-      </div>
-    </section>
+/** All of it done: one line, and the three things it left behind, each a way to its screen. */
+export function SetupDone({ facts }: { facts: { label: string; to: string }[] }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-base">
+      <span className="inline-flex items-center gap-2.5 font-medium">
+        <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-full bg-foreground text-background">
+          <Check size={14} strokeWidth={3} />
+        </span>
+        Setup is done.
+      </span>
+      {facts.map((f) => (
+        <Link key={f.to} to={f.to} className="inline-flex min-h-9 items-center text-foreground/80 underline decoration-foreground/25 underline-offset-[6px] hover:decoration-foreground">
+          {f.label}
+        </Link>
+      ))}
+    </div>
   )
 }

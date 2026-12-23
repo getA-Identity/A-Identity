@@ -10,6 +10,7 @@ import { CheckCircle2, ShieldAlert } from 'lucide-react'
 import type { VaultSnapshot } from '../../../lib/arc/vault-read'
 import { sameAddress } from '../../../lib/arc/vault-rules'
 import { Mono } from '../stellar/bits'
+import { SAY } from '../stellar/look'
 
 export default function OwnerMatch({
   vault,
@@ -25,7 +26,7 @@ export default function OwnerMatch({
 }) {
   if (!account)
     return (
-      <p className="text-sm text-foreground/70">
+      <p className={SAY}>
         {ownerIsRetired
           ? "The owner this contract names is a retired address: it is not A-Identity's, and A-Identity does not vouch for it, so no visitor can act on this vault here. Reading it needs no wallet."
           : ownerIsOurKey
@@ -36,8 +37,8 @@ export default function OwnerMatch({
 
   if (sameAddress(account, vault.owner))
     return (
-      <div className="flex items-start gap-2 text-sm text-foreground">
-        <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
+      <div className="flex max-w-[75ch] items-start gap-3 text-[16px] leading-relaxed text-foreground">
+        <CheckCircle2 size={20} className="mt-[3px] shrink-0 text-ok" aria-hidden="true" />
         <p>
           Connected account <Mono>{account}</Mono> IS the owner of this vault.
         </p>
@@ -45,8 +46,8 @@ export default function OwnerMatch({
     )
 
   return (
-    <div className="flex items-start gap-2 text-sm text-foreground">
-      <ShieldAlert size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+    <div className="flex max-w-[75ch] items-start gap-3 text-[16px] leading-relaxed text-foreground">
+      <ShieldAlert size={20} className="mt-[3px] shrink-0 text-danger" aria-hidden="true" />
       <p>
         Connected account <Mono>{account}</Mono> is NOT the owner (owner is <Mono>{vault.owner}</Mono>
         {ownerIsRetired ? ", a retired address that is not A-Identity's" : ownerIsOurKey ? ', one of our own keys' : ''}). Owner controls are hidden.

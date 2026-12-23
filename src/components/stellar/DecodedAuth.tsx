@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { readTxEvidence, type DecodedSigner, type TxEvidence } from '../../lib/stellar/passkey-api'
 import type { PasskeyNetwork } from '../../lib/stellar/passkey'
-import { AddressLink, Chip } from './bits'
+import { AddressLink, Chip, WELL } from './bits'
 
 /**
  * What the transaction's authorization actually contains, decoded by the backend from the
@@ -58,44 +58,44 @@ export default function DecodedAuth({ net, hash }: { net: PasskeyNetwork; hash: 
 
   if (!ev) {
     return (
-      <p className="inline-flex items-center gap-2 text-xs text-foreground/55">
+      <p className="inline-flex items-center gap-2 text-[15px] leading-relaxed text-foreground/75">
         <Loader2 size={12} className="animate-spin" /> Decoding the authorization from the ledger...
       </p>
     )
   }
   if (ev.state === 'absent') {
-    return <p className="text-xs text-foreground/55">The transaction decoder is not available on this deployment yet. The explorer link above shows the raw authorization.</p>
+    return <p className="text-[15px] leading-relaxed text-foreground/75">The transaction decoder is not available on this deployment yet. The explorer link above shows the raw authorization.</p>
   }
   if (ev.state === 'not-yet') {
     return (
-      <p className="text-xs text-foreground/55">
+      <p className="text-[15px] leading-relaxed text-foreground/75">
         Not decoded: the decoder looked three times and did not find it yet. {ev.reason} The explorer link above shows the
         transaction once a ledger has it.
       </p>
     )
   }
   if (ev.state === 'unavailable') {
-    return <p className="text-xs text-foreground/55">The authorization could not be decoded right now: {ev.reason}</p>
+    return <p className="text-[15px] leading-relaxed text-foreground/75">The authorization could not be decoded right now: {ev.reason}</p>
   }
   const status = ev.status?.toLowerCase() ?? null
   return (
-    <div className="grid gap-3 rounded-xl border border-border bg-background/40 p-3 text-xs">
+    <div className={`grid gap-3 text-[15px] leading-relaxed ${WELL}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold text-foreground">What was signed</span>
         <Chip tone="muted">decoded from the ledger</Chip>
         {status && <Chip tone={status === 'success' ? 'ok' : status === 'failed' ? 'warn' : 'muted'}>{status}</Chip>}
       </div>
-      {ev.summary && <p className="text-foreground/65">{ev.summary}</p>}
-      {ev.auth.length === 0 && <p className="text-foreground/55">This transaction carries no address authorization.</p>}
+      {ev.summary && <p className="text-foreground/80">{ev.summary}</p>}
+      {ev.auth.length === 0 && <p className="text-foreground/75">This transaction carries no address authorization.</p>}
       {ev.auth.map((a, i) => (
-        <div key={i} className="grid gap-2 border-t border-border/60 pt-2 first:border-0 first:pt-0">
+        <div key={i} className="grid gap-2 border-t border-foreground/15 pt-2 first:border-0 first:pt-0">
           {a.address && <AddressLink net={net} value={a.address} label="Authorized by" note={a.address.startsWith('C') ? '(smart account)' : undefined} />}
-          <p className="text-foreground/60">
+          <p className="text-foreground/80">
             For {a.rootInvocation.function ?? 'a call'} on <span className="break-all font-mono">{a.rootInvocation.contract ?? 'unknown contract'}</span>
             {a.signatureExpirationLedger !== null ? `, valid until ledger ${a.signatureExpirationLedger}` : ''}.
           </p>
           {a.signers.map((s, j) => (
-            <div key={j} className="grid gap-0.5 text-foreground/65">
+            <div key={j} className="grid gap-0.5 text-foreground/80">
               <p>
                 <span className="font-semibold text-foreground">Signature type:</span> {kindLabel[s.kind]}
               </p>
@@ -112,7 +112,7 @@ export default function DecodedAuth({ net, hash }: { net: PasskeyNetwork; hash: 
           ))}
         </div>
       ))}
-      <p className="text-foreground/50">{ev.caveat ?? DEFAULT_CAVEAT}</p>
+      <p className="text-foreground/75">{ev.caveat ?? DEFAULT_CAVEAT}</p>
     </div>
   )
 }

@@ -20,6 +20,9 @@ const root = document.getElementById('root')!
  * `hydrateRoot` adopts the existing DOM instead. The check is on the container
  * rather than an environment flag so `vite dev`, which serves an empty shell,
  * keeps mounting normally without a special case.
+ *
+ * Every page but the home page is a file of its own, so the saved page stays exactly as it is
+ * until that file is here (App.load). Starting before it arrived emptied the page for 300 ms.
  */
 const app = (
   <React.StrictMode>
@@ -31,7 +34,7 @@ const app = (
   </React.StrictMode>
 )
 
-if (root.firstElementChild) {
+const takeOver = () => {
   ReactDOM.hydrateRoot(root, app, {
     // A mismatch here is not fatal: React re-renders the offending subtree and
     // the page is correct either way. It is worth knowing about, though, because
@@ -42,6 +45,10 @@ if (root.firstElementChild) {
       if (import.meta.env.DEV) console.warn('[hydrate] recovered:', error)
     },
   })
+}
+
+if (root.firstElementChild) {
+  void App.load(window.location.pathname).then(takeOver, takeOver)
 } else {
   ReactDOM.createRoot(root).render(app)
 }

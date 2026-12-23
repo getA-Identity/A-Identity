@@ -1,78 +1,48 @@
-import { useState } from 'react'
-import { ArrowUpRight, Check, Copy } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { addressUrl, type PasskeyNetwork } from '../../lib/stellar/passkey'
+import { cn } from '../../lib/utils'
+import { CopyButton } from '../site/CopyButton'
+import { Tag } from '../site/Tag'
+import { buttonVariants } from '../ui/button'
 
 /**
- * The small pieces every card on /stellar shares: a status chip, a transaction link, a full
+ * The small pieces every step on /stellar shares: a status chip, a transaction link, a full
  * hash that copies, and an address that links to the right explorer for the network in view.
  * Semantic tokens only, so both themes read them.
  */
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'muted' | 'accent'
 
+const TAG = { ok: 'live', warn: 'careful', danger: 'stop', muted: 'plain', accent: 'accent' } as const
+
 export function Chip({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  const cls =
-    tone === 'ok'
-      ? 'bg-ok/10 text-ok'
-      : tone === 'warn'
-        ? 'bg-warn/10 text-warn'
-        : tone === 'danger'
-          ? 'bg-danger/10 text-danger'
-          : tone === 'accent'
-            ? 'bg-accent/10 text-accent'
-            : 'bg-foreground/[0.06] text-foreground/60'
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.06em] ${cls}`}>
-      {children}
-    </span>
-  )
+  return <Tag tone={TAG[tone]}>{children}</Tag>
 }
+
+const LINK = 'rounded-md font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-[#b79cff]'
 
 export function TxLink({ hash, url, label = 'transaction' }: { hash: string; url: string; label?: string }) {
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex max-w-full items-center gap-1 font-mono text-xs text-accent underline-offset-2 hover:underline"
-    >
+    <a href={url} target="_blank" rel="noopener noreferrer" className={cn('inline-flex max-w-full items-center gap-1.5 text-[15px]', LINK)}>
       <span className="truncate">
-        {label} {hash.slice(0, 10)}
+        {label} <span className="font-mono text-sm">{hash.slice(0, 10)}</span>
       </span>
-      <ArrowUpRight size={12} className="shrink-0" />
+      <ArrowUpRight size={15} aria-hidden="true" className="shrink-0" />
     </a>
   )
 }
 
 /** A whole hash, wrapped rather than truncated, with a copy button and its explorer link. */
 export function FullHash({ hash, url, label = 'Transaction' }: { hash: string; url: string; label?: string }) {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(hash)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    } catch {
-      /* clipboard refused; the hash is selectable text right beside the button */
-    }
-  }
   return (
     <div className="min-w-0">
-      <div className="text-[11px] uppercase tracking-wide text-foreground/45">{label}</div>
-      <div className="mt-0.5 flex items-start gap-2">
-        <code className="min-w-0 flex-1 break-all font-mono text-xs text-foreground/80">{hash}</code>
-        <button
-          type="button"
-          onClick={copy}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-foreground/70 hover:border-accent/50"
-          aria-label={`Copy ${label.toLowerCase()} hash`}
-        >
-          {copied ? <Check size={12} /> : <Copy size={12} />}
-          {copied ? 'Copied' : 'Copy'}
-        </button>
+      <div className={LABEL}>{label}</div>
+      <div className="flex items-start gap-2">
+        <code className="mt-2.5 min-w-0 flex-1 break-all font-mono text-[15px] leading-snug text-foreground">{hash}</code>
+        <CopyButton value={hash} what={`the ${label.toLowerCase()} hash`} className="shrink-0" />
       </div>
-      <a href={url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-accent underline-offset-2 hover:underline">
-        Open on stellar.expert <ArrowUpRight size={12} />
+      <a href={url} target="_blank" rel="noopener noreferrer" className={cn('inline-flex min-h-11 items-center gap-1.5 text-[15px]', LINK)}>
+        Open on stellar.expert <ArrowUpRight size={15} aria-hidden="true" />
       </a>
     </div>
   )
@@ -82,26 +52,22 @@ export function FullHash({ hash, url, label = 'Transaction' }: { hash: string; u
 export function AddressLink({ net, value, label, note }: { net: PasskeyNetwork; value: string; label: string; note?: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[11px] uppercase tracking-wide text-foreground/45">
+      <div className={LABEL}>
         {label}
-        {note ? <span className="ml-2 normal-case tracking-normal">{note}</span> : null}
+        {note ? <span className="ml-2 font-normal text-foreground/75">{note}</span> : null}
       </div>
-      <a
-        href={addressUrl(net, value)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-0.5 block break-all font-mono text-xs text-accent underline-offset-2 hover:underline"
-      >
+      <a href={addressUrl(net, value)} target="_blank" rel="noopener noreferrer" className={cn('mt-1 block break-all font-mono text-[15px] leading-snug', LINK)}>
         {value}
       </a>
     </div>
   )
 }
 
-export const BTN =
-  'inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100'
-export const BTN_QUIET =
-  'inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground/75 transition-colors hover:border-accent/50 disabled:cursor-not-allowed disabled:opacity-50'
+/** The site's own buttons, as strings, for the many plain <button>s of the tool. A long label may wrap. */
+export const BTN = cn(buttonVariants({ size: 'lg' }), 'whitespace-normal px-4 text-center sm:px-7')
+export const BTN_QUIET = cn(buttonVariants({ variant: 'secondary' }), 'whitespace-normal text-center')
 export const INPUT =
-  'mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none transition-colors focus:border-accent'
-export const LABEL = 'text-[11px] font-semibold uppercase tracking-wide text-foreground/45'
+  'mt-1.5 min-h-12 w-full rounded-2xl border border-foreground/20 bg-background px-4 py-2.5 text-base text-foreground outline-none transition-colors duration-150 placeholder:text-foreground/60 hover:border-foreground/35 focus:border-accent focus:ring-2 focus:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-60'
+export const LABEL = 'block text-[15px] font-medium text-foreground'
+/** A block inside a step: the page's own ground on the card, no line around it. */
+export const WELL = 'rounded-[20px] bg-background p-4 sm:p-5'

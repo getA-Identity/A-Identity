@@ -568,11 +568,8 @@ test('a read with nothing to show is an answer when we looked, and says so on ev
   assert.match(UNKNOWN_PAYEE_NOTE, /does not mean it is bad/)
   assert.match(UNKNOWN_PAYEE_NOTE, /does not mean it is clean/)
   assert.match(UNKNOWN_PAYEE_NOTE, /register it and prove control/)
-  for (const page of ['src/routes/Explorer.tsx', 'src/components/rail/RailKit.tsx', 'src/components/landing/TrustSpotlight.tsx']) {
-    assert.doesNotMatch(repo(page), /No agent found|No verified agent found/, page)
-  }
+  assert.doesNotMatch(repo('src/routes/Explorer.tsx'), /No agent found|No verified agent found/)
   assert.match(repo('src/components/landing/VerifyStepper.tsx'), /UNKNOWN_PAYEE_NOTE/)
-  assert.match(repo('src/components/landing/TrustSpotlight.tsx'), /UNKNOWN_PAYEE_NOTE/)
 })
 
 test('a record with no token shows the identity of the wallet it proved, and the site never reads a wallet it only names', () => {
@@ -658,21 +655,18 @@ test('the site reads the same evidence the scorer reads, from the fields the bac
 })
 
 test('no page that previews a verdict keeps its own copy of the line, or denies on a score alone', () => {
-  for (const page of ['src/routes/Explorer.tsx', 'src/components/landing/TrustSpotlight.tsx', 'src/components/landing/VerifyStepper.tsx']) {
+  for (const page of ['src/routes/Explorer.tsx', 'src/components/landing/VerifyStepper.tsx']) {
     assert.doesNotMatch(repo(page), /score < 200 \? 'deny'|s < 200 \? 'DENY'|score < 200\) return 'DENY'|riskOf\(/, page)
   }
   assert.match(repo('src/routes/Explorer.tsx'), /rosterVerdict\(s, a\.kya\)/)
-  assert.match(repo('src/components/landing/TrustSpotlight.tsx'), /rosterVerdict\(s, a\.kya\)/)
   // The grade beside a score does not call a low score a risk it has not shown.
   assert.doesNotMatch(repo('src/lib/reputation-bands.ts'), /label: 'High risk'/)
 })
 
 test('every page that previews a verdict goes through the record read', () => {
   const src = repo
-  for (const page of ['src/routes/Explorer.tsx', 'src/components/landing/TrustSpotlight.tsx', 'src/components/rail/RailKit.tsx']) {
-    assert.match(src(page), /readPayee\(/, page)
-    assert.doesNotMatch(src(page), /reputation !== null\)/, page)
-  }
+  assert.match(src('src/routes/Explorer.tsx'), /readPayee\(/)
+  assert.doesNotMatch(src('src/routes/Explorer.tsx'), /reputation !== null\)/)
   assert.match(src('src/lib/mcp-client.ts'), /readRecord\(repRes\)/)
   assert.doesNotMatch(src('src/components/landing/VerifyStepper.tsx'), /onPlatform = reputation !== null/)
 })

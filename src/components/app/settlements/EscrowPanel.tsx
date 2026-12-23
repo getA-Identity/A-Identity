@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { Boxes, CheckCircle2, ExternalLink, Loader2, ArrowRight, RotateCcw } from 'lucide-react'
 import { apiFetch } from '../../../lib/api'
 import { authHeaders } from '../../../store/auth'
 import { Button } from '../../ui/button'
-import { Badge } from '../../ui/badge'
-import { Panel } from '../../ui/panel'
+import { Tag } from '../../site/Tag'
+import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
 type Outcome = 'complete' | 'refund'
 type Step = { step: string; txHash: string; explorerUrl: string }
@@ -25,6 +24,17 @@ type Result =
 const LIFECYCLE: Record<Outcome, string[]> = {
   complete: ['createJob', 'setBudget', 'approve(USDC)', 'fund', 'submit', 'complete'],
   refund: ['createJob', 'setBudget', 'approve(USDC)', 'fund', 'submit', 'reject'],
+}
+
+/** Each call of the contract, in words. */
+const STEP_SAYS: Record<string, string> = {
+  createJob: 'The job is written down',
+  setBudget: 'The price is agreed',
+  'approve(USDC)': 'The client lets the contract take the price',
+  fund: 'The money goes into the contract',
+  submit: 'The worker hands in the work',
+  complete: 'The work is accepted and the worker is paid',
+  reject: 'The work is refused and the client gets the money back',
 }
 
 /**
@@ -54,9 +64,9 @@ export default function EscrowPanel() {
         setError('Sign in with a wallet or email link to run a real escrow job (guests are read-only).')
         return
       }
-      setResult((await res.json()) as Result)
+      setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the escrow job (the backend may be waking up, try again).')
+      setError('Could not run the escrow job (our server may be waking up, try again).')
     } finally {
       setBusy(null)
     }
@@ -68,114 +78,56 @@ export default function EscrowPanel() {
     result?.executed && !result.failedAt && (refunded ? result.status === 'Rejected' : result.status === 'Completed')
 
   return (
-<Panel className="mt-8">
-      <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-          <Boxes size={18} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-foreground">Agent-to-agent escrow (ERC-8183)</h3>
-          <p className="mt-0.5 text-sm text-foreground/55">
-            One click runs the full on-chain job: an agent hires an agent, USDC is held in escrow on
-            Arc. <span className="font-medium text-foreground/70">Released to the provider on delivery</span>, or,
-            if the deliverable is disputed, <span className="font-medium text-foreground/70">refunded to the client</span> in
-            the same tx (buyer protection). Both are real lifecycles.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <label className="text-xs font-semibold text-foreground/50">Budget</label>
-        <div className="flex items-center gap-1 rounded-xl border border-border bg-background/40 px-3 py-2">
-          <span className="text-sm text-foreground/50">$</span>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={budget}
-            onChange={(e) => setBudget(e.target.value)}
-            className="w-20 bg-transparent text-sm outline-none"
-          />
-          <span className="text-xs font-semibold text-usdc">USDC</span>
-        </div>
-        <Button type="button" variant="inverse" size="sm" className="text-sm" onClick={() => run('complete')} disabled={!!busy}>
-          {busy === 'complete' ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
-          {busy === 'complete' ? 'Running lifecycle' : 'Run escrow job'}
+    <DemoPanel
+      title="One agent hires another"
+      says="The money waits in a contract. It goes to the worker when the work is accepted, or back to the client when it is not."
+      more={
+        <p>
+          One click runs the full on-chain job (ERC-8183): an agent hires an agent, USDC is held in escrow on Arc. Released to the
+          provider on delivery, or, if the deliverable is disputed, refunded to the client in the same transaction (buyer
+          protection). Both are real lifecycles.
+        </p>
+      }
+    >
+      <DemoRow>
+        <DemoAmount label="Price of the job" value={budget} onChange={setBudget} step="0.01" />
+        <Button type="button" variant="inverse" onClick={() => run('complete')} disabled={!!busy} className="min-h-12">
+          {busy === 'complete' ? 'Running the job...' : 'Run a job that is accepted'}
         </Button>
-        <Button type="button" variant="outline" size="sm" className="text-sm" onClick={() => run('refund')} disabled={!!busy}>
-          {busy === 'refund' ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
-          {busy === 'refund' ? 'Running dispute' : 'Dispute & refund'}
+        <Button type="button" variant="outline" onClick={() => run('refund')} disabled={!!busy} className="min-h-12">
+          {busy === 'refund' ? 'Running the dispute...' : 'Run one that is refunded'}
         </Button>
-      </div>
+      </DemoRow>
 
-      {error && (
-        <div className="mt-4 rounded-xl border border-warn/35 bg-warn/[0.08] p-3 text-sm text-foreground/80">{error}</div>
-      )}
-
-      {result && result.executed === false && (
-        <div className="mt-4 rounded-xl border border-border bg-background/40 p-3 text-sm text-foreground/70">
-          Prepared (no signer configured on the server): {result.reason}
-        </div>
-      )}
-
+      {error && <DemoError>{error}</DemoError>}
+      {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
       {result && result.executed && (
-        <div className="mt-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-foreground/60">
-              Job <span className="font-mono font-semibold text-foreground">#{result.jobId}</span> · ${result.budgetUsd} USDC
+        <div aria-live="polite" className="mt-6">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[17px]">
+            <span className="font-medium">
+              Job #{result.jobId}, {result.budgetUsd} USDC
             </span>
-            <Badge variant={okOutcome ? 'success' : 'warning'}>
-              {okOutcome && <CheckCircle2 size={12} />}
-              {result.status}
-            </Badge>
-            {refunded && okOutcome && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-ok/10 px-2 py-0.5 text-[11px] font-bold text-ok">
-                <RotateCcw size={11} /> Refunded ${result.refundedUsd ?? result.budgetUsd} to client
-              </span>
-            )}
-          </div>
-
-          <ol className="mt-3 flex flex-col gap-1.5">
+            <Tag tone={!okOutcome ? 'careful' : refunded ? 'plain' : 'live'}>{result.status}</Tag>
+            {refunded && okOutcome && <span className="text-[15px] text-foreground/80">{result.refundedUsd ?? result.budgetUsd} USDC went back to the client.</span>}
+          </p>
+          <DemoLines>
             {LIFECYCLE[outcome].map((name) => {
               const s = result.steps.find((x) => x.step === name)
               const failedHere = result.failedAt === name
-              const isDispute = name === 'reject'
               return (
-                <li
-                  key={name}
-                  className="flex items-center gap-3 rounded-lg border border-foreground/8 bg-background/40 px-3 py-2 text-sm"
-                >
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      s ? (isDispute ? 'bg-warn' : 'bg-ok') : failedHere ? 'bg-danger' : 'bg-foreground/20'
-                    }`}
-                  />
-                  <span className="font-mono text-xs text-foreground/70">{name}</span>
-                  <span className="ml-auto">
-                    {s ? (
-                      <a
-                        href={s.explorerUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-accent hover:underline"
-                      >
-                        tx <ExternalLink size={9} />
-                      </a>
-                    ) : failedHere ? (
-                      <span className="text-[11px] font-semibold text-danger">reverted</span>
-                    ) : (
-                      <span className="text-[11px] text-foreground/30">-</span>
-                    )}
-                  </span>
-                </li>
+                <DemoLine key={name} state={s ? 'done' : failedHere ? 'fail' : 'wait'} aside={failedHere ? 'reverted' : name} href={s?.explorerUrl}>
+                  {STEP_SAYS[name] ?? name}
+                </DemoLine>
               )
             })}
-          </ol>
+          </DemoLines>
           {result.failedAt && (
-            <p className="mt-2 text-xs text-danger">Reverted at {result.failedAt}: {result.reason}</p>
+            <p className="mt-3 text-[15px] text-danger">
+              Reverted at {result.failedAt}: {result.reason}
+            </p>
           )}
         </div>
       )}
-    </Panel>
+    </DemoPanel>
   )
 }

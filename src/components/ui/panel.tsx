@@ -3,31 +3,27 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/utils'
 
 /**
- * The console's card surface, which fourteen panels had each been spelling out by hand.
+ * The console's one surface: a plain block with large corners, set apart from the page by its
+ * own colour and not by a line around it.
  *
- * The class strings here are copied from what those panels already rendered, not redesigned,
- * so adopting this changes nothing on screen. `border-foreground/10` rather than
- * `border-border` for the same reason: the two resolve slightly differently in dark mode and
- * the panels were using the former.
- *
- * Tones exist because a few panels deliberately signal what they are. Autopilot is accent
- * because it is the thing that spends without asking; x402 is brand purple because it is the
- * protocol surface. Everything else is `default` and should stay that way, since a card that
- * shouts about itself stops meaning anything once every card does it.
+ * Tones exist because a few panels deliberately signal what they are: autopilot is accent
+ * because it is the thing that spends without asking, warn and success carry a state. Everything
+ * else is `default` and should stay that way, since a block that shouts about itself stops
+ * meaning anything once every block does it.
  */
-const panelVariants = cva('rounded-2xl', {
+const panelVariants = cva('rounded-[24px]', {
   variants: {
     tone: {
-      default: 'border border-foreground/10 bg-card',
-      accent: 'border-2 border-accent/30 bg-accent/[0.03]',
-      brand: 'border border-[#7342E2]/20 bg-[#7342E2]/[0.04]',
-      circle: 'border border-[#2775CA]/25 bg-[#2775CA]/[0.05]',
-      warn: 'border border-amber-200 dark:border-amber-500/25 bg-amber-50/60 dark:bg-amber-500/10',
-      success: 'border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-500/10',
+      default: 'bg-card',
+      accent: 'bg-accent/[0.08] dark:bg-accent/20',
+      brand: 'bg-accent/[0.06] dark:bg-accent/[0.14]',
+      circle: 'bg-usdc/[0.08] dark:bg-usdc/[0.14]',
+      warn: 'bg-warn/10',
+      success: 'bg-ok/10',
     },
     padding: {
-      default: 'p-6',
-      sm: 'p-5',
+      default: 'p-5 sm:p-7',
+      sm: 'p-5 sm:p-6',
       none: '',
     },
   },

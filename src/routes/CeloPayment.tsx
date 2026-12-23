@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import { ArrowUpRight, Clock, Loader2, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ArrowUpRight, Clock, Loader2, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
   createPublicClient,
@@ -9,17 +8,26 @@ import {
   TransactionReceiptNotFoundError,
   type Hex,
 } from 'viem'
-import PageHeader from '../components/PageHeader'
+import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
-import { DisplayHeading, Eyebrow, Lede } from '../components/ui/display'
-import { SectionShell, SectionIntro, reveal } from '../components/ui/section'
-import { Stat } from '../components/ui/stat'
+import PageStage from '../components/site/PageStage'
+import { EmptyState } from '../components/site/EmptyState'
+import { Figures } from '../components/site/Figures'
+import { Fold, Folds } from '../components/site/Fold'
+import { Gate, type GateState } from '../components/site/Gate'
+import { Notice } from '../components/site/Notice'
+import { Coin } from '../components/site/Rail'
+import { Tag } from '../components/site/Tag'
+import { Button } from '../components/ui/button'
+import { DisplayHeading } from '../components/ui/display'
+import { SectionShell } from '../components/ui/section'
 import { apiFetch } from '../lib/api'
 import { CHAIN_BY_ID, CHAIN_RPC_URLS, CHAIN_USDC } from '../lib/chains'
 import { ago, short } from '../lib/format'
 import { usePageMeta } from '../lib/head'
 import { BACKEND_UNREACHABLE } from '../lib/mcpBase'
+import { cn } from '../lib/utils'
 
 /**
  * /celo-payment: Celo payments as they arrive.
@@ -30,7 +38,11 @@ import { BACKEND_UNREACHABLE } from '../lib/mcpBase'
  * recentExternal list, so a run of our own checks can never push them off this page. Nothing is
  * simulated, and a row that has not settled never appears.
  *
- * Each outside payment is then read back from the Celo chain in the browser: the receipt must
+ * The gate shows the newest outside payment: its token rolls in, the page reads the payment back
+ * from the chain, and the gate says what the chain said. It never shows one of our own payments,
+ * so the picture cannot pass our traffic off as somebody else's.
+ *
+ * Each outside payment is read back from the Celo chain in the browser: the receipt must
  * have succeeded and must carry a USDC Transfer from that payer to the pay-to of that day for
  * exactly the logged amount. The public RPC balances across nodes and some of them answer null
  * for a mined receipt, so a null is asked again a few times, then the transaction itself is read:
@@ -153,85 +165,52 @@ async function checkOnChain(
   }
 }
 
-const Skeleton = () => <span className="inline-block h-5 w-14 animate-pulse rounded bg-foreground/10 align-middle" />
+const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]'
 
-function ExplorerLink({ path, children }: { path: string; children: React.ReactNode }) {
+function ExplorerLink({ path, children, label }: { path: string; children: ReactNode; label: string }) {
   return (
     <a
       href={`${EXPLORER}/${path}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 font-mono text-term-prompt underline-offset-2 hover:underline"
+      className="-my-3 inline-flex items-center gap-1 py-3 font-mono text-[15px] underline decoration-foreground/35 underline-offset-4 hover:decoration-foreground"
     >
+      <span className="sr-only">{label}: </span>
       {children}
-      <ArrowUpRight size={12} className="shrink-0" />
+      <ArrowUpRight size={14} className="shrink-0" aria-hidden="true" />
     </a>
   )
 }
 
-function WhoBadge({ internal, retired }: { internal?: boolean; retired: boolean }) {
-  if (retired) {
-    return (
-      <span className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-foreground/70">
-        retired
-      </span>
-    )
-  }
-  return internal ? (
-    <span className="rounded-md bg-foreground/[0.06] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-foreground/70">
-      ours
-    </span>
-  ) : (
-    <span className="rounded-md bg-ok/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-term-ok ring-1 ring-ok/25">
-      outside
+/** Whose money it was. An outside payment also carries the token, so the two never look alike. */
+function Who({ internal, retired }: { internal?: boolean; retired: boolean }) {
+  if (retired) return <Tag>Retired</Tag>
+  return internal ? <Tag>Ours</Tag> : <Tag tone="live">Outside</Tag>
+}
+
+/** What the chain said about one payment: on the gate, and in words beside the row. */
+const CHAIN: Record<ChainCheck, { gate: GateState; words: string; line: string; cls?: string; Icon?: typeof Clock }> = {
+  checking: { gate: 'looking', words: 'Reading the chain', line: 'Reading the chain' },
+  confirmed: { gate: 'ok', words: 'On the chain', line: 'On the chain', cls: 'font-medium text-ok', Icon: ShieldCheck },
+  mined: { gate: 'looking', words: 'Reading the chain', line: 'Mined, reading the receipt again', Icon: Clock },
+  waiting: { gate: 'unknown', words: 'Waiting for the block', line: 'Waiting for the block', cls: 'text-warn', Icon: Clock },
+  unreachable: { gate: 'error', words: 'Chain not reached', line: 'Chain not reached, asking again', Icon: Clock },
+  unknown: { gate: 'error', words: 'Cannot check this', line: 'Pay-to not known, cannot check' },
+  mismatch: { gate: 'stop', words: 'Does not match', line: 'Does not match the chain', cls: 'font-medium text-danger', Icon: ShieldAlert },
+}
+
+function ChainMark({ state = 'checking' }: { state?: ChainCheck }) {
+  const c = CHAIN[state]
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 text-[15px]', c.cls ?? 'text-foreground/75')}>
+      {state === 'checking' ? <Loader2 size={15} className="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : c.Icon ? <c.Icon size={16} className="shrink-0" aria-hidden="true" /> : null}
+      {c.line}
     </span>
   )
 }
 
-function ChainMark({ state }: { state: ChainCheck | undefined }) {
-  if (!state || state === 'checking') {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs text-foreground/65">
-        <Loader2 size={12} className="animate-spin motion-reduce:animate-none" /> checking the chain
-      </span>
-    )
-  }
-  if (state === 'confirmed') {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-term-ok">
-        <ShieldCheck size={13} /> on chain
-      </span>
-    )
-  }
-  if (state === 'mined') {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs text-foreground/65">
-        <Clock size={12} /> mined, reading the receipt again
-      </span>
-    )
-  }
-  if (state === 'waiting') {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs text-term-warn">
-        <Clock size={12} /> waiting for the block
-      </span>
-    )
-  }
-  if (state === 'unreachable') {
-    return (
-      <span className="inline-flex items-center gap-1 text-xs text-foreground/65">
-        <Clock size={12} /> chain not reached, asking again
-      </span>
-    )
-  }
-  if (state === 'unknown') {
-    return <span className="text-xs text-foreground/65">pay-to not known, cannot check</span>
-  }
-  return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-term-bad">
-      <ShieldAlert size={13} /> does not match the chain
-    </span>
-  )
+function LiveDot({ tone }: { tone: string }) {
+  return <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', tone)} />
 }
 
 export default function CeloPayment() {
@@ -246,8 +225,8 @@ export default function CeloPayment() {
   const [proof, setProof] = useState<Proof | null>(null)
   const [failure, setFailure] = useState<null | 'unreachable' | 'missing'>(null)
   const [checkedAt, setCheckedAt] = useState<number | null>(null)
-  const [now, setNow] = useState(() => Date.now())
-  const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden)
+  const [now, setNow] = useState(0)
+  const [hidden, setHidden] = useState(false)
   const [onlyOutside, setOnlyOutside] = useState(true)
   const [arrived, setArrived] = useState<Set<string>>(() => new Set())
   const [checks, setChecks] = useState<Record<string, ChainCheck>>({})
@@ -302,6 +281,7 @@ export default function CeloPayment() {
       setHidden(document.hidden)
       if (!document.hidden) void load()
     }
+    setHidden(document.hidden)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       window.clearInterval(id)
@@ -369,230 +349,242 @@ export default function CeloPayment() {
   const secondsAgo = checkedAt ? Math.max(0, Math.round((now - checkedAt) / 1000)) : null
   const hiddenOutside = (outsideCount ?? 0) > 0 && outsideRows.length === 0
 
+  const latestState: ChainCheck = lastOutside?.tx ? (checks[lastOutside.tx.toLowerCase()] ?? 'checking') : 'unknown'
+  const gate: { state: GateState; words: string } = !proof
+    ? failure
+      ? { state: 'error', words: 'No answer from the log' }
+      : { state: 'idle', words: 'Reading the log' }
+    : lastOutside
+      ? { state: CHAIN[latestState].gate, words: CHAIN[latestState].words }
+      : { state: 'idle', words: 'Waiting for one' }
+
+  const status = hidden ? (
+    <>
+      <LiveDot tone="bg-foreground/40" /> Paused while this tab is in the background
+    </>
+  ) : !proof ? (
+    failure ? (
+      <>
+        <LiveDot tone="bg-danger" /> Not connected to the log yet
+      </>
+    ) : (
+      <>
+        <LiveDot tone="bg-foreground/40" /> Connecting
+      </>
+    )
+  ) : failure ? (
+    <>
+      <LiveDot tone="bg-warn" /> The last refresh failed, trying again
+    </>
+  ) : (
+    <>
+      <LiveDot tone="bg-ok" /> Live
+    </>
+  )
+
   return (
-    <ThemeScope surface="background" className="w-full" style={{ fontFamily: 'var(--font-body)' }}>
-      <PageHeader />
+    <ThemeScope surface="background" className="min-h-screen w-full">
+      <SiteHeader />
 
       <main>
-        <SectionShell size="lg">
-          <SectionIntro
-            eyebrow={<Eyebrow>Celo payments</Eyebrow>}
-            heading={
-              <DisplayHeading size="display" className="max-w-[16ch]">
-                Payments on Celo, live.
-              </DisplayHeading>
-            }
-            lede={
-              <Lede>
-                Every paid check our backend logs on Celo shows up here within seconds of settling.
-                The page reads the settlement log every 10 seconds, labels our own wallets, and
-                checks each outside payment on the Celo chain itself.
-              </Lede>
-            }
-          />
+        <PageStage
+          title="Payments on Celo, live."
+          lede="Every paid check on Celo shows up here within seconds of settling. The gate reads each outside payment back from the chain."
+          prop={{ node: <Gate key={lastOutside ? rowKey(lastOutside) : 'none'} className="gate-size" state={gate.state} words={gate.words} /> }}
+          coin={false}
+        >
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[17px] lg:mb-40">
+            <span role="status" className="inline-flex items-center gap-2.5 font-medium">
+              {status}
+            </span>
+            <span className="text-[15px] text-foreground/75">{secondsAgo === null ? (failure ? 'The log did not answer.' : 'Loading the log.') : `Read ${secondsAgo}s ago, again every 10 seconds.`}</span>
+          </p>
+        </PageStage>
 
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-5 py-3">
-            <span role="status" className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-              {hidden ? (
-                <>
-                  <span className="h-2 w-2 rounded-full bg-foreground/30" /> Paused while this tab is in the background
-                </>
-              ) : !proof ? (
-                failure ? (
-                  <>
-                    <span className="h-2 w-2 rounded-full bg-danger" /> Not connected to the log yet
-                  </>
-                ) : (
-                  <>
-                    <span className="h-2 w-2 rounded-full bg-foreground/30" /> Connecting
-                  </>
-                )
-              ) : failure ? (
-                <>
-                  <span className="h-2 w-2 rounded-full bg-warn" /> The last refresh failed, trying again
-                </>
-              ) : (
-                <>
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-60 motion-reduce:animate-none" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-ok" />
-                  </span>
-                  Live
-                </>
-              )}
-            </span>
-            <span className="text-xs text-foreground/65">
-              {secondsAgo === null ? (failure ? 'the log did not answer' : 'loading the log') : `updated ${secondsAgo}s ago`}
-              {newOutside > 0 ? `, ${newOutside} new outside payment${newOutside === 1 ? '' : 's'} since you opened this page` : ''}
-            </span>
-            <span className="sr-only" role="status" aria-live="polite">
+        <section aria-label="Newest outside payment" className="w-full overflow-x-clip px-5 sm:px-8">
+          <div className="mx-auto max-w-[1160px]">
+            <p className="sr-only" role="status" aria-live="polite">
               {newOutside > 0 ? `${newOutside} new outside payment${newOutside === 1 ? '' : 's'} since you opened this page` : ''}
-            </span>
+            </p>
+            {failure && !proof && (
+              <Notice
+                tone="careful"
+                title="No answer from the log."
+                className="mt-4"
+                action={
+                  <Button type="button" variant="secondary" onClick={() => void load()}>
+                    Try again
+                  </Button>
+                }
+              >
+                {failure === 'missing' ? 'The backend is up, but its Celo log is not available right now.' : BACKEND_UNREACHABLE}
+              </Notice>
+            )}
+            {lastOutside && (
+              <div className="pt-2">
+                <h2 className="text-[17px] text-foreground/80">
+                  The newest outside payment
+                  {newOutside > 0 && <Tag tone="accent" className="ml-3">{`${newOutside} new since you opened this page`}</Tag>}
+                </h2>
+                <p className="mt-2 text-[clamp(2.375rem,1.6rem+3vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.036em]">
+                  {usd(lastOutside.amountUsd)} in USDC, <span className="inline-block">{agoOf(lastOutside.ts)}</span>
+                </p>
+                <p className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[17px]">
+                  {lastOutside.payer && (
+                    <span>
+                      From <ExplorerLink path={`address/${lastOutside.payer}`} label="Payer">{short(lastOutside.payer)}</ExplorerLink>
+                    </span>
+                  )}
+                  {lastOutside.tx && (
+                    <span>
+                      Transaction <ExplorerLink path={`tx/${lastOutside.tx}`} label="Transaction">{short(lastOutside.tx, 6)}</ExplorerLink>
+                    </span>
+                  )}
+                  {lastOutside.tx && <ChainMark state={latestState} />}
+                </p>
+              </div>
+            )}
+            <Figures
+              size="sm"
+              label="Payments on Celo in numbers"
+              className="mt-14"
+              items={[
+                { value: outsideCount === null ? (failure ? 'No answer' : null) : outsideCount.toLocaleString('en-US'), label: 'outside payments', tone: 'ink' },
+                { value: proof ? outsideWallets.toLocaleString('en-US') : failure ? 'No answer' : null, label: 'outside wallets', note: 'in the latest 50' },
+                {
+                  value: proof ? (lastOutside ? agoOf(lastOutside.ts) : hiddenOutside ? 'Older' : 'None yet') : failure ? 'No answer' : null,
+                  label: 'last outside payment',
+                  note: hiddenOutside ? 'before the latest 50' : undefined,
+                },
+                { value: proof ? proof.totalSettlements.toLocaleString('en-US') : failure ? 'No answer' : null, label: 'payments on the log', note: 'ours included' },
+              ]}
+            />
+          </div>
+        </section>
+
+        <SectionShell>
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+            <DisplayHeading>{onlyOutside ? 'Outside payments.' : 'The latest 50.'}</DisplayHeading>
+            <div role="group" aria-label="Which payments to show" className="inline-flex rounded-full bg-foreground/[0.07] p-1">
+              {[
+                { on: true, label: 'Outside only' },
+                { on: false, label: 'All, latest 50' },
+              ].map((o) => (
+                <button
+                  key={o.label}
+                  type="button"
+                  onClick={() => setOnlyOutside(o.on)}
+                  aria-pressed={onlyOutside === o.on}
+                  className={cn(
+                    'min-h-11 rounded-full px-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                    onlyOutside === o.on ? 'bg-foreground text-background' : 'text-foreground/80 hover:text-foreground',
+                  )}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {failure && !proof && (
-            <motion.div
-              {...reveal}
-              className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-5 py-4"
+          {!proof ? (
+            failure ? null : (
+              <div aria-hidden="true" className="mt-10 space-y-6">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="h-6 animate-pulse rounded-full bg-foreground/[0.09] motion-reduce:animate-none" />
+                ))}
+              </div>
+            )
+          ) : shown.length === 0 ? (
+            <EmptyState
+              className="mt-12"
+              pose={onlyOutside && !hiddenOutside ? 'thinking' : 'resting'}
+              title={onlyOutside ? (hiddenOutside ? 'None among the latest 50.' : 'No outside payment yet.') : 'Nothing has settled on Celo yet.'}
             >
-              <p className="text-sm text-foreground/65">
-                {failure === 'missing' ? 'The backend is up, but its Celo log is not available right now.' : BACKEND_UNREACHABLE}
-              </p>
-              <button
-                type="button"
-                onClick={() => void load()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground/70 transition-colors hover:bg-foreground/[0.04]"
-              >
-                <RefreshCw size={13} /> Retry now
-              </button>
-            </motion.div>
+              {onlyOutside ? (
+                hiddenOutside ? (
+                  <>
+                    {outsideCount} outside payment{outsideCount === 1 ? ' is' : 's are'} on the log, none among the latest it returns. The full log is on the{' '}
+                    <Link to="/celo-proof" className={link}>
+                      settlement proof page
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  'Keep this page open: a new payment appears here on its own within seconds of settling.'
+                )
+              ) : null}
+            </EmptyState>
+          ) : (
+            <ul className="mt-8 divide-y divide-foreground/15 border-y border-foreground/15">
+              {shown.map((r) => {
+                const key = rowKey(r)
+                const isRetired = !!r.payer && retired.has(r.payer.toLowerCase())
+                const outside = !r.internal && !isRetired
+                return (
+                  <li key={key} className="grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 gap-y-2 py-5 lg:grid-cols-[40px_1.15fr_1fr_1.15fr_1.35fr] lg:items-center lg:gap-x-6 lg:py-4">
+                    {outside ? (
+                      <Coin size={40} className="h-10 w-10 max-lg:row-span-4" />
+                    ) : (
+                      <span aria-hidden="true" className="block h-10 w-10 rounded-full border-2 border-dashed border-foreground/25 max-lg:row-span-4" />
+                    )}
+                    <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1">
+                      <Who internal={r.internal} retired={isRetired} />
+                      {arrived.has(key) && <Tag tone="accent">New</Tag>}
+                      {r.payer ? (
+                        <ExplorerLink path={`address/${r.payer}`} label="Payer">
+                          {short(r.payer)}
+                        </ExplorerLink>
+                      ) : (
+                        <span className="text-[15px] text-foreground/75">Payer not recorded</span>
+                      )}
+                    </div>
+                    <div>
+                      <span className="block text-[17px] font-medium tabular-nums">{usd(r.amountUsd)} USDC</span>
+                      <span className="block font-mono text-sm text-foreground/75">{r.tool}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[17px]">{agoOf(r.ts)}</span>
+                      <span className="block text-sm tabular-nums text-foreground/75">{utcOf(r.ts)}</span>
+                    </div>
+                    <div className="flex flex-col items-start gap-1 lg:items-end">
+                      {r.tx ? (
+                        <ExplorerLink path={`tx/${r.tx}`} label="Transaction">
+                          {short(r.tx, 6)}
+                        </ExplorerLink>
+                      ) : (
+                        <span className="text-[15px] text-foreground/75">No transaction hash</span>
+                      )}
+                      {!r.internal && r.tx ? <ChainMark state={checks[r.tx.toLowerCase()]} /> : null}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
           )}
 
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Outside payments" value={outsideCount === null ? <Skeleton /> : outsideCount.toLocaleString('en-US')} raised />
-            <Stat label="Outside wallets, latest 50" value={proof ? outsideWallets.toLocaleString('en-US') : <Skeleton />} raised />
-            <Stat
-              label="Last outside payment"
-              value={
-                proof ? (lastOutside ? agoOf(lastOutside.ts) : hiddenOutside ? 'before the latest 50' : 'none yet') : <Skeleton />
-              }
-              raised
-            />
-            <Stat label="Payments on the log" value={proof ? proof.totalSettlements.toLocaleString('en-US') : <Skeleton />} raised />
-          </div>
-
-          <section className="mt-8 rounded-3xl border border-border bg-card p-5 sm:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-bold tracking-tight text-foreground">
-                {onlyOutside ? 'Outside payments' : 'Latest 50 payments'}
-              </h2>
-              <div className="inline-flex rounded-full border border-border p-0.5 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setOnlyOutside(true)}
-                  aria-pressed={onlyOutside}
-                  className={`rounded-full px-3 py-1.5 transition-colors ${onlyOutside ? 'bg-foreground text-background' : 'text-foreground/65 hover:text-foreground'}`}
-                >
-                  Outside only
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOnlyOutside(false)}
-                  aria-pressed={!onlyOutside}
-                  className={`rounded-full px-3 py-1.5 transition-colors ${!onlyOutside ? 'bg-foreground text-background' : 'text-foreground/65 hover:text-foreground'}`}
-                >
-                  All, latest 50
-                </button>
-              </div>
-            </div>
-
-            {!proof ? (
-              <div className="mt-6 flex flex-col gap-3">
-                <Skeleton />
-                <Skeleton />
-              </div>
-            ) : shown.length === 0 ? (
-              <p className="mt-6 rounded-2xl border border-dashed border-border px-5 py-6 text-sm leading-relaxed text-foreground/65">
-                {onlyOutside ? (
-                  hiddenOutside ? (
-                    <>
-                      {outsideCount} outside payment{outsideCount === 1 ? ' is' : 's are'} on the log, none among the latest it
-                      returns. The full log is on the{' '}
-                      <Link to="/celo-proof" className="text-term-prompt underline-offset-2 hover:underline">
-                        settlement proof page
-                      </Link>
-                      .
-                    </>
-                  ) : (
-                    'No outside payment yet. Keep this page open: a new payment appears here on its own within seconds of settling.'
-                  )
-                ) : (
-                  'Nothing has settled on Celo yet.'
-                )}
+          <Folds className="mt-14">
+            <Fold title="What outside, ours and retired mean">
+              <p>
+                Ours means a wallet the log lists as ours. Retired means an address A-Identity retired. Neither counts as outside; outside means any other
+                payer.
               </p>
-            ) : (
-              <ul className="mt-5 flex flex-col gap-2.5">
-                {shown.map((r) => {
-                  const key = rowKey(r)
-                  const isNew = arrived.has(key)
-                  const isRetired = !!r.payer && retired.has(r.payer.toLowerCase())
-                  return (
-                    <li
-                      key={key}
-                      className={`grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border px-4 py-3 transition-colors sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6 ${
-                        isNew ? 'border-ok/40 bg-ok/[0.06]' : 'border-border bg-background'
-                      }`}
-                    >
-                      <div className="flex flex-col sm:min-w-[9rem]">
-                        <span className="text-sm font-semibold text-foreground" title={utcOf(r.ts)}>
-                          {agoOf(r.ts)}
-                        </span>
-                        <span className="font-mono text-[11px] text-foreground/65">{utcOf(r.ts)}</span>
-                      </div>
-                      <div className="flex flex-col sm:min-w-[8rem]">
-                        <span className="text-sm text-foreground">{r.tool}</span>
-                        <span className="font-mono text-[11px] text-foreground/65">{usd(r.amountUsd)} USDC</span>
-                      </div>
-                      <div className="flex flex-col gap-1 sm:min-w-[9rem]">
-                        <span className="inline-flex items-center gap-2">
-                          <WhoBadge internal={r.internal} retired={isRetired} />
-                          {isNew && (
-                            <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-term-prompt">
-                              new
-                            </span>
-                          )}
-                        </span>
-                        {r.payer ? (
-                          <span className="text-xs">
-                            <ExplorerLink path={`address/${r.payer}`}>{short(r.payer)}</ExplorerLink>
-                          </span>
-                        ) : (
-                          <span className="text-xs text-foreground/65">payer not recorded</span>
-                        )}
-                      </div>
-                      <div className="flex flex-col items-start gap-1 sm:min-w-[10rem] sm:items-end">
-                        {r.tx ? (
-                          <span className="text-xs">
-                            <ExplorerLink path={`tx/${r.tx}`}>{short(r.tx, 6)}</ExplorerLink>
-                          </span>
-                        ) : (
-                          <span className="text-xs text-foreground/65">no transaction hash</span>
-                        )}
-                        {!r.internal && r.tx ? <ChainMark state={checks[r.tx.toLowerCase()]} /> : null}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-
-            <p className="mt-5 text-xs leading-relaxed text-foreground/65">
-              Ours means a wallet the log lists as ours. Retired means an address A-Identity retired.
-              Neither counts as outside; outside means any other payer. The list shows the latest
-              payments the log returns, and the totals cover the log&apos;s whole retained window. On
-              chain means the receipt succeeded and carries a USDC transfer from that payer to the
-              pay-to of that day for exactly this amount.
-            </p>
-          </section>
-
-          <div className="mt-6 flex flex-wrap gap-3 text-sm">
-            <Link
-              to="/check/celo"
-              className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 font-semibold text-background transition-opacity hover:opacity-90"
-            >
-              Make a paid check on Celo
-            </Link>
-            <Link
-              to="/celo-proof"
-              className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 font-semibold text-foreground/75 transition-colors hover:bg-foreground/[0.04]"
-            >
-              Full settlement log
-            </Link>
-          </div>
+            </Fold>
+            <Fold title="What is counted, and how a payment is checked">
+              <p>
+                The list shows the latest payments the log returns, and the totals cover the log&apos;s whole retained window. On the chain means the receipt
+                succeeded and carries a USDC transfer from that payer to the pay-to of that day for exactly this amount.
+              </p>
+              <p className="mt-3">
+                <Link to="/celo-proof" className={link}>
+                  Open the full settlement log
+                </Link>
+              </p>
+            </Fold>
+          </Folds>
         </SectionShell>
       </main>
 
-      <SiteFooter />
+      <SiteFooter call={{ title: 'Send one through.', text: 'Make a paid check on Celo and watch it arrive here.', to: '/check/celo', label: 'Buy a check' }} />
     </ThemeScope>
   )
 }

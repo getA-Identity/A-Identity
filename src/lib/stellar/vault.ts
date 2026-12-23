@@ -273,7 +273,7 @@ function failureFromBody(status: number, body: FailBody, network: string): Vault
 }
 
 function defaultMessage(code: FailureCode, status: number): string {
-  if (code === 'unreachable') return 'The backend is waking up or briefly unavailable (free tier).'
+  if (code === 'unreachable') return 'Our server is waking up or briefly unavailable.'
   return `The request was refused (HTTP ${status}).`
 }
 

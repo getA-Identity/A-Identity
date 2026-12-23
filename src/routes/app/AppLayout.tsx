@@ -1,34 +1,15 @@
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import {
-  ArrowLeftRight,
-  ChevronDown,
-  Compass,
-  HelpCircle,
-  Coins,
-  CreditCard,
-  Fingerprint,
-  LayoutDashboard,
-  Lock,
-  LogIn,
-  LogOut,
-  Menu,
-  Receipt,
-  Search,
-  SlidersHorizontal,
-  Store,
-  User,
-  Vault,
-  X,
-} from 'lucide-react'
+import { ChevronDown, CircleHelp, Compass, Lock, LogIn, LogOut, Menu, Search, User, X } from 'lucide-react'
 import CommandBar from '../../components/app/CommandBar'
 import ConsoleTour from '../../components/app/ConsoleTour'
 import { TOURS } from '../../components/app/tours'
-import DotField from '../../components/app/DotField'
-import Logo from '../../components/brand/Logo'
+import { Lockup } from '../../components/brand/Logo'
+import { Rail } from '../../components/site/Rail'
 import ThemeToggle from '../../components/ThemeToggle'
 import { useTheme } from '../../components/ThemeProvider'
-import { ConsoleAmbientContext } from '../../components/app/consoleAmbient'
+import { Button } from '../../components/ui/button'
+import { Skeleton } from '../../components/ui/skeleton'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,60 +20,59 @@ import {
 } from '../../components/ui/dropdown-menu'
 import { useAuth } from '../../store/auth'
 import { APP_NAME } from '../../lib/brand'
-import { useMcpHealth } from '../../hooks/useMcp'
+import { cn } from '../../lib/utils'
+import { useMcpHealth, type McpStatus } from '../../hooks/useMcp'
 import { useScreenTransition } from '../../hooks/useScreenTransition'
 import { apiFetch, wakeBackend } from '../../lib/api'
 import { analyticsActive, track } from '../../lib/analytics'
 import '../../console.css'
 
 /**
- * The sidebar: five things on top, everything else under More.
+ * The console's frame: a menu on the left, a length of rail stood upright beside it, and the
+ * page. There is no window inside the window: the page is the same cream as the menu and
+ * scrolls with the browser, so a phone, a keyboard and a long list all behave as they should.
  *
- * The rail used to show all eight screens in three groups, which put the demo surfaces on
- * the same footing as the things a person actually comes back for: how the agent is
- * doing, what it paid for, who it is, what it may spend, and where it hires. Those stay in
- * view; the rest is one click away and opens by itself when you are on one of its screens.
+ * The token stands on the upright rail beside the screen you are on and rolls to the next one.
+ *
+ * Five screens are always in the menu: how the agent is doing, what it paid for, who it is,
+ * what it may spend, and where it hires. The rest is under More, which opens by itself while
+ * you are on one of its screens.
  */
 const NAV = [
-  { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/app/checks', label: 'Checks', icon: Receipt, end: false },
-  { to: '/app/agent-id', label: 'Agent ID', icon: Fingerprint, end: false },
-  { to: '/app/permissions', label: 'Limits', icon: SlidersHorizontal, end: false },
+  { to: '/app', label: 'Overview', end: true },
+  { to: '/app/checks', label: 'Checks', end: false },
+  { to: '/app/agent-id', label: 'Agent ID', end: false },
+  { to: '/app/permissions', label: 'Limits', end: false },
   // Hiring a skill is one of the first things a new account does, so it is not behind More.
-  { to: '/app/marketplace', label: 'Marketplace', icon: Store, end: false },
+  { to: '/app/marketplace', label: 'Marketplace', end: false },
 ] as const
 
 const NAV_MORE = [
-  { to: '/app/wallet', label: 'Wallet', icon: CreditCard },
-  { to: '/app/settlements', label: 'Settlements', icon: ArrowLeftRight },
-  { to: '/app/earnings', label: 'Earnings', icon: Coins },
+  { to: '/app/wallet', label: 'Wallet' },
+  { to: '/app/settlements', label: 'Payments' },
+  { to: '/app/earnings', label: 'Earnings' },
   // Public: reads any Stellar vault with no session. Owner actions ask for one when needed.
-  { to: '/app/vault/stellar', label: 'Stellar vault', icon: Vault },
+  { to: '/app/vault/stellar', label: 'Stellar vault' },
   // Public: reads any Arc vault with no session; deploy and owner actions are signed in the
   // owner's own wallet, never by us.
-  { to: '/app/vault/arc', label: 'Arc vault', icon: Vault },
+  { to: '/app/vault/arc', label: 'Arc vault' },
 ] as const
 
 /** Whether More was left open, per browser. */
 const MORE_OPEN_KEY = 'aid-rail-more-open'
 
 /**
- * Destinations that are reachable but deliberately absent from the rail. The account
- * profile is opened from the avatar, where people look for it; the rail stays about the
- * agent. The NEAR vault page is static instructions, opened by its address. The breadcrumb
- * still has to be able to name both, which is what this is for.
+ * Screens that are reachable but not in the menu's list. Your profile is opened from your name,
+ * where people look for it. The NEAR vault page is static instructions, opened by its address.
+ * The top bar still has to be able to name both, which is what this is for.
  */
-const OFF_RAIL = [
-  { to: '/app/profile', label: 'Profile', icon: User },
-  { to: '/app/vault/near', label: 'NEAR vault', icon: Vault },
+const OFF_MENU = [
+  { to: '/app/profile', label: 'Profile' },
+  { to: '/app/vault/near', label: 'NEAR vault' },
 ] as const
 
-/** Flat list of every destination, for the breadcrumb. */
-const ALL_NAV = [
-  ...NAV,
-  ...NAV_MORE.map((i) => ({ ...i, end: false as const })),
-  ...OFF_RAIL.map((i) => ({ ...i, end: false as const })),
-]
+/** Every screen, for the name in the top bar. */
+const ALL_NAV: readonly { to: string; label: string }[] = [...NAV, ...NAV_MORE, ...OFF_MENU]
 
 /**
  * Broadcast that the signed-in person's photo changed, so the shell's disc updates the
@@ -105,15 +85,12 @@ export function publishUserAvatarChanged(avatarUrl: string | null) {
   window.dispatchEvent(new CustomEvent<string | null>(USER_AVATAR_CHANGED, { detail: avatarUrl }))
 }
 
-/**
- * One row, in both the desktop rail and the mobile drawer. Hover is purely tonal
- * (wash + text lift), the active row is a soft fill with an accent icon: the rail
- * is the console's most permanent element, so it stays quiet.
- */
-const rowClass = (isActive: boolean) =>
-  `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-[120ms] ${
-    isActive ? 'bg-foreground/[0.06] font-semibold text-foreground' : 'font-medium text-foreground/60 hover:bg-foreground/[0.04] hover:text-foreground/85'
-  }`
+const ROW =
+  'flex min-h-11 items-center rounded-full px-4 text-base transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground'
+const rowClass = (isActive: boolean) => cn(ROW, isActive ? 'font-semibold text-foreground' : 'text-foreground/75')
+
+/** A line of the account menu, tall enough for a thumb. */
+const ITEM = 'min-h-11 gap-3 rounded-xl px-3 text-[15px] text-foreground/85'
 
 function initials(name: string) {
   return name
@@ -126,7 +103,7 @@ function initials(name: string) {
 
 /**
  * The signed-in person as a disc: their photo when they set one, their initials when they
- * did not. One definition, so the rail and the topbar can never show different things
+ * did not. One definition, so the menu and the top bar can never show different things
  * about the same account.
  */
 function UserDisc({ src, name }: { src: string | null; name: string }) {
@@ -135,11 +112,71 @@ function UserDisc({ src, name }: { src: string | null; name: string }) {
   return <img src={src} alt="" className="h-full w-full rounded-full object-cover" />
 }
 
-/** Boot skeleton shown while a page chunk loads: one small breathing disc. */
-function BootPulse() {
+/** While a screen's code loads: the shape of every screen's head, so nothing jumps when it lands. */
+function ScreenLoading() {
   return (
-    <div className="grid h-full min-h-[50vh] w-full place-items-center">
-      <span className="cn-skeleton h-9 w-9 rounded-full bg-foreground/15" />
+    <div className="mx-auto w-full max-w-[1080px]" role="status" aria-label="Loading">
+      <Skeleton className="h-10 w-56" />
+      <Skeleton className="mt-3 h-6 w-full max-w-md" />
+      <div className="console-head-rail mt-7">
+        <Rail height={12} className="w-auto" />
+      </div>
+    </div>
+  )
+}
+
+/** How our server is doing, in one line. The words carry it; the dot only helps. */
+const HEALTH: Record<McpStatus, { dot: string; words: string }> = {
+  online: { dot: 'bg-ok', words: 'Live on-chain data' },
+  waking: { dot: 'bg-warn', words: 'Backend waking up, ~30s' },
+  checking: { dot: 'bg-foreground/40', words: 'Connecting...' },
+  offline: { dot: 'bg-danger', words: 'Backend unreachable, trying again' },
+}
+
+function Health({ status, className }: { status: McpStatus; className?: string }) {
+  const h = HEALTH[status]
+  return (
+    <p className={cn('flex items-center gap-2.5 text-[15px] text-foreground/75', className)}>
+      <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', h.dot)} />
+      {h.words}
+    </p>
+  )
+}
+
+/**
+ * The upright rail and the token on it. The token stands beside the link of the page you are on,
+ * wherever that link is: in the list, under More, or your own name at the foot. It is measured
+ * from the page itself, so it stays right when More opens or the list scrolls. On a page the menu
+ * does not name, there is no token.
+ */
+function SideRail({ where }: { where: string }) {
+  const rail = useRef<HTMLDivElement>(null)
+  const [y, setY] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const aside = rail.current?.parentElement
+    if (!aside) return
+    const measure = () => {
+      const here = aside.querySelector('a[aria-current="page"]')
+      if (!here) return setY(null)
+      const a = aside.getBoundingClientRect()
+      const b = here.getBoundingClientRect()
+      setY(b.height > 0 ? b.top - a.top + b.height / 2 : null)
+    }
+    measure()
+    aside.addEventListener('scroll', measure, { capture: true, passive: true })
+    window.addEventListener('resize', measure)
+    return () => {
+      aside.removeEventListener('scroll', measure, { capture: true })
+      window.removeEventListener('resize', measure)
+    }
+  }, [where])
+  return (
+    <div ref={rail} aria-hidden="true" className="console-side-rail">
+      <span className="console-side-token" style={{ transform: `translateY(${y ?? 0}px)`, opacity: y === null ? 0 : 1 }}>
+        {/* One turn per circumference travelled, so it rolls and does not slide. Drawn, like the
+            token in the site's header: at this size the picture's thin rim disappears. */}
+        <span style={{ transform: `rotate(${((y ?? 0) / (Math.PI * 24)) * 360}deg)` }} />
+      </span>
     </div>
   )
 }
@@ -234,19 +271,48 @@ export default function AppLayout() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Mobile drawer: off-canvas rail + scrim. Closes on navigation and on Escape.
+  // The menu on a phone: a sheet from the left. Closes on navigation and on Escape, holds the page
+  // still behind it, takes the focus while it is open and gives it back to the button after.
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+  const drawer = useRef<HTMLElement>(null)
+  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
   useEffect(() => {
     setDrawerOpen(false)
   }, [location.pathname])
   useEffect(() => {
     if (!drawerOpen) return
+    const before = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeButton.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawerOpen(false)
+      if (e.key === 'Escape') closeDrawer()
+      if (e.key !== 'Tab') return
+      const stops = drawer.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+      if (!stops?.length) return
+      const first = stops[0]
+      const last = stops[stops.length - 1]
+      const inside = drawer.current?.contains(document.activeElement)
+      if (e.shiftKey ? !inside || document.activeElement === first : !inside || document.activeElement === last) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      }
     }
+    const button = menuButton.current
+    // A phone turned on its side can be wide enough for the menu itself; then the sheet leaves.
+    const wide = window.matchMedia('(min-width: 1024px)')
+    const onWide = () => wide.matches && setDrawerOpen(false)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [drawerOpen])
+    wide.addEventListener('change', onWide)
+    return () => {
+      document.body.style.overflow = before
+      window.removeEventListener('keydown', onKey)
+      wide.removeEventListener('change', onWide)
+      // Only here is the page behind no longer inert, and an inert button refuses focus.
+      button?.focus({ preventScroll: true })
+    }
+  }, [drawerOpen, closeDrawer])
 
   // More: remembered per browser, and always open while you are on one of its screens so
   // the active row is never hidden.
@@ -280,20 +346,6 @@ export default function AppLayout() {
 
   const { theme } = useTheme()
 
-  // Theme flip: arm a class for ~880ms around a theme change so every painted
-  // property cross-fades (see console.css). Skipped on first render.
-  const [flipping, setFlipping] = useState(false)
-  const firstTheme = useRef(true)
-  useEffect(() => {
-    if (firstTheme.current) {
-      firstTheme.current = false
-      return
-    }
-    setFlipping(true)
-    const t = setTimeout(() => setFlipping(false), 880)
-    return () => clearTimeout(t)
-  }, [theme])
-
   // Guided tours, one per screen. Only the Overview tour opens by itself, once, on the
   // first visit: a tour popping up on every screen was a wall between a person and the
   // screen they came for. Every other tour waits for the help button or the account menu.
@@ -315,351 +367,230 @@ export default function AppLayout() {
     if (pageTour) setTourOpen(true)
   }
 
-  // Screen transitions: pages render the committed location; the old screen exits
-  // for 200ms, then the new one enters with a row stagger.
+  // One screen after another: the old one fades out, then the new one's rows arrive.
   const { node, screenKey, phase } = useScreenTransition()
 
-  // Ambient dot layer: a page opts in (AppPage's `ambient` prop) and the shell
-  // draws it edge to edge behind the whole content pane, where the page itself
-  // could never reach (its column is narrower than the pane).
-  const [ambient, setAmbient] = useState(false)
-
-  /** The rail's inner blocks, shared by the desktop aside and the mobile drawer. */
-  const railContent = (
+  /** The menu's inner blocks, shared by the side of a wide window and the sheet on a phone. */
+  const menu = (
     <>
-      <div className="mb-8 flex items-center gap-2 px-2">
-        <Logo size={28} />
-        <span className="text-lg font-bold tracking-tight">{APP_NAME}</span>
-      </div>
+      <Link to="/" aria-label={`${APP_NAME} home`} className="ml-5 inline-flex w-fit items-center rounded-lg">
+        <Lockup height={40} eager alt="" className="max-w-none" />
+      </Link>
 
-      <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto" aria-label="Console">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => rowClass(isActive)}>
-            {({ isActive }) => (
-              <>
-                <Icon size={17} className={isActive ? 'text-accent' : ''} />
+      <nav className="mt-7 min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-1 pl-3 pr-7 [scrollbar-width:thin]" aria-label="Console">
+        <ul className="flex flex-col gap-0.5">
+          {NAV.map(({ to, label, end }) => (
+            <li key={to}>
+              <NavLink to={to} end={end} className={({ isActive }) => rowClass(isActive)}>
                 {label}
-              </>
-            )}
-          </NavLink>
-        ))}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
 
-        <div className="mt-5 border-t border-border pt-4">
-          <button
-            type="button"
-            onClick={toggleMore}
-            aria-expanded={moreOpen}
-            className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground/40 transition-colors hover:text-foreground/70"
-          >
-            More
-            <ChevronDown size={13} className={`transition-transform duration-200 ${moreOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {moreOpen && (
-            <div className="flex flex-col gap-1">
-              {NAV_MORE.map(({ to, label, icon: Icon }) => (
-                <NavLink key={to} to={to} className={({ isActive }) => rowClass(isActive)}>
-                  {({ isActive }) => (
-                    <>
-                      <Icon size={17} className={isActive ? 'text-accent' : ''} />
-                      {label}
-                    </>
-                  )}
+        <button type="button" onClick={toggleMore} aria-expanded={moreOpen} className={cn(ROW, 'mt-4 w-full justify-between text-foreground/75')}>
+          More
+          <ChevronDown size={18} aria-hidden="true" className={cn('transition-transform duration-200', moreOpen && 'rotate-180')} />
+        </button>
+        {moreOpen && (
+          <ul className="flex flex-col gap-0.5">
+            {NAV_MORE.map(({ to, label }) => (
+              <li key={to}>
+                <NavLink to={to} className={({ isActive }) => rowClass(isActive)}>
+                  {label}
                 </NavLink>
-              ))}
-            </div>
-          )}
-        </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </nav>
 
-      {/* Backend status, one line. */}
-      <div className="mt-4 flex items-center gap-2 px-3 py-2 text-[11px] text-foreground/45">
-        <span
-          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-            mcp === 'checking'
-              ? 'animate-pulse bg-foreground/25'
-              : mcp === 'waking'
-                ? 'animate-pulse bg-warn'
-                : mcp === 'online'
-                  ? 'bg-ok'
-                  : 'bg-danger'
-          }`}
-        />
-        <span className="truncate">
-          {mcp === 'online'
-            ? 'Live on-chain data'
-            : mcp === 'waking'
-              ? 'Backend waking up, ~30s'
-              : mcp === 'checking'
-                ? 'Connecting...'
-                : 'Reconnecting...'}
-        </span>
-      </div>
+      <Health status={mcp} className="mt-4 pl-7 pr-6" />
 
-      {/* Who is signed in, and the way into your own account. The photo and the name are
-          one link; the log out button stays a sibling so a control is never nested in a
-          link. */}
-      {!user ? (
-        // The one console screen open to visitors (the Stellar vault panel) renders this
-        // shell with nobody signed in: say so, and offer the way in, instead of an empty card.
-        <div className="mt-2 flex items-center justify-between gap-2.5 rounded-xl border border-border bg-foreground/[0.02] p-2.5">
-          <div className="min-w-0 text-xs text-foreground/60">Not signed in</div>
-          <Link
-            to="/login"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-accent hover:bg-foreground/[0.05]"
-          >
-            <LogIn size={13} />
-            Sign in
-          </Link>
-        </div>
-      ) : (
-      <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-border bg-foreground/[0.02] p-2.5">
-        <Link
-          to="/app/profile"
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg transition-opacity duration-[120ms] hover:opacity-80"
-          title="Your profile"
-        >
-          <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-accent text-[11px] font-bold text-white">
-            <UserDisc src={avatar} name={user?.name ?? ''} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-xs font-semibold text-foreground">{user?.name ?? 'Signed in'}</div>
-            <div className="truncate text-[11px] text-foreground/45">{user?.email ?? ''}</div>
-          </div>
-        </Link>
-        <button
-          type="button"
-          onClick={onLogout}
-          aria-label="Log out"
-          title="Log out"
-          className="shrink-0 rounded-lg p-1.5 text-foreground/40 transition-colors hover:bg-foreground/[0.06] hover:text-foreground/70"
-        >
-          <LogOut size={15} />
-        </button>
+      {/* Who is signed in, and the way into your own account. The photo and the name are one link;
+          the log out button stays beside it so a control is never nested in a link. */}
+      <div className="mt-3 flex items-center gap-1 pl-3 pr-5">
+        {!user ? (
+          // The vault screens are open to visitors, so this frame can have nobody signed in: say
+          // so, and offer the way in, instead of an empty card.
+          <>
+            <span className="min-w-0 flex-1 pl-4 text-[15px] text-foreground/75">Not signed in</span>
+            <Button asChild variant="secondary" size="default">
+              <Link to="/login">
+                <LogIn size={17} aria-hidden="true" />
+                Sign in
+              </Link>
+            </Button>
+          </>
+        ) : (
+          <>
+            <NavLink to="/app/profile" title="Your profile" className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-full py-1.5 pl-2 pr-3 transition-colors duration-150 hover:bg-foreground/[0.06]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-ink text-sm font-semibold text-cream dark:bg-[#2a3b4c]">
+                <UserDisc src={avatar} name={user.name ?? ''} />
+              </span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate text-[15px] font-medium">{user.name ?? 'Signed in'}</span>
+                <span className="mt-0.5 block truncate text-sm text-foreground/70">{user.email ?? ''}</span>
+              </span>
+            </NavLink>
+            <Button type="button" variant="ghost" size="icon" onClick={onLogout} aria-label="Log out" title="Log out" className="shrink-0 text-foreground/70">
+              <LogOut size={18} aria-hidden="true" />
+            </Button>
+          </>
+        )}
       </div>
-      )}
     </>
   )
 
   return (
-    <div
-      className={`console-shell ${theme === 'dark' ? 'dark' : ''} ${flipping ? 'cn-theme-flip' : ''} grid h-dvh w-full grid-cols-1 overflow-hidden bg-background text-foreground [grid-template-rows:minmax(0,1fr)] md:grid-cols-[16rem_1fr]`}
-    >
-      {/* Desktop rail: borderless, on the bare canvas, staggered in on mount. */}
-      <aside data-tour="rail" className="cn-rail-anim hidden h-full min-h-0 flex-col px-4 py-6 md:flex">{railContent}</aside>
+    <div className={cn('console-shell min-h-dvh w-full bg-background text-foreground lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]', theme === 'dark' && 'dark')}>
+      <aside data-tour="rail" className="sticky top-0 z-30 hidden h-dvh flex-col pb-5 pt-4 lg:flex">
+        {menu}
+        <SideRail where={`${location.pathname} ${moreOpen} ${Boolean(user)}`} />
+      </aside>
 
-      {/* Mobile drawer + scrim */}
       {drawerOpen && (
         <>
-          <div
-            className="cn-scrim fixed inset-0 z-40 bg-black/40 md:hidden"
-            onClick={() => setDrawerOpen(false)}
-            aria-hidden="true"
-          />
+          <div className="cn-scrim fixed inset-0 z-40 bg-ink/50 lg:hidden" onClick={closeDrawer} aria-hidden="true" />
           <aside
-            className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-background px-4 py-6 shadow-xl md:hidden"
+            ref={drawer}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            className="cn-drawer fixed inset-y-0 left-0 z-50 flex w-[min(19rem,calc(100vw-3.5rem))] flex-col bg-background lg:hidden"
             style={{
-              paddingTop: 'calc(1.5rem + env(safe-area-inset-top))',
-              paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom))',
-              paddingLeft: 'calc(1rem + env(safe-area-inset-left))',
+              paddingTop: 'calc(1rem + env(safe-area-inset-top))',
+              paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+              paddingLeft: 'env(safe-area-inset-left)',
             }}
           >
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(false)}
-              aria-label="Close menu"
-              className="absolute right-3 top-3 rounded-lg p-1.5 text-foreground/50 hover:bg-foreground/[0.06]"
-            >
-              <X size={18} />
-            </button>
-            {railContent}
+            {menu}
+            <Button ref={closeButton} type="button" variant="ghost" size="icon" onClick={closeDrawer} aria-label="Close menu" className="absolute right-5 text-foreground/80" style={{ top: 'calc(0.9rem + env(safe-area-inset-top))' }}>
+              <X size={20} aria-hidden="true" />
+            </Button>
+            <SideRail where={`${location.pathname} ${moreOpen} ${Boolean(user)}`} />
           </aside>
         </>
       )}
 
-      {/* Main pane: the whole console lives on one floating card. min-h-0 keeps the
-          pane pinned to the viewport row so the scroll happens INSIDE the card. */}
-      <div className="min-h-0 min-w-0 p-3 md:pl-0">
-        <div className="cn-boot-anim relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-          {/* Topbar: breadcrumb + command + status, one quiet 48px row. */}
-          <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border px-4 sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Open menu"
-                className="rounded-lg p-1.5 text-foreground/60 hover:bg-foreground/[0.05] md:hidden"
-              >
-                <Menu size={17} />
-              </button>
-              <div className="flex items-center gap-2 md:hidden">
-                <Logo size={22} />
-              </div>
-              {/* Breadcrumb: micro-caps context without duplicating the page heading. */}
-              <div className="hidden min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] md:flex">
-                <span className="text-foreground/40">Agent Console</span>
-                <span className="text-foreground/25">/</span>
-                <span className="truncate text-foreground/75">{title}</span>
-              </div>
+      {/* The page. It clips sideways, because the rails in it run to both edges of the window. */}
+      <div className="flex min-w-0 flex-col" inert={drawerOpen}>
+        <header className="sticky top-0 z-20 bg-background">
+          <div className="flex h-16 items-center justify-between gap-3 px-3 sm:px-8 lg:px-12">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Button ref={menuButton} type="button" variant="ghost" size="icon" onClick={() => setDrawerOpen(true)} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={drawerOpen} className="shrink-0 lg:hidden">
+                <Menu size={20} aria-hidden="true" />
+              </Button>
+              <p className="flex min-w-0 items-baseline gap-2 text-[15px]">
+                <span className="hidden text-foreground/70 lg:inline">Console</span>
+                <span aria-hidden="true" className="hidden text-foreground/70 lg:inline">/</span>
+                <span className="truncate font-medium">{title}</span>
+              </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2.5">
-              <button
-                type="button"
-                data-tour="command"
-                onClick={() => setCmdOpen(true)}
-                className="hidden items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 text-xs text-foreground/50 transition-colors duration-[120ms] hover:bg-foreground/[0.04] hover:text-foreground/70 sm:flex"
-              >
-                <Search size={13} />
-                <span>Command</span>
-                <kbd className="rounded border border-border px-1 py-px font-mono text-[10px]">{cmdKeyLabel}</kbd>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCmdOpen(true)}
-                aria-label="Open commands"
-                className="rounded-lg p-1.5 text-foreground/50 hover:bg-foreground/[0.04] sm:hidden"
-              >
-                <Search size={16} />
-              </button>
+            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+              <Button type="button" variant="secondary" data-tour="command" onClick={() => setCmdOpen(true)} className="mr-1 hidden gap-2.5 pl-4 pr-2.5 font-normal text-foreground/80 sm:inline-flex">
+                <Search size={17} aria-hidden="true" />
+                Go to
+                <kbd className="ml-1 rounded-full bg-foreground/[0.08] px-2.5 py-1 font-sans text-[13px] leading-none text-foreground/75">{cmdKeyLabel}</kbd>
+              </Button>
+              <Button type="button" variant="ghost" size="icon" onClick={() => setCmdOpen(true)} aria-label="Go to a screen or look up an agent" className="sm:hidden">
+                <Search size={19} aria-hidden="true" />
+              </Button>
 
-              {/* Page tour: every screen explains itself on demand. */}
               {pageTour && (
-                <button
-                  type="button"
-                  onClick={replayTour}
-                  aria-label="Show the page tour"
-                  title="Page tour"
-                  className="rounded-lg p-1.5 text-foreground/50 transition-colors duration-[120ms] hover:bg-foreground/[0.04] hover:text-foreground/75"
-                >
-                  <HelpCircle size={16} />
-                </button>
+                <Button type="button" variant="ghost" size="icon" onClick={replayTour} aria-label="Show the page tour" title="Page tour">
+                  <CircleHelp size={19} aria-hidden="true" />
+                </Button>
               )}
 
               <ThemeToggle />
 
-              {/* Account menu. The avatar is a real control now: who you are, how the
-                  backend is doing, and the way out, one press away on every screen. With
-                  nobody signed in (the public vault panel) it is a plain way in instead. */}
+              {/* Your account: who you are, how the backend is doing, and the way out, one press
+                  away on every screen. With nobody signed in it is a plain way in instead. */}
               {!user ? (
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-foreground/[0.04]"
-                >
-                  <LogIn size={13} />
-                  Sign in
-                </Link>
+                <Button asChild className="ml-1">
+                  <Link to="/login">Sign in</Link>
+                </Button>
               ) : (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    data-tour="account"
-                    aria-label="Account menu"
-                    className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-accent text-[11px] font-bold text-white outline-none transition-transform duration-[120ms] hover:scale-105 data-[state=open]:ring-2 data-[state=open]:ring-ring data-[state=open]:ring-offset-2 data-[state=open]:ring-offset-card"
-                  >
-                    <UserDisc src={avatar} name={user?.name ?? ''} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>
-                    <div className="text-sm font-semibold text-foreground">{user?.name ?? 'Signed in'}</div>
-                    <div className="mt-0.5 truncate text-xs text-foreground/45">{user?.email ?? ''}</div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <div className="flex items-center gap-2.5 px-3 py-2 text-xs text-foreground/55">
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        mcp === 'online' ? 'bg-ok' : mcp === 'waking' || mcp === 'checking' ? 'animate-pulse bg-warn' : 'bg-danger'
-                      }`}
-                    />
-                    {mcp === 'online'
-                      ? 'Live on-chain data'
-                      : mcp === 'waking'
-                        ? 'Backend waking up, ~30s'
-                        : mcp === 'checking'
-                          ? 'Connecting...'
-                          : 'Backend unreachable'}
-                  </div>
-                  <DropdownMenuItem onSelect={() => navigate('/app/profile')}>
-                    <User size={14} />
-                    Your profile
-                  </DropdownMenuItem>
-                  {isGuest && (
-                    <DropdownMenuItem onSelect={() => navigate('/login')}>
-                      <Lock size={14} className="text-warn" />
-                      Sign in to act (guest is read-only)
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      data-tour="account"
+                      aria-label="Account menu"
+                      className="ml-0.5 grid h-11 w-11 place-items-center rounded-full transition-colors duration-150 hover:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.1]"
+                    >
+                      <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-ink text-[13px] font-semibold text-cream dark:bg-[#2a3b4c]">
+                        <UserDisc src={avatar} name={user.name ?? ''} />
+                      </span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-[264px]">
+                    <DropdownMenuLabel className="px-3 pb-2 pt-2.5">
+                      <span className="block text-base font-semibold text-foreground">{user.name ?? 'Signed in'}</span>
+                      <span className="mt-0.5 block truncate text-sm text-foreground/70">{user.email ?? ''}</span>
+                    </DropdownMenuLabel>
+                    <Health status={mcp} className="px-3 pb-2.5 text-sm" />
+                    <DropdownMenuSeparator className="bg-foreground/15" />
+                    <DropdownMenuItem className={ITEM} onSelect={() => navigate('/app/profile')}>
+                      <User size={17} aria-hidden="true" />
+                      Your profile
                     </DropdownMenuItem>
-                  )}
-                  {pageTour && (
-                    <DropdownMenuItem onSelect={replayTour}>
-                      <Compass size={14} />
-                      Replay this page's tour
+                    {isGuest && (
+                      <DropdownMenuItem className={ITEM} onSelect={() => navigate('/login')}>
+                        <Lock size={17} aria-hidden="true" className="text-warn" />
+                        Sign in to act (guest is read-only)
+                      </DropdownMenuItem>
+                    )}
+                    {pageTour && (
+                      <DropdownMenuItem className={ITEM} onSelect={replayTour}>
+                        <Compass size={17} aria-hidden="true" />
+                        Replay this page's tour
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem className={ITEM} onSelect={onLogout}>
+                      <LogOut size={17} aria-hidden="true" />
+                      Log out
                     </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={onLogout} className="text-danger focus:text-danger">
-                    <LogOut size={14} />
-                    Log out
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
-          </header>
+          </div>
 
-          {/* Guest banner: browse-only session. Writes won't persist until they sign in. */}
+          {/* A guest can look at everything and change nothing. Say it before they try. */}
           {isGuest && (
-            <div className="shrink-0 border-b border-warn/25 bg-warn/10 px-4 py-2 text-xs font-medium text-foreground/80 sm:px-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <Lock size={13} className="shrink-0 text-warn" />
-                You're browsing read-only as a guest. Registering, approving, and paying won't save.
-                <Link to="/login" className="font-semibold underline underline-offset-2 hover:text-foreground">
+            <p className="flex items-start gap-2.5 bg-warn/10 px-5 py-2.5 text-[15px] leading-snug sm:px-8 lg:px-12">
+              <Lock size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
+              <span>
+                You're browsing read-only as a guest. Registering, approving, and paying won't save.{' '}
+                <Link to="/login" className="font-medium underline underline-offset-4">
                   Sign in with your wallet to act
                 </Link>
-              </div>
-            </div>
+              </span>
+            </p>
           )}
 
-          {/* Cold-start banner: the backend (free tier) may nap and take ~30s to wake. */}
+          {/* The backend may nap and take about 30 seconds to wake. */}
           {mcp === 'waking' && (
-            <div className="shrink-0 border-b border-warn/25 bg-warn/10 px-4 py-2 text-xs font-medium text-foreground/80 sm:px-6">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-warn" />
-                Waking up the demo backend (free tier), usually under 30s. Live data will appear shortly.
-              </div>
-            </div>
+            <p role="status" className="flex items-start gap-2.5 bg-warn/10 px-5 py-2.5 text-[15px] leading-snug sm:px-8 lg:px-12">
+              <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warn" />
+              Our server is waking up. Live data appears here in a moment, usually within 30 seconds.
+            </p>
           )}
+        </header>
 
-          {/* Content region. The wrapper owns the canvas colour and hosts the
-              ambient dot layer edge to edge; the transparent scroll area slides
-              the page OVER the dots, so the field never scrolls away and never
-              shows a seam. The clip margin lets card coronas bleed without
-              spawning scrollbars. */}
-          <div className="cn-dots-host relative min-h-0 flex-1 bg-background">
-            {ambient && <DotField className="z-0" />}
-            <main className="cn-content-scroll relative z-10 h-full px-5 py-6 sm:px-8 sm:py-8">
-              <ConsoleAmbientContext.Provider value={setAmbient}>
-                <div
-                  key={screenKey}
-                  className={`console-screen ${phase !== 'idle' ? `phase-${phase}` : ''}`}
-                >
-                  <Suspense fallback={<BootPulse />}>{node}</Suspense>
-                </div>
-              </ConsoleAmbientContext.Provider>
-            </main>
+        {/* The room at the foot keeps the last row clear of the feedback button. */}
+        <main className="flex-1 overflow-x-clip px-5 pb-32 pt-6 sm:px-8 sm:pt-8 lg:px-12">
+          <div key={screenKey} className={cn('console-screen', phase !== 'idle' && `phase-${phase}`)}>
+            <Suspense fallback={<ScreenLoading />}>{node}</Suspense>
           </div>
-        </div>
+        </main>
       </div>
 
       <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)} />
-      {pageTour && (
-        <ConsoleTour
-          open={tourOpen}
-          onClose={() => setTourOpen(false)}
-          steps={pageTour.steps}
-          storageKey={pageTour.storageKey}
-        />
-      )}
+      {pageTour && <ConsoleTour open={tourOpen} onClose={() => setTourOpen(false)} steps={pageTour.steps} storageKey={pageTour.storageKey} />}
     </div>
   )
 }

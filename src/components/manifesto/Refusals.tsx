@@ -1,38 +1,36 @@
-import { motion } from 'framer-motion'
-import { Ban } from 'lucide-react'
-import { reveal } from '../ui/section'
+import type { ReactNode } from 'react'
+import { ObjectPicture } from '../site/ObjectPicture'
+import type { ObjectName } from '../site/objects'
+import { Shelf } from '../site/Shelf'
+import { cn } from '../../lib/utils'
 import { REFUSALS } from './content'
 
 /**
- * Four refusals, one line each, with where the code says no written in words rather than
- * file paths: a reader of this page should not need the repository open to follow it.
+ * Four refusals, each with where the code says no. The first stands with the open safe (we hold
+ * nothing) and the last with the stack of records (every number is read from one).
  */
+const PICTURE: Record<number, ObjectName> = { 0: 'safe', 3: 'record' }
+
 export function Refusals() {
   return (
-    <ul className="mt-10 overflow-hidden rounded-2xl border border-border bg-card">
-      {REFUSALS.map((r) => (
-        <motion.li
-          {...reveal}
-          key={r.title}
-          className="flex gap-4 border-t border-border p-5 first:border-t-0 sm:gap-5 sm:p-6"
-        >
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger ring-1 ring-inset ring-danger/25">
-            <Ban size={15} strokeWidth={2.4} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h3
-              className="text-base font-bold tracking-tight text-foreground sm:text-lg"
-              style={{ fontFamily: 'var(--font-heading)' }}
-            >
-              {r.title}
-            </h3>
-            <p className="mt-1.5 text-[14.5px] leading-relaxed text-foreground/65">
-              <span className="font-semibold text-foreground/80">Where the code says no: </span>
-              {r.enforced}
-            </p>
-          </div>
-        </motion.li>
+    <Shelf cols={2}>
+      {REFUSALS.map((r, i) => (
+        <Refusal key={r.title} title={r.title} object={PICTURE[i]}>
+          {r.enforced}
+        </Refusal>
       ))}
-    </ul>
+    </Shelf>
+  )
+}
+
+function Refusal({ title, object, children }: { title: string; object?: ObjectName; children: ReactNode }) {
+  return (
+    <li>
+      <div className={cn('flex h-full flex-col overflow-hidden rounded-t-[32px] px-7 pt-8 sm:px-10 sm:pt-10', object ? 'bg-ink text-cream' : 'bg-card pb-10 sm:pb-12')}>
+        <h3 className="max-w-[18ch] text-[clamp(1.5rem,1.2rem+1.2vw,2.125rem)] font-semibold leading-[1.1] tracking-[-0.03em] [text-wrap:balance]">{title}</h3>
+        <p className={cn('relative z-10 mt-4 max-w-[52ch] text-[17px] leading-[1.6]', object ? 'text-cream/80' : 'text-foreground/75')}>{children}</p>
+        {object && <ObjectPicture name={object} decorative sizes="(min-width: 1024px) 560px, 92vw" className="mx-auto -mb-[13%] -mt-[7%] w-[84%] max-w-none [mask-image:linear-gradient(to_bottom,transparent_6%,#000_26%)]" />}
+      </div>
+    </li>
   )
 }

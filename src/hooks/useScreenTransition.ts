@@ -3,16 +3,16 @@ import { useLocation, useOutlet } from 'react-router-dom'
 
 export type ScreenPhase = 'entering' | 'exiting' | 'idle'
 
-/** Exit run = 140ms rows + 60ms max stagger (see console.css). */
-const EXIT_MS = 200
-/** Enter run = 400ms rows + 160ms max stagger. */
-const ENTER_MS = 560
+/** Exit run = one 160ms fade (see console.css). */
+const EXIT_MS = 160
+/** Enter run = 280ms rows + 60ms max stagger. */
+const ENTER_MS = 340
 
 /**
  * Routes render a COMMITTED location, not the live one.
  *
- * On navigation the old screen stays mounted for {@link EXIT_MS} playing its row
- * exit, then the committed outlet swaps and the new screen plays its row enter.
+ * On navigation the old screen stays mounted for {@link EXIT_MS} fading out,
+ * then the committed outlet swaps and the new screen plays its row enter.
  * Pure timers, no animationend listeners: the constants are tuned to the CSS
  * durations, and because the keyframes use `both` fill, reduced-motion (which
  * crushes durations to 0.01ms) degrades to instant swaps while the timers run

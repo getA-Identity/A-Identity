@@ -10,7 +10,7 @@ import { localTime, utcDateTime, type VaultSnapshot } from '../../../lib/arc/vau
 
 export default function ReadStamp({ v, refreshing, compact }: { v: VaultSnapshot; refreshing?: boolean; compact?: boolean }) {
   return (
-    <span className="text-[11px] tabular-nums text-foreground/55">
+    <span className="text-[15px] tabular-nums text-foreground/75">
       Read live at block {v.block.toLocaleString('en-US')}
       {compact ? '' : ` from ${v.host}, chain time ${utcDateTime(v.chainTime)}`}, {localTime(v.readAt)} (local)
       {refreshing ? ', refreshing...' : ''}

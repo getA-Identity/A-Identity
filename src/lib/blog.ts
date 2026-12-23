@@ -1,8 +1,8 @@
 /**
  * Blog content. Plain data so the index and post pages stay simple and the copy
  * follows the same rules as the rest of the site (no AI-tell punctuation, Title
- * Case headings, sentence-case body, real stablecoins). Covers are generated
- * from each post's accent color (see BlogCover).
+ * Case headings, sentence-case body, real stablecoins). A post's scene is chosen
+ * by its topic and slug (see components/blog/covers.ts).
  */
 
 export type BlogSection = { heading: string; body: string[] }
@@ -140,48 +140,48 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'Arc Mainnet, ilk gun: bir ajan, bir butce ve iki odeme yolu',
+      title: 'Arc Mainnet, ilk gün: bir ajan, bir bütçe ve iki ödeme yolu',
       excerpt:
-        'Arc Mainnet 16 Eylul\'de acildi ve aksam olmadan A-Identity\'nin kimlik kaydinda bir ajani, gercek USDC tutan bir harcama kasasi ve Circle Gateway uzerinden odenen guven sorgulari vardi. Neyi yayina aldigimiz, maliyeti ve hala testnet\'te kalanlar.',
+        'Arc Mainnet 16 Eylül\'de açıldı ve akşam olmadan A-Identity\'nin kimlik kaydında bir ajanı, gerçek USDC tutan bir harcama kasası ve Circle Gateway üzerinden ödenen güven sorguları vardı. Neyi yayına aldığımız, maliyeti ve hâlâ testnet\'te kalanlar.',
       chain: 'Arc',
       readingTime: '5 dk okuma',
       sections: [
         {
-          heading: 'Ag Acildi, Biz de Tasindik',
+          heading: 'Ağ Açıldı, Biz de Taşındık',
           body: [
-            'Circle, Arc Mainnet\'i 16 Eylul\'de herkese acti. Arc, gas tokeninin bizzat USDC oldugu, kesinlesmenin deterministik ve bir saniyenin altinda oldugu, Circle Gateway, CCTP ve nanopayments\'in ilk bloktan itibaren hazir oldugu bir zincir. Tek isi bir ajan odeme yapmadan once "bu karsi tarafa odemeli mi" sorusunu yanitlamak olan bir urun icin bundan daha dogal bir ev olamaz.',
-            'A-Identity, Arc\'ta testnet uzerinde basladi. Mainnet\'in acildigi gun gercek parayla calisan parcalari oraya tasidik ve asagidaki her adimin a-identity.xyz/proof/arc adresinde acabileceginiz bir islemi var.',
+            'Circle, Arc Mainnet\'i 16 Eylül\'de herkese açtı. Arc, gas tokeninin bizzat USDC olduğu, kesinleşmenin deterministik ve bir saniyenin altında olduğu, Circle Gateway, CCTP ve nanopayments\'in ilk bloktan itibaren hazır olduğu bir zincir. Tek işi bir ajan ödeme yapmadan önce "bu karşı tarafa ödemeli mi" sorusunu yanıtlamak olan bir ürün için bundan daha doğal bir ev olamaz.',
+            'A-Identity, Arc\'ta testnet üzerinde başladı. Mainnet\'in açıldığı gün gerçek parayla çalışan parçaları oraya taşıdık ve aşağıdaki her adımın a-identity.xyz/proof/arc adresinde açabileceğiniz bir işlemi var.',
           ],
         },
         {
-          heading: 'Bizim Gas\'imiz Olmayan Bir Zinciri Fonlamak',
+          heading: 'Bizim Gas\'ımız Olmayan Bir Zinciri Fonlamak',
           body: [
-            'Yeni bir agin tavuk yumurta sorunu var: her yazma islemi gas ister ve Arc\'ta gas, orada henuz tutmadigimiz USDC\'dir. Base\'deki native USDC\'yi, Circle\'in Forwarding Service\'i ekli olarak CCTP V2 ile yaktik. Circle yakimi onayladi ve Arc tarafindaki mint islemini bizim yerimize yayinladi, hedef zincirin gas\'ini da transferden karsiladi. Base\'den 1.012 USDC cikti, yakim makbuzundan on alti saniye sonra Arc\'a 0.945 USDC ulasti ve Arc tarafinda bizim hicbir anahtarimiz imza atmadi.',
+            'Yeni bir ağın tavuk yumurta sorunu var: her yazma işlemi gas ister ve Arc\'ta gas, orada henüz tutmadığımız USDC\'dir. Base\'deki native USDC\'yi, Circle\'ın Forwarding Service\'i ekli olarak CCTP V2 ile yaktık. Circle yakımı onayladı ve Arc tarafındaki mint işlemini bizim yerimize yayınladı, hedef zincirin gas\'ını da transferden karşıladı. Base\'den 1.012 USDC çıktı, yakım makbuzundan on altı saniye sonra Arc\'a 0.945 USDC ulaştı ve Arc tarafında bizim hiçbir anahtarımız imza atmadı.',
           ],
         },
         {
-          heading: 'Sifir Numarali Ajan',
+          heading: 'Sıfır Numaralı Ajan',
           body: [
-            'Arc Mainnet, Base ve Arbitrum One ile ayni aileden kanonik ERC-8004 kimlik ve itibar kayitlarini tasiyor. Bunu zor yoldan dogruladik: her proxy\'nin implementation slot\'unu okuyup implementation kodunu Base\'dekiyle karsilastirdik, cunku tanidik bir adresteki kucuk bir proxy tek basina hicbir sey kanitlamaz. Sonra kaydolduk ve ajanimiz o kayit defterinin ilk mint\'i olan 0 numarali token oldu. Oracle\'imiz hemen ardindan itibarini zincire yazdi.',
+            'Arc Mainnet, Base ve Arbitrum One ile aynı aileden kanonik ERC-8004 kimlik ve itibar kayıtlarını taşıyor. Bunu zor yoldan doğruladık: her proxy\'nin implementation slot\'unu okuyup implementation kodunu Base\'dekiyle karşılaştırdık, çünkü tanıdık bir adresteki küçük bir proxy tek başına hiçbir şey kanıtlamaz. Sonra kaydolduk ve ajanımız o kayıt defterinin ilk mint\'i olan 0 numaralı token oldu. Oracle\'ımız hemen ardından itibarını zincire yazdı.',
           ],
         },
         {
-          heading: 'Kontratin Uyguladigi Bir Butce',
+          heading: 'Kontratın Uyguladığı Bir Bütçe',
           body: [
-            'AgentSpendPolicy kasasi, bir ajana asamayacagi bir butce veren kontrattir. Arc Mainnet\'te 1 USDC gunluk limit ve 0.25 USDC otomatik onay siniri altinda gercek USDC tutuyordu. Politikanin icinde 0.01 odedi, 0.50 odemesini istedigimizde ise kontrat simulasyonda, hicbir sey yayinlanmadan kendi tipli hatasiyla reddetti. (2026-11-04 notu: bu ret bir simulasyondu ve islem birakmadi. 2026-11-01\'de 0.50\'lik bir odeme zincire yazildi ve kasa onu zincirde geri cevirdi, tx 0x134de0b2e18b516d2fb3eda456201d741a089d79dcdc827d77b83e60afd6cb72.) (2026-11-11 notu: kurucu bu kasayi 2026-11-11\'de bosaltti, tx 0xaa4714de40e7b0f47736b13df013e770fa52e569f3b5fc3568559194282913d1, ve kasa artik kullanimda degil: sahibi, A-Identity\'nin o gun kullanimdan kaldirdigi eski operasyon cuzdani, ve kontratta sahiplik devri yok.)',
+            'AgentSpendPolicy kasası, bir ajana aşamayacağı bir bütçe veren kontrattır. Arc Mainnet\'te 1 USDC günlük limit ve 0.25 USDC otomatik onay sınırı altında gerçek USDC tutuyordu. Politikanın içinde 0.01 ödedi, 0.50 ödemesini istediğimizde ise kontrat simülasyonda, hiçbir şey yayınlanmadan kendi tipli hatasıyla reddetti. (2026-11-04 notu: bu ret bir simülasyondu ve işlem bırakmadı. 2026-11-01\'de 0.50\'lik bir ödeme zincire yazıldı ve kasa onu zincirde geri çevirdi, tx 0x134de0b2e18b516d2fb3eda456201d741a089d79dcdc827d77b83e60afd6cb72.) (2026-11-11 notu: kurucu bu kasayı 2026-11-11\'de boşalttı, tx 0xaa4714de40e7b0f47736b13df013e770fa52e569f3b5fc3568559194282913d1, ve kasa artık kullanımda değil: sahibi, A-Identity\'nin o gün kullanımdan kaldırdığı eski operasyon cüzdanı, ve kontratta sahiplik devri yok.)',
           ],
         },
         {
-          heading: 'Iki Odeme Yolu, Ikisi de USDC',
+          heading: 'İki Ödeme Yolu, İkisi de USDC',
           body: [
-            'Guven sorgulari artik Arc Mainnet\'te iki x402 yolu uzerinden satiliyor. Circle Gateway nanopayments ile alici Gateway bakiyesine karsi imza atar, Circle cagriyi aninda kredilendirir ve zincirde toplu olarak yerlestirir; kimse gas odemez. Kendi EIP-3009 facilitator\'imizla alici bir transfer imzalar, biz yayinlariz. O settlement 87165 gas olctu ve gas USDC oldugu icin bu, fiyat beslemesi gerektirmeyen tam 0.0148 dolardir; 0.03\'luk settlement ucreti de buradan gelir.',
-            'Yolda bir sey bozuldu ve hata bizimdi. Gas tavanimiz ether icin boyutlanmis tek bir sayiydi ve gas\'in dolar oldugu bir zincirde ilk settlement\'i yayinlamadan reddetti. Hicbir sey hareket etmedi. Tavan artik korudugu zincirin birimini takip ediyor.',
+            'Güven sorguları artık Arc Mainnet\'te iki x402 yolu üzerinden satılıyor. Circle Gateway nanopayments ile alıcı Gateway bakiyesine karşı imza atar, Circle çağrıyı anında kredilendirir ve zincirde toplu olarak yerleştirir; kimse gas ödemez. Kendi EIP-3009 facilitator\'ımızla alıcı bir transfer imzalar, biz yayınlarız. O settlement 87165 gas ölçtü ve gas USDC olduğu için bu, fiyat beslemesi gerektirmeyen tam 0.0148 dolardır; 0.03\'lük settlement ücreti de buradan gelir.',
+            'Yolda bir şey bozuldu ve hata bizimdi. Gas tavanımız ether için boyutlanmış tek bir sayıydı ve gas\'ın dolar olduğu bir zincirde ilk settlement\'ı yayınlamadan reddetti. Hiçbir şey hareket etmedi. Tavan artık koruduğu zincirin birimini takip ediyor.',
           ],
         },
         {
-          heading: 'Hala Testnet\'te Olanlar',
+          heading: 'Hâlâ Testnet\'te Olanlar',
           body: [
-            'Escrow ve KYA baglama hala Arc testnet\'te calisiyor. Arc Mainnet\'te ERC-8004 ValidationRegistry de var, ama biz onu henuz baglamadik, bu yuzden KYA mainnet\'te zincire baglanmiyor; Arc\'in referans escrow kontratinin ise mainnet\'te kodu yok. (2026-11-01 duzeltmesi: bu paragraf once ValidationRegistry\'nin mainnet\'te olmadigini soyluyordu.) Mainnet\'teki ilk odemeler bizimdi ve kayit defteri onlari internal olarak etiketliyor. Arc, mainnet explorer\'ini acilista yetkili erisimli olarak tanimliyordu; sayfalari artik tarayicida herkese acik, yalnizca explorer\'in JSON API\'si betikleri geri ceviriyor. a-identity.xyz/arc adresinden baslayin ve herhangi bir seye tiklayin.',
+            'Escrow ve KYA bağlama hâlâ Arc testnet\'te çalışıyor. Arc Mainnet\'te ERC-8004 ValidationRegistry de var, ama biz onu henüz bağlamadık, bu yüzden KYA mainnet\'te zincire bağlanmıyor; Arc\'ın referans escrow kontratının ise mainnet\'te kodu yok. (2026-11-01 düzeltmesi: bu paragraf önce ValidationRegistry\'nin mainnet\'te olmadığını söylüyordu.) Mainnet\'teki ilk ödemeler bizimdi ve kayıt defteri onları internal olarak etiketliyor. Arc, mainnet explorer\'ını açılışta yetkili erişimli olarak tanımlıyordu; sayfaları artık tarayıcıda herkese açık, yalnızca explorer\'ın JSON API\'si betikleri geri çeviriyor. a-identity.xyz/arc adresinden başlayın ve herhangi bir şeye tıklayın.',
           ],
         },
       ],
@@ -238,47 +238,47 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'Algorand\'da x402: yapay zeka ajanlari icin gazsiz odeme',
+      title: 'Algorand\'da x402: yapay zeka ajanları için gazsız ödeme',
       excerpt:
-        'Algorand\'daki bir yapay zeka ajani artik yalnizca bir imzayla guven sorgusu satin alabiliyor: ucret sifir, cuzdaninda ALGO yok, odeme gercek USDC ile. Iste havuzlanmis ucret numarasinin calisma sekli ve rayi actigimiz gunun mainnet makbuzlari.',
+        'Algorand\'daki bir yapay zeka ajanı artık yalnızca bir imzayla güven sorgusu satın alabiliyor: ücret sıfır, cüzdanında ALGO yok, ödeme gerçek USDC ile. İşte havuzlanmış ücret numarasının çalışma şekli ve rayı açtığımız günün mainnet makbuzları.',
       chain: 'Algorand',
       readingTime: '6 dk okuma',
       sections: [
         {
-          heading: 'Alici Hicbir Sey Odemiyor ve Mesele Tam Olarak Bu',
+          heading: 'Alıcı Hiçbir Şey Ödemiyor ve Mesele Tam Olarak Bu',
           body: [
-            'Calistirdigimiz her odeme rayi ayni gereksinimle baslar: satin alan ajan imzalamali, islemi baskasi tasimali. EVM zincirlerinde bu, token kontratinin uygulamasi gereken EIP-3009 standardini gerektirir. Stellar\'da bir Soroban yetki girdisi gerekir. Algorand ucunun icinde en temiz cevaba sahip cikti, cunku bu ozellik protokolun kendisinde: islemler atomik gruplar halinde yolculuk eder ve ag yalnizca TUM grubun ucretlerinin maliyeti karsilayip karsilamadigina bakar.',
-            'Yani ajan, ucreti tam olarak sifir olan bir USDC transferi imzalar; ayni gruba bir ucret odeyici islem katilir ve grup ya birlikte yerlesir ya da hic yerlesmez. Alicinin USDC\'den baska hicbir seye ihtiyaci yoktur: gaz icin ALGO yok, sarilmis hicbir sey yok, onay dansi yok. x402 sorgusu fiyatla dondugunde tum odeme tek bir imzadir.',
-            'x402 v2\'nin AVM uzerindeki exact semasi budur ve bugun bu urunde canlidir: /api/x402/algorand/tools altindaki herhangi bir araca GET atin; donen 402, fiyati, varligi ve tam olarak neyin imzalanacagini tasir.',
+            'Çalıştırdığımız her ödeme rayı aynı gereksinimle başlar: satın alan ajan imzalamalı, işlemi başkası taşımalı. EVM zincirlerinde bu, token kontratının uygulaması gereken EIP-3009 standardını gerektirir. Stellar\'da bir Soroban yetki girdisi gerekir. Algorand üçünün içinde en temiz cevaba sahip çıktı, çünkü bu özellik protokolün kendisinde: işlemler atomik gruplar halinde yolculuk eder ve ağ yalnızca TÜM grubun ücretlerinin maliyeti karşılayıp karşılamadığına bakar.',
+            'Yani ajan, ücreti tam olarak sıfır olan bir USDC transferi imzalar; aynı gruba bir ücret ödeyici işlem katılır ve grup ya birlikte yerleşir ya da hiç yerleşmez. Alıcının USDC\'den başka hiçbir şeye ihtiyacı yoktur: gaz için ALGO yok, sarılmış hiçbir şey yok, onay dansı yok. x402 sorgusu fiyatla döndüğünde tüm ödeme tek bir imzadır.',
+            'x402 v2\'nin AVM üzerindeki exact şeması budur ve bugün bu üründe canlıdır: /api/x402/algorand/tools altındaki herhangi bir araca GET atın; dönen 402, fiyatı, varlığı ve tam olarak neyin imzalanacağını taşır.',
           ],
         },
         {
-          heading: 'Dort Arac, Dort Mainnet Makbuzu',
+          heading: 'Dört Araç, Dört Mainnet Makbuzu',
           body: [
-            'Rayi actik ve ayni gun kendimizden satin aldik, her arac icin bir kez; cunku fiyat listesi bir iddiadir, makbuz bir gercektir. verify_agent 0.001 USDC\'ye YNNA54CX islemiyle 64547231 numarali turda yerlesti. reputation_score 0.002 ile, risk_check 0.005 ile, agent_passport 0.01 ile onu izledi. Dort arac, Algorand mainnet\'inde dort islem; her biri alicinin imzaladigi, facilitator\'in tasidigi ucret-sifir bir transfer.',
-            'Uretim dagitimi da ayni sekilde satiyor: ilk kalici settlement kaydi cotan logda ve Stellar hazinesinden satisin kendisine kadar tum iz, her islem linklenmis halde a-identity.xyz/proof/algorand adresinde yayinda.',
-            'O ilk odemelerin iki tarafi da bizim ve kanit sayfasi bunu kendi cekince satirlarinda soyluyor. Bunlar rayin uctan uca calistiginin kaniti, talebin kaniti degil; talep, makbuzlarin kazanilmasini mumkun kildigi seydir.',
+            'Rayı açtık ve aynı gün kendimizden satın aldık, her araç için bir kez; çünkü fiyat listesi bir iddiadır, makbuz bir gerçektir. verify_agent 0.001 USDC\'ye YNNA54CX işlemiyle 64547231 numaralı turda yerleşti. reputation_score 0.002 ile, risk_check 0.005 ile, agent_passport 0.01 ile onu izledi. Dört araç, Algorand mainnet\'inde dört işlem; her biri alıcının imzaladığı, facilitator\'ın taşıdığı ücret-sıfır bir transfer.',
+            'Üretim dağıtımı da aynı şekilde satıyor: ilk kalıcı settlement kaydı çoktan logda ve Stellar hazinesinden satışın kendisine kadar tüm iz, her işlem linklenmiş halde a-identity.xyz/proof/algorand adresinde yayında.',
+            'O ilk ödemelerin iki tarafı da bizim ve kanıt sayfası bunu kendi çekince satırlarında söylüyor. Bunlar rayın uçtan uca çalıştığının kanıtı, talebin kanıtı değil; talep, makbuzların kazanılmasını mümkün kıldığı şeydir.',
           ],
         },
         {
-          heading: 'Biz Kendimiz Okumadan Hicbir Odeme Sayilmaz',
+          heading: 'Biz Kendimiz Okumadan Hiçbir Ödeme Sayılmaz',
           body: [
-            'Bu rayda settlement, Algorand ekosisteminin standardi haline gelen GoPlausible facilitator uzerinden akar. Yine de gercegi disariya emanet etmeyi reddediyoruz. Facilitator bir odeme grubunu gormeden once icindeki her islemi yerel olarak cozeriz: dogru varlik, dogru alici, dogru tutar, hicbir islemin bir hesabi yeniden anahtarlamamasi, hicbirinin bir hesabi kapatmamasi. Ve facilitator basari bildirdikten sonra bile, kendi indexer okumamiz transferi onaylanmis bir turla ve eslesen alanlarla dondurmeden hicbir sey servis edilmez.',
-            'Facilitator\'in yerlesti demesi kendi sureci hakkinda bir iddiadir. Indexer okumasi defter hakkinda bir gercektir. Bu iki cumle arasindaki bosluk, ucretli servislerin sessizce bana-guven servislerine donustugu yerdir ve bu ray o cizgiyi asla gecmemek icin insa edildi.',
+            'Bu rayda settlement, Algorand ekosisteminin standardı haline gelen GoPlausible facilitator üzerinden akar. Yine de gerçeği dışarıya emanet etmeyi reddediyoruz. Facilitator bir ödeme grubunu görmeden önce içindeki her işlemi yerel olarak çözeriz: doğru varlık, doğru alıcı, doğru tutar, hiçbir işlemin bir hesabı yeniden anahtarlamaması, hiçbirinin bir hesabı kapatmaması. Ve facilitator başarı bildirdikten sonra bile, kendi indexer okumamız transferi onaylanmış bir turla ve eşleşen alanlarla döndürmeden hiçbir şey servis edilmez.',
+            'Facilitator\'ın yerleşti demesi kendi süreci hakkında bir iddiadır. Indexer okuması defter hakkında bir gerçektir. Bu iki cümle arasındaki boşluk, ücretli servislerin sessizce bana-güven servislerine dönüştüğü yerdir ve bu ray o çizgiyi asla geçmemek için inşa edildi.',
           ],
         },
         {
-          heading: 'Ayni Butce, Ucuncu Dilde',
+          heading: 'Aynı Bütçe, Üçüncü Dilde',
           body: [
-            'Bir ajana asamayacagi bir butce veren kontrat olan AgentSpendPolicy kasasi artik Solidity\'de, Soroban icin Rust\'ta ve Algorand Python\'da yasiyor. 3688854723 numarali uygulama, Algorand mainnet\'inde kardesleriyle ayni kurallar altinda gercek USDC tutuyor: UTC gunu basina bir USDC, odeme basina 0.25, bir izin listesi, bir dondurma anahtari; guncelleme, silme ya da sahip devri yolu yok. Kurucu bir kez calisti ve kurallar kalici.',
-            'Onu Stellar surumlerinin kaydettigi merdivenin aynisindan gecirdik. 0.05 USDC\'lik limit alti odeme yerlesti. 0.50\'lik deneme kontratin kendi ABOVE_AUTO_APPROVE hatasiyla reddedildi. Donmusken operator FROZEN ile reddedilirken sahip odemeyi gecirdi ve gun sayaci tam olarak 0.06 harcanmis okundu. Algorand\'da bir ret simulasyonda gerceklesir ve deftere hic ulasmaz; retleri tipli yapan sey, basarisiz program sayacini assert etiketine cozen ve herkesin canli uygulamaya karsi bedavaya yeniden uretebilecegi commit\'lenmis ARC-56 kaynak haritasidir.',
+            'Bir ajana aşamayacağı bir bütçe veren kontrat olan AgentSpendPolicy kasası artık Solidity\'de, Soroban için Rust\'ta ve Algorand Python\'da yaşıyor. 3688854723 numaralı uygulama, Algorand mainnet\'inde kardeşleriyle aynı kurallar altında gerçek USDC tutuyor: UTC günü başına bir USDC, ödeme başına 0.25, bir izin listesi, bir dondurma anahtarı; güncelleme, silme ya da sahip devri yolu yok. Kurucu bir kez çalıştı ve kurallar kalıcı.',
+            'Onu Stellar sürümlerinin kaydettiği merdivenin aynısından geçirdik. 0.05 USDC\'lik limit altı ödeme yerleşti. 0.50\'lik deneme kontratın kendi ABOVE_AUTO_APPROVE hatasıyla reddedildi. Donmuşken operatör FROZEN ile reddedilirken sahip ödemeyi geçirdi ve gün sayacı tam olarak 0.06 harcanmış okundu. Algorand\'da bir ret simülasyonda gerçekleşir ve deftere hiç ulaşmaz; retleri tipli yapan şey, başarısız program sayacını assert etiketine çözen ve herkesin canlı uygulamaya karşı bedavaya yeniden üretebileceği commit\'lenmiş ARC-56 kaynak haritasıdır.',
           ],
         },
         {
-          heading: 'Bunun Actigi Kapi',
+          heading: 'Bunun Açtığı Kapı',
           body: [
-            'Algorand 2026\'yi agentic commerce yili ilan etti ve parcalar bizimkilerle neredeyse cevirisiz oturuyor: onlarin facilitator\'i parayi tasiyor, bizim oracle karsi tarafin bunu hak edip etmedigini soyluyor ve kasa cevabin neye mal olabilecegini zincirde zorluyor. Algorand\'daki bir ajan artik bir kimligi dogrulayabilir, bir itibari okuyabilir, bir riski tarayabilir ve bir pasaport cekebilir; her biri bir sentten ucuza, her biri gazsiz, her biri zaten elinde tuttugu dolarla.',
-            'Registry girdisi, kod, makbuzlar ve her cekince kamuya acik. a-identity.xyz/proof/algorand adresinden baslayin ve herhangi bir seye tiklayin; varlik sebebi bu.',
+            'Algorand 2026\'yi agentic commerce yılı ilan etti ve parçalar bizimkilerle neredeyse çevirisiz oturuyor: onların facilitator\'ı parayı taşıyor, bizim oracle karşı tarafın bunu hak edip etmediğini söylüyor ve kasa cevabın neye mal olabileceğini zincirde zorluyor. Algorand\'daki bir ajan artık bir kimliği doğrulayabilir, bir itibarı okuyabilir, bir riski tarayabilir ve bir pasaport çekebilir; her biri bir sentten ucuza, her biri gazsız, her biri zaten elinde tuttuğu dolarla.',
+            'Registry girdisi, kod, makbuzlar ve her çekince kamuya açık. a-identity.xyz/proof/algorand adresinden başlayın ve herhangi bir şeye tıklayın; varlık sebebi bu.',
           ],
         },
       ],
@@ -366,7 +366,7 @@ export const POSTS: BlogPost[] = [
       excerpt:
         'Anahtarı elinde tutan bir ajan, arkasındaki her şeyi harcayabilir; sunucunuzda duran bir limit ise, bir şey onun etrafından dolaşana kadar limittir. Aynı limitin Stellar defterinde uygulanmış hali ve reddettiği anların testnet işlemleri.',
       chain: 'Stellar',
-      readingTime: '6 dakika',
+      readingTime: '6 dk okuma',
       sections: [
         {
           heading: 'Ajana anahtar vermenin problemi',
@@ -397,7 +397,7 @@ export const POSTS: BlogPost[] = [
           body: [
             'Kasaya 15 USDC kondu, günlük tavan 10 USDC ve tek ödeme tavanı 2 USDC olarak ayarlandı.',
             'Ajanın 1 USDC\'lik ödemesi gerçekleşti ve defterde duruyor, 3da74634 numaralı işlem. Günlük tavanı aşan bir ödeme ise tipli bir hatayla reddedildi: Error(Contract, #5), yani kasanın DailyCapExceeded demesi, 12df418f numaralı işlem.',
-            'Altı gün sonra, 2026-08-21\'de, owner kasayı dondurdu, kasa hala donmuşken owner yolundan allowlist\'te olmayan bir adrese ödeme yaptı ve sonra dondurmayı kaldırdı. Üçü de defterde. Bu geçersiz kılma bir açık değil, kasıtlı: insan yolunun tam olarak ajan yolunun çalışmadığı anda çalışması gerekiyor. Yine de günlük tavandan düştü, yani owner kapıları atlıyor, bütçeyi değil.',
+            'Altı gün sonra, 2026-08-21\'de, owner kasayı dondurdu, kasa hâlâ donmuşken owner yolundan allowlist\'te olmayan bir adrese ödeme yaptı ve sonra dondurmayı kaldırdı. Üçü de defterde. Bu geçersiz kılma bir açık değil, kasıtlı: insan yolunun tam olarak ajan yolunun çalışmadığı anda çalışması gerekiyor. Yine de günlük tavandan düştü, yani owner kapıları atlıyor, bütçeyi değil.',
           ],
         },
         {
@@ -428,7 +428,7 @@ export const POSTS: BlogPost[] = [
         {
           heading: 'Nereye bakmalı',
           body: [
-            'Burada anılan her işlem testnet üzerinde stellar.expert\'te duruyor; tam liste ve her birinin neyi kanıtlaması gerektiği Stellar proof sayfamızda. O sayfa, daha önce kaydettiğimiz bir cevabı tekrar oynatmak yerine, siz açtığınızda zinciri yeniden okuyor ve kontratın hala orada olduğunu kontrol ediyor.',
+            'Burada anılan her işlem testnet üzerinde stellar.expert\'te duruyor; tam liste ve her birinin neyi kanıtlaması gerektiği Stellar proof sayfamızda. O sayfa, daha önce kaydettiğimiz bir cevabı tekrar oynatmak yerine, siz açtığınızda zinciri yeniden okuyor ve kontratın hâlâ orada olduğunu kontrol ediyor.',
             'Kontratın kaynağı public repoda soroban/contracts/agent-spend-policy altında; testler ve kapıları silen koşucu da orada.',
           ],
         },
@@ -510,7 +510,7 @@ export const POSTS: BlogPost[] = [
       excerpt:
         'Kuruş altı bir ödeme, onu taşımanın ücreti ödemeden pahalıysa ekonomik değildir. Ajanlardan çağrı başına ücret almanın bütün problemi budur. Toplu settlement ve zincir dışı bir imzanın bunu nasıl çözdüğü ve karşılığında neyden vazgeçtiğiniz.',
       chain: 'Ödemeler',
-      readingTime: '6 dakika',
+      readingTime: '6 dk okuma',
       sections: [
         {
           heading: 'Çağrı başına fiyatlandırmayı öldüren aritmetik',
@@ -649,7 +649,7 @@ export const POSTS: BlogPost[] = [
       excerpt:
         'Güvenilir bir ajan imal etmenin en ucuz yolu, iki tane yapıp birbirlerine ödeme yaptırmaktır. İkisi de tek başına bakıldığında temiz görünür. Bu kalıbın nasıl işlediği, tek taraflı kontrollerin bunu neden göremediği ve gerçekte neyin ele verdiği.',
       chain: 'Risk',
-      readingTime: '6 dakika',
+      readingTime: '6 dk okuma',
       sections: [
         {
           heading: 'Kendinizden satın alabileceğiniz itibar',
@@ -794,7 +794,7 @@ export const POSTS: BlogPost[] = [
       excerpt:
         'Bu standartların her biri hakkında ayrı ayrı çok şey yazıldı. İkisini birlikte kullanınca ne olduğunu anlatan neredeyse hiçbir şey yok, oysa gerçek bir ajan-ajana işlemin ihtiyaç duyduğu yapılandırma tam olarak bu. Komşu problemleri çözüyorlar ve aralarındaki dikiş yeri, ilginç hataların yaşadığı yer.',
       chain: 'Standartlar',
-      readingTime: '7 dakika',
+      readingTime: '7 dk okuma',
       sections: [
         {
           heading: 'İki standart, tek işlem',
@@ -936,7 +936,7 @@ export const POSTS: BlogPost[] = [
       excerpt:
         'Ajan ödemeleri hakkında yazılanların neredeyse tamamı bir öngörü. Bu değil. Güven oracle\'ımızın mainnet üzerinde gerçekten aldığı 120 settlement\'ın şekli, dağılımın ajanların nasıl satın aldığı hakkında söyledikleri ve bizi şaşırtan rakamlar.',
       chain: 'Veri',
-      readingTime: '6 dakika',
+      readingTime: '6 dk okuma',
       sections: [
         {
           heading: 'Bunu yazmaya neden değer',
@@ -1074,7 +1074,7 @@ export const POSTS: BlogPost[] = [
       excerpt:
         'Bir AI ajanına nasıl bütçe verilir diye arattığınızda birbirinden tamamen farklı iki cevap alırsınız ve ikisinin de adı aynıdır. Biri token hakkında. Diğeri banka bakiyeniz hakkında. İkisini karıştırmak, ekiplerin ucuz hataya karşı korunup pahalı hataya açık kalmasının yoludur.',
       chain: 'Korkuluklar',
-      readingTime: '6 dakika',
+      readingTime: '6 dk okuma',
       sections: [
         {
           heading: 'Aynı kelimeleri giyen iki soru',
@@ -1218,7 +1218,7 @@ export const POSTS: BlogPost[] = [
       excerpt:
         'Ajanınız başka bir ajana para göndermek üzere. Cevaplamanız gereken tek bir soru ve birkaç yüz milisaniyeniz var. Neye, hangi sırayla bakmalı ve her cevap gerçekte ne kadar değerli.',
       chain: 'Güven',
-      readingTime: '7 dakika',
+      readingTime: '7 dk okuma',
       sections: [
         {
           heading: 'Soru "bu ajan iyi mi" değil',

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ArrowLeftRight, CheckCircle2, ExternalLink, Loader2, Flame } from 'lucide-react'
 import { apiFetch } from '../../../lib/api'
 import { authHeaders } from '../../../store/auth'
-import { Panel } from '../../ui/panel'
+import { Button } from '../../ui/button'
+import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
 type Step = { name: string; state: string; txHash?: string; explorerUrl?: string }
 type Result =
@@ -36,7 +36,7 @@ export default function CctpPanel() {
         setError('Sign in with a wallet or email link to bridge real USDC (guests are read-only).')
         return
       }
-      setResult((await res.json()) as Result)
+      setResult(await readDemo<Result>(res))
     } catch {
       setError('Could not run the CCTP bridge (attestation can take a bit, try again).')
     } finally {
@@ -47,97 +47,42 @@ export default function CctpPanel() {
   const minted = result?.executed && result.steps.some((s) => s.name.toLowerCase().includes('mint') && s.state === 'success')
 
   return (
-<Panel className="mt-8">
-      <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-usdc/10 text-usdc">
-          <ArrowLeftRight size={18} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-foreground">Native USDC bridge (Circle CCTP)</h3>
-          <p className="mt-0.5 text-sm text-foreground/55">
-            The canonical cross-chain rail: USDC is <b>burned on Arc and minted natively on Base Sepolia</b>,
-            never wrapped. Distinct from Gateway's unified-balance forwarding; this is CCTPv2 burn-and-mint.
-          </p>
-        </div>
-      </div>
+    <DemoPanel
+      title="Move USDC to another chain (Circle CCTP)"
+      says="USDC is burned on Arc and made again on Base Sepolia. It is the real USDC on both sides, never a wrapped copy."
+      more={
+        <p>
+          The canonical cross-chain rail: USDC is burned on Arc and minted natively on Base Sepolia, never wrapped.
+          Distinct from Gateway's unified-balance forwarding; this is CCTPv2 burn-and-mint.
+        </p>
+      }
+    >
+      <DemoRow>
+        <DemoAmount label="Amount, at least 1" value={amount} onChange={setAmount} min="1" step="0.5" />
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} className="min-h-12">
+          {busy ? 'Burning and minting...' : 'Move it to Base Sepolia'}
+        </Button>
+      </DemoRow>
+      <p className="mt-2.5 text-[15px] text-foreground/75">The least is 1 USDC, because of the CCTPv2 fee.</p>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <label className="text-xs font-semibold text-foreground/50">Amount</label>
-        <div className="flex items-center gap-1 rounded-xl border border-border bg-background/40 px-3 py-2">
-          <span className="text-sm text-foreground/50">$</span>
-          <input
-            type="number"
-            min="1"
-            step="0.5"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="w-20 bg-transparent text-sm outline-none"
-          />
-          <span className="text-xs font-semibold text-usdc">USDC</span>
-        </div>
-        <button
-          type="button"
-          onClick={run}
-          disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-full bg-usdc px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-[1.02] disabled:opacity-50"
-        >
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <Flame size={15} />}
-          {busy ? 'Burning & minting' : 'Bridge USDC (CCTP)'}
-        </button>
-        <span className="text-[11px] text-foreground/40">min 1 USDC (CCTPv2 fee)</span>
-      </div>
-
-      {error && <div className="mt-4 rounded-xl border border-warn/35 bg-warn/[0.08] p-3 text-sm text-foreground/70">{error}</div>}
-
-      {result && result.executed === false && (
-        <div className="mt-4 rounded-xl border border-border bg-background/40 p-3 text-sm text-foreground/70">
-          Prepared (no signer configured on the server): {result.reason}
-        </div>
-      )}
-
+      {error && <DemoError>{error}</DemoError>}
+      {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
       {result && result.executed && (
-        <div className="mt-4 space-y-2 text-sm">
-          <div className="text-xs font-semibold text-foreground/45">
-            {result.route} · {result.amountUsd} USDC · <span className="text-foreground/60">{result.state}</span>
-          </div>
-          {result.steps.length === 0 && (
-            <div className="rounded-lg border border-foreground/8 bg-background/40 px-3 py-2 text-foreground/60">
-              Bridge submitted, awaiting step confirmations.
-            </div>
-          )}
-          {result.steps.map((s, i) => (
-            <div
-              key={`${s.name}-${i}`}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
-                s.state === 'success' ? 'border-ok/30 bg-ok/[0.08]' : 'border-foreground/8 bg-background/40'
-              }`}
-            >
-              {s.state === 'success' ? (
-                <CheckCircle2 size={13} className="shrink-0 text-ok" />
-              ) : (
-                <Loader2 size={13} className="shrink-0 animate-spin text-foreground/40" />
-              )}
-              <span className="capitalize text-foreground/75">{s.name}</span>
-              <span className="text-xs text-foreground/45">{s.state}</span>
-              {s.explorerUrl && (
-                <a
-                  href={s.explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ml-auto inline-flex items-center gap-0.5 text-[11px] font-semibold text-accent hover:underline"
-                >
-                  explorer <ExternalLink size={9} />
-                </a>
-              )}
-            </div>
-          ))}
-          {minted && (
-            <div className="flex items-center gap-2 rounded-lg border border-ok/30 bg-ok/[0.08] px-3 py-2 text-ok">
-              <Flame size={14} /> <span>Minted natively on Base Sepolia, burn-and-mint complete.</span>
-            </div>
-          )}
-        </div>
+        <>
+          <p className="mt-6 text-[15px] text-foreground/80">
+            {result.route}, {result.amountUsd} USDC. State: {result.state}.
+          </p>
+          <DemoLines>
+            {result.steps.length === 0 && <DemoLine state="wait">Sent. Waiting for the steps to be confirmed.</DemoLine>}
+            {result.steps.map((s, i) => (
+              <DemoLine key={`${s.name}-${i}`} state={s.state === 'success' ? 'done' : 'wait'} aside={s.state} href={s.explorerUrl}>
+                <span className="inline-block first-letter:uppercase">{s.name}</span>
+              </DemoLine>
+            ))}
+            {minted && <DemoLine>Minted natively on Base Sepolia. Burn and mint are complete.</DemoLine>}
+          </DemoLines>
+        </>
       )}
-    </Panel>
+    </DemoPanel>
   )
 }

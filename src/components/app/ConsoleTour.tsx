@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, X } from 'lucide-react'
+import { X } from 'lucide-react'
+import { Button } from '../ui/button'
 
 /**
  * First-run guided tour.
  *
  * A spotlight travels between real elements (marked with `data-tour` attributes)
  * while a small card explains what each one is for, with Back / Next / Skip.
- * Steps whose target is not on screen (mobile rail, a checklist that is already
- * done) are skipped, so the tour never points at nothing.
+ * Steps whose target is not on screen (the menu on a phone, a checklist that is
+ * already done) are skipped, so the tour never points at nothing.
  *
  * The overlay swallows page interaction while open. Positioning runs on ONE
  * requestAnimationFrame loop: scroll, resize, and DOM listeners only mark the
@@ -28,7 +29,9 @@ export type TourStep = {
 type Rect = { top: number; left: number; width: number; height: number }
 
 const PAD = 8
-const CARD_W = 330
+const CARD_W = 340
+/** About as tall as the card gets. Used to decide which side of the target has room for it. */
+const CARD_H = 300
 /** Frames the target rect must hold still before the loop parks. */
 const STABLE_FRAMES = 3
 /** Step-to-step glide length; mirrors .cn-tour-glide in console.css. */
@@ -47,10 +50,10 @@ function cardPosition(rect: Rect, vw: number, vh: number) {
   let left: number
   if (tall) {
     left = rect.left + rect.width + 12 + CARD_W < vw ? rect.left + rect.width + 12 : Math.max(12, rect.left - CARD_W - 12)
-    top = Math.min(Math.max(12, rect.top + rect.height / 2 - 130), vh - 280)
+    top = Math.min(Math.max(12, rect.top + rect.height / 2 - 150), vh - CARD_H - 12)
   } else {
-    const below = rect.top + rect.height + 220 < vh
-    top = below ? rect.top + rect.height + 12 : Math.max(12, rect.top - 232)
+    const below = rect.top + rect.height + CARD_H < vh
+    top = below ? rect.top + rect.height + 12 : Math.max(12, rect.top - CARD_H - 12)
     left = Math.max(12, Math.min(rect.left, vw - CARD_W - 12))
   }
   return { top, left }
@@ -179,6 +182,8 @@ export default function ConsoleTour({
         spot.style.visibility = 'visible'
         spot.style.opacity = '1'
         card.style.visibility = 'visible'
+        // Only now can it take focus: a hidden element refuses it.
+        card.querySelector<HTMLElement>('[data-tour-next]')?.focus({ preventScroll: true })
       }
       // Keep measuring until the rect holds still for a few frames (a smooth
       // scrollIntoView is still in flight until then), then park. The
@@ -218,6 +223,15 @@ export default function ConsoleTour({
     }
   }, [open, step])
 
+  // Whatever had focus before the tour gets it back afterwards.
+  useEffect(() => {
+    if (!open) return
+    const before = document.activeElement as HTMLElement | null
+    return () => {
+      if (before?.isConnected) before.focus({ preventScroll: true })
+    }
+  }, [open])
+
   const finish = useCallback(() => {
     try {
       localStorage.setItem(storageKey, 'done')
@@ -248,6 +262,14 @@ export default function ConsoleTour({
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') finish()
+      if (e.key === 'Tab') {
+        // The page behind is dimmed and out of reach, so Tab stays on the card.
+        const stops = [...(cardRef.current?.querySelectorAll<HTMLElement>('button') ?? [])]
+        if (stops.length === 0) return
+        e.preventDefault()
+        const at = stops.indexOf(document.activeElement as HTMLElement)
+        stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus()
+      }
       if (e.key === 'ArrowRight') setIdx((i) => Math.min(i + 1, steps.length - 1))
       if (e.key === 'ArrowLeft') setIdx((i) => Math.max(i - 1, 0))
     }
@@ -266,79 +288,45 @@ export default function ConsoleTour({
       aria-modal="true"
       aria-label="Console tour"
       onPointerDown={(e) => {
-        // Anywhere outside the explainer card leaves the tour. This used to swallow the
-        // click on purpose, which meant that while the tour was open NOTHING on the page
-        // could be pressed: someone trying to hire an agent pressed a button, the click
-        // went nowhere, and the only visible movement was the spotlight jumping to the
-        // next element. Leaving on an outside press is the ordinary behaviour of every
-        // other overlay, and it costs the tour nothing: the reader has already decided.
+        // A press anywhere outside the card leaves the tour, as with every other overlay. If it
+        // were swallowed, someone who has already decided what to do would press and see nothing.
         if (cardRef.current?.contains(e.target as Node)) return
         finish()
       }}
     >
-      {/* Spotlight: the page dims everywhere except the target; the 9999px
-          shadow IS the dim. Position and size are written by the frame loop
-          (transform plus width/height), so no React render happens on scroll.
-          Hidden until the first measurement places it. */}
+      {/* The light: the page dims everywhere except the target, and the 9999px shadow IS the
+          dim. Place and size are written by the frame loop, so no React render happens on
+          scroll. Hidden until the first measurement places it. */}
       <div
         ref={spotRef}
-        className="cn-tour-spot absolute left-0 top-0 rounded-xl border-2 border-accent"
-        style={{ visibility: 'hidden', boxShadow: '0 0 0 9999px rgba(8, 12, 20, 0.55)' }}
+        className="cn-tour-spot absolute left-0 top-0 rounded-[24px] ring-[3px] ring-accent dark:ring-[#a884ff]"
+        style={{ visibility: 'hidden', boxShadow: '0 0 0 3px var(--accent), 0 0 0 9999px rgba(15, 26, 38, 0.6)' }}
       />
 
-      {/* Explainer card: remounts per step so cn-pop-in replays; the frame
-          loop writes its top/left in the same pass as the spotlight. */}
-      <div
-        key={idx}
-        ref={cardRef}
-        className="cn-pop-in absolute rounded-2xl border border-border bg-card p-5 shadow-xl"
-        style={{ visibility: 'hidden', width: CARD_W }}
-      >
-        <button
-          type="button"
-          onClick={finish}
-          aria-label="Skip the tour"
-          className="absolute right-3 top-3 rounded-lg p-1 text-foreground/40 transition-colors duration-[120ms] hover:bg-foreground/[0.06] hover:text-foreground/70"
-        >
-          <X size={15} />
-        </button>
-
-        <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-          {idx + 1} / {steps.length}
+      {/* The card is a new element at every step, so its entrance plays again; the frame loop
+          writes its place in the same pass as the light. */}
+      <div key={idx} ref={cardRef} className="cn-pop-in absolute rounded-[24px] bg-card p-5 shadow-[0_24px_60px_-20px_rgba(15,26,38,0.6)]" style={{ visibility: 'hidden', width: CARD_W }}>
+        <div className="flex items-start justify-between gap-3">
+          <p className="pt-2 text-[15px] tabular-nums text-foreground/75">
+            {idx + 1} of {steps.length}
+          </p>
+          <Button type="button" variant="ghost" size="icon" onClick={finish} aria-label="Skip the tour" className="-mr-2 -mt-2">
+            <X size={20} aria-hidden="true" />
+          </Button>
         </div>
-        <h3 className="mt-1.5 pr-6 text-sm font-bold text-foreground">{step.title}</h3>
-        <p className="mt-1.5 text-sm leading-relaxed text-foreground/60">{step.body}</p>
-
-        <div className="mt-4 flex items-center justify-between">
-          {/* Step dots: where you are in the walk. */}
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {steps.map((s, i) => (
-              <span
-                key={s.target}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === idx ? 'w-4 bg-accent' : 'w-1.5 bg-foreground/15'
-                }`}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            {idx > 0 && (
-              <button
-                type="button"
-                onClick={() => setIdx((i) => i - 1)}
-                className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground/60 transition-colors duration-[120ms] hover:bg-foreground/[0.04]"
-              >
-                <ArrowLeft size={12} /> Back
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => (last ? finish() : setIdx((i) => i + 1))}
-              className="inline-flex items-center gap-1 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-colors duration-[120ms] hover:bg-accent-deep"
-            >
-              {last ? 'Done' : 'Next'} {!last && <ArrowRight size={12} />}
-            </button>
-          </div>
+        <div aria-live="polite">
+          <h3 className="mt-1 text-xl font-semibold leading-tight tracking-[-0.02em]">{step.title}</h3>
+          <p className="mt-2 text-base leading-relaxed text-foreground/80">{step.body}</p>
+        </div>
+        <div className="mt-5 flex items-center gap-2">
+          <Button type="button" data-tour-next onClick={() => (last ? finish() : setIdx((i) => i + 1))}>
+            {last ? 'Done' : 'Next'}
+          </Button>
+          {idx > 0 && (
+            <Button type="button" variant="ghost" onClick={() => setIdx((i) => i - 1)}>
+              Back
+            </Button>
+          )}
         </div>
       </div>
     </div>

@@ -141,7 +141,9 @@ for (const route of routes()) {
         window.scrollTo(0, y)
         await new Promise((r) => setTimeout(r, 120))
       }
-      window.scrollTo(0, 0)
+      // At once, not smoothly: the page sets smooth scrolling, and a control that leaves
+      // when the page is back at the top must have finished leaving before the snapshot.
+      window.scrollTo({ top: 0, behavior: 'instant' })
     })
     await page.waitForTimeout(600)
 

@@ -1,23 +1,43 @@
-import { useState } from 'react'
-import { AlertTriangle, Check, PlayCircle } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiFetch, readJson, explainError } from '../../../lib/api'
 import { authHeaders } from '../../../store/auth'
+import { Gate, type GateState } from '../../site/Gate'
+import { Rail } from '../../site/Rail'
+import { Button } from '../../ui/button'
+import { Input } from '../../ui/input'
+import { Panel } from '../../ui/panel'
 
-/** Fire a real instruction through the policy engine and show the verdict. */
-export default function PolicyTester({ agentId, onSpent }: { agentId: string; onSpent: () => void }) {
+/**
+ * One payment through the real rules, with the gate as the answer.
+ *
+ * The gate shows only what the rules returned: the token goes through when the payment passed
+ * on its own, stays in the window when it waits for a person, and goes back when it was
+ * refused. An error is not an answer about the payment, so the gate says that instead.
+ */
+const SHOWS: Record<string, { state: GateState; words: string; title: string }> = {
+  auto_approved: { state: 'ok', words: 'It may pay', title: 'Inside your limits. It does not need you.' },
+  pending_approval: { state: 'careful', words: 'Waits for you', title: 'This one stops and waits for you.' },
+  rejected: { state: 'stop', words: 'Refused', title: 'Refused by your rules.' },
+}
+const FAILED = { state: 'error' as GateState, words: 'No answer', title: 'The test did not run.' }
+
+export default function PolicyTester({ agentId, onSpent, unsaved }: { agentId: string; onSpent: () => void; /** True while the rules on screen are not saved: the test uses the saved ones. */ unsaved?: boolean }) {
   const [amount, setAmount] = useState('10')
   const [payee, setPayee] = useState('agent://provider')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ status: string; policyNote: string } | null>(null)
+  const id = useId()
 
   const run = async () => {
     setBusy(true)
+    setResult(null)
     try {
       const res = await apiFetch('/api/instructions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ agentId, type: 'payment', amountUsd: Math.max(0, Number(amount) || 0), payee, memo: 'policy test' }),
-        onWaking: () => setResult({ status: 'error', policyNote: 'Waking up the backend (free tier)...' }),
+        onWaking: () => setResult({ status: 'error', policyNote: 'Our server is waking up...' }),
       })
       const ix = await readJson<{ status?: string; policyNote?: string; error?: string }>(res)
       if (!res.ok) {
@@ -33,65 +53,56 @@ export default function PolicyTester({ agentId, onSpent }: { agentId: string; on
     }
   }
 
-  const approved = result?.status === 'auto_approved'
-  const pending = result?.status === 'pending_approval'
+  const shows = result ? (SHOWS[result.status] ?? FAILED) : null
+  const gate: GateState = busy ? 'looking' : (shows?.state ?? 'idle')
 
   return (
-    <section className="mt-4 rounded-2xl border border-accent/20 bg-accent/[0.04] p-6">
-      <div className="mb-1 flex items-center gap-2">
-        <PlayCircle size={16} className="text-accent" />
-        <h3 className="font-semibold text-foreground">Try a payment</h3>
-      </div>
-      <p className="mb-4 text-xs text-foreground/55">
-        Send a test payment through the real policy engine. Watch it auto-approve under your
-        rules, or pause for approval once it would break the daily cap.
-      </p>
-      <div className="flex flex-wrap items-end gap-3">
-        <div>
-          <label className="text-[11px] font-semibold text-foreground/50">Amount (USD)</label>
-          <input
-            type="number"
-            min="0"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="mt-1 w-28 rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-accent"
-          />
-        </div>
-        <div className="flex-1">
-          <label className="text-[11px] font-semibold text-foreground/50">Payee</label>
-          <input
-            value={payee}
-            onChange={(e) => setPayee(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none focus:border-accent"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={run}
-          disabled={busy}
-          className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition-transform hover:scale-[1.02] disabled:opacity-50"
+    <Panel padding="none" className="flex flex-col overflow-hidden">
+      <div className="px-5 pt-5 sm:px-7 sm:pt-7">
+        <h2 className="text-[21px] font-semibold tracking-[-0.02em]">Test a payment</h2>
+        <p className="mt-1.5 text-[15px] leading-snug text-foreground/75">
+          It goes through your {unsaved ? 'saved ' : ''}rules for real. Nothing is sent from here, but it is written down in Payments, and one inside your limits counts toward today.
+        </p>
+        <form
+          className="mt-5 grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run()
+          }}
         >
-          {busy ? 'Testing...' : 'Test'}
-        </button>
-      </div>
-
-      {result && (
-        <div
-          className={`mt-4 rounded-xl border p-3 text-sm ${
-            approved
-              ? 'border-ok/25 bg-ok/10 text-ok'
-              : pending
-                ? 'border-warn/25 bg-warn/10 text-warn'
-                : 'border-danger/25 bg-danger/10 text-danger'
-          }`}
-        >
-          <div className="flex items-center gap-1.5 font-bold">
-            {approved ? <Check size={14} /> : <AlertTriangle size={14} />}
-            {approved ? 'Auto-approved' : pending ? 'Paused for human approval' : 'Error'}
+          <div>
+            <label htmlFor={`${id}-payee`} className="text-[15px] font-medium">Who gets it</label>
+            <Input id={`${id}-payee`} value={payee} onChange={(e) => setPayee(e.target.value)} spellCheck={false} autoCapitalize="off" className="mt-1.5 font-mono text-[15px]" />
           </div>
-          <p className="mt-0.5">{result.policyNote}</p>
+          <div className="flex items-end gap-2.5">
+            <div className="min-w-0 flex-1">
+              <label htmlFor={`${id}-amount`} className="text-[15px] font-medium">How much, in USDC</label>
+              <Input id={`${id}-amount`} type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1.5 tabular-nums" />
+            </div>
+            <Button type="submit" disabled={busy} className="min-h-12">
+              {busy ? 'Testing...' : 'Test it'}
+            </Button>
+          </div>
+        </form>
+        <div aria-live="polite" className="mt-4 min-h-[52px] text-[15px] leading-snug">
+          {busy && result && <p className="text-foreground/80">{result.policyNote}</p>}
+          {shows && !busy && (
+            <>
+              <p className={`text-[17px] font-semibold ${shows.state === 'ok' ? 'text-ok' : shows.state === 'careful' ? 'text-warn' : shows.state === 'stop' ? 'text-danger' : ''}`}>{shows.title}</p>
+              {result?.policyNote && <p className="mt-1 text-foreground/80">{result.policyNote}</p>}
+              {shows.state === 'careful' && (
+                <Link to="/app/settlements" className="mt-1 inline-flex min-h-9 items-center font-medium text-accent underline-offset-4 hover:underline dark:text-[#b79cff]">
+                  Answer it in Payments
+                </Link>
+              )}
+            </>
+          )}
         </div>
-      )}
-    </section>
+      </div>
+      <div className="mt-2 flex justify-center">
+        <Gate state={gate} words={busy ? undefined : (shows?.words ?? 'Who gets it?')} style={{ ['--u' as string]: '0.4px' }} />
+      </div>
+      <Rail height={19} />
+    </Panel>
   )
 }

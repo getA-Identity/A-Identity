@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, Check, Coins, RefreshCw, ExternalLink, Loader2, Wallet } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Check, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { apiFetch, readJson, explainError } from '../../lib/api'
@@ -10,6 +11,14 @@ import { useSelectedAgent } from '../../store/agent'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
 import ChainLogo from '../../components/app/ChainLogo'
+import TextLink from '../../components/app/TextLink'
+import { EmptyState } from '../../components/site/EmptyState'
+import { Figures, type Figure } from '../../components/site/Figures'
+import { Notice } from '../../components/site/Notice'
+import { Coin, Rail } from '../../components/site/Rail'
+import { Button } from '../../components/ui/button'
+import { DisplayHeading } from '../../components/ui/display'
+import { EASE_GLIDE } from '../../lib/motion'
 import { Skeleton } from '../../components/ui/skeleton'
 
 /**
@@ -29,21 +38,30 @@ type Task = {
   updatedAt: string
 }
 
+/** Three shelves in a row push the page a whole screen down on a phone: one wide, then two beside. */
+const PHONE_SHELF = 'items-stretch max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-14 max-sm:[&>li:first-child]:col-span-2'
+
 const jsonHeaders = () => ({ 'Content-Type': 'application/json', ...authHeaders() })
 
 export default function Earnings() {
   const [agents, setAgents] = useState<Agent[]>([])
   const agentId = useSelectedAgent((s) => s.agentId)
   const syncRoster = useSelectedAgent((s) => s.syncRoster)
-  const [jobs, setJobs] = useState<Task[]>([])
+  const [jobs, setJobs] = useState<Task[] | null>(null)
   const [balance, setBalance] = useState<string | null>(null)
   const [gw, setGw] = useState<{ available: number; pending: number } | null>(null)
+  // Whether each read has come back, so a silent source reads "No answer" and never a zero.
+  const [jobsRead, setJobsRead] = useState(false)
+  const [balanceRead, setBalanceRead] = useState(false)
+  const [gwRead, setGwRead] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [redeeming, setRedeeming] = useState(false)
-  // Brief green tick on the refresh button after a completed re-read.
+  // Brief tick on the refresh button after a completed re-read.
   const [justRefreshed, setJustRefreshed] = useState(false)
   const [redeemNote, setRedeemNote] = useState('')
+  /** True only once the server answered with a transfer id. */
+  const [moved, setMoved] = useState(false)
 
   const agent = agents.find((a) => a.id === agentId)
 
@@ -68,10 +86,11 @@ export default function Earnings() {
     try {
       const res = await apiFetch(`/api/marketplace/tasks?agentId=${encodeURIComponent(id)}`)
       const data = await readJson<{ tasks?: Task[] }>(res)
-      if (isActive()) setJobs(Array.isArray(data.tasks) ? data.tasks : [])
+      if (isActive()) setJobs(res.ok && Array.isArray(data.tasks) ? data.tasks : null)
     } catch {
-      if (isActive()) setJobs([])
+      if (isActive()) setJobs(null)
     }
+    if (isActive()) setJobsRead(true)
     if (addr) {
       try {
         const r = await apiFetch(`/api/wallet-balance?address=${addr}`)
@@ -80,6 +99,7 @@ export default function Earnings() {
       } catch {
         if (isActive()) setBalance(null)
       }
+      if (isActive()) setBalanceRead(true)
       try {
         const g = await apiFetch(`/api/arc/gateway-balance?address=${addr}`)
         const gd = await readJson<{ available?: number; pending?: number }>(g)
@@ -87,9 +107,12 @@ export default function Earnings() {
       } catch {
         if (isActive()) setGw(null)
       }
+      if (isActive()) setGwRead(true)
     } else if (isActive()) {
       setBalance(null)
       setGw(null)
+      setBalanceRead(true)
+      setGwRead(true)
     }
   }, [])
 
@@ -99,18 +122,22 @@ export default function Earnings() {
 
   useEffect(() => {
     let active = true
+    setJobsRead(false)
+    setBalanceRead(false)
+    setGwRead(false)
     if (agentId) loadEarnings(agentId, agent?.walletAddress ?? null, () => active)
     return () => {
       active = false
     }
   }, [agentId, agent?.walletAddress, loadEarnings])
 
-  const released = jobs.filter((j) => j.status === 'released')
+  const released = (jobs ?? []).filter((j) => j.status === 'released')
   const earnedUsd = released.reduce((s, j) => s + j.priceUsd, 0)
 
   async function redeem() {
     setRedeeming(true)
     setRedeemNote('')
+    setMoved(false)
     try {
       const res = await apiFetch('/api/arc/gateway-demo', {
         method: 'POST',
@@ -122,163 +149,177 @@ export default function Earnings() {
       const data = await readJson<{ executed?: boolean; transfer?: { transferId?: string; error?: string }; reason?: string; error?: string }>(res)
       if (!res.ok) setRedeemNote(explainError(res.status, data.error))
       else if (data.executed === false) setRedeemNote(data.reason ?? 'Prepared: add a funded ARC_SIGNER_KEY to move real USDC cross-chain.')
-      else if (data.transfer?.transferId) setRedeemNote(`Moved to Base Sepolia via Gateway (transfer ${data.transfer.transferId.slice(0, 10)}...).`)
-      else setRedeemNote(data.transfer?.error ?? 'Redeem submitted.')
+      else if (data.transfer?.transferId) {
+        setMoved(true)
+        setRedeemNote(`Moved to Base Sepolia via Gateway (transfer ${data.transfer.transferId.slice(0, 10)}...).`)
+      } else setRedeemNote(data.transfer?.error ?? 'Redeem submitted.')
     } catch {
-      setRedeemNote('Timed out. The backend may be waking up; try again.')
+      setRedeemNote('Timed out. Our server may be waking up; try again.')
     } finally {
       setRedeeming(false)
     }
   }
 
+  const hasWallet = Boolean(agent?.walletAddress)
+  /** A figure in words when there is no number: still reading is a bar, silence says so. */
+  const money = (v: number | null, read: boolean) =>
+    v != null ? v.toFixed(2) : !read ? null : <span className="text-[22px] tracking-[-0.02em]">{hasWallet ? 'No answer' : 'No wallet yet'}</span>
+  const figures: Figure[] = [
+    {
+      value: jobsRead ? (jobs ? earnedUsd.toFixed(2) : <span className="text-[22px] tracking-[-0.02em]">No answer</span>) : null,
+      label: 'Earned, in USDC',
+      note: jobs ? `${released.length} completed job${released.length === 1 ? '' : 's'}` : 'From released jobs',
+    },
+    { value: money(balance == null ? null : Number(balance), balanceRead), label: 'Wallet balance', note: 'USDC, live on Arc testnet' },
+    {
+      value: money(gw?.available ?? null, gwRead),
+      label: 'Gateway balance',
+      note: gw && gw.pending > 0 ? `${gw.pending.toFixed(2)} USDC pending` : 'USDC, unified across chains',
+    },
+  ]
+
   return (
     <AppPage
-      ambient
       title="Earnings"
       description="What your agent has earned as a marketplace worker, its live USDC balance on Arc, and a one-click move to Base Sepolia via Circle Gateway."
     >
-      {error && (
-        <div className="mt-6 rounded-2xl border border-amber-200 dark:border-amber-500/25 bg-amber-50/60 dark:bg-amber-500/10 p-5 text-sm text-foreground/70">
-          {error}
-        </div>
-      )}
+      <div>
+        {error && (
+          <Notice tone="careful" title="Your agents could not be read" role="alert">
+            {error}
+          </Notice>
+        )}
 
-      {loaded && !error && agents.length === 0 && (
-        <div className="mt-6 rounded-3xl border border-dashed border-foreground/15 bg-card p-12 text-center">
-          <h3 className="text-lg font-bold text-foreground">No agents yet.</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm text-foreground/55">
-            Register an agent and list it on the marketplace to start earning.
-          </p>
-          <Link
-            to="/app/agent-id"
-            className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03]"
+        {!loaded && !error && <Figures size="sm" className={PHONE_SHELF} label="Reading the earnings" items={['Earned, in USDC', 'Wallet balance', 'Gateway balance'].map((label) => ({ value: null, label }))} />}
+
+        {loaded && !error && agents.length === 0 && (
+          <EmptyState
+            title="No agents yet"
+            action={
+              <Button asChild>
+                <Link to="/app/agent-id">Register an agent</Link>
+              </Button>
+            }
           >
-            Register an agent
-          </Link>
-        </div>
-      )}
+            Register an agent and list it on the marketplace to start earning.
+          </EmptyState>
+        )}
 
-      {agents.length > 0 && (
-        <>
-          {/* Agent selector */}
-          <div className="mt-6 flex flex-wrap items-center gap-2">
-            <AgentSelect agents={agents} inline />
-            <button
-              type="button"
-              onClick={async () => {
-                if (!agentId) return
-                await loadEarnings(agentId, agent?.walletAddress ?? null)
-                setJustRefreshed(true)
-                setTimeout(() => setJustRefreshed(false), 1600)
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors duration-[240ms] ${
-                justRefreshed
-                  ? 'border-ok/40 bg-ok/10 text-ok'
-                  : 'border-foreground/15 bg-card text-foreground/60 hover:bg-foreground/5'
-              }`}
-            >
-              {justRefreshed ? <Check size={12} /> : <RefreshCw size={12} />}
-              {justRefreshed ? 'Up to date' : 'Refresh'}
-            </button>
-          </div>
-
-          {/* Stat cards */}
-          <div data-tour="stats" className="mt-4 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-border bg-card p-5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-foreground/60">
-                <Coins size={14} className="text-accent" /> Earned (released jobs)
-              </div>
-              <div className="mt-2 text-2xl font-bold text-foreground">
-                {!loaded ? (
-                  <Skeleton className="h-8 w-28" />
-                ) : (
-                  <>{earnedUsd.toFixed(2)} <span className="text-sm font-semibold text-foreground/50">USDC</span></>
-                )}
-              </div>
-              <div className="mt-1 text-xs font-medium text-foreground/55">{released.length} completed job{released.length === 1 ? '' : 's'}</div>
-            </div>
-            <div className="rounded-2xl border border-border bg-card p-5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground/60"><Wallet size={14} className="text-usdc" /> Live wallet balance</div>
-              <div className="mt-2 text-2xl font-bold text-foreground">
-                {balance == null && agent?.walletAddress ? (
-                  <Skeleton className="h-8 w-36" />
-                ) : (
-                  <>{balance !== null ? Number(balance).toFixed(2) : '--'} <span className="text-sm font-semibold text-foreground/50">USDC</span></>
-                )}
-              </div>
-              <div className="mt-1 text-xs font-medium text-foreground/55">on Arc testnet</div>
-              {gw ? (
-                <div className="mt-2 border-t border-foreground/8 pt-2 text-xs text-foreground/60">
-                  Gateway unified: <b className="text-foreground">{gw.available.toFixed(2)} USDC</b>
-                  {gw.pending > 0 && <span className="text-foreground/40"> · {gw.pending.toFixed(2)} pending</span>}
-                </div>
-              ) : agent?.walletAddress ? (
-                <div className="mt-2 border-t border-foreground/8 pt-2">
-                  <Skeleton className="h-4 w-48" />
-                </div>
-              ) : null}
-            </div>
-            <div data-tour="redeem" className="rounded-2xl border border-border bg-card p-5">
-              <div className="text-xs font-semibold text-foreground/60">Redeem cross-chain</div>
-              <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-foreground/75">
-                <ChainLogo id="arc" size={20} /> Circle Arc
-                <ArrowRight size={13} className="text-foreground/40" />
-                <ChainLogo id="base" size={20} /> Base Sepolia
-              </div>
-              <button
+        {agents.length > 0 && (
+          <>
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              <AgentSelect agents={agents} inline />
+              <Button
                 type="button"
-                onClick={redeem}
-                disabled={redeeming}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                variant="ghost"
+                onClick={async () => {
+                  if (!agentId) return
+                  await loadEarnings(agentId, agent?.walletAddress ?? null)
+                  setJustRefreshed(true)
+                  setTimeout(() => setJustRefreshed(false), 1600)
+                }}
               >
-                {redeeming ? <Loader2 size={14} className="animate-spin" /> : <ArrowRight size={14} />}
-                Move via Gateway
-              </button>
-              {redeemNote && <p className="mt-2 text-[11px] text-foreground/55">{redeemNote}</p>}
+                {justRefreshed ? <Check size={17} aria-hidden="true" /> : <RefreshCw size={17} aria-hidden="true" />}
+                <span aria-live="polite" className="max-sm:sr-only">{justRefreshed ? 'Up to date' : 'Refresh'}</span>
+              </Button>
             </div>
-          </div>
 
-          {/* Completed jobs */}
-          <h3 data-tour="jobs" className="mt-8 text-lg font-bold tracking-tight">Completed jobs</h3>
-          {!loaded ? (
-            <div className="mt-3 flex flex-col gap-2">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-card p-4">
-                  <Skeleton className="h-4 w-44" />
-                  <Skeleton className="h-4 w-24" />
-                </div>
-              ))}
+            <div data-tour="stats">
+              <Figures size="sm" className={PHONE_SHELF} label="Earnings" items={figures} />
             </div>
-          ) : released.length === 0 ? (
-            <p className="mt-3 text-sm text-foreground/65">No completed jobs yet. Once a client releases the escrow on a delivered task, it shows up here.</p>
-          ) : (
-            <div className="mt-3 flex flex-col gap-2">
-              {released
-                .slice()
-                .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-                .map((j) => (
-                  <div key={j.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-4">
-                    <div>
-                      <span className="font-semibold text-foreground">{j.service}</span>
-                      <span className="ml-2 text-xs font-medium text-foreground/55">
-                        {new Date(j.updatedAt).toLocaleDateString()}
-                        {j.settlement === 'onchain' ? ' · on-chain' : j.settlement === 'simulated' ? ' · simulated' : ''}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-bold text-accent">+{j.priceUsd.toFixed(2)} USDC</span>
-                      {j.escrowExplorer && (
-                        <a href={j.escrowExplorer} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-usdc hover:underline">
-                          <ExternalLink size={12} /> arcscan
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-            </div>
-          )}
-        </>
-      )}
+
+            <section data-tour="redeem" className="mt-14 grid items-center gap-x-12 gap-y-7 rounded-[28px] bg-card p-6 sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+              <div className="min-w-0">
+                <DisplayHeading size="sub" as="h2">
+                  Move it to another chain
+                </DisplayHeading>
+                <p className="mt-2 text-base leading-relaxed text-foreground/80">Circle Gateway moves USDC from Arc to Base Sepolia. One press moves 0.10 USDC.</p>
+                <Button type="button" onClick={redeem} disabled={redeeming} className="mt-5">
+                  {redeeming ? 'Moving...' : 'Move 0.10 USDC via Gateway'}
+                </Button>
+                {redeemNote && (
+                  <p role="status" className="mt-4 text-base text-foreground/80">
+                    {redeemNote}
+                  </p>
+                )}
+              </div>
+              <Route at={moved ? 'there' : redeeming ? 'going' : 'here'} />
+            </section>
+
+            <section data-tour="jobs" className="mt-14">
+              <DisplayHeading size="sub" as="h2">
+                Completed jobs
+              </DisplayHeading>
+              {!jobsRead ? (
+                <ul className="mt-4 border-t border-foreground/15" aria-label="Reading the jobs">
+                  {[0, 1, 2].map((i) => (
+                    <li key={i} className="flex items-center justify-between gap-6 border-b border-foreground/15 py-4">
+                      <Skeleton className="h-6 w-44" />
+                      <Skeleton className="h-6 w-24" />
+                    </li>
+                  ))}
+                </ul>
+              ) : !jobs ? (
+                <p className="mt-4 text-[17px] text-foreground/75">The job list did not load. Press Refresh to try again.</p>
+              ) : released.length === 0 ? (
+                <p className="mt-4 max-w-[60ch] text-[17px] leading-relaxed text-foreground/75">No completed jobs yet. Once a client releases the escrow on a delivered task, it shows up here.</p>
+              ) : (
+                <ul className="mt-4 border-t border-foreground/15">
+                  {released
+                    .slice()
+                    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+                    .map((j) => (
+                      <li key={j.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-foreground/15 py-3.5">
+                        <span className="text-[17px] font-medium leading-snug">{j.service}</span>
+                        <span className="text-right text-[17px] font-semibold tabular-nums">+{j.priceUsd.toFixed(2)} USDC</span>
+                        <span className="text-[15px] text-foreground/75">
+                          {new Date(j.updatedAt).toLocaleDateString()}
+                          {j.settlement === 'onchain' ? ', on-chain' : j.settlement === 'simulated' ? ', simulated' : ''}
+                        </span>
+                        {j.escrowExplorer && (
+                          <TextLink href={j.escrowExplorer} className="justify-self-end">
+                            Arc explorer
+                          </TextLink>
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </div>
     </AppPage>
+  )
+}
+
+/** The way from Arc to Base: the token rolls when the server really moves it, and only then. */
+function Route({ at }: { at: 'here' | 'going' | 'there' }) {
+  const reduced = useReducedMotion() ?? false
+  const x = { here: 0, going: 50, there: 100 }[at]
+  return (
+    <div className="mx-auto w-full max-w-[460px]" aria-hidden="true">
+      <div className="relative mx-[34px] h-[68px]">
+        <motion.div
+          className="absolute inset-0 z-[1]"
+          initial={false}
+          animate={{ transform: `translateX(${x}%)` }}
+          transition={{ duration: reduced ? 0 : 0.9, ease: EASE_GLIDE }}
+        >
+          <motion.span className="absolute -left-[34px] bottom-0 block h-[68px] w-[68px]" initial={false} animate={{ rotate: x * 3.6 }} transition={{ duration: reduced ? 0 : 0.9, ease: EASE_GLIDE }}>
+            <Coin size={68} className="h-full w-full" />
+          </motion.span>
+        </motion.div>
+      </div>
+      <Rail height={14} className="rounded-[4px]" />
+      <div className="mt-4 flex justify-between text-base font-medium">
+        <span className="inline-flex items-center gap-2.5">
+          <ChainLogo id="arc" size={30} /> Circle Arc
+        </span>
+        <span className="inline-flex items-center gap-2.5">
+          Base Sepolia <ChainLogo id="base" size={30} />
+        </span>
+      </div>
+    </div>
   )
 }

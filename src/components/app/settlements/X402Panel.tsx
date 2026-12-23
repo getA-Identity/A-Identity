@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { encodeFunctionData, toHex } from 'viem'
-import { CheckCircle2, ExternalLink, Lock, Zap } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 
 import { apiFetch } from '../../../lib/api'
 import { Button } from '../../ui/button'
 import { CHAIN_BY_ID } from '../../../lib/chains'
-import { Panel } from '../../ui/panel'
+import { Notice } from '../../site/Notice'
 import { payStepLabel, useEvmPayer } from '../wallet/PayWallet'
+import { DemoError, DemoPanel, DemoRow } from './DemoPanel'
 
 const ARC = CHAIN_BY_ID.arc
 
@@ -135,36 +136,31 @@ export default function X402Panel() {
         ? 'Confirm in your wallet...'
         : phase === 'verifying'
           ? 'Verifying payment on Arc...'
-          : `Pay ${priceUsdc} USDC & call`
+          : `Pay ${priceUsdc} USDC and call`
 
   return (
-<Panel tone="brand" className="mt-8">
-      <div className="flex items-center gap-2">
-        <div className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-white">
-          <Zap size={15} />
-        </div>
-        <div>
-          <h3 className="font-semibold text-foreground">x402: pay-per-call API</h3>
-          <p className="text-xs text-foreground/55">
-            A real HTTP 402 rail: the server asks for payment, you pay USDC on Arc, it verifies
-            on-chain and serves. One payment unlocks one call.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <Button type="button" size="sm" className="px-4 py-2.5 text-sm" onClick={call} disabled={busy}>
-          <Lock size={14} />
+    <DemoPanel
+      title="Pay for one call of an API (x402)"
+      says={`The server asks for ${priceUsdc} USDC, you pay it from your own wallet, it finds the payment on the chain and answers.`}
+      more={
+        <p>
+          A real HTTP 402 rail: the server asks for payment, you pay USDC on Arc, it verifies on-chain and serves. One
+          payment unlocks one call.
+        </p>
+      }
+    >
+      <DemoRow>
+        <Button type="button" variant="inverse" onClick={call} disabled={busy} className="min-h-12 whitespace-normal">
           {label}
         </Button>
-      </div>
+      </DemoRow>
       {/* Which wallet pays, always visible, with a way to change it. Arc is added to the
           wallet automatically, so there is no network to set up by hand. */}
-      <p className="mt-2 text-xs text-foreground/55">
+      <p className="mt-3 text-[15px] text-foreground/75">
         {payer.wallet ? (
           <>
-            Pays from <span className="font-semibold text-foreground/80">{payer.wallet.name}</span> on {ARC.shortName}.{' '}
-            <button type="button" onClick={payer.change} disabled={busy} className="font-semibold text-accent hover:underline disabled:opacity-50">
+            Pays from <span className="font-medium text-foreground">{payer.wallet.name}</span> on {ARC.shortName}.{' '}
+            <button type="button" onClick={payer.change} disabled={busy} className="cursor-pointer font-medium text-accent underline underline-offset-4 disabled:opacity-50 dark:text-[#b79cff]">
               Change
             </button>
           </>
@@ -174,50 +170,30 @@ export default function X402Panel() {
       </p>
       {payer.picker}
 
-      {/* The 402 challenge is the whole point of the demo, surface it on-screen so the
-          expected red "402" the browser logs to the console reads as intentional, not a bug. */}
+      {/* The 402 is the whole point: said on the screen, so the red "402" a browser writes to
+          its console reads as intended and not as a fault. */}
       {req && phase !== 'done' && (
-        <div className="mt-3 rounded-xl border border-warn/40 bg-warn/[0.1] p-3">
-          <div className="flex items-center gap-1.5 text-sm font-bold text-warn">
-            <Lock size={13} /> HTTP 402 · Payment Required
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-foreground/65">
-            The server answered with a real <b>402 challenge</b>, the paywall working as intended, not
-            an error. Pay <b>{priceUsdc} USDC</b> on Arc to {req.payTo.slice(0, 8)}...{req.payTo.slice(-4)}{' '}
-            and the call unlocks.
-          </p>
-        </div>
+        <Notice role="status" title="The server asked for payment (HTTP 402)." className="mt-5">
+          That is the rail working, not an error. Pay {priceUsdc} USDC on Arc to{' '}
+          <span className="font-mono text-[15px]">
+            {req.payTo.slice(0, 8)}...{req.payTo.slice(-4)}
+          </span>{' '}
+          and the call unlocks.
+        </Notice>
       )}
 
-      {tx && phase === 'verifying' && (
-        <p className="mt-2 font-mono text-xs text-foreground/45">paid tx {tx.slice(0, 12)}..., verifying on Arc</p>
-      )}
-
-      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+      {tx && phase === 'verifying' && <p role="status" className="mt-3 font-mono text-sm text-foreground/75">paid tx {tx.slice(0, 12)}..., verifying on Arc</p>}
+      {error && <DemoError>{error}</DemoError>}
 
       {resource && (
-        <div className="mt-4 rounded-xl border border-ok/30 bg-ok/[0.08] p-4">
-          <div className="flex items-center gap-1.5 text-sm font-bold text-ok">
-            <CheckCircle2 size={15} /> Unlocked: paid per request
-          </div>
-          <div className="mt-2 grid gap-1 text-xs text-foreground/70">
-            <div>
-              <span className="text-foreground/45">Resource:</span> {resource.resource.title}
-            </div>
-            <div>
-              <span className="text-foreground/45">Live Arc block:</span> #{resource.resource.arcBlock ?? 'n/a'}
-            </div>
-            <a
-              href={resource.explorerUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-usdc hover:underline"
-            >
-              View payment on arcscan <ExternalLink size={11} />
-            </a>
-          </div>
-        </div>
+        <Notice tone="good" role="status" title="Paid, and answered." className="mt-5">
+          <p>{resource.resource.title}</p>
+          <p>Live Arc block: #{resource.resource.arcBlock ?? 'n/a'}</p>
+          <a href={resource.explorerUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-9 items-center gap-1.5 font-medium text-accent underline-offset-4 hover:underline dark:text-[#b79cff]">
+            View the payment on the explorer <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        </Notice>
       )}
-    </Panel>
+    </DemoPanel>
   )
 }

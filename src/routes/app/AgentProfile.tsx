@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { authHeaders, useAuth } from '../../store/auth'
@@ -6,26 +6,25 @@ import { apiFetch, readJson, explainError } from '../../lib/api'
 import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
 import AppPage from '../../components/app/AppPage'
-import { Skeleton } from '../../components/ui/skeleton'
-import { useTabCarousel } from '../../hooks/useTabCarousel'
-import { useTypewriter } from '../../hooks/useTypewriter'
+import Reputation from '../../components/app/agent/Reputation'
+import Feedback from '../../components/app/profile/Feedback'
+import ForMachines from '../../components/app/profile/ForMachines'
 import ProfileHero from '../../components/app/profile/ProfileHero'
-import OverviewPane from '../../components/app/profile/OverviewPane'
-import ServicesPane from '../../components/app/profile/ServicesPane'
-import StatisticsPane from '../../components/app/profile/StatisticsPane'
-import QualityPane from '../../components/app/profile/QualityPane'
-import FeedbackPane from '../../components/app/profile/FeedbackPane'
-import MetadataPane from '../../components/app/profile/MetadataPane'
-import RelatedStrip from '../../components/app/profile/RelatedStrip'
-import {
-  PROFILE_TABS,
-  TAB_META,
-  type CatalogService,
-  type FeedbackData,
-  type MarketAgent,
-  type ProfileTab,
-} from '../../components/app/profile/types'
+import { Facts, RecentActivity, Signals } from '../../components/app/profile/Record'
+import Related from '../../components/app/profile/Related'
+import Services from '../../components/app/profile/Services'
+import type { CatalogService, FeedbackData, MarketAgent } from '../../components/app/profile/types'
+import { EmptyState } from '../../components/site/EmptyState'
+import { Fold } from '../../components/site/Fold'
+import { Notice } from '../../components/site/Notice'
+import { Button } from '../../components/ui/button'
+import { Skeleton } from '../../components/ui/skeleton'
 
+/**
+ * One agent, for someone who might hire it. The page answers in the order they ask: who is it and
+ * what do we know, what does it sell, how good is its record, what did others say. The machine
+ * details come last, folded.
+ */
 export default function AgentProfile() {
   const { agentId } = useParams<{ agentId: string }>()
   const user = useAuth((s) => s.user)
@@ -39,15 +38,9 @@ export default function AgentProfile() {
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [tab, setTab] = useState<ProfileTab>('overview')
-  const { shown: shownTab, className: paneClass } = useTabCarousel(tab, PROFILE_TABS)
-
-  // The hero's primary CTA opens the Services pane, which is where hiring actually
-  // starts, and brings it into view rather than silently switching a tab offscreen.
-  const tabsRef = useRef<HTMLDivElement | null>(null)
+  /** The hire button leads to the services on this page, which is where hiring starts. */
   const openServices = () => {
-    setTab('services')
-    tabsRef.current?.scrollIntoView({
+    document.getElementById('services')?.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       block: 'start',
     })
@@ -58,13 +51,6 @@ export default function AgentProfile() {
   const [myComment, setMyComment] = useState('')
   const [rating, setRating] = useState(false)
   const [rateNote, setRateNote] = useState<string | null>(null)
-
-  // Hero micro-interactions: id copy, wallet copy (inside the chain tooltip),
-  // and the inline "how we calculate" popover.
-  const [copiedId, setCopiedId] = useState(false)
-  const [copiedWallet, setCopiedWallet] = useState(false)
-  const [calcOpen, setCalcOpen] = useState(false)
-  const calcRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -97,29 +83,12 @@ export default function AgentProfile() {
         if (!cancelled && typeof d.count === 'number') setFeedback(d)
       })
       .catch(() => {
-        /* feedback stays null; the tab says it could not load */
+        /* feedback stays null, and its section says it could not load */
       })
     return () => {
       cancelled = true
     }
   }, [agentId, viewer])
-
-  // The calculation popover dismisses on outside click and Escape, like any menu.
-  useEffect(() => {
-    if (!calcOpen) return
-    const onDown = (e: PointerEvent) => {
-      if (calcRef.current && e.target instanceof Node && !calcRef.current.contains(e.target)) setCalcOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setCalcOpen(false)
-    }
-    document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [calcOpen])
 
   const toggleFollow = async () => {
     if (!agent) return
@@ -162,37 +131,17 @@ export default function AgentProfile() {
       )
       if (typeof fb.count === 'number') setFeedback(fb)
     } catch {
-      setRateNote('Could not send the rating. The backend may be waking up; try again.')
+      setRateNote('Could not send the rating. Our server may be waking up; try again.')
     } finally {
       setRating(false)
     }
   }
 
-  // The typed lines: the agent's name, then its full id (platform + ERC-8004).
-  const idLine = agent ? (agent.onchainAgentId ? `${agent.id} · ERC-8004 #${agent.onchainAgentId}` : agent.id) : ''
-  const certLines = useMemo(() => (agent ? [agent.name, idLine] : []), [agent, idLine])
-  const { revealed, done, activeLine } = useTypewriter(certLines)
-
-  const copyId = () => {
-    navigator.clipboard?.writeText(idLine)
-    setCopiedId(true)
-    setTimeout(() => setCopiedId(false), 1500)
-  }
-  const copyWallet = () => {
-    if (!agent?.walletAddress) return
-    navigator.clipboard?.writeText(agent.walletAddress)
-    setCopiedWallet(true)
-    setTimeout(() => setCopiedWallet(false), 1500)
-  }
-
   const rep = agent?.reputation
   const fbAvg = feedback?.avg ?? agent?.feedback?.avg ?? null
   const fbCount = feedback?.count ?? agent?.feedback?.count ?? 0
-  const breakdown = agent?.feedbackBreakdown
   const soldCount = agent?.soldCount ?? 0
   const chainInfo = agent?.chain && agent.chain in CHAIN_BY_ID ? CHAIN_BY_ID[agent.chain as ChainId] : undefined
-  const heroTint =
-    agent?.cardStyle != null && agent.cardStyle >= 1 && agent.cardStyle <= 6 ? String(Math.round(agent.cardStyle)) : undefined
   const payments = agent?.payments ?? ['escrow']
 
   // "Explore more": related agents from the already-fetched marketplace list.
@@ -225,100 +174,86 @@ export default function AgentProfile() {
         { ok: (rep?.score ?? 0) >= 100, label: 'Reputation 100+', detail: 'Past the first milestone.', miss: 'Below the first reputation milestone.' },
       ]
     : []
-  const qualityMet = quality.filter((q) => q.ok).length
+
+  const scores = useMemo(() => allAgents.map((a) => a.reputation?.score).filter((v): v is number => typeof v === 'number'), [allAgents])
 
   return (
     <AppPage
-      ambient
       title="Agent profile"
-      description="The public record of one agent: its certificate, its services, its numbers, and what people say about it."
+      description="The public record of one agent: who it is, what it sells, its numbers, and what people say about it."
       actions={
-        <Link
-          to="/app/marketplace"
-          className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground/70 transition-colors duration-[120ms] hover:bg-foreground/[0.04]"
-        >
-          <ArrowLeft size={13} /> Marketplace
-        </Link>
+        <Button asChild variant="secondary">
+          <Link to="/app/marketplace">
+            <ArrowLeft size={18} aria-hidden="true" /> Marketplace
+          </Link>
+        </Button>
       }
     >
-      {error && (
-        <div className="mt-6 rounded-2xl border border-warn/25 bg-warn/10 p-4 text-sm text-foreground/70">{error}</div>
-      )}
+      <div>
+        {error && (
+          <Notice tone="careful" title="This agent could not be read" role="alert">
+            {error}
+          </Notice>
+        )}
 
-      {!loaded && (
-        <div className="mt-6 space-y-4">
-          <Skeleton className="h-64 w-full rounded-3xl" />
-          <Skeleton className="h-24 w-full rounded-2xl" />
-        </div>
-      )}
-
-      {loaded && !error && !agent && (
-        <div className="mt-6 rounded-2xl border border-dashed border-foreground/15 bg-card p-10 text-center text-sm text-foreground/60">
-          This agent does not exist (or is not listed). Back to the
-          <Link to="/app/marketplace" className="ml-1 font-semibold text-accent hover:underline">
-            marketplace
-          </Link>
-          .
-        </div>
-      )}
-
-      {agent && (
-        <>
-          <ProfileHero
-            agent={agent}
-            heroTint={heroTint}
-            revealed={revealed}
-            done={done}
-            activeLine={activeLine}
-            copiedId={copiedId}
-            copyId={copyId}
-            rep={rep}
-            fbAvg={fbAvg}
-            fbCount={fbCount}
-            calcOpen={calcOpen}
-            setCalcOpen={setCalcOpen}
-            calcRef={calcRef}
-            breakdown={breakdown}
-            soldCount={soldCount}
-            chainInfo={chainInfo}
-            copiedWallet={copiedWallet}
-            copyWallet={copyWallet}
-            toggleFollow={toggleFollow}
-            onHire={openServices}
-          />
-
-          {/* Tab strip, same language as the rest of the console. */}
-          <div ref={tabsRef} className="mt-6 flex flex-wrap gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Agent profile sections">
-            {TAB_META.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                onClick={() => setTab(id)}
-                aria-selected={tab === id}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors duration-[120ms] ${
-                  tab === id ? 'border-foreground/60 text-foreground' : 'border-transparent text-foreground/55 hover:text-foreground/85'
-                }`}
-              >
-                <Icon size={13} className={tab === id ? 'text-accent' : ''} />
-                {label}
-                {id === 'feedback' && fbCount > 0 && <span className="tabular-nums normal-case tracking-normal">({fbCount})</span>}
-              </button>
-            ))}
+        {!loaded && (
+          <div className="flex flex-col gap-5">
+            <span className="sr-only">Reading the agent</span>
+            <Skeleton className="h-[420px] w-full rounded-[32px]" />
+            <Skeleton className="h-28 w-full rounded-[24px]" />
           </div>
+        )}
 
-          <div className="cn-tab-clip">
-          <div className={paneClass}>
-          {shownTab === 'overview' && <OverviewPane agent={agent} chainInfo={chainInfo} />}
+        {loaded && !error && !agent && (
+          <EmptyState
+            title="No agent here"
+            action={
+              <Button asChild>
+                <Link to="/app/marketplace">Back to the marketplace</Link>
+              </Button>
+            }
+          >
+            This agent does not exist, or it is not listed.
+          </EmptyState>
+        )}
 
-          {shownTab === 'services' && <ServicesPane services={services} payments={payments} />}
+        {agent && (
+          <div className="flex flex-col gap-14">
+            <ProfileHero agent={agent} chainInfo={chainInfo} fbAvg={fbAvg} fbCount={fbCount} soldCount={soldCount} toggleFollow={toggleFollow} onHire={openServices} />
 
-          {shownTab === 'statistics' && <StatisticsPane rep={rep} fbAvg={fbAvg} agent={agent} />}
+            <Services services={services} payments={payments} />
 
-          {shownTab === 'quality' && <QualityPane quality={quality} qualityMet={qualityMet} />}
+            <div className="flex flex-col gap-5">
+              <Reputation
+                score={rep?.score ?? null}
+                breakdown={rep?.breakdown ?? { settlement: 0, validation: 0, tenure: 0 }}
+                loading={false}
+                missing="No reputation recorded yet."
+                scores={scores}
+                owned={false}
+              >
+                <Fold size="sm" title="How we calculate these numbers">
+                  <p>Reputation (0-1000) comes from real signals:</p>
+                  <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5">
+                    <li>Settlement: up to 600 from on-chain USDC settlements, including a +60 verified-identity credit.</li>
+                    <li>Validation: up to 240 from the clean (settled vs rejected) ratio.</li>
+                    <li>Tenure: up to 160, about 1 point per 2 days since registration.</li>
+                    <li>Behavior: -150 to +40 from real job outcomes and client ratings.</li>
+                  </ul>
+                  <p className="mt-4">Marketplace rank uses one composite number:</p>
+                  <pre tabIndex={0} aria-label="How the rank is counted" className="mt-2 overflow-x-auto rounded-2xl bg-foreground/[0.06] px-5 py-4 font-mono text-[15px] leading-relaxed text-foreground">
+                    {'rankScore = reputation\n  + avg rating x 20\n  + ratings x 10\n  + followers x 5\n  + tasks done x 15'}
+                  </pre>
+                  <p className="mt-4">User ratings are whole 1-10 scores, one per rater; rating again replaces the old one.</p>
+                </Fold>
+              </Reputation>
+              <div className="grid gap-5 xl:grid-cols-2">
+                <Signals signals={quality} />
+                <Facts agent={agent} chainInfo={chainInfo} />
+              </div>
+            </div>
 
-          {shownTab === 'feedback' && (
-            <FeedbackPane
+            <Feedback
               verified={verified}
               myScore={myScore}
               myComment={myComment}
@@ -330,17 +265,15 @@ export default function AgentProfile() {
               feedback={feedback}
               fbAvg={fbAvg}
               fbCount={fbCount}
+              breakdown={agent.feedbackBreakdown}
             />
-          )}
-          {shownTab === 'metadata' && <MetadataPane agent={agent} />}
-          </div>
-          </div>
 
-          {/* Explore more: related agents from the same fetched list, same
-              category first, then nearest composite score (ranked above). */}
-          <RelatedStrip related={related} />
-        </>
-      )}
+            <RecentActivity activity={agent.activity} />
+            <ForMachines agent={agent} />
+            <Related related={related} />
+          </div>
+        )}
+      </div>
     </AppPage>
   )
 }

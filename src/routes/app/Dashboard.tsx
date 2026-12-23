@@ -1,10 +1,7 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowUpRight, CreditCard, ExternalLink, Fingerprint, SlidersHorizontal } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../../store/auth'
 import { CHAINS } from '../../lib/chains'
 import { onNetworkList, registryLine } from '../../lib/network-rows'
-
 import { apiFetch } from '../../lib/api'
 import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { fetchPlatformAgents, subscribePlatformAgents } from '../../lib/platformAgents'
@@ -13,13 +10,15 @@ import { humanizeActivity, ago } from '../../lib/format'
 import { gradeOf } from '../../lib/reputation-bands'
 import { useSelectedAgent } from '../../store/agent'
 import AppPage from '../../components/app/AppPage'
-import AgentStatusBar, { type AgentState } from '../../components/app/dashboard/AgentStatusBar'
+import { StatusLine, StatusOwl, statusTitle, type AgentState } from '../../components/app/dashboard/AgentStatusBar'
 import ChainLogo from '../../components/app/ChainLogo'
-import FeaturedCarousel from '../../components/app/marketplace/FeaturedCarousel'
-import SetupChecklist, { type Step } from '../../components/app/dashboard/SetupChecklist'
-import Freshness from '../../components/app/Freshness'
+import SetupChecklist, { SetupDone, type Step } from '../../components/app/dashboard/SetupChecklist'
 import SpendSummary, { type Ix } from '../../components/app/dashboard/SpendSummary'
-import { Badge } from '../../components/ui/badge'
+import TextLink from '../../components/app/TextLink'
+import { Figures, type Figure } from '../../components/site/Figures'
+import { Notice } from '../../components/site/Notice'
+import { Tag } from '../../components/site/Tag'
+import { DisplayHeading } from '../../components/ui/display'
 import { Skeleton } from '../../components/ui/skeleton'
 
 type Perms = { dailyCapUsd: number; autoApproveUnderUsd: number; frozen: boolean }
@@ -35,8 +34,12 @@ type Agent = {
   activity: { at: string; text: string }[]
 }
 
+/**
+ * The overview. First the answer to "is everything all right?", then what is left to set up, four
+ * numbers, what the agent did, and the networks. One agent at a time: the one chosen anywhere in
+ * the console, or the most telling one.
+ */
 export default function Dashboard() {
-  const user = useAuth((s) => s.user)
   const ecosystem = useAuth((s) => s.ecosystem)
 
   const [agents, setAgents] = useState<Agent[]>([])
@@ -142,68 +145,47 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent?.id, agent?.walletAddress])
 
-  const dash = '·'
   const p = agent?.permissions
-  const statusItems = [
-    {
-      label: 'Agent ID',
-      detail: !agent
-        ? 'No agent yet'
-        : agent.onchain === 'registered'
-          ? `ERC-8004 anchored · KYA ${agent.kya}`
-          : `Registration queued · KYA ${agent.kya}`,
-      ok: agent?.onchain === 'registered' && agent?.kya === 'verified',
-      to: '/app/agent-id',
-      icon: Fingerprint,
-    },
-    {
-      label: 'Wallet',
-      detail: !agent?.walletAddress
-        ? 'No wallet yet'
-        : balance != null
-          ? `${balance.toFixed(4)} USDC on Arc`
-          : 'Balance loading',
-      ok: (balance ?? 0) > 0,
-      to: '/app/wallet',
-      icon: CreditCard,
-    },
-    {
-      label: 'Limits',
-      detail: !p ? 'Not set' : p.frozen ? 'Frozen, all activity paused' : `Daily cap $${p.dailyCapUsd}`,
-      ok: Boolean(p) && !p!.frozen,
-      to: '/app/permissions',
-      icon: SlidersHorizontal,
-    },
-  ]
-
   const activity = agent?.activity ? [...agent.activity].slice(-6).reverse() : []
   const lastActedAt = agent?.activity?.length ? agent.activity[agent.activity.length - 1].at : null
+  /** The first read of this agent is still on its way. */
+  const reading = !loaded || (Boolean(agent) && readAt == null)
 
-  // What the agent is doing right now, derived only from state we hold. Order matters:
-  // a frozen agent is frozen even if something is queued, and an agent that cannot pay
-  // yet is in setup no matter how clean its queue looks.
-  const setupDone = Boolean(agent?.walletAddress) && (balance ?? 0) > 0 && Boolean(p)
-  const agentState: AgentState = !setupDone
-    ? 'setup'
-    : p?.frozen
-      ? 'frozen'
-      : (pending ?? 0) > 0
-        ? 'waiting'
-        : 'ready'
+  // What the agent is doing right now, derived only from state we hold. Order matters: a frozen
+  // agent is frozen even if something is waiting, and an agent that cannot pay yet is in setup no
+  // matter how clean its list looks.
+  // A balance that could not be read is not an empty wallet.
+  const canPay = Boolean(agent?.walletAddress) && (balance == null || balance > 0) && Boolean(p)
+  const state: AgentState = error
+    ? 'unreachable'
+    : reading
+      ? 'loading'
+      : !agent
+        ? 'none'
+        : p?.frozen
+          ? 'frozen'
+          : (pending ?? 0) > 0
+            ? 'waiting'
+            : !canPay
+              ? 'setup'
+              : pending == null
+                ? 'unread'
+                : 'ready'
 
-  // Only clauses we can prove. A figure we have not read is omitted rather than shown as
-  // zero: "0 settled" and "we do not know yet" are different claims.
+  // Only what we can prove. A figure we have not read is left out, never shown as zero.
   const clauses: string[] = []
-  if ((pending ?? 0) > 0) clauses.push(`${pending} payment${pending === 1 ? '' : 's'} waiting for your approval`)
-  if ((settlements ?? 0) > 0) clauses.push(`${settlements} settled on-chain`)
-  if (policy) clauses.push(`$${policy.spentTodayUsd.toFixed(2)} of your $${policy.permissions.dailyCapUsd} daily cap used today`)
-  if (agentState === 'ready' && clauses.length === 0) clauses.push('Nothing waiting. The agent can pay within your limits.')
-  if (agentState === 'frozen') clauses.unshift('Every payment is paused until you unfreeze it.')
+  if (state === 'unreachable') clauses.push(error ?? '')
+  if (state === 'none') clauses.push('Give it an ID, a wallet and limits, and it can pay within them. The steps are below.')
+  if (state === 'frozen') clauses.push('Every payment is paused until you unfreeze it.')
+  if (state === 'waiting') clauses.push('Nothing moves until you say so.')
+  if (state === 'unread') clauses.push('So we cannot say whether something is waiting for you. Reload the page to try again.')
+  if (state === 'ready' && balance != null) clauses.push('The agent can pay within your limits.')
+  if (policy && !reading) clauses.push(`$${policy.spentTodayUsd.toFixed(2)} of your $${policy.permissions.dailyCapUsd} daily cap used today.`)
 
   const statusAction =
-    agentState === 'waiting'
-      ? { label: 'Review', to: '/app/settlements' }
-      : agentState === 'frozen'
+    state === 'waiting'
+      ? { label: pending === 1 ? 'Review the payment' : 'Review the payments', to: '/app/settlements' }
+      : state === 'frozen'
         ? { label: 'Unfreeze', to: '/app/permissions' }
         : undefined
 
@@ -253,267 +235,148 @@ export default function Dashboard() {
       to: '/app/marketplace?tab=hire',
     },
   ]
-  // Hide the checklist only once it is genuinely finished, and never flash it while the
-  // first read is still in flight.
+  // Shrink the list only once it is genuinely finished, and never flash it while the first read is
+  // still on its way.
   const setupSettled = loaded && !error && (!agent || readAt != null)
   const showChecklist = setupSettled && steps.some((s) => !s.done)
+  const setupFinished = setupSettled && !showChecklist
+
+  /** A number that was read, a bar while it is being read, or the words for why there is none. */
+  const figure = (value: string | null): Figure['value'] => (error ? 'No answer' : value ?? (reading ? null : agent ? 'No answer' : 'None yet'))
+  const noAnswerSize = (v: Figure['value']) => (v === 'No answer' || v === 'None yet' ? <span className="text-[22px] tracking-[-0.02em]">{v}</span> : v)
+  const figures: Figure[] = [
+    { value: noAnswerSize(figure(rep != null ? String(rep) : null)), label: 'Reputation', note: rep != null ? `${gradeOf(rep).label}, out of 1000` : 'From real activity', href: '/app/agent-id' },
+    { value: noAnswerSize(figure(balance != null ? balance.toFixed(2) : agent && !agent.walletAddress && !reading ? 'None yet' : null)), label: 'Wallet balance', note: 'USDC on Arc', href: '/app/wallet' },
+    { value: noAnswerSize(figure(settlements != null ? String(settlements) : null)), label: 'Payments', note: 'Settled on-chain', href: '/app/settlements' },
+    {
+      value: noAnswerSize(figure(p ? `$${p.dailyCapUsd}` : null)),
+      label: 'Daily cap',
+      note: policy ? `$${policy.remainingTodayUsd.toFixed(2)} left today` : p ? `Auto-approve under $${p.autoApproveUnderUsd}` : 'Set your limits',
+      href: '/app/permissions',
+    },
+  ]
 
   return (
-      <AppPage
-        ambient
-        title={
-          <span className="flex items-center gap-3">
-            <img src="/mascots/owl-soft.png" alt="" aria-hidden="true" className="h-10 w-10 shrink-0 object-contain" />
-            {`Welcome back, ${user?.name ?? 'there'}.`}
-          </span>
-        }
-        description="Your agent, its money and its limits, in one place."
-      >
-      {error && (
-        <div className="mt-6 rounded-xl border border-warn/25 bg-warn/10 p-4 text-sm text-foreground/70">
-          {error}
-        </div>
-      )}
-
+    <AppPage
+      title={
+        <span data-tour="status" aria-live="polite">
+          {statusTitle(state, agent?.name ?? 'Your agent', pending ?? 0)}
+        </span>
+      }
+      description={<StatusLine clauses={clauses} agentName={agent?.name ?? ''} lastActedAt={reading ? null : lastActedAt} readAt={reading ? null : readAt} action={statusAction} />}
+      actions={<StatusOwl state={state} />}
+    >
       {/* Someone who signed in with an Algorand wallet came for the Algorand product, which
           lives on Checks, not in the Arc setup below. One line that says where. */}
       {ecosystem === 'algorand' && (
-        <Link
-          to="/app/checks"
-          className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-accent/25 bg-accent/[0.06] px-5 py-4 transition-colors hover:bg-accent/[0.1]"
-        >
-          <div>
-            <div className="text-sm font-semibold text-foreground">Signed in with Algorand</div>
-            <div className="mt-0.5 text-xs text-foreground/60">See every check your agent paid for, and connect it in one line.</div>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-accent">
-            Checks <ArrowUpRight size={14} />
-          </span>
-        </Link>
+        <Notice title="Signed in with Algorand" className="mb-8" action={<TextLink to="/app/checks">Checks</TextLink>}>
+          See every check your agent paid for, and connect it in one line.
+        </Notice>
       )}
 
-      {/* What the agent is doing right now, before any number. */}
-      {!error && (agent || !loaded) && (
-        <div className="mt-6" data-tour="status">
-          <AgentStatusBar
-            state={agentState}
-            agentName={agent?.name ?? ''}
-            clauses={clauses}
-            lastActedAt={lastActedAt}
-            readAt={readAt}
-            action={statusAction}
-            loading={!loaded || (Boolean(agent) && readAt == null)}
-          />
+      {setupFinished && agent && (
+        <SetupDone
+          facts={[
+            { label: `ERC-8004 ${agent.onchain === 'registered' ? 'anchored' : 'registration queued'}, KYA ${agent.kya}`, to: '/app/agent-id' },
+            ...(balance != null ? [{ label: `${balance.toFixed(4)} USDC on Arc`, to: '/app/wallet' }] : []),
+            ...(p ? [{ label: p.frozen ? 'Frozen, all activity paused' : `Daily cap $${p.dailyCapUsd}`, to: '/app/permissions' }] : []),
+          ]}
+        />
+      )}
+
+      {(showChecklist || agent || reading) && !error && (
+        <div className={showChecklist && !agent ? '' : 'mt-8 grid gap-5 xl:grid-cols-2'}>
+          {showChecklist && (
+            <div data-tour="checklist">
+              <SetupChecklist steps={steps} />
+            </div>
+          )}
+          {/* What the money actually did this week. */}
+          {(agent || reading) && (
+            <div data-tour="last7">
+              <SpendSummary instructions={instructions} loading={reading} />
+            </div>
+          )}
+          {!showChecklist && <Activity items={activity} reading={reading} boxed />}
         </div>
       )}
+
+      <div data-tour="stats" className="mt-12">
+        <Figures items={figures} size="sm" className="items-stretch" label="Four numbers about your agent" />
+      </div>
 
       {showChecklist && (
-        <div className="mt-4" data-tour="checklist">
-          <SetupChecklist steps={steps} />
+        <div className="mt-14">
+          <Activity items={activity} reading={reading} />
         </div>
       )}
 
-      {/* Stat strip: hairline-divided tiles, tabular figures, credit-score spectrum on
-          reputation. Hover is a solid tonal shift only: dimming neighbours here made
-          the numbers unreadable over the ambient field. */}
-      <div data-tour="stats" className="mt-4 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile to="/app/agent-id" label="Reputation" value={rep != null ? String(rep) : dash} sub={rep != null ? `${gradeOf(rep).label} · / 1000` : 'from real activity'} loading={rep == null && !loaded} readAt={rep != null ? readAt : null}>
-          {rep != null ? (
-            <div className="mt-2 mb-0.5 h-1.5 w-full rounded-full" style={{ background: 'linear-gradient(90deg,var(--danger),var(--warn) 45%,var(--ok))' }}>
-              <div className="relative h-full">
-                <span className="absolute -top-0.5 h-2.5 w-[3px] -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_0_2px_var(--color-card)]" style={{ left: `${Math.max(0, Math.min(100, rep / 10))}%` }} />
+      {/* One row per live or beta network (onNetworkList in lib/network-rows). Arc leads with its
+          real agent count; every other row names only what the chain registry lists for that
+          chain, so none of them can claim more than the registry knows. */}
+      <section className="mt-14" data-tour="network">
+        <DisplayHeading size="sub" as="h2">
+          Networks
+        </DisplayHeading>
+        <ul className="mt-4 grid border-t border-foreground/15 xl:grid-cols-2 xl:gap-x-10">
+          {CHAINS.filter(onNetworkList).map((c) => (
+            <li key={c.id} className="flex min-h-[76px] items-center gap-4 border-b border-foreground/15 py-3">
+              <ChainLogo id={c.id} size={36} />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-base font-medium">
+                  {c.id === 'arc' ? 'Circle Arc' : c.shortName}
+                  <Tag tone={c.status === 'live' ? 'live' : 'plain'} className="min-h-6 px-2.5">
+                    {c.status}
+                  </Tag>
+                </p>
+                <p className="mt-0.5 text-[15px] leading-snug text-foreground/75">
+                  {c.id !== 'arc' ? registryLine(c) : agentTotal != null ? `${agentTotal} live agent${agentTotal === 1 ? '' : 's'}` : loaded ? 'No answer about its agents' : 'Reading its agents'}
+                </p>
               </div>
-            </div>
-          ) : !loaded ? (
-            <Skeleton className="mt-2 mb-0.5 h-1.5 w-full" />
-          ) : null}
-        </StatTile>
-        <StatTile to="/app/wallet" label="Wallet Balance" value={balance != null ? balance.toFixed(2) : dash} sub="USDC on Arc" loading={balance == null && !loaded} readAt={balance != null ? readAt : null} />
-        <StatTile to="/app/settlements" label="Settlements" value={settlements != null ? String(settlements) : dash} sub="settled on-chain" loading={settlements == null && !loaded} readAt={settlements != null ? readAt : null} />
-        <StatTile
-          to="/app/permissions"
-          label="Daily Cap"
-          value={p ? `$${p.dailyCapUsd}` : dash}
-          sub={policy ? `$${policy.remainingTodayUsd.toFixed(2)} left today` : p ? `auto-approve $${p.autoApproveUnderUsd}` : 'set your limits'}
-          loading={!p && !loaded}
-          readAt={policy ? readAt : null}
-        >
-          {/* How much of today's cap is gone, so the cap is a state and not a setting. */}
-          {policy && policy.permissions.dailyCapUsd > 0 && (
-            <div className="mt-2 mb-0.5 h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${Math.min(100, (policy.spentTodayUsd / policy.permissions.dailyCapUsd) * 100)}%`,
-                  background: policy.spentTodayUsd >= policy.permissions.dailyCapUsd ? 'var(--danger)' : 'var(--color-accent)',
-                }}
-              />
-            </div>
-          )}
-        </StatTile>
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        {/* Agent status + network */}
-        <div className="rounded-xl border border-border bg-card p-6 lg:col-span-2">
-          {/* While the checklist is up it already says all of this, in order and with the
-              steps that unblock each other. Two copies of the same three facts on one
-              screen is worse than one, so these rows stand down until setup is finished. */}
-          {!showChecklist && (
-            <>
-          <h3 className="mb-4 text-sm font-bold text-foreground/80">Agent Status</h3>
-          <ul className="flex flex-col gap-2">
-            {statusItems.map(({ label, detail, ok, to, icon: Icon }) => (
-              <li key={label} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/40 px-4 py-3 transition-colors hover:bg-background">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-foreground/[0.05] text-foreground/60"><Icon size={15} /></div>
-                  <div>
-                    <div className="text-sm font-semibold text-foreground">{label}</div>
-                    <div className="text-xs text-foreground/50">{detail}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold" style={{ color: ok ? 'var(--ok)' : 'var(--warn)', background: `color-mix(in srgb, ${ok ? 'var(--ok)' : 'var(--warn)'} 8%, transparent)` }}>
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: ok ? 'var(--ok)' : 'var(--warn)' }} />
-                    {ok ? 'Ready' : 'Pending'}
-                  </span>
-                  <Link to={to} className="text-foreground/40 hover:text-accent"><ArrowUpRight size={15} /></Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-            </>
-          )}
-
-          <h3 className={`mb-3 text-sm font-bold text-foreground/80 ${showChecklist ? '' : 'mt-6'}`}>Network</h3>
-          {/* One row per live or beta network (onNetworkList in lib/network-rows): the
-              official mark on a token disc, the name, and a quiet status. Arc leads with its
-              real agent count; every other row names the canonical ERC-8004 registries the
-              chain registry lists for that chain (not every contract deployed there) and the token
-              of a settlement rail the registry declares, or the day that rail paused (a rail
-              with no declared token, like Celo's through Celo's facilitator, is not named), so
-              none of them can claim more than the chain registry knows. */}
-          <ul data-tour="network" className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-background/40">
-            {CHAINS.filter(onNetworkList).map((c) => (
-              <li key={c.id} className="flex items-center gap-3 px-3.5 py-2.5 transition-colors duration-[120ms] hover:bg-foreground/[0.02]">
-                <ChainLogo id={c.id} size={26} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">{c.id === 'arc' ? 'Circle Arc' : c.shortName}</span>
-                    {c.status === 'live' ? (
-                      <Badge variant="success" className="px-2 py-0.5 text-[10px]">live</Badge>
-                    ) : (
-                      <Badge variant="neutral" className="px-2 py-0.5 text-[10px]">{c.status}</Badge>
-                    )}
-                  </div>
-                  <div className="mt-0.5 truncate text-[11px] text-foreground/40">
-                    {c.id === 'arc' ? (
-                      agentTotal != null ? (
-                        `${agentTotal} live agent${agentTotal === 1 ? '' : 's'}`
-                      ) : !loaded ? (
-                        <Skeleton className="h-3 w-20" />
-                      ) : (
-                        '·'
-                      )
-                    ) : (
-                      registryLine(c)
-                    )}
-                  </div>
-                </div>
-                {c.explorer && (
-                  <a
-                    href={c.explorer}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`${c.shortName} explorer`}
-                    className="shrink-0 rounded-lg p-1.5 text-foreground/35 transition-colors duration-[120ms] hover:bg-foreground/[0.05] hover:text-accent"
-                  >
-                    <ExternalLink size={13} />
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="flex flex-col gap-4">
-        {/* What the money actually did this week, before the individual events. */}
-        {agent && (
-          <div data-tour="last7">
-            <SpendSummary instructions={instructions} loading={readAt == null} />
-          </div>
-        )}
-
-        {/* Activity feed */}
-        <div data-tour="activity" className="rounded-xl border border-border bg-card p-6">
-          <h3 className="mb-4 text-sm font-bold text-foreground/80">Recent Activity</h3>
-          {activity.length > 0 ? (
-            <ul className="flex flex-col gap-4">
-              {activity.map((a, i) => (
-                <li key={i} className="flex gap-3 text-sm">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-                  <span className="min-w-0 break-words text-foreground/70">
-                    {humanizeActivity(a.text)}
-                    <span className="mt-0.5 block text-[11px] font-semibold text-accent/90">{ago(a.at)}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : !loaded ? (
-            <ul className="flex flex-col gap-4">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <li key={i} className="flex gap-3">
-                  <Skeleton className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" />
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <Skeleton className="h-3.5 w-full" />
-                    <Skeleton className="h-3 w-16" />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-foreground/45">No activity yet. Register an agent and make a payment.</p>
-          )}
-          <Link to="/app/settlements" className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline">
-            View all <ArrowUpRight size={14} />
-          </Link>
-        </div>
-        </div>
-      </div>
-
-      {/* Marketplace teaser: the top of the real composite leaderboard as a compact
-          carousel. It fetches its own rows and renders nothing when there are none,
-          so this section never shows placeholder agents. */}
-      <div className="mt-4">
-        <FeaturedCarousel compact title="Top agents this week" moreTo="/app/marketplace" />
-      </div>
-      </AppPage>
+              {c.explorer && (
+                <TextLink href={c.explorer} className="shrink-0">
+                  <span className="sr-only">{c.shortName} </span>
+                  Explorer
+                </TextLink>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </AppPage>
   )
 }
 
-function StatTile({ to, label, value, sub, loading, readAt, children }: { to: string; label: string; value: string; sub: string; loading?: boolean; readAt?: number | null; children?: ReactNode }) {
-  // Hover stays a SOLID surface (mixed from the card colour): a translucent hover
-  // colour replaced the card background and let the dot field bleed through the
-  // figures, which made the tile unreadable mid-hover.
+/** What the agent did, newest first. */
+function Activity({ items, reading, boxed = false }: { items: { at: string; text: string }[]; reading: boolean; boxed?: boolean }) {
   return (
-    <Link
-      to={to}
-      className="group flex flex-col bg-card p-5 transition-colors duration-[120ms] hover:bg-[color-mix(in_srgb,var(--card)_94%,var(--foreground))]"
-    >
-      <div className="text-sm font-semibold text-foreground/70">{label}</div>
-      {loading ? (
-        <Skeleton className="mt-1.5 h-8 w-16" />
+    <section data-tour="activity" className={boxed ? 'rounded-[24px] bg-card p-5 sm:p-7' : ''}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <DisplayHeading size="sub" as="h2">
+          Recent activity
+        </DisplayHeading>
+        {!boxed && <TextLink to="/app/settlements">All payments</TextLink>}
+      </div>
+      {reading ? (
+        <div className="mt-4 space-y-4" role="status" aria-label="Reading the activity">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-6 w-full" />
+          ))}
+        </div>
+      ) : items.length > 0 ? (
+        <ul className="mt-3 border-t border-foreground/15">
+          {items.map((a, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-6 border-b border-foreground/15 py-3.5 text-base leading-snug last:border-0">
+              <span className="min-w-0 break-words">{humanizeActivity(a.text)}</span>
+              <time dateTime={a.at} className="shrink-0 text-[15px] tabular-nums text-foreground/70">
+                {ago(a.at)}
+              </time>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <div className="mt-1.5 text-2xl font-bold tabular-nums tracking-tight text-foreground">{value}</div>
+        <p className="mt-3 text-base text-foreground/75">No activity yet. Register an agent and make a payment.</p>
       )}
-      {children}
-      {loading ? (
-        <Skeleton className="mt-1 h-3 w-24" />
-      ) : (
-        <div className="mt-1 text-[11px] text-foreground/55">{sub}</div>
-      )}
-      {/* When the figure was read. Only rendered for figures we actually hold. */}
-      <Freshness at={readAt ?? null} className="mt-0.5 text-[10px] text-foreground/30" />
-    </Link>
+    </section>
   )
 }

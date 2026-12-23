@@ -13,27 +13,27 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!-- Primary meta -->
-    <title>A-Identity · The Passport & Wallet for the Agentic Economy</title>
+    <title>A-Identity: before your AI agent pays, we check who gets the money</title>
     <meta
       name="description"
-      content="A-Identity gives every AI agent a verified on-chain identity (ERC-8004) and a policy-guarded USDC wallet on Circle Arc. Agents pay autonomously within human-set limits: x402, Circle Nanopayments, Gateway, and CCTP. Verified first, bounded always."
+      content="One look before your AI agent pays: OK to pay, be careful, or don't pay, with the reason. We never hold your money. The final decision is yours."
     />
     <meta
       name="keywords"
       content="agentic economy, AI agent identity, ERC-8004, x402, Circle Arc, USDC, Circle Nanopayments, CCTP, agent wallet, Know Your Agent, bounded authority, stablecoin payments, MCP"
     />
     <meta name="robots" content="index, follow, max-image-preview:large" />
-    <meta name="theme-color" content="#7342e2" />
+    <meta name="theme-color" content="#f2f2ee" />
     <meta name="author" content="A-Identity" />
     <link rel="canonical" href="https://a-identity.xyz/" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="A-Identity" />
-    <meta property="og:title" content="A-Identity · The Passport & Wallet for the Agentic Economy" />
+    <meta property="og:title" content="A-Identity: before your AI agent pays, we check who gets the money" />
     <meta
       property="og:description"
-      content="Verified on-chain agent identity (ERC-8004) + a policy-guarded USDC wallet on Circle Arc. Autonomous, bounded, human-on-the-loop payments: x402, Nanopayments, Gateway, CCTP."
+      content="One look before your AI agent pays: OK to pay, be careful, or don't pay, with the reason. We never hold your money. The final decision is yours."
     />
     <meta property="og:url" content="https://a-identity.xyz/" />
     <meta property="og:image" content="https://a-identity.xyz/og-image.png" />
@@ -41,18 +41,18 @@
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A-Identity · the passport and wallet for the agentic economy, on Circle Arc." />
+    <meta property="og:image:alt" content="The A-Identity owl sits on a dark gate with a round violet window. A token rolls towards it on a rail. Text: Before your AI agent pays, we check who gets the money." />
     <meta property="og:locale" content="en_US" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="A-Identity · The Passport & Wallet for the Agentic Economy" />
+    <meta name="twitter:title" content="A-Identity: before your AI agent pays, we check who gets the money" />
     <meta
       name="twitter:description"
-      content="Verified on-chain agent identity (ERC-8004) + a policy-guarded USDC wallet on Circle Arc. Autonomous, bounded, human-on-the-loop payments."
+      content="One look before your AI agent pays: OK to pay, be careful, or don't pay, with the reason. We never hold your money. The final decision is yours."
     />
     <meta name="twitter:image" content="https://a-identity.xyz/og-image.png" />
-    <meta name="twitter:image:alt" content="A-Identity · the passport and wallet for the agentic economy." />
+    <meta name="twitter:image:alt" content="The A-Identity owl sits on a dark gate with a round violet window. A token rolls towards it on a rail. Text: Before your AI agent pays, we check who gets the money." />
 
     <!-- Base app ownership. Base reads this tag off the homepage to confirm we control
          the domain, so it has to survive prerendering: the snapshot is generated from
@@ -73,7 +73,7 @@
             "name": "A-Identity",
             "url": "https://a-identity.xyz/",
             "logo": "https://a-identity.xyz/logo/mark-1024.png",
-            "description": "The passport and wallet for the agentic economy.",
+            "description": "A-Identity checks who gets paid just before an AI agent pays.",
             "sameAs": [
               "https://x.com/ai_dentity",
               "https://github.com/getA-Identity/A-Identity"
@@ -106,7 +106,7 @@
             "applicationCategory": "FinanceApplication",
             "operatingSystem": "Web",
             "url": "https://a-identity.xyz/",
-            "description": "Verified on-chain agent identity (ERC-8004) and a policy-guarded USDC wallet on Circle Arc: autonomous, bounded, human-on-the-loop agent payments via x402, Circle Nanopayments, Gateway, and CCTP.",
+            "description": "Checks who gets paid just before an AI agent pays and answers allow, warn or deny with the reason. Reads ERC-8004 identities, x402 payment links and wallet addresses, and keeps USDC spend limits on the server and in a vault contract on chain.",
             "publisher": { "@id": "https://a-identity.xyz/#organization" },
             "featureList": [
               "ERC-8004 on-chain agent identity",
@@ -232,15 +232,14 @@
 
     <!--
       Fonts are self-hosted from /public/fonts and declared in src/index.css.
-      These two faces paint above the fold (the hero heading and body copy), so
-      they are preloaded here to start downloading alongside the HTML instead of
-      waiting for the bundled stylesheet to parse. `crossorigin` is required
+      One family paints everything above the fold (headings and body copy), so its
+      latin file is preloaded here to start downloading alongside the HTML instead
+      of waiting for the bundled stylesheet to parse. `crossorigin` is required
       even for same-origin fonts, which are always fetched in CORS mode; without
-      it the browser downloads the file twice. The latin-ext subset is
-      deliberately not preloaded, since unicode-range keeps it conditional.
+      it the browser downloads the file twice. The latin-ext and mono files are
+      deliberately not preloaded: unicode-range and use keep them conditional.
     -->
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/helvetica-now-display-bold.woff2" crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/geist-latin-wght.woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>

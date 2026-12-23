@@ -10,10 +10,11 @@
  * the table below is keyed by name and the number is shown beside it for anyone checking.
  */
 import type { ReactNode } from 'react'
-import { AlertTriangle, ExternalLink } from 'lucide-react'
 import type { VaultFailure } from '../../../lib/stellar/vault'
 import { FREIGHTER_URL, networkWord, txExplorerUrl } from '../../../lib/stellar/vault-read'
-import { CopyButton, Mono } from './bits'
+import { Notice } from '../../site/Notice'
+import { CopyButton, Mono, Out } from './bits'
+import { LINK } from './look'
 
 /** Testnet XLM for fees. The person clicks it; this page never calls it. */
 const FRIENDBOT = 'https://friendbot.stellar.org/?addr='
@@ -60,24 +61,17 @@ type Props = {
 
 export default function FailureNotice({ failure, owner, network, installUrl, signIn }: Props) {
   const { title, body, next } = explain(failure, { owner, network, installUrl, signIn })
-  const tone = failure.code === 'pending' || failure.code === 'restore_needed' || failure.code === 'not_accepted' ? 'warn' : 'danger'
+  // Signing in is a step still to take, not something that went wrong, so it is not red.
+  const waits: VaultFailure['code'][] = ['pending', 'restore_needed', 'not_accepted', 'no_session']
+  const tone = waits.includes(failure.code) ? 'warn' : 'danger'
   return (
-    <div
-      role="alert"
-      className={`rounded-2xl border p-4 text-sm ${tone === 'warn' ? 'border-warn/30 bg-warn/10' : 'border-danger/25 bg-danger/[0.07]'}`}
-    >
-      <div className="flex items-start gap-2">
-        <AlertTriangle size={16} className={`mt-0.5 shrink-0 ${tone === 'warn' ? 'text-warn' : 'text-danger'}`} aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold text-foreground">{title}</div>
-          {body && <div className="mt-1 text-foreground/80">{body}</div>}
-          <div className="mt-2 text-foreground/80">
-            <span className="font-semibold text-foreground">Next step: </span>
-            {next}
-          </div>
-        </div>
+    <Notice tone={tone === 'warn' ? 'careful' : 'stop'} role="alert" title={title}>
+      {body && <div className="break-words">{body}</div>}
+      <div className={body ? 'mt-2' : undefined}>
+        <span className="font-semibold text-foreground">Next step: </span>
+        {next}
       </div>
-    </div>
+    </Notice>
   )
 }
 
@@ -94,7 +88,7 @@ function explain(
         next: (
           <>
             Install{' '}
-            <a href={ctx.installUrl ?? FREIGHTER_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline underline-offset-2">
+            <a href={ctx.installUrl ?? FREIGHTER_URL} target="_blank" rel="noopener noreferrer" className={LINK}>
               Freighter
             </a>
             , unlock it, then reload this page.
@@ -155,7 +149,7 @@ function explain(
           net === 'testnet' && ctx.owner ? (
             <>
               Fund it with{' '}
-              <a href={`${FRIENDBOT}${ctx.owner}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline underline-offset-2">
+              <a href={`${FRIENDBOT}${ctx.owner}`} target="_blank" rel="noopener noreferrer" className={LINK}>
                 Friendbot (testnet XLM)
               </a>
               {' '}if the account does not exist yet (Friendbot only creates accounts); otherwise send it testnet XLM from another
@@ -220,9 +214,7 @@ function explain(
           <>
             Do not sign it again. It stays valid for its time bound and may still land; this page keeps checking.
             {href && (
-              <a href={href} target="_blank" rel="noopener noreferrer" className="ml-1 inline-flex items-center gap-1 font-semibold text-accent">
-                Explorer <ExternalLink size={11} />
-              </a>
+              <Out href={href} className="ml-1">Explorer</Out>
             )}
           </>
         ),
@@ -260,7 +252,7 @@ function explain(
         next: 'Owner actions are prepared for registry vaults and for known AgentSpendPolicy builds owned by your signed-in or linked wallet.',
       }
     case 'unreachable':
-      return { title: 'The backend did not answer.', body: f.message, next: 'Wait a few seconds (the free tier may be waking up), read the vault again, then retry.' }
+      return { title: 'Our server did not answer.', body: f.message, next: 'Wait a few seconds, it may be waking up. Then read the vault again and retry.' }
     case 'wallet_error':
     default:
       return { title: 'The wallet stopped the request.', body: f.message, next: 'Open the wallet, finish or dismiss any prompt there, then press the button again.' }
@@ -281,9 +273,7 @@ function Landed({ f, network }: { f: VaultFailure; network?: string }) {
       <span className="mt-1 flex flex-wrap items-center gap-2">
         <Mono>{f.hash}</Mono>
         {href && (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-accent">
-            Explorer <ExternalLink size={11} />
-          </a>
+          <Out href={href}>Explorer</Out>
         )}
       </span>
     </span>

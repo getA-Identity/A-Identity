@@ -1,0 +1,17 @@
+/* /arc: the two priced rails. --share is the price over the dearest price on the page, and the
+   train is as wide as its lane, so moving it by a share of its own width puts the end of the
+   rail, the token and the price in the right place at any width. */
+@layer components {
+  .pay-lane { --token: 72px; }
+  .pay-lane-train {
+    transform: translateX(calc((var(--share) - 1) * (100% - var(--token))));
+    transition: transform 900ms var(--ease-glide);
+  }
+  .pay-lane-coin { transition: rotate 900ms var(--ease-glide); }
+  @media (min-width: 640px) {
+    .pay-lane { --token: 92px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pay-lane-train, .pay-lane-coin { transition: none; }
+  }
+}

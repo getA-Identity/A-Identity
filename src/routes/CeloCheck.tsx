@@ -1,14 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ArrowUpRight, CheckCircle2, ChevronDown, Info, Loader2, Search, XCircle } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import { ArrowUpRight } from 'lucide-react'
+import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
-import CopyBlock from '../components/app/CopyBlock'
+import CheckStage from '../components/check/CheckStage'
+import Networks from '../components/check/Networks'
+import { AnswerRegion, AnswerWords, Checked, NextStep, ReasonList } from '../components/check/AnswerPanel'
+import { useKeepInView } from '../components/check/gateMotion'
+import { type Tone } from '../components/check/tones'
+import { AddressField } from '../components/site/AddressField'
+import { CodeBlock } from '../components/site/CodeBlock'
+import { Fold, Folds } from '../components/site/Fold'
+import { type GateState } from '../components/site/Gate'
+import { Notice } from '../components/site/Notice'
+import { RailSteps, type RailStep } from '../components/site/RailSteps'
+import { Tag } from '../components/site/Tag'
 import { Button } from '../components/ui/button'
-import { Input } from '../components/ui/input'
 import { DisplayHeading } from '../components/ui/display'
-import Owl, { type Mood } from '../components/check/Owl'
+import { SectionShell } from '../components/ui/section'
 import { payStepLabel, useEvmPayer } from '../components/app/wallet/PayWallet'
 import { apiFetch, readJson } from '../lib/api'
 import {
@@ -43,9 +53,9 @@ import { getInjectedWallets, refreshInjectedWallets, walletConnectEnabled } from
  * open the receipt.
  *
  * What the wallet signs and what the page refuses live in lib/celo/x402pay.ts, which the
- * backend suite drives with a fake wallet. This file is the screen: the steps, the honest
- * sentence for each ending, and the receipt. Nothing here holds a key, and nothing is sent
- * before the person approves it in the wallet.
+ * backend suite drives with a fake wallet. This file is the screen: the gate, the five steps
+ * driven by where the payment really is, the honest sentence for each ending, and the receipt.
+ * Nothing here holds a key, and nothing is sent before the person approves it in the wallet.
  */
 
 const CELO = CHAIN_BY_ID.celo
@@ -54,10 +64,10 @@ const EXPLORER = CELO.explorer ?? 'https://celoscan.io'
 const STATUS_API = `https://a-identity.xyz${STATUS_PATH}`
 const TOOL_API = `https://a-identity.xyz${toolPath(TOOL)}`
 
-/** One-click examples under the input. A bare id is Celo's on this page: normalizeAgentId scopes it before it is sent. */
-const EXAMPLES: { label: string; q: string }[] = [
-  { label: 'Our Celo agent #9759', q: '#9759' },
-  { label: 'Celo agent #1', q: '#1' },
+/** The examples: they fill the field and pay nothing. A bare id is Celo's on this page: normalizeAgentId scopes it before it is sent. */
+const EXAMPLES: { label: string; value: string }[] = [
+  { label: 'Our Celo agent #9759', value: '#9759' },
+  { label: 'Celo agent #1', value: '#1' },
 ]
 
 /**
@@ -94,11 +104,32 @@ type View =
   | { s: 'paid'; agentId: string; answer: PaidAnswer; from: string }
   | { s: 'stopped'; stop: Stop }
 
-const VERDICT: Record<Verdict, { mood: Mood; title: string; text: string; band: string; Icon: typeof Info }> = {
-  ALLOW: { mood: 'happy', title: 'Looks safe to pay', text: 'text-ok', band: 'border-ok/30 bg-ok/[0.07]', Icon: CheckCircle2 },
-  WARN: { mood: 'cautious', title: 'Be careful', text: 'text-warn', band: 'border-warn/30 bg-warn/[0.07]', Icon: AlertTriangle },
-  DENY: { mood: 'alarmed', title: "Don't pay", text: 'text-danger', band: 'border-danger/30 bg-danger/[0.07]', Icon: XCircle },
+/** The verdict in plain words. The tool's own word for it (ALLOW, WARN, DENY) stands small beside it. */
+const VERDICT: Record<Verdict, { state: GateState; title: string; text: string; tone: Tone; next: string }> = {
+  ALLOW: {
+    state: 'ok',
+    title: 'Looks right',
+    text: 'text-ok',
+    tone: 'neutral',
+    next: 'Compare the amount and the address with what you agreed, then pay from your own wallet. The decision is yours.',
+  },
+  WARN: {
+    state: 'careful',
+    title: 'Be careful',
+    text: 'text-warn',
+    tone: 'warn',
+    next: 'Read the reasons and have a person decide before any money moves.',
+  },
+  DENY: {
+    state: 'stop',
+    title: "Don't pay",
+    text: 'text-danger',
+    tone: 'bad',
+    next: 'Stop this payment. Ask the agent\'s owner to explain the reasons before you think about it again.',
+  },
 }
+
+const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]'
 
 // ---- receipts kept for this tab, so a reload does not lose what was paid for ----
 
@@ -134,14 +165,9 @@ function saveReceipt(r: Receipt): Receipt[] {
 
 function TxLink({ tx }: { tx: string }) {
   return (
-    <a
-      href={txUrl(EXPLORER, tx)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-0.5 break-all font-mono font-semibold text-accent hover:underline"
-    >
+    <a href={txUrl(EXPLORER, tx)} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-0.5 break-all font-mono ${link}`}>
       {short(tx, 6)}
-      <ArrowUpRight size={13} className="shrink-0" />
+      <ArrowUpRight size={14} className="shrink-0" aria-hidden="true" />
     </a>
   )
 }
@@ -153,26 +179,14 @@ function AddrLink({ address }: { address: string }) {
       target="_blank"
       rel="noopener noreferrer"
       title={address}
-      className="font-mono text-foreground underline decoration-foreground/25 underline-offset-2 hover:text-accent hover:decoration-accent/50"
+      className="font-mono underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground"
     >
       {short(address, 4)}
     </a>
   )
 }
 
-function Fold({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <details className="group border-b border-border last:border-0">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[15px] font-semibold text-foreground sm:px-6 [&::-webkit-details-marker]:hidden">
-        {title}
-        <ChevronDown size={18} className="shrink-0 text-foreground/50 transition-transform duration-200 group-open:rotate-180" />
-      </summary>
-      <div className="px-5 pb-5 sm:px-6">{children}</div>
-    </details>
-  )
-}
-
-/** Where a payment is, once a wallet is known. */
+/** Where a payment is, said in the place where the answer will stand. */
 function Progress({ view, price, walletStep, chainName, walletName, onCancel }: { view: View; price: string; walletStep: string; chainName: string; walletName?: string; onCancel: () => void }) {
   let line = ''
   let sub: ReactNode = null
@@ -193,119 +207,107 @@ function Progress({ view, price, walletStep, chainName, walletName, onCancel }: 
   }
   const from = view.s === 'quoting' || view.s === 'checking' || view.s === 'signing' || view.s === 'confirming' ? view.from : null
   return (
-    <div className="rounded-2xl border border-border bg-background/60 px-4 py-3" role="status" aria-live="polite">
-      <p className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
-        <Loader2 size={16} className="shrink-0 animate-spin text-accent" />
-        {line}
-      </p>
-      {(from || sub) && (
-        <p className="mt-1 text-xs text-foreground/55">
-          {from && (
-            <>
-              Paying from <span className="font-mono">{short(from, 4)}</span>
-              {walletName ? ` in ${walletName}` : ''}.{' '}
-            </>
-          )}
-          {sub}
-        </p>
-      )}
+    <div className="pb-8">
+      <AnswerWords state="looking" title={line}>
+        {from && (
+          <>
+            Paying from <span className="font-mono text-[0.92em]">{short(from, 4)}</span>
+            {walletName ? ` in ${walletName}` : ''}.{' '}
+          </>
+        )}
+        {sub}
+      </AnswerWords>
       {/* Every step before the payment is sent can be left: the wallet's connect and switch, the quote, the balance read and the signature. */}
       {(view.s === 'wallet' || view.s === 'quoting' || view.s === 'checking' || view.s === 'signing') && (
-        <button type="button" onClick={onCancel} className="mt-2 text-xs font-semibold text-foreground/70 underline underline-offset-2 hover:text-foreground">
+        <Button type="button" variant="secondary" className="mt-6" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       )}
     </div>
   )
 }
 
-function StopBox({ stop }: { stop: Stop }) {
-  const out = moneyMayBeOut(stop)
+/** One honest sentence for each way a payment can end without an answer. */
+function Stopped({ stop }: { stop: Stop }) {
   return (
-    <div
-      role="alert"
-      className={cn(
-        'break-words rounded-2xl border px-4 py-3 text-sm leading-relaxed [overflow-wrap:anywhere]',
-        out ? 'border-warn/35 bg-warn/[0.08] text-foreground' : 'border-border bg-background/60 text-foreground/80',
-      )}
-    >
-      {stopText(stop)}
-      {stop.kind === 'paid_unreadable' && stop.tx && (
-        <>
-          {' '}
-          <TxLink tx={stop.tx} />
-        </>
-      )}
-      {/* The transaction the facilitator named and did not confirm: where to look before paying again. */}
-      {stop.kind === 'unconfirmed' && (
-        <>
-          {' '}
-          <a href={txUrl(EXPLORER, stop.tx)} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent hover:underline">
-            Open the transaction on Celoscan
-          </a>
-          .
-        </>
-      )}
-      {/* No answer in time, or a pause whose payment the server could not read on-chain: the payee is where to look. */}
-      {(stop.kind === 'ambiguous' || (stop.kind === 'paused' && stop.charged === 'unknown')) && (
-        <>
-          {' '}
-          <a href={addressUrl(EXPLORER, stop.payTo)} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent hover:underline">
-            Open the payee on Celoscan
-          </a>
-          .
-        </>
-      )}
+    <div className="pb-8">
+      <AnswerWords state="error" title={moneyMayBeOut(stop) ? 'Look before you pay again.' : 'Nothing was charged.'}>
+        <span className="break-words [overflow-wrap:anywhere]">
+          {stopText(stop)}
+          {stop.kind === 'paid_unreadable' && stop.tx && (
+            <>
+              {' '}
+              <TxLink tx={stop.tx} />
+            </>
+          )}
+          {/* The transaction the facilitator named and did not confirm: where to look before paying again. */}
+          {stop.kind === 'unconfirmed' && (
+            <>
+              {' '}
+              <a href={txUrl(EXPLORER, stop.tx)} target="_blank" rel="noopener noreferrer" className={link}>
+                Open the transaction on Celoscan
+              </a>
+              .
+            </>
+          )}
+          {/* No answer in time, or a pause whose payment the server could not read on-chain: the payee is where to look. */}
+          {(stop.kind === 'ambiguous' || (stop.kind === 'paused' && stop.charged === 'unknown')) && (
+            <>
+              {' '}
+              <a href={addressUrl(EXPLORER, stop.payTo)} target="_blank" rel="noopener noreferrer" className={link}>
+                Open the payee on Celoscan
+              </a>
+              .
+            </>
+          )}
+        </span>
+      </AnswerWords>
     </div>
   )
 }
 
-function Answer({ agentId, answer, from }: { agentId: string; answer: PaidAnswer; from: string }) {
+function Answer({ agentId, answer, from, onAgain }: { agentId: string; answer: PaidAnswer; from: string; onAgain: () => void }) {
   const v = answer.decision ? VERDICT[answer.decision] : null
-  const Icon = v?.Icon ?? Info
   return (
-    <section className={cn('rounded-3xl border px-5 py-5 sm:px-7', v ? v.band : 'border-border bg-card')} aria-live="polite">
-      {/* The id as it was sent: a bare number was scoped to Celo first, and another chain's CAIP id names that chain, not Celo. */}
-      <p className="break-words text-xs font-semibold uppercase tracking-wide text-foreground/50 [overflow-wrap:anywhere]">
-        Agent <span className="font-mono normal-case tracking-normal">{agentId}</span>, {answer.settledAt ? ago(answer.settledAt) : 'just now'}
-      </p>
-      <h2 className={cn('mt-1 flex items-center gap-2 text-2xl font-bold tracking-tight', v ? v.text : 'text-foreground')} style={{ fontFamily: 'var(--font-heading)' }}>
-        <Icon size={24} className="shrink-0" aria-hidden="true" />
-        {v ? v.title : 'No verdict in the answer'}
-        {answer.decision && <span className="ml-1 rounded-full border border-current/30 px-2 py-0.5 font-mono text-xs font-semibold">{answer.decision}</span>}
-      </h2>
-      {answer.reasons.length > 0 && (
-        <ul className="mt-3 space-y-1.5 text-[15px] leading-snug text-foreground/80">
-          {answer.reasons.map((r) => (
-            <li key={r} className="flex gap-2">
-              <span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-50" aria-hidden="true" />
-              <span>{r}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-3 text-sm leading-relaxed text-foreground/65">
-        {answer.celo && 'owner' in answer.celo ? (
-          <>
-            On Celo's ERC-8004 registry, agent {answer.celo.agentId || agentId} is owned by <AddrLink address={answer.celo.owner} />, read live.
-          </>
-        ) : answer.celo ? (
-          <>Celo's ERC-8004 registry was not read for this id: {answer.celo.reason}.</>
-        ) : (
-          <>The answer carried no Celo registry read.</>
-        )}{' '}
-        {answer.resolvedOn ? (
-          <>The identity and reputation behind the verdict were resolved against {answer.resolvedOn}; the risk level is </>
-        ) : (
-          <>The risk level is </>
-        )}
-        <span className="font-semibold text-foreground">{answer.risk ?? 'not stated'}</span>.
-      </p>
-      <div className="mt-4 rounded-2xl border border-border bg-background/60 px-4 py-3 text-sm text-foreground/75">
-        <p className="font-semibold text-foreground">Receipt</p>
-        <p className="mt-1">
+    <div className="grid items-start gap-x-16 gap-y-8 pb-8 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="min-w-0">
+        <AnswerWords state={v?.state ?? 'unknown'} title={`${v?.title ?? 'Could not verify'}.`}>
+          {answer.decision ? <code className="font-mono text-[15px] text-foreground/75">{answer.decision}</code> : 'The answer came back without a verdict.'}
+        </AnswerWords>
+        {/* The id as it was sent: a bare number was scoped to Celo first, and another chain's CAIP id names that chain, not Celo. */}
+        <Checked lead="Agent" value={agentId} shown={agentId} />
+        {answer.reasons.length > 0 && <ReasonList className="mt-5" reasons={answer.reasons.map((text) => ({ tone: v?.tone ?? 'neutral', text }))} />}
+        <p className="mt-5 max-w-[66ch] text-[17px] leading-relaxed text-foreground/80">
+          {answer.celo && 'owner' in answer.celo ? (
+            <>
+              On Celo's ERC-8004 registry, agent {answer.celo.agentId || agentId} is owned by <AddrLink address={answer.celo.owner} />, read live.
+            </>
+          ) : answer.celo ? (
+            <>Celo's ERC-8004 registry was not read for this id: {answer.celo.reason}.</>
+          ) : (
+            <>The answer carried no Celo registry read.</>
+          )}{' '}
+          {answer.resolvedOn ? (
+            <>The identity and reputation behind the verdict were resolved against {answer.resolvedOn}; the risk level is </>
+          ) : (
+            <>The risk level is </>
+          )}
+          <span className="font-semibold text-foreground">{answer.risk ?? 'not stated'}</span>.
+        </p>
+      </div>
+      <div className="space-y-5 lg:pt-9">
+        <NextStep
+          actions={
+            <Button type="button" variant="secondary" onClick={onAgain}>
+              Check another
+            </Button>
+          }
+        >
+          {v?.next ?? 'Treat this as unanswered, not as safe. The raw answer is below.'}
+        </NextStep>
+        <NextStep title="Your receipt">
           Paid {answer.amountUsd != null ? formatUsd(answer.amountUsd) : 'the published price'} in USDC from <AddrLink address={answer.payer ?? from} /> and
-          settled by the Celo x402 facilitator.{' '}
+          settled by the Celo x402 facilitator, {answer.settledAt ? ago(answer.settledAt) : 'just now'}.{' '}
           {answer.tx ? (
             <>
               Transaction: <TxLink tx={answer.tx} />.
@@ -314,21 +316,41 @@ function Answer({ agentId, answer, from }: { agentId: string; answer: PaidAnswer
             'The facilitator returned no transaction hash for this settlement; the payment is still recorded.'
           )}{' '}
           It is listed on{' '}
-          <Link to="/proof/celo" className="font-semibold text-accent hover:underline">
+          <Link to="/proof/celo" className={link}>
             /proof/celo
           </Link>
           .
-        </p>
+        </NextStep>
       </div>
-      <details className="mt-3 text-xs text-foreground/55">
-        <summary className="cursor-pointer font-semibold hover:text-foreground">Show raw answer</summary>
-        <pre className="mt-2 max-h-80 overflow-auto rounded-xl border border-border bg-background/60 p-3 font-mono text-[11px] leading-snug text-foreground/80">
-          {JSON.stringify(answer.raw, null, 2)}
-        </pre>
-      </details>
-    </section>
+      <Folds className="lg:col-span-2">
+        <Fold size="sm" title="The raw answer" aside="JSON">
+          <CodeBlock title="What the check returned" code={JSON.stringify(answer.raw, null, 2)} />
+        </Fold>
+      </Folds>
+    </div>
   )
 }
+
+/** Which of the five steps a payment is at. */
+function stepOf(s: View['s']): number | null {
+  if (s === 'idle' || s === 'wallet') return 0
+  if (s === 'quoting' || s === 'checking') return 1
+  if (s === 'signing') return 2
+  if (s === 'confirming') return 3
+  return s === 'paid' ? 4 : null
+}
+
+/** What the gate shows, and what is written on it. */
+function gateOf(view: View): { state: GateState; words: string } {
+  if (view.s === 'idle') return { state: 'idle', words: 'Who gets it?' }
+  if (view.s === 'wallet' || view.s === 'signing') return { state: 'looking', words: 'Your turn' }
+  if (view.s === 'stopped') return { state: 'error', words: moneyMayBeOut(view.stop) ? 'Not sure yet' : 'Nothing was charged' }
+  if (view.s !== 'paid') return { state: 'looking', words: 'Checking' }
+  const v = view.answer.decision ? VERDICT[view.answer.decision] : null
+  return v ? { state: v.state, words: v.title } : { state: 'unknown', words: 'Could not verify' }
+}
+
+const FIELD = 'check-celo-q'
 
 // ---- the page ----
 
@@ -341,14 +363,29 @@ export default function CeloCheck() {
   })
 
   const [params] = useSearchParams()
-  const [input, setInput] = useState(() => (params.get('q') ?? '').trim().slice(0, 200))
+  const urlQ = (params.get('q') ?? '').trim().slice(0, 200)
+  const [input, setInput] = useState('')
   const [view, setView] = useState<View>({ s: 'idle' })
   const [status, setStatus] = useState<RailStatus | 'down' | null>(null)
-  const [receipts, setReceipts] = useState<Receipt[]>(() => loadReceipts())
+  const [receipts, setReceipts] = useState<Receipt[]>([])
   const payer = useEvmPayer()
   /** Which attempt is current: a wallet that answers after a cancel, or after the visitor left, is ignored. */
   const attempt = useRef(0)
-  const inputRef = useRef<HTMLInputElement>(null)
+  /** What the person asked about, as typed: it says which token on the rail is the one that rolls. */
+  const [asked, setAsked] = useState<string | null>(null)
+  const [run, setRun] = useState(0)
+  /** The last step a payment reached, so a stop can be shown where it happened. */
+  const [reached, setReached] = useState(0)
+  const gateRef = useRef<HTMLDivElement>(null)
+  const answerRef = useRef<HTMLElement>(null)
+
+  // Read after the first render, which has to match the saved page: ?q= and the receipts of this tab.
+  useEffect(() => setInput(urlQ), [urlQ])
+  useEffect(() => setReceipts(loadReceipts()), [])
+  useEffect(() => {
+    const at = stepOf(view.s)
+    if (at !== null) setReached(at)
+  }, [view.s])
 
   useEffect(() => {
     let live = true
@@ -387,10 +424,13 @@ export default function CeloCheck() {
     // A bare number becomes Celo's CAIP-10 id here, so the rail is asked about the Celo agent the page names.
     const agentId = normalizeAgentId(raw, CELO.caip2)
     if (!agentId) {
-      inputRef.current?.focus()
+      document.getElementById(FIELD)?.focus()
       return
     }
     if (inFlight) return
+    setAsked(raw.trim())
+    setRun((n) => n + 1)
+    setReached(0)
     const unreadable = unreadableAgentId(agentId)
     if (unreadable) {
       setView({ s: 'stopped', stop: { kind: 'refusal', text: unreadable } })
@@ -399,7 +439,7 @@ export default function CeloCheck() {
     const mine = ++attempt.current
     const alive = () => mine === attempt.current
     setInput(agentId)
-    inputRef.current?.blur()
+    document.getElementById(FIELD)?.blur()
     setView({ s: 'wallet' })
 
     // Nothing to pay from: say so, rather than open a picker with nothing in it.
@@ -496,239 +536,240 @@ export default function CeloCheck() {
     setView(view.s === 'wallet' ? { s: 'idle' } : { s: 'stopped', stop: { kind: 'cancelled' } })
   }
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    void start(input)
-  }
-
-  const mood: Mood =
-    view.s === 'paid' ? (view.answer.decision ? VERDICT[view.answer.decision].mood : 'curious') : view.s === 'stopped' ? (moneyMayBeOut(view.stop) ? 'error' : 'curious') : inFlight ? 'thinking' : 'idle'
   const canPay = !inFlight && status !== 'down' && !rail?.pause
 
-  return (
-    <ThemeScope surface="background" className="flex min-h-screen w-full flex-col" style={{ fontFamily: 'var(--font-body)' }}>
-      <PageHeader />
-      <main className="w-full flex-1 px-4 pb-16 pt-6 sm:px-8 sm:pb-24 sm:pt-10">
-        <div className="mx-auto w-full max-w-[640px]">
-          <nav aria-label="Chain" className="flex justify-center gap-2 text-sm">
-            {[
-              { to: '/check/robinhood', name: 'Robinhood Chain' },
-              { to: '/check/arbitrum', name: 'Arbitrum One' },
-              { to: '/check/celo', name: 'Celo' },
-            ].map((c) => (
-              <Link
-                key={c.to}
-                to={c.to}
-                aria-current={c.to === '/check/celo' ? 'page' : undefined}
-                className={cn(
-                  'rounded-full border px-3 py-1 font-semibold transition-colors',
-                  c.to === '/check/celo' ? 'border-accent/50 bg-accent/10 text-foreground' : 'border-border text-foreground/60 hover:text-foreground',
-                )}
-              >
-                {c.name}
-              </Link>
-            ))}
-          </nav>
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (canPay) void start(input)
+  }
 
-          <div className="mt-5 text-center sm:mt-6">
-            <DisplayHeading size="section" as="h1">
-              Check an agent before you pay on Celo
-            </DisplayHeading>
-            <p className="mx-auto mt-3 max-w-[48ch] text-[17px] leading-relaxed text-foreground/70 sm:text-lg" style={{ textWrap: 'balance' }}>
-              Type an agent id, pay {price} in USDC from your own wallet, and get ALLOW, WARN or DENY with the reasons.
-            </p>
-            <p className="mx-auto mt-3 max-w-[56ch] text-sm leading-relaxed text-foreground/55">
-              Live on Celo mainnet. Your wallet signs one authorization, not a transaction: the Celo x402 facilitator broadcasts it and
-              pays the gas. Nothing moves until you approve it in the wallet, and every payment lands on a public receipt page.
-            </p>
-          </div>
+  const again = () => {
+    const field = document.getElementById(FIELD) as HTMLInputElement | null
+    field?.focus({ preventScroll: true })
+    field?.select()
+    window.scrollTo({ top: 0 })
+  }
 
-          <div className="mt-6">
-            <Owl mood={mood} />
-          </div>
+  const gate = gateOf(view)
+  // Every step says something new under the gate, so every step makes sure it can be seen.
+  useKeepInView(view.s === 'idle' ? 'idle' : 'answered', gateRef, answerRef, run * 10 + (stepOf(view.s) ?? 9), inFlight ? 340 : undefined)
 
-          <form onSubmit={onSubmit} className="mt-6 flex gap-2" role="search">
-            <div className="relative min-w-0 flex-1">
-              <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-foreground/40" />
-              <Input
-                ref={inputRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                aria-label="Agent id"
-                placeholder={`#9759 or ${CELO.caip2}:8004/9759`}
-                autoComplete="off"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="go"
-                maxLength={200}
-                disabled={inFlight}
-                className="h-12 rounded-xl pl-10 text-base"
-              />
-            </div>
-            <Button type="submit" shape="rounded" className="h-12 px-5 text-[15px]" disabled={!canPay}>
-              Pay {price} and check
-            </Button>
-          </form>
-
-          {scopedHint && (
-            <p className="mt-2 break-words text-xs text-foreground/55 [overflow-wrap:anywhere]">
-              Checks <span className="font-mono text-foreground/80">{scopedHint}</span>: this number on Celo. Each chain numbers its own agents.
-            </p>
-          )}
-
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-foreground/55">
-            Try
-            {EXAMPLES.map((ex) => (
-              <button
-                key={ex.q}
-                type="button"
-                onClick={() => setInput(ex.q)}
-                disabled={inFlight}
-                className="rounded-full border border-border px-3 py-1 font-semibold text-foreground/70 transition-colors hover:border-accent/50 hover:text-foreground disabled:opacity-50"
-              >
-                {ex.label}
-              </button>
-            ))}
-            {/* Which wallet pays, with a way to change it: a remembered wrong pick is otherwise a dead end. */}
-            {payer.wallet && (
-              <span className="ml-auto">
-                You pay from <span className="font-semibold text-foreground/80">{payer.wallet.name}</span>.{' '}
-                <button type="button" onClick={payer.change} disabled={inFlight} className="font-semibold text-accent hover:underline disabled:opacity-50">
-                  Change
-                </button>
-              </span>
-            )}
-          </div>
-
-          <p className="mt-3 text-center text-xs text-foreground/50">
-            {rail?.pause ? (
-              <span className="font-semibold text-warn">
-                Settlement is paused on our side: the facilitator refused our last settlement ({rail.pause.reason}). Nothing can be bought until our
-                balance there is topped up, and nothing is charged. The rail tries again after{' '}
-                {rail.pause.until ? new Date(rail.pause.until).toLocaleTimeString() : 'a while'}.
-              </span>
-            ) : rail ? (
+  const stoppedAt = view.s === 'stopped' ? reached : null
+  const at = stoppedAt ?? stepOf(view.s) ?? 0
+  const steps: RailStep[] = (
+    [
+      {
+        id: 'celo-connect',
+        title: 'You connect your wallet',
+        children: 'Your browser wallet (Rabby or MetaMask) asks you to connect this site and to switch to Celo. It adds Celo first if it has never seen it.',
+      },
+      {
+        id: 'celo-price',
+        title: 'The page reads the price',
+        children: (
+          <>
+            It refuses the quote if it names another network, another token, another payee or another price.
+            {rail && (
               <>
-                Pays <AddrLink address={rail.payTo} /> through {rail.facilitator.replace(/^https?:\/\//, '')}. Price and payee read live from the rail; the quote is
-                refused if either differs.
+                {' '}
+                Right now it pays <AddrLink address={rail.payTo} /> through {rail.facilitator.replace(/^https?:\/\//, '')}, read live.
               </>
-            ) : status === 'down' ? (
-              'The Celo rail is not answering right now, so nothing can be bought. Nothing was charged.'
-            ) : (
-              'Reading the rail...'
             )}
-          </p>
+          </>
+        ),
+      },
+      { id: 'celo-sign', title: 'You sign', children: `One USDC authorization for exactly ${price}. It is a signature, not a transaction, and it costs no gas.` },
+      { id: 'celo-send', title: 'The facilitator sends it', children: 'The Celo x402 facilitator broadcasts the payment and pays the fee.' },
+      {
+        id: 'celo-answer',
+        title: 'The answer comes back with a receipt',
+        children: (
+          <>
+            The verdict with its reasons, the settlement hash on Celoscan, and a line on{' '}
+            <Link to="/proof/celo" className={link}>
+              /proof/celo
+            </Link>
+            .
+          </>
+        ),
+      },
+    ] as const
+  ).map((s, i) => ({ ...s, state: i < at ? ('done' as const) : i === at ? ('now' as const) : ('next' as const), aside: stoppedAt === i ? <Tag tone="careful">Stopped here</Tag> : undefined }))
 
-          <div className="mt-8 space-y-4">
-            {inFlight && <Progress view={view} price={price} walletStep={payer.step} chainName={CELO.name} walletName={payer.wallet?.name} onCancel={cancel} />}
-            {view.s === 'stopped' && <StopBox stop={view.stop} />}
-            {view.s === 'paid' && <Answer agentId={view.agentId} answer={view.answer} from={view.from} />}
+  return (
+    <ThemeScope surface="background" className="flex min-h-screen w-full flex-col">
+      <SiteHeader />
+      <main className="w-full flex-1">
+        <CheckStage
+          title="Should you pay this agent?"
+          lede={`Type an agent's number on Celo, pay ${price} from your own wallet, and get one clear answer with the reasons.`}
+          tokens={EXAMPLES}
+          tokensLabel="Or start with one of these"
+          active={asked}
+          onToken={setInput}
+          disabled={inFlight}
+          gate={gate.state}
+          words={gate.words}
+          run={run}
+          gateRef={gateRef}
+        >
+          <div className={cn('min-w-0', !canPay && !inFlight && 'opacity-60')}>
+            <AddressField
+              id={FIELD}
+              action="/check/celo"
+              label="Agent number"
+              hint={`Paid: ${price} a check, in USDC on Celo mainnet. No gas. Nothing moves until you approve it in your wallet.`}
+              value={input}
+              onChange={setInput}
+              maxLength={200}
+              disabled={!canPay}
+              onSubmit={onSubmit}
+              placeholder="#9759"
+              button={
+                <>
+                  Pay {price}
+                  <span className="-ml-1 hidden sm:inline">and check</span>
+                </>
+              }
+              busy={inFlight}
+              busyLabel="Paying"
+            />
           </div>
-          {/* prepare() opens this when no wallet is chosen yet (several installed, none remembered), so it must be mounted to be seen. */}
-          {payer.picker}
-
-          {receipts.length > 0 && (
-            <section className="mt-8 rounded-2xl border border-border bg-card px-5 py-4 sm:px-6">
-              <h2 className="text-sm font-semibold text-foreground">Your receipts in this tab</h2>
-              <ul className="mt-2 divide-y divide-border text-sm">
-                {receipts.map((r, i) => (
-                  <li key={`${r.tx ?? 'no-tx'}-${i}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-                    <span className="text-foreground/80">
-                      <span className="font-mono">{r.agentId}</span>
-                      {r.decision && (
-                        <span className={cn('ml-2 font-mono text-xs font-semibold', VERDICT[r.decision].text)}>{r.decision}</span>
-                      )}
-                    </span>
-                    <span className="text-xs text-foreground/55">
-                      {r.amountUsd != null ? `${formatUsd(r.amountUsd)}, ` : ''}
-                      {ago(r.at)}
-                      {r.tx && (
-                        <>
-                          , <TxLink tx={r.tx} />
-                        </>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {scopedHint && (
+            <p className="mt-3 max-w-[560px] break-words text-[15px] leading-snug text-foreground/80 [overflow-wrap:anywhere]">
+              Checks <span className="font-mono text-sm">{scopedHint}</span>: this number on Celo. Each chain numbers its own agents.
+            </p>
           )}
+          {/* Which wallet pays, with a way to change it: a remembered wrong pick is otherwise a dead end. */}
+          {payer.wallet && (
+            <p className="mt-1 text-[15px] text-foreground/80">
+              You pay from <span className="font-medium text-foreground">{payer.wallet.name}</span>.{' '}
+              <button type="button" onClick={payer.change} disabled={inFlight} className={`min-h-11 disabled:opacity-50 ${link}`}>
+                Change
+              </button>
+            </p>
+          )}
+          {rail?.pause ? (
+            <Notice tone="careful" role="status" title="Settlement is paused on our side." className="mt-4 max-w-[560px]">
+              The facilitator refused our last settlement ({rail.pause.reason}). Nothing can be bought until our balance there is topped up, and nothing is
+              charged. The rail tries again after {rail.pause.until ? new Date(rail.pause.until).toLocaleTimeString() : 'a while'}.
+            </Notice>
+          ) : status === 'down' ? (
+            <Notice role="status" title="The Celo rail is not answering right now." className="mt-4 max-w-[560px]">
+              Nothing can be bought, and nothing was charged. Reload the page in a minute.
+            </Notice>
+          ) : null}
+          <Networks at="/check/celo" />
+        </CheckStage>
 
-          <div className="mt-10 overflow-hidden rounded-2xl border border-border bg-card">
-            <Fold title="What happens when you press the button">
-              <ol className="list-decimal space-y-2 pl-5 text-[15px] leading-snug text-foreground/80">
-                <li>Your browser wallet (Rabby or MetaMask) asks you to connect this site and to switch to Celo. It adds Celo first if it has never seen it.</li>
-                <li>The page reads the price and the payee from the rail, and refuses the quote if it names another network, another token, another payee or another price.</li>
-                <li>Your wallet asks you to sign one USDC authorization for exactly {price}. No gas: the Celo facilitator broadcasts it and pays the fee.</li>
-                <li>You get the verdict with its reasons, the settlement hash on Celoscan, and a line on /proof/celo.</li>
-              </ol>
-              <p className="mt-4 text-sm leading-relaxed text-foreground/60">
-                You need a little USDC on Celo and nothing else. A phone wallet works through WalletConnect when it is configured on this
-                deployment; a computer browser with the extension is the simplest way.
+        <AnswerRegion regionRef={answerRef} busy={inFlight}>
+          {view.s === 'idle' && <AnswerWords state="idle" />}
+          {inFlight && <Progress view={view} price={price} walletStep={payer.step} chainName={CELO.name} walletName={payer.wallet?.name} onCancel={cancel} />}
+          {view.s === 'stopped' && <Stopped stop={view.stop} />}
+          {view.s === 'paid' && <Answer agentId={view.agentId} answer={view.answer} from={view.from} onAgain={again} />}
+        </AnswerRegion>
+        {/* prepare() opens this when no wallet is chosen yet (several installed, none remembered), so it must be mounted to be seen. */}
+        {payer.picker}
+
+        {receipts.length > 0 && (
+          <SectionShell className="!pb-0">
+            <DisplayHeading size="sub" as="h2">
+              Your receipts in this tab
+            </DisplayHeading>
+            <ul className="mt-3 divide-y divide-foreground/15 border-y border-foreground/15 text-[17px]">
+              {receipts.map((r, i) => (
+                <li key={`${r.tx ?? 'no-tx'}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3.5">
+                  <span className="min-w-0 break-all">
+                    <span className="font-mono text-base">{r.agentId}</span>
+                    {r.decision && <span className={`ml-3 font-medium ${VERDICT[r.decision].text}`}>{VERDICT[r.decision].title}</span>}
+                  </span>
+                  <span className="text-[15px] text-foreground/75">
+                    {r.amountUsd != null ? `${formatUsd(r.amountUsd)}, ` : ''}
+                    {ago(r.at)}
+                    {r.tx && (
+                      <>
+                        , <TxLink tx={r.tx} />
+                      </>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </SectionShell>
+        )}
+
+        <SectionShell>
+          <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+            <div>
+              <DisplayHeading className="max-w-[13ch]">One payment, five steps.</DisplayHeading>
+              <p className="mt-5 max-w-[42ch] text-[17px] leading-relaxed text-foreground/80">
+                You need a little USDC on Celo and nothing else. A computer browser with the wallet extension is the simplest way. A phone wallet works through
+                WalletConnect when it is configured on this deployment.
               </p>
-            </Fold>
+            </div>
+            <RailSteps name="celo" steps={steps} />
+          </div>
+        </SectionShell>
+
+        <SectionShell className="!pt-0">
+          <Folds>
             <Fold title="What the wallet signs">
-              <p className="text-[15px] leading-relaxed text-foreground/75">
-                An EIP-3009 TransferWithAuthorization on Celo's native USDC: from your address, to the rail's payTo, for the quoted amount,
-                valid for ten minutes, with a random nonce. The signing domain (name, version, chain id, token address) comes from the 402
-                and is checked against our chain registry. A signature is not a transaction: it moves nothing until the facilitator
-                broadcasts it, and it cannot be reused.
+              <p>
+                An EIP-3009 TransferWithAuthorization on Celo's native USDC: from your address, to the rail's payTo, for the quoted amount, valid for ten
+                minutes, with a random nonce. The signing domain (name, version, chain id, token address) comes from the 402 and is checked against our chain
+                registry. A signature is not a transaction: it moves nothing until the facilitator broadcasts it, and it cannot be reused.
               </p>
             </Fold>
-            <Fold title="For agents">
-              <p className="text-[15px] leading-relaxed text-foreground/75">
-                The same check is an x402 v2 call. A request without a payment returns the 402 with the terms, in the PAYMENT-REQUIRED
-                header and the body, except while settlement is paused. A POST with a PAYMENT-SIGNATURE header (base64 of the x402 v2
-                payment payload) and a JSON body naming the agentId returns the verdict once the facilitator settles, with the receipt
-                and its settlement hash in PAYMENT-RESPONSE whenever that hash is known. If the tool fails after the payment settled, the
-                answer is a 500 whose body says it settled. The older X-PAYMENT header is still accepted. A bare token id is read as
-                Celo's, the same as its CAIP id: each chain's registry numbers its own agents.
-              </p>
-              <p className="mt-3 text-[15px] leading-relaxed text-foreground/75">
-                A payment that does not verify gets a fresh 402 that says why, and a facilitator that cannot verify it at all is a 502;
-                neither charges anything. A settlement the facilitator refuses before broadcasting anything (HTTP 200 or 4xx, success
-                false, no transaction named) while your authorization reads unspent on-chain is a 402 whose PAYMENT-RESPONSE says
-                success false: nothing was charged. When the facilitator says it is out of settlement credits, the answer is a 503
-                "celo settlement paused" instead, with no PAYMENT-RESPONSE. Its body says charged false when your authorization reads
-                unspent and charged unknown when the chain cannot be read. For about 15 minutes after that, every call, paid or not,
-                gets a 503 "celo settlement paused" and is not charged. Every other failed settlement is a 502 with no
-                PAYMENT-RESPONSE, such as a facilitator 5xx, a 4xx that is not a verdict, a timeout, a pending settlement, a refusal
-                that names a transaction or a refusal we could not check on-chain. Its body says charged false or unknown and, when the
-                facilitator named one, the transaction to check on Celoscan before you pay again. If a settlement fails in any of these
-                ways and the chain shows your authorization already spent, the payment went through and the call is served as settled:
-                a 200, with the receipt when the hash is known.
-              </p>
-              <div className="mt-4 space-y-3">
-                <CopyBlock title="The terms" subtitle="GET, no key, a 402 in JSON" text={`curl -s ${TOOL_API}`} />
-                <CopyBlock title="The rail" subtitle="Where it pays, what it charges" text={`curl -s ${STATUS_API}`} />
-                <CopyBlock
+            <Fold title="For agents" aside="x402 v2">
+                <p>
+                  The same check is an x402 v2 call. A request without a payment returns the 402 with the terms, in the PAYMENT-REQUIRED
+                  header and the body, except while settlement is paused. A POST with a PAYMENT-SIGNATURE header (base64 of the x402 v2
+                  payment payload) and a JSON body naming the agentId returns the verdict once the facilitator settles, with the receipt
+                  and its settlement hash in PAYMENT-RESPONSE whenever that hash is known. If the tool fails after the payment settled, the
+                  answer is a 500 whose body says it settled. The older X-PAYMENT header is still accepted. A bare token id is read as
+                  Celo's, the same as its CAIP id: each chain's registry numbers its own agents.
+                </p>
+                <p className="mt-4">
+                  A payment that does not verify gets a fresh 402 that says why, and a facilitator that cannot verify it at all is a 502;
+                  neither charges anything. A settlement the facilitator refuses before broadcasting anything (HTTP 200 or 4xx, success
+                  false, no transaction named) while your authorization reads unspent on-chain is a 402 whose PAYMENT-RESPONSE says
+                  success false: nothing was charged. When the facilitator says it is out of settlement credits, the answer is a 503
+                  "celo settlement paused" instead, with no PAYMENT-RESPONSE. Its body says charged false when your authorization reads
+                  unspent and charged unknown when the chain cannot be read. For about 15 minutes after that, every call, paid or not,
+                  gets a 503 "celo settlement paused" and is not charged. Every other failed settlement is a 502 with no
+                  PAYMENT-RESPONSE, such as a facilitator 5xx, a 4xx that is not a verdict, a timeout, a pending settlement, a refusal
+                  that names a transaction or a refusal we could not check on-chain. Its body says charged false or unknown and, when the
+                  facilitator named one, the transaction to check on Celoscan before you pay again. If a settlement fails in any of these
+                  ways and the chain shows your authorization already spent, the payment went through and the call is served as settled:
+                  a 200, with the receipt when the hash is known.
+                </p>
+              <div className="mt-6 space-y-4">
+                <CodeBlock title="The terms" note="GET, no key, a 402 in JSON" code={`curl -s ${TOOL_API}`} />
+                <CodeBlock title="The rail" note="Where it pays, what it charges" code={`curl -s ${STATUS_API}`} />
+                <CodeBlock
                   title="A buyer in one file"
-                  subtitle="The script this page is a port of"
-                  text={`cd mcp && node --env-file=.env scripts/celo-x402-buyer.mjs --url ${TOOL_API} --agent '${CELO.caip2}:8004/9759'`}
+                  note="The script this page is a port of"
+                  code={`cd mcp && node --env-file=.env scripts/celo-x402-buyer.mjs --url ${TOOL_API} --agent '${CELO.caip2}:8004/9759'`}
                 />
               </div>
             </Fold>
-          </div>
-
-          <p className="mt-6 text-center text-sm text-foreground/55">
-            Every settlement on this rail, ours labeled as ours, is on{' '}
-            <Link to="/proof/celo" className="font-semibold text-accent hover:underline">
-              /proof/celo
-            </Link>
-            . Free checks without a wallet run on{' '}
-            <Link to="/check/robinhood" className="font-semibold text-accent hover:underline">
-              Robinhood Chain
-            </Link>{' '}
-            and{' '}
-            <Link to="/check/arbitrum" className="font-semibold text-accent hover:underline">
-              Arbitrum One
-            </Link>
-            .
-          </p>
-        </div>
+            <Fold title="Every payment on this rail">
+              <p>
+                Every settlement, ours labeled as ours, is on{' '}
+                <Link to="/proof/celo" className={link}>
+                  /proof/celo
+                </Link>
+                , and new ones arrive on{' '}
+                <Link to="/celo-payment" className={link}>
+                  the live page
+                </Link>
+                .
+              </p>
+            </Fold>
+          </Folds>
+        </SectionShell>
       </main>
-      <SiteFooter />
+      <SiteFooter call={{ title: 'Check without a wallet.', text: 'The free check runs on Arbitrum One and Robinhood Chain.', to: '/check', label: 'Check free' }} />
     </ThemeScope>
   )
 }

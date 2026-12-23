@@ -20,7 +20,10 @@ import {
   type ReadFailure,
   type VaultListRow,
 } from '../../../lib/stellar/vault-read'
+import { Button } from '../../ui/button'
+import { Chooser, VaultGroup, VaultRow } from './Chooser'
 import { Chip } from './bits'
+import { INPUT, INPUT_MONO, LABEL } from './look'
 
 export default function VaultPicker({
   network,
@@ -89,61 +92,46 @@ export default function VaultPicker({
     .filter((g) => g.rows.length > 0)
 
   return (
-    <section aria-label="Pick a vault" className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <h2 className="text-sm font-semibold text-foreground">Vaults</h2>
-
-      {rows === null && !failure && (
-        <p className="mt-2 flex items-center gap-2 text-xs text-foreground/65">
-          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-          {waking ? 'Waking up the backend (free tier), usually under a minute...' : 'Loading the registry vaults...'}
-        </p>
-      )}
-      {failure && (
-        <p className="mt-2 text-xs text-danger">
-          Could not list the registry vaults at {localTime(failure.at)} ({READ_FAILURE_TITLE[failure.kind].toLowerCase()}): {failure.reason}.
-          Paste a vault id below to read one directly.
-        </p>
-      )}
-
+    <Chooser
+      current={network && contract ? `${network}:${contract}` : null}
+      mustChoose={invalid !== null || (!(network && contract) && (!autoPick || failure !== null || rows?.length === 0))}
+      aside={
+        rows === null && !failure ? (
+          <span className="inline-flex items-center gap-2">
+            <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" />
+            {waking ? 'Our server is waking up, usually under a minute...' : 'Loading the registry vaults...'}
+          </span>
+        ) : failure ? (
+          <span className="text-danger">
+            Could not list the registry vaults at {localTime(failure.at)} ({READ_FAILURE_TITLE[failure.kind].toLowerCase()}): {failure.reason}.
+            Paste a vault id to read one directly.
+          </span>
+        ) : undefined
+      }
+    >
+      <h2 className="sr-only">Vaults</h2>
       {groups.map((g) => (
-        <div key={g.chain.caip2} className="mt-3">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-foreground/55">
-            Stellar {g.chain.testnet ? 'testnet' : 'pubnet'}
-            {!g.chain.testnet && <Chip tone="warn">Real money</Chip>}
-          </div>
-          <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
-            {g.rows.map((r) => {
-              const active = r.contract === contract && r.caip2 === network
-              const role = r.role ? (ROLE_NAME[r.role] ?? r.role) : null
-              return (
-                <li key={`${r.caip2}:${r.contract}`}>
-                  <button
-                    type="button"
-                    onClick={() => onPick(r.caip2, r.contract)}
-                    aria-current={active ? 'true' : undefined}
-                    className={`w-full rounded-xl border px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      active ? 'border-accent bg-accent/[0.06]' : 'border-border hover:bg-foreground/[0.04]'
-                    }`}
-                  >
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-semibold text-foreground">{role ?? r.label}</span>
-                      {r.role === 'rehearsal' && <Chip tone="warn">Rehearsal</Chip>}
-                    </span>
-                    <span className="mt-0.5 block font-mono text-[11px] text-foreground/60">{shortId(r.contract)}</span>
-                    {(r.roleLabel || (!role && r.label)) && (
-                      <span className="mt-0.5 block text-[11px] leading-snug text-foreground/60">{r.roleLabel ?? r.label}</span>
-                    )}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+        <VaultGroup key={g.chain.caip2} name={`Stellar ${g.chain.testnet ? 'testnet' : 'pubnet'}`} money={g.chain.testnet ? <Chip tone="muted">Not real money</Chip> : <Chip tone="warn">Real money</Chip>}>
+          {g.rows.map((r) => {
+            const role = r.role ? (ROLE_NAME[r.role] ?? r.role) : null
+            return (
+              <VaultRow
+                key={`${r.caip2}:${r.contract}`}
+                active={r.contract === contract && r.caip2 === network}
+                onPick={() => onPick(r.caip2, r.contract)}
+                name={role ?? r.label}
+                address={shortId(r.contract)}
+                tag={r.role === 'rehearsal' && <Chip tone="warn">Rehearsal</Chip>}
+                about={r.roleLabel || (!role && r.label) ? (r.roleLabel ?? r.label) : undefined}
+              />
+            )
+          })}
+        </VaultGroup>
       ))}
 
-      <form onSubmit={load} className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+      <form onSubmit={load} className="mt-8 grid gap-4 border-t border-foreground/10 pt-7 md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-end">
         <div className="min-w-0">
-          <label htmlFor="vault-address" className="text-[11px] font-semibold text-foreground/65">
+          <label htmlFor="vault-address" className={LABEL}>
             Or read any AgentSpendPolicy vault by its contract id
           </label>
           <input
@@ -154,19 +142,14 @@ export default function VaultPicker({
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="C..."
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring"
+            className={INPUT_MONO}
           />
         </div>
         <div>
-          <label htmlFor="vault-network" className="text-[11px] font-semibold text-foreground/65">
+          <label htmlFor="vault-network" className={LABEL}>
             Network
           </label>
-          <select
-            id="vault-network"
-            value={net}
-            onChange={(e) => setNet(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          <select id="vault-network" value={net} onChange={(e) => setNet(e.target.value)} className={`${INPUT} pr-10`}>
             {chains.map((c) => (
               <option key={c.caip2} value={c.caip2}>
                 {c.testnet ? 'Testnet' : 'Pubnet (real money)'}
@@ -174,18 +157,15 @@ export default function VaultPicker({
             ))}
           </select>
         </div>
-        <button
-          type="submit"
-          className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
+        <Button type="submit" variant="inverse" className="min-h-12">
           Read live
-        </button>
+        </Button>
       </form>
       {invalid && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-danger">
+        <p role="alert" className="mt-3 text-[15px] font-medium text-danger">
           {invalid}
         </p>
       )}
-    </section>
+    </Chooser>
   )
 }

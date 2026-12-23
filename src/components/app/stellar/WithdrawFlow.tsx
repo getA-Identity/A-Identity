@@ -20,10 +20,9 @@ import { ACCOUNT_ID, CONTRACT_ID, networkWord, parseAmount, type Amount } from '
 import FailureNotice from './FailureNotice'
 import type { Receipt } from './TxReceipt'
 import { receiptOf, useOwnerRun } from './useOwnerRun'
+import { Button } from '../../ui/button'
 import { Mono } from './bits'
-
-const INPUT =
-  'mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring'
+import { INPUT, INPUT_MONO, LABEL, NOTE, WELL } from './look'
 
 export default function WithdrawFlow({
   network,
@@ -117,61 +116,58 @@ export default function WithdrawFlow({
     const dest = String(prepared.input.args?.to ?? '')
     return (
       <div className="space-y-3">
-        <div className="rounded-xl border border-border bg-background/60 p-4">
-          <h4 className="text-sm font-semibold text-foreground">Review the withdrawal</h4>
-          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+        <div className={WELL}>
+          <h4 className="text-[19px] font-semibold tracking-[-0.018em]">Review the withdrawal</h4>
+          <dl className="mt-5 grid gap-5 text-[16px] sm:grid-cols-2">
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">Amount</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">
+              <dt className="text-[15px] text-foreground/75">Amount</dt>
+              <dd className="mt-0.5 text-[24px] font-semibold tracking-[-0.025em] tabular-nums text-foreground">
                 {amount.trim()} {sym}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">Network fee (paid by your account)</dt>
+              <dt className="text-[15px] text-foreground/75">Network fee (paid by your account)</dt>
               <dd className="mt-0.5 text-foreground">{prepared.feeXlm ? `${prepared.feeXlm} XLM` : 'Shown in your wallet prompt'}</dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">To</dt>
+              <dt className="text-[15px] text-foreground/75">To</dt>
               <dd className="mt-0.5">
                 <Mono>{dest}</Mono>
-                {dest === owner && <span className="ml-2 text-xs text-foreground/60">(your owner account)</span>}
+                {dest === owner && <span className="ml-2 text-[15px] text-foreground/75">(your owner account)</span>}
               </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">From vault, on Stellar {networkWord(network)}</dt>
+              <dt className="text-[15px] text-foreground/75">From vault, on Stellar {networkWord(network)}</dt>
               <dd className="mt-0.5">
                 <Mono>{contract}</Mono>
               </dd>
             </div>
           </dl>
           {prepared.restoreNeeded && (
-            <p className="mt-3 rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
+            <p className={`${NOTE.careful} mt-5`}>
               A restore is included: part of this vault's state was archived, so this transaction also restores it. That is why the fee
               is higher than usual. Nothing the vault holds was lost.
             </p>
           )}
-          {prepared.summary && <p className="mt-3 text-xs text-foreground/60">Prepared call: {prepared.summary}</p>}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
+          {prepared.summary && <p className="mt-4 text-[15px] text-foreground/75">Prepared call: {prepared.summary}</p>}
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            <Button
               onClick={confirm}
               disabled={working || held}
-              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
-              {working && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+              {working && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
               {working ? stepLabel : 'Confirm in wallet'}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               onClick={() => {
                 setPrepared(null)
                 setFailure(null)
               }}
               disabled={working}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-sm font-semibold text-foreground/80 hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              variant="ghost"
             >
-              <ArrowLeft size={14} aria-hidden="true" /> Back
-            </button>
+              <ArrowLeft size={16} aria-hidden="true" /> Back
+            </Button>
           </div>
         </div>
         {failure && <FailureNotice failure={failure} owner={owner} network={network} signIn={signIn} />}
@@ -181,12 +177,12 @@ export default function WithdrawFlow({
 
   return (
     <div className="space-y-3">
-      <form onSubmit={review} className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] sm:items-end">
+      <form onSubmit={review} className="grid gap-4">
         <div>
-          <label htmlFor={amountId} className="text-[11px] font-semibold text-foreground/65">
+          <label htmlFor={amountId} className={LABEL}>
             Amount ({sym})
           </label>
-          <div className="flex items-center gap-1.5">
+          <div className="flex max-w-[320px] items-end gap-2">
             <input
               id={amountId}
               inputMode="decimal"
@@ -196,18 +192,18 @@ export default function WithdrawFlow({
               placeholder="0.00"
               className={INPUT}
             />
-            <button
-              type="button"
+            <Button
               onClick={() => balance && setAmount(balance.display)}
               disabled={!balance}
-              className="mt-1 shrink-0 rounded-lg border border-border px-2 py-2 text-xs font-semibold text-foreground/75 hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              variant="secondary"
+              className="min-h-12"
             >
               Max
-            </button>
+            </Button>
           </div>
         </div>
         <div className="min-w-0">
-          <label htmlFor={toId} className="text-[11px] font-semibold text-foreground/65">
+          <label htmlFor={toId} className={LABEL}>
             Destination (defaults to your owner account)
           </label>
           <input
@@ -217,24 +213,25 @@ export default function WithdrawFlow({
             autoComplete="off"
             value={to}
             onChange={(e) => setTo(e.target.value)}
-            className={`${INPUT} font-mono text-xs`}
+            className={INPUT_MONO}
           />
         </div>
-        <button
+        <Button
           type="submit"
           disabled={working || held}
-          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          variant="inverse"
+          className="justify-self-start"
         >
-          {working && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+          {working && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
           {working ? stepLabel : 'Review'}
-        </button>
+        </Button>
       </form>
-      <p className="text-[11px] text-foreground/55">
+      <p className="text-[15px] leading-relaxed text-foreground/75">
         Review prepares the exact call and checks that the destination can hold {sym}. Nothing is signed until you confirm on the next
         screen.
       </p>
       {invalid && (
-        <p role="alert" className="text-xs font-semibold text-danger">
+        <p role="alert" className="text-[15px] font-medium text-danger">
           {invalid}
         </p>
       )}

@@ -113,12 +113,3 @@ export function feedbackMailto(draft: FeedbackDraft): string {
 export function hidesFeedbackWidget(pathname: string): boolean {
   return pathname === '/deck'
 }
-
-/**
- * Pages whose bottom-right corner already holds a floating control (the landing's
- * "Verify an agent" FAB), so the feedback button and the back-to-top button stack one
- * slot higher there. Shared by both so the stack is decided in exactly one place.
- */
-export function hasCornerFab(pathname: string): boolean {
-  return pathname === '/'
-}

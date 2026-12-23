@@ -194,7 +194,7 @@ async function publicRead<T>(path: string, onWaking?: () => void): Promise<ReadR
         await sleep(2500 * (attempt + 1))
         continue
       }
-      return { ok: false, failure: { kind: 'waking', reason: 'the backend is waking up (free tier) and did not answer yet', at } }
+      return { ok: false, failure: { kind: 'waking', reason: 'our server is waking up and did not answer yet', at } }
     }
     if (res.status === 429) return { ok: false, failure: { kind: 'rate_limited', reason: reason || 'too many reads in a short time', at } }
     if (body.error === 'not_found')

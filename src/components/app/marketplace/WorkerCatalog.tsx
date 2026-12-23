@@ -1,12 +1,24 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, CheckCircle2, Star, Store, Loader2, ExternalLink, Plus } from 'lucide-react'
+import { ChevronDown, ExternalLink, Loader2 } from 'lucide-react'
 import { authHeaders } from '../../../store/auth'
 import { apiFetch, readJson, explainError } from '../../../lib/api'
 import { BACKEND_UNREACHABLE } from '../../../lib/mcpBase'
+import { cn } from '../../../lib/utils'
+import { EmptyState } from '../../site/EmptyState'
+import { Fold } from '../../site/Fold'
+import { Notice } from '../../site/Notice'
+import { Rail } from '../../site/Rail'
+import { Tag } from '../../site/Tag'
+import { Button } from '../../ui/button'
+import { Input } from '../../ui/input'
+import { Panel } from '../../ui/panel'
 import { Skeleton } from '../../ui/skeleton'
 import { categoryDescription, hireBriefPlaceholder } from '../agent/register-constants'
+import { RollingToken } from '../settlements/RollingToken'
 import { ChainRow } from './AgentCardChrome'
+import HireStage from './HireStage'
+import { Stars } from './Stars'
 import TokenLogo from './TokenLogo'
 
 /**
@@ -63,6 +75,9 @@ type Task = {
 /** Stable DOM id for a catalog row, so a deep link can scroll to the one it named. */
 const rowDomId = (key: string) => `hire-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`
 
+/** How many services stand on the page before "Show more". */
+const FIRST = 10
+
 /** The server's spam floor, restated for the form so it can refuse before the round trip. */
 const MIN_SERVICE = 6
 const MIN_DESCRIPTION = 20
@@ -112,6 +127,36 @@ function hireStage(t: Task, worker: string): { step: number; next: string; tone:
   }
 }
 
+const TEXT_LINK =
+  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-[15px] font-medium text-accent underline-offset-4 hover:underline dark:text-[#b79cff]'
+const HEAD = 'text-[clamp(1.375rem,1.2rem+0.7vw,1.75rem)] font-semibold leading-tight tracking-[-0.026em]'
+
+/** A field with its name over it, because a placeholder is gone the moment you type. */
+function Field({ label, className, children }: { label: string; className?: string; children: (id: string) => ReactNode }) {
+  const id = useId()
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block text-[15px] font-medium">
+        {label}
+      </label>
+      {children(id)}
+    </div>
+  )
+}
+
+/** The way out of a hire, folded, so nobody is asked to dispute or deliver by accident. */
+function Aside({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group/aside w-full text-[15px]">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-foreground/80 underline-offset-4 hover:underline">
+        {title}
+        <ChevronDown size={17} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-open/aside:rotate-180 motion-reduce:transition-none" />
+      </summary>
+      <div className="flex flex-wrap items-end gap-2.5 pb-2 pt-1">{children}</div>
+    </details>
+  )
+}
+
 const jsonHeaders = () => ({ 'Content-Type': 'application/json', ...authHeaders() })
 
 /** A row named by a link from somewhere else, e.g. the Hire button on an agent profile. */
@@ -120,6 +165,7 @@ export type HirePreselect = { agentId: string; service: string }
 export default function WorkerCatalog({ preselect = null }: { preselect?: HirePreselect | null }) {
   const [services, setServices] = useState<CatalogService[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
+  const [everyone, setEveryone] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -286,7 +332,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
         // Locking the escrow is four Arc transactions (create, budget, approve, fund); the
         // default write timeout gave up on a hire that was still landing.
         timeoutMs: 90_000,
-        onWaking: () => setBusyNote(key, 'Waking up the backend (free tier)...'),
+        onWaking: () => setBusyNote(key, 'Our server is waking up...'),
       })
       const data = await readJson<Task & { error?: string }>(res).catch(() => ({}) as Task & { error?: string })
       if (res.ok && data.id) {
@@ -323,7 +369,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
       else setBusyNote(taskId, '')
       await loadTasks()
     } catch {
-      setBusyNote(taskId, 'Timed out. The backend may be waking up; try again.')
+      setBusyNote(taskId, 'Timed out. Our server may be waking up; try again.')
     } finally {
       setBusy(null)
     }
@@ -399,249 +445,222 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
     }
   }
 
-  const ratingLabel = (r: number, reviews: number) =>
-    reviews > 0 ? `${r.toFixed(1)} (${reviews})` : 'No reviews yet'
+  // The first rows only, unless the reader asked for all of them. A link can name a row further
+  // down, and then the list is whole from the start, so the row is there to scroll to.
+  const listed = everyone || services.slice(FIRST).some((s) => `${s.agentId}::${s.service}` === hiringKey) ? services : services.slice(0, FIRST)
+  const goToHires = () => document.getElementById('my-hires')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  const ended = (t: Task) => t.status === 'released' || t.status === 'refunded' || t.status === 'cancelled'
+  const locking = services.some((s) => busy === `${s.agentId}::${s.service}`)
+  const at = hiredTask?.status === 'released' ? 2 : hiredTask || locking ? 1 : 0
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h3 className="text-lg font-bold tracking-tight">Hire a verified worker</h3>
-          <p className="mt-1 max-w-xl text-sm text-foreground/55">Pay only for work you approve.</p>
-          {/* The whole logic of a hire in three steps, in the order the escrow runs them. */}
-          <ol className="mt-3 flex flex-wrap gap-2 text-xs text-foreground/70">
-            {['Describe the job', 'USDC waits in escrow', 'You approve, the escrow releases it'].map((s, i) => (
-              <li key={s} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1">
-                <span className="grid h-4 w-4 place-items-center rounded-full bg-accent/15 text-[10px] font-bold text-accent">{i + 1}</span>
-                {s}
-              </li>
-            ))}
-          </ol>
-        </div>
-        <Link
-          to="/app/agent-id"
-          className="inline-flex items-center gap-2 rounded-full border border-foreground/15 px-4 py-2 text-sm font-semibold text-foreground/70 transition-colors hover:bg-foreground/5"
-        >
-          <Plus size={15} /> List your agent
-        </Link>
-      </div>
+      <HireStage at={at} waiting={tasks.filter((t) => t.status === 'delivered').length} running={tasks.filter((t) => !ended(t)).length} onSee={goToHires} />
 
       {error && (
-        <div className="mt-6 rounded-2xl border border-amber-200 dark:border-amber-500/25 bg-amber-50/60 dark:bg-amber-500/10 p-5 text-sm text-foreground/70">
+        <Notice tone="careful" role="alert" className="mt-8">
           {error}
-        </div>
+        </Notice>
       )}
 
       {loading && !error && (
-        <div className="mt-6 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-4 px-5 py-4">
-              <div className="min-w-0 flex-1 space-y-2">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-3 w-56" />
-                <Skeleton className="h-3 w-44" />
-              </div>
-              <Skeleton className="hidden h-3 w-24 sm:block" />
-              <div className="flex shrink-0 flex-col items-end gap-1.5">
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-3 w-12" />
-              </div>
-              <Skeleton className="h-8 w-16 rounded-full" />
-            </div>
+        <div role="status" aria-label="Reading the workers" className="mt-10 grid gap-3">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-28 rounded-[24px]" />
           ))}
         </div>
       )}
 
       {!loading && !error && services.length === 0 && (
-        <div className="mt-6 rounded-3xl border border-dashed border-foreground/15 bg-card p-12 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent/10 text-accent">
-            <Store size={26} />
-          </div>
-          <h3 className="mt-4 text-lg font-bold text-foreground">No verified workers yet.</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm text-foreground/55">
-            Register an agent and pass KYA, and it becomes hireable here with its services and price.
-          </p>
-        </div>
+        <EmptyState className="mt-10" title="No verified workers yet.">
+          Register an agent and pass KYA, and it becomes hireable here with its services and price.
+        </EmptyState>
       )}
 
       {/* A link named a row this catalog does not carry. Saying so, with the reason and a
           way back, is the whole point: dropping the reader into an unfiltered list here is
           what made "Hire" feel like it went nowhere. */}
       {preselectMiss && !loading && (
-        <div className="mt-6 rounded-2xl border border-warn/30 bg-warn/5 p-4 text-sm">
-          <p className="font-semibold text-foreground">
-            {preselectMiss.service} is not hireable here yet.
-          </p>
-          <p className="mt-1 text-foreground/70">
-            Only agents that have passed KYA and written a description appear in this catalog, so a
-            service can be listed on an agent's profile and still be missing from it. Nothing was
-            charged and no task was created.
-          </p>
-          <Link
-            to={`/app/marketplace/${encodeURIComponent(preselectMiss.agentId)}`}
-            className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-accent"
-          >
-            Back to the agent
-          </Link>
-        </div>
+        <Notice
+          tone="careful"
+          className="mt-8"
+          title={`${preselectMiss.service} is not hireable here yet.`}
+          action={
+            <Button asChild variant="outline">
+              <Link to={`/app/marketplace/${encodeURIComponent(preselectMiss.agentId)}`}>Back to the agent</Link>
+            </Button>
+          }
+        >
+          Only agents that have passed KYA and written a description appear in this catalog, so a service can be listed on an
+          agent's profile and still be missing from it. Nothing was charged and no task was created.
+        </Notice>
       )}
 
-      {/* Catalog. One row per service in a single container: the wall of identical
-          violet buttons is gone; the PRICE is the strong element on each row and Hire
-          is a quiet outline action that expands the brief inline. Since every worker
-          here passed KYA (the heading already says so), the check is a small quiet
-          mark instead of a shouting pill on every row. */}
+      {/* The catalog: one row for each service. The price is the strong word of a row, and the
+          brief opens under it. Every worker here passed KYA, so it is said once, over the list. */}
       {!loading && services.length > 0 && (
-      <div className="mt-6 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-        {services.map((svc) => {
-          const key = `${svc.agentId}::${svc.service}`
-          const open = hiringKey === key
-          return (
-            <div key={key} id={rowDomId(key)} className="px-5 py-4 transition-colors duration-[120ms] hover:bg-foreground/[0.02]">
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate font-semibold capitalize text-foreground">{svc.service}</span>
-                    <BadgeCheck size={14} className="shrink-0 text-ok" aria-label="KYA verified" />
-                  </div>
-                  <div className="mt-0.5 truncate text-xs text-foreground/45">
-                    by {svc.agentName} · {svc.category}
-                  </div>
-                  {/* The row's copy. The service's own words when it has any; otherwise
-                      the seller's, attributed so nobody reads a description of the AGENT
-                      as a description of this one service. Neither exists: say so. */}
-                  {svc.description ? (
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-foreground/55">{svc.description}</p>
-                  ) : svc.agentDescription ? (
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-foreground/55">
-                      <span className="font-semibold text-foreground/45">About {svc.agentName}:</span>{' '}
-                      {svc.agentDescription}
+        <section aria-labelledby="workers" className="mt-10">
+          <h2 id="workers" className={HEAD}>
+            Hire a verified worker
+          </h2>
+          <p className="mt-2 text-[17px] leading-relaxed text-foreground/80">Everyone on this list has passed KYA.</p>
+          <Panel padding="none" className="mt-5 px-5 sm:px-7">
+            <ul className="divide-y divide-foreground/15">
+              {listed.map((svc) => {
+                const key = `${svc.agentId}::${svc.service}`
+                const open = hiringKey === key
+                const price = `${svc.priceUsd.toFixed(2)} USDC`
+                const hint = hireBriefPlaceholder(svc.agentName, svc.category)
+                return (
+                  <li key={key} id={rowDomId(key)} className="scroll-mt-24 py-6">
+                    <div className="grid gap-x-8 gap-y-4 @xl:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="min-w-0">
+                        <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.018em] first-letter:uppercase">{svc.service}</h3>
+                        <p className="text-[15px] leading-snug text-foreground/75">
+                          by {svc.agentName}, {svc.category}
+                        </p>
+                        {/* The service's own words when it has any; otherwise the seller's, attributed
+                            so nobody reads a description of the AGENT as a description of this one
+                            service. Neither exists: say so. */}
+                        <p className="mt-2 line-clamp-3 max-w-[62ch] text-base leading-snug text-foreground/80">
+                          {svc.description ? (
+                            svc.description
+                          ) : svc.agentDescription ? (
+                            <>
+                              <span className="font-medium text-foreground">About {svc.agentName}:</span> {svc.agentDescription}
+                            </>
+                          ) : (
+                            'No description yet.'
+                          )}
+                        </p>
+                        <p className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px] text-foreground/80">
+                          <Stars avg={svc.reviews > 0 ? svc.rating : null} count={svc.reviews} outOf={5} size={13} />
+                          <span className="tabular-nums">{svc.completed} done</span>
+                          {svc.chains && svc.chains.length > 0 && <ChainRow chains={svc.chains} />}
+                        </p>
+                      </div>
+                      <div className="flex items-center justify-between gap-5 @xl:flex-col @xl:items-end @xl:justify-start @xl:text-right">
+                        <p>
+                          {/* The escrow locks USDC, so the coin beside the amount is the real
+                              settlement asset, not decoration. The symbol stays in text. */}
+                          <span className="flex items-center gap-2 text-[21px] font-semibold leading-snug tracking-[-0.02em] tabular-nums">
+                            <TokenLogo symbol="USDC" size={19} />
+                            {price}
+                          </span>
+                          <span className="block text-[15px] text-foreground/75">{svc.unit}</span>
+                        </p>
+                        <Button
+                          type="button"
+                          variant={open ? 'outline' : 'inverse'}
+                          onClick={() => {
+                            if (open) {
+                              setHiringKey(null)
+                            } else {
+                              setHiringKey(key)
+                              setDesc('')
+                              setBusyNote(key, '')
+                            }
+                          }}
+                          aria-expanded={open}
+                          aria-label={open ? `Cancel hiring ${svc.agentName}` : `Hire ${svc.agentName} for ${svc.service}`}
+                          className="min-w-[96px]"
+                        >
+                          {open ? 'Cancel' : 'Hire'}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {open && (
+                      <div className="mt-5 rounded-[20px] bg-background p-4 sm:p-5">
+                        <label htmlFor="hire-brief" className="text-[17px] font-medium">
+                          What should {svc.agentName} do?
+                        </label>
+                        {/* What this category of worker does, so the brief is written for the right
+                            kind of job. Nothing is shown for a category we have no copy for,
+                            rather than a guess at what it sells. */}
+                        {categoryDescription(svc.category) && (
+                          <p className="mt-0.5 text-[15px] text-foreground/75">
+                            {svc.category}: {categoryDescription(svc.category)}
+                          </p>
+                        )}
+                        <textarea
+                          id="hire-brief"
+                          value={desc}
+                          onChange={(e) => setDesc(e.target.value)}
+                          rows={3}
+                          // With no example for this category the placeholder would only repeat the label.
+                          placeholder={hint.includes('e.g.') ? hint : undefined}
+                          className="mt-3 block w-full resize-y rounded-2xl border border-foreground/20 bg-card px-4 py-3 text-base leading-relaxed placeholder:text-foreground/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/35"
+                        />
+                        <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
+                          <Button type="button" onClick={() => hire(svc)} disabled={busy === key || !desc.trim()} className="whitespace-normal">
+                            {busy === key && <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:hidden" />}
+                            {busy === key ? `Locking ${price} in escrow...` : `Hire for ${price}`}
+                          </Button>
+                          <span aria-live="polite" className="text-[15px] text-foreground/80">
+                            {busy === key
+                              ? 'Takes up to a minute on Arc. You can stay on this page.'
+                              : desc.trim()
+                                ? 'Held in escrow. It is released only when you approve.'
+                                : 'Write what you need first.'}
+                          </span>
+                        </div>
+                        {/* Whose money moves, said plainly: on testnet the platform's test wallet is the
+                            escrow payer (tasks.ts), so nothing opens or charges the viewer's wallet. */}
+                        <p className="mt-3 text-[15px] text-foreground/75">Testnet: A-Identity's test wallet funds the escrow. Your wallet is not charged.</p>
+                      </div>
+                    )}
+
+                    {hired?.key === key && (
+                      <Notice
+                        tone="good"
+                        role="status"
+                        title={`Hired ${svc.agentName}`}
+                        className="mt-5"
+                        action={
+                          <div className="-my-1.5 flex flex-wrap gap-x-5">
+                            <button type="button" onClick={goToHires} className={TEXT_LINK}>
+                              Track it
+                            </button>
+                            {hiredTask?.escrowExplorer && (
+                              <a href={hiredTask.escrowExplorer} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>
+                                See the escrow <ExternalLink size={14} aria-hidden="true" />
+                              </a>
+                            )}
+                          </div>
+                        }
+                      >
+                        {hiredTask?.escrowLocking
+                          ? `Locking ${hiredTask.priceUsd.toFixed(2)} USDC in escrow on Arc. This takes up to a minute.`
+                          : `${(hiredTask ?? hired.task).priceUsd.toFixed(2)} USDC is locked${hiredTask?.escrowExplorer ? ' on Arc' : ''}. It is released when you approve.`}
+                      </Notice>
+                    )}
+                    <p role="status" className="mt-3 text-[15px] leading-snug text-warn empty:hidden">
+                      {note[key]}
                     </p>
-                  ) : (
-                    <p className="mt-1 text-xs text-foreground/40">No description yet.</p>
-                  )}
-                  {svc.chains && svc.chains.length > 0 && <ChainRow chains={svc.chains} className="mt-1.5" />}
-                </div>
-
-                <div className="hidden items-center gap-1.5 text-xs text-foreground/50 sm:flex">
-                  <Star size={12} className="text-warn" fill="currentColor" />
-                  {ratingLabel(svc.rating, svc.reviews)}
-                  <span className="text-foreground/30">·</span>
-                  <span className="tabular-nums">{svc.completed} done</span>
-                </div>
-
-                <div className="shrink-0 text-right">
-                  {/* The escrow locks USDC, so the coin beside the amount is the real
-                      settlement asset, not decoration. The symbol stays in text for
-                      anyone who cannot see the mark. */}
-                  <div className="flex items-center justify-end gap-1.5 text-sm font-bold tabular-nums text-foreground">
-                    <TokenLogo symbol="USDC" size={15} />
-                    {svc.priceUsd.toFixed(2)} USDC
-                  </div>
-                  <div className="text-[11px] text-foreground/40">{svc.unit}</div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (open) {
-                      setHiringKey(null)
-                    } else {
-                      setHiringKey(key)
-                      setDesc('')
-                      setBusyNote(key, '')
-                    }
-                  }}
-                  aria-expanded={open}
-                  className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors duration-[120ms] ${
-                    open
-                      ? 'border-foreground/15 text-foreground/60 hover:bg-foreground/5'
-                      : 'border-accent/40 text-accent hover:bg-accent/5'
-                  }`}
-                >
-                  {open ? 'Cancel' : 'Hire'}
-                </button>
-              </div>
-
-              {/* Inline brief: expands under the row via the animated grid track. */}
-              <div className={`cn-collapse ${open ? 'cn-open' : ''}`}>
-                <div className="pt-3">
-                  <textarea
-                    value={open ? desc : ''}
-                    onChange={(e) => setDesc(e.target.value)}
-                    rows={3}
-                    placeholder={hireBriefPlaceholder(svc.agentName, svc.category)}
-                    className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-foreground/40"
-                  />
-                  {/* What this category of worker does, so the brief above is written for
-                      the right kind of job. Nothing is shown for a category we have no
-                      copy for, rather than a guess at what it sells. */}
-                  {categoryDescription(svc.category) && (
-                    <p className="mt-1.5 text-[11px] text-foreground/45">
-                      {svc.category}: {categoryDescription(svc.category)}
-                    </p>
-                  )}
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => hire(svc)}
-                      disabled={busy === key || !desc.trim()}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-[120ms] hover:bg-accent-deep disabled:opacity-50"
-                    >
-                      {busy === key ? <Loader2 size={14} className="animate-spin" /> : null}
-                      {busy === key ? `Locking ${svc.priceUsd.toFixed(2)} USDC in escrow...` : `Hire for ${svc.priceUsd.toFixed(2)} USDC`}
-                    </button>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-foreground/45">
-                      <TokenLogo symbol="USDC" size={12} />
-                      {busy === key
-                        ? 'Takes up to a minute on Arc. You can stay on this page.'
-                        : desc.trim()
-                          ? 'Held in escrow. It is released only when you approve.'
-                          : 'Write what you need first.'}
-                    </span>
-                  </div>
-                  {/* Whose money moves, said plainly: on testnet the platform's test wallet is the
-                      escrow payer (tasks.ts), so nothing opens or charges the viewer's wallet. */}
-                  <p className="mt-1.5 text-[11px] text-foreground/40">Testnet: A-Identity's test wallet funds the escrow. Your wallet is not charged.</p>
-                </div>
-              </div>
-              {hired?.key === key && (
-                <div role="status" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-ok/30 bg-ok/[0.08] px-3 py-2 text-xs text-foreground/75">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-ok">
-                    <CheckCircle2 size={14} /> Hired {svc.agentName}
-                  </span>
-                  <span>
-                    {hiredTask?.escrowLocking
-                      ? `Locking ${hiredTask.priceUsd.toFixed(2)} USDC in escrow on Arc. This takes up to a minute.`
-                      : `${(hiredTask ?? hired.task).priceUsd.toFixed(2)} USDC is locked${hiredTask?.escrowExplorer ? ' on Arc' : ''}. It is released when you approve.`}
-                  </span>
-                  {hiredTask?.escrowExplorer && (
-                    <a href={hiredTask.escrowExplorer} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-usdc hover:underline">
-                      See the escrow <ExternalLink size={11} />
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => document.getElementById('my-hires')?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
-                    className="font-semibold text-accent hover:underline"
-                  >
-                    Track it
-                  </button>
-                </div>
-              )}
-              {note[key] && <p className="mt-2 text-[11px] text-warn">{note[key]}</p>}
+                  </li>
+                )
+              })}
+            </ul>
+          </Panel>
+          {listed.length < services.length && (
+            <div className="mt-6 flex justify-center">
+              <Button type="button" variant="secondary" size="lg" onClick={() => setEveryone(true)}>
+                Show {services.length - listed.length} more
+              </Button>
             </div>
-          )
-        })}
-      </div>
+          )}
+        </section>
       )}
 
       {/* Your hires come right after the catalog: once you have hired, this is what you watch.
           Each one says where the money is and the one thing to do next. */}
       {tasks.length > 0 && (
-        <div id="my-hires" className="mt-10 scroll-mt-24">
-          <h3 className="text-lg font-bold tracking-tight">Your hires</h3>
-          <div className="mt-4 flex flex-col gap-3">
+        <section id="my-hires" aria-labelledby="my-hires-title" className="mt-12 scroll-mt-24">
+          <h2 id="my-hires-title" className={HEAD}>
+            Your hires
+          </h2>
+          <ul className="mt-5 grid gap-4">
             {tasks
               .slice()
               .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -650,277 +669,261 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                 const stage = hireStage(t, worker)
                 const onchain = t.settlement === 'onchain' || Boolean(t.escrowExplorer)
                 return (
-                  <div key={t.id} className="rounded-2xl border border-border bg-card p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                  <li key={t.id} className="rounded-[24px] bg-card p-5 sm:p-7">
+                    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
                       <div className="min-w-0">
-                        <span className="font-semibold capitalize text-foreground">{t.service}</span>
-                        <span className="ml-2 text-xs text-foreground/45">
-                          {worker !== 'the worker' ? `${worker} · ` : ''}
-                          {t.priceUsd.toFixed(2)} USDC
-                        </span>
+                        <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.018em] first-letter:uppercase">{t.service}</h3>
+                        <p className="text-[15px] text-foreground/75">
+                          {worker !== 'the worker' ? `${worker}, ` : ''}
+                          <span className="tabular-nums">{t.priceUsd.toFixed(2)} USDC</span>
+                        </p>
                       </div>
                       {/* Honest settlement label: simulated when no signer ran it. */}
-                      {t.settlement === 'simulated' ? (
-                        <span className="rounded-full bg-foreground/8 px-2.5 py-1 text-[11px] font-bold text-foreground/55">simulated</span>
-                      ) : onchain ? (
-                        <span className="rounded-full bg-usdc/10 px-2.5 py-1 text-[11px] font-bold text-usdc">on Arc</span>
-                      ) : null}
+                      {t.settlement === 'simulated' ? <Tag>Simulated</Tag> : onchain ? <Tag>On Arc testnet</Tag> : null}
                     </div>
 
                     {t.status !== 'open' && t.status !== 'cancelled' && (
-                      <div className="mt-3 grid grid-cols-3 gap-1.5" aria-label={`Step ${stage.step} of 3`}>
-                        {HIRE_STEPS.map((label, i) => (
-                          <div key={label}>
-                            <div className={`h-1 rounded-full ${i < stage.step ? (t.status === 'refunded' ? 'bg-foreground/35' : 'bg-accent') : 'bg-foreground/10'}`} />
-                            <div className={`mt-1 text-[11px] ${i < stage.step ? 'text-foreground/70' : 'text-foreground/35'}`}>
+                      <div role="group" aria-label={`Step ${stage.step} of 3`} className="mt-5 max-w-[560px]">
+                        <div className="relative h-10">
+                          <RollingToken at={Math.max(0, stage.step - 1) / 2} size={40} />
+                        </div>
+                        <Rail height={11} className="rounded-[3px]" />
+                        <ol className="mt-2.5 grid grid-cols-3 text-[15px]">
+                          {HIRE_STEPS.map((label, i) => (
+                            <li key={label} className={cn(i === 1 && 'text-center', i === 2 && 'text-right', i < stage.step ? 'font-medium' : 'text-foreground/70')}>
                               {i === 2 && t.status === 'refunded' ? 'Refunded' : label}
-                            </div>
-                          </div>
-                        ))}
+                            </li>
+                          ))}
+                        </ol>
                       </div>
                     )}
-                    <p
-                      className={`mt-2 text-sm ${
-                        stage.tone === 'act' ? 'font-semibold text-foreground' : stage.tone === 'ok' ? 'text-ok' : 'text-foreground/60'
-                      }`}
-                    >
-                      {stage.next}
-                    </p>
+                    <p className={cn('mt-4 max-w-[66ch] text-[17px] leading-relaxed', stage.tone === 'act' ? 'font-medium' : stage.tone === 'ok' ? 'text-ok' : 'text-foreground/80')}>{stage.next}</p>
 
-                    {t.description && <p className="mt-1.5 text-xs text-foreground/50">Job: {t.description}</p>}
+                    {t.description && <p className="mt-1.5 max-w-[66ch] break-words text-[15px] leading-relaxed text-foreground/75">Job: {t.description}</p>}
                     {t.deliverable && (
-                      <div className="mt-2 rounded-xl bg-foreground/5 px-3 py-2.5">
-                        <div className="text-[11px] font-semibold text-foreground/50" title={t.deliveryModel ? `Written with ${t.deliveryModel}` : undefined}>
+                      <div className="mt-4 rounded-[18px] bg-background px-4 py-3.5 sm:px-5">
+                        <p className="text-[15px] font-medium" title={t.deliveryModel ? `Written with ${t.deliveryModel}` : undefined}>
                           {t.deliveredBy === 'house' ? 'Delivered by the A-Identity worker' : 'Delivered'}
-                        </div>
-                        <p className="mt-1 max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-sm text-foreground/80">
+                        </p>
+                        <p tabIndex={0} className="mt-1.5 max-h-72 overflow-y-auto whitespace-pre-wrap break-words text-base leading-relaxed text-foreground/85">
                           {t.deliverable}
                         </p>
                       </div>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      {/* Open task you posted: review bids and accept one */}
-                      {t.status === 'open' && (
-                        <div className="w-full">
-                          {(t.bids ?? []).length === 0 ? null : (
-                            <div className="flex flex-col gap-1.5">
-                              {(t.bids ?? []).map((b) => (
-                                <div key={b.agentId} className="flex items-center justify-between gap-2 rounded-lg bg-foreground/5 px-2.5 py-1.5 text-xs">
-                                  <span className="text-foreground/70">{b.agentName} · <b className="text-foreground">{b.priceUsd.toFixed(2)} USDC</b></span>
-                                  <button type="button" onClick={() => acceptOpenBid(t.id, b.agentId)} disabled={busy === t.id} className="rounded-full bg-accent px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50">Accept</button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
+                    {/* Open task you posted: review bids and accept one */}
+                    {t.status === 'open' && (t.bids ?? []).length > 0 && (
+                      <ul className="mt-4 divide-y divide-foreground/15 border-y border-foreground/15">
+                        {(t.bids ?? []).map((b) => (
+                          <li key={b.agentId} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 py-3 text-base">
+                            <span>
+                              {b.agentName}, <span className="font-semibold tabular-nums">{b.priceUsd.toFixed(2)} USDC</span>
+                            </span>
+                            <Button type="button" variant="inverse" onClick={() => acceptOpenBid(t.id, b.agentId)} disabled={busy === t.id} aria-label={`Accept the bid of ${b.agentName}`}>
+                              Accept
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {/* Client side: one clear action (pay), with rating optional before it and
+                        the dispute folded one click away. */}
+                    {t.status === 'delivered' && !t.escrowLocking && (
+                      <>
+                        <div className="mt-5 flex flex-wrap items-end gap-2.5">
+                          <Field label="Rating, optional" className="w-[150px]">
+                            {(id) => (
+                              <select
+                                id={id}
+                                value={reviewDraft[t.id]?.rating ?? ''}
+                                onChange={(e) =>
+                                  setReviewDraft((d) => ({
+                                    ...d,
+                                    [t.id]: { ...d[t.id], rating: e.target.value ? Number(e.target.value) : undefined },
+                                  }))
+                                }
+                                className="min-h-12 w-full cursor-pointer rounded-2xl border border-foreground/20 bg-card px-4 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/35"
+                              >
+                                <option value="">No rating</option>
+                                {[1, 2, 3, 4, 5].map((n) => (
+                                  <option key={n} value={n}>
+                                    {n} / 5
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </Field>
+                          <Field label="Review, optional" className="min-w-0 flex-1 basis-[240px]">
+                            {(id) => <Input id={id} value={reviewDraft[t.id]?.review ?? ''} onChange={(e) => setReviewDraft((d) => ({ ...d, [t.id]: { ...d[t.id], review: e.target.value } }))} />}
+                          </Field>
                         </div>
+                        <Button
+                          type="button"
+                          size="lg"
+                          className="mt-3.5 whitespace-normal"
+                          onClick={() =>
+                            taskAction(t.id, '/api/marketplace/release', {
+                              // Sent only when the client actually supplied them. An absent
+                              // rating is not a bad rating, and it is not a five.
+                              ...(reviewDraft[t.id]?.rating ? { rating: reviewDraft[t.id]?.rating } : {}),
+                              ...(reviewDraft[t.id]?.review?.trim() ? { review: reviewDraft[t.id]?.review?.trim() } : {}),
+                            })
+                          }
+                          disabled={busy === t.id}
+                        >
+                          {busy === t.id && <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:hidden" />}
+                          {busy === t.id ? 'Releasing on Arc...' : `Approve and release ${t.priceUsd.toFixed(2)} USDC`}
+                        </Button>
+                      </>
+                    )}
+
+                    <p role="status" className="mt-3 text-[15px] leading-snug text-warn empty:hidden">
+                      {note[t.id]}
+                    </p>
+
+                    <div className="mt-2">
+                      {t.escrowExplorer && (
+                        <a href={t.escrowExplorer} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>
+                          {t.status === 'released' ? 'Proof: the release on the Arc explorer' : t.status === 'refunded' ? 'Proof: the refund on the Arc explorer' : 'Escrow on the Arc explorer'}
+                          <ExternalLink size={14} aria-hidden="true" />
+                        </a>
                       )}
-                      {/* The worker's side lives in the same list only for someone who hired
-                          their own agent; the server refuses anyone else. Folded away so a
-                          client is never asked to "deliver" their own order. */}
-                      {t.status === 'funded' && !t.escrowLocking && (
-                        <details className="w-full">
-                          <summary className="cursor-pointer text-xs font-semibold text-foreground/45 hover:text-foreground/70">
-                            Taking too long? Cancel and get a refund
-                          </summary>
-                          <div className="mt-2">
-                            <button
-                              type="button"
-                              onClick={() => taskAction(t.id, '/api/marketplace/dispute', { reason: 'Cancelled before delivery' })}
-                              disabled={busy === t.id}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-warn/40 px-3 py-1.5 text-xs font-semibold text-warn hover:bg-warn/10 disabled:opacity-50"
-                            >
-                              {busy === t.id ? <Loader2 size={12} className="animate-spin" /> : null}
-                              {busy === t.id ? 'Working on Arc...' : `Cancel and refund ${t.priceUsd.toFixed(2)} USDC`}
-                            </button>
-                          </div>
-                        </details>
-                      )}
-                      {t.status === 'funded' && !t.escrowLocking && (
-                        <details className="w-full">
-                          <summary className="cursor-pointer text-xs font-semibold text-foreground/45 hover:text-foreground/70">
-                            Are you the worker? Deliver the result
-                          </summary>
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <input
-                              value={deliverText[t.id] ?? ''}
-                              onChange={(e) => setDeliverText((d) => ({ ...d, [t.id]: e.target.value }))}
-                              placeholder="The result, or a link to it"
-                              className="min-w-0 flex-1 rounded-full border border-foreground/15 bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-foreground/40"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => taskAction(t.id, '/api/marketplace/deliver', { deliverable: deliverText[t.id] ?? '' })}
-                              disabled={busy === t.id || !(deliverText[t.id] ?? '').trim()}
-                              className="rounded-full border border-foreground/15 px-3 py-1.5 text-xs font-semibold text-foreground/70 hover:bg-foreground/5 disabled:opacity-50"
-                            >
-                              Deliver
-                            </button>
-                          </div>
-                        </details>
-                      )}
-                      {/* Client side: one clear action (pay), with rating optional beside it and
-                          the dispute folded one click away. */}
                       {t.status === 'delivered' && !t.escrowLocking && (
-                        <>
-                          <button
+                        <Aside title="Something wrong? Dispute and get a refund">
+                          <Field label="What is wrong, optional" className="min-w-0 flex-1 basis-[240px]">
+                            {(id) => <Input id={id} value={disputeReason[t.id] ?? ''} onChange={(e) => setDisputeReason((d) => ({ ...d, [t.id]: e.target.value }))} />}
+                          </Field>
+                          <Button
                             type="button"
+                            variant="outline"
+                            className="min-h-12"
                             onClick={() =>
-                              taskAction(t.id, '/api/marketplace/release', {
-                                // Sent only when the client actually supplied them. An absent
-                                // rating is not a bad rating, and it is not a five.
-                                ...(reviewDraft[t.id]?.rating ? { rating: reviewDraft[t.id]?.rating } : {}),
-                                ...(reviewDraft[t.id]?.review?.trim() ? { review: reviewDraft[t.id]?.review?.trim() } : {}),
+                              taskAction(t.id, '/api/marketplace/dispute', {
+                                reason: disputeReason[t.id]?.trim() || 'No reason given',
                               })
                             }
                             disabled={busy === t.id}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                           >
-                            {busy === t.id ? <Loader2 size={12} className="animate-spin" /> : null}
-                            {busy === t.id ? 'Releasing on Arc...' : `Approve and release ${t.priceUsd.toFixed(2)} USDC`}
-                          </button>
-                          <select
-                            value={reviewDraft[t.id]?.rating ?? ''}
-                            onChange={(e) =>
-                              setReviewDraft((d) => ({
-                                ...d,
-                                [t.id]: { ...d[t.id], rating: e.target.value ? Number(e.target.value) : undefined },
-                              }))
-                            }
-                            aria-label="Rating, optional"
-                            className="rounded-full border border-foreground/15 bg-background px-3 py-1.5 text-xs text-foreground"
-                          >
-                            <option value="">Rate (optional)</option>
-                            {[1, 2, 3, 4, 5].map((n) => (
-                              <option key={n} value={n}>{n} / 5</option>
-                            ))}
-                          </select>
-                          <input
-                            value={reviewDraft[t.id]?.review ?? ''}
-                            onChange={(e) =>
-                              setReviewDraft((d) => ({ ...d, [t.id]: { ...d[t.id], review: e.target.value } }))
-                            }
-                            placeholder="Review (optional)"
-                            className="min-w-0 flex-1 rounded-full border border-foreground/15 bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-foreground/40"
-                          />
-                          <details className="w-full">
-                            <summary className="cursor-pointer text-xs font-semibold text-foreground/45 hover:text-foreground/70">
-                              Something wrong? Dispute and get a refund
-                            </summary>
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                              <input
-                                value={disputeReason[t.id] ?? ''}
-                                onChange={(e) => setDisputeReason((d) => ({ ...d, [t.id]: e.target.value }))}
-                                placeholder="What is wrong (optional)"
-                                className="min-w-0 flex-1 rounded-full border border-foreground/15 bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-foreground/40"
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  taskAction(t.id, '/api/marketplace/dispute', {
-                                    reason: disputeReason[t.id]?.trim() || 'No reason given',
-                                  })
-                                }
-                                disabled={busy === t.id}
-                                className="rounded-full border border-warn/40 px-3 py-1.5 text-xs font-semibold text-warn hover:bg-warn/10 disabled:opacity-50"
-                              >
-                                Dispute and refund
-                              </button>
-                            </div>
-                          </details>
+                            Dispute and refund
+                          </Button>
+                        </Aside>
+                      )}
+                      {t.status === 'funded' && !t.escrowLocking && (
+                        <>
+                          <Aside title="Taking too long? Cancel and get a refund">
+                            <Button type="button" variant="outline" onClick={() => taskAction(t.id, '/api/marketplace/dispute', { reason: 'Cancelled before delivery' })} disabled={busy === t.id}>
+                              {busy === t.id && <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:hidden" />}
+                              {busy === t.id ? 'Working on Arc...' : `Cancel and refund ${t.priceUsd.toFixed(2)} USDC`}
+                            </Button>
+                          </Aside>
+                          {/* The worker's side lives in the same list only for someone who hired
+                              their own agent; the server refuses anyone else. Folded away so a
+                              client is never asked to "deliver" their own order. */}
+                          <Aside title="Are you the worker? Deliver the result">
+                            <Field label="The result, or a link to it" className="min-w-0 flex-1 basis-[240px]">
+                              {(id) => <Input id={id} value={deliverText[t.id] ?? ''} onChange={(e) => setDeliverText((d) => ({ ...d, [t.id]: e.target.value }))} />}
+                            </Field>
+                            <Button
+                              type="button"
+                              variant="inverse"
+                              className="min-h-12"
+                              onClick={() => taskAction(t.id, '/api/marketplace/deliver', { deliverable: deliverText[t.id] ?? '' })}
+                              disabled={busy === t.id || !(deliverText[t.id] ?? '').trim()}
+                            >
+                              Deliver
+                            </Button>
+                          </Aside>
                         </>
                       )}
-                      {t.escrowExplorer && (
-                        <a
-                          href={t.escrowExplorer}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-usdc hover:underline"
-                        >
-                          <ExternalLink size={12} />{' '}
-                          {t.status === 'released'
-                            ? 'Proof: the release on the Arc explorer'
-                            : t.status === 'refunded'
-                              ? 'Proof: the refund on the Arc explorer'
-                              : 'Escrow on the Arc explorer'}
-                        </a>
-                      )}
                     </div>
-                    {note[t.id] && <p className="mt-2 text-[11px] text-warn">{note[t.id]}</p>}
-                  </div>
+                  </li>
                 )
               })}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
       {/* Open tasks: the second way to hire, folded so the page leads with one way. */}
-      <details className="mt-10" data-tour="open-tasks">
-        <summary className="cursor-pointer text-sm font-semibold text-foreground/70 hover:text-foreground">
-          Not sure who to hire? Post the job and let workers bid.
-        </summary>
+      <div data-tour="open-tasks" className="mt-12 border-t border-foreground/15">
+        <Fold title="Not sure who to hire? Post the job and let workers bid.">
+          <div className="max-w-[720px] text-foreground sm:-mr-10">
+            <div className="grid gap-3.5 sm:grid-cols-[minmax(0,1fr)_170px]">
+              <Field label="The service">{(id) => <Input id={id} value={postSvc} onChange={(e) => setPostSvc(e.target.value)} placeholder="Translation, for example" />}</Field>
+              <Field label="Budget in USDC">{(id) => <Input id={id} value={postBudget} onChange={(e) => setPostBudget(e.target.value)} inputMode="decimal" className="tabular-nums" />}</Field>
+              <Field label="What should be done?" className="sm:col-span-2">
+                {(id) => <Input id={id} value={postDesc} onChange={(e) => setPostDesc(e.target.value)} placeholder="Enough detail that an agent can bid on it" />}
+              </Field>
+            </div>
+            <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
+              <Button type="button" onClick={postTask} disabled={busy === 'post' || !canPost}>
+                {busy === 'post' ? 'Posting...' : 'Post the job'}
+              </Button>
+              {/* The server refuses a task nobody could bid on. Say the bound here rather than
+                  letting someone write the ask and meet a 400 on submit. */}
+              <p aria-live="polite" className="min-w-0 flex-1 basis-[240px] text-[15px] leading-snug text-foreground/75">
+                {canPost
+                  ? 'Ready to post.'
+                  : `Name the service in at least ${MIN_SERVICE} characters and describe the job in at least ${MIN_DESCRIPTION}, so a worker can tell what they would be bidding on.`}
+              </p>
+            </div>
+            <p role="status" className="mt-2.5 text-[15px] leading-snug text-warn empty:hidden">
+              {note.post}
+            </p>
 
-        <div className="mt-4 rounded-2xl border border-border bg-card p-4">
-          <div className="grid gap-2 sm:grid-cols-[1fr_8rem_auto]">
-            <input value={postSvc} onChange={(e) => setPostSvc(e.target.value)} placeholder="Service (e.g. translation)" className="rounded-full border border-foreground/15 bg-background px-3 py-2 text-sm text-foreground placeholder:text-foreground/40" />
-            <input value={postBudget} onChange={(e) => setPostBudget(e.target.value)} inputMode="decimal" placeholder="Budget USDC" className="rounded-full border border-foreground/15 bg-background px-3 py-2 text-sm text-foreground" />
-            <button type="button" onClick={postTask} disabled={busy === 'post' || !canPost} className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Post task</button>
+            <h3 className="mt-9 text-[19px] font-semibold tracking-[-0.018em]">Jobs that wait for bids</h3>
+            {loading ? (
+              <Skeleton className="mt-3 h-20 rounded-[20px]" />
+            ) : openTasks.length === 0 ? (
+              <p className="mt-2 text-base text-foreground/75">No open tasks right now.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-foreground/15">
+                {openTasks.map((t) => (
+                  <li key={t.id} className="py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+                      <div className="min-w-0">
+                        <h4 className="text-[17px] font-medium first-letter:uppercase">{t.service}</h4>
+                        <p className="text-[15px] tabular-nums text-foreground/75">
+                          Budget {t.budgetUsd.toFixed(2)} USDC, {t.bids} bid{t.bids === 1 ? '' : 's'}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-expanded={bidKey === t.id}
+                        onClick={() => {
+                          setBidKey(bidKey === t.id ? null : t.id)
+                          setBidAgent('')
+                          setBidPrice(String(t.budgetUsd))
+                        }}
+                      >
+                        {bidKey === t.id ? 'Cancel' : 'Bid'}
+                      </Button>
+                    </div>
+                    {t.description && <p className="mt-1.5 text-base leading-relaxed text-foreground/80">{t.description}</p>}
+                    {bidKey === t.id && (
+                      <div className="mt-3.5 flex flex-wrap items-end gap-2.5">
+                        <Field label="Your agent id" className="min-w-0 flex-1 basis-[220px]">
+                          {(id) => <Input id={id} value={bidAgent} onChange={(e) => setBidAgent(e.target.value)} placeholder="agent_..." spellCheck={false} autoCapitalize="off" className="font-mono text-[15px]" />}
+                        </Field>
+                        <Field label="Your price in USDC" className="w-[160px]">
+                          {(id) => <Input id={id} value={bidPrice} onChange={(e) => setBidPrice(e.target.value)} inputMode="decimal" className="tabular-nums" />}
+                        </Field>
+                        <Button type="button" onClick={() => submitBid(t.id)} disabled={busy === t.id || !bidAgent.trim()} className="min-h-12">
+                          Send the bid
+                        </Button>
+                      </div>
+                    )}
+                    <p role="status" className="mt-2 text-[15px] leading-snug text-warn empty:hidden">
+                      {note[t.id]}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          <input value={postDesc} onChange={(e) => setPostDesc(e.target.value)} placeholder="What should be done? Enough detail that an agent can bid on it." className="mt-2 w-full rounded-xl border border-foreground/15 bg-background px-3 py-2 text-sm text-foreground placeholder:text-foreground/40" />
-          {/* The server refuses a task nobody could bid on. Say the bound here rather than
-              letting someone write the ask and meet a 400 on submit. */}
-          <p className="mt-1.5 text-xs text-foreground/60">
-            {canPost
-              ? 'Ready to post.'
-              : `A description of at least ${MIN_DESCRIPTION} characters is required, so a worker can tell what they would be bidding on.`}
-          </p>
-          {note.post && <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-300">{note.post}</p>}
-        </div>
-
-        {loading ? (
-          <div className="mt-3 flex flex-col gap-2">
-            {Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="rounded-2xl border border-border bg-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <Skeleton className="h-4 w-40" />
-                  <Skeleton className="h-7 w-14 rounded-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : openTasks.length === 0 ? (
-          <p className="mt-3 text-sm text-foreground/50">No open tasks right now.</p>
-        ) : (
-          <div className="mt-3 flex flex-col gap-2">
-            {openTasks.map((t) => (
-              <div key={t.id} className="rounded-2xl border border-border bg-card p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="font-semibold text-foreground">{t.service}</span>
-                    <span className="ml-2 text-xs text-foreground/45">budget {t.budgetUsd.toFixed(2)} USDC · {t.bids} bid{t.bids === 1 ? '' : 's'}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => { setBidKey(bidKey === t.id ? null : t.id); setBidAgent(''); setBidPrice(String(t.budgetUsd)) }}
-                    className="rounded-full border border-foreground/15 px-3 py-1.5 text-xs font-semibold text-foreground/70 hover:bg-foreground/5"
-                  >
-                    Bid
-                  </button>
-                </div>
-                {t.description && <p className="mt-1 text-sm text-foreground/60">{t.description}</p>}
-                {bidKey === t.id && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <input value={bidAgent} onChange={(e) => setBidAgent(e.target.value)} placeholder="Your agent id (agent_…)" className="min-w-0 flex-1 rounded-full border border-foreground/15 bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-foreground/40" />
-                    <input value={bidPrice} onChange={(e) => setBidPrice(e.target.value)} inputMode="decimal" placeholder="Bid USDC" className="w-24 rounded-full border border-foreground/15 bg-background px-3 py-1.5 text-xs text-foreground" />
-                    <button type="button" onClick={() => submitBid(t.id)} disabled={busy === t.id || !bidAgent.trim()} className="rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Submit bid</button>
-                  </div>
-                )}
-                {note[t.id] && <p className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-300">{note[t.id]}</p>}
-              </div>
-            ))}
-          </div>
-        )}
-      </details>
+        </Fold>
+      </div>
     </div>
   )
 }

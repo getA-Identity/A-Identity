@@ -1,0 +1,92 @@
+/*
+ * The product pages: the four stations of /architecture, the scoreboard rail of /explorer, the
+ * ladder of /intro. Everything sits in the components layer so a utility class still wins.
+ */
+@layer components {
+/* The floor under the plug is a little lighter than plain ink; its near edge melts into the block. */
+.plug-picture { mask-image: linear-gradient(to bottom, transparent, #000 22%); }
+@media (min-width: 1024px) { .plug-picture { mask-image: linear-gradient(to right, transparent, #000 26%), linear-gradient(to bottom, transparent, #000 16%); mask-composite: intersect; } }
+
+/* ----------------------------------------------------------- four stations, one token ---
+   Four ink blocks stand in front of the rail and hang a little below its top edge, like the
+   gate does. Each has a round hole, and the token rolls behind them: that is why it is seen
+   through a window at a station and in the open between two. --d is the token, --cap is what
+   shows of a block that is not picked, --rise is how far the picked one comes up. */
+.stations {
+  --d: 40px;
+  --cap: 42px;
+  --rise: 22px;
+  --turn: 250deg;
+  /* The ring's picture ends flat, on the foot of the block, as it does on the gate. */
+  --hang: calc(var(--d) * 0.276);
+  --hole: calc(var(--d) * 0.6);
+  position: relative;
+  padding-top: calc(var(--rise) + var(--cap) + var(--d) / 2 + var(--hole));
+}
+@media (min-width: 640px) { .stations { --d: 72px; --cap: 64px; --turn: 260deg; } }
+@media (min-width: 1024px) { .stations { --d: 98px; --cap: 84px; --rise: 112px; --turn: 340deg; } }
+@media (min-width: 1024px) and (max-height: 760px) { .stations { --d: 84px; --cap: 76px; --rise: 106px; --turn: 395deg; } }
+
+.stations-rail { --rail-h: calc(var(--d) * 0.24); }
+.stations-lane, .station-spot { position: absolute; bottom: 0; width: 25%; pointer-events: none; }
+.stations-lane { left: 0; z-index: 2; display: grid; justify-items: center; translate: calc(var(--at) * 100%) 0; }
+.stations-token { display: block; width: var(--d); height: var(--d); rotate: calc(var(--at) * var(--turn)); margin-bottom: -1px; }
+.stations-token-shadow { position: absolute; bottom: -3%; width: calc(var(--d) * 0.72); height: calc(var(--d) * 0.08); border-radius: 50%; background: rgba(0, 0, 0, 0.35); filter: blur(4px); }
+
+.station-row { position: absolute; inset: 0 0 auto; bottom: calc(var(--hang) * -1); z-index: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.station { position: relative; margin-inline: 3px; border-radius: 16px 16px 6px 6px; text-align: left; cursor: pointer; }
+@media (min-width: 640px) { .station { margin-inline: 8px; border-radius: 28px 28px 12px 12px; } }
+/* The part with the hole. It never moves, so the token always meets the window. */
+.station-foot {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--hang) + var(--d) / 2 + var(--hole) + 4px);
+  background: var(--color-ink);
+  border-radius: 0 0 8px 8px;
+  mask-image: radial-gradient(circle calc(var(--hole) - 1px) at 50% calc(100% - var(--hang) - var(--d) / 2), transparent 98%, #000 100%);
+}
+/* The part that comes up. Its wrapper cuts it off above the hole, so it never shows in there. */
+.station-shaft { position: absolute; inset: 0 0 auto; bottom: calc(var(--hang) + var(--d) / 2 + var(--hole)); overflow: hidden; border-radius: 16px 16px 0 0; }
+.station-lid { position: absolute; inset: 0; background: var(--color-ink); border-radius: inherit; translate: 0 var(--rise); }
+@media (min-width: 640px) { .station-shaft { border-radius: 28px 28px 0 0; } }
+.station[aria-selected='true'] .station-lid { translate: 0 0; }
+.station:hover:not([aria-selected='true']) .station-lid { translate: 0 calc(var(--rise) - 6px); }
+.station-ask { opacity: 0; }
+.station[aria-selected='true'] .station-ask { opacity: 1; }
+.dark .station-foot, .dark .station-lid { background: var(--block); }
+
+.station-back { position: absolute; left: 50%; bottom: calc(var(--hang) + var(--d) / 2 - var(--hole)); width: calc(var(--hole) * 2); height: calc(var(--hole) * 2); margin-left: calc(var(--hole) * -1); border-radius: 50%; }
+.station-spot .station-back { bottom: calc(var(--d) / 2 - var(--hole)); background: #0f1a26; }
+.station-spot { z-index: 1; height: 0; }
+.station-glass { background: linear-gradient(to bottom, rgba(15, 26, 38, 0.5), transparent 46%); box-shadow: inset 0 0 0 1px rgba(242, 242, 238, 0.12); }
+.station-ring { position: absolute; left: 50%; bottom: calc(var(--hang) - var(--d) * 0.321); width: calc(var(--d) * 1.6425); height: calc(var(--d) * 1.6425); margin-left: calc(var(--d) * -0.82125); opacity: 0; }
+.station[aria-selected='true'] .station-ring { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stations-lane { transition: translate 1s var(--ease-glide); }
+  .stations-token { transition: rotate 1s var(--ease-glide); }
+  .station-lid { transition: translate 600ms var(--ease-enter); }
+  .station-ask, .station-ring { transition: opacity 240ms var(--ease-enter); }
+  /* The window lights up when the token gets there, not when it leaves. */
+  .station[aria-selected='true'] .station-ring { transition-delay: 620ms; }
+  .station[aria-selected='true'] .station-lid { transition-delay: 260ms; }
+}
+
+/* -------------------------------------------------------------- a score, as a length of rail ---
+   0 to 1000 is the whole width. The rail is laid as far as the score reaches and the token
+   stands at its end; the rest of the way is only marked out. */
+.score-rail { --coin: 28px; --bar: 9px; position: relative; height: calc(var(--coin) + var(--bar)); margin-right: calc(var(--coin) / 2); }
+.score-rail-lg { --coin: 52px; --bar: 15px; }
+.score-rail::before { content: ''; position: absolute; inset: auto 0 0; height: var(--bar); background: color-mix(in srgb, var(--foreground) 9%, transparent); border-radius: 2px; }
+.score-rail-laid { position: absolute; left: 0; bottom: 0; width: calc(var(--to) * 1%); height: var(--bar); border-radius: 2px; background: linear-gradient(to bottom, var(--rail-edge) 0%, var(--rail-top) 8%, var(--rail-top) 24%, var(--rail-front) 38%, var(--rail-front) 84%, var(--rail-foot) 100%); }
+.score-rail-coin { position: absolute; bottom: calc(var(--bar) - 1px); left: calc(var(--to) * 1%); width: var(--coin); height: var(--coin); margin-left: calc(var(--coin) / -2); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.22)); }
+
+/* ------------------------------------------------------------------ the two smaller gates --- */
+.explorer-gate { --u: 0.46px; }
+@media (min-width: 640px) { .explorer-gate { --u: 0.54px; } }
+@media (min-width: 1024px) { .explorer-gate { --u: 0.59px; } }
+@media (min-width: 1024px) and (max-height: 760px) { .explorer-gate { --u: 0.52px; } }
+.story-gate { --u: 0.5px; }
+@media (min-width: 640px) { .story-gate { --u: 0.6px; } }
+@media (min-width: 1024px) { .story-gate { --u: min(0.68px, calc((100svh - 300px) / 760)); } }
+}

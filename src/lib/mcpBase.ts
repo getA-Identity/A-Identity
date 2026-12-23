@@ -43,7 +43,7 @@ export const ASP_BASE = import.meta.env.PROD ? '/asp' : 'https://a-identity-asp.
 /**
  * User-facing copy when a backend request fails. Honest and plain: on prod the app
  * uses a same-origin proxy, so "run the server / npm run dev" is wrong and confusing
- * to a judge. The free-tier backend usually just needs a few seconds to wake.
+ * to a reader. The backend usually just needs a few seconds to wake.
  */
 export const BACKEND_UNREACHABLE =
-  'The backend is waking up or briefly unreachable (free tier). Give it a few seconds and refresh.'
+  'Our server is waking up or briefly unreachable. Give it a few seconds and refresh.'

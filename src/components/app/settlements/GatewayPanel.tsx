@@ -1,10 +1,8 @@
 import { useState } from 'react'
-import { Globe, ExternalLink, Loader2, ArrowRight, Zap } from 'lucide-react'
 import { apiFetch } from '../../../lib/api'
 import { Button } from '../../ui/button'
 import { authHeaders } from '../../../store/auth'
-import { DataRow } from '../../ui/data-row'
-import { Panel } from '../../ui/panel'
+import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
 type Result =
   | { executed: false; reason: string; gatewayWallet: string }
@@ -44,9 +42,9 @@ export default function GatewayPanel() {
         setError('Sign in with a wallet or email link to move real USDC (guests are read-only).')
         return
       }
-      setResult((await res.json()) as Result)
+      setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the Gateway transfer (the backend may be waking up, try again).')
+      setError('Could not run the Gateway transfer (our server may be waking up, try again).')
     } finally {
       setBusy(false)
     }
@@ -55,99 +53,45 @@ export default function GatewayPanel() {
   const minted = result?.executed && result.baseMint?.minted
 
   return (
-<Panel className="mt-8">
-      <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ok/10 text-ok">
-          <Globe size={18} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-foreground">Chain-abstracted USDC (Circle Gateway)</h3>
-          <p className="mt-0.5 text-sm text-foreground/55">
-            Your agent's USDC isn't stuck on one chain. One click moves it from Arc to Base Sepolia
-            via Circle Gateway, minted on Base in under 500 ms, <b>gaslessly</b> (no wallet or gas there).
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <label className="text-xs font-semibold text-foreground/50">Amount</label>
-        <div className="flex items-center gap-1 rounded-xl border border-border bg-background/40 px-3 py-2">
-          <span className="text-sm text-foreground/50">$</span>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="w-20 bg-transparent text-sm outline-none"
-          />
-          <span className="text-xs font-semibold text-usdc">USDC</span>
-        </div>
-        <Button type="button" variant="inverse" size="sm" className="text-sm" onClick={run} disabled={busy}>
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
-          {busy ? 'Moving Arc to Base' : 'Send USDC to Base (gasless)'}
+    <DemoPanel
+      title="One balance, spent on another chain (Circle Gateway)"
+      says="The agent keeps its USDC on Arc and pays out on Base Sepolia. It needs no wallet and no gas there."
+      more={
+        <p>
+          Your agent's USDC isn't stuck on one chain. One click moves it from Arc to Base Sepolia via Circle Gateway,
+          minted on Base in under 500 ms, gaslessly (no wallet or gas there).
+        </p>
+      }
+    >
+      <DemoRow>
+        <DemoAmount label="Amount" value={amount} onChange={setAmount} step="0.01" />
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} className="min-h-12">
+          {busy ? 'Moving from Arc to Base...' : 'Send it to Base Sepolia'}
         </Button>
-      </div>
+      </DemoRow>
 
-      {error && <div className="mt-4 rounded-xl border border-warn/35 bg-warn/[0.08] p-3 text-sm text-foreground/70">{error}</div>}
-
-      {result && result.executed === false && (
-        <div className="mt-4 rounded-xl border border-border bg-background/40 p-3 text-sm text-foreground/70">
-          Prepared (no signer configured on the server): {result.reason}
-        </div>
-      )}
-
+      {error && <DemoError>{error}</DemoError>}
+      {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
       {result && result.executed && (
-        <div className="mt-4 space-y-2 text-sm">
-          <DataRow label="Unified balance (Arc)" value={`${result.unifiedBalanceUsd.toFixed(4)} USDC`} />
-          {result.deposit && (
-            <DataRow
-              label={`Deposited ${result.deposit.amountUsd} USDC to Gateway`}
-              link={result.deposit.explorerUrl}
-              linkText="tx"
-            />
-          )}
+        <DemoLines>
+          <DemoLine aside={`${result.unifiedBalanceUsd.toFixed(4)} USDC`}>The balance on Arc was read.</DemoLine>
+          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>{result.deposit.amountUsd} USDC was put into Gateway.</DemoLine>}
           {result.transfer.error ? (
-            <div className="rounded-lg border border-danger/30 bg-danger/[0.08] px-3 py-2 text-danger">
-              Transfer failed: {result.transfer.error}
-            </div>
+            <DemoLine state="fail">The transfer failed: {result.transfer.error}</DemoLine>
           ) : (
-            <DataRow
-              label={`Forwarded ${result.amountUsd} USDC -> ${result.transfer.destination}`}
-              value={result.transfer.forwardingFee ? `fee ~$${result.transfer.forwardingFee}` : undefined}
-              badge={<span className="font-mono text-[10px] text-foreground/40">{result.transfer.transferId?.slice(0, 8)}...</span>}
-            />
+            <DemoLine
+              aside={[result.transfer.forwardingFee && `fee ~${result.transfer.forwardingFee} USDC`, result.transfer.transferId && `id ${result.transfer.transferId.slice(0, 8)}...`].filter(Boolean).join(', ') || undefined}
+            >
+              {result.amountUsd} USDC was forwarded to {result.transfer.destination}.
+            </DemoLine>
           )}
           {result.baseMint && (
-            <div
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
-                minted ? 'border-ok/30 bg-ok/[0.08]' : 'border-warn/35 bg-warn/[0.08]'
-              }`}
-            >
-              {minted ? <Zap size={14} className="text-ok" /> : <Loader2 size={14} className="animate-spin text-warn" />}
-              <span className="text-foreground/75">
-                {minted ? (
-                  <>
-                    Minted on Base Sepolia: balance {result.baseMint.beforeUsd} then <b>{result.baseMint.afterUsd}</b> USDC,
-                    gasless
-                  </>
-                ) : (
-                  'Transfer submitted, minting on Base'
-                )}
-              </span>
-              <a
-                href={result.baseMint.explorerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ml-auto inline-flex items-center gap-0.5 text-[11px] font-semibold text-accent hover:underline"
-              >
-                Basescan <ExternalLink size={9} />
-              </a>
-            </div>
+            <DemoLine state={minted ? 'done' : 'wait'} href={result.baseMint.explorerUrl} link="See it on Basescan">
+              {minted ? `Minted on Base Sepolia without gas. The balance there went from ${result.baseMint.beforeUsd} to ${result.baseMint.afterUsd} USDC.` : 'The transfer is sent. Base is still minting it.'}
+            </DemoLine>
           )}
-        </div>
+        </DemoLines>
       )}
-    </Panel>
+    </DemoPanel>
   )
 }
-

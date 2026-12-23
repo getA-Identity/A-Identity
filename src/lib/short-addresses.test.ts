@@ -71,3 +71,9 @@ test('every category and question on /faq has an address of its own', () => {
   const ids = [...GROUPS.map((g) => g.category), ...FAQ_ITEMS.map((i) => i.q)].map(faqSlug)
   assert.deepEqual(ids.filter((id, i) => !id || ids.indexOf(id) !== i), [])
 })
+
+test('an address with no saved page is answered by the empty shell, not by the saved home page', () => {
+  const { rewrites } = JSON.parse(read('vercel.json')) as { rewrites: { source: string; destination: string }[] }
+  assert.deepEqual(rewrites.at(-1), { source: '/(.*)', destination: '/shell.html' })
+  assert.match(read('scripts/apply-prerender.mjs'), /writeFileSync\(join\(DIST, 'shell\.html'\), freshShell\)/)
+})

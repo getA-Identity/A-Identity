@@ -1,14 +1,11 @@
-import { Bot, ChevronDown } from 'lucide-react'
 import { useSelectedAgent } from '../../store/agent'
 import { cn } from '../../lib/utils'
 
 /**
- * The console's one agent picker, bound to the shared selection.
+ * Which agent the money screens are about. One choice, shared by all of them.
  *
- * Renders nothing for a single-agent account: a dropdown with one option is
- * noise. Visually it is a proper control now (icon, label, roomy hit target,
- * custom chevron) rather than a bare native select; the native element stays
- * underneath for keyboard and screen-reader behaviour.
+ * An account with one agent has nothing to choose, so it shows nothing. The control is the
+ * browser's own select, which every phone and every screen reader already knows how to open.
  */
 export default function AgentSelect({
   agents,
@@ -24,31 +21,24 @@ export default function AgentSelect({
 
   if (agents.length < 2) return null
 
-  const options = agents.map((a) => (
-    <option key={a.id} value={a.id}>
-      {a.name}
-    </option>
-  ))
-
   return (
-    <div className={cn(inline ? 'inline-flex items-center gap-2.5' : 'mt-5 flex items-center gap-2.5', className)}>
-      <span className="flex items-center gap-1.5 text-sm font-bold text-foreground/70">
-        <Bot size={16} className="text-accent" /> Agent
-      </span>
-      <div className="group relative min-w-0">
+    <div className={cn(inline ? 'inline-flex max-w-full' : 'flex', 'items-center gap-3', className)}>
+      <label htmlFor="agent-select" className="text-base font-medium">
+        Agent
+      </label>
+      <div className="relative min-w-0">
         <select
           id="agent-select"
-          aria-label="Selected agent"
           value={agentId}
           onChange={(e) => setAgentId(e.target.value)}
-          className="w-full min-w-[220px] cursor-pointer appearance-none rounded-xl border border-border bg-card py-2.5 pl-3.5 pr-10 text-sm font-semibold text-foreground shadow-sm outline-none transition-colors duration-[120ms] hover:border-foreground/25 focus:border-accent [background-image:none]"
+          className="min-h-11 w-full min-w-[200px] max-w-[320px] cursor-pointer appearance-none truncate rounded-full bg-card py-2 pl-5 pr-11 text-base text-foreground transition-colors duration-150 hover:bg-foreground/[0.07]"
         >
-          {options}
+          {agents.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
         </select>
-        <ChevronDown
-          size={15}
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-foreground/45 transition-transform duration-[240ms] group-focus-within:rotate-180"
-        />
       </div>
     </div>
   )

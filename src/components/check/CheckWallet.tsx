@@ -9,7 +9,7 @@ import { shortAddress } from './format'
 import { CheckWalletContext, useCheckWallet, type Balance, type CheckWallet } from './walletContext'
 
 /**
- * The Algorand wallet /check/algorand pays from. Connected once, from the wallet bar or from
+ * The Algorand wallet /check/algorand pays from. Connected once, from the bar beside the paid checks or from
  * the first Pay; remembered for this tab (which wallet, never an address) and picked up again
  * silently on load where the wallet can do that without a prompt (Pera and Defly keep a
  * session; Lute has none to resume, so it asks again). Nothing is ever picked for the
@@ -208,6 +208,13 @@ function WalletList({
   onStopWaiting: () => void
   onClose: () => void
 }) {
+  // The keyboard starts inside the list, not on the page behind it, and goes back where it was.
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    box.current?.focus()
+    return () => before?.focus?.()
+  }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -217,33 +224,35 @@ function WalletList({
   }, [onClose])
   const busyName = ALGORAND_WALLETS.find((w) => w.id === busy)?.name
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/45 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#0e161e]/60 p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="algorand-wallet-title"
-        className="w-full max-w-sm overflow-hidden rounded-3xl border border-border bg-card shadow-xl"
+        className="w-full max-w-[420px] overflow-hidden rounded-[28px] bg-card text-foreground outline-hidden"
+        ref={box}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 px-5 pt-5">
+        <div className="flex items-start justify-between gap-4 px-7 pt-6">
           <div>
-            <h3 id="algorand-wallet-title" className="text-lg font-bold tracking-tight text-foreground">
+            <h3 id="algorand-wallet-title" className="text-2xl font-semibold tracking-[-0.024em]">
               {list.mode === 'pay' ? 'Pay with' : 'Connect a wallet'}
             </h3>
-            <p className="mt-0.5 text-sm text-foreground/55">Pick the Algorand wallet that holds your USDC.</p>
+            <p className="mt-1 text-[15px] text-foreground/75">Pick the Algorand wallet that holds your USDC.</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border text-foreground/50 transition-colors hover:text-foreground"
+            className="-mr-2 -mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-foreground/[0.07] transition-colors hover:bg-foreground/[0.12] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <X size={15} />
+            <X size={18} />
           </button>
         </div>
-        <div className="flex flex-col gap-1 p-3">
+        <div className="flex flex-col gap-1 px-4 pb-2 pt-4">
           {error && (
-            <p role="alert" className="mb-1 rounded-xl border border-danger/25 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger">
+            <p role="alert" className="mb-1 rounded-2xl bg-danger/10 px-4 py-3 text-[15px] font-medium text-danger">
               {error}
             </p>
           )}
@@ -253,34 +262,34 @@ function WalletList({
               type="button"
               onClick={() => onPick(w.id)}
               disabled={busy !== null}
-              className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-foreground/[0.04] disabled:opacity-50"
+              className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-foreground/[0.06] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-background/60">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-foreground/[0.07]">
                 {busy === w.id ? (
-                  <Loader2 size={18} className="animate-spin text-accent" />
+                  <Loader2 size={18} className="animate-spin text-accent motion-reduce:animate-none dark:text-[#b79cff]" />
                 ) : w.kind === 'mobile' ? (
-                  <QrCode size={18} className="text-foreground/55" />
+                  <QrCode size={19} className="text-foreground/75" />
                 ) : (
-                  <Wallet size={18} className="text-foreground/55" />
+                  <Wallet size={19} className="text-foreground/75" />
                 )}
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold text-foreground">{w.name}</span>
-                <span className="block text-[11px] text-foreground/50">{w.kind === 'mobile' ? 'Phone app, scan a code' : 'Browser extension'}</span>
+                <span className="block text-[17px] font-medium">{w.name}</span>
+                <span className="block text-[15px] text-foreground/75">{w.kind === 'mobile' ? 'Phone app, scan a code' : 'Browser extension'}</span>
               </span>
             </button>
           ))}
           {busy && (
-            <div className="mt-1 flex items-center justify-between gap-3 rounded-2xl border border-border bg-background/60 px-3.5 py-2.5 text-xs text-foreground/60">
+            <div className="mt-1 flex items-center justify-between gap-3 rounded-2xl bg-foreground/[0.06] px-4 py-2 text-[15px] leading-snug text-foreground/80">
               <span>Waiting for {busyName ?? 'your wallet'}. If it opened a prompt, finish it there.</span>
-              <button type="button" onClick={onStopWaiting} className="shrink-0 font-semibold text-foreground/70 underline underline-offset-2 hover:text-foreground">
+              <button type="button" onClick={onStopWaiting} className="inline-flex min-h-11 shrink-0 items-center font-medium underline underline-offset-4">
                 Cancel
               </button>
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2 border-t border-border px-5 py-3 text-[11px] text-foreground/50">
-          <Lock size={12} className="shrink-0" />
+        <div className="flex items-center gap-2.5 px-7 pb-6 pt-3 text-[15px] leading-snug text-foreground/75">
+          <Lock size={16} className="shrink-0" aria-hidden="true" />
           {list.mode === 'pay'
             ? `You approve one ${list.price} USDC payment in your wallet. Network fees are covered.`
             : 'Connecting shares your address only. You approve every payment in your wallet.'}
@@ -296,35 +305,33 @@ function balanceText(b: Balance | null, address: string): string | null {
   return b.holding.optedIn ? `${formatUsdc(holdingUsdc(b.holding))} USDC` : 'No USDC'
 }
 
-/** The wallet bar at the top of /check/algorand: connect, or the connected address, its USDC, and Disconnect. */
+/** The wallet bar beside the paid checks: connect, or the connected address, its USDC, and Disconnect. */
 export function WalletBar() {
   const { wallet, restoring, balance, openConnect, disconnect, paying } = useCheckWallet()
   if (!wallet) {
     return (
-      <div className="flex justify-end">
-        <Button type="button" variant="outline" size="sm" onClick={openConnect} disabled={restoring}>
-          {restoring ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />}
-          Connect wallet
-        </Button>
-      </div>
+      <Button type="button" variant="secondary" onClick={openConnect} disabled={restoring}>
+        {restoring ? <Loader2 size={17} className="animate-spin motion-reduce:animate-none" /> : <Wallet size={17} aria-hidden="true" />}
+        Connect wallet
+      </Button>
     )
   }
   const usdc = balanceText(balance, wallet.address)
   return (
-    <div className="flex justify-end">
+    <div className="max-w-full">
       <div
         role="group"
         aria-label="Your Algorand wallet"
-        className="flex max-w-full items-center gap-2 rounded-full border border-border bg-card py-1 pl-3 pr-1 text-xs"
+        className="flex max-w-full items-center gap-2 rounded-full bg-card py-1 pl-4 pr-1 text-[15px]"
       >
-        <Wallet size={14} className="shrink-0 text-accent" aria-hidden="true" />
-        <span className="hidden text-foreground/55 sm:inline">{wallet.name}</span>
-        <span className="font-mono font-semibold text-foreground" title={wallet.address}>
+        <Wallet size={17} className="shrink-0 text-foreground/75" aria-hidden="true" />
+        <span className="hidden text-foreground/75 sm:inline">{wallet.name}</span>
+        <span className="font-mono text-sm" title={wallet.address}>
           {shortAddress(wallet.address)}
         </span>
-        <span className="h-3.5 w-px shrink-0 bg-border" aria-hidden="true" />
+        <span className="h-4 w-px shrink-0 bg-foreground/20" aria-hidden="true" />
         {usdc ? (
-          <span className="whitespace-nowrap tabular-nums text-foreground/75">{usdc}</span>
+          <span className="whitespace-nowrap tabular-nums text-foreground/85">{usdc}</span>
         ) : (
           <span className="h-3 w-14 animate-pulse rounded bg-foreground/[0.08]" aria-label="Reading your USDC balance" />
         )}
@@ -332,7 +339,7 @@ export function WalletBar() {
           type="button"
           onClick={disconnect}
           disabled={paying}
-          className="rounded-full px-2.5 py-1.5 font-semibold text-foreground/60 transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-40"
+          className="min-h-11 rounded-full px-3 font-medium text-foreground/80 transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
           Disconnect
         </button>

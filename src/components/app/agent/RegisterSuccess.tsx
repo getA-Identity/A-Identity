@@ -1,7 +1,10 @@
-import { BadgeCheck, CheckCircle2, ShieldCheck } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { BadgeCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { CopyButton } from '../../site/CopyButton'
+import { Owl, OwlOnDisc } from '../../site/Owl'
 import { Button } from '../../ui/button'
-import { OwlMascot } from '../../brand/OwlMascot'
+import TextLink from '../TextLink'
 
 /** A hosted wallet created with the agent, and what became of its starter funding. */
 export type HostedWallet = {
@@ -14,11 +17,10 @@ export type HostedWallet = {
 }
 
 /**
- * The registered outcome card RegisterForm early-returns into: confirms the
- * new agent, shows the hosted wallet it was given (or the browser-key wallet),
- * then offers the real follow-ups (anchor on Arc, and for a browser key, prove
- * wallet control for KYA). Pure props component: every hook and async handler
- * stays in RegisterForm so the wizard's hook order never changes.
+ * What RegisterForm shows once the agent exists: what really happened, the hosted wallet it was
+ * given (or the wallet whose key the owner holds), then the two things left to do, anchoring it on
+ * Arc and, for a browser key, proving control of the wallet. The state and the handlers live in
+ * RegisterForm.
  */
 export default function RegisterSuccess({
   name,
@@ -54,168 +56,139 @@ export default function RegisterSuccess({
   proveKya: () => void
   onClose: () => void
 }) {
-  return (
-    <div className="relative mt-5 overflow-hidden rounded-2xl border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/50 p-6">
-      {/* The owl marks the good outcome. Decorative, so it stays out of the a11y tree and
-          never overlaps the text: it sits in the card's empty top-right corner. */}
-      <OwlMascot
-        variant="geometric"
-        width={264}
-        className="pointer-events-none absolute -right-14 -top-16 hidden w-[264px] select-none opacity-90 sm:block"
-      />
-      <div className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300">
-        <CheckCircle2 size={18} /> {name} is registered.
-      </div>
-      <ul className="mt-3 flex flex-col gap-1.5 text-sm text-foreground/70">
-        <li>Permissions set (daily cap, auto-approve).</li>
-        {hosted &&
-          (hosted.funded && 'txHash' in hosted.funded ? (
-            hosted.funded.unconfirmed ? (
-              <li>It has a hosted wallet. Its test USDC was sent and is waiting for the chain to confirm.</li>
-            ) : (
-              <li>It has a hosted wallet with test USDC, so it can pay within your limits.</li>
-            )
-          ) : hosted.fundingUnknown ? (
-            <li>It has a hosted wallet. Open Wallet to see whether its test USDC arrived.</li>
-          ) : (
-            <li>It has a hosted wallet. It needs test USDC before it can pay.</li>
-          ))}
-        {hostedNote && <li>It has no wallet yet. {hostedNote}</li>}
-        {wallet && (kya?.verified ? <li>KYA verified: wallet control proven.</li> : <li>KYA pending: prove the agent controls its wallet below.</li>)}
-        {wallet && <li>Wallet {wallet.address.slice(0, 10)}... is assigned to it.</li>}
-        {wallet && ownFunding && 'txHash' in ownFunding && (
-          <li>
+  const facts: { id: string; text: ReactNode; title?: string }[] = [{ id: 'limits', text: 'Permissions set (daily cap, auto-approve).' }]
+  if (hosted)
+    facts.push({
+      id: 'hosted',
+      text:
+        hosted.funded && 'txHash' in hosted.funded
+          ? hosted.funded.unconfirmed
+            ? 'It has a hosted wallet. Its test USDC was sent and is waiting for the chain to confirm.'
+            : 'It has a hosted wallet with test USDC, so it can pay within your limits.'
+          : hosted.fundingUnknown
+            ? 'It has a hosted wallet. Open Wallet to see whether its test USDC arrived.'
+            : 'It has a hosted wallet. It needs test USDC before it can pay.',
+    })
+  if (hostedNote) facts.push({ id: 'no-wallet', text: `It has no wallet yet. ${hostedNote}` })
+  if (wallet) {
+    facts.push({ id: 'kya', text: kya?.verified ? 'KYA verified: wallet control proven.' : 'KYA pending: prove the agent controls its wallet below.' })
+    facts.push({ id: 'wallet', text: `Wallet ${wallet.address.slice(0, 10)}... is assigned to it.` })
+    if (ownFunding && 'txHash' in ownFunding)
+      facts.push({
+        id: 'funding',
+        text: (
+          <>
             {ownFunding.unconfirmed
               ? `${ownFunding.amountUsd} test USDC was sent to it and is waiting for the chain to confirm.`
               : `${ownFunding.amountUsd} test USDC arrived in it.`}{' '}
-            <a href={ownFunding.explorerUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-usdc hover:underline">
-              View the transfer
-            </a>
-          </li>
-        )}
-        {wallet && ownFunding && 'error' in ownFunding && <li title={ownFunding.detail}>{ownFunding.error}</li>}
-        {!anchored && <li>On-chain anchor is queued. Anchor it on Arc to mint a real ERC-8004 identity.</li>}
-      </ul>
+            <TextLink href={ownFunding.explorerUrl}>View the transfer</TextLink>
+          </>
+        ),
+      })
+    if (ownFunding && 'error' in ownFunding) facts.push({ id: 'funding', text: ownFunding.error, title: ownFunding.detail })
+  }
+  if (!anchored) facts.push({ id: 'anchor', text: 'On-chain anchor is queued. Anchor it on Arc to mint a real ERC-8004 identity.' })
 
-      {/* The hosted wallet: its address, and whether the starter funding arrived */}
+  return (
+    <div className="mt-8">
+      <div className="grid items-center gap-x-8 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <OwlOnDisc className="w-fit">
+          <Owl pose="ok" width={170} decorative />
+        </OwlOnDisc>
+        <div className="min-w-0">
+          <h3 role="status" className="text-[clamp(1.5rem,1.3rem+1vw,2.125rem)] font-semibold leading-[1.1] tracking-[-0.026em] [overflow-wrap:anywhere]">
+            {name} is registered.
+          </h3>
+          <ul className="mt-3 flex flex-col gap-1.5 text-base leading-relaxed text-foreground/80">
+            {facts.map((f) => (
+              <li key={f.id} title={f.title}>
+                {f.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* The hosted wallet: its address, and whether the starter funding arrived. */}
       {hosted && (
-        <div className="mt-4 rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <ShieldCheck size={16} className="text-accent" /> Hosted wallet on Arc testnet
+        <div className="mt-7 rounded-[20px] bg-foreground/[0.05] p-5">
+          <p className="text-[17px] font-semibold">Hosted wallet on Arc testnet</p>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
+            <span className="break-all font-mono text-[15px]">{hosted.address}</span>
+            <CopyButton value={hosted.address} what="the wallet address" className="-ml-4 sm:ml-0" />
           </div>
-          <div className="mt-1 break-all font-mono text-xs text-foreground/80">{hosted.address}</div>
           {hosted.funded && 'txHash' in hosted.funded ? (
-            <p className="mt-2 text-xs text-ok">
-              {hosted.funded.unconfirmed
-                ? `${hosted.funded.amountUsd} test USDC was sent and is waiting for the chain to confirm.`
-                : `${hosted.funded.amountUsd} test USDC arrived.`}{' '}
-              <a href={hosted.funded.explorerUrl} target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">
-                View the transfer
-              </a>
+            <p className="mt-2 text-base text-ok">
+              {hosted.funded.unconfirmed ? `${hosted.funded.amountUsd} test USDC was sent and is waiting for the chain to confirm.` : `${hosted.funded.amountUsd} test USDC arrived.`}{' '}
+              <TextLink href={hosted.funded.explorerUrl}>View the transfer</TextLink>
             </p>
           ) : hosted.funded && 'error' in hosted.funded ? (
-            <p className="mt-2 text-xs text-warn" title={hosted.funded.detail}>
-              {hosted.funded.error}{' '}
-              <a href="https://faucet.circle.com" target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">
-                Open the faucet
-              </a>
+            <p className="mt-2 text-base text-warn" title={hosted.funded.detail}>
+              {hosted.funded.error} <TextLink href="https://faucet.circle.com">Open the faucet</TextLink>
             </p>
           ) : hosted.fundingUnknown ? (
-            <p className="mt-2 text-xs text-foreground/60">
-              The answer about its starter funding did not come back. Open Wallet to see its balance.
-            </p>
+            <p className="mt-2 text-base text-foreground/80">The answer about its starter funding did not come back. Open Wallet to see its balance.</p>
           ) : null}
-          <p className="mt-2 text-[11px] text-foreground/50">
-            Circle holds this wallet's key and A-Identity moves funds only within the limits you set. It has no key of
-            its own to prove, so this agent cannot be KYA verified or listed for hire. That needs an agent registered
-            with your own key.
+          <p className="mt-3 max-w-[70ch] text-[15px] leading-relaxed text-foreground/75">
+            Circle holds this wallet's key and A-Identity moves funds only within the limits you set. It has no key of its own to prove, so this agent cannot be KYA verified or listed for hire. That needs an agent registered with your own key.
           </p>
         </div>
       )}
 
-      {/* On-chain anchor: real ERC-8004 registration on Arc, human-triggered */}
-      {anchored ? (
-        <div className="mt-4 rounded-xl border border-usdc/25 bg-usdc/[0.05] p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-usdc">
-            <BadgeCheck size={16} /> Anchored on Arc: ERC-8004 id #{anchored.onchainAgentId ?? '?'}
-          </div>
-          {anchored.onchainExplorer && (
-            <a
-              href={anchored.onchainExplorer}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-block break-all text-xs font-semibold text-usdc hover:underline"
-            >
-              View transaction on the Arc explorer
-            </a>
-          )}
-        </div>
-      ) : (
-        <div className="mt-4">
-          <button
-            type="button"
-            onClick={anchorOnchain}
-            disabled={anchorBusy}
-            className="rounded-full border border-usdc/30 px-4 py-2 text-sm font-semibold text-usdc transition-colors hover:bg-usdc/5 disabled:opacity-50"
-          >
-            {anchorBusy ? 'Anchoring on Arc...' : 'Anchor on Arc (register on-chain)'}
-          </button>
-          {anchorNote && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{anchorNote}</p>}
-        </div>
-      )}
-
-      {/* KYA: prove the agent controls its wallet (real signature, not a stamp) */}
-      {wallet && (
-        <div className="mt-4">
-          {kya?.verified ? (
-            <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/60 dark:bg-emerald-500/10 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                <BadgeCheck size={16} /> KYA verified: wallet control proven
-              </div>
-              {kya.onchainExplorer ? (
-                <a
-                  href={kya.onchainExplorer}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1 inline-block break-all text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:underline"
-                >
-                  Attested on-chain: ERC-8004 ValidationRegistry (view tx)
-                </a>
-              ) : (
-                <p className="mt-1 text-xs text-foreground/45">Anchor on Arc to also record this on the ERC-8004 ValidationRegistry.</p>
-              )}
-            </div>
+      {/* What is left to do: the real ERC-8004 registration, pressed by a person, and for a
+          browser key the proof that the agent controls its wallet. */}
+      <div className="mt-7 border-t border-foreground/15" aria-live="polite">
+        <div className="border-b border-foreground/15 py-5">
+          {anchored ? (
+            <>
+              <p className="flex items-center gap-2.5 text-[17px] font-medium">
+                <BadgeCheck size={20} aria-hidden="true" className="shrink-0 text-ok" /> Anchored on Arc: ERC-8004 id #{anchored.onchainAgentId ?? '?'}
+              </p>
+              {anchored.onchainExplorer && <TextLink href={anchored.onchainExplorer}>View transaction on the Arc explorer</TextLink>}
+            </>
           ) : (
             <>
-              <button
-                type="button"
-                onClick={proveKya}
-                disabled={kyaBusy}
-                className="rounded-full border border-emerald-300 px-4 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 transition-colors hover:bg-emerald-50 disabled:opacity-50"
-              >
-                {kyaBusy ? 'Proving wallet control...' : 'Prove wallet control (KYA)'}
-              </button>
-              <p className="mt-2 text-xs text-foreground/45">
-                Signs a challenge with your agent's wallet key (in your browser)
-                {anchored ? ' and records it on the ERC-8004 ValidationRegistry.' : '. Anchor first for an on-chain attestation.'}
-              </p>
-              {kyaNote && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">{kyaNote}</p>}
+              <Button type="button" variant="secondary" onClick={anchorOnchain} disabled={anchorBusy}>
+                {anchorBusy ? 'Anchoring on Arc...' : 'Anchor on Arc (register on-chain)'}
+              </Button>
+              {anchorNote && <p className="mt-3 text-base text-warn">{anchorNote}</p>}
             </>
           )}
         </div>
-      )}
+        {wallet && (
+          <div className="border-b border-foreground/15 py-5">
+            {kya?.verified ? (
+              <>
+                <p className="flex items-center gap-2.5 text-[17px] font-medium">
+                  <BadgeCheck size={20} aria-hidden="true" className="shrink-0 text-ok" /> KYA verified: wallet control proven
+                </p>
+                {kya.onchainExplorer ? (
+                  <TextLink href={kya.onchainExplorer}>Attested on-chain: ERC-8004 ValidationRegistry (view tx)</TextLink>
+                ) : (
+                  <p className="mt-1 text-[15px] text-foreground/75">Anchor on Arc to also record this on the ERC-8004 ValidationRegistry.</p>
+                )}
+              </>
+            ) : (
+              <>
+                <Button type="button" variant="secondary" onClick={proveKya} disabled={kyaBusy}>
+                  {kyaBusy ? 'Proving wallet control...' : 'Prove wallet control (KYA)'}
+                </Button>
+                <p className="mt-3 text-[15px] leading-relaxed text-foreground/75">
+                  Signs a challenge with your agent's wallet key (in your browser)
+                  {anchored ? ' and records it on the ERC-8004 ValidationRegistry.' : '. Anchor first for an on-chain attestation.'}
+                </p>
+                {kyaNote && <p className="mt-2 text-base text-warn">{kyaNote}</p>}
+              </>
+            )}
+          </div>
+        )}
+      </div>
 
-      <div className="mt-4 flex gap-3">
-        <Button asChild size="sm" className="text-sm">
-          {hosted ? <Link to="/app/wallet">Open its wallet</Link> : <Link to="/app/marketplace">See it in Agent House</Link>}
-        </Button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-full border border-foreground/15 px-4 py-2 text-sm font-semibold text-foreground/70"
-        >
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button asChild>{hosted ? <Link to="/app/wallet">Open its wallet</Link> : <Link to="/app/marketplace">See it in Agent House</Link>}</Button>
+        <Button type="button" variant="ghost" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
     </div>
   )
