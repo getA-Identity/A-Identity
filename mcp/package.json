@@ -28,7 +28,7 @@
     "@circle-fin/adapter-viem-v2": "^1.20.7",
     "@circle-fin/app-kit": "^1.24.2",
     "@circle-fin/bridge-kit": "^1.17.5",
-    "@circle-fin/developer-controlled-wallets": "^10.8.0",
+    "@circle-fin/developer-controlled-wallets": "^10.8.2",
     "@circle-fin/x402-batching": "^4.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@stellar/stellar-sdk": "^17.5.0",
