@@ -18,7 +18,7 @@
  *   and the price list in asp/ are imported read-only
  *   and byte-for-byte untouched; the Arc-testnet demo in nanopay.ts is not repointed.
  */
-import { getChain, getChainById, tokenUnits, fromTokenUnits, type ChainDescriptor } from '../chains/index.js'
+import { getChain, getChainById, tokenUnits, type ChainDescriptor } from '../chains/index.js'
 import { txUrl } from '../chains/explorer.js'
 import { isRetired, retiredPayToRefusal, retiredPublic } from '../chains/retired.js'
 import { PRICES } from '../asp/payment.js'
@@ -811,11 +811,6 @@ export async function refreshCreditedRows(deps: RailDeps = {}, limit = 25): Prom
     }),
   )
   return { checked: pending.length, upgraded }
-}
-
-/** USD value of a base-unit amount, for display next to a settlement. */
-export function usdOf(record: GatewaySettlementRecord): number {
-  return fromTokenUnits(record.assetDecimals, BigInt(record.value))
 }
 
 // ── OpenAPI, the listing prerequisite ─────────────────────────────────────────────

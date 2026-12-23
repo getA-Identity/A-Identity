@@ -4,7 +4,6 @@
  * Layering: L2 domain module; imports ./core.js and flat ../ modules only.
  */
 import { state, type PlatformAgent } from './core.js'
-import type { Task } from '../marketplace.js'
 import { computeAgentReputation } from '../reputation.js'
 import { resolveActionPolicy } from '../policy/index.js'
 import { classifySybil, type SybilSignals } from '../asp/risk.js'

@@ -21,8 +21,6 @@
 import { CHAINS, getChain, getChainById, type ChainDescriptor } from './chains/index.js'
 import { evmPublicClient } from './chains/evm/client.js'
 
-export type SignatureMethod = 'wallet-signature' | 'erc1271-signature'
-
 export type SignatureVerdict =
   | { ok: true; method: 'wallet-signature' }
   | { ok: true; method: 'erc1271-signature'; chain: string }

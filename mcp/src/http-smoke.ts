@@ -89,7 +89,7 @@ async function main() {
   }
   // /api/reputation must ANSWER correctly, which for an agent that does not exist means a
   // clean found:false with a reason. This used to assert a numeric score for a seeded
-  // "aid/8" agent, but the fabricated demo agents were removed (data.ts AGENTS = []), so
+  // "aid/8" agent, but the fabricated demo agents were removed, so
   // that assertion could never pass again and the whole script died before its later
   // checks. Real reputation needs real state; a smoke test must not require invented data.
   const repRes = await fetch(`http://localhost:${PORT}/api/reputation?id=stellar:pubnet:aid/8`).then(

@@ -74,47 +74,6 @@ export type AgentIdentity = {
   }
 }
 
-export type AgentActionHistory = {
-  agentId: string
-  settledActions: number
-  disputes: number
-  registeredAt: string
-}
-
-/** No fabricated agents. Real agents are resolved on-chain (erc8004.ts) and listed
- *  from live platform state (http.ts). Kept as an empty typed export for consumers. */
-export const AGENTS: AgentIdentity[] = []
-
-/** No fabricated history. Reputation is computed from real platform settlements
- *  (platform.ts repOf) and real on-chain identity/validation. */
-const HISTORY: Record<string, AgentActionHistory> = {}
-
-export function resolveAgent(query: string): AgentIdentity | null {
-  const q = query.trim().toLowerCase()
-  return (
-    AGENTS.find(
-      (a) =>
-        a.agentId.toLowerCase() === q ||
-        `#${a.tokenId}` === q ||
-        String(a.tokenId) === q ||
-        a.owner.toLowerCase() === q ||
-        a.domain.toLowerCase() === q,
-    ) ?? null
-  )
-}
-
-export function getHistory(agentId: string): AgentActionHistory | null {
-  const agent = resolveAgent(agentId)
-  if (!agent) return null
-  return HISTORY[agent.agentId] ?? null
-}
-
-export function listAgents(chain?: string): AgentIdentity[] {
-  if (!chain) return AGENTS
-  const chainKey = chain.toLowerCase()
-  return AGENTS.filter((a) => a.chain === chainKey)
-}
-
 /**
  * The chains this server reports, DERIVED from the one source of truth
  * (`chains/registry.ts`). Adding a chain is a registry edit; this list, the

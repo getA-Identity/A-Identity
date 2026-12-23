@@ -255,8 +255,6 @@ export const MCP_TOOL_SCHEMAS = {
   verify_then_pay_receipt: verifyThenPayReceiptInput,
 } satisfies Record<string, z.ZodRawShape>
 
-export type McpToolName = keyof typeof MCP_TOOL_SCHEMAS
-
 /**
  * The schema for one tool as a STRICT object, for validating documentation.
  *

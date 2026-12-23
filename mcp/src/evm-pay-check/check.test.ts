@@ -14,7 +14,6 @@ import {
   isRevert,
   fold,
   lookalikeTier,
-  looksLike,
   parseQuery,
   payCheckChains,
   readChallenge,
@@ -200,7 +199,8 @@ test('parseQuery: the four shapes, and nothing else', () => {
   assert.equal(parseQuery('USDG'), null)
 })
 
-test('looksLike: a symbol or name that presents as the settlement dollar, folded for homoglyphs', () => {
+test('lookalikeTier: a symbol or name that presents as the settlement dollar, folded for homoglyphs', () => {
+  const looksLike = (...args: Parameters<typeof lookalikeTier>) => lookalikeTier(...args) !== null
   const usdg = { symbol: 'USDG', name: 'Global Dollar' }
   assert.equal(looksLike(usdg, { symbol: 'USDG', name: 'Totally Real' }), true)
   assert.equal(looksLike(usdg, { symbol: 'GD', name: 'Global Dollar' }), true)
