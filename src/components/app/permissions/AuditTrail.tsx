@@ -216,6 +216,10 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
     }
   }
 
+  // The card is about a policy the agent runs under, so it appears once there is one. It stays for
+  // an agent whose badge is already public, whose owner has to be able to take it back.
+  const showBadgeCard = badgePublic || (badge !== null && badge.level !== 'none' && badge.level !== 'unavailable')
+
   const absoluteBadgeUrl = badgeUrl ? `${window.location.origin}${badgeUrl}` : null
   // Links to the site rather than /explorer?q=<internal id>: an internal platform id does
   // not always resolve there, and a shared badge that lands on "not found" is worse than a
@@ -419,72 +423,74 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
       )}
 
       {/* Share card */}
-      <section className="mt-4 rounded-2xl border border-accent/20 bg-accent/[0.04] p-6">
-        <div className="mb-1 flex items-center gap-2">
-          <Share2 size={16} className="text-accent" />
-          <h3 className="font-semibold text-foreground">My agent&apos;s guardrails</h3>
-        </div>
-        <p className="mb-4 text-xs text-foreground/55">
-          A badge you can publish showing that this agent runs under an enforced policy. Coarse on purpose: it carries
-          no numbers, and it never discloses your caps, symbols, amounts or holdings.
-        </p>
-
-        {badge && (
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <span className="inline-flex overflow-hidden rounded-md text-[11px] font-semibold">
-              <span className="bg-foreground/80 px-2 py-1 text-background">trade guardrails</span>
-              <span
-                className="px-2 py-1 text-white"
-                style={{
-                  background:
-                    badge.level === 'enforced'
-                      ? 'var(--ok)'
-                      : badge.level === 'enforced_with_flags'
-                        ? 'var(--warn)'
-                        : badge.level === 'configured'
-                          ? '#b8860b'
-                          : '#8a8f98',
-                }}
-              >
-                {badge.label}
-              </span>
-            </span>
-            <span className="text-[11px] text-foreground/50">{badge.note}</span>
+      {showBadgeCard && (
+        <section className="mt-4 rounded-2xl border border-accent/20 bg-accent/[0.04] p-6">
+          <div className="mb-1 flex items-center gap-2">
+            <Share2 size={16} className="text-accent" />
+            <h3 className="font-semibold text-foreground">My agent&apos;s guardrails</h3>
           </div>
-        )}
+          <p className="mb-4 text-xs text-foreground/55">
+            A badge you can publish showing that this agent runs under an enforced policy. Coarse on purpose: it carries
+            no numbers, and it never discloses your caps, symbols, amounts or holdings.
+          </p>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={togglePublish}
-            disabled={busy}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-transform hover:scale-[1.02] disabled:opacity-50 ${
-              badgePublic ? 'border border-foreground/15 text-foreground/70' : 'bg-accent text-white'
-            }`}
-          >
-            {badgePublic ? 'Unpublish' : 'Publish badge'}
-          </button>
-          {badgePublic && markdown && (
+          {badge && (
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <span className="inline-flex overflow-hidden rounded-md text-[11px] font-semibold">
+                <span className="bg-foreground/80 px-2 py-1 text-background">trade guardrails</span>
+                <span
+                  className="px-2 py-1 text-white"
+                  style={{
+                    background:
+                      badge.level === 'enforced'
+                        ? 'var(--ok)'
+                        : badge.level === 'enforced_with_flags'
+                          ? 'var(--warn)'
+                          : badge.level === 'configured'
+                            ? '#b8860b'
+                            : '#8a8f98',
+                  }}
+                >
+                  {badge.label}
+                </span>
+              </span>
+              <span className="text-[11px] text-foreground/50">{badge.note}</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={copy}
-              className="inline-flex items-center gap-2 rounded-full border border-foreground/15 px-4 py-2 text-sm font-semibold text-foreground/70 hover:text-foreground"
+              onClick={togglePublish}
+              disabled={busy}
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-transform hover:scale-[1.02] disabled:opacity-50 ${
+                badgePublic ? 'border border-foreground/15 text-foreground/70' : 'bg-accent text-white'
+              }`}
             >
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? 'Copied' : 'Copy markdown'}
+              {badgePublic ? 'Unpublish' : 'Publish badge'}
             </button>
-          )}
-        </div>
+            {badgePublic && markdown && (
+              <button
+                type="button"
+                onClick={copy}
+                className="inline-flex items-center gap-2 rounded-full border border-foreground/15 px-4 py-2 text-sm font-semibold text-foreground/70 hover:text-foreground"
+              >
+                {copied ? <Check size={14} /> : <Copy size={14} />}
+                {copied ? 'Copied' : 'Copy markdown'}
+              </button>
+            )}
+          </div>
 
-        {badgePublic ? (
-          <p className="mt-3 break-all font-mono text-[10px] text-foreground/40">{markdown}</p>
-        ) : (
-          <p className="mt-3 flex items-start gap-2 text-[11px] text-foreground/45">
-            <ShieldCheck size={13} className="mt-0.5 shrink-0" />
-            <span>Off by default. Nothing about this agent&apos;s guardrails is public until you publish it.</span>
-          </p>
-        )}
-      </section>
+          {badgePublic ? (
+            <p className="mt-3 break-all font-mono text-[10px] text-foreground/40">{markdown}</p>
+          ) : (
+            <p className="mt-3 flex items-start gap-2 text-[11px] text-foreground/45">
+              <ShieldCheck size={13} className="mt-0.5 shrink-0" />
+              <span>Off by default. Nothing about this agent&apos;s guardrails is public until you publish it.</span>
+            </p>
+          )}
+        </section>
+      )}
     </div>
   )
 }

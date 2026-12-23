@@ -49,7 +49,7 @@ type AuthState = {
   /** For a wallet session, which chain family the signed-in wallet lives on; null otherwise. */
   ecosystem: Ecosystem | null
   /** Guest preview: an email-only local session (no token -> browse-only). */
-  login: (email: string, name?: string) => Promise<void>
+  login: (email: string) => Promise<void>
   /** Real auth: Sign-In with Ethereum. Prove wallet ownership by signing a nonce.
    *  Pass the chosen EIP-1193 provider (an injected wallet or WalletConnect). */
   loginWallet: (provider: Eip1193) => Promise<void>
@@ -76,12 +76,12 @@ export const useAuth = create<AuthState>()(
       verified: false,
       restored: false,
       ecosystem: null,
-      login: async (email, name) => {
+      login: async (email) => {
         try {
           const res = await apiFetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, name }),
+            body: JSON.stringify({ email }),
           })
           if (res.ok) {
             const data = (await res.json()) as { token: string; user: User }
@@ -92,7 +92,7 @@ export const useAuth = create<AuthState>()(
           // Backend unreachable even after apiFetch's wake wait, fall through to a
           // local-only session (no token).
         }
-        set({ user: { email, name: name?.trim() || email.split('@')[0] }, token: null, verified: false })
+        set({ user: { email, name: email.split('@')[0] }, token: null, verified: false })
       },
       loginWallet: async (provider) => {
         // Remember the wallet the user chose, so later payments (x402) use this exact

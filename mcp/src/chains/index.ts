@@ -23,7 +23,6 @@ export {
   usdcUnits,
   fromUsdcUnits,
   tokenUnits,
-  fromTokenUnits,
 } from './evm/client.js'
 // Receipts and transactions read from every RPC, one host at a time: a host that does not
 // have a receipt answers null, which a fallback transport takes as the answer.

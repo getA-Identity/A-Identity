@@ -37,7 +37,7 @@ const COMMANDS: Cmd[] = [
   { id: 'checks', label: 'Checks my agent paid for', hint: 'Checks', icon: Receipt, to: '/app/checks', keywords: 'checks receipts algorand paid verify risk history' },
   { id: 'identity', label: 'Agent ID', hint: 'Console', icon: Fingerprint, to: '/app/agent-id', keywords: 'identity passport erc-8004 kya register verify reputation' },
   { id: 'wallet', label: 'Wallet', hint: 'Console', icon: CreditCard, to: '/app/wallet', keywords: 'wallet balance usdc fund faucet' },
-  { id: 'market', label: 'Marketplace', hint: 'Console', icon: Store, to: '/app/marketplace', keywords: 'marketplace hire agent house worker' },
+  { id: 'market', label: 'Marketplace', hint: 'Console', icon: Store, to: '/app/marketplace', keywords: 'marketplace hire agent worker' },
   { id: 'profile', label: 'Your profile', hint: 'Console', icon: UserRound, to: '/app/profile', keywords: 'profile account photo avatar picture me you' },
   { id: 'earnings', label: 'Earnings', hint: 'Console', icon: Coins, to: '/app/earnings', keywords: 'earnings revenue paid jobs gateway' },
 ]

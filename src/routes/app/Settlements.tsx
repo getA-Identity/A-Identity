@@ -411,7 +411,7 @@ export default function Settlements() {
 
       {/* Surface tabs. The payment queue is the page; the rails that feed it (automation,
           agent-to-agent commerce, cross-chain) each get their own tab instead of stacking
-          eleven panels under the list. Micro-caps labels, the active one in a quiet box. */}
+          every panel under the list. Micro-caps labels, the active one in a quiet box. */}
       <div data-tour="tabs" className="mt-6 flex flex-wrap gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Settlement surfaces">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button

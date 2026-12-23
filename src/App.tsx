@@ -63,7 +63,7 @@ const StellarVault = lazy(() => import('./routes/app/StellarVault'))
 // Public console screen: the Arc vault panel, also its own chunk, carrying the vault's ABI and
 // creation code (src/lib/contracts, generated) so no other route downloads them.
 const ArcVault = lazy(() => import('./routes/app/ArcVault'))
-// Public console screen: how the owner of a NEAR testnet vault freezes it and withdraws from the
+// Public console screen: how the owner of a NEAR vault freezes it and withdraws from the
 // command line. Static text, no wallet code.
 const NearVault = lazy(() => import('./routes/app/NearVault'))
 
@@ -180,7 +180,7 @@ export default function App() {
         <Route path="/app/vault/arc" element={<AppLayout />}>
           <Route index element={<ArcVault />} />
         </Route>
-        {/* The NEAR testnet vault page: public like the other two, and static. It says how an
+        {/* The NEAR vault page: public like the other two, and static. It says how an
             owner freezes a vault and withdraws from it with the NEAR command line. */}
         <Route path="/app/vault/near" element={<AppLayout />}>
           <Route index element={<NearVault />} />

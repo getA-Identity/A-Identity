@@ -39,13 +39,6 @@ export interface ChainContracts {
    */
   create2Factory?: string
   /**
-   * ONE per-agent AgentSpendPolicy vault we deployed on this chain, kept for
-   * verification. Deliberately NOT `spendVault`: that field means a factory or template
-   * a caller may read, and pointing it at a single instance would invite exactly that
-   * misuse. This is evidence, not infrastructure.
-   */
-  spendVaultExample?: string
-  /**
    * Self Protocol's Agent ID registry: a THIRD-PARTY ERC-8004 identity registry with the
    * proof-of-human extension (IERC8004ProofOfHuman), where an agent key is bound to a
    * passport-derived nullifier. Present only on chains where it was verified with real
@@ -90,7 +83,7 @@ export interface ChainContracts {
   stellar8004?: { identity: string; reputation?: string; validation?: string; verified: string }
   /**
    * ONE AgentSpendPolicy vault whose OWNER is a passkey smart account (a C... contract) rather
-   * than a G... account, kept as evidence the same way `spendVaultExample` is: the owner
+   * than a G... account, kept for verification: the owner
    * entrypoints on it were signed through the smart account's `execute`, and the vault's
    * `owner.require_auth()` was satisfied because the smart account was the direct invoker.
    * A REHEARSAL: the signing credential was a software P-256 key in our own script, not a
