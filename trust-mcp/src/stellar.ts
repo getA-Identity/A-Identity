@@ -72,12 +72,17 @@ export function memoFor(memo: string | null | undefined): Memo {
   return /^[0-9]{1,19}$/.test(memo) ? Memo.id(memo) : Memo.text(memo)
 }
 
-/** Builds and signs; returns the hash BEFORE submitting, so a crash can be checked, not repeated. */
+/**
+ * Builds and signs; returns the hash BEFORE submitting, so a crash can be checked, not repeated.
+ * `unsignedXdr` is the same transaction before its signature, with the same hash. It is what the
+ * pre-sign check reads (baret.ts), so a transaction that check refuses never leaves this process
+ * signed.
+ */
 export function buildXlmPayment(
   w: StellarWalletFile,
   sequence: string,
   op: { kind: 'pay'; to: string; amountXlm: string; memo?: string | null } | { kind: 'merge'; to: string },
-): { hash: string; xdr: string } {
+): { hash: string; xdr: string; unsignedXdr: string } {
   const kp = Keypair.fromSecret(w.secret)
   const builder = new TransactionBuilder(new Account(w.address, sequence), { fee: String(Number(BASE_FEE) * 10), networkPassphrase: Networks.PUBLIC })
   if (op.kind === 'pay') {
@@ -86,8 +91,9 @@ export function buildXlmPayment(
     builder.addOperation(Operation.accountMerge({ destination: op.to }))
   }
   const tx = builder.setTimeout(300).build()
+  const unsignedXdr = tx.toXDR()
   tx.sign(kp)
-  return { hash: tx.hash().toString('hex'), xdr: tx.toXDR() }
+  return { hash: tx.hash().toString('hex'), xdr: tx.toXDR(), unsignedXdr }
 }
 
 /** Whether a transaction we may already have sent landed. */

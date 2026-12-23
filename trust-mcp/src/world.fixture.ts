@@ -1,8 +1,8 @@
 /**
  * A small fake of everything the XLM flow talks to, for tests: Horizon, algod and its indexer,
- * SideShift, the x402 facilitator and the A-Identity oracle. Payments land, shifts settle once
- * their deposit arrived, paid checks move USDC, and every send is counted, so a test can prove
- * nothing is sent or paid twice.
+ * SideShift, the x402 facilitator, the A-Identity oracle and Baret's pre-sign check. Payments
+ * land, shifts settle once their deposit arrived, paid checks move USDC, and every send is
+ * counted, so a test can prove nothing is sent or paid twice.
  */
 import * as algosdk from 'algosdk'
 import { Keypair, Networks, TransactionBuilder } from '@stellar/stellar-base'
@@ -11,6 +11,7 @@ import { USDC_ASSET } from './wallet.js'
 export const HORIZON = 'https://horizon.test'
 export const ALGOD = 'https://mainnet-api.test'
 export const ORACLE = 'https://oracle.test'
+export const BARET = 'https://baret.test'
 export const RATE = { algo: 1.694, usdc: 0.2045, algoBack: 0.565, usdcBack: 4.7, algoUsdc: 0.126 }
 const MAINNET = 'algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8='
 
@@ -37,6 +38,22 @@ export function world() {
    * serverErrors: that many oracle calls answer 503. refusePayment: every payment is turned down.
    */
   const faults = { dropAfterSettle: false, serverErrors: 0, refusePayment: false }
+  /**
+   * Baret's POST /v1/analyze: every request is kept, and the answer is `answer` (safe, unless a
+   * test sets another). down: the connection fails. hang: no answer until the caller gives up.
+   */
+  const baret = {
+    calls: [] as { url: string; headers: Headers; body: Record<string, unknown>; redirect: RequestRedirect | undefined }[],
+    answer: { status: 200, body: { safe: true, reasons: [], riskFindings: [], meta: { network: 'pubnet' } } as unknown },
+    down: false,
+    hang: false,
+    /** Headers arrive, the body never does. */
+    hangBody: false,
+  }
+  /** Every transaction envelope posted to Horizon, as it was sent. */
+  const submitted: string[] = []
+  /** The order Baret and Horizon were called in: 'baret' and 'horizon' entries. */
+  const order: string[] = []
   let n = 0
   const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
 
@@ -99,6 +116,37 @@ export function world() {
     if (url.origin === 'https://facilitator.goplausible.xyz' && path === '/supported') {
       return json({ kinds: [{ network: MAINNET, extra: { feePayer } }] })
     }
+    // Baret
+    if (url.origin === BARET) {
+      if (path !== '/v1/analyze' || init?.method !== 'POST') return json({ error: { code: 'NOT_FOUND', message: `unexpected ${input}` } }, 404)
+      baret.calls.push({ url: input, headers: new Headers(init.headers), body: JSON.parse(String(init.body)) as Record<string, unknown>, redirect: init.redirect })
+      order.push('baret')
+      if (baret.down) throw new TypeError('fetch failed')
+      // The caller's own timer (AbortSignal.timeout) does not keep Node's event loop alive, and on
+      // Node 22 the test runner cancels a test whose loop goes empty. A guard timer keeps it alive
+      // until the abort fires, and fails the test plainly if the caller never aborts.
+      if (baret.hang) {
+        const signal = init.signal
+        return new Promise<Response>((_, reject) => {
+          const guard = setTimeout(() => reject(new Error('fixture: the request was never aborted')), 5_000)
+          if (!signal) return
+          const stop = () => (clearTimeout(guard), reject(signal.reason))
+          if (signal.aborted) stop()
+          else signal.addEventListener('abort', stop, { once: true })
+        })
+      }
+      if (baret.hangBody) {
+        const signal = init.signal
+        const body = new ReadableStream({
+          start(c) {
+            const guard = setTimeout(() => c.error(new Error('fixture: the body was never aborted')), 5_000)
+            signal?.addEventListener('abort', () => (clearTimeout(guard), c.error(signal.reason)), { once: true })
+          },
+        })
+        return new Response(body, { status: 200 })
+      }
+      return json(baret.answer.body, baret.answer.status)
+    }
     // SideShift
     if (url.hostname === 'sideshift.ai') {
       const pm = path.match(/\/pair\/([a-z]+-[a-z]+)\/([a-z]+-[a-z]+)$/)
@@ -158,6 +206,8 @@ export function world() {
       }
       if (path.startsWith('/transactions/')) return json({}, 404)
       if (path === '/transactions') {
+        submitted.push(decodeURIComponent(String(init!.body).slice(3)))
+        order.push('horizon')
         const tx = TransactionBuilder.fromXDR(decodeURIComponent(String(init!.body).slice(3)), Networks.PUBLIC) as unknown as { source: string; operations: { type: string; destination: string; amount?: string }[]; hash(): Buffer }
         const op = tx.operations[0]
         const from = tx.source
@@ -214,5 +264,5 @@ export function world() {
     }
     return json({ message: `unexpected ${input}` }, 500)
   }
-  return { fetchImpl: fetchImpl as never, xlm, algo, sends, paid, prices, faults, decisions, chain }
+  return { fetchImpl: fetchImpl as never, xlm, algo, sends, paid, prices, faults, decisions, chain, baret, submitted, order }
 }

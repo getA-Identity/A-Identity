@@ -10,7 +10,7 @@ import { retireFiles } from './bridge.js'
 import { runCli } from './cli.js'
 import { loadWallet } from './wallet.js'
 import { loadStellarWallet } from './stellar.js'
-import { ALGOD, HORIZON, ORACLE, world } from './world.fixture.js'
+import { ALGOD, BARET, HORIZON, ORACLE, world } from './world.fixture.js'
 import { CMD } from './version.js'
 
 /** The command this build prints, escaped for a RegExp, so the version is never hard-coded here. */
@@ -34,6 +34,7 @@ function setup() {
     out: (l) => lines.push(l),
     now: () => 0,
     sleep: async () => {},
+    baret: {},
   }
   return { ctx, w, lines, dir }
 }
@@ -100,6 +101,10 @@ test('buy says what the money is for and where to send it, the worker only excha
 
   const start = await run('buy')
   assert.equal(calls.code, 0)
+  assert.ok(
+    start.split('\n').includes('Baret pre-sign check: off. BARET_API_KEY is not set, so the Stellar transactions go out without it.'),
+    'buy says in the foreground that the Baret check is off',
+  )
   assert.match(
     start,
     new RegExp(
@@ -353,4 +358,54 @@ test('state left without its wallets is set aside, so new wallets are never take
   assert.match(out, /at least 44 XLM/)
   assert.doesNotMatch(out, /at least 15 XLM/)
   assert.equal(loadBuy(env.A_IDENTITY_BUY_STATE).round, 1)
+})
+
+test('the commands take the Baret key from their environment: buy, its worker and refund all ask Baret with it', async () => {
+  const key = 'baret_test_placeholder_not_a_key'
+  const { w, env, run, burner } = cliWorld({ isAlive: () => false })
+  Object.assign(env, { BARET_API_KEY: key, BARET_API_URL: BARET })
+  const start = await run('buy')
+  w.xlm.set(burner(start), 60)
+  await run('buy', '--worker')
+  const home = Keypair.random().publicKey()
+  w.xlm.set(home, 5)
+  await run('refund', '--to', home)
+  assert.deepEqual(
+    w.baret.calls.map((c) => c.body.integratorRequestId),
+    ['a-identity-trust-mcp:buy', 'a-identity-trust-mcp:buy', 'a-identity-trust-mcp:refund'],
+  )
+  assert.ok(w.baret.calls.every((c) => c.headers.get('authorization') === `Bearer ${key}`))
+  assert.equal(w.submitted.length, 3)
+})
+
+test('stellar run and stellar return ask Baret too, with the key from their environment', async () => {
+  const key = 'baret_test_placeholder_not_a_key'
+  const { w, env, run, wallets } = cliWorld({ isAlive: () => false })
+  Object.assign(env, { BARET_API_KEY: key, BARET_API_URL: BARET })
+  await run('stellar', 'start')
+  w.xlm.set(wallets().stellar, 60)
+  await run('stellar', 'run')
+  const home = Keypair.random().publicKey()
+  w.xlm.set(home, 5)
+  await run('stellar', 'return', home)
+  assert.deepEqual(
+    w.baret.calls.map((c) => c.body.integratorRequestId),
+    ['a-identity-trust-mcp:buy', 'a-identity-trust-mcp:buy', 'a-identity-trust-mcp:refund'],
+  )
+  assert.ok(w.baret.calls.every((c) => c.headers.get('authorization') === `Bearer ${key}`))
+})
+
+test('a Baret refusal stops the background buy at once, with nothing sent and the way to get the XLM back', async () => {
+  const { w, env, run, burner } = cliWorld({ isAlive: () => false })
+  Object.assign(env, { BARET_API_KEY: 'baret_test_placeholder_not_a_key', BARET_API_URL: BARET })
+  w.baret.answer = { status: 200, body: { safe: false, reasons: ['The transaction would fail'], riskFindings: [{ code: 'SIMULATION_FAILED', severity: 'high', message: 'x' }] } }
+  const start = await run('buy')
+  assert.ok(start.split('\n').includes('Baret pre-sign check: on. Every Stellar transaction is checked by Baret before it is sent.'))
+  w.xlm.set(burner(start), 60)
+  await run('buy', '--worker')
+  assert.equal(w.baret.calls.length, 1, 'asked once, not ten times')
+  assert.equal(w.submitted.length, 0, 'nothing reached Horizon')
+  const stopped = loadBuy(env.A_IDENTITY_BUY_STATE).stopped ?? ''
+  assert.match(stopped, /^Baret refused this transaction, so it was not sent: The transaction would fail\. Finding codes: SIMULATION_FAILED\. To get the XLM back instead: /)
+  assert.match(stopped, new RegExp(`${cmd} refund --to <YOUR STELLAR ADDRESS>$`))
 })

@@ -21,6 +21,7 @@ import { spawn } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createStellarWallet, HORIZON, isStellarAddress, loadStellarWallet, readXlm, STELLAR_KEEP_XLM, stellarKeyfilePath } from './stellar.js'
+import { baretConfig, baretRetryable, baretStatusLine, BaretRefused, StellarSendMismatch } from './baret.js'
 import { bridgeStatePath, exchangeUnderway, loadState, planIn, retireFiles, runBack, runIn } from './bridge.js'
 import { advanceBuy, buyStatePath, loadBuy, saveBuy, statusLines } from './buy.js'
 import { askOne, checkBeforePay, checksLedgerPath, explain, type Gate, type PayDecision, type Tool } from './checks.js'
@@ -207,7 +208,7 @@ export async function runCli(
       const walletsCtx = () => {
         const aw = loadWallet(path)
         const sw = loadStellarWallet(spath)
-        return aw && sw ? { algorand: aw, stellar: sw, statePath, buyPath, algod, horizon, fetchImpl, baseUrl: configFromEnv(env).baseUrl } : null
+        return aw && sw ? { algorand: aw, stellar: sw, statePath, buyPath, algod, horizon, fetchImpl, baseUrl: configFromEnv(env).baseUrl, baret: baretConfig(env) } : null
       }
 
       if (cmd === 'status') {
@@ -255,7 +256,7 @@ export async function runCli(
           }
         }
         const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
-        return (await refundAll({ algorandPath: path, stellarPath: spath, statePath, to, algod, horizon, fetchImpl, out, now: deps.now, sleep })) ? 0 : 2
+        return (await refundAll({ algorandPath: path, stellarPath: spath, statePath, to, algod, horizon, fetchImpl, out, now: deps.now, sleep, baret: baretConfig(env) })) ? 0 : 2
       }
 
       // The background worker: advances until everything is done, then exits.
@@ -282,6 +283,12 @@ export async function runCli(
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e)
             stamp(`Problem: ${msg}`)
+            // A refusal, or a Baret setting to fix, does not clear by trying again.
+            if (!baretRetryable(e)) {
+              const back = e instanceof BaretRefused || e instanceof StellarSendMismatch ? ` To get the XLM back instead: ${CMD} refund --to <YOUR STELLAR ADDRESS>` : ''
+              mark((s) => (s.stopped = `${msg}${back}`))
+              break
+            }
             if (++errors >= WORKER_MAX_ERRORS) {
               mark((s) => (s.stopped = `${msg} Run the buy command again to try again.`))
               break
@@ -353,6 +360,7 @@ export async function runCli(
 
       if (alive(st)) {
         out('Already working on it.')
+        out(`${baretStatusLine(baretConfig(env))} (A change to BARET_API_KEY applies when the background work starts again.)`)
         const ctx = walletsCtx()
         if (ctx) for (const l of await statusLines({ ...ctx, ledgerPath }, true)) out(l)
         return 0
@@ -408,6 +416,7 @@ export async function runCli(
       out(`or from a terminal: ${CMD} check <ADDRESS, LINK OR AGENT ID> <AMOUNT ABOUT TO BE PAID, IN USD>`)
       out(`To see how it is going: ${CMD} status`)
       out(`(Wallets on this computer, secrets never printed: Stellar ${x.address}, Algorand ${a.address}.)`)
+      out(baretStatusLine(baretConfig(env)))
       const pid = (deps.spawnWorker ?? spawnDetached)(['buy', '--worker'], logPath)
       const fresh = loadBuy(buyPath)
       fresh.worker = { pid, startedAt: new Date(now()).toISOString() }
@@ -435,7 +444,7 @@ export async function runCli(
         out(`No one-time wallets yet. Run: ${CMD} stellar start`)
         return 1
       }
-      const ctx = { algorand: aw, stellar: sw, statePath, algod, horizon, fetchImpl, out }
+      const ctx = { algorand: aw, stellar: sw, statePath, algod, horizon, fetchImpl, out, baret: baretConfig(env) }
       if (sub === 'run') return (await runIn(ctx)) ? 0 : 2
       if (sub === 'return') {
         if (!arg) {

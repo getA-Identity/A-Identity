@@ -88,6 +88,62 @@ SideShift has minimums (about 14 XLM in, about 25 ALGO or 3 USDC back) and is no
 every country. The step-by-step commands (`stellar start`, `stellar run`, `stellar return`) are
 still there.
 
+### Every Stellar transaction is checked before it is sent
+
+This comes with the next release after 0.4.7; 0.4.7 itself does not have it and ignores
+`BARET_API_KEY`.
+
+`buy` sends XLM from the one-time Stellar wallet to SideShift, and `refund` merges that wallet into
+your own address (so do `stellar run` and `stellar return`). Before any of these goes out on
+Stellar mainnet, two checks run:
+
+1. On your computer, always: the transaction holds exactly one operation, either the payment of
+   the recorded amount of XLM to the SideShift deposit address with the memo SideShift gave, or
+   the merge into the address you gave to `refund`, with a fee of at most 0.01 XLM and a time
+   limit of at most 15 minutes. Anything else is refused, and Baret is not asked.
+2. When `BARET_API_KEY` is set: [Baret](https://baret-docs.vercel.app), a pre-sign transaction
+   firewall run by its own developers, reads the transaction and the accounts it touches and
+   answers whether it is safe to send. It is told to block a transaction that would merge the
+   account, change its signers or remove its master key; for the refund, which is a merge, the
+   merge is allowed. If Baret says it is not safe, the transaction is not sent, and the error
+   names Baret's reasons and finding codes. Baret itself never blocks on its list of malicious
+   addresses; here, a listing of medium or high severity stops the transaction too. Other
+   findings Baret treats as advice are shown and do not stop it. After the first check, what
+   Baret adds is an independent reading of the transaction, its list of malicious addresses, and
+   a refusal when it cannot judge the transaction or the transaction would fail.
+
+Baret gets the unsigned form of the transaction, the one-time wallet's public address and a
+label (`a-identity-trust-mcp:buy` or `:refund`): never a secret word and never a signature. The
+signed form has the same hash and goes to Stellar only after Baret answers safe, so what Baret
+judged is what goes out. Only an `https://` address is accepted for `BARET_API_URL`, and an
+answer that redirects elsewhere is refused. Baret keeps its last 10,000 analyses in memory until its server restarts, and any holder of a
+Baret key can read them, with the wallet address, the label and the verdict (Baret's Audit page).
+
+It fails closed. If Baret does not answer within 60 seconds, answers with an error, or gives no
+verdict, nothing is sent; run the same command again later. The background `buy` tries again, as
+it does after any problem, and after 10 failures in a row it stops and `status` says why. When
+Baret refuses the transaction, or a setting has to be fixed (the key, the address), it stops at
+once and `status` says what to do. A
+`refund` still sends the USDC and the ALGO home; only the merge of the Stellar wallet waits, and
+`refund` says it is not finished until that merge is sent.
+
+The Baret check needs a key of your own. It is free; create it with this command and copy it from
+the answer, because it is shown only once:
+
+```bash
+curl -s -X POST https://baret-api-mainnet.onrender.com/v1/keys \
+  -H 'content-type: application/json' -d '{"name":"a-identity-trust-mcp"}'
+```
+
+A key works only on the Baret server that made it (one from Baret's testnet server does not work
+here), and it can stop working when that server restarts; then Baret answers HTTP 401 and the
+error says to make a new one. Export it as `BARET_API_KEY` in the shell where you run `buy`,
+before you run it: the background work keeps the setting it started with, and `buy` says on one
+line whether the check is on. Keep the key in your own environment, never in a file you share or
+commit. Without a key the Baret check is off, and every transaction that goes out without it says
+so in one line. That is the only way past it, also when Baret is down and you want your XLM back
+now. The first check runs either way.
+
 ### One prompt for Claude Code (paying with XLM)
 
 This command moves your own money, so Claude Code asks before running it, and its auto mode
@@ -153,6 +209,8 @@ prompt can get around it:
 | `A_IDENTITY_CHECKS_LEDGER` | `~/.a-identity/checks.json` | Where the answers are kept. |
 | `A_IDENTITY_BASE_URL` | `https://a-identity.xyz` | The oracle origin, if you self-host. |
 | `A_IDENTITY_ALGOD_URL` | public Nodely endpoint | algod override. |
+| `BARET_API_KEY` | unset | Your key for the Baret pre-sign check of every Stellar transaction `buy` and `refund` send (see above). Unset: that check is off, and each transaction sent without it says so in one line. |
+| `BARET_API_URL` | `https://baret-api-mainnet.onrender.com` | Baret's server. Stellar mainnet only: a server for another network is refused. |
 
 ## What happens when a tool is paid
 

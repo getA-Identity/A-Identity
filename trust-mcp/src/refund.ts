@@ -15,6 +15,7 @@
 import { existsSync, readdirSync, renameSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import type { FetchLike } from '@a-identity/trust-guard'
+import type { BaretConfig } from './baret.js'
 import { loadState, runBack } from './bridge.js'
 import { pair } from './sideshift.js'
 import { loadStellarWallet, readXlm, type StellarWalletFile } from './stellar.js'
@@ -33,6 +34,8 @@ export type RefundCtx = {
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   maxWaitMs?: number
+  /** The pre-sign check for the merge of each Stellar wallet (baret.ts). */
+  baret: BaretConfig
 }
 
 export type WalletSet = {
@@ -172,7 +175,7 @@ export async function refundAll(c: RefundCtx): Promise<boolean> {
     acted = true
     c.out(`${name} (${[s.stellar && `Stellar ${s.stellar.address}`, s.algorand && `Algorand ${s.algorand.address}`].filter(Boolean).join(', ')}):`)
     try {
-      const ctx = { algorand: s.algorand, stellar: s.stellar, statePath: s.statePath, algod: c.algod, horizon: c.horizon, fetchImpl: c.fetchImpl, out: c.out, now: c.now, sleep: c.sleep }
+      const ctx = { algorand: s.algorand, stellar: s.stellar, statePath: s.statePath, algod: c.algod, horizon: c.horizon, fetchImpl: c.fetchImpl, out: c.out, now: c.now, sleep: c.sleep, baret: c.baret }
       if (!(await runBack(ctx, c.to, Math.max(0, deadline - now())))) {
         allDone = false
         continue

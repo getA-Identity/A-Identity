@@ -24,7 +24,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "tsc -p tsconfig.test.json && node --test dist-test/server.test.js dist-test/checks.test.js dist-test/wallet.test.js dist-test/bridge.test.js dist-test/buy.test.js dist-test/refund.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/server.test.js dist-test/checks.test.js dist-test/wallet.test.js dist-test/bridge.test.js dist-test/buy.test.js dist-test/refund.test.js dist-test/baret.test.js",
     "prepublishOnly": "tsc"
   },
   "keywords": [
