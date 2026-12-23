@@ -10,7 +10,7 @@
  */
 
 /** Short slug of a chain in the registry. */
-export type ChainId = 'arc-mainnet' | 'arc' | 'stellar' | 'algorand' | 'base' | 'rhchain' | 'arbitrum' | 'xlayer' | 'celo' | 'stellar-testnet' | 'algorand-testnet' | 'rhchain-testnet' | 'celo-sepolia' | 'near-testnet' | 'avalanche'
+export type ChainId = 'arc-mainnet' | 'arc' | 'stellar' | 'algorand' | 'base' | 'rhchain' | 'arbitrum' | 'celo' | 'stellar-testnet' | 'algorand-testnet' | 'rhchain-testnet' | 'celo-sepolia'
 
 export type ChainProtocols = {
   /** x402 HTTP-402 payment support. Settlement is in a stablecoin. */
@@ -34,7 +34,7 @@ export type Chain = {
   caip2: string
   evmCompatible: boolean
   /** Which wallet and signing family this chain belongs to. */
-  ecosystem: 'evm' | 'stellar' | 'algorand' | 'near'
+  ecosystem: 'evm' | 'stellar' | 'algorand'
   /** The gas token, as a wallet needs it to add the chain (wallet_addEthereumChain). */
   nativeCurrency: { name: string; symbol: string; decimals: number }
   testnet: boolean
@@ -50,9 +50,8 @@ export type Chain = {
   erc8004Native: boolean
   x402: boolean
   /** Canonical ERC-8004 addresses the chain registry lists for this chain. An absent key
-   *  means the chain registry lists no canonical ERC-8004 address here: not that none is
-   *  deployed (Avalanche), and not that nothing of ours reads one (the NEAR engine reads
-   *  Arras's NEAR registries). The UI must never infer either. */
+   *  means the chain registry lists no canonical ERC-8004 address here, not that none is
+   *  deployed. The UI must never infer it. */
   registries: { identity?: string; reputation?: string; validation?: string }
   /** True when a live identity read works on this chain today. */
   identityLive: boolean
@@ -308,7 +307,7 @@ export const CHAINS: readonly Chain[] = [
       "identity": {
         "standard": "ERC-8004",
         "erc8004Native": true,
-        "note": "Identity + Reputation registries LIVE (same canonical addresses as X Layer/Celo); agent #0, the registry's first mint, is ours (2026-08-12). A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired, so KYA is not anchored on-chain here."
+        "note": "Identity + Reputation registries LIVE (same canonical addresses as Celo); agent #0, the registry's first mint, is ours (2026-08-12). A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired, so KYA is not anchored on-chain here."
       }
     },
     "identity": "ERC-8004",
@@ -364,49 +363,6 @@ export const CHAINS: readonly Chain[] = [
     },
     "identityLive": true,
     "settlementSymbol": "USDC"
-  },
-  {
-    "id": "xlayer",
-    "name": "OKX X Layer",
-    "shortName": "X Layer",
-    "color": "#8A8F98",
-    "chainId": 196,
-    "caip2": "eip155:196",
-    "evmCompatible": true,
-    "ecosystem": "evm",
-    "nativeCurrency": {
-      "name": "OKB",
-      "symbol": "OKB",
-      "decimals": 18
-    },
-    "testnet": false,
-    "stablecoins": [
-      "USDC",
-      "USDT"
-    ],
-    "rpcUrl": "https://rpc.xlayer.tech",
-    "explorer": "https://www.oklink.com/xlayer",
-    "role": "OKX.AI marketplace rail: identity reads live from OKX ERC-8004; the Trust Oracle settled x402 calls here in USD₮0 until OKX.AI delisted it on 2026-09-26.",
-    "status": "live",
-    "protocols": {
-      "payment": {
-        "x402": true,
-        "note": "x402 in USD₮0 through OKX's x402 layer: 120 settlements from 2026-07-17 to 2026-07-24, all paid by our own wallet. OKX.AI delisted the listing on 2026-09-26 and the ASP answered in free mode on 2026-10-11, so nothing is selling here now."
-      },
-      "identity": {
-        "standard": "ERC-8004",
-        "erc8004Native": true,
-        "note": "OKX.AI identity registry LIVE (read-side wired); agents #6271 and #8913 are ours. A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired."
-      }
-    },
-    "identity": "ERC-8004",
-    "erc8004Native": true,
-    "x402": true,
-    "registries": {
-      "identity": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432"
-    },
-    "identityLive": true,
-    "settlementSymbol": null
   },
   {
     "id": "celo",
@@ -620,87 +576,6 @@ export const CHAINS: readonly Chain[] = [
     "identityLive": true,
     "settlementSymbol": null
   },
-  {
-    "id": "near-testnet",
-    "name": "NEAR Testnet",
-    "shortName": "NEAR test",
-    "color": "#1FB858",
-    "chainId": null,
-    "caip2": "near:testnet",
-    "evmCompatible": false,
-    "ecosystem": "near",
-    "nativeCurrency": {
-      "name": "NEAR",
-      "symbol": "NEAR",
-      "decimals": 24
-    },
-    "testnet": true,
-    "stablecoins": [
-      "USDC"
-    ],
-    "rpcUrl": "https://rpc.testnet.fastnear.com",
-    "explorer": "https://testnet.nearblocks.io",
-    "role": "NEAR testnet, where the hosted backend only reads: A-Identity's NEAR verdict engine reads accounts, contract views and Circle's testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. Two contracts of ours were deployed here on 2026-11-12, the NEAR verdict registry registry.a-identity.testnet and the demo spend vault vault.aid-demo-owner.testnet. Our x402 rail for this network is off on the hosted backend (no relayer key), so nothing settles here through the hosted service; it settled one 0.01 USDC payment on 2026-11-12 from a local run.",
-    "status": "beta",
-    "protocols": {
-      "payment": {
-        "x402": false,
-        "note": "Our near:testnet x402 rail (GET /api/near/x402/check) is off on the hosted backend; it settled one 0.01 USDC payment in Circle's testnet USDC on 2026-11-12 from a local run (near/deployments/testnet.json)."
-      },
-      "identity": {
-        "standard": "NEAR account id",
-        "erc8004Native": false,
-        "note": "NEAR has no canonical ERC-8004 deployment we anchor on: Arras's NEAR port of the identity and reputation registries (identity-registry.erc-8004.testnet and reputation-registry.erc-8004.testnet) is only a signal the verdict engine reads, so an agent's passport is bridged from an EVM chain and KYA is not anchored here. A NEAR account id is a name or an implicit key-derived id, not an agent registry."
-      }
-    },
-    "identity": "NEAR account id",
-    "erc8004Native": false,
-    "x402": false,
-    "registries": {},
-    "identityLive": false,
-    "settlementSymbol": null
-  },
-  {
-    "id": "avalanche",
-    "name": "Avalanche C-Chain",
-    "shortName": "Avalanche",
-    "color": "#E84142",
-    "chainId": 43114,
-    "caip2": "eip155:43114",
-    "evmCompatible": true,
-    "ecosystem": "evm",
-    "nativeCurrency": {
-      "name": "Avalanche",
-      "symbol": "AVAX",
-      "decimals": 18
-    },
-    "testnet": false,
-    "stablecoins": [
-      "USDC",
-      "USDT"
-    ],
-    "rpcUrl": "https://api.avax.network/ext/bc/C/rpc",
-    "explorer": "https://snowtrace.io",
-    "role": "Fast-finality EVM: native Circle USDC, low latency for burst settlement.",
-    "status": "planned",
-    "protocols": {
-      "payment": {
-        "x402": true,
-        "note": "x402 over USDC on Avalanche."
-      },
-      "identity": {
-        "standard": "ERC-8004",
-        "erc8004Native": true,
-        "note": "Canonical ERC-8004 identity + reputation registries are live here; we hold no agent on them yet and no rail of ours is wired."
-      }
-    },
-    "identity": "ERC-8004",
-    "erc8004Native": true,
-    "x402": true,
-    "registries": {},
-    "identityLive": false,
-    "settlementSymbol": null
-  },
 ] as const
 
 export const CHAIN_BY_ID = Object.fromEntries(CHAINS.map((c) => [c.id, c])) as Record<
@@ -745,9 +620,6 @@ export const CHAIN_RPC_URLS: Record<ChainId, readonly string[]> = {
   "arbitrum": [
     "https://arb1.arbitrum.io/rpc"
   ],
-  "xlayer": [
-    "https://rpc.xlayer.tech"
-  ],
   "celo": [
     "https://forno.celo.org"
   ],
@@ -763,14 +635,6 @@ export const CHAIN_RPC_URLS: Record<ChainId, readonly string[]> = {
   ],
   "celo-sepolia": [
     "https://forno.celo-sepolia.celo-testnet.org"
-  ],
-  "near-testnet": [
-    "https://rpc.testnet.fastnear.com",
-    "https://near-testnet.drpc.org",
-    "https://archival-rpc.testnet.fastnear.com"
-  ],
-  "avalanche": [
-    "https://api.avax.network/ext/bc/C/rpc"
   ]
 }
 
@@ -804,37 +668,8 @@ export const CHAIN_USDC: Partial<Record<ChainId, { address: string; decimals: nu
   "celo-sepolia": {
     "address": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
     "decimals": 6
-  },
-  "avalanche": {
-    "address": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
-    "decimals": 6
   }
 }
-
-/**
- * What the registry records on each NEAR chain, for the NEAR vault console (/app/vault/near).
- * `vault` is the one spend vault the registry lists as deployed there (contracts.spendVaultExample),
- * null until a deploy receipt fills it: a null is an absent deployment, never one to infer.
- * `tokens` are the tokens an issuer documents there (documentedTokens). Documented is not
- * settled: nothing of ours settles in them, and the console only uses them to name a token.
- */
-export const CHAIN_NEAR: Partial<Record<ChainId, { vault: string | null; tokens: readonly NearDocumentedToken[] }>> = {
-  "near-testnet": {
-    "vault": "vault.aid-demo-owner.testnet",
-    "tokens": [
-      {
-        "symbol": "USDC",
-        "name": "USDC",
-        "address": "3e2210e1184b45b64c8a434c0a7e7b23cc04ea7eb7a6c3c32520d03d4afcb8af",
-        "decimals": 6,
-        "issuer": "Circle"
-      }
-    ]
-  }
-}
-
-/** One token an issuer documents on a NEAR chain, as the registry lists it. */
-export type NearDocumentedToken = { symbol: string; name: string; address: string; decimals: number; issuer: string }
 
 /**
  * Chains where no rail of ours sells today although a settlement token is still declared:

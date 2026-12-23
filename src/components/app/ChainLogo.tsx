@@ -10,7 +10,7 @@ import { cn } from '../../lib/utils'
  * contrast on the light theme. The disc colours are deliberately theme-FIXED:
  * the badge is the brand's own ground, not one of our surfaces.
  */
-const LOGO: Partial<Record<ChainId, string>> = {
+const LOGO: Record<ChainId, string> = {
   arc: '/chains/arc.svg',
   'arc-mainnet': '/chains/arc.svg',
   base: '/chains/base.svg',

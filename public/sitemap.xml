@@ -53,11 +53,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://a-identity.xyz/use-cases/idle-usdc-parked-in-usyc</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://a-identity.xyz/use-cases/know-your-agent</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
@@ -88,16 +83,6 @@
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://a-identity.xyz/connect</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://a-identity.xyz/feedback</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
     <loc>https://a-identity.xyz/explorer</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
@@ -109,11 +94,6 @@
   </url>
   <url>
     <loc>https://a-identity.xyz/stellar</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://a-identity.xyz/algorand</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -143,11 +123,6 @@
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://a-identity.xyz/signup</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
     <loc>https://a-identity.xyz/login</loc>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
@@ -166,11 +141,6 @@
     <loc>https://a-identity.xyz/intro</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://a-identity.xyz/stats</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
   </url>
   <url>
     <loc>https://a-identity.xyz/celo-proof</loc>
