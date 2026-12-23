@@ -37,17 +37,28 @@ if (serve) {
     process.exit(2)
   }
 }
-// /stats and /intro were missing, which is how a redesign of /stats reached a build
-// without this catching anything. /brand-kit stays listed even though it now redirects
-// to /brand: the redirect itself is worth a check. So are the old Algorand link on /check,
-// which goes on to /check/algorand, and /pricing, /company and /terms, which people type.
 // /app/vault/stellar sits in the console shell but outside the sign-in gate, so it belongs
 // here and not in CONSOLE: a reviewer opens it with no account and no wallet. /app/vault/arc
 // likewise, once bare and once with the mainnet named, the way a shared link opens it, and
-// /app/vault/near (testnet) bare and with its planned demo vault named, which reads live.
-const PUBLIC = ['/', '/explorer?q=849980', '/arc', '/stellar', '/stellar?network=testnet', '/app/vault/stellar', '/app/vault/arc', '/app/vault/arc?network=eip155:5042', '/app/vault/near', '/app/vault/near?vault=vault.aid-demo-owner.testnet', '/algorand', '/check', '/check?q=WHZ74ZGNGZGAVEQZTHESENVP5RTHMEQ4BOUKF7UHWOADQMKXDKAK3FESJE', '/check/algorand', '/check/robinhood', '/check/robinhood?q=%230', '/check/arbitrum', '/check/celo', '/check/celo?q=%239759', '/celo-proof', '/celo-payment', '/proof', '/proof/arc', '/proof/stellar',
+// /app/vault/near, a static page. The old Algorand link on /check goes on to /check/algorand.
+const PUBLIC = ['/', '/explorer?q=849980', '/arc', '/stellar', '/stellar?network=testnet', '/app/vault/stellar', '/app/vault/arc', '/app/vault/arc?network=eip155:5042', '/app/vault/near', '/check', '/check?q=WHZ74ZGNGZGAVEQZTHESENVP5RTHMEQ4BOUKF7UHWOADQMKXDKAK3FESJE', '/check/algorand', '/check/robinhood', '/check/robinhood?q=%230', '/check/arbitrum', '/check/celo', '/check/celo?q=%239759', '/celo-proof', '/celo-payment', '/proof', '/proof/arc', '/proof/stellar',
   '/proof/algorand', '/proof/base', '/proof/robinhood', '/proof/arbitrum', '/proof/celo',
-  '/stats', '/intro', '/brand-kit', '/manifesto', '/roadmap', '/brand', '/contact', '/connect', '/start', '/feedback', '/faq', '/pricing', '/company', '/privacy', '/terms', '/blog', '/architecture', '/login', '/bozuk-link']
+  '/intro', '/manifesto', '/roadmap', '/brand', '/contact', '/faq', '/privacy', '/blog', '/architecture', '/login', '/bozuk-link']
+// Addresses that lead to another page. No address dies: each must land where it says, and render.
+const MOVED = {
+  '/brand-kit': '/brand',
+  '/start': '/contact',
+  '/connect': '/contact',
+  '/feedback': '/contact?topic=feedback',
+  '/company': '/contact',
+  '/signup': '/login',
+  '/stats': '/proof',
+  '/algorand': '/check/algorand',
+  '/pricing': '/faq#what-does-it-cost',
+  '/terms': '/privacy#terms',
+  '/blog/instant-finality-algorand-agents': '/blog/x402-on-algorand-gasless-agent-payments',
+  '/use-cases/idle-usdc-parked-in-usyc': '/check',
+}
 const CONSOLE = ['/app', '/app/checks', '/app/agent-id', '/app/wallet', '/app/settlements', '/app/permissions', '/app/marketplace', '/app/earnings']
 
 const IGNORE = [/favicon/i, /net::ERR/i, /Failed to load resource/i, /model-viewer/i, /unpkg\.com/i]
@@ -76,7 +87,7 @@ await ctx.route('**/api/**', forward)
 await ctx.route('**/mcp', forward)
 
 const problems = []
-async function visit(path, label) {
+async function visit(path, label, lands) {
   const page = await ctx.newPage()
   const errs = []
   page.on('console', (m) => {
@@ -88,6 +99,8 @@ async function visit(path, label) {
   await page.goto(BASE + path, { waitUntil: 'domcontentloaded' }).catch(() => {})
   await page.waitForTimeout(3500)
   const bodyLen = await page.evaluate(() => document.getElementById('root')?.innerText?.length ?? 0)
+  const at = page.url().replace(BASE, '')
+  if (lands && at !== lands) errs.push(`LANDED ON ${at}, not ${lands}`)
   if (bodyLen < 30) errs.push(`EMPTY RENDER (${bodyLen} chars of text)`)
   if (errs.length) problems.push([label + path, errs])
   console.log(`${errs.length ? 'FAIL' : ' ok '}  ${label}${path}  (${bodyLen} chars)`)
@@ -95,6 +108,7 @@ async function visit(path, label) {
 }
 
 for (const p of PUBLIC) await visit(p, '')
+for (const [from, to] of Object.entries(MOVED)) await visit(from, '', to)
 
 // Sign in as a browse-only guest so the console routes actually mount.
 const page = await ctx.newPage()

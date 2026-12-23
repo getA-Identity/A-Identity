@@ -11,7 +11,7 @@ import { onNetworkList, registryLine } from './network-rows.ts'
 
 test('only live and beta chains get a row, read from the registry status', () => {
   for (const c of CHAINS) assert.equal(onNetworkList(c), c.status === 'live' || c.status === 'beta', c.id)
-  assert.equal(onNetworkList(CHAIN_BY_ID.avalanche), false, 'Avalanche is planned, so it has no row')
+  assert.equal(onNetworkList({ ...CHAIN_BY_ID.base, status: 'planned' }), false, 'a planned chain has no row')
 })
 
 test('a row never calls a chain undeployed, and a paused rail never reads as settling', () => {
@@ -26,10 +26,9 @@ test('a row never calls a chain undeployed, and a paused rail never reads as set
       assert.ok(line.endsWith(`settles in ${c.settlementSymbol}`), `${c.id}: ${line}`)
     }
   }
-  // NEAR testnet lists no canonical ERC-8004 address and declares no settlement token, so the
-  // row says only that we read there. Its engine does read Arras's NEAR ERC-8004 registries, so
-  // the row must not say none is wired.
-  assert.equal(registryLine(CHAIN_BY_ID['near-testnet']), 'read side only')
+  // A chain that lists no canonical ERC-8004 address and declares no settlement token says only
+  // that we read there.
+  assert.equal(registryLine({ ...CHAIN_BY_ID.stellar, registries: {}, settlementSymbol: null }), 'read side only')
   // Arbitrum One's only rail of ours paused on 2026-11-11.
   assert.equal(registryLine(CHAIN_BY_ID.arbitrum), 'identity and reputation registries live, USDC rail paused since 2026-11-11')
   // On Base the EIP-3009 rail paused the same day, and Circle Gateway still sells there.

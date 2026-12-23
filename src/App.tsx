@@ -21,14 +21,11 @@ import ProtectedRoute from './components/auth/ProtectedRoute'
  * measured 162 KB as unused on first paint.
  */
 const Login = lazy(() => import('./routes/Login'))
-const Signup = lazy(() => import('./routes/Signup'))
 const AuthCallback = lazy(() => import('./routes/AuthCallback'))
 const Manifesto = lazy(() => import('./routes/Manifesto'))
 const Roadmap = lazy(() => import('./routes/Roadmap'))
 const Intro = lazy(() => import('./routes/Intro'))
-const Stats = lazy(() => import('./routes/Stats'))
 const Contact = lazy(() => import('./routes/Contact'))
-const Feedback = lazy(() => import('./routes/Feedback'))
 const Faq = lazy(() => import('./routes/Faq'))
 const Privacy = lazy(() => import('./routes/Privacy'))
 const Blog = lazy(() => import('./routes/Blog'))
@@ -37,7 +34,6 @@ const UseCase = lazy(() => import('./routes/UseCase'))
 const Explorer = lazy(() => import('./routes/Explorer'))
 const CeloProof = lazy(() => import('./routes/CeloProof'))
 const ChainProof = lazy(() => import('./routes/ChainProof'))
-const Algorand = lazy(() => import('./routes/Algorand'))
 const Check = lazy(() => import('./routes/Check'))
 const ChainCheck = lazy(() => import('./routes/ChainCheck'))
 const CeloCheck = lazy(() => import('./routes/CeloCheck'))
@@ -67,8 +63,8 @@ const StellarVault = lazy(() => import('./routes/app/StellarVault'))
 // Public console screen: the Arc vault panel, also its own chunk, carrying the vault's ABI and
 // creation code (src/lib/contracts, generated) so no other route downloads them.
 const ArcVault = lazy(() => import('./routes/app/ArcVault'))
-// Public console screen: the NEAR testnet vault console. Its own chunk, and NEAR Connect is a
-// further dynamic import inside it, so no NEAR code reaches the landing page or the prerender.
+// Public console screen: how the owner of a NEAR vault freezes it and withdraws from the
+// command line. Static text, no wallet code.
 const NearVault = lazy(() => import('./routes/app/NearVault'))
 
 export default function App() {
@@ -116,13 +112,11 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
         <Route path="/manifesto" element={<Manifesto />} />
         {/* The roadmap page and the GitHub ROADMAP.md render the same data (lib/roadmap.ts). */}
         <Route path="/roadmap" element={<Roadmap />} />
         <Route path="/intro" element={<Intro />} />
-        <Route path="/stats" element={<Stats />} />
         {/* The brand kit is the brand page. There were two of them for a while: a thin
             press page on the public URL and the real kit hidden at /brand-kit, which is
             the wrong way round. One page, one indexable URL, and the old path redirects
@@ -130,23 +124,28 @@ export default function App() {
         <Route path="/brand" element={<BrandKit />} />
         <Route path="/brand-kit" element={<Navigate to="/brand" replace />} />
         <Route path="/contact" element={<Contact />} />
-        <Route path="/feedback" element={<Feedback />} />
-        <Route path="/connect" element={<Feedback path="/connect" />} />
-        {/* The short link from the deck; vercel.json redirects it too, before the app loads. */}
-        <Route path="/start" element={<Navigate to="/connect" replace />} />
         <Route path="/faq" element={<Faq />} />
         <Route path="/privacy" element={<Privacy />} />
-        {/* Addresses people type by hand. vercel.json redirects these three as well, and
+        {/* Addresses people type by hand or still have from an older link, each one hop from the
+            page that answers it. vercel.json redirects them as well, before the app loads, and
             lib/short-addresses.test.ts holds the two lists to each other. */}
+        <Route path="/start" element={<Navigate to="/contact" replace />} />
+        <Route path="/connect" element={<Navigate to="/contact" replace />} />
+        <Route path="/feedback" element={<Navigate to="/contact?topic=feedback" replace />} />
+        <Route path="/company" element={<Navigate to="/contact" replace />} />
+        <Route path="/signup" element={<Navigate to="/login" replace />} />
+        <Route path="/stats" element={<Navigate to="/proof" replace />} />
+        <Route path="/algorand" element={<Navigate to="/check/algorand" replace />} />
         <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
-        <Route path="/company" element={<Navigate to="/manifesto" replace />} />
         <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
         <Route path="/blog" element={<Blog />} />
+        <Route path="/blog/instant-finality-algorand-agents" element={<Navigate to="/blog/x402-on-algorand-gasless-agent-payments" replace />} />
         <Route path="/blog/:slug" element={<BlogPost />} />
         {/* Turkish lives under a locale prefix rather than a query string or a
             cookie, so each translation has its own crawlable, linkable URL. */}
         <Route path="/tr/blog" element={<Blog />} />
         <Route path="/tr/blog/:slug" element={<BlogPost />} />
+        <Route path="/use-cases/idle-usdc-parked-in-usyc" element={<Navigate to="/check" replace />} />
         <Route path="/use-cases/:slug" element={<UseCase />} />
         <Route path="/explorer" element={<Explorer />} />
         <Route path="/celo-proof" element={<CeloProof />} />
@@ -154,8 +153,6 @@ export default function App() {
         <Route path="/proof/:rail" element={<ChainProof />} />
         {/* Arc Mainnet: the featured network, live since the day it opened. */}
         <Route path="/arc" element={<Arc />} />
-        {/* The one page someone arriving from the Algorand ecosystem needs. */}
-        <Route path="/algorand" element={<Algorand />} />
         {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}
         <Route path="/check" element={<ChainCheck slug="arbitrum" frontDoor />} />
         <Route path="/check/robinhood" element={<ChainCheck slug="robinhood" />} />
@@ -183,8 +180,8 @@ export default function App() {
         <Route path="/app/vault/arc" element={<AppLayout />}>
           <Route index element={<ArcVault />} />
         </Route>
-        {/* The NEAR vault console, testnet only: public like the other two. Reads go straight to
-            the registry's NEAR RPCs; every owner call is signed in the owner's own NEAR wallet. */}
+        {/* The NEAR vault page: public like the other two, and static. It says how an
+            owner freezes a vault and withdraws from it with the NEAR command line. */}
         <Route path="/app/vault/near" element={<AppLayout />}>
           <Route index element={<NearVault />} />
         </Route>

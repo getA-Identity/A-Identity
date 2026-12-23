@@ -32,11 +32,8 @@ export const CHAIN_NAMES = [
   'rhchain',
   'rhchain-testnet',
   'arbitrum',
-  'xlayer',
   'celo',
   'celo-sepolia',
-  'near-testnet',
-  'avalanche',
 ] as const
 
 export type ChainName = (typeof CHAIN_NAMES)[number]
@@ -63,7 +60,7 @@ export type AgentIdentity = {
   registeredAtSource?: 'onchain-mint' | 'self-reported'
   chain: ChainName
   /** True when only EXISTENCE could be proven (owner holds an identity token) but the
-   *  token id could not be enumerated (e.g. X Layer's public RPC caps getLogs), so
+   *  token id could not be enumerated (e.g. Celo's public RPC refuses getLogs from block 0), so
    *  tokenId/tokenURI fields are unset. Resolve by token id for the full identity. */
   partial?: boolean
   /**
@@ -75,47 +72,6 @@ export type AgentIdentity = {
     note: string
     matches: { chain: string; caip: string; owner: string }[]
   }
-}
-
-export type AgentActionHistory = {
-  agentId: string
-  settledActions: number
-  disputes: number
-  registeredAt: string
-}
-
-/** No fabricated agents. Real agents are resolved on-chain (erc8004.ts) and listed
- *  from live platform state (http.ts). Kept as an empty typed export for consumers. */
-export const AGENTS: AgentIdentity[] = []
-
-/** No fabricated history. Reputation is computed from real platform settlements
- *  (platform.ts repOf) and real on-chain identity/validation. */
-const HISTORY: Record<string, AgentActionHistory> = {}
-
-export function resolveAgent(query: string): AgentIdentity | null {
-  const q = query.trim().toLowerCase()
-  return (
-    AGENTS.find(
-      (a) =>
-        a.agentId.toLowerCase() === q ||
-        `#${a.tokenId}` === q ||
-        String(a.tokenId) === q ||
-        a.owner.toLowerCase() === q ||
-        a.domain.toLowerCase() === q,
-    ) ?? null
-  )
-}
-
-export function getHistory(agentId: string): AgentActionHistory | null {
-  const agent = resolveAgent(agentId)
-  if (!agent) return null
-  return HISTORY[agent.agentId] ?? null
-}
-
-export function listAgents(chain?: string): AgentIdentity[] {
-  if (!chain) return AGENTS
-  const chainKey = chain.toLowerCase()
-  return AGENTS.filter((a) => a.chain === chainKey)
 }
 
 /**

@@ -20,7 +20,6 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SPEND = 'contracts/AgentSpendPolicy.sol'
-const DROP = 'contracts/MerkleAirdrop.sol'
 
 const MUTANTS = [
   { file: SPEND, name: 'pay: operator guard removed',
@@ -140,27 +139,6 @@ const MUTANTS = [
   { file: SPEND, name: 'setSessionKeyExpiry: a revoke sticks, so a later extend cannot re-arm the key',
     from: '        sessionKeyExpiry = _expiry;',
     to: '        if (sessionKeyExpiry != 1) sessionKeyExpiry = _expiry;' },
-  { file: DROP, name: 'claim: double-claim guard removed',
-    from: '        if (isClaimed(index)) revert AlreadyClaimed();\n',
-    to: '' },
-  { file: DROP, name: 'claim: proof check removed',
-    from: '        if (computed != merkleRoot) revert InvalidProof();\n',
-    to: '' },
-  { file: DROP, name: 'sweep: owner guard removed',
-    from: '        if (msg.sender != owner) revert NotOwner();\n',
-    to: '' },
-  { file: DROP, name: 'sweep: deadline removed',
-    from: '        if (block.timestamp < claimDeadline) revert SweepBeforeDeadline();\n',
-    to: '' },
-  { file: DROP, name: 'sweep: deadline boundary moved (< to <=)',
-    from: 'block.timestamp < claimDeadline',
-    to: 'block.timestamp <= claimDeadline' },
-  { file: DROP, name: 'claim: index never marked claimed',
-    from: '        _setClaimed(index);\n',
-    to: '' },
-  { file: DROP, name: 'claim: the proof walk stops at depth 3',
-    from: 'i < merkleProof.length; i++',
-    to: 'i < merkleProof.length && i < 3; i++' },
 ]
 
 if (!existsSync(join(root, 'lib', 'forge-std'))) {

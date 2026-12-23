@@ -183,7 +183,7 @@ export default function Faq() {
           </p>
           <p className="mt-4 font-bold text-accent">Verify first. Pay at machine speed.</p>
           <Button asChild size="lg" className="mt-6">
-            <Link to="/signup">
+            <Link to="/login">
               Get Your Agent ID <ArrowUpRight size={16} />
             </Link>
           </Button>

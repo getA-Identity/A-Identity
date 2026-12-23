@@ -5,7 +5,7 @@
  * Same shape and same reasoning as `chains/registry.ts` and `policy/registry.ts`. Adding a
  * caller is a descriptor plus (at most) an adapter, never a change to the decision core.
  * `policy/engine.test.ts` fails the build if a venue name appears anywhere under `policy/`,
- * so this directory is where those strings have to live, and `callers.test.ts` asserts the
+ * so this directory is where those strings have to live, and `normalize.test.ts` asserts the
  * other direction: nothing under `policy/` may import this module.
  *
  * ── enforcement is the honest field ─────────────────────────────────────────────────
@@ -24,7 +24,6 @@
  * caller can be written against it, not that we have run it.
  */
 import type { Surface } from '../policy/index.js'
-import { robinhoodCryptoAdapter } from './robinhood-crypto.js'
 import type { CallerAdapter } from './types.js'
 
 /** What the caller could actually do about a DENY. See the module docstring. */
@@ -50,56 +49,14 @@ export type CallerDescriptor = {
   note: string
 }
 
-export const CALLERS: CallerDescriptor[] = [
-  {
-    id: 'robinhood-crypto-api',
-    name: 'Robinhood Crypto REST API',
-    venue: 'Robinhood Crypto',
-    surface: 'trade',
-    // Beta, not live: the translation is written and unit-tested against the documented
-    // payload shape, and we hold no account, so no call of ours has ever reached the venue.
-    status: 'beta',
-    enforcement: 'wrapper',
-    adapter: robinhoodCryptoAdapter,
-    note:
-      'Order payloads translate today; the venue has no agent MCP, so a client drives the REST API itself. Order-type and field names came from third-party references, not from a live call, so treat a normalization failure as a shape we have not seen rather than as a bad order.',
-  },
-  {
-    id: 'robinhood-mcp-official',
-    name: 'Robinhood agent MCP (official)',
-    venue: 'Robinhood',
-    surface: 'trade',
-    status: 'planned',
-    // A hosted MCP has no local switch to hold, so the strongest honest claim is that the
-    // wrapper can refuse to forward the call it was handed.
-    enforcement: 'wrapper',
-    note:
-      'The sanctioned path and the one the guardrail skill defaults to. No adapter yet: the tool payload shape is not published, and inventing it would put guesses in the audit trail. Enforcement is wrapper-level, so an agent holding its own credentials for the same account is not contained.',
-  },
-  {
-    id: 'robinhood-cli-community',
-    name: 'Robinhood community CLI',
-    venue: 'Robinhood',
-    surface: 'trade',
-    status: 'planned',
-    // The one caller that can hold a real veto, because the wrapper starts the process and
-    // the process gates its own writes behind an env switch.
-    enforcement: 'process',
-    note:
-      'An OPTIONAL caller a user may point the skill at themselves. We neither distribute nor encourage it, and the terms-of-service consequences stay with whoever makes that choice. It is listed because its enforcement is genuinely stronger than the hosted path, and hiding that would misprice the difference.',
-  },
-]
+/** No venue is registered today, so a `callerId` answers `unknown_caller` (./normalize.ts). */
+export const CALLERS: CallerDescriptor[] = []
 
 const BY_ID = new Map(CALLERS.map((c) => [c.id, c]))
 
 /** Look up a caller. Returns undefined for an unknown id. */
 export function getCaller(id: string): CallerDescriptor | undefined {
   return BY_ID.get(id)
-}
-
-/** Callers that can translate a payload today. */
-export function callersWithAdapter(): CallerDescriptor[] {
-  return CALLERS.filter((c) => c.adapter !== undefined)
 }
 
 /**

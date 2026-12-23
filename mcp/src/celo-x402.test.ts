@@ -42,7 +42,7 @@ import type { CeloSettlementRecord } from './storage.js'
  *  - the challenge quotes exactly what the registry knows (asset, network, 6-dec units),
  *  - facilitator failures are 502s that neither serve nor resubmit,
  *  - every settled call is recorded for /api/celo/proof,
- *  - prices are byte-identical to the OKX trust suite,
+ *  - prices are byte-identical to the shared price list,
  *  - the registry descriptors assert only what was verified on-chain (and no
  *    ValidationRegistry, because none exists on Celo).
  */
@@ -160,7 +160,7 @@ async function route(
 
 test('the four Celo tools carry exactly the trust-suite prices', () => {
   assert.deepEqual([...CELO_TOOLS], ['verify_agent', 'reputation_score', 'risk_check', 'agent_passport'])
-  // The same numbers asp/payment.ts PRICES charges on OKX - one product, two rails.
+  // The same numbers as asp/payment.ts PRICES - one product, one price list.
   assert.deepEqual(CELO_TOOL_PRICES_USD, {
     verify_agent: 0.001,
     reputation_score: 0.002,
@@ -453,8 +453,7 @@ test('a settled facilitator flow serves the tool and durably records the settlem
   // A bare id on this rail is Celo's: the tool is asked about the rail chain's CAIP-10 id, never
   // about whichever chain's #1 the shared resolver would match first.
   assert.equal(body.result.served, `${status.network}:8004/1`)
-  // The labels name the chain that was read and the one the payment settled on. Neither is the
-  // X Layer line the ASP meta carries.
+  // The labels name the chain that was read and the one the payment settled on, and no other.
   assert.equal(body.result._meta.network, `Celo (${status.network})`)
   assert.equal(body.result._meta.homeRegistryNetwork, `Celo mainnet (${status.network})`)
   assert.ok(body.result._meta.scope.includes(`resolved against Celo mainnet (${status.network})`))
@@ -889,8 +888,8 @@ test('the celo descriptor asserts exactly what was verified on-chain, and no unw
   assert.equal(celo.contracts.identityRegistry, '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432')
   assert.equal(celo.contracts.reputationRegistry, '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63')
   assert.equal(celo.contracts.usdc, '0xcebA9300f2b948710d2653dD7B07f33A8B32118C')
-  // The IdentityRegistry is the SAME CREATE2 address as X Layer's entry.
-  assert.equal(celo.contracts.identityRegistry.toLowerCase(), getChainById('xlayer')?.contracts.identityRegistry?.toLowerCase())
+  // The IdentityRegistry is the SAME CREATE2 address as Base's entry.
+  assert.equal(celo.contracts.identityRegistry.toLowerCase(), getChainById('base')?.contracts.identityRegistry?.toLowerCase())
   // A ValidationRegistry proxy is deployed on Celo but not wired: asserting it here would
   // advertise KYA anchoring nothing performs, and the note must say it is not wired.
   assert.equal(celo.contracts.validationRegistry, undefined)

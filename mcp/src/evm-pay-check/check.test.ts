@@ -14,7 +14,6 @@ import {
   isRevert,
   fold,
   lookalikeTier,
-  looksLike,
   parseQuery,
   payCheckChains,
   readChallenge,
@@ -200,7 +199,8 @@ test('parseQuery: the four shapes, and nothing else', () => {
   assert.equal(parseQuery('USDG'), null)
 })
 
-test('looksLike: a symbol or name that presents as the settlement dollar, folded for homoglyphs', () => {
+test('lookalikeTier: a symbol or name that presents as the settlement dollar, folded for homoglyphs', () => {
+  const looksLike = (...args: Parameters<typeof lookalikeTier>) => lookalikeTier(...args) !== null
   const usdg = { symbol: 'USDG', name: 'Global Dollar' }
   assert.equal(looksLike(usdg, { symbol: 'USDG', name: 'Totally Real' }), true)
   assert.equal(looksLike(usdg, { symbol: 'GD', name: 'Global Dollar' }), true)
@@ -267,9 +267,8 @@ test('cardClaims: both registration shapes, and a file that lists someone else',
   }
   assert.equal(cardClaims(ours, { ...on('rhchain-testnet'), tokenId: '0' }), 'claims')
   assert.equal(cardClaims(ours, { ...on('arc'), tokenId: '849980' }), 'does_not_claim')
-  // Every other registration is one of those agents; the X Layer one is the oracle's OKX.AI listing, which no ledger entry records.
-  const xlayer = on('xlayer').caip2
-  assert.equal(claimed, ours.registrations.filter((r) => r.chain !== xlayer).length, 'the card registers a token that is no agent of ours in the ledger')
+  // Every registration is one of those agents.
+  assert.equal(claimed, ours.registrations.length, 'the card registers a token that is no agent of ours in the ledger')
 })
 
 test('readChallenge: the v2 header wins, the v1 body still reads', () => {

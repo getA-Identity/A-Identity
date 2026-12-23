@@ -19,8 +19,8 @@
     {
       "url": "https://a-identity-asp.onrender.com",
       "transport": "HTTP+JSON",
-      "protocol": "x402",
-      "description": "Pay-per-call HTTP tools. An unpaid request returns HTTP 402 with the payment requirements; the resource is served on a paid retry."
+      "protocol": "HTTP",
+      "description": "Free HTTP tools: POST /tools/<skill> with a JSON body, no account and no payment."
     }
   ],
   "provider": {
@@ -34,7 +34,7 @@
     "extensions": [
       {
         "uri": "https://x402.org",
-        "description": "Payment is settled per call in USDC over x402. No account, no API key, no subscription.",
+        "description": "The celo- services of this card settle per call in USDC over x402. No account, no API key, no subscription.",
         "required": false
       },
       {
@@ -55,7 +55,7 @@
     "x402": {
       "type": "http",
       "scheme": "x402",
-      "description": "Per-call payment in USDC. An unpaid request is answered with HTTP 402 and a machine-readable challenge carrying the price, the network, the asset and the address to pay."
+      "description": "Per-call payment in USDC, on the celo- services of this card. An unpaid request is answered with HTTP 402 and a machine-readable challenge carrying the price, the network, the asset and the address to pay."
     }
   },
   "skills": [
@@ -102,7 +102,7 @@
     {
       "id": "risk_check",
       "name": "Decide whether a payment should go through",
-      "description": "A pre-transaction verdict on a counterparty: ALLOW, WARN or DENY, with the reasons that produced it. Takes the intended amount so the risk is sized to the payment rather than judged in the abstract. It also takes a NEAR testnet account, written near:testnet:<id> or as a name ending in .testnet: the verdict is the one the NEAR SDK computes from NEAR testnet, read live at one block, and is free at https://a-identity.xyz/api/near/check (testnet only; nothing settles on NEAR yet).",
+      "description": "A pre-transaction verdict on a counterparty: ALLOW, WARN or DENY, with the reasons that produced it. Takes the intended amount so the risk is sized to the payment rather than judged in the abstract.",
       "tags": [
         "risk",
         "payments",
@@ -130,7 +130,7 @@
         "sybil"
       ],
       "examples": [
-        "Agent #6271 wants to pay agent #849980. Are these actually the same operator?"
+        "Celo agent #9759 wants to pay agent #849980. Are these actually the same operator?"
       ],
       "inputModes": [
         "application/json"
@@ -215,7 +215,7 @@
       "name": "A2A",
       "endpoint": "https://a-identity.xyz/.well-known/agent-card.json",
       "version": "0.3.0",
-      "description": "This file, read as an A2A agent card. It validates against the A2A 0.3.0 AgentCard schema, the version named here. It is for discovery only: A-Identity serves no A2A message endpoint. The skills it lists are HTTP tools at the x402 interface in supportedInterfaces (POST /tools/<skill>), and four of them are also sold on Celo at the celo- services in this list.",
+      "description": "This file, read as an A2A agent card. It validates against the A2A 0.3.0 AgentCard schema, the version named here. It is for discovery only: A-Identity serves no A2A message endpoint. The skills it lists are free HTTP tools at the second interface in supportedInterfaces (POST /tools/<skill>), and four of them are also sold on Celo at the celo- services in this list.",
       "skills": [
         "verify_agent",
         "reputation_score",
@@ -267,14 +267,6 @@
       "tx": "0x1d9f57113cee71e6a0aa73d0905d02f88a08877489c05828e604db2a48412844",
       "explorer": "https://explorer.arc.io/tx/0x1d9f57113cee71e6a0aa73d0905d02f88a08877489c05828e604db2a48412844",
       "note": "ERC-8004 IdentityRegistry on Arc Mainnet, the canonical address Base and Arbitrum One carry, minted the day Arc Mainnet opened (2026-09-16). Token #0 is the registry's first mint. Our x402 rails settle here in USDC. The explorer's pages open in a browser; only its JSON API turns non-browser clients away."
-    },
-    {
-      "chain": "eip155:196",
-      "agentId": 6271,
-      "agentRegistry": "eip155:196:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
-      "caip": "eip155:196:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432/6271",
-      "registry": "0x8004a169fb4a3325136eb29fa0ceb6d2e539a432",
-      "note": "OKX.AI ERC-8004 IdentityRegistry on X Layer mainnet; the paid Trust Oracle was listed here until OKX.AI delisted it on 2026-09-26."
     },
     {
       "chain": "eip155:4663",

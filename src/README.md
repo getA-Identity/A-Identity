@@ -29,19 +29,16 @@ is what keeps the console, the explorer and viem out of the homepage's first chu
 | Path | File | Notes |
 | --- | --- | --- |
 | `/` | [`routes/Landing.tsx`](routes/Landing.tsx) | The only route in the entry chunk |
-| `/login` | [`routes/Login.tsx`](routes/Login.tsx) | A thin wrapper; renders `components/auth/AuthScreen` in `mode="login"` |
-| `/signup` | [`routes/Signup.tsx`](routes/Signup.tsx) | The same screen in `mode="signup"` |
+| `/login` | [`routes/Login.tsx`](routes/Login.tsx) | A thin wrapper; renders `components/auth/AuthScreen`, one screen for new and returning people |
 | `/auth/callback` | [`routes/AuthCallback.tsx`](routes/AuthCallback.tsx) | Lands the email magic link |
 | `/manifesto` | [`routes/Manifesto.tsx`](routes/Manifesto.tsx) | |
 | `/roadmap` | [`routes/Roadmap.tsx`](routes/Roadmap.tsx) | Data from `lib/roadmap.ts`, which also generates the root `ROADMAP.md` (`npm run roadmap`, guarded by `check:roadmap`) |
 | `/intro` | [`routes/Intro.tsx`](routes/Intro.tsx) | The agent-facing front door: everything a crawling agent needs on one page, carried on static copy so the prerender is complete |
-| `/stats` | [`routes/Stats.tsx`](routes/Stats.tsx) | Built out of `components/stats/` |
 | `/brand` | [`routes/BrandKit.tsx`](routes/BrandKit.tsx) | `/brand-kit` is a `<Navigate replace>` to it, so old links still land |
-| `/contact` | [`routes/Contact.tsx`](routes/Contact.tsx) | |
-| `/connect`, `/feedback` | [`routes/Feedback.tsx`](routes/Feedback.tsx) | Feedback, inquiries and requests, emailed to the team; the deck's QR points here |
+| `/contact` | [`routes/Contact.tsx`](routes/Contact.tsx) | One form, emailed to the team, plus the booking link and the direct addresses. `?topic=feedback` opens it on Feedback |
 | `/faq` | [`routes/Faq.tsx`](routes/Faq.tsx) | Renders all of `lib/faq.ts`, then appends the landing cut. Every question has its own address (`/faq#what-does-it-cost`) |
 | `/privacy` | [`routes/Privacy.tsx`](routes/Privacy.tsx) | Privacy and terms on one page. It says what the code does, so a change to what we send or store changes it too |
-| `/start`, `/pricing`, `/company`, `/terms` | redirects in [`App.tsx`](App.tsx) | Short addresses for `/connect`, the cost question on `/faq`, `/manifesto` and the terms on `/privacy`. The same list is in `vercel.json`; `lib/short-addresses.test.ts` holds the two to each other |
+| `/start`, `/connect`, `/feedback`, `/company`, `/signup`, `/stats`, `/algorand`, `/pricing`, `/terms` and two moved content pages | redirects in [`App.tsx`](App.tsx) | Each goes in one hop to the page that answers it: `/contact` for the first four, then `/login`, `/proof`, `/check/algorand`, the cost question on `/faq` and the terms on `/privacy`. The same list is in `vercel.json`; `lib/short-addresses.test.ts` holds the two to each other |
 | `/blog`, `/blog/:slug` | [`routes/Blog.tsx`](routes/Blog.tsx), [`routes/BlogPost.tsx`](routes/BlogPost.tsx) | Content from `lib/blog.ts` |
 | `/tr/blog`, `/tr/blog/:slug` | the same two files | Turkish lives under a locale prefix, so each translation has its own crawlable URL |
 | `/use-cases/:slug` | [`routes/UseCase.tsx`](routes/UseCase.tsx) | Content from `lib/usecases.ts` |
@@ -49,9 +46,10 @@ is what keeps the console, the explorer and viem out of the homepage's first chu
 | `/check` | [`routes/ChainCheck.tsx`](routes/ChainCheck.tsx) | The front door to the checks: the per-chain check on Arbitrum One, under its own title. An old link that carries an Algorand address or a bare domain goes on to `/check/algorand` (`lib/check-query.ts`) |
 | `/check/arbitrum`, `/check/robinhood` | the same file | The free check on one chain, from `GET /api/:chain/check` |
 | `/check/celo` | [`routes/CeloCheck.tsx`](routes/CeloCheck.tsx) | The paid check on Celo mainnet: the visitor's own wallet signs one x402 payment |
-| `/check/algorand` | [`routes/Check.tsx`](routes/Check.tsx) | The Algorand check. Linked from `/algorand`, not from the menus |
+| `/check/algorand` | [`routes/Check.tsx`](routes/Check.tsx) | The Algorand check, with the commands that add it to an agent. Not in the menus |
 | `/celo-proof` | [`routes/CeloProof.tsx`](routes/CeloProof.tsx) | The Celo x402 settlement log, `GET /api/celo/proof` verbatim |
 | `/proof/:rail` | [`routes/ChainProof.tsx`](routes/ChainProof.tsx) | Provenance per rail (mints, deploys, addresses) from `GET /api/proof/:rail`. Deliberately not a copy of `/celo-proof`: that one is a settlement log, this one is the artifact ledger |
+| `/proof` | [`routes/ProofIndex.tsx`](routes/ProofIndex.tsx) | The index over every rail, with every settlement log on its own tile, built from `components/stats/` and `lib/settlement-logs.ts` |
 | `/architecture` | [`routes/Architecture.tsx`](routes/Architecture.tsx) | |
 | `*` | [`routes/NotFound.tsx`](routes/NotFound.tsx) | A real 404 page. It used to be a silent redirect home, which made a dead link look like a working one |
 
@@ -65,12 +63,16 @@ command bar, the per-screen tour and the `.dark` scope for the console.
 | --- | --- | --- |
 | `/app` | [`routes/app/Dashboard.tsx`](routes/app/Dashboard.tsx) | Overview: reputation, balance, settlements, today's cap, activity |
 | `/app/agent-id` | [`routes/app/AgentId.tsx`](routes/app/AgentId.tsx) | Register an ERC-8004 passport and pass KYA |
-| `/app/wallet` | [`routes/app/Wallet.tsx`](routes/app/Wallet.tsx) | Balances, Circle Agent Wallet, treasury |
+| `/app/wallet` | [`routes/app/Wallet.tsx`](routes/app/Wallet.tsx) | USDC and EURC balances, Circle Agent Wallet |
 | `/app/settlements` | [`routes/app/Settlements.tsx`](routes/app/Settlements.tsx) | Every payment rail, one panel each |
 | `/app/permissions` | [`routes/app/Permissions.tsx`](routes/app/Permissions.tsx) | The policy: caps, allowlist, freeze, vault |
 | `/app/marketplace` | [`routes/app/Marketplace.tsx`](routes/app/Marketplace.tsx) | Hire a worker, Agent House, Leaderboard |
 | `/app/marketplace/:agentId` | [`routes/app/AgentProfile.tsx`](routes/app/AgentProfile.tsx) | One agent's public record |
 | `/app/earnings` | [`routes/app/Earnings.tsx`](routes/app/Earnings.tsx) | What the agent has been paid |
+
+The vault pages, `/app/vault/arc`, `/app/vault/stellar` and `/app/vault/near`, use the same
+shell but sit outside the sign-in gate: a vault's state is a public read. The NEAR one is
+static text on how an owner freezes a vault and withdraws from the command line.
 
 `ProtectedRoute` lets a **browse-only guest** in on purpose and only bounces a session with
 no user at all. It also waits for `restored` before redirecting, because on a hard reload of
@@ -88,8 +90,7 @@ checked, and bouncing early would sign out a signed-in user.
   `PageViews` (one page view per client-side navigation).
 - **`components/brand/`** is the logo and the owl: `Logo`, `OwlMark`, `OwlMascot`.
 - **`components/icons/`** is the four social icons (Discord, LinkedIn, X, YouTube).
-- **`components/feedback/`** is the feedback button on every page (`FeedbackWidget`) and
-  the visual half of `/feedback` (`FeedbackOwl`).
+- **`components/feedback/`** is the feedback button on every page but the deck (`FeedbackWidget`).
 - **`components/ui/`** is the primitive layer. The five Radix-backed shadcn-style pieces
   (`accordion`, `dropdown-menu`, `navigation-menu`, `tooltip`, and `button`, which uses
   `Slot` for `asChild`) sit next to the plain ones (`input`, `badge`, `skeleton`) and the
@@ -100,19 +101,16 @@ checked, and bouncing early would sign out a signed-in user.
   hero: `ArcSpotlight`, `MemberOf`, `VerifyCta`, `VerifyPayFlow`, `LiveProof`, `QuickStart`,
   `LandingFaq`, `CloseCta`, `SiteFooter`. `AgentRing` and `SettlementTicker` live here too,
   but they are parts of `LiveProof` rather than blocks the page places itself.
-  `AgentVitrine` and `ProtocolsWall` are no longer placed on any page; backend copy tests
-  (`mcp/src/frontend-arc-copy.test.ts`, `mcp/src/chains/public-copy.test.ts`) still read
-  them, so they stay until those tests change. Two sections are not landing-only:
-  `SiteFooter` is imported by 25 route files, and `LandingFaq` by both `/` and `/faq`.
+  Two sections are not landing-only: `SiteFooter` is imported by 22 route files, and `LandingFaq` by both `/` and `/faq`.
 - **`components/landing/`** is the opposite: pieces bound to a single page. `Hero`,
   `MouseDither` and `TrustSpotlight` belong to `/`; `TractionPanel` and `VerifyStepper`
   belong to `/explorer`.
-- **`components/auth/`** is `AuthScreen` (the one screen behind both `/login` and `/signup`),
+- **`components/auth/`** is `AuthScreen` (the one sign-in screen),
   `WalletModal` (the EIP-6963 multi-wallet picker with the WalletConnect path behind
   `VITE_WALLETCONNECT_PROJECT_ID`), `AuthButtons` (the sign-in buttons in the header and the
   mobile menu) and `ProtectedRoute`, the guard around `/app` described above.
-- **`components/stats/`** is the toolkit `/stats` is assembled from and nothing else:
-  `RailCard`, `charts.tsx`, `kit.tsx`, and a local `format.ts`.
+- **`components/stats/`** is the settlement figures on `/proof`: `LogTile`, `NetworkSplitTable`
+  and a local `format.ts`.
 - **`components/app/`** is the console. At the top level sit the shell parts:
   `AppPage` (the single page shell that owns the measure and the entrance rows),
   `CommandBar` and `ConsoleTour` + `tours.ts` (per-screen tours, replayable, and steps whose
@@ -125,10 +123,10 @@ checked, and bouncing early would sign out a signed-in user.
   | --- | --- |
   | `app/agent/` (+ `agent/steps/`) | `AgentId.tsx`: the register wizard (identity, wallet, capabilities, permissions, review) |
   | `app/dashboard/` | `Dashboard.tsx`: `AgentStatusBar`, `SetupChecklist`, `SpendSummary` |
-  | `app/marketplace/` | `Marketplace.tsx`, and also `Dashboard`, `AgentProfile` and the landing's `AgentVitrine`, which all reuse `AgentCard` |
+  | `app/marketplace/` | `Marketplace.tsx`, and also `Dashboard` and `AgentProfile`, which reuse `AgentCard` |
   | `app/permissions/` | `Permissions.tsx`: the toggles, the vault, the policy tester, the audit trail |
   | `app/profile/` | `AgentProfile.tsx`: the hero and the six panes |
-  | `app/settlements/` | `Settlements.tsx`: one panel per rail (x402, Nanopay, Gateway, CCTP, escrow, batch, AppKit, autopilot, gas, session key, trust oracle) |
+  | `app/settlements/` | `Settlements.tsx`: one panel per rail (x402, Nanopay, Gateway, CCTP, escrow, batch, AppKit, autopilot, gas, trust oracle) |
 
 ## Theme system
 
@@ -177,14 +175,14 @@ These modules are content, not plumbing. Edit the copy here rather than in a com
 the same words cannot drift between two surfaces.
 
 - [`brand.ts`](lib/brand.ts) is the single source for brand-level constants (app name,
-  tagline, `DOCS_URL`, the shared easing curve, the background video) used by the landing,
+  `DOCS_URL`, the shared easing curve, the background video) used by the landing,
   auth, the console and the agent manifest.
 - [`faq.ts`](lib/faq.ts) is every question the site answers. `/faq` renders all of it; the
   landing renders a cut.
 - [`blog.ts`](lib/blog.ts) is the blog, English and Turkish in one object per post, with
   [`blog-strings.ts`](lib/blog-strings.ts) for the chrome (a typed record, not an i18n
   runtime, because two languages and one section do not justify one).
-- [`usecases.ts`](lib/usecases.ts) is the three use-case stories.
+- [`usecases.ts`](lib/usecases.ts) is the use-case stories.
 - [`roadmap.ts`](lib/roadmap.ts) is the roadmap: every item with its status, track, date
   (shipped items only), evidence links and chains. `/roadmap` renders it and
   `scripts/gen-roadmap.mjs` generates the root `ROADMAP.md` from it, so the page and the
@@ -198,9 +196,7 @@ the same words cannot drift between two surfaces.
   Regenerate with `cd mcp && npm run gen:chains`. Editing it by hand fails
   `cd mcp && npm test` (`mcp/src/chains/frontend-sync.test.ts`). Add or change a chain in
   the registry, then regenerate, so the backend, the REST surface and the UI cannot
-  disagree. [`arc.ts`](lib/arc.ts) follows the same rule from the other side: chain id, RPC
-  host and explorer are read out of the generated mirror and never typed locally, because
-  three hand-copied Arc configs had already drifted apart once.
+  disagree.
 
 ### Regex-locked. Changing the SHAPE breaks the build
 
@@ -285,7 +281,7 @@ is paid for. Shipping a stale snapshot is the worst outcome available here, beca
 silently and looks like success: the pages are there, they are full of text, and the text is
 last week's.
 
-`scripts/prerender.mjs` renders every route in `public/sitemap.xml` except `/app*`,
-`/login` and `/signup`. [`main.tsx`](main.tsx) hydrates when the container arrives full and
+`scripts/prerender.mjs` renders every route in `public/sitemap.xml` except `/app*`
+and `/login`. [`main.tsx`](main.tsx) hydrates when the container arrives full and
 mounts fresh when it does not, so `vite dev` (which serves an empty shell) needs no special
 case.

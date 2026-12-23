@@ -55,13 +55,13 @@ export function protectedResourceMetadata(): Record<string, unknown> {
     // present, or value is about to move.
     agent_auth: {
       skill: 'https://a-identity.xyz/auth.md',
-      register_uri: 'https://a-identity.xyz/signup',
+      register_uri: 'https://a-identity.xyz/login',
       revocation_uri: 'https://a-identity.xyz/app',
       identity_types_supported: ['identity_assertion'],
       identity_assertion: {
         assertion_types_supported: ['verified_email'],
         credential_types_supported: ['oauth_access_token'],
-        claim_uri: 'https://a-identity.xyz/signup',
+        claim_uri: 'https://a-identity.xyz/login',
       },
       registration_methods: [
         {

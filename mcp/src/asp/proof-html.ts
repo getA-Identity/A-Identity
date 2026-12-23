@@ -1,5 +1,5 @@
 /**
- * Human-readable HTML for GET /proof - served when a browser (a judge clicking the link)
+ * Human-readable HTML for GET /proof - served when a browser
  * hits the endpoint; agents/API callers still get JSON via content negotiation. Restyled to
  * match a-identity.xyz/explorer: an onchain-explorer aesthetic (mono/tabular figures, hairline
  * tables, a credit-score spectrum for the showcase agent), light/dark with a manual toggle,
@@ -75,7 +75,7 @@ export function renderProofHtml(): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>A-Identity Trust Oracle - Proof (OKX.AI Agent #6271)</title>
+<title>A-Identity Trust Oracle - Proof (settlement record)</title>
 <style>
   :root {
     --bg:#f6f5f2; --surface:#ffffff; --surface2:#faf9f6; --border:#e7e3dd; --border2:#f0ece7;
@@ -158,21 +158,20 @@ export function renderProofHtml(): string {
 <div class="topbar"><div class="in">
   <div class="brand"><span class="dot"></span> A-Identity <span class="mono" style="font-weight:600;color:var(--muted);font-size:12px;">Trust Oracle</span></div>
   <div style="display:flex;align-items:center;gap:14px;">
-    <span class="livechip">Live on OKX.AI · Agent ${esc(p.asp.agentId)}</span>
+    <span class="livechip">Service live, free to call</span>
     <button class="tgl" id="themeBtn" aria-label="Toggle theme" title="Toggle theme">◐</button>
   </div>
 </div></div>
 
 <div class="wrap">
   <h1>The trust oracle for the agent economy</h1>
-  <div class="tag">Before any agent-to-agent transaction, an agent calls A-Identity to verify the counterparty. Four x402 pay-per-call tools over a live on-chain engine.</div>
+  <div class="tag">Before any agent-to-agent transaction, an agent calls A-Identity to verify the counterparty. The tools on this address answer without payment. The settlements below are a dated record from July 2026, when they were sold on X Layer.</div>
 
   <div class="kpi">
-    <div><b>${esc(p.asp.agentId)}</b><span>OKX.AI Agent</span></div>
+    <div><b>${esc(p.asp.agentId)}</b><span>past OKX.AI agent</span></div>
     <div><b>${rev.totalSettlements}</b><span>mainnet settlements</span></div>
-    <div><b>$${rev.totalUsd}</b><span>on-chain revenue</span></div>
-    <div><b id="live-recv">-</b><span>received · live</span></div>
-    <div><b>${SERVICES.length}</b><span>x402 services</span></div>
+    <div><b>$${rev.totalUsd}</b><span>settled, from our own wallet</span></div>
+    <div><b>${SERVICES.length}</b><span>trust tools</span></div>
     <div><b>${p.engineering.tests}</b><span>unit tests</span></div>
   </div>
 
@@ -195,19 +194,21 @@ export function renderProofHtml(): string {
     </div>
   </div></div>
 
-  <h2>Live ASP</h2>
+  <h2>The past listing</h2>
   <dl class="grid">
     <dt>Type</dt><dd><code>${esc(p.asp.type)}</code></dd>
     <dt>Network</dt><dd class="mono">${esc(p.asp.network)}</dd>
+    <dt>Listing</dt><dd>${esc(p.asp.listing)}</dd>
     <dt>Registration</dt><dd><a href="${esc(p.asp.registrationTxUrl)}" target="_blank" rel="noopener"><code>${esc(short(p.asp.registrationTx))}</code> ↗</a></dd>
     <dt>Docs</dt><dd><a href="${esc(p.docs)}" target="_blank" rel="noopener">${esc(p.docs)}</a></dd>
   </dl>
 
-  <h2>Services - x402 pay-per-call</h2>
-  <div class="panel overflow"><table><thead><tr><th>Tool</th><th>Price</th><th>Returns</th></tr></thead><tbody>${serviceRows}</tbody></table></div>
+  <h2>Tools - free on this address</h2>
+  <div class="tag" style="margin-bottom:8px;">The price is the base price of the same tool on A-Identity's EVM and Stellar x402 rails.</div>
+  <div class="panel overflow"><table><thead><tr><th>Tool</th><th>Base price</th><th>Returns</th></tr></thead><tbody>${serviceRows}</tbody></table></div>
 
-  <h2>Real on-chain revenue - <span id="count">${rev.totalSettlements}</span> settlements</h2>
-  <div class="tag" style="margin-bottom:8px;">Real x402 settlements on ${esc(rev.network)} in ${esc(rev.asset)} - each a verifiable USD₮0 transfer to <a href="${esc(rev.payToUrl)}" target="_blank" rel="noopener"><code>${esc(short(rev.payTo))}</code></a>. <span class="demo">demo</span> = the live demo calls; the rest are seeded usage.</div>
+  <h2>Settlement record - <span id="count">${rev.totalSettlements}</span> settlements</h2>
+  <div class="tag" style="margin-bottom:8px;">Real x402 settlements on ${esc(rev.network)} in ${esc(rev.asset)} - each a verifiable USD₮0 transfer to <a href="${esc(rev.settledToUrl)}" target="_blank" rel="noopener"><code>${esc(short(rev.settledTo))}</code></a>. All of them were paid by our own buyer wallet between 2026-07-17 and 2026-07-24. <span class="demo">demo</span> = the first demo calls; the rest are seeded usage.</div>
   <div class="filters">${chips}</div>
   <div class="panel overflow scroll"><table><thead><tr><th>#</th><th>Round</th><th>Tool</th><th>Amount</th><th>Settlement tx</th></tr></thead><tbody>${settleRows}</tbody></table></div>
 
@@ -257,10 +258,6 @@ export function renderProofHtml(): string {
         if (count) count.textContent = n;
       });
     }
-    fetch('/stats').then(function (r) { return r.json(); }).then(function (s) {
-      var el = document.getElementById('live-recv');
-      if (el && s && s.payToReceivedUsdt0 != null) el.textContent = '$' + Number(s.payToReceivedUsdt0).toFixed(3);
-    }).catch(function () {});
   })();
 </script>
 </body>

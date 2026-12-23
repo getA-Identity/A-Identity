@@ -15,9 +15,7 @@
  *   trust proxy = true -> req.ip 9.9.9.9      (the caller's own invention)
  *   trust proxy = 1    -> req.ip 203.0.113.7  (what our proxy saw)
  *
- * `req.protocol` reads 'https' from X-Forwarded-Proto under both, which matters because
- * that is the reason `trust proxy` is set on that server at all: the OKX x402 middleware
- * builds the 402 challenge's resource URL from it and OKX requires a public https one.
+ * That server keys its free preview limit on req.ip, so the difference is the limit.
  *
  * This module exists so the two servers cannot answer this question differently again.
  */

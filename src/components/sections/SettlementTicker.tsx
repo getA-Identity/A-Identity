@@ -4,15 +4,15 @@ import { ArrowUpRight } from 'lucide-react'
 import { ASP_BASE } from '../../lib/mcpBase'
 
 /**
- * Every settlement we have ever taken, as clickable rows.
+ * The Trust Oracle's settlements on X Layer mainnet, as clickable rows: a fixed record.
  *
  * The category has no customer quotes to show, so the strongest available proof is the
- * chain itself: this reads the live /proof.json from the ASP and renders each settlement
+ * chain itself: this reads /proof.json from the ASP and renders each settlement
  * as a link into OKLink. A visitor does not have to believe the number above it, because
  * any single row can be opened and checked in one click.
  *
  * Nothing here is generated: the rows are the real USD₮0 transfers on X Layer mainnet that
- * paid for tool calls. If the feed cannot be reached, the panel says so and keeps the link
+ * paid for tool calls. If the record cannot be reached, the panel says so and keeps the link
  * to the full proof page rather than inventing rows.
  *
  * WHY IT MOVES, AND WHAT THE MOVEMENT IS NOT ALLOWED TO CLAIM.
@@ -152,11 +152,8 @@ export default function SettlementTicker() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/60" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-            </span>
-            Every settlement, on-chain
+            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+            Every X Layer settlement, on-chain
           </p>
           {/* The one sentence that keeps the movement honest, shown exactly while there IS
               movement. The list is a complete record read once; scrolling it is not a feed
@@ -168,7 +165,7 @@ export default function SettlementTicker() {
           )}
         </div>
         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-foreground/60">
-          USD₮0 · X Layer mainnet
+          USD₮0 · X Layer mainnet · fixed record
         </p>
       </div>
 
@@ -231,7 +228,7 @@ export default function SettlementTicker() {
         {failed && (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
             <p className="text-sm text-foreground/70">
-              The live feed did not answer just now. The record is still on-chain.
+              The record did not load just now. The payments are still on-chain.
             </p>
             <a
               href={PROOF_PAGE}

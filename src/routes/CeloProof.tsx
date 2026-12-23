@@ -179,7 +179,7 @@ export default function CeloProof() {
   const [failure, setFailure] = useState<null | 'unreachable' | 'missing'>(null)
   const [checkedAt, setCheckedAt] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
-  // Stale-response guard, same idiom as /stats: every load() takes the next ticket and
+  // Stale-response guard, same idiom as /proof: every load() takes the next ticket and
   // only the newest ticket may touch state. apiFetch can spend over a minute retrying
   // through a cold start, longer than the 60s poll, so a slow old fetch must never
   // clobber a newer poll's result; unmount bumps the ticket so nothing applies after
@@ -497,8 +497,8 @@ export default function CeloProof() {
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
                 <ProofLink
                   href="https://a-identity-asp.onrender.com/proof"
-                  title="X Layer proof"
-                  caption="The same x402 settlement transparency for our OKX rail, served by the backend itself."
+                  title="X Layer record"
+                  caption="The fixed record of our 120 x402 settlements on X Layer, each with its transaction hash."
                 />
                 <ProofLink
                   to="/explorer"

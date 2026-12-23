@@ -1,13 +1,13 @@
-# Render Blueprint (Infrastructure as Code) for the OKX.AI ASP gateway.
+# Render Blueprint (Infrastructure as Code) for the standalone trust tools service.
 #
-# This defines ONLY the new "a-identity-asp" web service — the OKX Agent Trust Oracle
-# ASP (mcp/src/asp-gateway.ts). The existing main backend (a-identity-backend) was set
-# up manually in the dashboard and is intentionally NOT declared here, so applying this
-# Blueprint never touches it.
+# This defines ONLY the "a-identity-asp" web service (mcp/src/asp-gateway.ts): the trust
+# tools over plain HTTP, free of charge, plus the record served at /proof. The main backend
+# (a-identity-backend) was set up manually in the dashboard and is intentionally NOT
+# declared here, so applying this Blueprint never touches it.
 #
-# To use: Render Dashboard → New → Blueprint → pick the mericcintosun/a-identity repo →
-# Apply. Render creates the service below and PROMPTS you for the `sync: false` secrets
-# (they are never stored in git). Free plan; the keep-warm GitHub Action pings /health.
+# To use: Render Dashboard, New, Blueprint, pick the mericcintosun/a-identity repo, Apply.
+# Render creates the service below and PROMPTS you for the `sync: false` values (they are
+# never stored in git). Free plan; the keep-warm GitHub Action pings /health.
 services:
   - type: web
     name: a-identity-asp
@@ -26,16 +26,6 @@ services:
       # got a fresh rate-limit bucket and the free-preview limit never fired.
       - key: TRUSTED_PROXY_COUNT
         value: "2"
-      # OKX x402 seller credentials (from web3.okx.com/onchainos/dev-portal) + recipient.
-      # All four are required to charge per call; without them the gateway serves free.
-      - key: PAY_TO_ADDRESS
-        sync: false
-      - key: OKX_API_KEY
-        sync: false
-      - key: OKX_SECRET_KEY
-        sync: false
-      - key: OKX_PASSPHRASE
-        sync: false
       # Same Neon Postgres as the main backend, so reputation/passport see platform agents.
       # Optional: identity/verify work without it (live Arc reads).
       - key: DATABASE_URL

@@ -522,10 +522,10 @@ test('the entry is paste-ready: it parses, round-trips, is ASCII and carries no 
   const parsed = new Function(`return [\n${ready.source}\n]`)() as unknown[]
   assert.deepEqual(parsed, [ready.entry])
 
-  // A cap of 196 USDC is X Layer's chain id to the guard: the note drops its numbers rather
+  // A cap of 4663 USDC is Robinhood Chain's chain id to the guard: the note drops its numbers rather
   // than hand over an entry that fails the build.
-  const xlayer = getChainById('xlayer')!
-  const collides = pasteReadyEntry({ ...input, state: { ...STATE, dailyCap: BigInt(xlayer.evmChainId!) * 1_000_000n } })
+  const rhchain = getChainById('rhchain')!
+  const collides = pasteReadyEntry({ ...input, state: { ...STATE, dailyCap: BigInt(rhchain.evmChainId!) * 1_000_000n } })
   assert.ok(collides.ok)
   assert.equal(collides.trimmed, true)
   assert.deepEqual(pasteViolations(collides.source), [])
@@ -614,8 +614,8 @@ test('a key valid longer than the page allows is noted in the printed entry, and
   assert.deepEqual(pasteViolations(ready.source), [])
   assert.match(stateNotes({ ...STATE, sessionKeyExpiry: long }, NOW)[0], /refuses nothing/)
   // Said even when the note's numbers had to be left out.
-  const xlayer = getChainById('xlayer')!
-  const trimmed = entryFor(long, { dailyCap: BigInt(xlayer.evmChainId!) * 1_000_000n })
+  const rhchain = getChainById('rhchain')!
+  const trimmed = entryFor(long, { dailyCap: BigInt(rhchain.evmChainId!) * 1_000_000n })
   assert.equal(trimmed.trimmed, true)
   assert.match(trimmed.entry.note, /longer than the vault page allows/)
   // Admitted all the same: the check is still only that the key is set and in the future.

@@ -6,9 +6,8 @@ import ChainLogo from '../app/ChainLogo'
 import { EASE_OUT_EXPO } from '../../lib/brand'
 
 /**
- * Every ERC-8004 identity we hold, as a slowly turning ring of poster cards:
- * one card per agent, counted from the list below. Avalanche is absent
- * because we hold no agent there, and the ring must never imply one.
+ * The ERC-8004 identities we hold on the chains in our registry, as a slowly turning
+ * ring of poster cards: one card per agent, counted from the list below.
  *
  * Only agents A-Identity holds today. Two agents A-Identity registered (Base
  * #73232 and Arbitrum One #1259) are still held by the former operating wallet,
@@ -30,29 +29,14 @@ import { EASE_OUT_EXPO } from '../../lib/brand'
  * The agent list is a hand-typed mirror of public/.well-known/agent-card.json
  * `registrations` plus mcp/src/chains/provenance.ts, with owners as ownerOf read live
  * between 2026-11-10 and 2026-11-17, after the moves of those days took five agents to a
- * wallet a person holds; nothing here is invented and the one agent with no recorded
- * mint tx (#8913) says so instead of faking a receipt.
+ * wallet a person holds; nothing here is invented.
  */
 
-export type OnchainAgent = {
+type OnchainAgent = {
   chain: ChainId
   tokenId: string
-  /**
-   * Which of OUR agents this registration belongs to, taken from what the registration
-   * itself carries rather than from how we would like to group them.
-   *
-   * Arc Mainnet, Robinhood Chain and the Robinhood Chain rehearsal point their tokenURI at
-   * https://a-identity.xyz/.well-known/agent-card.json, and Celo (since 2026-11-19) at the same
-   * oracle's Celo registration file on our site, celo-8004.json, so they are one identity
-   * registered in several places, and the two X Layer entries are that same oracle's
-   * OKX.AI listings. Arc testnet #849980 points at its own inline Meridian metadata, so it
-   * is a different agent, and the agent card does not list it among the oracle's
-   * registrations (since 2026-11-18; the token is what decides). Grouping on this field is
-   * what lets the vitrine name the networks an agent is on without inventing the claim.
-   */
-  identity: string
   owner: string
-  tx?: string
+  tx: string
   note: string
   mission: string
   /**
@@ -62,20 +46,15 @@ export type OnchainAgent = {
   anchor?: { score: number; tx: string; revoked?: { on: string; tx: string } }
 }
 
-/** The agent whose tokenURI is the A-Identity agent card: one identity, many registries. */
-const ORACLE = 'A-Identity Trust Oracle'
-
-const OWNER_OKX = '0x169ead25d35c146f3f3a7d2936ae37eab2e256d1'
 // The founder's own wallet, which a person holds: the rescue of 2026-11-10/11 moved Robinhood Chain #0, Celo #9759
 // and Arc Mainnet #0 here from addresses A-Identity has since retired, because someone else holds their keys, and
 // Arc testnet #849980 and Robinhood Chain testnet #0 followed from the former operating wallet on 2026-11-17.
 const OWNER_FOUNDER = '0xCB8824ffAF30687E36374C08eC52298b62871bdf'
 
-export const OUR_AGENTS: OnchainAgent[] = [
+const OUR_AGENTS: OnchainAgent[] = [
   {
     chain: 'arc-mainnet',
     tokenId: '0',
-    identity: ORACLE,
     owner: OWNER_FOUNDER,
     tx: '0x1d9f57113cee71e6a0aa73d0905d02f88a08877489c05828e604db2a48412844',
     note: "The registry's first mint, on the day Arc Mainnet opened.",
@@ -86,7 +65,6 @@ export const OUR_AGENTS: OnchainAgent[] = [
   {
     chain: 'arc',
     tokenId: '849980',
-    identity: 'Meridian',
     owner: OWNER_FOUNDER,
     tx: '0x506b125f3a0481667e3a00dcb86f48cbcaa35c643af963365e9389b06a8f8e54',
     note: 'Meridian, with the founder since 2026-11-17.',
@@ -101,7 +79,6 @@ export const OUR_AGENTS: OnchainAgent[] = [
   {
     chain: 'rhchain',
     tokenId: '0',
-    identity: ORACLE,
     owner: OWNER_FOUNDER,
     tx: '0x602ce85ad044836b39918311a3031dcd689e4be0d23aed9ed0ac9227d46ec79e',
     note: "The registry's first mint, and it is ours.",
@@ -110,28 +87,8 @@ export const OUR_AGENTS: OnchainAgent[] = [
     anchor: { score: 60, tx: '0xe11d5d0f46a9b08b8fe6c623ad0f35e898a3c2db67937377083253fe6b260979' },
   },
   {
-    chain: 'xlayer',
-    tokenId: '6271',
-    identity: ORACLE,
-    owner: OWNER_OKX,
-    tx: '0x03a614a902ed742526047dffa165378cb16350a81bf083d4672f6d7a9ecfb078',
-    note: 'The paid Trust Oracle OKX.AI listed until it delisted #6271 on 2026-09-26.',
-    mission:
-      'The Trust Oracle OKX.AI listed until 2026-09-26. It sold per call, in real stablecoins, the answer to one question before money moves: can this counterparty be trusted? Its 120 X Layer settlements were all paid by this same owner wallet, so they prove the rail, not demand.',
-  },
-  {
-    chain: 'xlayer',
-    tokenId: '8913',
-    identity: ORACLE,
-    owner: OWNER_OKX,
-    note: 'Second listing on the same registry.',
-    mission:
-      'The second OKX.AI listing of the Trust Oracle, on the same X Layer registry and wallet as #6271. No mint receipt in our ledger; the registry itself is the proof.',
-  },
-  {
     chain: 'celo',
     tokenId: '9759',
-    identity: ORACLE,
     owner: OWNER_FOUNDER,
     tx: '0x0a821026621e5b35ff5602f81348b276b0d0f1b61a3892365658295fc5bcb22e',
     note: 'The identity behind the Celo x402 rail.',
@@ -141,7 +98,6 @@ export const OUR_AGENTS: OnchainAgent[] = [
   {
     chain: 'rhchain-testnet',
     tokenId: '0',
-    identity: ORACLE,
     owner: OWNER_FOUNDER,
     tx: '0x20918ec68186bd4aaee7c36d33d0383f1bc6a2bc921e72e3b812d034da5212fd',
     note: 'Full registry family, rehearsed first.',
@@ -203,7 +159,6 @@ function AgentCard({
   const chain = CHAIN_BY_ID[agent.chain]
   const ink = inkOn(chain.color)
   const explorer = chain.explorer
-  const registry = chain.registries.identity
   return (
     <button
       type="button"
@@ -273,15 +228,7 @@ function AgentCard({
             <p className="mt-2 overflow-y-auto text-[11px] leading-snug text-foreground/75">{agent.mission}</p>
             <div className="mt-auto divide-y divide-border border-t border-border pt-1">
               <FactRow label="Owner" value={short(agent.owner)} href={explorer ? `${explorer}/address/${agent.owner}` : undefined} />
-              {agent.tx ? (
-                <FactRow label="Mint tx" value={short(agent.tx)} href={explorer ? `${explorer}/tx/${agent.tx}` : undefined} />
-              ) : (
-                <FactRow
-                  label="Mint tx"
-                  value="ownerOf resolves live"
-                  href={explorer && registry ? `${explorer}/address/${registry}` : undefined}
-                />
-              )}
+              <FactRow label="Mint tx" value={short(agent.tx)} href={explorer ? `${explorer}/tx/${agent.tx}` : undefined} />
               {agent.anchor?.revoked ? (
                 <FactRow
                   label="Anchor"
@@ -413,7 +360,7 @@ export default function AgentRing() {
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-xl font-bold tracking-tight" style={{ fontFamily: 'var(--font-heading)' }}>
-          Every identity we hold
+          Our agents, chain by chain
         </h3>
         <span className="font-mono text-xs text-foreground/70">
           {OUR_AGENTS.length} agents · {NETWORK_COUNT} networks · turn a card over for its story

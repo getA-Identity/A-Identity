@@ -1,7 +1,7 @@
 /**
  * The stablecoin mark that sits next to a price.
  *
- * The three files under public/tokens/ share one geometry (an r=9 circle inset in a 24
+ * The files under public/tokens/ share one geometry (an r=9 circle inset in a 24
  * box), so the marks line up optically at any size and need no disc of their own: the
  * artwork IS the round token logo. Same rule as the wallet's copy of this map: an unknown
  * symbol renders NOTHING rather than a made-up mark that would read as that token's real
@@ -14,7 +14,6 @@
 const TOKEN_LOGO: Record<string, string> = {
   USDC: '/tokens/usdc.svg',
   EURC: '/tokens/eurc.svg',
-  USYC: '/tokens/usyc.svg',
 }
 
 export default function TokenLogo({

@@ -13,8 +13,8 @@
       "name": "x402",
       "endpoint": "https://a-identity-asp.onrender.com/tools/verify_agent",
       "version": "1.0",
-      "description": "Pay-per-call trust checks; an unpaid request returns HTTP 402 with the price and network.",
-      "inputExample": "{\"agentId\":\"#6271\"}"
+      "description": "Trust checks, answered here without payment. The same checks are sold per call over x402 on Stellar at https://a-identity.xyz/api/x402/stellar/tools/verify_agent, where an unpaid request returns HTTP 402 with the price and network.",
+      "inputExample": "{\"agentId\":\"#849980\"}"
     },
     {
       "name": "a2a",

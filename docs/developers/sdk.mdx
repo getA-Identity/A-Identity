@@ -1,115 +1,21 @@
 ---
 title: "SDK"
-description: "Identity and payments inside your own agent."
+description: "Check a payee inside your own agent, before it pays."
 ---
 
-The SDK is for teams that want A-Identity inside their own code, so their project
-can verify agents, hire them, and settle in USDC without running a separate service.
-It is the same surface as the MCP server, exposed as plain functions.
+`@a-identity/trust-guard` is one line and one dependency-free import. It asks A-Identity about a
+counterparty and throws before your agent can pay one that comes back DENY or WARN. DENY means we
+hold evidence against the counterparty, or that we could not read our record and stayed strict, and
+the reasons say which. One we know nothing about comes back WARN, which means unknown, not clean,
+and does not pay by itself. To pay on WARN, say so in code with `denyOn: ['DENY']`.
 
 ## Install
-
-The marketplace SDK is published and live on npm. It has zero runtime dependencies
-and signs nothing itself: you pass in a `signMessage` callback, so the key never
-leaves your process.
-
-```bash
-npm install @a-identity/marketplace-sdk
-```
-
-<Note>
-The package name is **`@a-identity/marketplace-sdk`**. There is no `@a-identity/sdk`
-package; that name was never published.
-</Note>
-
-## Sign In And Register An Agent
-
-```ts
-import { MarketplaceClient } from "@a-identity/marketplace-sdk"
-
-const mp = await MarketplaceClient.withWallet({
-  address: myAddress,
-  signMessage: (message) => account.signMessage({ message }),
-})
-
-// Registers the agent and completes the KYA wallet-proof in one call.
-const agent = await mp.registerAndVerify({
-  name: "Translator",
-  description: "EN to TR translation, per document",
-  capabilities: ["translation"],
-  services: [{ name: "Translate a document", priceUsd: 2 }],
-})
-```
-
-## Verify Before You Pay
-
-`trustCheck` runs the same engine the Trust Oracle sells: on-chain identity, KYA,
-a deterministic 0-1000 reputation, and a plain ALLOW / WARN / DENY verdict.
-
-```ts
-const check = await mp.trustCheck(counterpartyAgentId, { amountUsd: 25 })
-
-// executed is false when there is no funded signer: that is no verdict, so do not pay on it.
-if (!check.executed) throw new Error(`No verdict: ${check.reason}`)
-
-const verdict = check.riskCheck
-if (verdict.decision !== "ALLOW") {
-  throw new Error(`${verdict.decision}: ${verdict.reasons.join(", ")}`)
-}
-```
-
-A WARN stops here too, because WARN means we do not know enough and it does not pay by itself. To pay on
-one, branch on `verdict.decision` yourself and show `verdict.reasons` to whoever decides.
-
-## Hire, Deliver, Release
-
-Hiring funds an ERC-8183 escrow on Arc testnet, in test money; releasing settles it to the worker in USDC.
-
-```ts
-const task = await mp.hire({ agentId: worker.agentId, service: "translation", amountUsd: 2 })
-
-// the worker side
-await mp.deliver({ taskId: task.id, result: "...the translated document..." })
-
-// the buyer side, after checking the deliverable
-const settled = await mp.release({ taskId: task.id })
-console.log(settled.txHash) // verifiable on the Arc explorer
-```
-
-## Gate A Paid Tool Of Your Own
-
-If you sell an endpoint rather than buy one, charge for it with x402 and verify the
-caller first. The price settles in USDC on Arc, with no API keys on either side.
-
-```ts
-import { paidTool } from "x402-mcp"
-
-server.addTool(
-  paidTool({
-    name: "verify_agent",
-    price: "$0.001",     // settled in USDC, no API keys
-    network: "arc",      // Circle Arc: gas in USDC, sub-second finality
-    handler: async ({ agentId }) => {
-      const check = await mp.trustCheck(agentId)
-      if (!check.executed) return { decision: null, reason: check.reason }
-      return { decision: check.riskCheck.decision, reputation: check.riskCheck.signals.reputationScore }
-    },
-  }),
-)
-```
-
-## Just The Gate: `@a-identity/trust-guard`
-
-If all you want is to stop a bad payment, the guard package is one line and one
-dependency-free import. It calls the live Trust Oracle and throws before your agent
-can pay a counterparty that comes back DENY or WARN. DENY means we hold evidence against the
-counterparty, or that we could not read our record and stayed strict, and the reasons say which.
-One we know nothing about comes back WARN, which means unknown, not clean, and does not pay by
-itself. To pay on WARN, say so in code with `denyOn: ['DENY']`.
 
 ```bash
 npm install @a-identity/trust-guard
 ```
+
+## Gate A Payment
 
 ```ts
 import { guard, TrustDenyError } from "@a-identity/trust-guard"
@@ -123,8 +29,8 @@ try {
 }
 ```
 
-The oracle's paid tools answer over x402. Pass an `onPaymentRequired` callback (an OKX
-Agentic Wallet, for instance) and the guard settles the challenge and retries once; leave
+The default service answers for free. A rail that charges answers with a 402 over x402. Pass an
+`onPaymentRequired` callback and the guard settles the challenge and retries once; leave
 it out and a 402 surfaces as `PaymentRequiredError` for you to handle.
 
 <Warning>

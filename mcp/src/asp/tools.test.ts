@@ -5,7 +5,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { asTokenId, isAddress, onPlatformSignal, sameOperator, scoreBand, livenessTarget, selfLinkedIdentity, selfLookupCandidates } from './tools.js'
+import {
+  agentPassport, asTokenId, counterpartyCheck, guardrailCheck, isAddress, livenessTarget, onPlatformSignal, reputationScore, riskCheck,
+  sameOperator, scoreBand, selfLinkedIdentity, selfLookupCandidates, trustPreview, verifyAgent,
+} from './tools.js'
 import { recordAtAddress, recordProvesAddress, walletControlProven, type PlatformAgent } from '../platform.js'
 
 // A minimal agent for the counterparty_check same-operator relationship signal.
@@ -132,7 +135,7 @@ test('selfLookupCandidates: wallet first, then owner, then identity owner, then 
   // with no Self registry, a token of the same number on a chain other than the anchor, no
   // identity, and an owner that is not an EVM address, each for a partial identity as well.
   assert.equal(selfLinkedIdentity({ ...celo, chain: 'arc' }, 'arc'), null)
-  assert.equal(selfLinkedIdentity({ ...celo, chain: 'xlayer' }, 'xlayer'), null)
+  assert.equal(selfLinkedIdentity({ ...celo, chain: 'rhchain' }, 'rhchain'), null)
   assert.equal(selfLinkedIdentity(celo, 'arc'), null)
   assert.equal(selfLinkedIdentity(null, 'celo'), null)
   assert.equal(selfLinkedIdentity({ ...celo, owner: 'GABC' }, 'celo'), null)
@@ -259,4 +262,28 @@ test('recordAtAddress: a record cannot force DENY on a wallet it never proved, r
 test('the ASP process re-reads the roster before it scores', () => {
   // A roster frozen at boot would read a new agent as no record, which now fails toward paying.
   assert.match(readFileSync(new URL('../../src/asp-gateway.ts', import.meta.url), 'utf8'), /\n\s+refreshRosterBeforeScoring\(\)\n/)
+})
+
+test('an agent id on a chain the registry does not carry, X Layer among them, is unresolved in every tool and reads no chain', async (t) => {
+  const reads: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: unknown) => {
+    reads.push(String(url))
+    throw new Error('no network in this test')
+  })
+  const tools = { verifyAgent, reputationScore, riskCheck, agentPassport, trustPreview, guardrailCheck, counterpartyCheck: (id: string) => counterpartyCheck('eip155:999999999:8004/1', id) }
+  const answer = async (fn: (id: string) => Promise<unknown>, id: string) =>
+    JSON.stringify(await fn(id)).replaceAll(id, '<id>').replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, '<time>')
+  for (const [name, fn] of Object.entries(tools)) {
+    const xlayer = await answer(fn as (id: string) => Promise<unknown>, 'eip155:196:8004/6271')
+    assert.equal(xlayer, await answer(fn as (id: string) => Promise<unknown>, 'eip155:999999999:8004/6271'), name)
+  }
+  const verified = await verifyAgent('eip155:196:8004/6271')
+  assert.equal(verified.identity, null)
+  assert.equal(verified.verified, false)
+  assert.deepEqual(reads, [])
+})
+
+test('the shared tool metadata names no network: a rail that takes payment adds its own', async () => {
+  const { _meta } = await verifyAgent('eip155:999999999:8004/1')
+  assert.deepEqual(Object.keys(_meta), ['service', 'standard', 'methodology', 'proof', 'note'])
 })

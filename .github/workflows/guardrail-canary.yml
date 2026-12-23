@@ -93,25 +93,17 @@ jobs:
           echo "could not reach the self-check after 6 attempts"
           exit 1
 
-      - name: The ASP is up, and its paid tools charge unless it declares free mode
+      - name: The standalone trust tools service answers for free, and says so
         # Runs even when the step above failed, and so does the traction step below: each
-        # probes a different surface. While this step was red, from 2026-09-16 on, the
-        # traction check was skipped on every run.
+        # probes a different surface.
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          # This step used to demand a 402, because asp/payment.ts falls back to
-          # `mode: 'free'` and SERVES the paid tools whenever PAY_TO_ADDRESS, the three OKX
-          # keys or OKX's facilitator are missing. On 2026-09-26 OKX.AI delisted #6271 and
-          # #8913 and its facilitator refuses us, so free mode is now the intended state: the
-          # listing that paid mode existed for is gone. The ASP stays up because the site,
-          # the docs and the llms files link to its X Layer ledger at /proof, and the 402
-          # guard moved to the rails that sell today (the `rails` job below).
-          #
-          # So a 200 passes only when the ASP itself says it is free. GET /health publishes
-          # payment.mode, the value applyOkxX402 returned when it decided whether to install
-          # the paywall: a declaration, not a guess. A 402 still passes, so restoring the OKX
-          # keys and paid mode needs no edit here.
+          # This service (mcp/src/asp-gateway.ts) serves the trust tools free of charge, and
+          # published versions of the trust-guard library call it. Selling happens on the
+          # rails checked by the `rails` job below. So a 200 is right here only together with
+          # GET /health declaring payment.mode = free, and a 402 is a failure: those callers
+          # expect an answer, not a price.
           ASP="https://a-identity-asp.onrender.com"
           for i in 1 2 3 4 5 6; do
             # `|| code=000` rather than `|| echo 000`: curl already prints 000 on a failed
@@ -123,15 +115,15 @@ jobs:
             # Same trap as the step above: a suspended service also answers 503. Name it
             # rather than retrying six times first.
             if grep -qi '^x-render-routing:[[:space:]]*suspend' /tmp/asp.hdr 2>/dev/null; then
-              echo "::error::The ASP service is SUSPENDED on Render, and /proof is down with it."
+              echo "::error::The trust tools service is SUSPENDED on Render, and its /proof is down with it."
               exit 1
             fi
             case "$code" in
               402)
-                echo "x402 challenge served: the ASP is in paid mode"
-                exit 0 ;;
+                echo "::error::The trust tools service asks for payment. It must answer for free."
+                exit 1 ;;
               200)
-                # A paid tool answered without payment. Fine only while the ASP says so.
+                # The free answer. The service must also declare that it is free.
                 hcode=$(curl -s -o /tmp/asp-health.json -w "%{http_code}" --max-time 45 "$ASP/health") || hcode=000
                 if [ "$hcode" != "200" ]; then echo "GET /health: HTTP $hcode"; sleep 20; continue; fi
                 node -e "
@@ -139,31 +131,31 @@ jobs:
                   const tool = read('/tmp/asp.json');
                   const health = read('/tmp/asp-health.json');
                   if (!tool || tool.tool !== 'verify_agent') {
-                    console.log('::error::The ASP answered 200, but not with a verify_agent result.');
+                    console.log('::error::The service answered 200, but not with a verify_agent result.');
                     process.exit(1);
                   }
                   const mode = health && health.payment ? health.payment.mode : undefined;
                   if (mode === undefined) {
-                    console.log('::error::GET /health no longer declares payment.mode, so a free answer cannot be told from a fail-open.');
+                    console.log('::error::GET /health no longer declares payment.mode, which callers read to know that the tools are free.');
                     process.exit(1);
                   }
                   if (mode !== 'free') {
-                    console.log('::error::A paid tool answered without payment while /health declares payment.mode=' + mode + '. That is the fail-open this step exists for.');
+                    console.log('::error::The tools answered for free while /health declares payment.mode=' + mode + '. The two must agree.');
                     process.exit(1);
                   }
-                  console.log('::notice::The ASP is in free mode, as intended since OKX.AI delisted #6271 and #8913 on 2026-09-26. Its own reason: ' + health.paymentReason);
+                  console.log('::notice::The trust tools service is free, as intended. Its own reason: ' + health.paymentReason);
                 "
                 exit 0 ;;
               000|5??)
                 # No answer or a 5xx: a cold start, a restart or a deploy. Retry.
                 sleep 20 ;;
               *)
-                echo "::error::The ASP answered HTTP $code, which is neither a 402 challenge nor a tool result."
+                echo "::error::The trust tools service answered HTTP $code, which is not a tool result."
                 cat /tmp/asp.json || true
                 exit 1 ;;
             esac
           done
-          echo "::error::The ASP gave no usable answer in 6 attempts (last HTTP $code)."
+          echo "::error::The trust tools service gave no usable answer in 6 attempts (last HTTP $code)."
           exit 1
 
       - name: Traction endpoint answers and excludes CI from its headlines
@@ -181,9 +173,9 @@ jobs:
           "
 
   rails:
-    # The fail-open guard the ASP step used to be, moved to the rails that sell today. Every
-    # rail here is fail-closed by design (501 when unconfigured, never a free serve); this is
-    # what notices if that ever stops being true, or if a rail stops offering a challenge.
+    # The fail-open guard for the rails that sell. Every rail here is fail-closed by design
+    # (501 when unconfigured, never a free serve); this is what notices if that ever stops
+    # being true, or if a rail stops offering a challenge.
     # One matrix leg per rail rather than a copied step each: the probe cannot drift between
     # copies, a red rail is named in the run summary, and with fail-fast off one red rail
     # cannot hide another.

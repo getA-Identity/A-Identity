@@ -1,49 +1,38 @@
 /**
- * Public, verifiable proof for the OKX.AI Genesis Hackathon submission.
+ * The public record of the trust service: what it was paid for in the past, and how its
+ * scores are computed.
  *
  * Everything here is REAL and independently checkable on-chain - no claims a
- * reviewer can't verify themselves:
- *   - the ASP identity registered on X Layer mainnet (Agent #6271),
- *   - 120 real x402 settlements on X Layer mainnet (4 featured, one per original paid tool),
+ * reader can't verify themselves:
+ *   - the identity it was listed under on OKX.AI, on X Layer mainnet (Agent #6271),
+ *   - 120 real x402 settlements on X Layer mainnet between 2026-07-17 and 2026-07-24, all
+ *     paid by our own buyer wallet (4 featured, one per original tool),
  *   - an example on-chain agent the tools return real data for (Meridian #849980), A-Identity's own
  *     again since 2026-11-17, with its revoked reputation anchor labeled as revoked,
  *   - the engineering rigor behind the scores (deterministic, unit-tested engine).
  *
- * Served free at GET /proof so anyone calling the live ASP sees the substance,
- * and cited from the README. Surfacing verifiable rigor is a deliberate answer
- * to "feels like a product, not a hackathon project."
+ * Served at GET /proof and GET /proof.json, and cited from the README. The network name and
+ * the explorer links of the record live here, next to it: the network is not in the chain
+ * registry, and a dated record must not change with it.
  */
 
 import { SETTLEMENTS } from './settlements.js'
 import { ARC_CHAIN } from '../chains/index.js'
-import { isRetired } from '../chains/retired.js'
 
 const OKLINK_TX = 'https://www.oklink.com/x-layer/evm/tx/'
 const OKLINK_ADDR = 'https://www.oklink.com/x-layer/evm/address/'
 
-/** payer = the buyer Agentic Wallet. */
+/** payer = our own buyer wallet. */
 const PAYER = '0x169ead25d35c146f3f3a7d2936ae37eab2e256d1'
 
 /**
- * Two different facts, and conflating them is how this page started lying.
- *
- * SETTLED_TO is where the settlements listed below actually landed. It is history, so it is
- * hardcoded on purpose: a reviewer checking those transaction hashes must find the recipient
- * they name, and changing the recipient later must never rewrite what already happened.
- *
- * PAY_TO is where revenue settles TODAY, read from the same env var the payment middleware
- * uses so the two cannot disagree. When the recipient changed on 2026-08-11 this file kept
- * claiming the old one, because it was hardcoded with no env at all, so /proof advertised a
- * wallet that no longer receives anything while /health already showed the new one.
- *
- * A retired address (chains/retired.ts) reads as unset here, exactly as it does in payment.ts and
- * stats.ts: someone else holds its key, so this page never names it as where revenue settles.
+ * Where the settlements listed below landed. It is history, so it is hardcoded on purpose: a
+ * reader checking those transaction hashes must find the recipient they name. Nothing is paid
+ * to this service now, so no current recipient is stated anywhere on this page.
  */
 const SETTLED_TO = '0x6a5f1b8e56a19d456b799c2fa00e513244f58ce6'
-const PAY_TO_ENV = process.env.PAY_TO_ADDRESS
-const PAY_TO = (isRetired(PAY_TO_ENV) ? undefined : PAY_TO_ENV) ?? SETTLED_TO
 
-// All real settlements (round 0 = live demo, rounds 1-29 = seeding incl. campaign 2), each + an OKLink link.
+// All real settlements (round 0 = live demo, rounds 1-30 = seeding incl. campaign 2), each + an OKLink link.
 const WITH_URLS = SETTLEMENTS.map((s) => ({ ...s, txUrl: `${OKLINK_TX}${s.txHash}` }))
 const FEATURED = WITH_URLS.filter((s) => s.round === 0)
 const TOTAL_USD = Math.round(SETTLEMENTS.reduce((a, s) => a + s.amountUsd, 0) * 1000) / 1000
@@ -59,11 +48,12 @@ export const PROOF = {
     agentId: '#6271',
     type: 'A2MCP',
     network: 'X Layer mainnet (eip155:196)',
+    listing: 'OKX.AI ended the listing on 2026-09-26. The tools on this address are free now.',
     registrationTx: '0x03a614a902ed742526047dffa165378cb16350a81bf083d4672f6d7a9ecfb078',
     registrationTxUrl: `${OKLINK_TX}0x03a614a902ed742526047dffa165378cb16350a81bf083d4672f6d7a9ecfb078`,
   },
   // REAL x402 pay-per-call settlements on X Layer mainnet - round 0 = the live demo,
-  // rounds 1-29 = seeding (campaign 2 adds counterparty_check). Every row is a real
+  // rounds 1-30 = seeding (campaign 2 adds counterparty_check). Every row is a real
   // USD₮0 transfer to settledTo.
   realOnchainRevenue: {
     network: 'X Layer mainnet (eip155:196)',
@@ -72,11 +62,9 @@ export const PROOF = {
     // Where these settlements landed, which is what their tx hashes prove.
     settledTo: SETTLED_TO,
     settledToUrl: `${OKLINK_ADDR}${SETTLED_TO}`,
-    // Where a call made right now settles. The two differ once the recipient changes, and
-    // saying so is cheaper than a reviewer finding the mismatch themselves.
-    payTo: PAY_TO,
-    payToUrl: `${OKLINK_ADDR}${PAY_TO}`,
-    recipientChanged: PAY_TO.toLowerCase() !== SETTLED_TO.toLowerCase(),
+    // The same recipient under the names earlier readers of this document use.
+    payTo: SETTLED_TO,
+    payToUrl: `${OKLINK_ADDR}${SETTLED_TO}`,
     totalSettlements: WITH_URLS.length,
     totalUsd: TOTAL_USD,
     byTool: BY_TOOL,
@@ -120,9 +108,9 @@ export const PROOF = {
   },
   // The rigor behind the numbers - deterministic and unit-tested, not an LLM guess.
   engineering: {
-    tests: 3041,
+    tests: 2853,
     deterministicReputation: true,
-    liveOnchainReads: 'ERC-8004 IdentityRegistry + ValidationRegistry (KYA) on Circle Arc, plus the OKX.AI IdentityRegistry on X Layer mainnet (any OKX.AI agent resolves by token id or owner address), read live via viem',
+    liveOnchainReads: 'ERC-8004 IdentityRegistry + ValidationRegistry (KYA) on Circle Arc, and the ERC-8004 IdentityRegistry of every other chain in the registry that carries one, read live via viem',
     onchainReputationWrites: 'ERC-8004 ReputationRegistry on Circle Arc: the score is anchored on-chain as a signed observer attestation (A1)',
     standards: ['ERC-8004', 'x402'],
     reputationBasis: 'real on-chain settlements + verified identity credit + tenure + real job outcomes (behavior) - see /methodology',
@@ -130,12 +118,9 @@ export const PROOF = {
     repo: 'https://github.com/getA-Identity/A-Identity',
   },
   howToVerify: [
-    'Call any tool endpoint (POST /tools/*) - it returns HTTP 402 with an x402 challenge on X Layer mainnet (eip155:196).',
+    'Call any tool endpoint (POST /tools/*) - it answers without payment on this address.',
     'Open any settlement txUrl on OKLink - each is a real USD₮0 transfer to settledTo on X Layer mainnet.',
     `Check the settledTo balance (${SETTLED_TO}) - it received every one of these settlements in USD₮0.`,
-    ...(PAY_TO.toLowerCase() !== SETTLED_TO.toLowerCase()
-      ? [`Revenue now settles to ${PAY_TO} instead. The settlements above predate that change and are unaffected by it.`]
-      : []),
     'Open the example agent onchainReputationAttestation tx and its revokedTx on Arcscan - the 2026-07-22 score was anchored on the ERC-8004 ReputationRegistry, not just asserted here, and the validator revoked it on 2026-11-17.',
     'GET /methodology for the exact, reproducible reputation and risk formulas.',
   ],
@@ -191,9 +176,10 @@ export const METHODOLOGY = {
     allow: 'none of the above - a platform agent with verified identity, attested KYA, strong reputation',
     note: 'DENY overrides WARN overrides ALLOW; every triggered reason is returned. Pure and unit-tested. DENY means we hold evidence against the payee, or that we could not read our record and stayed strict, and the reasons say which. A contested job lowers the score and is named in the reasons, and it is not evidence by itself: it costs the client nothing while we fund the escrow. A low score is not evidence, so a low score alone is a WARN, on an agent on our platform as on a payee we know nothing about, and neither gets ALLOW. DENY binds an address we hold a proven record of: a record counts at an address only once it proved control of it, and a payee with a bad record can appear under a new address and get WARN, so WARN means unknown, not clean. Until 2026-11-04 no identity and a low score on such a payee forced DENY; a verdict recorded before that day was answered under that rule.',
   },
-  // The tools (each a thin wrapper over the live engine; paid prices settle over x402 on X Layer).
+  // The tools (each a thin wrapper over the live engine). Free on this address; the price is the
+  // base price of the same tool on the x402 rails.
   tools: {
-    trust_preview: 'free - coarse trust band + revoked/Sybil flags for one agent (rate-limited per IP); the adoption on-ramp to the paid depth',
+    trust_preview: 'free - coarse trust band + revoked/Sybil flags for one agent (rate-limited per IP)',
     verify_agent: '$0.001 - ERC-8004 identity + KYA status',
     reputation_score: '$0.002 - the deterministic 0-1000 score (+ its on-chain attestation, if published)',
     risk_check: '$0.005 - pre-transaction ALLOW / WARN / DENY on a counterparty',
@@ -213,6 +199,6 @@ export const METHODOLOGY = {
   },
   standards: {
     'ERC-8004': 'on-chain agent identity (IdentityRegistry) + validation/KYA (ValidationRegistry) + reputation attestation (ReputationRegistry)',
-    x402: 'HTTP 402 pay-per-call settlement, here on X Layer mainnet in USD₮0',
+    x402: 'HTTP 402 pay-per-call settlement; the 120 settlements recorded at /proof were made on X Layer mainnet in USD₮0',
   },
 }

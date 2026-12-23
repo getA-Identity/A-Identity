@@ -14,8 +14,8 @@ import { evmChainIdFromCaip2, isValidCaip2 } from './caip.js'
 
 /**
  * The Arachnid deterministic CREATE2 factory. Verified present with a live eth_getCode call
- * on EVERY EVM chain in this registry on 2026-07-29 (arc, base, arbitrum, avalanche, xlayer,
- * rhchain, rhchain-testnet), which is what makes the chains README's same-address promise
+ * on 2026-07-29 on every EVM chain this registry carried then (arc, base, arbitrum, rhchain
+ * and rhchain-testnet among them), which is what makes the chains README's same-address promise
  * actually achievable rather than merely intended.
  *
  * CreateX (0xba5Ed099...) is NOT present on Robinhood Chain, either network, so CREATE3
@@ -39,11 +39,10 @@ const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11'
 export const CHAINS: ChainDescriptor[] = [
   // Order is the DISPLAY order everywhere downstream (console, landing, manifest,
   // llms buckets), set deliberately on 2026-08-30: Arc, Stellar and Algorand lead as
-  // the product's three flagship rails, then Base, Robinhood Chain, Arbitrum One,
-  // X Layer and Celo, with planned Avalanche last. Testnet mirrors sit next to their
-  // mainnet twin. NEAR Testnet (2026-11-12) has no twin, so it sits after the last pair
-  // and ahead of the planned entry. Statuses stay the honest part: live = a real payment
-  // recorded, beta = wired, planned = descriptor only.
+  // the product's three flagship rails, then Base, Robinhood Chain, Arbitrum One
+  // and Celo, with any planned chain last. Testnet mirrors sit next to their
+  // mainnet twin. Statuses stay the honest part: live = a real payment recorded, beta =
+  // wired, planned = descriptor only.
   //
   // The Arc pair. Arc mainnet opened publicly on 2026-09-16, and it enters as its OWN
   // descriptor rather than by promoting `arc`, for the same two reasons the Stellar split
@@ -101,7 +100,7 @@ export const CHAINS: ChainDescriptor[] = [
     // Blockdaemon for anything but recent blocks, and the sweep finds a deploy hash from them.
     explorer: 'https://explorer.arc.io',
     contracts: {
-      // The canonical MAINNET ERC-8004 pair (the Base / Arbitrum One / X Layer / Celo
+      // The canonical MAINNET ERC-8004 pair (the Base / Arbitrum One / Celo
       // family), NOT the testnet-era 0x8004A818 set, which has no code on Arc mainnet.
       // Verified 2026-09-16 the way Base taught us to: both are 130-byte EIP-1967 proxies,
       // and a 130-byte proxy proves nothing on its own. Each proxy's implementation slot
@@ -522,20 +521,6 @@ export const CHAINS: ChainDescriptor[] = [
         verified:
           'Built 2026-10-01 from OpenZeppelin/stellar-contracts v0.7.2 (a9c42169) with Rust 1.91.1 and stellar CLI 27.0.0 (soroban/third-party/openzeppelin-smart-account/receipt-build-2026-10-01.json). The account and verifier code entries were already live on testnet with the same hashes; we extended them (tx 711894901b..., e9a4d5a627...). Our WebAuthn verifier instance was deployed in tx 8c6894a8bc... (ledger 4974910) and our Ed25519 verifier in tx 33642444e7... (ledger 4974913), and stellar contract fetch read all three back with matching sha256 on 2026-10-01. Code and audit OpenZeppelin, verifier instances ours.',
       },
-      // XLM's own SAC, derived with `stellar contract id asset --asset native --network
-      // testnet` on 2026-09-20 rather than copied from a docs page. Not a settlement token:
-      // we never sell in XLM. It is the far side of the Soroswap quote below and the asset
-      // a Soroban fee is denominated in, so it is a read, never a price we charge.
-      nativeSac: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
-      // Soroswap's testnet router. Third party, and the only Soroswap id recorded anywhere
-      // in this repository: the factory CDP3HMUH... and the USDC/XLM pair CCBX3NZT... were
-      // both read back OUT of this router (get_factory, router_pair_for) on 2026-09-20 and
-      // are derived at call time rather than stored, so they cannot drift from it.
-      soroswap: {
-        router: 'CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD',
-        verified:
-          'Read live on 2026-09-20 with the Stellar CLI 27.1.0 against testnet: `contract info interface` lists router_get_amounts_out, get_factory and router_pair_for; get_factory() answered CDP3HMUH6SMS3S7NPGNDJLULCOXXEPSHY4JKUKMBNQMATHDHWXRRJTBY; router_pair_for(USDC SAC, native SAC) answered CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS; and router_get_amounts_out(10000000, [USDC, XLM]) answered ["10000000","94345893"], which is the quote path we use. Soroswap is not ours and this is testnet, where a pool price is whatever a faucet-funded liquidity provider left behind rather than a market rate.',
-      },
       cctp: {
         tokenMessenger: 'CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP',
         messageTransmitter: 'CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY',
@@ -599,7 +584,7 @@ export const CHAINS: ChainDescriptor[] = [
     name: 'Algorand',
     shortName: 'Algorand',
     // The brand mark is monochrome black; a grey chip color is chosen for legibility on
-    // both themes, the same call X Layer's black mark already made.
+    // both themes.
     color: '#8C929C',
     role: 'Agentic-commerce settlement: native Circle USDC, deterministic ~2.8s finality, and an x402 rail where the buyer signs a fee-zero transfer and the group fee is pooled.',
     ecosystem: 'algorand',
@@ -832,7 +817,7 @@ export const CHAINS: ChainDescriptor[] = [
     // settlements that day, one per sellable tool, each proven by a receipt plus a
     // matching USDG Transfer log (first: 0xbb41c7aa..., block 35439881); two more followed,
     // six in all when the payTo inflows were re-read on 2026-10-11. The buyer paid no gas;
-    // we broadcast. That is the same bar X Layer and Celo had to clear.
+    // we broadcast. That is the same bar Celo had to clear.
     status: 'live',
     testnet: false,
     evmChainId: 4663,
@@ -845,8 +830,8 @@ export const CHAINS: ChainDescriptor[] = [
     rpcUrls: ['https://rpc.mainnet.chain.robinhood.com'],
     explorer: 'https://robinhoodchain.blockscout.com',
     contracts: {
-      // The canonical MAINNET ERC-8004 family, the same addresses as X Layer (identity)
-      // and Celo (identity + reputation). Nobody had to deploy these for us: verified
+      // The canonical MAINNET ERC-8004 family, the same addresses as Celo (identity +
+      // reputation). Nobody had to deploy these for us: verified
       // live 2026-08-12 with eth_getCode (both are ERC1967 proxies) plus a REAL read on
       // each - name()/symbol() answered AgentIdentity/AGENT, getClients(1) returned a
       // clean empty. This comment used to say no ValidationRegistry exists in this mainnet
@@ -884,7 +869,7 @@ export const CHAINS: ChainDescriptor[] = [
     identity: {
       standard: 'ERC-8004',
       erc8004Native: true,
-      note: 'Identity + Reputation registries LIVE (same canonical addresses as X Layer/Celo); agent #0, the registry\'s first mint, is ours (2026-08-12). A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired, so KYA is not anchored on-chain here.',
+      note: 'Identity + Reputation registries LIVE (same canonical addresses as Celo); agent #0, the registry\'s first mint, is ours (2026-08-12). A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired, so KYA is not anchored on-chain here.',
     },
     payment: {
       x402: true,
@@ -964,7 +949,7 @@ export const CHAINS: ChainDescriptor[] = [
     // 0x69abb8a9, block 494160024, a real USDC transfer proven by its receipt). It was
     // beta for a few hours in between, when identity was real and no rail settled yet.
     // Since 2026-11-11 no rail of ours sells here (EIP-3009 paused); it stays live on that
-    // record, as X Layer did after its delisting.
+    // record.
     status: 'live',
     evmChainId: 42161,
     cctpDomain: 3,
@@ -975,7 +960,7 @@ export const CHAINS: ChainDescriptor[] = [
     contracts: {
       // The canonical ERC-8004 pair, verified live 2026-08-13 with eth_getCode on three
       // independent RPCs plus a real read (name() "AgentIdentity", symbol() "AGENT",
-      // getClients(1) empty). Same addresses as X Layer, Celo and Robinhood Chain: the
+      // getClients(1) empty). Same addresses as Celo and Robinhood Chain: the
       // deterministic deployment is the whole point, so one agent id means one thing.
       // We deployed none of it; registration here is permissionless.
       identityRegistry: '0x8004a169fb4a3325136eb29fa0ceb6d2e539a432',
@@ -1038,50 +1023,6 @@ export const CHAINS: ChainDescriptor[] = [
     },
   },
   {
-    caip2: 'eip155:196',
-    id: 'xlayer',
-    name: 'OKX X Layer',
-    shortName: 'X Layer',
-    // OKX's brand is black/white, which is unreadable as chip text in one of the two
-    // themes, so this is a neutral mid-grey rather than a brand claim.
-    color: '#8A8F98',
-    role: 'OKX.AI marketplace rail: identity reads live from OKX ERC-8004; the Trust Oracle settled x402 calls here in USD₮0 until OKX.AI delisted it on 2026-09-26.',
-    ecosystem: 'evm',
-    testnet: false,
-    status: 'live',
-    evmChainId: 196,
-    // developers.circle.com/cctp/concepts/supported-chains-and-domains, read 2026-09-10:
-    // X Layer is domain 37 (CCTP V2 since 2026-08-04 per the release notes). The USDC
-    // address for payments is still unverified here, so the cctp block below is what a
-    // bridge INTO this chain needs (mint recipient side) and nothing more is claimed.
-    cctpDomain: 37,
-    nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 },
-    usdcDecimals: 6,
-    rpcUrls: ['https://rpc.xlayer.tech'],
-    explorer: 'https://www.oklink.com/xlayer',
-    contracts: {
-      // OKX.AI's live ERC-8004 IdentityRegistry (verified: our ASP identities #6271/#8913
-      // resolve via ownerOf; tokenURI serves the OKX CDN agent card). No usdc is asserted:
-      // the ASP's 120 x402 settlements (2026-07-17 to 2026-07-24) were in USD₮0 through
-      // OKX's own x402 layer, not a rail of ours, and every one was paid by the wallet that
-      // owns #6271 (receipts re-read 2026-10-11).
-      identityRegistry: '0x8004a169fb4a3325136eb29fa0ceb6d2e539a432',
-      create2Factory: CREATE2_FACTORY,
-      cctp: {
-        tokenMessenger: '0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d',
-        messageTransmitter: '0x81D40F21F12A8F0E3252Bccb954D722d4c464B64',
-        verified:
-          'developers.circle.com/cctp/references/contract-addresses, read 2026-09-10: the V2 mainnet TokenMessengerV2 and MessageTransmitterV2 rows for this chain. Circle deploys both at the same address on every EVM mainnet it lists.',
-      },
-    },
-    confirmations: 5,
-    stablecoins: ['USDC', 'USDT'],
-    signerEnvVar: 'XLAYER_SIGNER_KEY',
-    rpcEnvVar: 'XLAYER_RPC_URL',
-    identity: { standard: 'ERC-8004', erc8004Native: true, note: 'OKX.AI identity registry LIVE (read-side wired); agents #6271 and #8913 are ours. A ValidationRegistry proxy is deployed here too (read live 2026-10-11) but not wired.' },
-    payment: { x402: true, note: 'x402 in USD₮0 through OKX\'s x402 layer: 120 settlements from 2026-07-17 to 2026-07-24, all paid by our own wallet. OKX.AI delisted the listing on 2026-09-26 and the ASP answered in free mode on 2026-10-11, so nothing is selling here now.' },
-  },
-  {
     caip2: 'eip155:42220',
     id: 'celo',
     name: 'Celo',
@@ -1103,7 +1044,7 @@ export const CHAINS: ChainDescriptor[] = [
       // each - ownerOf(1) resolved an owner on the IdentityRegistry, and
       // getClients(1)/getSummary(1, clients) returned real feedback (count 14, avg 88)
       // from the ReputationRegistry. The IdentityRegistry is the SAME CREATE2 address as
-      // X Layer's entry above. This comment used to say there is no ValidationRegistry on
+      // the other mainnet entries above. This comment used to say there is no ValidationRegistry on
       // Celo; that was wrong. Read live 2026-10-11, the family's ValidationRegistry address
       // (0x8004Cc84...) is a proxy here whose getIdentityRegistry() returns the identity
       // registry below. It is not wired, so no address is asserted for it and KYA is not
@@ -1180,144 +1121,6 @@ export const CHAINS: ChainDescriptor[] = [
     },
     payment: { x402: true, note: 'x402 over testnet USDC via the Celo Sepolia facilitator (api.x402.sepolia.celo.org).' },
   },
-  // ── NEAR ─────────────────────────────────────────────────────────────────────────────
-  // The third non-EVM ecosystem, entered 2026-11-12 as a TESTNET ONLY descriptor, for the
-  // NEAR hackathon work. There is deliberately no NEAR mainnet entry beside it: nothing of
-  // ours runs on NEAR mainnet, and a `planned` twin would be a name with nothing behind it.
-  // `beta` rather than `planned` on the registry's own definition: the network is wired and
-  // readable here, and nothing settles on it through the hosted backend. Two readers use the
-  // hosts below: chains/near/client.ts (JSON-RPC views, behind the liveCheck of /proof/:rail,
-  // which runs only for a chain with a provenance entry, and NEAR has none), and, since
-  // 2026-11-12, the NEAR verdict engine copied from near/sdk (chains/near/engine.ts builds its
-  // hosts from this entry), which answers GET /api/near/check and the trust tools for a NEAR
-  // testnet account. Both only read. One writer can use them: the NEAR x402 rail's relayer
-  // (near-x402/relay.ts), only with a relayer key, which the hosted backend does not set. The
-  // role says so. Every value was read live on 2026-11-12.
-  {
-    // The id NEAR's own wallet-selector builds (`near:${networkId}`). The ChainAgnostic
-    // namespaces registry has no NEAR profile yet, so this is the de-facto form, not a CASA one.
-    caip2: 'near:testnet',
-    id: 'near-testnet',
-    name: 'NEAR Testnet',
-    shortName: 'NEAR test',
-    // NEAR's docs site sets #1fb858 as its primary for BOTH its light and dark themes (near/docs,
-    // docs.json colors.primary, read 2026-11-12). NEAR's mark itself is monochrome, which would
-    // fail the chip rule in one theme, the same reason Algorand and X Layer carry a non-mark color.
-    color: '#1FB858',
-    // Our two contracts here are recorded in near/deployments/testnet.json: the verdict registry
-    // (deploy tx 5F38SuVm..., block 277401995) and the demo vault (contracts.spendVaultExample
-    // below). The verdict engine reads the registry's get_verdict in a check, and a vault's
-    // counters when one is named. The hosted backend writes nothing on this network: its NEAR
-    // x402 rail stays off without a relayer key (GET /api/near/x402/check: 503 rail_off,
-    // 2026-11-28). That rail settled one 0.01 USDC payment on 2026-11-12 from a local run (tx
-    // 72D6D4Qc..., block 277425039: x402.settlement in near/deployments/testnet.json).
-    role: 'NEAR testnet, where the hosted backend only reads: A-Identity\'s NEAR verdict engine reads accounts, contract views and Circle\'s testnet USDC here, pinned to one block, for GET /api/near/check and the trust tools. Two contracts of ours were deployed here on 2026-11-12, the NEAR verdict registry registry.a-identity.testnet and the demo spend vault vault.aid-demo-owner.testnet. Our x402 rail for this network is off on the hosted backend (no relayer key), so nothing settles here through the hosted service; it settled one 0.01 USDC payment on 2026-11-12 from a local run.',
-    ecosystem: 'near',
-    testnet: true,
-    status: 'beta',
-    evmChainId: null,
-    // Circle's CCTP supported-blockchains page names no NEAR (read 2026-11-12).
-    cctpDomain: null,
-    nativeCurrency: { name: 'NEAR', symbol: 'NEAR', decimals: 24 }, // 1 NEAR = 10^24 yoctoNEAR
-    usdcDecimals: 6,
-    // Primary, fallback, then FastNEAR's archival host. All three answered `status` with
-    // chain_id testnet and protocol_version 88 at the same height (277291084) on 2026-11-12.
-    // The archival host is last on purpose: an ordinary read starts at the regular hosts, and
-    // a read older than a pruned node's window (an unknown or garbage-collected block, which
-    // the reader treats as "could not answer") falls through to the host that keeps history.
-    rpcUrls: ['https://rpc.testnet.fastnear.com', 'https://near-testnet.drpc.org', 'https://archival-rpc.testnet.fastnear.com'],
-    // The NEAR verdict engine's archival reads (its 72 hour and 30 day probes): FastNEAR's
-    // archival host, then near.org's, which docs.near.org lists as severely rate limited and is
-    // therefore the last resort. Both answered `status` with chain_id testnet and
-    // protocol_version 88 on 2026-11-12. The same two, in the same order, as the SDK's own list
-    // (near/sdk/src/collect/networks.ts).
-    archivalRpcUrls: ['https://archival-rpc.testnet.fastnear.com', 'https://archival-rpc.testnet.near.org'],
-    // The two indexers the NEAR verdict engine reads an account's oldest transactions from,
-    // FastNEAR first and NearBlocks (v3) as the fallback. Both answered for
-    // aid-demo-merchant.testnet on 2026-11-12. A host here enters every verdict snapshot's
-    // indexer records, so chains/near/engine.test.ts holds it equal to the SDK's own.
-    indexerUrls: { fastnearTx: 'https://tx.test.fastnear.com', nearblocks: 'https://api-testnet.nearblocks.io' },
-    // NearBlocks routes a transaction at /txns/<hash> (not /tx/) and an account at
-    // /address/<account>; explorer.ts encodes both. Its pages refuse scripted requests
-    // (HTTP 403 challenge), so no link checker can confirm them: docs.near.org's own links
-    // are the evidence for the routes.
-    explorer: 'https://testnet.nearblocks.io',
-    // The testnet faucet docs.near.org names (getting-started/faucet, read 2026-11-12).
-    faucet: 'https://near-faucet.io',
-    // Filled from the deploy receipt, never before. vault.aid-demo-owner.testnet was created,
-    // deployed and initialized in one batch on 2026-11-12 (tx 9b7Zna2t2jaVso4WqSpxM6HYcVGMjAMX7FPzcpb8dMJ,
-    // block 277402011, code_hash 4FKHJrJm1iyphfbCcAaxGGdhS5vUEjH5BpnZScNjFgny), with no access key
-    // added; near/deployments/testnet.json and near/evidence/ hold the record the judge checks.
-    contracts: { spendVaultExample: 'vault.aid-demo-owner.testnet' },
-    // A read at `final` finality cannot be reverted on NEAR, so one is enough.
-    confirmations: 1,
-    stablecoins: ['USDC'],
-    // Documented, not a SettlementToken: payment.x402 is false because our NEAR x402 rail is off
-    // on the hosted backend. That rail settles in this token when a relayer key is set, and it
-    // settled one payment in it from a local run on 2026-11-12 (the documentedTokens exception
-    // in types.ts). NEVER `usdc.testnet`, which is a different account and not Circle's.
-    documentedTokens: [
-      {
-        symbol: 'USDC',
-        name: 'USDC',
-        address: '3e2210e1184b45b64c8a434c0a7e7b23cc04ea7eb7a6c3c32520d03d4afcb8af',
-        decimals: 6,
-        issuer: 'Circle',
-        verified:
-          'Circle documents this NEP-141 account as NEAR Testnet USDC (developers.circle.com/stablecoins/usdc-contract-addresses, ' +
-          'NEAR Testnet row, read 2026-11-12). Read live the same day: ft_metadata on rpc.testnet.fastnear.com and near-testnet.drpc.org ' +
-          'at block 277291098 answered spec ft-1.0.0, name USDC, symbol USDC, decimals 6.',
-      },
-    ],
-    rpcEnvVar: 'NEAR_TESTNET_RPC_URL',
-    identity: {
-      standard: 'NEAR account id',
-      erc8004Native: false,
-      note:
-        'NEAR has no canonical ERC-8004 deployment we anchor on: Arras\'s NEAR port of the identity and ' +
-        'reputation registries (identity-registry.erc-8004.testnet and reputation-registry.erc-8004.testnet) ' +
-        'is only a signal the verdict engine reads, so an agent\'s passport is bridged from an EVM chain and ' +
-        'KYA is not anchored here. A NEAR account id is a name or an implicit key-derived id, not an agent registry.',
-    },
-    payment: {
-      x402: false,
-      note: 'Our near:testnet x402 rail (GET /api/near/x402/check) is off on the hosted backend; it settled one 0.01 USDC payment in Circle\'s testnet USDC on 2026-11-12 from a local run (near/deployments/testnet.json).',
-    },
-  },
-  {
-    caip2: 'eip155:43114',
-    id: 'avalanche',
-    name: 'Avalanche C-Chain',
-    shortName: 'Avalanche',
-    color: '#E84142',
-    role: 'Fast-finality EVM: native Circle USDC, low latency for burst settlement.',
-    ecosystem: 'evm',
-    testnet: false,
-    status: 'planned',
-    evmChainId: 43114,
-    cctpDomain: 1,
-    nativeCurrency: { name: 'Avalanche', symbol: 'AVAX', decimals: 18 },
-    usdcDecimals: 6,
-    rpcUrls: ['https://api.avax.network/ext/bc/C/rpc'],
-    explorer: 'https://snowtrace.io',
-    contracts: {
-      usdc: '0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E', // native Circle USDC on Avalanche C-Chain
-      create2Factory: CREATE2_FACTORY,
-    },
-    confirmations: 1, // Avalanche has fast finality
-    stablecoins: ['USDC', 'USDT'],
-    signerEnvVar: 'AVAX_SIGNER_KEY',
-    rpcEnvVar: 'AVAX_RPC_URL',
-    identity: {
-      standard: 'ERC-8004',
-      erc8004Native: true,
-      // Verified 2026-08-13 with eth_getCode on three independent RPCs: the canonical
-      // identity and reputation registries ARE already live here, deployed by the ERC-8004
-      // authors. What is missing is ours, not theirs, so the note says which.
-      note: 'Canonical ERC-8004 identity + reputation registries are live here; we hold no agent on them yet and no rail of ours is wired.',
-    },
-    payment: { x402: true, note: 'x402 over USDC on Avalanche.' },
-  },
 ]
 
 // ── lookups (derive everything from the registry) ────────────────────────────────
@@ -1383,7 +1186,7 @@ export function liveChains(): ChainDescriptor[] {
 }
 
 /** The canonical live Arc chain the app is currently built on: still the TESTNET. The
- *  modules bound to it (vault, treasury, airdrop, paymaster, Circle wallets, nanopay)
+ *  modules bound to it (vault, treasury, paymaster, Circle wallets, nanopay)
  *  move to mainnet rail by rail, each on its own evidence, never by repointing this. */
 export const ARC_CHAIN = requireChain('eip155:5042002')
 

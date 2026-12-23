@@ -59,7 +59,7 @@ function useCountUp(target: number, duration = 900) {
  *
  * The explorer's section headings were 11px micro-caps at 40-70% foreground, which on the
  * light cream ground read as grey fog rather than as structure. This is the same header
- * shape the /stats panels use: an accent icon tile, a full-contrast title at a real size,
+ * shape the other panels use: an accent icon tile, a full-contrast title at a real size,
  * and the qualifier demoted to its own muted line instead of competing with the title.
  */
 function SectionHead({ icon: Icon, title, note }: { icon: typeof ShieldCheck; title: string; note: string }) {
@@ -186,7 +186,7 @@ function TrustProfile({ identity, reputation, recordRead, query }: { identity: A
   const owner = identity?.owner
   const seed = owner || identity?.tokenId?.toString() || query
   // The chain the identity was actually READ on decides the label, the fallback name and
-  // the explorer link. This used to be a two-way ternary that sent every non-X-Layer agent
+  // the explorer link. This used to be a two-way ternary that sent almost every agent
   // to Arcscan and called it "Arc testnet", so a Celo or Robinhood agent got the wrong name
   // and a dead link. An unknown slug shows itself and links nowhere rather than claiming a chain.
   const chain = identity?.chain ? CHAIN_BY_ID[identity.chain as ChainId] : undefined
@@ -287,7 +287,7 @@ function TrustProfile({ identity, reputation, recordRead, query }: { identity: A
 
       <div className="border-t border-border px-5 py-3 text-[11px] leading-relaxed text-foreground/60">
         Live ERC-8004 read · deterministic <a href="https://a-identity-asp.onrender.com/methodology" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">reproducible</a> score.
-        Amount-aware verdict: the paid <a href="https://a-identity-asp.onrender.com/proof" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">risk_check on OKX</a>.
+        Amount-aware verdict: <Link to="/check" className="text-accent hover:underline">check before you pay</Link>.
       </div>
     </div>
   )

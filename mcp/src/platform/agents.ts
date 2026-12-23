@@ -167,7 +167,7 @@ export function sanitizeLogoUrl(v: unknown): string | undefined {
 }
 
 /** Longest wallet address a record stores. An EVM address is 42 characters, a Stellar account
- *  56, an Algorand address 58 and a NEAR account id at most 64. */
+ *  56 and an Algorand address 58. */
 export const MAX_WALLET_ADDRESS_CHARS = 100
 
 export function createAgent(input: {

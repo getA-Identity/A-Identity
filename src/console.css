@@ -29,7 +29,6 @@
   --ease-leave: cubic-bezier(0.4, 0, 0.2, 1);      /* soft dismissals */
   --ease-pop: cubic-bezier(0.16, 1, 0.3, 1);       /* overlays, popovers */
   --ease-thumb: cubic-bezier(0.3, 1.18, 0.5, 1);   /* the one overshoot: segmented thumb */
-  --dur-fast: 120ms;
   --dur-base: 240ms;
 }
 
@@ -343,7 +342,7 @@
 /*
  * .cn-glow-wrap wraps a card. The wrap owns two decorative layers that bleed
  * past the card's box (corona + expanding ring); the card itself lifts 2px and
- * gains a quiet ring shadow. Siblings inside the same .cn-glow-grid dim.
+ * gains a quiet ring shadow.
  */
 .cn-glow-wrap {
   position: relative;
@@ -428,19 +427,6 @@
     0 8px 24px -10px rgba(0, 0, 0, 0.15);
 }
 
-/* Sibling dimming: hovering one card fades the rest of the grid. */
-.cn-glow-grid:has(.cn-glow-wrap:hover) .cn-glow-wrap:not(:hover) .cn-glow-card {
-  opacity: 0.45;
-}
-
-/* Lightweight variant for dense tiles (no corona, just lift + sibling dim). */
-.cn-dim-grid:has(> :hover) > :not(:hover) {
-  opacity: 0.55;
-}
-.cn-dim-grid > * {
-  transition: opacity var(--dur-base) var(--ease-console);
-}
-
 /* ------------------------------------------------- micro-interactions */
 
 /* Segmented control thumb: the console's only overshoot. */
@@ -499,10 +485,7 @@
   animation: cn-pop 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Agent certificate card: entrance settle + looping sheen sweep. */
-.cn-cert {
-  animation: cn-cert-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
+/* The looping sheen sweep over the profile card. */
 .cn-cert-sheen {
   position: absolute;
   inset: 0;

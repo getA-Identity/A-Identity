@@ -33,9 +33,9 @@ const STATS = [
   // repository could reproduce.
   // The section's lede promises that every counter labels our own traffic, and this one
   // did not: all 120 came from our own buyer wallet (mcp/src/asp/proof.ts names it).
-  { n: 120, k: '120', v: 'real settlements', sub: 'X Layer mainnet, all from our own buyer wallet' },
+  { n: 120, k: '120', v: 'real settlements', sub: 'a fixed record on X Layer mainnet, all from our own buyer wallet' },
   { n: null, k: '#0', v: 'first registry token', sub: 'Robinhood Chain mainnet' },
-  { n: 3041, k: '3041', v: 'tests, green', sub: 'deterministic scores' },
+  { n: 2853, k: '2853', v: 'tests, green', sub: 'deterministic scores' },
 ] as const
 
 /** A number that counts itself up the first time it scrolls into view. */
@@ -105,14 +105,14 @@ export default function LiveProof() {
   }
 
   return (
-    <section id="okx-asp" className="relative w-full overflow-hidden bg-card px-5 py-16 text-foreground sm:px-8 sm:py-20">
+    <section id="live-proof" className="relative w-full overflow-hidden bg-card px-5 py-16 text-foreground sm:px-8 sm:py-20">
       <SectionBackdrop name="proof" position="right" />
       <div className="mx-auto max-w-[1080px]">
         <motion.h2 {...reveal} className="text-3xl font-bold leading-[1.1] tracking-tight sm:text-[2.6rem]" style={{ fontFamily: 'var(--font-heading)' }}>
           Not a demo. Live, and settling on-chain.
         </motion.h2>
         <motion.p {...reveal} className="mt-4 max-w-[56ch] text-lg font-medium leading-relaxed text-foreground/70 sm:text-xl">
-          A trust oracle on eight mainnets, live on Arc Mainnet since the day the network opened.
+          A trust oracle on seven mainnets, live on Arc Mainnet since the day the network opened.
           Per-call checks settle in real stablecoins, and every number here is on-chain.
         </motion.p>
 
@@ -121,8 +121,8 @@ export default function LiveProof() {
         <motion.p {...reveal} className="mt-5 flex max-w-[60ch] items-start gap-2.5 text-base font-semibold leading-snug text-foreground sm:text-lg">
           <span className="mt-[0.45em] inline-block h-2 w-2 shrink-0 rounded-full bg-ok" aria-hidden="true" />
           <span>
-            Live on Arc Mainnet, Stellar and Algorand, then Base, Arbitrum One, Robinhood Chain,
-            OKX X Layer and Celo.
+            Live on Arc Mainnet, Stellar and Algorand, then Base, Arbitrum One, Robinhood Chain
+            and Celo.
           </span>
         </motion.p>
 
@@ -209,7 +209,7 @@ export default function LiveProof() {
 
           <Button asChild variant="outline" className="bg-background">
             <a href={PROOF_URL} target="_blank" rel="noopener noreferrer">
-              See every X Layer settlement <ArrowUpRight size={15} />
+              The X Layer record <ArrowUpRight size={15} />
             </a>
           </Button>
 
@@ -220,7 +220,7 @@ export default function LiveProof() {
           </Button>
         </motion.div>
 
-        {/* The claim above, made checkable: every settlement as a row that opens on OKLink. */}
+        {/* The settlement count above, made checkable: every one of them as a row that opens on OKLink. */}
         <motion.div {...reveal} transition={{ ...reveal.transition, delay: 0.1 }} className="mt-8">
           <SettlementTicker />
         </motion.div>

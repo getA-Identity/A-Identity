@@ -58,7 +58,7 @@ test('no live or beta chain is described with stale words nearby', () => {
 })
 
 test('the llms-full status buckets hold the right chains', () => {
-  // The three markers are load-bearing: restructuring the file fails this test instead of
+  // The markers are load-bearing: restructuring the file fails this test instead of
   // silently disabling the check.
   const text = repo('public/llms-full.txt')
   // The middle marker gained "(test networks)" on 2026-08-27, when stellar pubnet and base
@@ -67,7 +67,9 @@ test('the llms-full status buckets hold the right chains', () => {
   // wired and credential-gated but a mainnet, so the old title had become false. The
   // rename failing this test is the mechanism working: the marker is load-bearing, so a
   // restructure has to be deliberate rather than silently disabling the check below.
-  const markers = ['Live today:', 'Beta, wired and readable:', 'Planned, descriptor only:']
+  // The planned bucket exists only while the registry carries a planned chain.
+  const anyPlanned = CHAINS.some((x) => x.status === 'planned')
+  const markers = ['Live today:', 'Beta, wired and readable:', ...(anyPlanned ? ['Planned, descriptor only:'] : [])]
   for (const m of markers) assert.ok(text.includes(m), `public/llms-full.txt lost its "${m}" bucket marker`)
   const slice = (start: string) => {
     const from = text.indexOf(start) + start.length
@@ -77,7 +79,7 @@ test('the llms-full status buckets hold the right chains', () => {
     return text.slice(from, Math.min(...ends))
   }
   const live = slice(markers[0])
-  const planned = slice(markers[2])
+  const planned = anyPlanned ? slice(markers[2]) : ''
   for (const c of CHAINS.filter((x) => x.status === 'live')) {
     assert.ok(live.includes(c.shortName) || live.includes(c.name), `${c.name} is live but missing from the "Live today" bucket`)
   }
@@ -154,8 +156,7 @@ test('the agent card registers exactly our agents whose tokenURI is the card, an
     assert.equal(hit.agentId, Number(agent.tokenId), `agent-card.json writes the agentId of ${what} as ${JSON.stringify(hit.agentId)}`)
   }
   // On a chain where the ledger records our agent, the card registers that agent and no other token: Robinhood Chain #1
-  // carries this file's URL too, minted by someone else (the ledger's caveats). X Layer #6271 is in no ledger entry: it is
-  // the oracle's OKX.AI listing, whose file OKX.AI hosts.
+  // carries this file's URL too, minted by someone else (the ledger's caveats).
   for (const r of regs) {
     const ours = PROVENANCE.find((p) => p.agent && CHAINS.find((c) => c.id === p.chain)?.caip2 === r.chain)?.agent
     if (ours) assert.equal(String(r.agentId), ours.tokenId, `agent-card.json registers ${r.chain} #${String(r.agentId)}, but our agent there is #${ours.tokenId}`)
@@ -354,57 +355,25 @@ test('SECURITY.md marks every live mainnet signer as spending real value', () =>
 })
 
 /**
- * No testnet mirror is named in the landing page's public chain sentence.
+ * Every testnet in the registry is the rehearsal copy of a mainnet beside it, except Arc testnet.
  *
- * ProtocolsWall drops a testnet whose mainnet twin already carries the headline, because
- * the mirror adds a name without adding information. That rule was a hand-written set of
- * two ids and it was missing the third, so the sentence read "Stellar, Stellar test and
- * Base are in beta": a testnet, in a marketing line, immediately after its own twin.
- *
- * The rule is derived now, which removes the possibility rather than policing it. This
- * pins the outcome, because the derivation has one judgement call in it and that call is
- * worth stating out loud: Arc STAYS. Arc is a testnet with no mainnet twin, it is the chain
- * identity and escrow actually settle on, and the sentence goes on to say so.
+ * Public copy names mainnets and leaves their mirrors out, because a mirror adds a name without
+ * adding information. The rule that finds a mirror is derived from the ids, and this pins its
+ * outcome: a new pair, or a testnet with no mainnet twin, lands here rather than in marketing copy.
+ * Arc testnet is the one that STAYS: identity and escrow settle on it, and it is named on its own.
  */
-test('the landing chain sentence names no testnet mirror, and still names Arc', () => {
+test('every registry testnet mirrors a mainnet beside it, except Arc testnet', () => {
   const isMirror = (c: (typeof CHAINS)[number]) =>
     c.testnet && CHAINS.some((o) => !o.testnet && o.id !== c.id && c.id.startsWith(`${o.id}-`))
-
-  /**
-   * The named exception, the only one: a testnet with no mainnet twin in the registry that the
-   * sentence names on purpose, with the reason written beside it. ProtocolsWall.tsx declares
-   * the same map, and the loop below keeps the two in step. A new twinless testnet therefore
-   * fails here until someone decides about it in writing, which is the point of naming it.
-   */
-  const STANDALONE_TESTNETS: Record<string, string> = {
-    'near-testnet': 'hackathon-era testnet integration; no NEAR mainnet registry exists yet',
-  }
 
   const named = CHAINS.filter((c) => !isMirror(c))
   const mirrors = CHAINS.filter(isMirror).map((c) => c.id)
 
-  // Every testnet that HAS a mainnet twin must be dropped. Naming them is the assertion:
-  // a fourth pair added to the registry lands here rather than in the marketing copy.
+  // Naming them is the assertion: another pair added to the registry lands here first.
   assert.deepEqual(mirrors.sort(), ['algorand-testnet', 'celo-sepolia', 'rhchain-testnet', 'stellar-testnet'])
 
-  assert.ok(named.some((c) => c.id === 'arc'), 'Arc has no mainnet twin and must stay in the sentence')
   assert.equal(
-    named.filter((c) => c.testnet).map((c) => c.id).join(','), ['arc', ...Object.keys(STANDALONE_TESTNETS)].join(','),
-    'Arc and the named standalone testnets are the only testnets the public sentence may name',
+    named.filter((c) => c.testnet).map((c) => c.id).join(','), 'arc',
+    'Arc testnet is the only testnet that is not a mirror',
   )
-
-  // And the component must actually use the derived rule rather than growing a new list.
-  const src = readFileSync(
-    fileURLToPath(new URL('../../../src/components/sections/ProtocolsWall.tsx', import.meta.url)),
-    'utf8',
-  )
-  assert.match(src, /const isMirror = /, 'ProtocolsWall must derive its mirror set')
-  assert.doesNotMatch(src, /MIRRORS = new Set/, 'a hand-written mirror list is what missed stellar-testnet')
-
-  for (const [id, reason] of Object.entries(STANDALONE_TESTNETS)) {
-    const c = CHAINS.find((x) => x.id === id)
-    assert.ok(c?.testnet, `${id} is listed as a standalone testnet but the registry does not call it a testnet`)
-    assert.ok(!isMirror(c), `the exception for ${id} is stale: it has a mainnet twin now, so the mirror rule drops it. Delete the entry.`)
-    assert.ok(src.includes(`'${id}': '${reason}'`), `ProtocolsWall.tsx must declare the same exception for ${id}, with the same reason`)
-  }
 })

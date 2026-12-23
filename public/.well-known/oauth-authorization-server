@@ -1,8 +1,5 @@
 {
   "authorization_response_iss_parameter_supported": true,
-  "authorization_grant_profiles_supported": [
-    "urn:ietf:params:oauth:grant-profile:id-jag"
-  ],
   "authorization_endpoint": "https://artistic-olive-45-staging.authkit.app/oauth2/authorize",
   "code_challenge_methods_supported": [
     "S256"
@@ -12,7 +9,6 @@
     "authorization_code",
     "refresh_token",
     "urn:ietf:params:oauth:grant-type:device_code",
-    "urn:ietf:params:oauth:grant-type:jwt-bearer",
     "urn:ietf:params:oauth:grant-type:token-exchange"
   ],
   "introspection_endpoint": "https://artistic-olive-45-staging.authkit.app/oauth2/introspection",
@@ -44,7 +40,7 @@
   ],
   "agent_auth": {
     "skill": "https://a-identity.xyz/auth.md",
-    "register_uri": "https://a-identity.xyz/signup",
+    "register_uri": "https://a-identity.xyz/login",
     "revocation_uri": "https://a-identity.xyz/app",
     "identity_types_supported": [
       "identity_assertion"
@@ -56,7 +52,7 @@
       "credential_types_supported": [
         "oauth_access_token"
       ],
-      "claim_uri": "https://a-identity.xyz/signup"
+      "claim_uri": "https://a-identity.xyz/login"
     },
     "registration_methods": [
       {

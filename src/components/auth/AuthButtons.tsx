@@ -23,7 +23,7 @@ export default function AuthButtons({ stacked = false, onNavigate }: AuthButtons
 
   return (
     <div className={stacked ? 'flex flex-col gap-3' : 'flex items-center gap-3'}>
-      <Button type="button" variant="default" onClick={go('/signup')}>
+      <Button type="button" variant="default" onClick={go('/login')}>
         Start For Free
       </Button>
       <Button type="button" variant="secondary" onClick={go('/login')}>

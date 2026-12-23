@@ -42,7 +42,6 @@ const root = join(here, '..')
 const CHECK = process.argv.includes('--check')
 const SOURCES = [
   { name: 'AgentSpendPolicy.sol', contract: 'AgentSpendPolicy' },
-  { name: 'MerkleAirdrop.sol', contract: 'MerkleAirdrop' },
 ]
 const OPTIMIZER = { enabled: true, runs: 200 }
 
