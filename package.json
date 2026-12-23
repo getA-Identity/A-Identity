@@ -83,6 +83,12 @@
     "shell-quote": "^1.11.0",
     "@solana/web3.js": {
       "jayson": "5.1.0"
+    },
+    "@reown/appkit": {
+      "semver": "7.8.6"
+    },
+    "@stellar/freighter-api": {
+      "semver": "7.8.6"
     }
   }
 }
