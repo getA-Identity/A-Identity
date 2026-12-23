@@ -22,7 +22,7 @@
  * Chain constants (USDC address, decimals, CAIP-2 ids, RPCs) come from the chain
  * registry - nothing here restates them.
  */
-import { getChain, getChainByEvmId, getChainById, nearTargetOf, usdcUnits, evmPublicClient, type ChainDescriptor } from './chains/index.js'
+import { getChainByEvmId, getChainById, usdcUnits, evmPublicClient, type ChainDescriptor } from './chains/index.js'
 import { FORMER_CELO_PAYTO, isRetired, retiredPayToRefusal, retiredPublic } from './chains/retired.js'
 import { verifyAgent, reputationScore, riskCheck, agentPassport, type TxContext } from './asp/tools.js'
 import { parseJsonBounded } from './json-text.js'
@@ -851,7 +851,6 @@ const RESOLVED_UNNAMED = 'every registry our resolver reads (this answer does no
  * itself carries, never assumed:
  *  - A CAIP-10 token id names its chain, and the shared resolver reads that chain's registry
  *    and no other. After celoScopedAgentId every bare id on this rail is one of these, on Celo.
- *  - A NEAR testnet account (nearTargetOf, the one NEAR routing rule) is answered from NEAR testnet.
  *  - Any other form (an address, a platform id) is matched across every chain the resolver
  *    reads, so only an identity the tool returns can name the chain that answered: verify_agent
  *    and agent_passport return one, risk_check and reputation_score do not, and then this says so.
@@ -862,11 +861,6 @@ function resolvedOn(agentId: string, result: Record<string, unknown>): string {
     const c = getChainByEvmId(Number(caip[1]))
     if (!c) return `eip155:${caip[1]}, a chain our registry does not know, so no registry was read for it`
     return c.contracts.identityRegistry ? chainLabel(c) : `${chainLabel(c)}, where we wire no ERC-8004 identity registry, so none was read`
-  }
-  const near = nearTargetOf(agentId)
-  if (near) {
-    const c = getChain(near.network)
-    return c ? chainLabel(c) : near.network
   }
   const identity = result.identity as { chain?: unknown } | null | undefined
   if (identity && typeof identity.chain === 'string') {

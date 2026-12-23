@@ -77,8 +77,6 @@ test('every live or beta chain carries an identity registry, or is a listed exce
       'live on the strength of the PAYMENT side: the x402 v2 rail through the GoPlausible facilitator settled its first real mainnet sale on 2026-08-30 (tx YNNA54CX..., confirmed by our own indexer read). Identity is not wired and is not claimed: no ERC-8004 registry or agent-identity ARC was found on Algorand as of 2026-08-30, and the passport is bridged from an EVM chain. Delete this entry the day a registry we can verify lands, or demote the chain.',
     'algorand-testnet':
       'beta for the same reason as its mainnet twin and with the same identity caveat: the payment rehearsal path only. No agent registry exists here to point at, so nothing identity-shaped is claimed.',
-    'near-testnet':
-      'beta on the strength of the READ side only (2026-11-12): the descriptor carries the network\'s hosts, its explorer and Circle\'s testnet USDC, and the NEAR verdict engine (chains/near/engine.ts) reads them behind GET /api/near/check and the trust tools. Two contracts of ours were deployed here that day, the NEAR verdict registry and a demo spend vault (near/deployments/testnet.json), and neither is an agent identity registry; our x402 rail for this network is off on the hosted backend. NEAR has no canonical ERC-8004 deployment we anchor on: Arras\'s NEAR port is only a signal the engine reads, so the passport stays bridged from an EVM chain and nothing identity-shaped is claimed. Delete this entry the day a registry we anchor on lands here, or demote the chain.',
   }
   for (const c of CHAINS) {
     if (c.status !== 'live' && c.status !== 'beta') continue

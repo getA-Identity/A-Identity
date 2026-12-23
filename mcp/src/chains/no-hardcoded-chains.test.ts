@@ -90,8 +90,7 @@ function codeOnly(text: string): string {
  * a numeric chain id, an RPC or explorer host, a token address. Those are what this catches.
  *
  * One limit, stated: an explorer host is matched as a substring, so a host that CONTAINS one
- * is caught too. NearBlocks' API host (api-testnet.nearblocks.io) contains its explorer host,
- * which is the intended result: it is a chain constant and belongs in the registry as well.
+ * is caught too, which is the intended result.
  */
 function fromRegistry(): { pattern: RegExp; what: string }[] {
   const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -107,24 +106,13 @@ function fromRegistry(): { pattern: RegExp; what: string }[] {
       const h = host(u)
       if (h) out.push({ pattern: new RegExp(esc(h), 'g'), what: `${c.id}'s RPC host` })
     }
-    // NEAR's archival hosts and indexers (2026-11-12): the NEAR verdict engine reads them, and
-    // a copy outside the registry would be a second place for one of them to go stale.
-    for (const u of c.archivalRpcUrls ?? []) {
-      const h = host(u)
-      if (h) out.push({ pattern: new RegExp(esc(h), 'g'), what: `${c.id}'s archival RPC host` })
-    }
-    for (const u of Object.values(c.indexerUrls ?? {})) {
-      const h = host(u)
-      if (h) out.push({ pattern: new RegExp(esc(h), 'g'), what: `${c.id}'s indexer host` })
-    }
     const eh = c.explorer ? host(c.explorer) : ''
     if (eh) out.push({ pattern: new RegExp(esc(eh), 'g'), what: `${c.id}'s explorer host` })
     for (const t of c.settlementTokens ?? []) {
       out.push({ pattern: new RegExp(esc(t.address), 'gi'), what: `${c.id}'s settlement token address` })
     }
     // Documented tokens too (2026-11-12): nothing settles in them, but a pay check names them to
-    // a person deciding whether to pay, so a copy outside the registry is the same risk. This
-    // is what guards NEAR's Circle USDC account, which is a documented token, not a settled one.
+    // a person deciding whether to pay, so a copy outside the registry is the same risk.
     for (const t of c.documentedTokens ?? []) {
       out.push({ pattern: new RegExp(esc(t.address), 'gi'), what: `${c.id}'s documented ${t.symbol} address` })
     }

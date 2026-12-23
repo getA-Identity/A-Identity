@@ -7,7 +7,7 @@
  */
 
 /** Which virtual machine family a chain belongs to. Selects the adapter. */
-export type Ecosystem = 'evm' | 'stellar' | 'algorand' | 'near'
+export type Ecosystem = 'evm' | 'stellar' | 'algorand'
 
 /** Lifecycle status. Only `live` chains are fully wired end to end. */
 export type ChainStatus = 'live' | 'beta' | 'planned' | 'deprecated'
@@ -283,7 +283,7 @@ export interface ChainDescriptor {
   cctpDomain: number | null
 
   nativeCurrency: { name: string; symbol: string; decimals: number }
-  /** Decimals of the ERC-20 (or SEP-41 / SPL / NEP-141) USDC interface. Arc's native USDC is
+  /** Decimals of the ERC-20 (or SEP-41 / SPL) USDC interface. Arc's native USDC is
    *  18 decimals but its ERC-20 interface is 6 - this is the 6. */
   usdcDecimals: number
 
@@ -295,21 +295,6 @@ export interface ChainDescriptor {
    * use in this codebase, and every write still goes through Soroban RPC.
    */
   horizonUrls?: string[]
-  /**
-   * Archival JSON-RPC endpoints (NEAR only), primary first. A regular NEAR node keeps a few
-   * epochs of state, so a read pinned to an older block (the NEAR verdict engine's 72 hour and
-   * 30 day probes, a re-collection with --at-block) needs a node that keeps history. The
-   * engine's collectors read these for archival reads only, and try them after `rpcUrls` for
-   * every other read.
-   */
-  archivalRpcUrls?: string[]
-  /**
-   * Indexer APIs (NEAR only): an account's oldest transactions, which no JSON-RPC call answers.
-   * `fastnearTx` is FastNEAR's transactions API base (POST /v0/account), `nearblocks` the
-   * NearBlocks API base (v3 only; v1 was retired on 2026-11-05). Read-only, and recorded
-   * verbatim in a verdict snapshot as evidence that is not consensus data.
-   */
-  indexerUrls?: { fastnearTx: string; nearblocks: string }
   wsUrl?: string
   explorer: string | null
   faucet?: string
@@ -324,11 +309,7 @@ export interface ChainDescriptor {
   settlementTokens?: SettlementToken[]
   /** Dollars an issuer documents on this chain that our rail does NOT settle in. The pay check
    *  recognizes them as real instead of calling them "another token", and names them when a
-   *  lookalike copies them. Nothing settles in them, so they never enter a 402 challenge, with
-   *  one exception, stated rather than implied: the NEAR testnet x402 rail (near-x402/, off
-   *  unless its relayer is configured) settles in Circle's testnet USDC on near:testnet and
-   *  reads its account from here, so the registry stays the one place that address is written.
-   *  It is a NEP-141 token relayed as a NEP-366 delegate, not a SettlementToken kind. */
+   *  lookalike copies them. Nothing settles in them, so they never enter a 402 challenge. */
   documentedTokens?: DocumentedToken[]
 
   /**
