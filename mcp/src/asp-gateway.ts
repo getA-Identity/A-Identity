@@ -222,8 +222,10 @@ async function main() {
   // The Agent Marketplace prerequisite: a published OpenAPI spec buyers can read.
   app.get('/openapi.json', (_req: Request, res: Response) => res.json(OPENAPI))
   app.get('/.well-known/openapi.json', (_req: Request, res: Response) => res.json(OPENAPI))
-  // The totals of the record are in the record itself.
-  app.get('/stats', (_req: Request, res: Response) => res.redirect('/proof.json'))
+  // The totals of the record are in the record itself. Answered in place rather than with a
+  // redirect: this host is also reached under a path prefix, where a redirect to /proof.json
+  // would leave the prefix behind.
+  app.get('/stats', (_req: Request, res: Response) => res.json(PROOF))
 
   // Every tool answers BOTH GET (query params) and POST (JSON body): some clients probe
   // with GET first, and a POST-only route would answer that probe with a 404.
@@ -234,7 +236,7 @@ async function main() {
     const gate = previewGate(req.ip ?? 'unknown')
     if (!gate.allowed) {
       res.status(429).set('Retry-After', String(gate.retryAfterSeconds)).json({
-        error: `Free-tier limit reached (${PREVIEW_LIMIT}/hour per IP). Retry in ${gate.retryAfterSeconds}s, or use the paid tools (no free-tier limit).`,
+        error: `Limit reached (${PREVIEW_LIMIT}/hour per IP). Retry in ${gate.retryAfterSeconds}s, or call one of the other tools here, which have no such limit.`,
       })
       return
     }

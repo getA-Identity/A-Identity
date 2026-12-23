@@ -443,11 +443,11 @@
         "tags": [
           "discovery"
         ],
-        "summary": "Live settlement stats",
-        "description": "Live balance of the payout wallet and settlement totals.",
+        "summary": "Settlement record",
+        "description": "The fixed record of past settlements, the same document as /proof.json.",
         "responses": {
           "200": {
-            "description": "Live stats"
+            "description": "The settlement record"
           }
         }
       }
