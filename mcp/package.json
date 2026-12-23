@@ -26,7 +26,7 @@
   "dependencies": {
     "@celo/attribution-tags": "0.3.0",
     "@circle-fin/adapter-viem-v2": "^1.17.1",
-    "@circle-fin/app-kit": "^1.14.0",
+    "@circle-fin/app-kit": "^1.24.2",
     "@circle-fin/bridge-kit": "^1.17.5",
     "@circle-fin/developer-controlled-wallets": "^10.8.0",
     "@circle-fin/x402-batching": "^4.0.0",
