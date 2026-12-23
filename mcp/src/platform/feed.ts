@@ -33,12 +33,18 @@ export function followAgent(agentId: string, follower: string): { followers: num
  *  "new" / "new agent" (description "payments") that predate that rule stay out. */
 const SHOWCASE_MIN_DESC = 20
 
+/** Agents this platform worked itself. The program that did their jobs was removed on
+ *  2026-12-23, so nobody would deliver a new hire: they are off the public lists and
+ *  hireAgent() refuses them. Their profile, past jobs and reviews stay as they are. */
+export const RETIRED_WORKERS: ReadonlySet<string> = new Set(['agent_mrr4i6koivic4'])
+
 /** An agent shown in the DEFAULT Agent House feed: it has passed KYA and actually
  *  describes what it does. This is exactly the landing promise ("every agent here passed
  *  KYA before it could act"), so the showcase can't contradict it. Nothing is deleted -
  *  unverified / thin-description rows stay reachable via `includeAll` (the "Show all
  *  (including pending)" toggle / ?all=1). */
 export function isShowcase(a: PlatformAgent): boolean {
+  if (RETIRED_WORKERS.has(a.id)) return false
   return a.kya === 'verified' && (a.description?.trim().length ?? 0) >= SHOWCASE_MIN_DESC
 }
 

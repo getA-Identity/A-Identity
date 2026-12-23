@@ -8,6 +8,9 @@ import {
   addAgentFeedback,
   feedbackSummary,
   marketplace,
+  marketplaceCatalog,
+  marketplaceLeaderboard,
+  hireAgent,
   platformStats,
   type Instruction,
   type PlatformAgent,
@@ -84,7 +87,7 @@ function mkInstruction(agentId: string, status: Instruction['status'], amountUsd
 
 // ── marketplace row: the new derived fields ─────────────────────────────────────────
 
-test('marketplace row carries services, priceFromUsd, soldCount, breakdown, online, payments, cardStyle', () => {
+test('marketplace row carries services, priceFromUsd, soldCount, breakdown, online, payments, cardStyle, and a retired worker is not for hire', async () => {
   const state = __resetPlatformStateForTests()
   const a = seedAgent({
     name: 'Seller',
@@ -133,6 +136,24 @@ test('marketplace row carries services, priceFromUsd, soldCount, breakdown, onli
   assert.equal(rowB.online, false)
   assert.deepEqual(rowB.payments, ['escrow'])
   assert.equal(rowB.cardStyle, null)
+
+  // An agent we used to work ourselves has nobody behind it any more. The same agent is listed
+  // and can be hired under its own id; under the retired one it is on no public list and a hire
+  // is refused before a task exists. Its row stays on the full list.
+  const listed = (id: string) => [
+    marketplace().agents.some((r) => r.id === id),
+    marketplaceLeaderboard().agents.some((r) => r.id === id),
+    marketplaceCatalog().services.some((r) => r.agentId === id),
+  ]
+  const hire = (agentId: string) => hireAgent({ agentId, service: 'Summarize', priceUsd: 0.5, client: 'client@test' })
+  assert.deepEqual(listed(a.id), [true, true, true])
+  assert.equal('error' in (await hire(a.id)), false)
+  const tasks = state.tasks.length
+  a.id = 'agent_mrr4i6koivic4'
+  assert.deepEqual(listed(a.id), [false, false, false])
+  assert.deepEqual(await hire(a.id), { error: 'Seller no longer takes jobs' })
+  assert.equal(state.tasks.length, tasks)
+  assert.equal(marketplace(undefined, true).agents.some((r) => r.id === a.id), true)
 })
 
 test('feedbackBreakdown bands cover the whole 1..10 scale and re-rating replaces', () => {
