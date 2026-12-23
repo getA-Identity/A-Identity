@@ -36,15 +36,15 @@ transfer can't blind-unlock the resource, and every proof is spendable exactly o
 The x402 standard is asset- and network-agnostic, and so is our use of it. Paid calls
 settle in **USDC** on Arc Mainnet, Base (through Circle Gateway), Stellar, Algorand and Celo,
 and in **USDG** on Robinhood Chain; they settled in USDC on Arbitrum One too until our rail
-there paused on 2026-11-11; the Trust Oracle's 120 settlements on X Layer, all from our
-own buyer wallet, were in USD₮0. Arc Mainnet leads: gas there is paid in USDC itself and
+there paused on 2026-11-11. Arc Mainnet leads: gas there is paid in USDC itself and
 finality is sub-second. Every 402 challenge states its own price, network and asset. What makes a payment count
 differs by rail and is stated, not blurred: on our EIP-3009, Stellar and Algorand rails we
 read the transfer back from the chain ourselves; a Circle Gateway nanopayment counts once
 Circle's transfers API returns it; on Celo the facilitator Celo operates answers settled,
 and we publish the transaction hash it returns rather than re-reading it. Each rail's
 evidence, transaction by transaction, is at
-[a-identity.xyz/proof](https://a-identity.xyz/proof).
+[a-identity.xyz/proof](https://a-identity.xyz/proof). The closed
+[X Layer record](/okx-ai-asp), 120 payments from our own buyer wallet, is kept apart.
 
 | Property | Value |
 | --- | --- |
@@ -72,11 +72,10 @@ Nanopayments as the gasless, batched rail alongside it. Both are live on Arc Mai
 on Arc testnet for rehearsal.
 </Note>
 
-## Paid Tools
+## Before You Pay
 
-The `x402-mcp` library puts an x402 paywall in front of a Model Context Protocol
-tool. An agent discovers the tool, pays, and calls it, all over HTTP.
+A 402 says what a seller asks for, not whether to trust it.
 
-<Card title="Build A Paid Tool" icon="code" href="/developers/sdk">
-  See the SDK reference for a paid tool in a few lines.
+<Card title="Check A Payee First" icon="code" href="/developers/sdk">
+  The SDK stops a payment to a counterparty that comes back DENY or WARN.
 </Card>
