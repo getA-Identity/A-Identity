@@ -6,9 +6,9 @@
  * contract account has no key to recover: the chain decides, through ERC-1271
  * `isValidSignature`, and viem's client-side `verifyMessage` asks it (wrapping
  * ERC-6492 for an account whose code is not deployed yet). Circle's agent wallets are
- * such accounts, provisioned by Circle CLI on Ethereum, Base, Arbitrum, Polygon,
- * Optimism, Avalanche and Unichain, so an agent whose wallet is one could never pass
- * KYA while the check was offline-only.
+ * such accounts, provisioned by Circle CLI on Ethereum, Base, Arbitrum and other EVM
+ * chains, so an agent whose wallet is one could never pass KYA while the check was
+ * offline-only.
  *
  * Order of checks, and why: the offline recovery runs first because it needs no network
  * and answers for every key-held wallet. Only when it fails does the contract path run,
@@ -20,8 +20,6 @@
  */
 import { CHAINS, getChain, getChainById, type ChainDescriptor } from './chains/index.js'
 import { evmPublicClient } from './chains/evm/client.js'
-
-export type SignatureMethod = 'wallet-signature' | 'erc1271-signature'
 
 export type SignatureVerdict =
   | { ok: true; method: 'wallet-signature' }

@@ -9,24 +9,21 @@ What is accurate today, and what the registry
 ([`mcp/src/chains/registry.ts`](mcp/src/chains/registry.ts)) will confirm, because it is the
 single source of truth and a test fails the build if any other file disagrees:
 
-- **15 chains, 9 of them mainnet.** Eight of those mainnets are `live`: Arc Mainnet,
-  OKX X Layer, Celo, Robinhood Chain, Arbitrum One, **Base**, **Stellar pubnet** and
-  **Algorand**; nothing of ours has sold on X Layer since OKX.AI delisted the oracle on
-  2026-09-26, or on Arbitrum One since our EIP-3009 rail paused there on 2026-11-11.
-  Avalanche is the only `planned` entry, and every `beta` entry is a testnet: four mirror
-  a live mainnet (Stellar, Algorand, Robinhood Chain, Celo Sepolia), and NEAR Testnet,
-  added on 2026-11-12 with no mainnet entry, is read-only and has no signer at all. Base
+- **12 chains, 7 of them mainnet.** All seven mainnets are `live`: Arc Mainnet,
+  Celo, Robinhood Chain, Arbitrum One, **Base**, **Stellar pubnet** and
+  **Algorand**; nothing of ours has sold on Arbitrum One since our EIP-3009 rail paused there on
+  2026-11-11. Every `beta` entry is a testnet that mirrors a live mainnet (Stellar, Algorand,
+  Robinhood Chain, Celo Sepolia). Base
   and Stellar pubnet were listed here as "mainnet (`beta`)" until 2026-08-30, days after
   both went live and both started settling real value. That understated the blast radius
   of two keys, which is the only direction this document must never be wrong in.
 - **Circle Arc testnet is still `live`, and Arc Mainnet has been live beside it since 2026-09-16.**
-  Arc testnet being test money is not a statement about the eight live mainnets.
+  Arc testnet being test money is not a statement about the seven live mainnets.
 - **Money moves.** x402 calls settle in real Circle USDC on Arc Mainnet, Celo and Base,
   USDG (Paxos Global Dollar) on Robinhood Chain, SEP-41 USDC on
   Stellar (pubnet since 2026-08-27, and testnet), and the Circle USDC ASA on Algorand
   mainnet (since 2026-08-30). They settled in real Circle USDC on Arbitrum One until our
-  EIP-3009 rail paused there on 2026-11-11, and in real USD₮0 on X Layer until OKX.AI
-  delisted the oracle on 2026-09-26.
+  EIP-3009 rail paused there on 2026-11-11.
 - **We hold no private key of a user, and since 2026-11-22 that needs one qualification.**
   An agent's wallet is one of two kinds. A key generated in the browser
   ([`src/components/app/agent/RegisterForm.tsx`](src/components/app/agent/RegisterForm.tsx))
@@ -43,8 +40,8 @@ single source of truth and a test fails the build if any other file disagrees:
 
 Our facilitators run a "the buyer signs, we broadcast and pay the gas" model. That means
 **every signer below that is set is a hot wallet**: it sits in the host environment, it is used
-without human interaction on each request, and on a mainnet it spends real money. Six of the
-mainnet rows and one testnet row are unset: four since 2026-11-11, and the X Layer, Celo and
+without human interaction on each request, and on a mainnet it spends real money. Five of the
+mainnet rows and one testnet row are unset: four since 2026-11-11, and the Celo and
 Robinhood Chain Testnet signers confirmed removed by 2026-11-14 (see
 [Retired addresses](#retired-addresses), which names each variable). The
 previous version of this file listed exactly one of them and described it as test funds.
@@ -57,13 +54,11 @@ values, such as the WalletConnect project id.
 
 | Env var | Chain | Network | Spends |
 | --- | --- | --- | --- |
-| `XLAYER_SIGNER_KEY` | OKX X Layer | mainnet | **real value** |
 | `CELO_SIGNER_KEY` | Celo | mainnet | **real value** |
 | `RHCHAIN_SIGNER_KEY` | Robinhood Chain | mainnet | **real value** |
 | `ARB_SIGNER_KEY` | Arbitrum One | mainnet | **real value** |
 | `BASE_SIGNER_KEY` | Base | mainnet | **real value** |
 | `ARC_MAINNET_SIGNER_KEY` | Arc Mainnet | mainnet | **real value** (USDC is the gas) |
-| `AVAX_SIGNER_KEY` | Avalanche C-Chain | mainnet (`planned`) | real value if funded |
 | `STELLAR_PUBNET_SIGNER_SECRET` | Stellar pubnet | mainnet | **real value** |
 | `ALGORAND_MAINNET_SIGNER_MNEMONIC` | Algorand | mainnet | **real value** |
 | `ARC_SIGNER_KEY` | Circle Arc | testnet | test funds |
@@ -72,8 +67,6 @@ values, such as the WalletConnect project id.
 | `ALGORAND_TESTNET_SIGNER_MNEMONIC` | Algorand Testnet | testnet | test funds |
 | `STELLAR_TESTNET_SIGNER_SECRET` | Stellar Testnet | testnet | test funds |
 
-`AVAX_SIGNER_KEY` is the only row left that is dormant, and it is dormant by funding rather
-than by nature: a key set on it is a mainnet key the moment somebody sends it gas.
 `ARC_MAINNET_SIGNER_KEY` stopped being dormant on 2026-09-16; on Arc the gas is USDC itself,
 so funding the gas IS funding the key, and until 2026-11-11 it held the same operator key as Base,
 the operating wallet then, which left the server env that day and which A-Identity has since
@@ -106,9 +99,7 @@ not spend.
 
 | Secret | Scope | Notes |
 | --- | --- | --- |
-| `OKX_API_KEY` / `OKX_SECRET_KEY` / `OKX_PASSPHRASE` | OKX exchange API | A full API credential triple, used by [`asp/payment.ts`](mcp/src/asp/payment.ts). Absent from every previous version of this file. |
 | `CIRCLE_API_KEY` / `CIRCLE_ENTITY_SECRET` | Circle | `CIRCLE_ENTITY_SECRET` is the master credential for the developer-controlled wallets. **Re-registering a new entity secret orphans existing wallets** - coordinate before rotating. |
-| `PIMLICO_API_KEY` | Arc bundler | With `ARC_SIGNER_KEY`, enables the account-abstraction path. |
 | `RESEND_API_KEY` | Production email | Can send real email from the verified domain. |
 | `AUTH_SECRET` | Session-token signing | Rotating it invalidates all live sessions. |
 | `DATABASE_URL` | Postgres (Neon) | Durable platform state, settlement logs and replay guards. |
@@ -128,9 +119,9 @@ not spend.
   configured), and no server signer signs with a key that derives either. Never pay or fund either.
 - **Off the server.** The four mainnet chain signer variables in the table above that held `0xd305`
   (`RHCHAIN_SIGNER_KEY`, `ARB_SIGNER_KEY`, `BASE_SIGNER_KEY` and `ARC_MAINNET_SIGNER_KEY`) were
-  removed from the server env on 2026-11-11. The other three were confirmed removed by
-  2026-11-14: `CELO_SIGNER_KEY` (which held `0xF43F`), `RHCHAIN_TESTNET_SIGNER_KEY` (which held
-  `0xd305`) and `XLAYER_SIGNER_KEY`. No variable that holds either retired key is set on the
+  removed from the server env on 2026-11-11. Two more were confirmed removed by
+  2026-11-14: `CELO_SIGNER_KEY` (which held `0xF43F`) and `RHCHAIN_TESTNET_SIGNER_KEY` (which held
+  `0xd305`). No variable that holds either retired key is set on the
   server, and the backend code refuses one anyway: a signer whose key derives a retired address builds no client
   and signs nothing, with a labeled reason
   ([`mcp/src/chains/evm/client.ts`](mcp/src/chains/evm/client.ts)).
@@ -192,7 +183,7 @@ not spend.
 Priority is by blast radius, and the mainnet signers now sit above everything that used to
 be at the top of this list.
 
-1. **The live mainnet signers** (`XLAYER_SIGNER_KEY`, `CELO_SIGNER_KEY`,
+1. **The live mainnet signers** (`CELO_SIGNER_KEY`,
    `STELLAR_PUBNET_SIGNER_SECRET`, `ALGORAND_MAINNET_SIGNER_MNEMONIC`),
    `X402_3009_SIGNER_KEY` and `X402_STELLAR_PUBNET_FEE_PAYER`, and `RHCHAIN_SIGNER_KEY`,
    `ARB_SIGNER_KEY`, `BASE_SIGNER_KEY` and `ARC_MAINNET_SIGNER_KEY` whenever they are set
@@ -204,16 +195,14 @@ be at the top of this list.
    fresh Algorand account has to opt in to the USDC ASA before either can receive anything,
    so a rotation that skips it produces failures that read as a product bug. The pubnet fee
    payer is the exception on Stellar: it holds XLM only and needs no trustline.
-2. **`OKX_API_KEY` / `OKX_SECRET_KEY` / `OKX_PASSPHRASE`.** Exchange credentials. Rotate in
-   the OKX console; check the key's permission scope while you are there.
-3. **`X402_STELLAR_TESTNET_FEE_PAYER`.** Test funds, but it is now spending on every
+2. **`X402_STELLAR_TESTNET_FEE_PAYER`.** Test funds, but it is now spending on every
    Stellar settlement, so treat it as an active operational key rather than a spare.
-4. **`RESEND_API_KEY`.** A production email credential; a leak is a phishing vector from our
+3. **`RESEND_API_KEY`.** A production email credential; a leak is a phishing vector from our
    own domain.
-5. **`CIRCLE_ENTITY_SECRET` / `CIRCLE_API_KEY`.** Note that a new entity secret orphans the
+4. **`CIRCLE_ENTITY_SECRET` / `CIRCLE_API_KEY`.** Note that a new entity secret orphans the
    existing Circle wallets; provision fresh wallets afterward.
-6. **`AUTH_SECRET`.** Rotate on any suspicion; users simply sign in again.
-7. **The testnet signers.** Low value, good hygiene.
+5. **`AUTH_SECRET`.** Rotate on any suspicion; users simply sign in again.
+6. **The testnet signers.** Low value, good hygiene.
 
 Any credential that has ever been pasted into a chat, a screenshot or a shared document
 should be treated as exposed regardless of where it sits in this list.
@@ -228,7 +217,7 @@ the first one is tracked as an open audit finding rather than a settled decision
   ([`mcp/src/storage.ts`](mcp/src/storage.ts)), so replay protection and the double-settle
   guard survive a restart and would survive a second instance. This file previously said
   they were in-memory; that stopped being true when Neon was wired in.
-  **Rate-limit buckets are still process-local** ([`mcp/src/http.ts:71`](mcp/src/http.ts#L71)),
+  **Rate-limit buckets are still process-local** ([`mcp/src/http.ts`](mcp/src/http.ts)),
   so a horizontally-scaled deploy would multiply every limit by the instance count.
 - **The Stellar daily fee budget used to fail open, and no longer does (F-05, fixed
   2026-08-24).** `feeSpentOnDay` was written fail-closed, but the loader it called returned
@@ -248,38 +237,31 @@ the first one is tracked as an open audit finding rather than a settled decision
   sequence. Writing them surfaced a real defect, since fixed: a submission that threw
   returned before the settlement record was built, so a transaction that may have been in
   the ledger left no trace and its fee never reached the daily budget.
-- **Transitive dependency advisories we cannot close.** Both HIGH advisories are gone: the
-  frontend's axios (through WalletConnect) and `tmp` (through the `solc` devDependency) are
-  pinned forward with npm `overrides`, and `bn.js` with them. The frontend tree is clean.
-  The backend still carries 22 (15 moderate, 7 low), and every one of them arrives through
-  `@circle-fin/*` -> `@coral-xyz/anchor` -> `@solana/web3.js`. They are left open
-  deliberately, for two reasons rather than one. The fix npm proposes is a downgrade of
-  `@circle-fin/app-kit` to 1.0.0, which is a breaking change to a rail that settles real
-  money. And two of the leaves have no fix at all: `elliptic` has published nothing above
-  the vulnerable 6.6.1, and `uuid` would need a major bump that breaks `jayson`. None of it
-  is on a path we call, because we run no Solana adapter; that bounds the exposure without
-  removing it. Re-check whenever Circle ships a new app-kit.
-- **New advisories on main, read from Dependabot on 2026-11-16, status as of 2026-11-21.** The
-  line above that says both HIGH advisories are gone was true when written; it is not now. One
-  critical and four high were open. Where each one stands:
-  - *critical,* `wee_alloc` in `near/contracts/Cargo.lock`: unmaintained, with known memory
-    leaks and no fixed release. Still open. near-sdk 5.30.1 turns it on through its default
-    features, as the wasm32 global allocator, so it closes by setting `default-features = false`
-    on near-sdk and building with Rust's own allocator. That changes the contract bytes, and
-    the deployed testnet and mainnet contracts keep the bytes they run until a redeploy.
+- **Dependency advisories we cannot close.**
+  [`.github/workflows/security.yml`](.github/workflows/security.yml) runs `npm audit` over every
+  committed lockfile, on each lockfile change and once a day, and fails on HIGH or above. No count
+  is written here, because the advisory database changes daily; the run prints the current one.
+  What can move forward without breaking a rail is pinned with npm `overrides` in the two
+  manifests (`axios`, `es-toolkit`, `tmp`, `bn.js`). A HIGH with no compatible fix passes only with
+  an acceptance in that file, which names its install paths, its reason and the date it lapses. Two
+  do:
   - *high,* `zod` (GHSA-mrhx-c7xc-m3w5, fixed in 4.6.6): validating an oversized array can
     exhaust memory. Every copy of ours is on 4.6.7: `mcp` and `trust-guard`, and `trust-mcp`
     since 2026-11-21 (unreleased: the published 0.4.7 still declares zod 3). The copies left
-    on zod 3 are pinned by third-party packages (Circle's kits, OKX and x402 in `mcp`; the
-    wallet kits and the Coinbase CDP SDK in the frontend). Each is accepted with its reason and
-    a lapse date in `.github/workflows/security.yml`.
+    on zod 3 are pinned by third-party packages: Circle's kits in `mcp`, and the wallet kits and
+    the Coinbase CDP SDK in the frontend.
   - *high,* `decode-uri-component` in `package-lock.json` (GHSA-qr28-fpjm-wq7f, fixed in
     0.5.1): quadratic work on runs of percent-encoded input. No compatible fix: 0.5.1 is
     ESM-only, and the one consumer, query-string 6 under Defly connect's WalletConnect v1,
     loads it with `require` and calls the result as a function. Forcing it with an override
-    would break the Defly wallet connection. Accepted in `.github/workflows/security.yml`; the
-    input is the Defly session URI in the visitor's own tab.
-  None of them touches a key or a payment path.
+    would break the Defly wallet connection. The input is the Defly session URI in the visitor's
+    own tab.
+
+  The moderate and low ones left open arrive through Circle's kits, the browser wallet kits and
+  the lint tools. One of them has no fix at all: `elliptic` has published nothing above the
+  vulnerable 6.6.1. Our own signing goes through viem, the Stellar SDK and algosdk, and none of
+  them uses it, which bounds the exposure without removing it. Re-check whenever Circle ships a
+  new app-kit.
 - **Postgres TLS verifies the server certificate** as of 2026-08-27. It did not before:
   `storage.ts` set `rejectUnauthorized: false` unconditionally, which keeps the encryption
   and discards the identity check, leaving the connection open to an active
@@ -306,7 +288,7 @@ the first one is tracked as an open audit finding rather than a settled decision
   key is silent and unlimited.
 - **No external audit, on any chain.** The Soroban contract has been through free tooling we can
   run and re-run, plus an adversarial review that found and fixed real defects. The Solidity
-  `AgentSpendPolicy` and `MerkleAirdrop` have had internal reviews, the latest an Arc Studio AI
+  `AgentSpendPolicy` has had internal reviews, the latest an Arc Studio AI
   review on 2026-10-30 (33 findings, none Critical or High; see `OLYMPIX_SUBMISSION.md`), and then
   went through an automated Olympix pre-audit scan, whose results came back on 2026-11-02 and are
   being answered. None of that is an audit and this project does not call it one. Internal review finding G-1, the payee-validity

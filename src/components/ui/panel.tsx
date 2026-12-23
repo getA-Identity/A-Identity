@@ -45,32 +45,4 @@ export const Panel = React.forwardRef<HTMLDivElement, PanelProps>(
 )
 Panel.displayName = 'Panel'
 
-/**
- * A panel's opening line. `action` is the slot every panel was filling with a right-aligned
- * button or status pill.
- */
-export function PanelHeader({
-  title,
-  description,
-  action,
-  className = '',
-}: {
-  title: React.ReactNode
-  description?: React.ReactNode
-  action?: React.ReactNode
-  className?: string
-}) {
-  return (
-    <div className={cn('flex items-start justify-between gap-4', className)}>
-      <div className="min-w-0">
-        <h3 className="text-sm font-bold tracking-tight text-foreground">{title}</h3>
-        {description && (
-          <p className="mt-1 text-xs leading-relaxed text-foreground/50">{description}</p>
-        )}
-      </div>
-      {action && <div className="shrink-0">{action}</div>}
-    </div>
-  )
-}
-
 export { panelVariants }

@@ -3,25 +3,22 @@ import { motion } from 'framer-motion'
 import { Loader2, Search } from 'lucide-react'
 import VerifyStepper from '../landing/VerifyStepper'
 import { Input } from '../ui/input'
-import { CHECK_EXAMPLES } from '../../lib/rail'
 import { readPayee, type AgentIdentity, type Reputation } from '../../lib/mcp-client'
 import { emptyReadMessage, type RecordRead } from '../../lib/trust-preview'
 
 /**
- * The live check every per-chain landing page (/arc, /algorand) opens with: it runs by
- * itself when the page loads, so the first thing a visitor sees is the product working.
- * Lifted out of /algorand the day /arc arrived, so the two pages cannot drift into two
- * different versions of the same demo. Its non-component helpers live in lib/rail.ts.
+ * The live check /arc opens with: it runs by itself when the page loads, so the first thing
+ * a visitor sees is the product working.
  */
 
 export function TryIt({
   inputId,
-  examples = CHECK_EXAMPLES,
-  footnote = 'Free preview. Your agent gets the signed verdict for $0.05.',
+  examples,
+  footnote,
 }: {
   inputId: string
-  examples?: { label: string; q: string }[]
-  footnote?: string
+  examples: { label: string; q: string }[]
+  footnote: string
 }) {
   const [query, setQuery] = useState(examples[0].q)
   const [loading, setLoading] = useState(false)

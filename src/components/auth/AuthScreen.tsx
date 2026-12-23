@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Mail, User, Wallet } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Mail, Wallet } from 'lucide-react'
 import { motion } from 'framer-motion'
 import Logo from '../brand/Logo'
 import WalletModal from './WalletModal'
@@ -8,39 +8,16 @@ import { useAuth } from '../../store/auth'
 import { APP_NAME, EASE_OUT_EXPO } from '../../lib/brand'
 import ThemeScope from '../ThemeScope'
 
-type AuthScreenProps = {
-  mode: 'login' | 'signup'
-}
-
-const COPY = {
-  login: {
-    title: 'Welcome back',
-    subtitle: 'Sign in to manage your agents, identities, and settlements.',
-    switchText: 'New here?',
-    switchCta: 'Claim an Agent ID',
-    switchTo: '/signup',
-  },
-  signup: {
-    title: 'Claim your Agent ID',
-    subtitle: 'Spin up an agent-ready identity and wallet in seconds.',
-    switchText: 'Already onboarded?',
-    switchCta: 'Sign in',
-    switchTo: '/login',
-  },
-} as const
-
 /**
- * Sign-in / sign-up. Three real paths: a wallet (SIWE, via a proper EIP-6963 +
+ * The one sign-in screen, for new and returning people alike. Three real paths: a wallet (SIWE, via a proper EIP-6963 +
  * WalletConnect picker), an emailed magic link (real email auth), and a
  * browse-only guest preview. No fake password.
  */
-export default function AuthScreen({ mode }: AuthScreenProps) {
-  const copy = COPY[mode]
+export default function AuthScreen() {
   const navigate = useNavigate()
   const login = useAuth((s) => s.login)
   const requestMagicLink = useAuth((s) => s.requestMagicLink)
 
-  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [walletOpen, setWalletOpen] = useState(false)
   const [magicBusy, setMagicBusy] = useState(false)
@@ -66,7 +43,7 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
   }
 
   const onGuest = async () => {
-    await login(email.trim() || 'guest@a-identity.xyz', mode === 'signup' ? name : undefined)
+    await login(email.trim() || 'guest@a-identity.xyz')
     navigate('/app')
   }
 
@@ -135,8 +112,10 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
           </button>
         </div>
 
-        <h1 className="mb-1.5 text-2xl font-bold tracking-tight text-foreground">{copy.title}</h1>
-        <p className="mb-7 text-sm text-foreground/60">{copy.subtitle}</p>
+        <h1 className="mb-1.5 text-2xl font-bold tracking-tight text-foreground">Sign in or get started</h1>
+        <p className="mb-7 text-sm text-foreground/60">
+          New here or coming back, it is the same step. Then manage your agents, identities, and settlements.
+        </p>
 
         <button
           type="button"
@@ -170,16 +149,6 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
           </div>
         ) : (
           <form onSubmit={onMagic} className="flex flex-col gap-3.5">
-            {mode === 'signup' && (
-              <Field
-                icon={<User size={18} />}
-                type="text"
-                placeholder="Full name"
-                value={name}
-                onChange={setName}
-                autoComplete="name"
-              />
-            )}
             <Field
               icon={<Mail size={18} />}
               type="email"
@@ -206,13 +175,6 @@ export default function AuthScreen({ mode }: AuthScreenProps) {
             Continue as guest
           </button>{' '}
           (browse-only)
-        </p>
-
-        <p className="mt-6 text-center text-sm text-foreground/60">
-          {copy.switchText}{' '}
-          <Link to={copy.switchTo} className="font-semibold text-accent hover:underline">
-            {copy.switchCta}
-          </Link>
         </p>
       </motion.div>
     </ThemeScope>

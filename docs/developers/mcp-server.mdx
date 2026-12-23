@@ -174,7 +174,8 @@ curl -s -X POST https://a-identity.xyz/mcp \
 claude mcp add a-identity -- node ./mcp/dist/index.js
 ```
 
-<Card title="Going On-Chain" icon="link" href="/protocols/erc-8004">
-  Set `A_IDENTITY_RPC_URL` and `ERC8004_IDENTITY_REGISTRY` to read real
-  identities. This step is human-reviewed before it ships.
+<Card title="Reads are on-chain" icon="link" href="/protocols/erc-8004">
+  A self-hosted server reads real identities with no setting: the registry addresses and the
+  public RPCs come from the chain registry. Each chain takes its own RPC from an environment
+  variable, for example `ARC_RPC_URL` for Arc testnet.
 </Card>

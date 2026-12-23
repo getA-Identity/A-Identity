@@ -43,11 +43,9 @@ can still DENY on its limits.
   Escrow and KYA anchoring still run on Arc testnet, in
   test money.
 - A-Identity is a member of the Circle Alliance Program (https://www.circle.com/alliance-program).
-- The Trust Oracle was listed on OKX.AI as agent #6271 until OKX.AI delisted it on 2026-09-26. It answered per-call checks over
-  x402 in real USD₮0: 120 x402 settlements on X Layer mainnet to date, each one a
+- A closed record: 120 x402 settlements on X Layer mainnet in July 2026, in real USD₮0, each one a
   transaction hash anyone can check, and every one paid by our own buyer wallet. Read them as
-  proof that the rail works and composes with the identity layer, not as revenue: per-call
-  amounts are sub-cent by design.
+  proof that a payment path worked, not as revenue. Nothing of ours sells there now.
 - Seven more mainnets carry settlements of their own: Arc Mainnet, Robinhood Chain, Arbitrum
   One, Base, Celo, Stellar pubnet and Algorand. Every rail is counted on its own proof page at
   https://a-identity.xyz/proof/:rail and never summed with the others, because one
@@ -90,18 +88,16 @@ can still DENY on its limits.
 - [Agent manifest](https://a-identity.xyz/.well-known/ai-agent-manifest.json): identity, payment and tool endpoints in one document.
 - [Free trust pre-check](https://a-identity-asp.onrender.com/tools/trust_preview): POST an agentId, no payment and no key, rate limited.
 - [Resolve an agent](https://a-identity.xyz/api/agent): pass ?q= a wallet address or token id.
-- [NEAR testnet verdict](https://a-identity.xyz/api/near/check?account=aid-demo-merchant.testnet): GET with ?account=near:testnet:<id> or a name ending in .testnet, plus an optional &vault=<vault account>. A-Identity's ALLOW, WARN or DENY on a NEAR testnet account, from the same engine the NEAR SDK runs, read live at one block, with its reasons, both digests and the command that recomputes it. Free and rate limited. Testnet only: nothing settles on NEAR yet. The trust tools (risk_check, verify_agent, trust_preview, counterparty_check) accept the same two forms and return the same verdict.
 - [Reputation](https://a-identity.xyz/api/reputation): pass ?id= an agent id.
 - [Guardrail status](https://a-identity-backend.onrender.com/api/guardrail-status): answers 503 when the engine is not enforcing.
-- [X Layer settlement proof](https://a-identity-asp.onrender.com/proof.json): every settlement the Trust Oracle took on X Layer, with transaction hashes.
+- [X Layer settlement proof](https://a-identity-asp.onrender.com/proof.json): the closed record of those 120 settlements, with transaction hashes.
 - [Every proof rail](https://a-identity.xyz/api/proof/rails): the rails we publish, each with its own ledger at https://a-identity.xyz/api/proof/<rail> and a human page at https://a-identity.xyz/proof/<rail>. Each rail's settlement log counts on its own: /api/facilitator/proof, /api/x402/gateway/proof, /api/x402/stellar/proof, /api/x402/algorand/proof and /api/celo/proof.
 
 ## SDK
 
-npm install @a-identity/marketplace-sdk
+npm install @a-identity/trust-guard
 
-Zero runtime dependencies. Signing is delegated through a callback, so a key never
-leaves the caller's process.
+Checks a payee before your agent pays and throws on DENY or WARN. Zero runtime dependencies.
 
 ## Docs
 
@@ -110,8 +106,8 @@ leaves the caller's process.
 - [API catalog](https://a-identity.xyz/.well-known/api-catalog): RFC 9727 linkset over every API here.
 - [MCP server card](https://a-identity.xyz/.well-known/mcp/server-card.json): transport, capabilities and the 23 tools.
 - [A2A agent card](https://a-identity.xyz/.well-known/agent-card.json): skills and interfaces for agent-to-agent discovery.
-- [Agent skills index](https://a-identity.xyz/.well-known/agent-skills/index.json): six task guides with digests.
-- [OpenAPI 3.1 for the paid tools](https://a-identity-asp.onrender.com/openapi.json): inputs, outputs and prices.
+- [Agent skills index](https://a-identity.xyz/.well-known/agent-skills/index.json): five task guides with digests.
+- [OpenAPI 3.1 for the trust tools](https://a-identity-asp.onrender.com/openapi.json): inputs, outputs and the prices on the x402 rails. The tools answer without payment at that host.
 - [Scoring methodology](https://a-identity-asp.onrender.com/methodology): how the 0 to 1000 reputation is computed.
 - [Documentation](https://a-identity.mintlify.site): the human-facing docs site.
 - [Quickstart](https://a-identity.mintlify.site/developers/quickstart): first call in a few minutes.

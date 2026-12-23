@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { apiFetch } from './api'
 
 /**
- * Helpers shared by the per-chain landing pages (/arc, /algorand). Kept out of the component
- * file so fast refresh keeps working there.
+ * Helpers shared by /arc and the Arc section of the home page. Kept out of the component files
+ * so fast refresh keeps working there.
  */
 
 export function useCountUp(target: number | null, duration = 900) {
@@ -30,10 +30,3 @@ export async function getJson<T>(path: string): Promise<T | null> {
     return null
   }
 }
-
-/** The agents a visitor can check with one click. */
-export const CHECK_EXAMPLES = [
-  { label: 'Meridian', q: '849980' },
-  { label: 'X Layer #6271', q: 'eip155:196:8004/6271' },
-]
-

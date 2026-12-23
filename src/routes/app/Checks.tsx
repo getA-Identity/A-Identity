@@ -201,7 +201,7 @@ export default function Checks() {
         )}
 
         <CopyBlock title="Connect your agent" subtitle="It pays from its own account, and never above its limit" text={MCP_COMMAND} />
-        <Link to="/algorand" className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-accent hover:underline">
+        <Link to="/check/algorand" className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-accent hover:underline">
           Prices and a free try <ArrowUpRight size={14} />
         </Link>
       </div>

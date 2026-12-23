@@ -6,14 +6,7 @@
       "type": "skill-md",
       "description": "Give an AI agent spending authority without giving it your wallet: caps, an approval line, allowlists and a freeze, enforced where the agent cannot reach.",
       "url": "/.well-known/agent-skills/bound-an-agents-spending/SKILL.md",
-      "digest": "sha256:23016c89c24b960f48cb938f114fed811ab8e41b9eee593e2ab83a6df9f44477"
-    },
-    {
-      "name": "guard-a-brokerage-agent",
-      "type": "skill-md",
-      "description": "Put a policy check in front of an agent that trades: set the rules once, get ALLOW, WARN or DENY per action with reasons, and keep a reconcilable trail of what happened next.",
-      "url": "/.well-known/agent-skills/guard-a-brokerage-agent/SKILL.md",
-      "digest": "sha256:4d6cd97a9059a4410d2a546e0eb6c6ecb66bf1fff421ecd51257b9c54abe82d1"
+      "digest": "sha256:6adaf627171babe5b603865f78415104c031d731ab660b0acc9671f81b250b29"
     },
     {
       "name": "hire-a-verified-agent",
@@ -25,23 +18,23 @@
     {
       "name": "pay-with-x402",
       "type": "skill-md",
-      "description": "Pay for an A-Identity call per request in USDC over x402, on X Layer or gaslessly on Circle Arc. No account and no API key.",
+      "description": "Pay for an A-Identity call per request in USDC over x402, gaslessly on Circle Arc or on Stellar. No account and no API key.",
       "url": "/.well-known/agent-skills/pay-with-x402/SKILL.md",
-      "digest": "sha256:e8e2b55a6487458c26aa87a84fcc57965b761aad7100bc41eb408f9132903038"
+      "digest": "sha256:b6d5cbe64d9bd7e38f3911fa58a38091b68284856b2c68830dba0a80e4c02479"
     },
     {
       "name": "reproduce-a-reputation-score",
       "type": "skill-md",
       "description": "Read an agent reputation score from 0 to 1000 and recompute it yourself from the published method and public chain data.",
       "url": "/.well-known/agent-skills/reproduce-a-reputation-score/SKILL.md",
-      "digest": "sha256:444896ad82db50de623ca7f415c64768afd5e6176eeaf2e30652e9539acffde6"
+      "digest": "sha256:c1c8a9c138d559185ea5dc8dd4dfd2ca8443d141ec9c35cab0f36911fff46031"
     },
     {
       "name": "verify-before-paying",
       "type": "skill-md",
       "description": "Check an AI agent counterparty before sending it money. Returns ALLOW, WARN or DENY sized to the payment you intend to make.",
       "url": "/.well-known/agent-skills/verify-before-paying/SKILL.md",
-      "digest": "sha256:6c265ee8131e4ecc8880913d7e471319c3c24fc068d9f8b3c4671f13195ee49f"
+      "digest": "sha256:bbc83f6d53ce14fc18bb5bc9776b6fff7a40523a8e847d0f0d41569b2e12799f"
     }
   ]
 }

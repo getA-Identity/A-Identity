@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Check,
   CreditCard,
@@ -8,9 +8,7 @@ import {
   Snowflake,
 } from 'lucide-react'
 import { authHeaders } from '../../store/auth'
-import TradingPermissions from '../../components/app/permissions/TradingPermissions'
 import AuditTrail from '../../components/app/permissions/AuditTrail'
-import SpendPermissions from '../../components/app/permissions/SpendPermissions'
 
 import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { apiFetch, readJson, explainError } from '../../lib/api'
@@ -27,35 +25,26 @@ import PayeeAdder from '../../components/app/permissions/PayeeAdder'
 import { Row } from '../../components/app/permissions/ToggleRow'
 import PolicyTester from '../../components/app/permissions/PolicyTester'
 import VaultPanel from '../../components/app/permissions/VaultPanel'
-import VenuePanel from '../../components/app/permissions/VenuePanel'
 import CirclePolicyPanel from '../../components/app/permissions/CirclePolicyPanel'
 import { CHAIN_BY_ID } from '../../lib/chains'
 
-/**
- * One action surface as the backend registry describes it.
- *
- * The tab row used to be a literal list, which meant a `planned` surface was simply
- * invisible: `bet` shipped as a reviewed schema and nobody using the console could tell it
- * existed, let alone that it is deliberately not live. A surface the product has decided
- * NOT to run is information, and hiding it reads as a gap rather than as a decision.
- */
-type Surface = { id: string; name: string; status: 'live' | 'planned'; note: string }
-
-/** Payments is not a policy-engine surface: it is the Arc USDC payment policy, governed by
- *  `permissions` and enforced by the on-chain vault. It stays a literal because deriving it
- *  from /api/surfaces would claim it is something it is not. */
-const PAYMENTS_TAB = {
-  id: 'payments',
-  label: 'Payments',
-  status: 'live' as const,
-  note: 'The USDC payment policy. Enforced by this server and by the on-chain vault on the chain the vault lives on.',
-}
-const AUDIT_TAB = {
-  id: 'audit',
-  label: 'Audit',
-  status: 'live' as const,
-  note: 'Every decision, why it went that way, and what happened next.',
-}
+/** Payments is the USDC payment policy, governed by `permissions` and enforced by the
+ *  on-chain vault. Audit is the record of the policy checks the agent asked for; a payment
+ *  and its verdict are on the Settlements screen. */
+const TABS = [
+  {
+    id: 'payments',
+    label: 'Payments',
+    note: 'The USDC payment policy. Enforced by this server and by the on-chain vault on the chain the vault lives on.',
+  },
+  {
+    id: 'audit',
+    label: 'Audit',
+    note: 'Every policy check your agent asked for, why it went that way, and what happened next.',
+  },
+] as const
+type Tab = (typeof TABS)[number]['id']
+const TAB_ORDER: readonly Tab[] = TABS.map((t) => t.id)
 
 type Permissions = {
   dailyCapUsd: number
@@ -89,22 +78,8 @@ type VaultSyncNote = {
 const ARCSCAN_TX = `${CHAIN_BY_ID.arc.explorer}/tx/`
 
 export default function Permissions() {
-  const [tab, setTab] = useState('payments')
-  const [surfaces, setSurfaces] = useState<Surface[] | null>(null)
-  const [surfacesFailed, setSurfacesFailed] = useState(false)
-
-  // The tab row, derived. A planned surface renders disabled and carries its own reason,
-  // so "not live" is a visible decision rather than an absence.
-  const tabs = useMemo(
-    () => [
-      PAYMENTS_TAB,
-      ...(surfaces ?? []).map((s) => ({ id: s.id, label: s.name, status: s.status, note: s.note })),
-      AUDIT_TAB,
-    ],
-    [surfaces],
-  )
-  const tabOrder = useMemo(() => tabs.map((t) => t.id), [tabs])
-  const { shown: shownTab, className: paneClass } = useTabCarousel(tab, tabOrder)
+  const [tab, setTab] = useState<Tab>('payments')
+  const { shown: shownTab, className: paneClass } = useTabCarousel(tab, TAB_ORDER)
   const [agents, setAgents] = useState<Agent[]>([])
   const agentId = useSelectedAgent((s) => s.agentId)
   const syncRoster = useSelectedAgent((s) => s.syncRoster)
@@ -121,23 +96,6 @@ export default function Permissions() {
   useEffect(() => {
     const t = setInterval(() => setNow(new Date().getTime()), 30_000)
     return () => clearInterval(t)
-  }, [])
-
-  // Static registry data, so it is fetched once and never refetched per agent.
-  useEffect(() => {
-    let active = true
-    ;(async () => {
-      try {
-        const res = await apiFetch('/api/surfaces')
-        const j = (await res.json()) as { surfaces?: Surface[] }
-        if (active) setSurfaces(j.surfaces ?? [])
-      } catch {
-        // Fail visibly rather than falling back to a hardcoded list: a stale literal is
-        // exactly the drift this replaced.
-        if (active) { setSurfaces([]); setSurfacesFailed(true) }
-      }
-    })()
-    return () => { active = false }
   }, [])
 
   useEffect(() => {
@@ -294,50 +252,24 @@ export default function Permissions() {
           {/* Agent selector */}
           <AgentSelect agents={agents} className="mt-6" />
 
-          {/* Surface tabs, derived from the backend surface registry. Payments is the USDC
-              policy on Arc and stays a literal; the rest are the policy-engine surfaces.
-              They are separate on purpose: the two govern different surfaces, and merging
-              them would put payee allowlists next to tickers. */}
-          <div data-tour="tabs" className="mt-6 flex flex-wrap gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Permission surfaces">
-            {tabs.map((t) => {
-              const planned = t.status !== 'live'
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  disabled={planned}
-                  title={planned ? `Not live. ${t.note}` : t.note}
-                  onClick={() => { if (!planned) setTab(t.id) }}
-                  aria-selected={tab === t.id}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors duration-[120ms] ${
-                    planned
-                      ? 'cursor-not-allowed border-transparent text-foreground/30'
-                      : tab === t.id
-                        ? 'border-foreground/60 text-foreground'
-                        : 'border-transparent text-foreground/50 hover:text-foreground/80'
-                  }`}
-                >
-                  {t.label}
-                  {planned && (
-                    <span className="rounded-sm bg-warn/15 px-1 py-px text-[9px] tracking-normal text-warn">planned</span>
-                  )}
-                </button>
-              )
-            })}
+          {/* What the agent may pay, and the record of what was decided. */}
+          <div data-tour="tabs" className="mt-6 flex flex-wrap gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Limits and audit">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                title={t.note}
+                onClick={() => setTab(t.id)}
+                aria-selected={tab === t.id}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors duration-[120ms] ${
+                  tab === t.id ? 'border-foreground/60 text-foreground' : 'border-transparent text-foreground/50 hover:text-foreground/80'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
-          {/* A planned surface says why, in the open. It is a schema that shipped and a
-              decision not to run it, and both halves are worth reading. */}
-          {tabs.filter((t) => t.status !== 'live').map((t) => (
-            <p key={t.id} className="mt-2 text-[11px] text-foreground/45">
-              <span className="font-semibold text-foreground/60">{t.label}</span> is planned, not live: {t.note}
-            </p>
-          ))}
-          {surfacesFailed && (
-            <p className="mt-2 text-[11px] text-warn">
-              Could not read the action surfaces, so only the payment policy and the audit trail are shown here.
-            </p>
-          )}
 
           <div className="cn-tab-clip">
           <div className={paneClass}>
@@ -534,16 +466,7 @@ export default function Permissions() {
           </>
           )}
 
-          {/* Keyed off the registry's surface ids, so a rename in the registry shows up
-              here as a missing pane rather than as a pane wired to a stale string. */}
-          {shownTab === 'trade' && <TradingPermissions agentId={agentId} />}
-          {shownTab === 'spend' && <SpendPermissions agentId={agentId} />}
-          {shownTab === 'audit' && (
-            <>
-              <AuditTrail agentId={agentId} />
-              <VenuePanel />
-            </>
-          )}
+          {shownTab === 'audit' && <AuditTrail agentId={agentId} />}
           </div>
           </div>
         </>

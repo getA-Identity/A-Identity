@@ -4,16 +4,12 @@
  *
  * Loaded lazily: nothing on the landing pages imports this, so the public bundle and the
  * prerender snapshot are unaffected. The kit is a static singleton; this module is the only
- * place that talks to it, so the version pin and the module list live in one file.
+ * place that talks to it, so the module list lives in one file.
  *
  * The wallet's network is READ, never set: if Freighter is on testnet while a screen
  * targets pubnet, that screen refuses with a specific message instead of signing anyway.
  */
 import type { WalletSigner } from '../wallet/types'
-
-/** Pinned: @creit.tech/stellar-wallets-kit 2.6.0 (package.json). Recorded here so the
- *  release notes can quote it without opening the lockfile. */
-export const STELLAR_WALLETS_KIT_VERSION = '2.6.0'
 
 export const STELLAR_PUBNET_PASSPHRASE = 'Public Global Stellar Network ; September 2015'
 export const STELLAR_TESTNET_PASSPHRASE = 'Test SDF Network ; September 2015'
@@ -193,19 +189,6 @@ export async function disconnectStellar(): Promise<void> {
   } catch {
     /* nothing was connected, or the module has no disconnect: forgetting is still done */
   }
-}
-
-/**
- * The refusal sentence when a wallet is pointed at another network than the one a screen
- * targets, or null when signing may go ahead (including when the wallet will not say).
- */
-export function stellarNetworkMismatch(
-  walletName: string,
-  walletNetwork: string | null | undefined,
-  targetNetwork: string,
-): string | null {
-  if (!walletNetwork || walletNetwork === targetNetwork) return null
-  return `${walletName} is on ${stellarNetworkLabel(walletNetwork)}; this vault is on ${stellarNetworkLabel(targetNetwork)}. Switch the network inside the wallet, then try again.`
 }
 
 /**

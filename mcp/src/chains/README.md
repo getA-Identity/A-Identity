@@ -35,8 +35,8 @@ rewrite of product logic.
 
 3. **CAIP identifiers everywhere.** Chains are CAIP-2 (`eip155:4663`), accounts are
    CAIP-10, assets are CAIP-19. The namespace is the router key, and native ids like a
-   numeric EVM chain id are derived fields, not the primary key. `caip.ts` owns the
-   parsing, and the registry validates at import time that a descriptor's CAIP-2 id and
+   numeric EVM chain id are derived fields, not the primary key. `caip.ts` parses the
+   CAIP-2 id, and the registry validates at import time that a descriptor's CAIP-2 id and
    its `evmChainId` agree.
 
 4. **Honest lifecycle status.** `live` means wired end to end and carrying real traffic.

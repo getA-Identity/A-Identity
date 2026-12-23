@@ -40,8 +40,6 @@ export const HEAD_LAG_BLOCKS = 100n
 /** How many events are listed, newest first, and have their block's time read. */
 export const EVENTS_SHOWN = 25
 
-export type VaultEventKind = 'Paid' | 'FrozenSet' | 'Withdrawn'
-
 /** A log as a host returned it, decoded against the vault's ABI. */
 export type RawLog = {
   address: string

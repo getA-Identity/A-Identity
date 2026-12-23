@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Bot, Check, Handshake, Loader2, Mail, Megaphone } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Bot, Check, Handshake, Loader2, Mail, Megaphone } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import SiteFooter from '../components/sections/SiteFooter'
-import { CAL_URL, CONTACT, DOCS_URL, EASE_OUT_EXPO } from '../lib/brand'
+import { CONTACT, DOCS_URL, EASE_OUT_EXPO, MEETING_URL } from '../lib/brand'
 import { usePageMeta } from '../lib/head'
 import ThemeScope from '../components/ThemeScope'
 import {
@@ -49,11 +50,24 @@ const CHANNELS = [
   },
 ]
 
+const TOPICS = ['Developers', 'Partnerships', 'Press', 'Feedback', 'Something else'] as const
+type Topic = (typeof TOPICS)[number]
+
+/** The people behind the inboxes, for someone who would rather write to one of them. */
+const PEOPLE = [
+  { label: 'Aybars Dorman, CEO', address: CONTACT.ceo },
+  { label: 'Meriç Cintosun, CTO', address: 'meric@a-identity.xyz' },
+  { label: 'Müge Ayşe Polat, Head of Brand and Strategy', address: 'muge@a-identity.xyz' },
+]
+
+const nextStepClass =
+  'inline-flex items-center gap-2 rounded-full border border-foreground/15 px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-foreground/5'
+
 export default function Contact() {
   usePageMeta({
     title: 'Contact · A-Identity',
     description:
-      'Reach the team behind A-Identity: integration and SDK questions, partnerships, press, or a call about putting an agent on-chain.',
+      'Reach the team behind A-Identity: integration and SDK questions, partnerships, press, feedback, or a call about putting an agent on-chain.',
     canonical: 'https://a-identity.xyz/contact',
   })
 
@@ -67,16 +81,24 @@ export default function Contact() {
   const [phase, setPhase] = useState<Phase>({ name: 'idle' })
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [topic, setTopic] = useState('Developers')
+  const [topic, setTopic] = useState<Topic>('Developers')
   const [message, setMessage] = useState('')
   const [website, setWebsite] = useState('')
 
-  // The same /api/feedback the /connect form and the corner button post to, so the same honest
+  // /contact?topic=feedback opens the form on Feedback. Read after the first render, so that
+  // render stays identical to the prerendered snapshot, which knows no query.
+  const [params] = useSearchParams()
+  const asked = params.get('topic')
+  useEffect(() => {
+    if (asked === 'feedback') setTopic('Feedback')
+  }, [asked])
+
+  // The same /api/feedback the corner button posts to, so the same honest
   // outcomes apply: "Message sent" only when the server says the email went out; otherwise the
   // reason and a prefilled mailto, so nothing typed is lost. The form has no name or topic field
   // on the server, so both lead the message.
   const draft = (): FeedbackDraft => ({
-    kind: 'inquiry',
+    kind: topic === 'Feedback' ? 'feedback' : 'inquiry',
     message: `Name: ${name.trim()}\nTopic: ${topic}\n\n${message.trim()}`,
     email,
     website,
@@ -206,13 +228,12 @@ export default function Contact() {
                   className={input}
                   aria-label="Topic"
                   value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
+                  onChange={(e) => setTopic(e.target.value as Topic)}
                   disabled={sending}
                 >
-                  <option>Developers</option>
-                  <option>Partnerships</option>
-                  <option>Press</option>
-                  <option>Something else</option>
+                  {TOPICS.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
                 </select>
                 <textarea
                   className={`${input} min-h-[140px] resize-y`}
@@ -298,32 +319,39 @@ export default function Contact() {
           </motion.div>
         </div>
 
-        {/* Booking. An embedded calendar beats a mailto for anything with a clock attached:
-            the visitor leaves with a time, not with an intention. The iframe keeps the page
-            self-contained; the link below it is the fallback for blockers. */}
+        {/* The two things to do here that are not writing to us. The calendar is a link because a
+            Google booking page does not render inside an iframe. */}
         <motion.div {...reveal} className="mt-12">
           <h2 className="text-2xl font-bold tracking-tight text-foreground" style={{ fontFamily: 'var(--font-heading)' }}>
             Or just book a call.
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-foreground/55">
-            Fifteen minutes with the founders. Pick a slot that suits you.
+            Pick a time that suits you. To look someone up yourself, the explorer is open to everyone.
           </p>
-          <div className="mt-6 overflow-hidden rounded-3xl border border-border bg-card">
-            <iframe
-              src={`${CAL_URL}?embed=true&theme=auto`}
-              title="Book a call with A-Identity"
-              loading="lazy"
-              className="h-[680px] w-full"
-            />
+          <div className="mt-5 flex flex-wrap gap-3">
+            <a href={MEETING_URL} target="_blank" rel="noopener noreferrer" className={nextStepClass}>
+              Book a call <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
+            <Link to="/explorer" className={nextStepClass}>
+              Verify your agent or partner <ArrowRight size={15} aria-hidden="true" />
+            </Link>
           </div>
-          <a
-            href={CAL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-block text-sm font-semibold text-accent hover:underline"
-          >
-            Calendar not loading? Open it directly.
-          </a>
+        </motion.div>
+
+        <motion.div {...reveal} className="mt-12 border-t border-border pt-8">
+          <h2 className="text-sm font-semibold text-foreground">Write to a person</h2>
+          <dl className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-3">
+            {PEOPLE.map((p) => (
+              <div key={p.address}>
+                <dt className="text-sm text-foreground/60">{p.label}</dt>
+                <dd className="mt-1">
+                  <a href={`mailto:${p.address}`} className="break-all text-sm font-semibold text-accent hover:underline">
+                    {p.address}
+                  </a>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </motion.div>
       </main>
 

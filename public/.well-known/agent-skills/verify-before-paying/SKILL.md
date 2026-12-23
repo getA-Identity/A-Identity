@@ -1,8 +1,7 @@
 # Verify an agent before you pay it
 
 Use this when your agent is about to send money to another agent and you want a
-decision rather than a dossier. The whole check is one HTTP call and costs
-$0.005 in USDC.
+decision rather than a dossier. The whole check is one HTTP call.
 
 ## The free check first
 
@@ -55,9 +54,11 @@ bad record can appear under a new address and get `WARN`, so `WARN` means unknow
 
 ## Paying for the call
 
-An unpaid request returns HTTP 402 with a machine-readable challenge naming the
-price, the network, the asset and the address to pay. Settle it and replay the
-request. There is no account to create and no API key to hold.
+The address above answers without payment. On a paid rail, such as
+`https://a-identity.xyz/api/x402/gateway/tools/risk_check`, the same check costs
+$0.005 in USDC: an unpaid request returns HTTP 402 with a machine-readable challenge
+naming the price, the network, the asset and the address to pay. Settle it and replay
+the request. There is no account to create and no API key to hold.
 
 ## Identifying the counterparty
 

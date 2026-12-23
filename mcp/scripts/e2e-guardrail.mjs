@@ -155,7 +155,7 @@ check(
   liveNonEvm.length > 0 && liveNonEvm.every((c) => c.identityLive === false && c.erc8004Native === false),
   JSON.stringify(liveNonEvm.map((c) => ({ id: c.id, identityLive: c.identityLive, erc8004Native: c.erc8004Native }))),
 )
-check('arc and xlayer are still live', ['arc', 'xlayer'].every((id) => served.some((c) => c.id === id && c.status === 'live')))
+check('arc and celo are still live', ['arc', 'celo'].every((id) => served.some((c) => c.id === id && c.status === 'live')))
 
 const status = await get('/api/guardrail-status')
 check('/api/guardrail-status says enforcing', status.json?.enforcing === true, JSON.stringify(status.json).slice(0, 160))

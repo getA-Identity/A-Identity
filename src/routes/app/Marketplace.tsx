@@ -251,7 +251,7 @@ export default function Marketplace() {
         remaining?: number
         resetsAt?: string
         error?: string
-        premium?: { note?: string; priceUsd?: number }
+        premium?: { note?: string }
       }>(res)
       if (res.status === 402) {
         setSemNote(

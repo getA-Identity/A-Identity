@@ -16,13 +16,13 @@ import {
   Send,
 } from 'lucide-react'
 import { USE_CASES } from '../../lib/usecases'
-import { Badge, VerdictBadge } from '../ui/badge'
+import { VerdictBadge } from '../ui/badge'
 import { DisplayHeading, Eyebrow, Lede } from '../ui/display'
 import { SectionShell, SectionIntro, revealAt } from '../ui/section'
 
 /**
  * Use cases on the landing, in the base.org/agents stance: few cards, each one a plain
- * job title, one line, and a picture of the job happening. The eight long-form stories
+ * job title, one line, and a picture of the job happening. The seven long-form stories
  * in lib/usecases.ts had no door from the landing before this; every card here opens one.
  *
  * The picture is a three-row flow that plays itself while the card is on screen: what
@@ -178,24 +178,19 @@ export default function UseCaseCards() {
         ))}
       </div>
 
-      {/* The rest of the stories, as quiet links. A story whose rule is not built yet says
-          so here too, not only on its own page. */}
+      {/* The rest of the stories, as quiet links. */}
       <motion.div {...revealAt(4)} className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
         <span className="font-semibold text-foreground/60">More:</span>
-        {more.map((u) => {
-          const planned = u.metrics.some((m) => m.value === 'Planned')
-          return (
-            <Link
-              key={u.slug}
-              to={`/use-cases/${u.slug}`}
-              className="group inline-flex items-center gap-1.5 font-medium text-foreground/80 transition-colors hover:text-foreground"
-            >
-              {u.title}
-              {planned && <Badge variant="neutral">Planned</Badge>}
-              <ArrowUpRight size={13} className="text-foreground/50 transition-colors group-hover:text-accent" />
-            </Link>
-          )
-        })}
+        {more.map((u) => (
+          <Link
+            key={u.slug}
+            to={`/use-cases/${u.slug}`}
+            className="group inline-flex items-center gap-1.5 font-medium text-foreground/80 transition-colors hover:text-foreground"
+          >
+            {u.title}
+            <ArrowUpRight size={13} className="text-foreground/50 transition-colors group-hover:text-accent" />
+          </Link>
+        ))}
       </motion.div>
     </SectionShell>
   )

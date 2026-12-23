@@ -64,7 +64,7 @@ export type RoadmapItem = {
 }
 
 /** The day this data was last revised. The page's dateline and the markdown header. */
-export const ROADMAP_UPDATED = '2026-11-11'
+export const ROADMAP_UPDATED = '2026-12-23'
 
 export const ROADMAP_SITE = 'https://a-identity.xyz'
 
@@ -184,14 +184,13 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
   },
   {
     id: 'stats-proof-one-list',
-    title: '/stats and /proof read one list of settlement logs',
+    title: 'One list of settlement logs behind every count',
     summary:
-      'The two pages used to carry their own lists of which logs exist and drifted apart. One module now feeds both, and a log that fails to answer is an error on the page, never a zero.',
+      'Two pages used to carry their own lists of which logs exist and drifted apart. One module now feeds every count, and a log that fails to answer is an error on the page, never a zero.',
     status: 'shipped',
     track: 'trust-security',
     date: '2026-10-22',
     evidence: [
-      { label: 'Network stats', href: '/stats' },
       { label: 'The proof index', href: '/proof' },
       { label: 'The shared spec', href: 'src/lib/settlement-logs.ts' },
     ],
@@ -234,7 +233,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     status: 'shipped',
     track: 'trust-security',
     date: '2026-10-11',
-    chains: ['arc-mainnet', 'base', 'arbitrum', 'rhchain', 'xlayer', 'celo', 'stellar'],
+    chains: ['arc-mainnet', 'base', 'arbitrum', 'rhchain', 'celo', 'stellar'],
     evidence: [{ label: 'The proof index', href: '/proof' }],
   },
   {
@@ -367,7 +366,6 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     chains: ['algorand'],
     evidence: [
       { label: 'Run a check', href: '/check/algorand' },
-      { label: 'Algorand on A-Identity', href: '/algorand' },
     ],
   },
   {
@@ -385,7 +383,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     id: 'stellar-rail-tooling',
     title: 'A SEP-1 stellar.toml, a Soroswap quote labeled as a quote, and the stock x402 payload',
     summary:
-      'The Stellar rail accepts the payload shape a stock @x402/stellar client sends, the site publishes a stellar.toml that also states what it does not claim, and the passkey page quotes a swap off the Soroswap router live, saying plainly it is only a quote.',
+      'The Stellar rail accepts the payload shape a stock @x402/stellar client sends, the site publishes a stellar.toml that also states what it does not claim, and the console quoted a swap off the Soroswap router live, saying plainly it was only a quote. That quote is no longer offered.',
     status: 'shipped',
     track: 'payment-rails',
     date: '2026-09-20',
@@ -497,7 +495,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     chains: ['algorand', 'algorand-testnet'],
     evidence: [
       { label: 'Algorand proof', href: '/proof/algorand' },
-      { label: 'Algorand on A-Identity', href: '/algorand' },
+      { label: 'Run a check on Algorand', href: '/check/algorand' },
     ],
     details:
       'The AgentSpendPolicy vault landed with it as the policy\'s third implementation (Solidity, then Rust on Soroban, now Algorand Python): no update or delete handler, real USDC under a 1 USDC daily cap, walked through the same settle-refuse-freeze-override ladder as the Stellar releases.',
@@ -681,13 +679,12 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     status: 'shipped',
     track: 'ecosystem',
     date: '2026-07-17',
-    chains: ['xlayer'],
     evidence: [
       { label: 'The settlement proof', href: 'https://a-identity-asp.onrender.com/proof' },
       { label: 'The proof index', href: '/proof' },
     ],
     details:
-      'OKX.AI delisted the listing on 2026-09-26. The gateway answers in free mode and nothing sells on X Layer now; the identity reads there stay live.',
+      'OKX.AI delisted the listing on 2026-09-26. The gateway answers in free mode and nothing of ours sells on X Layer now.',
   },
   {
     id: 'evm-vault-first',
@@ -768,15 +765,6 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     track: 'payment-rails',
   },
   {
-    id: 'xlayer-sells-again',
-    title: 'X Layer: a rail that sells again',
-    summary:
-      'Identity reads on X Layer are live; the paid listing was delisted on 2026-09-26 and nothing sells there now. The payment rail returns as one deliberate listing update, with the OKX payment-surface expansion (subscription-style monitoring, an escrow-gated tool, batched settlement) bundled into it.',
-    status: 'next',
-    track: 'payment-rails',
-    chains: ['xlayer'],
-  },
-  {
     id: 'preflight-in-console',
     title: 'Spend preflight in the console',
     summary:
@@ -804,15 +792,6 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
       'One quote layer answering 402s with the union of rails we accept (x402 exact, Nanopayments, MPP session) and routing settlement.',
     status: 'later',
     track: 'payment-rails',
-  },
-  {
-    id: 'avalanche',
-    title: 'Avalanche, the only planned entry in the registry',
-    summary:
-      'The descriptor is there and the canonical ERC-8004 identity and reputation registries are already live on the chain, deployed by their authors. What is missing is ours: an agent on them and a rail pointed at them. It stays planned until both exist, because a descriptor is not an integration.',
-    status: 'later',
-    track: 'chains',
-    chains: ['avalanche'],
   },
   {
     id: 'sybil-cross-operator',

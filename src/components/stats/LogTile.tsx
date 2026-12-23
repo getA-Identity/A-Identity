@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
@@ -12,12 +12,10 @@ import {
 import { int } from './format'
 
 /**
- * One settlement log as a tile, shared by /stats and /proof so the two pages print the
- * same label, the same evidence sentence and the same network names for the same log.
+ * One settlement log as a tile on /proof.
  *
  * Its count is the log's own and is never added to another's inside the tile. The copy
- * is built from the shared spec and the normalized read only, so a wording change lands
- * on both pages at once and neither can quietly describe a log the other way.
+ * is built from the shared spec (src/lib/settlement-logs.ts) and the normalized read only.
  */
 
 const Bar = () => (
@@ -30,7 +28,7 @@ const Bar = () => (
  * the sentence, and a chip on its own carries the sentence as screen-reader text, so a
  * keyboard or a touch screen is never left with the label alone.
  */
-export function EvidenceChip({
+function EvidenceChip({
   kind,
   className = '',
   describedBy,
@@ -56,12 +54,9 @@ export function EvidenceChip({
 export function LogTile({
   spec,
   result,
-  footer,
 }: {
   spec: LogSpec
   result: LogResult | undefined
-  /** An extra line the page wants under this log, e.g. the Arc season note. */
-  footer?: ReactNode
 }) {
   const ok = result?.status === 'ok' ? result.read : null
   const failed = result?.status === 'failed'
@@ -95,7 +90,6 @@ export function LogTile({
           {`$${ok.usd.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} across the log, in stablecoin.`}
         </span>
       )}
-      {footer}
       <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
         <a
           href={spec.href}
@@ -129,34 +123,18 @@ export function LogTile({
 }
 
 /**
- * The line that lets a reader see /stats and /proof agree: the same logs, the last time
- * they were read here, and the link to the other page.
+ * The line that says when the settlement logs were last read here, and how many answered.
  *
  * The count of logs answering is shown only once at least one has answered. Before that the line
  * stays neutral: the prerendered snapshot is made with no backend to read, and it used to bake in
  * "0 of 6 answering", which a reader of the static page took for an outage.
  */
-export function LogsAgreementLine({
-  readAt,
-  answered,
-  total,
-  other,
-}: {
-  readAt: number | null
-  answered: number
-  total: number
-  other: { to: string; label: string }
-}) {
+export function LogsReadLine({ readAt, answered, total }: { readAt: number | null; answered: number; total: number }) {
   return (
     <p className="text-xs leading-relaxed text-foreground/45">
       {readAt && answered > 0
-        ? `Settlement logs last read at ${new Date(readAt).toLocaleTimeString('en-US')}, ${int(answered)} of ${int(total)} answering. `
-        : 'Settlement logs: checking live sources. '}
-      The same {int(total)} logs, read through one shared spec, feed{' '}
-      <Link to={other.to} className="font-semibold text-accent underline-offset-4 hover:underline">
-        {other.label}
-      </Link>
-      , so the two pages cannot drift apart.
+        ? `Settlement logs last read at ${new Date(readAt).toLocaleTimeString('en-US')}, ${int(answered)} of ${int(total)} answering.`
+        : 'Settlement logs: checking live sources.'}
     </p>
   )
 }

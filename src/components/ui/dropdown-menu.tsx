@@ -9,7 +9,6 @@ import { cn } from '../../lib/utils'
  */
 const DropdownMenu = DropdownMenuPrimitive.Root
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
-const DropdownMenuGroup = DropdownMenuPrimitive.Group
 
 /**
  * Deliberately NOT portaled: the app's dark mode is a `.dark` class scoped to the
@@ -77,7 +76,6 @@ DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName
 export {
   DropdownMenu,
   DropdownMenuTrigger,
-  DropdownMenuGroup,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,

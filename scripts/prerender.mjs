@@ -57,9 +57,9 @@ try {
 function routes() {
   const xml = readFileSync(join(ROOT, 'public/sitemap.xml'), 'utf8')
   const locs = [...xml.matchAll(/<loc>https:\/\/a-identity\.xyz([^<]*)<\/loc>/g)].map((m) => m[1] || '/')
-  // /login and /signup are forms behind no content; prerendering them buys
-  // nothing and risks baking in a transient auth state.
-  return [...new Set(locs)].filter((p) => !p.startsWith('/app') && p !== '/login' && p !== '/signup')
+  // /login is a form behind no content; prerendering it buys nothing and risks
+  // baking in a transient auth state.
+  return [...new Set(locs)].filter((p) => !p.startsWith('/app') && p !== '/login')
 }
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], {

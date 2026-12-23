@@ -15,15 +15,13 @@
       "agentId": "0",
       "chain": "arc-mainnet",
       "caip2": "eip155:5042",
-      "note": "A-Identity's own agent: token #0 on the canonical ERC-8004 IdentityRegistry on Arc Mainnet, as the agent card at https://a-identity.xyz/.well-known/agent-card.json lists it.",
-      "alsoListedOn": { "marketplace": "OKX.AI", "agentId": "6271" }
+      "note": "A-Identity's own agent: token #0 on the canonical ERC-8004 IdentityRegistry on Arc Mainnet, as the agent card at https://a-identity.xyz/.well-known/agent-card.json lists it."
     }
   },
   "payment": {
     "protocol": "x402",
     "asset": "USDC",
     "networks": [
-      { "caip2": "eip155:196", "name": "OKX X Layer", "facilitator": "OKX", "status": "live" },
       { "caip2": "eip155:5042002", "name": "Arc Testnet", "facilitator": "Circle Gateway", "status": "live", "note": "gasless nanopayments (EIP-3009 + Gateway batch)" }
     ]
   },

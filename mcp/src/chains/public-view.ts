@@ -60,9 +60,8 @@ export type PublicChain = {
   /**
    * The canonical ERC-8004 addresses the chain registry lists for this chain: nothing is
    * listed that eth_getCode did not confirm. An absent key means the chain registry lists no
-   * canonical ERC-8004 address here: not that none is deployed (Avalanche carries the
-   * canonical pair, and several chains carry a ValidationRegistry the registry does not list),
-   * and not that nothing of ours reads one (the NEAR engine reads Arras's NEAR registries).
+   * canonical ERC-8004 address here, not that none is deployed (several chains carry a
+   * ValidationRegistry the registry does not list).
    *
    * This exists because the frontend had no way to know which chains carry a registry,
    * so it guessed - and the console told every non-Arc chain it had "no live agents yet"
@@ -167,17 +166,6 @@ export function renderFrontendChains(): string {
       return d && d.ecosystem === 'evm' && d.contracts.usdc ? [[c.id, { address: d.contracts.usdc, decimals: d.usdcDecimals }]] : []
     }),
   )
-  // NEAR, for the browser's NEAR vault console. A NEAR token is documented rather than in
-  // contracts.usdc (nothing of ours settles in it), so CHAIN_USDC above cannot carry it, and
-  // the vault slot is copied as it stands: null until a deploy receipt fills it.
-  const near = Object.fromEntries(
-    chains.flatMap((c) => {
-      const d = descriptor.get(c.id)
-      if (!d || d.ecosystem !== 'near') return []
-      const tokens = (d.documentedTokens ?? []).map((t) => ({ symbol: t.symbol, name: t.name, address: t.address, decimals: t.decimals, issuer: t.issuer }))
-      return [[c.id, { vault: d.contracts.spendVaultExample ?? null, tokens }]]
-    }),
-  )
   // Where a settlement token is still declared (settlementSymbol names it) but no rail of ours
   // sells: every declared rail carries pausedSince and Circle Gateway does not serve the chain.
   // Base is not one: its EIP-3009 rail is paused, and Gateway still sells there.
@@ -216,7 +204,7 @@ export type Chain = {
   caip2: string
   evmCompatible: boolean
   /** Which wallet and signing family this chain belongs to. */
-  ecosystem: 'evm' | 'stellar' | 'algorand' | 'near'
+  ecosystem: 'evm' | 'stellar' | 'algorand'
   /** The gas token, as a wallet needs it to add the chain (wallet_addEthereumChain). */
   nativeCurrency: { name: string; symbol: string; decimals: number }
   testnet: boolean
@@ -232,9 +220,8 @@ export type Chain = {
   erc8004Native: boolean
   x402: boolean
   /** Canonical ERC-8004 addresses the chain registry lists for this chain. An absent key
-   *  means the chain registry lists no canonical ERC-8004 address here: not that none is
-   *  deployed (Avalanche), and not that nothing of ours reads one (the NEAR engine reads
-   *  Arras's NEAR registries). The UI must never infer either. */
+   *  means the chain registry lists no canonical ERC-8004 address here, not that none is
+   *  deployed. The UI must never infer it. */
   registries: { identity?: string; reputation?: string; validation?: string }
   /** True when a live identity read works on this chain today. */
   identityLive: boolean
@@ -267,18 +254,6 @@ export const CHAIN_RPC_URLS: Record<ChainId, readonly string[]> = ${JSON.stringi
  * absent canonical USDC, never one to infer.
  */
 export const CHAIN_USDC: Partial<Record<ChainId, { address: string; decimals: number }>> = ${JSON.stringify(usdc, null, 2)}
-
-/**
- * What the registry records on each NEAR chain, for the NEAR vault console (/app/vault/near).
- * \`vault\` is the one spend vault the registry lists as deployed there (contracts.spendVaultExample),
- * null until a deploy receipt fills it: a null is an absent deployment, never one to infer.
- * \`tokens\` are the tokens an issuer documents there (documentedTokens). Documented is not
- * settled: nothing of ours settles in them, and the console only uses them to name a token.
- */
-export const CHAIN_NEAR: Partial<Record<ChainId, { vault: string | null; tokens: readonly NearDocumentedToken[] }>> = ${JSON.stringify(near, null, 2)}
-
-/** One token an issuer documents on a NEAR chain, as the registry lists it. */
-export type NearDocumentedToken = { symbol: string; name: string; address: string; decimals: number; issuer: string }
 
 /**
  * Chains where no rail of ours sells today although a settlement token is still declared:

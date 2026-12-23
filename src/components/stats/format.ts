@@ -1,12 +1,12 @@
 /**
- * Number formatting for /stats. Its own module so the component files stay component-only
+ * Number formatting for the settlement figures on /proof. Its own module so the component files stay component-only
  * (an exported constant beside a component breaks React Fast Refresh for the whole file).
  */
 
-export const nf = new Intl.NumberFormat('en-US')
+const nf = new Intl.NumberFormat('en-US')
 
-/** Whole counts. Also called mid-animation with a fractional value, hence the round. */
-export const int = (n: number) => nf.format(Math.round(n))
+/** Whole counts. */
+export const int = (n: number) => nf.format(n)
 
 /**
  * Money at a fixed precision. Fixed rather than "up to N digits" on purpose: a counter

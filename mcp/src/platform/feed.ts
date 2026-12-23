@@ -323,7 +323,7 @@ export function semanticSearchAgents(q: string, viewer?: string) {
 /**
  * Spend one semantic search from the caller's free daily allowance. Real
  * metering: the counter persists, resets at UTC midnight, and running out is a
- * hard 402 upstream (premium continues through the x402-paid gateway service).
+ * hard 402 upstream (standard search stays free).
  */
 export function consumeSemanticQuota(caller: string): { ok: boolean; remaining: number; resetsAt: string } {
   const day = new Date().toISOString().slice(0, 10)

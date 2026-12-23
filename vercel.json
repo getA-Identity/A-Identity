@@ -3,22 +3,57 @@
   "redirects": [
     {
       "source": "/blog/instant-finality-algorand-agents",
-      "destination": "/blog",
+      "destination": "/blog/x402-on-algorand-gasless-agent-payments",
       "permanent": true
     },
     {
       "source": "/start",
-      "destination": "/connect",
+      "destination": "/contact",
+      "permanent": false
+    },
+    {
+      "source": "/connect",
+      "destination": "/contact",
+      "permanent": false
+    },
+    {
+      "source": "/feedback",
+      "destination": "/contact?topic=feedback",
+      "permanent": false
+    },
+    {
+      "source": "/company",
+      "destination": "/contact",
+      "permanent": false
+    },
+    {
+      "source": "/signup",
+      "destination": "/login",
+      "permanent": false
+    },
+    {
+      "source": "/stats",
+      "destination": "/proof",
+      "permanent": false
+    },
+    {
+      "source": "/algorand",
+      "destination": "/check/algorand",
+      "permanent": false
+    },
+    {
+      "source": "/use-cases/idle-usdc-parked-in-usyc",
+      "destination": "/check",
+      "permanent": false
+    },
+    {
+      "source": "/.well-known/agent-skills/guard-a-brokerage-agent/SKILL.md",
+      "destination": "/.well-known/agent-skills/bound-an-agents-spending/SKILL.md",
       "permanent": false
     },
     {
       "source": "/pricing",
       "destination": "/faq#what-does-it-cost",
-      "permanent": false
-    },
-    {
-      "source": "/company",
-      "destination": "/manifesto",
       "permanent": false
     },
     {

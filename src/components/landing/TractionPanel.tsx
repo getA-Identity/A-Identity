@@ -71,7 +71,7 @@ export default function TractionPanel() {
     <div className="mt-12">
       {/* The heading was 11px micro-caps at 70% foreground with a mono qualifier beside
           it at the same size, so the section had no visible entry point on the light ground.
-          Same header shape as the /stats panels now: icon tile, full-contrast title, and the
+          The shared panel header shape: icon tile, full-contrast title, and the
           qualifier demoted rather than competing. */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex items-center gap-2.5">

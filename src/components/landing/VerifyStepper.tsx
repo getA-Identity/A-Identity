@@ -136,14 +136,14 @@ export default function VerifyStepper({ identity, reputation, recordRead, query,
   const verdict = previewVerdict({ score, kya, verified, sybil, read: recordRead, adverseRecord })
   const reasons = verdictReasons(score, kya, verified, sybil, onPlatform, adverseRecord, reputation?.behavioral?.contestedJobs ?? 0)
   const bd = reputation?.breakdown
-  // Name the chain the read actually happened on. The old copy named X Layer or Circle Arc
+  // Name the chain the read actually happened on. The old copy knew two chains
   // and nothing else, so an identity resolved on Celo or Robinhood was reported as Arc.
   const chain = identity?.chain ? CHAIN_BY_ID[identity.chain as ChainId] : undefined
   const chainName = chain?.name ?? identity?.chain ?? 'chain'
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
-      {/* Card header, matching the /stats panel header: an accent icon tile, a
+      {/* Card header, the shared panel header: an accent icon tile, a
           full-contrast title at a real size, and the qualifier on its own muted line.
           It used to be 11px micro-caps at 50% foreground, which on the light ground was a
           heading you had to hunt for. */}

@@ -1,15 +1,14 @@
 /**
- * A-Identity - Agent Trust Oracle: the OKX.AI ASP (A2MCP) gateway.
+ * A-Identity - Agent Trust Oracle: the free trust service.
  *
- * A thin public HTTPS service that sells four pay-per-call tools, each a wrapper over
- * A-Identity's existing live engine (see ./asp/tools.ts). OKX x402 charges per call on
- * X Layer when credentials are set (./asp/payment.ts); otherwise it serves free so the
- * service is always deployable and testable.
+ * A thin public HTTPS service over A-Identity's live engine (see ./asp/tools.ts). Every tool
+ * here answers without payment, and /health says so (./asp/payment.ts). The price beside each
+ * tool is the base price of the same tool on the x402 rails of the main backend.
  *
  * Run: `npm run build && npm run start:asp` (PORT / ASP_PORT selects the port).
  *
- *   GET  /health           free - liveness + service card (discovery)
- *   POST /tools/trust_preview       free  - coarse band + flags (rate-limited on-ramp)
+ *   GET  /health                    liveness + service card (discovery)
+ *   POST /tools/trust_preview       free  - coarse band + flags (rate-limited)
  *   POST /tools/verify_agent        $0.001 - ERC-8004 identity + KYA
  *   POST /tools/reputation_score    $0.002 - 0-1000 on-chain reputation
  *   POST /tools/risk_check          $0.005 - ALLOW/WARN/DENY pre-tx risk
@@ -23,10 +22,9 @@ import { dirname, join } from 'node:path'
 import { initState } from './platform.js'
 import { TRUSTED_PROXY_COUNT } from './client-ip.js'
 import { verifyAgent, reputationScore, riskCheck, agentPassport, counterpartyCheck, trustPreview, guardrailCheck, refreshRosterBeforeScoring, type TxContext } from './asp/tools.js'
-import { applyOkxX402, type PaymentStatus } from './asp/payment.js'
+import { FREE_PAYMENT_STATUS } from './asp/payment.js'
 import { PROOF, METHODOLOGY } from './asp/proof.js'
 import { renderProofHtml } from './asp/proof-html.js'
-import { getLiveStats } from './asp/stats.js'
 
 const SERVICE = 'A-Identity - Agent Trust Oracle'
 const PORT = Number(process.env.ASP_PORT ?? process.env.PORT ?? 4000)
@@ -109,8 +107,8 @@ function txContextFrom(req: Request): TxContext | null {
 
 /**
  * Free-tier rate limit for trust_preview: per-IP fixed window, in-memory (single-instance,
- * same accepted tradeoff as the rest of this backend - see SECURITY.md). Paid tools are
- * never rate-limited this way; x402 pricing is their throttle.
+ * same accepted tradeoff as the rest of this backend - see SECURITY.md). The other tools
+ * are not limited this way.
  */
 const PREVIEW_WINDOW_MS = 60 * 60 * 1000
 const PREVIEW_LIMIT = 20 // calls per IP per window
@@ -149,7 +147,8 @@ function handle(fn: (req: Request) => Promise<unknown>) {
   }
 }
 
-function serviceCard(payment: PaymentStatus) {
+function serviceCard() {
+  const payment = FREE_PAYMENT_STATUS
   return {
     service: SERVICE,
     positioning: 'The identity & reputation oracle for the agent economy.',
@@ -176,27 +175,22 @@ async function main() {
 
   const app = express()
   // Behind Render's (and Cloudflare's) proxy, TLS terminates upstream, so Express's
-  // `req.protocol` defaults to 'http'. The OKX x402 middleware builds the 402 challenge's
-  // `resource.url` as `${req.protocol}://${req.headers.host}${req.originalUrl}`, and OKX
-  // requires a public HTTPS resource - an `http://` URL can fail the ASP review / a strict
-  // buyer client. Trusting the proxy makes `req.protocol` read `X-Forwarded-Proto` ('https'),
-  // so the advertised resource URL is correctly `https://`.
+  // `req.ip` defaults to the proxy's own address, which every caller shares. Trusting the
+  // proxy makes it the caller's, which the free preview limiter below is keyed on.
   //
   // A COUNT, not `true`. `true` trusts every hop, which makes express hand back the
-  // LEFTMOST X-Forwarded-For entry, and that entry is whatever the caller typed. The free
-  // preview limiter below is keyed on req.ip, so a caller varying one header got a fresh
-  // bucket per request and the limit stopped existing. Measured with
-  // `X-Forwarded-For: 9.9.9.9, 203.0.113.7`: `true` gives 9.9.9.9, `1` gives 203.0.113.7.
-  // req.protocol reads 'https' under both, so the reason above still holds.
+  // LEFTMOST X-Forwarded-For entry, and that entry is whatever the caller typed. A caller
+  // varying one header would get a fresh bucket per request and the limit would stop
+  // existing. Measured with `X-Forwarded-For: 9.9.9.9, 203.0.113.7`: `true` gives 9.9.9.9,
+  // `1` gives 203.0.113.7.
   //
   // http.ts has counted from the trusted end since it was written and explains why in a
   // comment. This server never got the lesson; client-ip.ts now holds it for both.
   app.set('trust proxy', TRUSTED_PROXY_COUNT)
   app.use(express.json({ limit: '16kb' }))
 
-  // CORS: agent-to-agent callers are servers, but browser-based agent clients (and the
-  // OKX web surfaces) preflight; expose the x402 headers so a web client can read the
-  // challenge and attach payment proofs.
+  // CORS: agent-to-agent callers are servers, but browser-based agent clients preflight. The
+  // x402 headers stay allowed, so a client that always attaches them is not refused.
   app.use((req: Request, res: Response, next: () => void) => {
     res.set('Access-Control-Allow-Origin', '*')
     res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
@@ -206,19 +200,14 @@ async function main() {
     next()
   })
 
-  // Free discovery endpoints - never charged (payment middleware only guards POST /tools/*).
-  const health = (payment: PaymentStatus) => (_req: Request, res: Response) =>
-    res.json({ ok: true, ...serviceCard(payment), paymentReason: payment.reason })
+  // Discovery endpoints.
+  const health = (_req: Request, res: Response) =>
+    res.json({ ok: true, ...serviceCard(), paymentReason: FREE_PAYMENT_STATUS.reason })
+  app.get('/health', health)
+  app.get('/', health)
 
-  // Register the OKX x402 middleware (paid mode iff creds present) BEFORE the tool routes.
-  const payment = await applyOkxX402(app)
-
-  app.get('/health', health(payment))
-  app.get('/', health(payment))
-
-  // Free, public, verifiable proof for the hackathon submission (real on-chain
-  // settlements, the ASP identity, the deterministic scoring methodology).
-  // Content-negotiated: a browser (a judge clicking the link) gets a styled HTML page;
+  // The public record: 120 past settlements with their transactions, and the deterministic
+  // scoring methodology. Content-negotiated: a browser gets a styled HTML page;
   // an agent/API caller gets JSON. /proof.json always returns JSON.
   app.get('/proof', (req: Request, res: Response) => {
     if (req.accepts(['json', 'html']) === 'html') res.type('html').send(renderProofHtml())
@@ -233,20 +222,21 @@ async function main() {
   // The Agent Marketplace prerequisite: a published OpenAPI spec buyers can read.
   app.get('/openapi.json', (_req: Request, res: Response) => res.json(OPENAPI))
   app.get('/.well-known/openapi.json', (_req: Request, res: Response) => res.json(OPENAPI))
-  // Live on-chain stats (payTo's current USD₮0), so the /proof page reads "live".
-  app.get('/stats', async (_req: Request, res: Response) => res.json(await getLiveStats()))
+  // The totals of the record are in the record itself. Answered in place rather than with a
+  // redirect: this host is also reached under a path prefix, where a redirect to /proof.json
+  // would leave the prefix behind.
+  app.get('/stats', (_req: Request, res: Response) => res.json(PROOF))
 
-  // Every tool answers BOTH GET (query params) and POST (JSON body): the OKX buyer CLI
-  // probes with GET by default, so a POST-only route would return 404 on the probe
-  // ("endpoint_unreachable") and lose the sale before the 402 is ever seen.
+  // Every tool answers BOTH GET (query params) and POST (JSON body): some clients probe
+  // with GET first, and a POST-only route would answer that probe with a 404.
 
-  // The FREE tier (never behind x402 - its route is deliberately absent from PRICES).
+  // The coarse preview (free on every rail - its route is deliberately absent from PRICES).
   app.all('/tools/trust_preview', (req: Request, res: Response) => {
     if (req.method !== 'GET' && req.method !== 'POST') { res.status(405).json({ error: 'Use GET or POST.' }); return }
     const gate = previewGate(req.ip ?? 'unknown')
     if (!gate.allowed) {
       res.status(429).set('Retry-After', String(gate.retryAfterSeconds)).json({
-        error: `Free-tier limit reached (${PREVIEW_LIMIT}/hour per IP). Retry in ${gate.retryAfterSeconds}s, or use the paid tools (no free-tier limit).`,
+        error: `Limit reached (${PREVIEW_LIMIT}/hour per IP). Retry in ${gate.retryAfterSeconds}s, or call one of the other tools here, which have no such limit.`,
       })
       return
     }
@@ -256,7 +246,7 @@ async function main() {
     })(req, res)
   })
 
-  // The paid tools.
+  // The full tools.
   app.all('/tools/verify_agent', handle(async (req) => {
     const v = requireAgentId(req); if ('error' in v) return v
     return verifyAgent(v.agentId)
@@ -287,7 +277,7 @@ async function main() {
 
   app.listen(PORT, () => {
     console.log(`[asp-gateway] ${SERVICE} listening on :${PORT}`)
-    console.log(`[asp-gateway] payment: ${payment.mode} (${payment.reason})`)
+    console.log(`[asp-gateway] payment: ${FREE_PAYMENT_STATUS.mode} (${FREE_PAYMENT_STATUS.reason})`)
   })
 
   // Keep-warm: free-tier hosts (Render) idle-sleep after ~15 min without inbound
