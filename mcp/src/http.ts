@@ -48,7 +48,6 @@ import { handleArcSeasonRoutes } from './http/arc-season-routes.js'
 import { handleStellarVaultRoutes } from './http/stellar-vault-routes.js'
 import { handleStellarEvidenceRoutes } from './http/stellar-evidence-routes.js'
 import { handleStellarPasskeyRoutes } from './http/stellar-passkey-routes.js'
-import { handleSoroswapRoutes } from './http/soroswap-routes.js'
 import { handleAgentRoutes } from './http/agent-routes.js'
 import { handleGuardrailRoutes } from './http/guardrail-routes.js'
 import { handleInstructionRoutes } from './http/instruction-routes.js'
@@ -59,7 +58,6 @@ import { exitOnUncaughtException, guardRequestListener, isUnparseableInput, logU
 import { createShutdown, trackInFlight } from './http/shutdown.js'
 import { bootRead, flushState, handOverShutdown } from './storage.js'
 import { startVaultSweep } from './arc-vault-sweep.js'
-import { startHouseWorker } from './house-worker/worker.js'
 
 // Render/most hosts inject PORT; fall back to our own var, then the local default.
 const PORT = Number(process.env.PORT ?? process.env.A_IDENTITY_HTTP_PORT ?? 3399)
@@ -291,8 +289,6 @@ export async function handleRequest(req: http.IncomingMessage, res: http.ServerR
     if (await handleStellarEvidenceRoutes(ctx)) return
     // The passkey demo: its own prefix under /api/stellar/, no overlap with the vault pair.
     if (await handleStellarPasskeyRoutes(ctx)) return
-    // Soroswap: one public GET, a simulated price and nothing signed.
-    if (await handleSoroswapRoutes(ctx)) return
     if (await handleAgentRoutes(ctx)) return
     if (await handleGuardrailRoutes(ctx)) return
     if (await handleInstructionRoutes(ctx)) return
@@ -509,7 +505,6 @@ async function boot(): Promise<void> {
     console.error(`  GET  /api/stellar/passkey/fee-payer      who paid a transaction's fee, read from the ledger (fee-bump outer source)`)
     console.error(`  POST /api/stellar/passkey/allowlist/plan risk_check a payee and map ALLOW/WARN/DENY onto the vault allowlist (writes nothing)`)
     console.error(`  POST /api/stellar/passkey/agent-pay      the agent side: pay() through a demo vault this server operates (per-network caps, never a flagship vault)`)
-    console.error(`  GET  /api/stellar/soroswap/quote what a swap would return, simulated live off Soroswap's router (public, signs nothing)`)
     console.error(`  GET  /api/cctp/stellar/status    CCTP between Stellar and EVM: chains, Circle-verified contracts, signers`)
     console.error(`  POST /api/cctp/stellar/bridge    prepared-or-executed CCTP transfer (verified session, capped, testnet unless opted in)`)
     console.error(`  GET  /api/proof/rails            every published rail, plus the Gateway and facilitator logs split by network, internal apart from external`)
@@ -518,13 +513,6 @@ async function boot(): Promise<void> {
 
   // Looks for countable vaults on the chain by itself: unref'd, and a failed round ends only that round.
   startVaultSweep()
-
-  // The house worker: delivers the marketplace hires of the worker agents this server operates
-  // (HOUSE_WORKER_AGENT_IDS), one model call per task. Off, with one log line, unless that list
-  // and a model credential are both set, and then a hire simply waits for its worker as before.
-  // It runs in this process because the platform state is one document this process owns.
-  const houseWorker = startHouseWorker()
-  if (houseWorker) process.once('SIGTERM', () => houseWorker.stop())
 
   // Keep-alive: free-tier hosts (e.g. Render) idle-sleep after ~15 min without inbound
   // traffic. When RENDER_EXTERNAL_URL is present, ping our own public /health every 10

@@ -427,10 +427,9 @@ export async function getAgentVault(agentId: string) {
  * a deadline. No key material is created, transmitted or stored by this function, here or
  * anywhere downstream. That is the whole reason a session key can exist in this product at
  * all: the private half was never ours to hold, so a time bound is the only thing there is
- * to grant. The ERC-4337 variant in `aa-wallet.ts`, where the session key is a fresh signer
- * with its own private key, is deliberately a demo that mints and discards that key inside
- * one request; persisting it so the server could settle with it later would be secret-at-
- * rest and autonomous key custody, which this project does not do.
+ * to grant. An ERC-4337 session key would be a fresh signer with its own private key, and
+ * persisting that key so the server could settle with it later would be secret-at-rest and
+ * autonomous key custody, which this project does not do.
  *
  * The returned `sessionKey` is the operator ADDRESS, which is public and already stored on
  * the agent record. `platform/instructions.ts` reads the resulting expiry back off the

@@ -9,7 +9,7 @@ import { ARC_CHAIN, CHAINS } from './registry.js'
  *
  * This guard exists because the audit that produced the registry found Arc's chain id,
  * RPC host, CAIP-2 id, USDC address and CCTP domain restated across erc8004.ts,
- * gateway.ts, nanopay.ts, x402.ts, trust-oracle.ts, treasury.ts, aa-wallet.ts and arc.ts.
+ * gateway.ts, nanopay.ts, x402.ts, trust-oracle.ts, treasury.ts, arc.ts and others.
  * Every one of those was a place a second chain would have had to be wired by hand, and a
  * place a value could drift without a test noticing. Removing them once is not enough:
  * the next hardcoded literal is one hurried commit away, so it fails the build instead.
@@ -31,8 +31,6 @@ const SRC = fileURLToPath(new URL('../../src/', import.meta.url))
  */
 const ALLOWED: Record<string, string> = {
   'server.ts': 'example agent id inside a user-facing tool description',
-  'aa-wallet.ts':
-    'AA_RPCS deliberately EXCLUDES Arc\'s primary RPC: Kernel getSenderAddress needs eth_call revert data in viem\'s shape and the primary does not provide it, so this list is a hand-picked subset, not the registry order',
 
   // Celo arrived through the first-party facilitator rather than the generic adapter, so
   // its constants live with the rail that uses them. Worth folding into the registry the

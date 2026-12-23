@@ -12,9 +12,7 @@
  *
  * Adapters are PURE. They take a payload the venue produced and return normalized data,
  * with no network, no credentials and no clock. That is what lets a venue integration be
- * unit-tested before the venue is even reachable, which is exactly the situation for crypto:
- * Robinhood's crypto MCP surface does not exist yet, so this is written against the REST API
- * they already document and will plug into `pre_action_check` unchanged when it ships.
+ * unit-tested before the venue is even reachable.
  */
 import type { AccountSnapshot, NormalizedIntent } from '../policy/index.js'
 
@@ -22,9 +20,6 @@ import type { AccountSnapshot, NormalizedIntent } from '../policy/index.js'
 export type NormalizeFailure = { ok: false; reason: string }
 export type NormalizeOk<T> = { ok: true; value: T }
 export type NormalizeResult<T> = NormalizeOk<T> | NormalizeFailure
-
-export const fail = (reason: string): NormalizeFailure => ({ ok: false, reason })
-export const ok = <T>(value: T): NormalizeOk<T> => ({ ok: true, value })
 
 /**
  * One caller's translation layer.

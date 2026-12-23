@@ -521,20 +521,6 @@ export const CHAINS: ChainDescriptor[] = [
         verified:
           'Built 2026-10-01 from OpenZeppelin/stellar-contracts v0.7.2 (a9c42169) with Rust 1.91.1 and stellar CLI 27.0.0 (soroban/third-party/openzeppelin-smart-account/receipt-build-2026-10-01.json). The account and verifier code entries were already live on testnet with the same hashes; we extended them (tx 711894901b..., e9a4d5a627...). Our WebAuthn verifier instance was deployed in tx 8c6894a8bc... (ledger 4974910) and our Ed25519 verifier in tx 33642444e7... (ledger 4974913), and stellar contract fetch read all three back with matching sha256 on 2026-10-01. Code and audit OpenZeppelin, verifier instances ours.',
       },
-      // XLM's own SAC, derived with `stellar contract id asset --asset native --network
-      // testnet` on 2026-09-20 rather than copied from a docs page. Not a settlement token:
-      // we never sell in XLM. It is the far side of the Soroswap quote below and the asset
-      // a Soroban fee is denominated in, so it is a read, never a price we charge.
-      nativeSac: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
-      // Soroswap's testnet router. Third party, and the only Soroswap id recorded anywhere
-      // in this repository: the factory CDP3HMUH... and the USDC/XLM pair CCBX3NZT... were
-      // both read back OUT of this router (get_factory, router_pair_for) on 2026-09-20 and
-      // are derived at call time rather than stored, so they cannot drift from it.
-      soroswap: {
-        router: 'CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD',
-        verified:
-          'Read live on 2026-09-20 with the Stellar CLI 27.1.0 against testnet: `contract info interface` lists router_get_amounts_out, get_factory and router_pair_for; get_factory() answered CDP3HMUH6SMS3S7NPGNDJLULCOXXEPSHY4JKUKMBNQMATHDHWXRRJTBY; router_pair_for(USDC SAC, native SAC) answered CCBX3NZTCQLQFSPG7HBOKL4P2RVPOPVFHDNRTOSCCJWBTPL2GHEH7RQS; and router_get_amounts_out(10000000, [USDC, XLM]) answered ["10000000","94345893"], which is the quote path we use. Soroswap is not ours and this is testnet, where a pool price is whatever a faucet-funded liquidity provider left behind rather than a market rate.',
-      },
       cctp: {
         tokenMessenger: 'CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP',
         messageTransmitter: 'CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY',
@@ -1200,7 +1186,7 @@ export function liveChains(): ChainDescriptor[] {
 }
 
 /** The canonical live Arc chain the app is currently built on: still the TESTNET. The
- *  modules bound to it (vault, treasury, airdrop, paymaster, Circle wallets, nanopay)
+ *  modules bound to it (vault, treasury, paymaster, Circle wallets, nanopay)
  *  move to mainnet rail by rail, each on its own evidence, never by repointing this. */
 export const ARC_CHAIN = requireChain('eip155:5042002')
 

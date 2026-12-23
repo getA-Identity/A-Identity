@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { CALLERS, getCaller, publicCallers } from './registry.js'
+import { CALLERS, publicCallers } from './registry.js'
 import { resolveCallerInput } from './normalize.js'
 import { buildAuditEntry, guardrailProfile, evaluateAction, defaultActionPolicy } from '../policy/index.js'
 import type { AuditEntry } from '../policy/index.js'
@@ -12,20 +12,9 @@ import type { AuditEntry } from '../policy/index.js'
  * cases: venue names live only here, and nothing that decides anything may import this.
  */
 
-const CRYPTO = 'robinhood-crypto-api'
-
-const order = {
-  symbol: 'BTC-USD',
-  side: 'buy',
-  type: 'limit',
-  limit_order_config: { quote_amount: '25.00', time_in_force: 'gtc' },
-}
-const account = {
-  buying_power: '1200.00',
-  total_value_usd: '9800.00',
-  today_notional_usd: '0',
-  holdings: [{ symbol: 'BTC-USD', quantity: '0.01', value_usd: '620.00' }],
-}
+/** A caller and venue that exist only in this file. */
+const CALLER_ID = 'example-venue-api'
+const VENUE = 'Example Venue'
 
 // ── the two accepted shapes ────────────────────────────────────────────────────────
 
@@ -75,47 +64,13 @@ test('a MALFORMED direct intent passes through, so the engine can record the ref
   assert.ok(decision.reasons.length > 0, 'a refusal must arrive with a reason')
 })
 
-test('a registered caller translates its own payload and names the venue', () => {
-  const r = resolveCallerInput({ surface: 'trade', callerId: CRYPTO, action: order, account })
-  assert.equal(r.ok, true)
-  if (!r.ok) return
-  assert.equal(r.intent.notionalUsd, 25)
-  assert.equal(r.intent.symbol, 'BTC')
-  assert.equal(r.snapshot?.portfolioValueUsd, 9800)
-  assert.equal(r.provenance.callerId, CRYPTO)
-  assert.equal(r.provenance.venue, getCaller(CRYPTO)?.venue)
-  assert.equal(r.provenance.intentSource, 'caller-adapter')
-  assert.equal(r.provenance.snapshotSource, 'caller-adapter')
-})
-
-test('a caller with no account payload still resolves, and the engine fails closed on it', () => {
-  const r = resolveCallerInput({ surface: 'trade', callerId: CRYPTO, action: order })
-  assert.equal(r.ok, true)
-  if (!r.ok) return
-  assert.equal(r.snapshot, undefined)
-  assert.equal(r.provenance.snapshotSource, 'absent')
-  const decision = evaluateAction({
-    surface: 'trade',
-    policy: defaultActionPolicy('pol_t', '2026-08-13T00:00:00Z'),
-    intent: r.intent,
-    now: new Date('2026-08-13T15:00:00Z'),
-  })
-  assert.equal(decision.verdict, 'DENY')
-  assert.equal(decision.unverifiable, true)
-})
-
 // ── typed failures ─────────────────────────────────────────────────────────────────
 
-test('every failure mode returns a typed code, never a thrown error', () => {
+test('a request that names no usable source returns a typed code, never a thrown error', () => {
   const cases: [Record<string, unknown>, string][] = [
     [{ surface: 'trade' }, 'input_required'],
-    [{ surface: 'trade', intent: { kind: 'order' }, callerId: CRYPTO, action: order }, 'ambiguous_input'],
-    [{ surface: 'trade', callerId: 'nope', action: order }, 'unknown_caller'],
-    [{ surface: 'trade', callerId: 'robinhood-mcp-official', action: order }, 'caller_not_normalizable'],
-    [{ surface: 'spend', callerId: CRYPTO, action: order }, 'surface_mismatch'],
-    [{ surface: 'trade', callerId: CRYPTO }, 'action_required'],
-    [{ surface: 'trade', callerId: CRYPTO, action: { symbol: 'BTC-USD' } }, 'action_not_normalizable'],
-    [{ surface: 'trade', callerId: CRYPTO, action: order, account: 'nonsense' }, 'account_not_normalizable'],
+    [{ surface: 'trade', intent: { kind: 'order' }, callerId: CALLER_ID, action: { side: 'buy' } }, 'ambiguous_input'],
+    [{ surface: 'trade', callerId: CALLER_ID, action: { side: 'buy' } }, 'unknown_caller'],
   ]
   for (const [input, code] of cases) {
     const r = resolveCallerInput(input as Parameters<typeof resolveCallerInput>[0])
@@ -124,19 +79,6 @@ test('every failure mode returns a typed code, never a thrown error', () => {
     assert.equal(r.code, code)
     assert.ok(r.reason.length > 10, `${code} must say why, not just that`)
   }
-})
-
-test('an unvaluable order is refused rather than estimated', () => {
-  // A quantity with no price and no mark. This is precisely where an estimate would be
-  // most tempting and least defensible.
-  const r = resolveCallerInput({
-    surface: 'trade',
-    callerId: CRYPTO,
-    action: { symbol: 'BTC-USD', side: 'buy', type: 'market', market_order_config: { asset_quantity: '0.5' } },
-  })
-  assert.equal(r.ok, false)
-  if (r.ok) return
-  assert.equal(r.code, 'action_not_normalizable')
 })
 
 // ── the audit row ──────────────────────────────────────────────────────────────────
@@ -155,9 +97,9 @@ test('an audit entry carries provenance when it is supplied, and NO key when it 
   const decision = decisionFor(intent)
   const withCaller = buildAuditEntry({
     id: 'aud_1', ts: '2026-08-13T15:00:00Z', agentId: 'a', intent, decision,
-    caller: { callerId: CRYPTO, venue: 'Robinhood Crypto', enforcement: 'wrapper', intentSource: 'caller-adapter', snapshotSource: 'absent' },
+    caller: { callerId: CALLER_ID, venue: VENUE, enforcement: 'wrapper', intentSource: 'caller-adapter', snapshotSource: 'absent' },
   })
-  assert.equal(withCaller.caller?.callerId, CRYPTO)
+  assert.equal(withCaller.caller?.callerId, CALLER_ID)
   assert.equal(withCaller.caller?.enforcement, 'wrapper')
 
   const without = buildAuditEntry({ id: 'aud_2', ts: '2026-08-13T15:00:00Z', agentId: 'a', intent, decision })
@@ -175,12 +117,12 @@ test('the guardrail profile never leaks a caller id or a venue', () => {
   const entries: AuditEntry[] = [1, 2, 3].map((i) =>
     buildAuditEntry({
       id: `aud_${i}`, ts: '2026-08-13T15:00:00Z', agentId: 'a', intent, decision,
-      caller: { callerId: CRYPTO, venue: 'Robinhood Crypto', enforcement: 'process', intentSource: 'caller-adapter', snapshotSource: 'absent' },
+      caller: { callerId: CALLER_ID, venue: VENUE, enforcement: 'process', intentSource: 'caller-adapter', snapshotSource: 'absent' },
     }),
   )
   const profile = guardrailProfile({ entries, policyConfigured: true, policyVersion: 2, now: new Date('2026-08-13T16:00:00Z') })
   const serialized = JSON.stringify(profile)
-  for (const secret of [CRYPTO, 'Robinhood', 'robinhood', 'process', 'caller']) {
+  for (const secret of [CALLER_ID, VENUE, 'process', 'caller']) {
     assert.equal(
       serialized.toLowerCase().includes(secret.toLowerCase()),
       false,
@@ -200,8 +142,6 @@ test('the public caller view drops the adapter and keeps the honest fields', () 
     assert.ok(['live', 'beta', 'planned'].includes(c.status))
     assert.ok(c.note.length > 20, `${c.id} must say what it cannot do, not only what it can`)
   }
-  assert.equal(view.find((c) => c.id === CRYPTO)?.normalizes, true)
-  assert.equal(view.find((c) => c.id === 'robinhood-mcp-official')?.normalizes, false)
 })
 
 test('no caller claims a status stronger than its evidence', () => {
@@ -252,7 +192,4 @@ test('every venue string the decision path can see lives under callers/', () => 
     false,
     'platform/guardrail.ts names a venue in code: the decision path records provenance it is handed, it never authors one',
   )
-  // And the strings really are here, so the rule above is a constraint rather than a
-  // coincidence of nobody having written them yet.
-  assert.ok(CALLERS.some((c) => /robinhood/i.test(c.venue)), 'the registry is the place venue names live')
 })
