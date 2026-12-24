@@ -1,92 +1,90 @@
 /**
- * The SoW 3 section of /proof/stellar: three cards, one per deliverable, each with its status and
- * the links a reviewer opens to check it (SOW 3, section 6, "How to verify this in five minutes").
+ * The third-sprint floor of /proof/stellar: the three deliverables of SoW 3, one card each, with
+ * its status, what is true on the reviewed day (and what is not delivered yet), and, in the part
+ * for developers, the links a reviewer opens to check it.
  *
- * Unlike the SoW 2 section above it, this one is not fetched. Its content is
- * src/lib/stellar-readiness.ts, the same file the checklist page renders, so the D3 card and the
- * checklist cannot disagree, and the section reads the same in the prerendered snapshot and with
- * the backend down. The cost is that a status changes with a release, not with the ledger; the
- * reviewed date under the heading says how old it is.
+ * Unlike the SoW 2 evidence in the page's part for developers, this floor is not fetched. Its
+ * content is lib/stellar-readiness.ts, the same file the checklist page renders, so the D3 card
+ * and the checklist cannot disagree, and the floor reads the same in the saved page and with
+ * our service down. The cost is that a status changes with a release and not with the ledger;
+ * the floor says so, with the day the statuses were set.
  */
 import { Link } from 'react-router-dom'
-import { ArrowUpRight } from 'lucide-react'
-import {
-  LAST_REVIEWED,
-  SOW3_DELIVERABLES,
-  checklistComplete,
-  readinessCounts,
-  type ReadinessStatus,
-} from '../../lib/stellar-readiness'
-import { CaptionedLink, ReadinessChip } from './ReadinessParts'
+import { LAST_REVIEWED, SOW3_DELIVERABLES, checklistComplete, readinessCounts, type ReadinessStatus, type Sow3Deliverable } from '../../lib/stellar-readiness'
+import { SOW3_BLOCK, d3Words, linksWord, sow3Lede } from '../../lib/stellar-readiness-words'
+import { nth, type Tone } from '../site/Band'
+import { Fold } from '../site/Fold'
+import { Button } from '../ui/button'
+import { CaptionedLink, StatusTag } from './ReadinessParts'
+import { Stop, linkClass } from './parts'
 
-export default function StellarSow3Evidence() {
+function Deliverable({ d, at, status, counted }: { d: Sow3Deliverable; at: number; status: ReadinessStatus; counted?: string }) {
+  return (
+    <li className="rise grid gap-x-6 gap-y-2 rounded-card bg-card p-6 text-body text-card-foreground sm:grid-cols-[3rem_minmax(0,1fr)]" style={nth(at)}>
+      <span className="text-title font-semibold text-accent">{d.id}</span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <h3 className="min-w-0 flex-1 basis-[14rem] font-semibold">{d.title}</h3>
+          <StatusTag status={status} />
+        </div>
+        <p className="mt-2 text-card-foreground/80 [overflow-wrap:anywhere]">{d.caption}</p>
+        {counted && <p className="mt-2 text-card-foreground/80">{counted}</p>}
+        {counted ? (
+          // The checklist is a page of this site, so its link opens in place and stands in the open.
+          d.links.map((link) => (
+            <div key={link.href} className="mt-2 text-small">
+              <Link to={new URL(link.href).pathname} className={`${linkClass} inline-flex min-h-11 items-center`}>
+                {link.label}
+              </Link>
+              <p className="text-card-foreground/80">{link.caption}</p>
+            </div>
+          ))
+        ) : (
+          <div data-dev className="mt-3">
+            <Fold size="sm" title={SOW3_BLOCK.devTitle} aside={linksWord(d.links.length)} className="border-b-0 border-t [&>div]:max-w-none [&>div]:pr-0">
+              <div className="grid gap-4">
+                {d.links.map((link) => (
+                  <CaptionedLink key={link.href} link={link} />
+                ))}
+              </div>
+            </Fold>
+          </div>
+        )}
+      </div>
+    </li>
+  )
+}
+
+export default function StellarSow3Evidence({ tone = 'cream' }: { tone?: Tone }) {
   const counts = readinessCounts()
-  // The external audit is the one item that stays open, so 14 of the 15 items can be done.
-  const checklistItems = counts.items.total - 1
+  // D3 has no status of its own: it is done when every item but the external audit is.
   const d3Status: ReadinessStatus = checklistComplete() ? 'done' : 'in-progress'
 
   return (
-    <section className="rounded-3xl border border-border bg-card p-6 sm:p-8" aria-labelledby="sow3-evidence">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="sow3-evidence" className="scroll-mt-24 text-lg font-bold tracking-tight text-foreground">
-            SoW 3 evidence
-          </h2>
-          <p className="mt-1 max-w-[70ch] text-sm leading-relaxed text-foreground/60">
-            The three deliverables of the third Stellar sprint, each with its status on {LAST_REVIEWED} and the links
-            that show it. Every link opens in a new tab without an account or a wallet. A status here is reviewed by
-            hand with each release, not read from the ledger.
+    <Stop
+      id={SOW3_BLOCK.id}
+      tone={tone}
+      title={SOW3_BLOCK.title}
+      text={
+        <>
+          <p data-names className="font-medium text-foreground">
+            {SOW3_BLOCK.name}
           </p>
-        </div>
-        <Link
-          to="/stellar/readiness"
-          className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground/75 transition-colors hover:bg-foreground/[0.04]"
-        >
-          Open the readiness checklist <ArrowUpRight size={13} className="shrink-0" />
-        </Link>
-      </div>
-
-      <div className="mt-6 grid gap-px overflow-hidden rounded-2xl border border-border bg-border lg:grid-cols-3">
-        {SOW3_DELIVERABLES.map((d) => {
-          const isD3 = d.id === 'D3'
-          return (
-            <div key={d.id} className="bg-background p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h3 className="min-w-0 flex-1 text-sm font-semibold text-foreground">
-                  <span className="font-mono text-foreground/50">{d.id}</span> {d.title}
-                </h3>
-                <ReadinessChip status={isD3 ? d3Status : d.status} />
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-foreground/65">{d.caption}</p>
-              {isD3 && (
-                <p className="mt-2 text-xs leading-relaxed text-foreground/65">
-                  Today: {counts.items.done} of {checklistItems} items done, counted from the checklist itself. By
-                  result: {counts.results.done} of {counts.results.total} done, {counts.results.inProgress} in
-                  progress, {counts.results.open} open.
-                </p>
-              )}
-              <div className="mt-3 flex flex-col gap-2">
-                {d.links.map((link) =>
-                  isD3 ? (
-                    // The checklist is a page of this site, so it opens in place like the button above.
-                    <div key={link.href}>
-                      <Link
-                        to="/stellar/readiness"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
-                      >
-                        {link.label} <ArrowUpRight size={12} className="shrink-0" />
-                      </Link>
-                      <p className="mt-0.5 text-xs leading-relaxed text-foreground/60">{link.caption}</p>
-                    </div>
-                  ) : (
-                    <CaptionedLink key={link.href} link={link} />
-                  ),
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </section>
+          <p>{sow3Lede(LAST_REVIEWED)}</p>
+          <p>{SOW3_BLOCK.links}</p>
+        </>
+      }
+      aside={
+        <Button asChild variant="secondary">
+          <Link to={SOW3_BLOCK.open.to}>{SOW3_BLOCK.open.label}</Link>
+        </Button>
+      }
+    >
+      <ul aria-label={SOW3_BLOCK.name} className="grid gap-[var(--gap)]">
+        {SOW3_DELIVERABLES.map((d, at) => (
+          <Deliverable key={d.id} d={d} at={at} status={d.id === 'D3' ? d3Status : d.status} counted={d.id === 'D3' ? d3Words(counts) : undefined} />
+        ))}
+      </ul>
+    </Stop>
   )
 }

@@ -44,6 +44,7 @@ const CeloCheck = lazyPage(() => import('./routes/CeloCheck'))
 const CeloPayment = lazyPage(() => import('./routes/CeloPayment'))
 const Arc = lazyPage(() => import('./routes/Arc'))
 const Stellar = lazyPage(() => import('./routes/Stellar'))
+const StellarReadiness = lazyPage(() => import('./routes/StellarReadiness'))
 const ProofIndex = lazyPage(() => import('./routes/ProofIndex'))
 const Architecture = lazyPage(() => import('./routes/Architecture'))
 const BrandKit = lazyPage(() => import('./routes/BrandKit'))
@@ -147,6 +148,8 @@ const ROUTES = (
       <Route path="/celo-payment" element={<CeloPayment />} />
       {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
       <Route path="/stellar" element={<Stellar />} />
+      {/* The Mainnet Readiness Checklist of the third Stellar sprint: static, from lib/stellar-readiness.ts. */}
+      <Route path="/stellar/readiness" element={<StellarReadiness />} />
       <Route path="/architecture" element={<Architecture />} />
       {/* Was a silent redirect home, which made a dead link look like a working one. */}
       <Route path="*" element={<NotFound />} />

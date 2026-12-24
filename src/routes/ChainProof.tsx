@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ChainLogo from '../components/app/ChainLogo'
 import ArcSeasonProgress, { type SeasonParts } from '../components/proof/ArcSeasonProgress'
+import StellarSellerReceipts from '../components/proof/StellarSellerReceipts'
 import StellarSow2Evidence, { type PublishedAccount, type Sow2Report } from '../components/proof/StellarSow2Evidence'
+import StellarSow3Evidence from '../components/proof/StellarSow3Evidence'
 import StellarVaultsLive from '../components/proof/StellarVaultsLive'
 import PaymentTrack, { type Payment } from '../components/proof/PaymentTrack'
 import { Chip, EveryNetwork, Fact, ForDevelopers, Limit, Net, OutLink, Stop, Waiting, linkClass, tapRow } from '../components/proof/parts'
@@ -22,6 +24,7 @@ import { ARC_LEDGER_RETIRED } from '../lib/arc-ledger'
 import { ago } from '../lib/format'
 import { CHAINS } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
+import { SOW3_BLOCK } from '../lib/stellar-readiness-words'
 import { isList, isNum, isObj, isStr, maybe, readShape, useSteadyRead } from '../lib/shape'
 import { cn } from '../lib/utils'
 import { ownRailSplit, sumPaidChecks, type ByNetwork } from '../lib/paidChecks'
@@ -197,6 +200,9 @@ type OwnRailSettlement = {
   explorerUrl?: string
   /** True when we paid ourselves. Absent on an older backend, which reads as not internal. */
   internal?: boolean
+  /** Only the Stellar log publishes it: 'facilitated' is a payment our facilitator moved to
+   *  another seller's payTo, which is not a sale of ours and is not in the log's totals. */
+  kind?: string
 }
 type OwnRailProof = {
   configured: boolean
@@ -366,6 +372,9 @@ function fromOwnRail(p: OwnRailProof, source: string, words: { basis: string; pl
     // A log without an outcome field records settled payments only; one with it also keeps
     // reverted and ambiguous rows, which are not payments.
     .filter((s) => (s.outcome ?? 'settled') === 'settled')
+    // The count and the dollars above are our own sales. A facilitated payment is in neither,
+    // so it is not listed among them either: the seller receipts floor lists it, labeled.
+    .filter((s) => s.kind !== 'facilitated')
     .map((s) => ({
       key: s.tx ?? s.ts,
       tool: s.tool,
@@ -578,11 +587,12 @@ export default function ChainProof() {
       ...(hasLimits ? [{ id: 'limits', label: 'Limits' }] : []),
       { id: 'payments', label: 'Payments' },
       ...(rail === 'arc' ? [{ id: 'season', label: 'Who paid' }] : []),
-      ...(rail === 'stellar' ? [{ id: 'vaults', label: 'Vaults' }] : []),
+      ...(rail === 'stellar' ? [{ id: SOW3_BLOCK.id, label: SOW3_BLOCK.stop }, { id: 'vaults', label: 'Vaults' }] : []),
+      ...(rail === 'stellar' && !failure ? [{ id: 'receipts', label: 'Seller receipts' }] : []),
       { id: 'check', label: 'Check it yourself' },
       ...(hasLedger ? [{ id: 'developers', label: 'For developers' }] : []),
     ],
-    [rail, hasLimits, hasLedger],
+    [rail, hasLimits, hasLedger, failure],
   )
   const liveNet = proof?.networks.find((n) => n.status === 'live' && !isTestnet(n)) ?? proof?.networks[0]
   const notLoaded = 'The numbers on this page are read live from our service, and it gave no full answer just now. This page asks again every minute, or press the button to ask now.'
@@ -804,6 +814,11 @@ export default function ChainProof() {
 
         {season?.who}
 
+        {/* The third Stellar sprint: three deliverables, their status and the links that show it. Not read
+            from our service on purpose (lib/stellar-readiness.ts), so it stands in the saved page and reads
+            the same when the service gives no answer. */}
+        {rail === 'stellar' && <StellarSow3Evidence />}
+
         {/* The vaults that keep their limit on this network, read again on every load. */}
         {rail === 'stellar' && (
           <Stop
@@ -825,6 +840,14 @@ export default function ChainProof() {
           >
             <StellarVaultsLive />
           </Stop>
+        )}
+
+        {/* Settled payments for each receiving account, with the ones we only passed on kept apart. The block
+            reads its own list and says so when that list gives no answer. */}
+        {rail === 'stellar' && !failure && (
+          <Band id="receipts" tone="white">
+            <StellarSellerReceipts />
+          </Band>
         )}
 
         <Stop id="check" tone="lilac" title="Check any of it yourself." text={<p>You do not have to take our word for it.</p>}>
