@@ -1,0 +1,71 @@
+# cargo scout-audit --output-format json --output-path <scratch>/scout-report.json   (run in a temporary copy of soroban/)
+# run 2026-12-24T15:19:39Z on Darwin/arm64, cargo-scout-audit 0.3.16
+# source: crate agent-spend-policy 0.1.1, soroban-sdk =30.0.0, git 1339c9c584fb2fd4d86406c8feb903d2005f887a
+
+[INFO] Validating CLI arguments...
+
+                ╔════════════════════════════════════════════════════════════════╗
+                ║              A new version of Scout is available!              ║
+                ║                                                                ║
+                ║  Current version: 0.3.16                                       ║
+                ║  Latest version:  0.3.19                                       ║
+                ║                                                                ║
+                ║  Update available! Run the following command to update:        ║
+                ║                cargo install cargo-scout-audit                 ║
+                ╚════════════════════════════════════════════════════════════════╝
+                
+[INFO] Getting detector names...
+[INFO] Compiling detectors...
+[ERROR] Failed to build detectors:
+     → Failed to build detector library (Path: ~/.cargo/git/checkouts/scout-audit-09014e1b5af96d1c/e4bc392/nightly/2025-08-07/detectors/soroban)
+[ERROR] Failed to build detector library (Path: ~/.cargo/git/checkouts/scout-audit-09014e1b5af96d1c/e4bc392/nightly/2025-08-07/detectors/soroban)
+SCOUT_DONE exit=1 at 2026-12-24T15:19:52Z
+
+--------
+
+# attempt 2: rustup component add rust-src rustc-dev llvm-tools-preview --toolchain nightly-2025-08-07, then
+# cargo scout-audit --output-format json --output-path <scratch>/scout-report.json   (run in a temporary copy of soroban/)
+# run 2026-12-24T15:20:47Z on Darwin/arm64, cargo-scout-audit 0.3.16
+
+info: downloading 3 components
+COMPONENTS exit=0
+[INFO] Validating CLI arguments...
+
+                ╔════════════════════════════════════════════════════════════════╗
+                ║              A new version of Scout is available!              ║
+                ║                                                                ║
+                ║  Current version: 0.3.16                                       ║
+                ║  Latest version:  0.3.19                                       ║
+                ║                                                                ║
+                ║  Update available! Run the following command to update:        ║
+                ║                cargo install cargo-scout-audit                 ║
+                ╚════════════════════════════════════════════════════════════════╝
+                
+[INFO] Getting detector names...
+[INFO] Compiling detectors...
+[INFO] Building detector-helper
+[ERROR] Failed to build detector-helper
+[ERROR] command failed: 'cd "~/.cargo/git/checkouts/scout-audit-09014e1b5af96d1c/1fa2192/apps/cargo-scout-audit/crates/scout-driver" && "cargo" "+nightly-2025-08-07" "build" "--release"'
+SCOUT_DONE exit=1 at 2026-12-24T15:31:20Z
+
+--------
+
+$ cd ~/.cargo/git/checkouts/scout-audit-09014e1b5af96d1c/1fa2192/apps/cargo-scout-audit/crates/scout-driver && cargo +nightly-2025-08-07 build --release   (the command Scout reported as failed, run by hand to capture the error)
+warning: cargo-scout-audit@0.3.17: Failed to install dylint-link for toolchain 'nightly-2025-09-18'. Please install it manually.
+error: failed to run custom build command for `cargo-scout-audit v0.3.17 (~/.cargo/git/checkouts/scout-audit-09014e1b5af96d1c/1fa2192/apps/cargo-scout-audit/crates/cargo-scout-audit)`
+
+Caused by:
+  process didn't exit successfully: `~/.cargo/git/checkouts/scout-audit-09014e1b5af96d1c/1fa2192/apps/cargo-scout-audit/target/release/build/cargo-scout-audit-00fb176e053239fc/build-script-build` (exit status: 1)
+  --- stdout
+  cargo:warning=Failed to install dylint-link for toolchain 'nightly-2025-09-18'. Please install it manually.
+
+  --- stderr
+    Installing dylint-link v6.7.0
+  error: failed to compile `dylint-link v6.7.0`, intermediate artifacts can be found at `<tmp>-installqbvDeF`.
+  To reuse those artifacts with a future compilation, set the environment variable `CARGO_TARGET_DIR` to that path.
+
+  Caused by:
+    rustc 1.92.0-nightly is not supported by the following package:
+      cargo-platform@0.3.5 requires rustc 1.97
+    Try re-running `cargo install` with `--locked`
+exit=101

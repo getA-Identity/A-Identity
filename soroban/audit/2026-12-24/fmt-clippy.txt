@@ -1,0 +1,7 @@
+# cargo fmt --check ; cargo clippy -j 4 --all-targets -- -D warnings
+# run in a second temporary copy of soroban/ at git 1339c9c584fb2fd4d86406c8feb903d2005f887a, crate 0.1.1, soroban-sdk =30.0.0, rustc 1.96.0 (ac68faa20 2026-05-25)
+# 2026-12-24T15:31:57Z
+
+FMT exit=0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 08s
+CLIPPY exit=0
