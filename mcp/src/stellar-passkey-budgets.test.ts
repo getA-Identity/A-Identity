@@ -102,7 +102,9 @@ test('a store that does not answer does not stop the budgets, is not called pers
   let st = b.persistence.status()
   assert.equal(st.hydrated, false)
   assert.equal(st.persistent, false, 'a store that was never read cannot be reported as carrying the day')
-  assert.match(st.note, /connection refused/)
+  assert.match(st.note, /the last read of the store failed/)
+  assert.doesNotMatch(st.note, /connection refused/, 'the driver\'s own words can name a host or a user, and this note is public')
+  assert.match(String(st.lastError), /connection refused/, 'the reason is kept for the operator, outside the published note')
   // The endpoints keep working on this process's own count.
   assert.ok(b.relay.reserve(now + 1_000).ok)
   await b.persistence.flush()
@@ -130,7 +132,9 @@ test('a failed write is said, and the file fallback is never reported as persist
   let st = a.persistence.status()
   assert.equal(st.lastWriteOk, false)
   assert.equal(st.persistent, false)
-  assert.match(st.note, /last write failed \(write: disk full\)/)
+  assert.match(st.note, /last write failed \(the reason is in the server log\)/)
+  assert.doesNotMatch(st.note, /disk full/)
+  assert.equal(st.lastError, 'write: disk full')
   // The next change writes the whole state again, so one failed write is not a lost day.
   assert.ok(a.relay.reserve(now).ok)
   await a.persistence.flush()
