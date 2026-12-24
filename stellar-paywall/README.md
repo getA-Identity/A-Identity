@@ -13,20 +13,25 @@ payment protocol is theirs. This package adds what a seller needs around it:
 - an optional trust hook: a verdict on the payer before serving
 - a receipt that names this package and its version
 
-**Status: version 0.1.0 is built and tested in this repository and is NOT yet published on npm.**
-Until it is, install it from the repository as shown below. Stellar testnet: one end to end
-payment through this package is recorded under [Evidence](#evidence). Stellar mainnet: the
-package accepts `stellar:pubnet`, and no mainnet payment has been taken through it yet.
+**Status of version 0.1.0**, written on 2026-12-24 when it was prepared for release. This file
+ships inside the npm package, and the copy in a published version stays as written here.
+
+- Source: the `stellar-paywall` directory of https://github.com/getA-Identity/A-Identity. The
+  release tag of this version is `stellar-paywall-v0.1.0`.
+- Verified for this version: its unit tests, and end to end payments on Stellar **testnet**
+  through this package, recorded under [Evidence](#evidence).
+- Stellar **mainnet**: the package accepts `stellar:pubnet`. When this version was prepared,
+  no mainnet payment had been taken through it. Mainnet evidence, once it exists, is listed
+  at https://a-identity.xyz/proof/stellar and in the repository, not in this file.
 
 ## Install
-
-Once published:
 
 ```bash
 npm install @a-identity/stellar-paywall express
 ```
 
-Until then, from the repository:
+If the npm registry does not serve the version you want, or you want a commit that is not
+released, build it from the repository:
 
 ```bash
 git clone https://github.com/getA-Identity/A-Identity.git
@@ -95,6 +100,12 @@ so a deployment can check its configuration at boot and stop there.
 OpenZeppelin Channels and a custom URL are read through the stock `HTTPFacilitatorClient`.
 The A-Identity endpoint predates the x402 v2 wire shape, so it is read through a small
 adapter in this package (`AIdentityFacilitatorClient`) that sends both shapes in one body.
+
+Every verify and settle call to the A-Identity facilitator carries the header
+`x-a-identity-kit: @a-identity/stellar-paywall@<version>`. The facilitator may keep it as a
+label on its record of the settlement, so a public receipt can say which released version a
+payment went through. It is self-reported and decides nothing about a payment. No other
+facilitator is sent this header.
 
 ## What the buyer sees
 
@@ -286,9 +297,16 @@ Stellar **testnet**, 2026-12-24, the example seller in this directory, paid by t
 - the same seller with `facilitator: "a-identity"`: the live facilitator verified the stock
   client's payment, refused to settle for an account that is not on its allowlist, and the
   buyer got `503 facilitator_refused` with no charge.
+- the same seller installed from a packed 0.1.0 tarball (`npm pack` of this source), with
+  `facilitator: "a-identity"` and the facilitator's own testnet receiving account as
+  `payTo`: settled, and the receipt names this package and version 0.1.0.
+  https://stellar.expert/explorer/testnet/tx/8cd12473fb2f48330d51e735e75bc14846af50cb7b15e6d0f4f4652619b162bc
+  (0.01 test USDC from the throwaway buyer `GDRGM3VWVILXDI2HBOXXUTGPOBJEBTYQW4FE5UDWRPL34JEXQI75XBBQ` to
+  `GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI`; Horizon reports it successful in ledger 6421434).
+  Buyer and receiving account are both A-Identity's own: this shows the path works, not demand.
 
-Testnet is reset from time to time, after which the link above stops opening. Nothing here
-is a mainnet payment.
+Testnet is reset from time to time, after which the links above stop opening. Nothing in
+this section is a mainnet payment.
 
 ## Tests
 
