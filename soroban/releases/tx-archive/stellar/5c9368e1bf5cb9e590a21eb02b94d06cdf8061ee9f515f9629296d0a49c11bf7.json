@@ -1,0 +1,60 @@
+{
+  "hash": "5c9368e1bf5cb9e590a21eb02b94d06cdf8061ee9f515f9629296d0a49c11bf7",
+  "chainId": "stellar",
+  "network": "stellar:pubnet",
+  "ledger": 66086370,
+  "createdAt": "2026-12-19T23:33:40.000Z",
+  "status": "success",
+  "resultCode": {
+    "tx": "txSuccess",
+    "inner": null,
+    "operations": [
+      "extendFootprintTtlSuccess"
+    ],
+    "contractError": null
+  },
+  "sourceAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+  "feeAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+  "feeChargedStroops": "178023681",
+  "envelopeXdr": "AAAAAgAAAADWBLNdxCM0ZdXL6kZoyfL0jjp5NjZwWvs5mPr+TNwy5gwz9bED0iPkAAAACQAAAAAAAAAAAAAAAQAAAAAAAAAZAAAAAAAvdf8AAAABAAAAAAAAAAEAAAAHFV6zHBhnJU6svxt6R1UWTRXMa2+TlkRwWra432FXkjkAAAAAAAAAAAAAAAAAAAAAAAAAAAwz9U0AAAABTNwy5gAAAEAqG0+hr5jmlWn3dQZ4tPmhDFrCiCqivgDTmj2D8BGX8TrYcMvfnRaLfWCxccRMCqKd29L9xBfuYKp8JOsNjhoE",
+  "resultXdr": "AAAAAAqcbQEAAAAAAAAAAQAAAAAAAAAZAAAAAAAAAAA=",
+  "resultMetaXdr": "AAAABAAAAAAAAAACAAAAAwPwZeIAAAAAAAAAANYEs13EIzRl1cvqRmjJ8vSOOnk2NnBa+zmY+v5M3DLmAAAAAAOABUwD0iPkAAAACAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAMAAAAAA++aOgAAAABrIxnZAAAAAAAAAAED8GXiAAAAAAAAAADWBLNdxCM0ZdXL6kZoyfL0jjp5NjZwWvs5mPr+TNwy5gAAAAADgAVMA9Ij5AAAAAkAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAAPwZeIAAAAAaycUVAAAAAAAAAABAAAAAAAAAAIAAAADA9Ij+AAAAAleRkkBVN1aitq7ZXFjWmvd8NTXBNZK+VuLuF5E5+74YAPxx/cAAAAAAAAAAQPwZeIAAAAJXkZJAVTdWorau2VxY1pr3fDU1wTWSvlbi7heROfu+GAEH9vhAAAAAAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAAAAABEUAAAAACpxoWAAAAAAKnGhYAAAAAAAAAAIAAAAAAAAAAAAAAAEltPzYWa7C+mNIQ4xImzw8EMmLbSG+T9PLMMtolT75dwAAAAEAAAAAAAAAAgAAAA8AAAADZmVlAAAAABIAAAAAAAAAANYEs13EIzRl1cvqRmjJ8vSOOnk2NnBa+zmY+v5M3DLmAAAACgAAAAAAAAAAAAAAAAwz9bEAAAACAAAAAAAAAAEltPzYWa7C+mNIQ4xImzw8EMmLbSG+T9PLMMtolT75dwAAAAEAAAAAAAAAAgAAAA8AAAADZmVlAAAAABIAAAAAAAAAANYEs13EIzRl1cvqRmjJ8vSOOnk2NnBa+zmY+v5M3DLmAAAACv////////////////5od1AAAAAA",
+  "metaFrom": "rpc",
+  "metaNote": null,
+  "feeMetaXdr": "AAAAAgAAAAMD8GXXAAAAAAAAAADWBLNdxCM0ZdXL6kZoyfL0jjp5NjZwWvs5mPr+TNwy5gAAAAAPs/r9A9Ij5AAAAAgAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAAPvmjoAAAAAayMZ2QAAAAAAAAABA/Bl4gAAAAAAAAAA1gSzXcQjNGXVy+pGaMny9I46eTY2cFr7OZj6/kzcMuYAAAAAA4AFTAPSI+QAAAAIAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAwAAAAAD75o6AAAAAGsjGdkAAAAA",
+  "feeMetaFrom": "horizon",
+  "fetchedFrom": "rpc",
+  "explorer": "https://stellar.expert/explorer/public/tx/5c9368e1bf5cb9e590a21eb02b94d06cdf8061ee9f515f9629296d0a49c11bf7",
+  "archivedAt": "2026-12-24T15:38:53.723Z",
+  "caption": "Rent: ExtendFootprintTTL on the pubnet v0.1.0 contract code entry (wasm 155eb31c...), sourced and paid by the operator account; live until ledger 69196769",
+  "deliverable": "SOW3-D3",
+  "decoded": {
+    "hash": "5c9368e1bf5cb9e590a21eb02b94d06cdf8061ee9f515f9629296d0a49c11bf7",
+    "innerHash": null,
+    "status": "success",
+    "resultCode": {
+      "tx": "txSuccess",
+      "inner": null,
+      "operations": [
+        "extendFootprintTtlSuccess"
+      ],
+      "contractError": null
+    },
+    "sourceAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+    "feeAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+    "feeBump": false,
+    "feeChargedStroops": "178023681",
+    "operations": [
+      {
+        "type": "extendFootprintTtl",
+        "source": null,
+        "contract": null,
+        "function": null,
+        "args": null
+      }
+    ],
+    "auth": [],
+    "summary": "One extendFootprintTtl operation. Fee 17.8023681 XLM paid by GDLAJM...NO4S. It succeeded.",
+    "caveats": []
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "hash": "07b771c8dfec476db581dc811402fdcbc3138029f79511993427829fece4a512",
+  "chainId": "stellar",
+  "network": "stellar:pubnet",
+  "ledger": 66034234,
+  "createdAt": "2026-12-16T23:08:09.000Z",
+  "status": "success",
+  "resultCode": {
+    "tx": "txSuccess",
+    "inner": null,
+    "operations": [
+      "extendFootprintTtlSuccess"
+    ],
+    "contractError": null
+  },
+  "sourceAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+  "feeAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+  "feeChargedStroops": "1405009",
+  "envelopeXdr": "AAAAAgAAAADWBLNdxCM0ZdXL6kZoyfL0jjp5NjZwWvs5mPr+TNwy5gAYub8D0iPkAAAACAAAAAAAAAAAAAAAAQAAAAAAAAAZAAAAAAAvdf8AAAABAAAAAAAAAAEAAAAGAAAAAXq8XKpU1DHITPJd4XDNjChQmkvAyT9DvktKmEmBUfyrAAAAFAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAYuVsAAAABTNwy5gAAAEDDeRf/uIi2P4Rm4SrGkmVUYuCVR68LmaFMRcH7gDUqKQcIrkB4+HQuo2BKVMum8ltLgtRqBXKmhkXxgriuNjkE",
+  "resultXdr": "AAAAAAAVcFEAAAAAAAAAAQAAAAAAAAAZAAAAAAAAAAA=",
+  "resultMetaXdr": null,
+  "metaFrom": null,
+  "metaNote": "Horizon does not serve result meta, and Soroban RPC no longer holds this transaction (it keeps about a week).",
+  "feeMetaXdr": "AAAAAgAAAAMD0vFHAAAAAAAAAADWBLNdxCM0ZdXL6kZoyfL0jjp5NjZwWvs5mPr+TNwy5gAAAAAA4rTmA9Ij5AAAAAcAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAAPS8UcAAAAAapDatgAAAAAAAAABA++aOgAAAAAAAAAA1gSzXcQjNGXVy+pGaMny9I46eTY2cFr7OZj6/kzcMuYAAAAAAMn7JwPSI+QAAAAHAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAwAAAAAD0vFHAAAAAGqQ2rYAAAAA",
+  "feeMetaFrom": "horizon",
+  "fetchedFrom": "horizon",
+  "explorer": "https://stellar.expert/explorer/public/tx/07b771c8dfec476db581dc811402fdcbc3138029f79511993427829fece4a512",
+  "archivedAt": "2026-12-24T15:38:51.669Z",
+  "caption": "Rent: ExtendFootprintTTL on the pubnet vault's contract instance (CB5LYXFK...), sourced and paid by the operator account; live until ledger 69144633",
+  "deliverable": "SOW3-D3",
+  "decoded": {
+    "hash": "07b771c8dfec476db581dc811402fdcbc3138029f79511993427829fece4a512",
+    "innerHash": null,
+    "status": "success",
+    "resultCode": {
+      "tx": "txSuccess",
+      "inner": null,
+      "operations": [
+        "extendFootprintTtlSuccess"
+      ],
+      "contractError": null
+    },
+    "sourceAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+    "feeAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+    "feeBump": false,
+    "feeChargedStroops": "1405009",
+    "operations": [
+      {
+        "type": "extendFootprintTtl",
+        "source": null,
+        "contract": null,
+        "function": null,
+        "args": null
+      }
+    ],
+    "auth": [],
+    "summary": "One extendFootprintTtl operation. Fee 0.1405009 XLM paid by GDLAJM...NO4S. It succeeded.",
+    "caveats": []
+  }
+}
