@@ -121,6 +121,12 @@ try {
 // A desktop viewport so responsive branches render their fuller markup; the
 // content is what matters here, not the layout that gets baked in.
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+// The snapshot is taken against a static server with no backend behind it, so a page that
+// reads the backend when it opens would store "the read failed" as its content. The flag lets
+// such a page keep its reads out of the stored copy (src/routes/Status.tsx does).
+await ctx.addInitScript(() => {
+  window.__A_IDENTITY_SNAPSHOT__ = true
+})
 
 const problems = []
 let written = 0

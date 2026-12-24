@@ -384,20 +384,61 @@ const row = (list, r) => {
   return r
 }
 
+/** What a thrown value says. A JSON-RPC error arrives as a bare object, which String() would print as [object Object]. */
+const say = (e) => (e instanceof Error ? e.message : typeof e === 'object' && e !== null ? JSON.stringify(e) : String(e))
+
+/**
+ * One read, one simulation or one send, tried again when the node itself does not answer.
+ *
+ * A public RPC node drops a request now and then: on 2026-12-24 mainnet answered one vault read
+ * in four with a bare error object. A run that has already moved money must not end on that, so
+ * every call that is safe to repeat goes through here: reads, simulations, and the send of an
+ * already signed transaction (the same bytes twice are one transaction). A refusal the contract
+ * itself gives in simulation is an answer, not a failure of the node, and is never tried again.
+ */
+async function retry(what, fn, tries = 5) {
+  let last
+  for (let i = 0; i < tries; i += 1) {
+    try {
+      return await fn()
+    } catch (e) {
+      last = e
+      if (e instanceof Error && /HostError/.test(e.message)) throw e
+      if (i + 1 < tries) await sleep(2000 * (i + 1))
+    }
+  }
+  throw new Error(`${what} did not answer in ${tries} tries: ${say(last)}`)
+}
+
 async function waitFor(hash) {
-  let got = await server.getTransaction(hash)
+  const read = () => retry('reading the transaction', () => server.getTransaction(hash))
+  let got = await read()
   for (let i = 0; i < 60 && got.status === rpc.Api.GetTransactionStatus.NOT_FOUND; i += 1) {
     await sleep(1500)
-    got = await server.getTransaction(hash)
+    got = await read()
   }
   return got
 }
 
 /** Submit a signed transaction and describe how it ended, from the network's own answer. */
 async function land(tx, calledContract) {
-  const sent = await server.sendTransaction(tx)
-  if (sent.status === 'ERROR') {
-    return { landed: false, txHash: sent.hash, onLedger: 'REJECTED_BEFORE_LEDGER', detail: sent.errorResult?.result?.type ?? 'rejected by the node' }
+  let sent
+  for (let attempt = 0; ; attempt += 1) {
+    sent = await retry('sending the transaction', () => server.sendTransaction(tx))
+    // A busy node answers TRY_AGAIN_LATER and keeps nothing: the same signed bytes go again.
+    if (sent.status === 'TRY_AGAIN_LATER' && attempt < 8) {
+      await sleep(4000)
+      continue
+    }
+    if (sent.status !== 'ERROR') break
+    // A refusal is believed only after the ledger is asked: a send that went out twice (its first
+    // answer lost) is refused as its own repeat once the first one landed, and a node a ledger
+    // behind refuses a sequence number that is in fact the next one. So the same bytes go again,
+    // twice at most, before the run says the network rejected them.
+    const seen = await retry('reading the transaction', () => server.getTransaction(sent.hash)).catch(() => null)
+    if (seen && seen.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) break
+    if (attempt >= 2) return { landed: false, txHash: sent.hash, onLedger: 'REJECTED_BEFORE_LEDGER', detail: sent.errorResult?.result?.type ?? 'rejected by the node' }
+    await sleep(3000)
   }
   const got = await waitFor(sent.hash)
   if (got.status === rpc.Api.GetTransactionStatus.NOT_FOUND) return { landed: false, txHash: sent.hash, onLedger: 'NOT_FOUND', detail: 'not seen within 90 seconds' }
@@ -419,18 +460,18 @@ async function land(tx, calledContract) {
 
 /** Build one Soroban call with a real footprint (simulate, assemble) and sign it. Throws when simulation refuses. */
 async function buildCall(kp, op, sequence) {
-  const account = sequence != null ? new Account(kp.publicKey(), sequence) : await server.getAccount(kp.publicKey())
+  const account = sequence != null ? new Account(kp.publicKey(), sequence) : await retry('reading the account', () => server.getAccount(kp.publicKey()))
   const tx = new TransactionBuilder(account, { fee: INCLUSION_FEE, networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(600).build()
-  const prepared = await server.prepareTransaction(tx)
+  const prepared = await retry('simulating the call', () => server.prepareTransaction(tx))
   prepared.sign(kp)
   return prepared
 }
 
 /** What a plain client sees for a refused call: a simulation error, no transaction. */
 async function simulateRefusal(source, op, calledContract) {
-  const account = await server.getAccount(source)
+  const account = await retry('reading the account', () => server.getAccount(source))
   const tx = new TransactionBuilder(account, { fee: INCLUSION_FEE, networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(60).build()
-  const sim = await server.simulateTransaction(tx)
+  const sim = await retry('simulating the call', () => server.simulateTransaction(tx))
   if (!rpc.Api.isSimulationError(sim)) return { refused: false }
   const e = errorIn(sim.error, calledContract)
   return { refused: true, code: e?.code ?? null, name: e && e.ours ? (errorName(e.code) ?? null) : null }
@@ -441,7 +482,7 @@ async function view(contract, fn, args = []) {
     .addOperation(new Contract(contract).call(fn, ...args))
     .setTimeout(60)
     .build()
-  const sim = await server.simulateTransaction(tx)
+  const sim = await retry('simulating the call', () => server.simulateTransaction(tx))
   if (rpc.Api.isSimulationError(sim)) throw new Error(`${fn} could not be read: ${sim.error}`)
   return scValToNative(sim.result.retval)
 }
@@ -456,7 +497,10 @@ async function chainStep({ step, actor, what, call, tx, calledContract, expect, 
   const r = await land(tx, calledContract)
   const matched = r.landed && r.onLedger === expect && (!expectError || r.typedError?.name === expectError)
   const status = !matched ? 'UNEXPECTED' : expect === 'FAILED' ? 'REFUSED_ON_LEDGER' : 'SUCCESS'
-  row(report.steps, { step, actor, what, status, expected: expectError ? `${expect} with ${expectError}` : expect, call, caption: caption ?? null, ...strip(r) })
+  // The caption says what the step showed, so a step that did not end as expected carries none:
+  // the run 1 report of 2026-12-24 printed "the ledger refused the payment with Frozen" for a
+  // payment that never reached a ledger.
+  row(report.steps, { step, actor, what, status, expected: expectError ? `${expect} with ${expectError}` : expect, call, caption: matched ? (caption ?? null) : null, ...strip(r) })
   if (!matched) throw new Error(`step ${step} ended ${r.onLedger}${r.typedError ? ` (${r.typedError.name ?? `#${r.typedError.code}`})` : ''}${r.detail ? `: ${r.detail}` : ''}, expected ${expect}${expectError ? ` with ${expectError}` : ''}`)
   return r
 }
@@ -471,7 +515,7 @@ function writeReport() {
     ['| Step | Who | What | Result | Typed error | Transaction | Ledger | Fee (stroops) | Closed at (UTC) |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- |']
       .concat(rows.map((r) => `| ${r.step} | ${r.actor} | ${cell(r.what)} | ${r.status} | ${r.typedError ? `${r.typedError.name ?? ''} (#${r.typedError.code})` : ''} | ${link(r)} | ${r.ledger ?? ''} | ${r.feeChargedStroops ?? ''} | ${r.createdAt ?? ''} |`))
       .join('\n')
-  const captions = report.steps.filter((r) => r.txHash && r.caption).map((r) => `- Step ${r.step}, ${r.explorerUrl} : ${r.caption}`)
+  const captions = report.steps.filter((r) => r.explorerUrl && r.caption).map((r) => `- Step ${r.step}, ${r.explorerUrl} : ${r.caption}`)
   const md = [
     `# ${report.title}, ${report.startedAt.slice(0, 10)}`,
     '',
@@ -611,9 +655,9 @@ async function attachFacts(agentPub) {
   let state = null
   let stateError = null
   try {
-    state = await createStellarAdapter(chain).readVault(VAULT, {})
+    state = await retry('reading the vault', () => createStellarAdapter(chain).readVault(VAULT, {}), 4)
   } catch (e) {
-    stateError = e instanceof Error ? e.message : String(e)
+    stateError = say(e)
   }
   const vaultWasm = await contractWasmHash(VAULT)
   const build = vaultWasm ? allKnown.find((k) => k.hash.toLowerCase() === vaultWasm) : undefined
@@ -696,11 +740,20 @@ async function attachPrepared() {
   process.exit(0)
 }
 
-/** As buildCall, with a longer validity: the payment the agent holds while the owner freezes in the wallet. */
-async function buildHeldCall(kp, op) {
-  const account = await server.getAccount(kp.publicKey())
+/**
+ * As buildCall, with a longer validity: the payment the agent holds while the owner freezes in the wallet.
+ *
+ * The sequence is handed in, never read here. Right after the refused payment lands, a public RPC
+ * node can still answer with the sequence from before it: on 2026-12-24 mainnet did, the held
+ * payment was built on a number the refusal had already used, and the node rejected it with
+ * txBadSeq before any ledger saw it. The run knows the number: the purchase and the refusal took
+ * the two before it.
+ */
+async function buildHeldCall(kp, op, sequence) {
+  if (sequence == null) throw new Error('the held payment needs the sequence the run has reached')
+  const account = new Account(kp.publicKey(), sequence)
   const tx = new TransactionBuilder(account, { fee: INCLUSION_FEE, networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(HELD_PAYMENT_TIMEOUT).build()
-  const prepared = await server.prepareTransaction(tx)
+  const prepared = await retry('simulating the call', () => server.prepareTransaction(tx))
   prepared.sign(kp)
   return prepared
 }
@@ -931,7 +984,7 @@ async function attachRun() {
     // ── steps 4 and 5: two payments built against the same ledger state ────────────
     // As in the full mode: A is the purchase, B a second payment at the vault's own ceiling.
     // Each is inside the policy alone; B lands on top of A and the ledger refuses it.
-    const agentAccount = await server.getAccount(agentPub)
+    const agentAccount = await retry('reading the agent account', () => server.getAccount(agentPub))
     const seq = BigInt(agentAccount.sequenceNumber())
     const payA = await buildCall(agent, v.call('pay', addr(payTo), i128(PRICE)), seq.toString())
     const payB = await buildCall(agent, v.call('pay', addr(payTo), i128(CEILING)), (seq + 1n).toString())
@@ -940,8 +993,18 @@ async function attachRun() {
 
     const header = Buffer.from(JSON.stringify({ x402Version: 2, scheme: 'exact', network: chain.caip2, payload: { txHash: paid.txHash, from: VAULT } })).toString('base64')
     let served = null
+    let lostAnswer = null
     for (let i = 0; i < 6; i += 1) {
-      const res = await fetch(q.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'PAYMENT-SIGNATURE': header }, body: JSON.stringify({ agentId: TOOL_AGENT }), signal: AbortSignal.timeout(90000) })
+      let res
+      try {
+        res = await fetch(q.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'PAYMENT-SIGNATURE': header }, body: JSON.stringify({ agentId: TOOL_AGENT }), signal: AbortSignal.timeout(90000) })
+      } catch (e) {
+        // The payment is on the ledger by now, so an answer lost on the way is asked for again.
+        lostAnswer = say(e)
+        served = { httpStatus: null, body: { reason: `no answer from the rail: ${lostAnswer}` } }
+        await sleep(4000)
+        continue
+      }
       const body = await res.json().catch(() => ({}))
       served = { httpStatus: res.status, body }
       if (res.status === 200) break
@@ -949,7 +1012,12 @@ async function attachRun() {
       await sleep(4000)
     }
     const settlement = served.body?.settlement ?? served.body?.result?._meta?.settlement ?? served.body?._meta?.settlement ?? null
-    const servedOk = served.httpStatus === 200
+    // One payment is redeemed once. When the rail redeemed it and its answer was lost on the way,
+    // asking again gets "already redeemed": the check was paid for and the run goes on, with
+    // that said in the report rather than hidden behind a plain SUCCESS.
+    const redeemedUnseen = lostAnswer != null && served.httpStatus !== 200 && /already been redeemed/i.test(JSON.stringify(served.body ?? {}))
+    if (redeemedUnseen) report.found.push(`Step 4b: the rail's first answer was lost on the way (${lostAnswer}). Asked again, the rail said this payment had already been redeemed, so the check was paid for and redeemed, and its answer never reached the agent.`)
+    const servedOk = served.httpStatus === 200 || redeemedUnseen
     row(report.steps, {
       step: '4b', actor: 'agent', what: `the agent redeems that payment on the x402 rail and is served the ${TOOL} check`,
       status: servedOk ? 'SUCCESS' : 'UNEXPECTED', expected: 'HTTP 200', call: callOf('4b'),
@@ -959,7 +1027,7 @@ async function attachRun() {
     })
     if (!servedOk) throw new Error(`the rail answered ${served.httpStatus} for a payment that landed (${served.body?.reason ?? served.body?.error ?? 'no reason given'})`)
 
-    const simB = await simulateRefusal(agentPub, v.call('pay', addr(payTo), i128(CEILING)), VAULT)
+    const simB = await simulateRefusal(agentPub, v.call('pay', addr(payTo), i128(CEILING)), VAULT).catch(() => ({ refused: false })) // context only: never ends the run
     const refusedB = await chainStep({
       step: '5', actor: 'agent', what: `a payment outside the limit: ${human(CEILING)} more ${U} would take the day to ${human(SPENT + PRICE + CEILING)}, over the ${human(CAP)} daily cap. Submitted, and refused by the ledger`,
       call: callOf('5'), calledContract: VAULT, tx: payB, expect: 'FAILED', expectError: 'DailyCapExceeded',
@@ -968,7 +1036,9 @@ async function attachRun() {
     row(report.steps, { step: '5-sim', actor: 'agent', what: 'the same payment tried the plain way: refused in simulation, so no transaction exists', status: 'SIMULATED', expected: 'a simulation refusal with DailyCapExceeded', typedError: simB.refused ? { code: simB.code, name: simB.name, source: 'simulation only' } : null, note: 'Context only. A refusal that exists only in simulation is not evidence; the row above is.' })
 
     // ── step 6: the owner freezes in the wallet, the agent's held payment is refused ──
-    const payC = await buildHeldCall(agent, v.call('pay', addr(payTo), i128(PRICE)))
+    // seq is the agent account before the purchase: the purchase took seq + 1 and the refusal seq + 2
+    // (a failed transaction uses its number too), so the held payment is built on seq + 2 and carries seq + 3.
+    const payC = await buildHeldCall(agent, v.call('pay', addr(payTo), i128(PRICE)), (seq + 2n).toString())
     console.log(`NOW FREEZE THE VAULT IN YOUR WALLET (the script waits up to ${WAIT_FREEZE} seconds)`)
     const frozenSeen = await pollUntil(WAIT_FREEZE, async () => (await view(VAULT, 'frozen')) === true)
     if (!frozenSeen) {
@@ -988,11 +1058,11 @@ async function attachRun() {
     row(report.steps, {
       step: '6b', actor: 'agent', what: `the agent's next payment (${human(PRICE)} ${U}, inside every limit, built before the freeze) is submitted and refused by the ledger`,
       status: matchedC ? 'REFUSED_ON_LEDGER' : 'UNEXPECTED', expected: 'FAILED with Frozen', call: callOf('6b'),
-      caption: "FAILED is the evidence here, not a bug: the vault is frozen, so the ledger refused the agent's payment with Frozen. No USDC moved.", ...strip(rC),
+      caption: matchedC ? "FAILED is the evidence here, not a bug: the vault is frozen, so the ledger refused the agent's payment with Frozen. No USDC moved." : null, ...strip(rC),
     })
     if (!matchedC) throw new Error(`step 6b ended ${rC.onLedger}${rC.typedError ? ` (${rC.typedError.name ?? `#${rC.typedError.code}`})` : ''}${rC.detail ? `: ${rC.detail}` : ''}, expected FAILED with Frozen`)
-    const simC = await simulateRefusal(agentPub, v.call('pay', addr(payTo), i128(PRICE)), VAULT)
-    const frozenRead = await view(VAULT, 'frozen')
+    const simC = await simulateRefusal(agentPub, v.call('pay', addr(payTo), i128(PRICE)), VAULT).catch(() => ({ refused: false })) // context only: never ends the run
+    const frozenRead = await view(VAULT, 'frozen').catch(() => null)
     row(report.steps, { step: '6-sim', actor: 'agent', what: 'a fresh payment while frozen: refused in simulation, so no transaction exists', status: 'SIMULATED', expected: 'a simulation refusal with Frozen', typedError: simC.refused ? { code: simC.code, name: simC.name, source: 'simulation only' } : null, frozenReadsAs: frozenRead, note: 'Context only.' })
 
     // ── step 7: the owner unfreezes and withdraws in the wallet ────────────────────
@@ -1004,7 +1074,7 @@ async function attachRun() {
     const withdrawTx = await findOwnerTx((t) => t.kind === 'withdraw' && after(t), emptied ? 10 : 1, true)
     const withdrawals = history.txs.filter((t) => t.kind === 'withdraw' && after(t))
     ownerRow('7b', withdrawTx ? `the owner withdrew ${human(withdrawTx.amountRaw)} ${U} to ${withdrawTx.to === owner ? 'its own account' : withdrawTx.to}` : 'the owner withdrew the rest in the wallet', withdrawTx, withdrawTx ? `SUCCESS: ${human(withdrawTx.amountRaw)} ${U} left the vault, signed in the wallet.` : null, withdrawals.length > 1 ? { otherWithdrawals: withdrawals.slice(1).map((w) => ({ txHash: w.txHash, amountRaw: w.amountRaw })) } : {})
-    const state = await createStellarAdapter(chain).readVault(VAULT, {})
+    const state = await retry('reading the vault back', () => createStellarAdapter(chain).readVault(VAULT, {}))
     const asExpected = BigInt(state.balanceRaw) === 0n && state.frozen === false
     row(report.steps, { step: '7-read', actor: 'anyone', what: 'the vault read back after the journey', status: 'READ', expected: 'balance 0, not frozen', asExpected, vaultState: { balanceRaw: state.balanceRaw, frozen: state.frozen, spentTodayRaw: state.spentTodayRaw, dailyCapRaw: state.dailyCapRaw, autoApproveMaxRaw: state.autoApproveMaxRaw, allowlistEnabled: state.allowlistEnabled, owner: state.owner, operator: state.operator, readAtLedger: state.ledger ?? null } })
     if (!asExpected) {

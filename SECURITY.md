@@ -74,10 +74,12 @@ retired (see [Retired addresses](#retired-addresses)). Stellar
 pubnet stopped being hypothetical on 2026-08-24, when burner keys were funded there, a
 contract was deployed and 1 USDC moved through it, and it stopped being a vault-only story
 on 2026-08-27, when the first x402 sale settled on that network. Those pubnet burners are
-separate from `STELLAR_PUBNET_SIGNER_SECRET` and are named in
-`soroban/releases/pubnet-v0.1.0.json`; the owner account among them was raised to a 2-of-3
-multisig on 2026-08-25, so it is the one key in this document that a single compromise does
-not spend.
+named in `soroban/releases/pubnet-v0.1.0.json`. One of them, the vault operator
+`GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S`, is the account
+`STELLAR_PUBNET_SIGNER_SECRET` decodes to on the hosted deployment since 2026-12-24 (see
+[Stellar operational posture](#stellar-operational-posture)); the owner account among them
+was raised to a 2-of-3 multisig on 2026-08-25, so it is the one key in this document that a
+single compromise does not spend.
 
 ### Payment-rail keys, on top of the chain signers
 
@@ -87,7 +89,7 @@ not spend.
 | `X402_3009_BUYER_KEY` / `CELO_BUYER_KEY` | Our own buyer wallet, one key under both names. It pays our own rails in self-tests, so every payment it makes is labeled internal, never external demand. Only scripts on the founder's machine read it (`mcp/.env`); it is not set on the server, which needs neither name because both addresses are committed in [`mcp/src/arc-owner-vault.ts`](mcp/src/arc-owner-vault.ts). Since 2026-11-17 its address is `0x312963475c508Eff66951b77989ca459CA41268F`, a new random key made for this role only. Until then it was `0x8C8D9cd12d8896A40cf2115Ee731258Bb4983349`. The old address is not retired: it stays ours and on every internal payer list, and it is still the operator of the three launch-day vaults (session keys valid to 2027-01-15 on Arc Mainnet and 2027-01-07 on Robinhood Chain, lapsed 2026-11-15 on Arbitrum One), so do not fund those vaults. On 2026-11-18 its leftover balance moved to the founder's wallet `0xCB8824ffAF30687E36374C08eC52298b62871bdf`: 0.149355 USDC on Arc Mainnet (tx `0x120e54e05642ef1ff6e0d54d089cd95c0fc3014d10d6893ef4c15921db7c58b4`), and 0.225 USDC plus 0.378932 CELO on Celo (txs `0x64ac9183baa20be865f93d7d172371093f5aa4a13ec31d283d4b1ff2e664170a` and `0x6a18fe390b151fda451177dccfdeffd16aa16e91483280a96a0b7d13c8806936`). It still holds 0.48279 USDG on Robinhood Chain and 0.006 USDC in Circle Gateway on Arc, plus gas dust. |
 | `X402_STELLAR_TESTNET_FEE_PAYER` | Pays the network fee for every Stellar settlement we broadcast. **Live in production since 2026-08-24.** |
 | `X402_STELLAR_PUBNET_FEE_PAYER` | The same role on pubnet, spending **real value** on every mainnet Stellar sale. **Set on the hosted deployment**, which `/api/x402/stellar/status` answers for itself; without it the pubnet rail is fail-closed. Since 2026-09-15 its value is the dedicated XLM-only account `GAFVDEN6BC52WWPRPINOVENMXW3FU4LCSVVVA5C67RLPG4GAK6BE4SXY`; the first two mainnet sales (2026-08-27 and 2026-08-28) were broadcast by the vault operator key, before that split. See [Stellar operational posture](#stellar-operational-posture) below. |
-| `X402_STELLAR_TESTNET_OZ_KEY` / `X402_STELLAR_PUBNET_OZ_KEY` | OpenZeppelin Channels API keys, the fallback broadcaster. |
+| `X402_STELLAR_TESTNET_OZ_KEY` / `X402_STELLAR_PUBNET_OZ_KEY` | OpenZeppelin Channels API keys, the fallback broadcaster of the x402 rail and the credential of the passkey relay (`POST /api/stellar/passkey/relay`). API keys of a third-party relayer, not Stellar account keys: they sign nothing. The pubnet one is set on the hosted deployment since 2026-12-24. |
 | `CCTP_EVM_SIGNER_KEY` | The only key the Stellar CCTP bridge signs with on an EVM chain. It used to fall back to that chain's own signer, so an executed bridge could burn USDC from `ARC_SIGNER_KEY`; it no longer can. Unset means every EVM step comes back prepared. |
 | `CCTP_STELLAR_TESTNET_SECRET` / `CCTP_STELLAR_PUBNET_SECRET` | Dedicated Stellar bridging seeds, never the vault operator or a fee payer. The pubnet one moves **real value** once `CCTP_STELLAR_ALLOW_MAINNET=true`. |
 | `CCTP_BRIDGE_OPERATORS` | Not a key, and privileged anyway: the session subjects allowed to make the server EXECUTE a bridge. Unset means nobody. Any verified session may still ask for the prepared steps, which broadcast nothing. |
@@ -300,7 +302,7 @@ the first one is tracked as an open audit finding rather than a settled decision
 
 Stellar is the chain where a contract of ours holds value, so the key layout there deserves
 to be written down rather than inferred from env var names. Everything below is current as
-of 2026-09-15.
+of 2026-09-15, except the entry about the operator key, which is dated 2026-12-24.
 
 - **The pubnet fee payer is an account of its own; testnet still shares one.** Since
   2026-09-15 `X402_STELLAR_PUBNET_FEE_PAYER` is the dedicated XLM-only account
@@ -320,6 +322,32 @@ of 2026-09-15.
   operator `GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6`, which
   `mcp/scripts/stellar-key-roles.mjs` reports as a warning. That one is test money.
 
+- **The pubnet operator key is on the server, and in a local keystore (2026-12-24).**
+  Since 2026-12-24 at about 17:49 UTC `STELLAR_PUBNET_SIGNER_SECRET` is set on the hosted
+  deployment, together with the relayer key `X402_STELLAR_PUBNET_OZ_KEY`. Its account is the
+  vault operator `GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S`, and the same key
+  is also in the founder's local Stellar CLI keystore, so it is on the founder's machine as
+  well as on the server. It is the general signer of the pubnet descriptor: with it set, the
+  backend signs, sources and pays for the Stellar pubnet vault writes it executes, on the
+  passkey path and in the agent platform's own vault code (`mcp/src/platform/vault.ts`); x402
+  settlements and the CCTP bridge have keys of their own. On the passkey path that is the
+  deploy of a
+  user's vault (as its operator, never its owner), an optional seed out of the operator's
+  own USDC (at most 0.02 USDC a vault and 1 USDC in 24 hours), and `pay()` on
+  `POST /api/stellar/passkey/agent-pay` (at most 0.01 USDC a request, only on a vault of one
+  of our builds whose operator is this account, whose owner is a passkey smart account and
+  whose allowlist is on; every vault the registry records is refused by id). It holds no
+  owner power over any vault, the vault contract applies the owner's limits to every `pay()`,
+  and it still does not broadcast x402 settlements while the dedicated fee payer above is
+  set. What a leak would cost is the account's own balance (about 10.55 XLM and 0.4 USDC on
+  2026-12-24, after it opened a USDC trustline that day) plus each operated vault's daily
+  cap: 1 USDC a day on the flagship vault and 0.01 USDC a day on the founder's journey vault
+  `CCDUKAAC7UEBVW7YH6IUBFKBPAVKRHQAUADHKSJQNNDSJ655LLKKTIIQ`. The public read
+  `/api/stellar/passkey/status?network=stellar:pubnet` names both settings and whether each
+  is set, and returns no key; on 2026-12-24 at 18:19 UTC it reported every step ready. No
+  passkey journey has been run on pubnet yet, and the key has not been rotated since it was
+  set. The per-key record is in `docs/chains/stellar-custody.mdx`.
+
 - **The owner multisig's three signers are in one keystore.** The pubnet vault owner was
   raised to a 2-of-3 multisig on 2026-08-25, which is what stops a single compromised key
   from moving the vault's balance. All three signers currently live in the same local
@@ -331,9 +359,11 @@ of 2026-09-15.
   archived when its rent lapses, and this one only re-extends its own TTL once fewer than
   1,036,800 ledgers remain: sixty days as the contract counts them, at 17,280 ledgers a day,
   and sixty days of wall time too at the 5.0 s close both networks have run since
-  mid-September (re-measured 2026-10-11). The pubnet vault's instance, live until ledger
-  66,177,017, archives around **2026-12-25** unless it is touched, so the action window
-  opens around **2026-10-26**. An earlier version of this entry said 2027-01-06 and
+  mid-September (re-measured 2026-10-11). The pubnet vault's instance was live until ledger
+  66,177,017, which would have archived it around **2026-12-25**; it was extended on
+  2026-12-16 and now reads live until ledger 69,144,633, around **2027-06-14** (the
+  extension and the calendar are on the Stellar operations page,
+  `docs/chains/stellar-operations.mdx`). An earlier version of this entry said 2027-01-06 and
   2026-10-31, from a 5.625 s close measured on 2026-08-24. The weekly workflow
   `.github/workflows/stellar-ops.yml` goes red at 45 days remaining, and also audits
   key-role overlap and allowlist drift, so none of the three depends on anyone

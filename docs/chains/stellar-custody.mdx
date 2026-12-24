@@ -40,9 +40,11 @@ Account `GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5`, read 2026-12
 | High | 2 | Two signers are needed to add or remove a signer or change these thresholds. |
 
 - Each signer has weight 1, so any two of the three can act and no single one can.
-- The account was last changed at ledger 64155317 (2026-08-27). It holds 2.9966381 XLM and
-  0.9530000 USDC. Of the XLM, 2.5 is the network's minimum reserve for this account (two
-  extra signers and one trustline), which leaves about 0.49 XLM for fees.
+- The account's signers and thresholds were last changed at ledger 64155317 (2026-08-27).
+  It holds 2.9966381 XLM and 0.9540000 USDC, read at 18:20 UTC; the USDC figure moves,
+  because this account receives our mainnet sales. Of the XLM, 2.5 is the network's minimum
+  reserve for this account (two extra signers and one trustline), which leaves about
+  0.49 XLM for fees.
 - The account has no home domain set.
 
 **What is known about where the signer keys are kept.** The last written statement is in
@@ -53,14 +55,19 @@ machine. Whether that has changed since is not known to the author of this page.
 "Device class" column is therefore left for the founder to fill in (for example: hardware
 wallet, laptop keystore, phone wallet, offline paper), one row per signer, with the date.
 
+What can be checked from outside: the backend's two public status reads name the mainnet
+accounts it signs vault calls and settlements with, the operator and the fee payer of the
+next section, and neither is one of these three signers.
+
 ## Operator and fee-payer accounts
 
-Read 2026-12-24. Both are ordinary single-key accounts: the account's own key with weight
-1, and all three thresholds at 0, which on Stellar means that one key is enough.
+Read 2026-12-24 at about 18:20 UTC. Both are ordinary single-key accounts: the account's
+own key with weight 1, and all three thresholds at 0, which on Stellar means that one key
+is enough. They are two different accounts with two different keys.
 
-| Role | Account (public key) | Signers | Thresholds (low / medium / high) | Balance | Where the secret is used | Device class |
+| Role | Account (public key) | Signers | Thresholds (low / medium / high) | Balance | Where the secret is kept | Device class |
 | --- | --- | --- | --- | --- | --- | --- |
-| Operator of the mainnet vault | `GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S` | itself, weight 1 | 0 / 0 / 0 | 23.4874563 XLM | Backend hosting setting `STELLAR_PUBNET_SIGNER_SECRET`, per SECURITY.md | to be recorded by the founder |
+| Operator of the mainnet vault | `GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S` | itself, weight 1 | 0 / 0 / 0 | 10.5510823 XLM and 0.4000000 USDC | On the founder's machine (the local Stellar CLI keystore) and, since 2026-12-24 at about 17:49 UTC, in the backend hosting setting `STELLAR_PUBNET_SIGNER_SECRET` | the founder's computer, and a hosting setting |
 | Mainnet fee payer | `GAFVDEN6BC52WWPRPINOVENMXW3FU4LCSVVVA5C67RLPG4GAK6BE4SXY` | itself, weight 1 | 0 / 0 / 0 | 2.9976521 XLM | Backend hosting setting `X402_STELLAR_PUBNET_FEE_PAYER`, named by the live status endpoint | to be recorded by the founder |
 
 - The operator address was read from the vault itself (`operator`), and matches the
@@ -68,12 +75,105 @@ Read 2026-12-24. Both are ordinary single-key accounts: the account's own key wi
 - The fee payer address was read from
   `https://a-identity-backend.onrender.com/api/x402/stellar/status`. It has been a separate
   account from the operator since 2026-09-15. The fee payer holds XLM only.
+- The operator account opened a USDC trustline on 2026-12-24 in transaction
+  [4fb28040...](https://stellar.expert/explorer/public/tx/4fb28040b07d38881a90069500e013f008b186990e92e36f65279df6c0aa902d)
+  (successful, ledger 66168255), so that it can hold USDC: it seeds passkey demo vaults
+  from its own balance, and it is to be the buyer of the paywall kit's first mainnet paid
+  call, which has not happened at the time of writing.
 - Both of these keys sit on a server and sign without a person. That is why neither has any
-  owner power: the most the operator can spend is the vault's daily cap (1 USDC per day on
-  this vault), and the fee payer can only spend its own XLM.
+  owner power over a vault. What the operator key can reach is its own account balance (the
+  row above) and, in each vault that names it as operator, payments inside the limits that
+  vault's owner set: at most 1 USDC per day on the vault at the top of this page. The fee
+  payer can only spend its own XLM.
+- No rotation of either key is recorded since the operator key became a hosting setting.
+  The steps are in the [runbooks](/chains/stellar-runbooks).
 - On testnet one account, `GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6`, is
   still both the fee payer and a vault operator. That is test money and is reported as a
   warning by `mcp/scripts/stellar-key-roles.mjs`.
+
+### What the backend signs with the operator key
+
+`STELLAR_PUBNET_SIGNER_SECRET` is the general signer of the Stellar mainnet entry in our
+chain registry (`signerEnvVar` in `mcp/src/chains/registry.ts`, loaded by `stellarKeypair`
+in `mcp/src/chains/stellar/client.ts`). Whenever it is unset, a Stellar mainnet vault write
+the backend is asked for comes back as the exact call it would make, with nothing
+submitted. While it is set, those writes are signed and submitted by the operator account,
+which is also their source account and pays their network fee. The passkey path is not the
+only caller: the agent platform's own vault code (`mcp/src/platform/vault.ts`) uses the same
+signer, to deploy a vault for a platform agent with the account the caller names (or the
+caller's own wallet) as owner and this account as operator, and to call `pay()` on such a
+vault. It refuses to deploy a vault whose owner would be this account. This page does not
+list that path's limits. On the passkey
+path (`mcp/src/http/stellar-passkey-routes.ts`) the signer does three things:
+
+1. **The deploy of a new passkey vault.** The operator account is the source and fee payer
+   of the deploy. It is written into the new vault as its operator, never as its owner: the
+   owner is the user's passkey smart account. The backend pays for at most 100 deploys in
+   24 hours, and one per smart account.
+2. **The seed.** An optional USDC transfer out of the operator's own balance into the vault
+   it just deployed: at most 0.02 USDC per vault and 1 USDC in 24 hours.
+3. **`pay()` for the agent step** (`POST /api/stellar/passkey/agent-pay`): at most 0.01 USDC
+   per request, and only after the backend has read the vault and found all of these true:
+   the vault runs one of our published builds, its operator is this account, its token is
+   USDC, its owner is a smart account on the registry's account code, and its allowlist is
+   on. The vault then applies its own limits again, on the ledger.
+
+What the operator key cannot do:
+
+- **It is not the owner of any user's vault.** It cannot withdraw, change limits or the
+  allowlist, freeze or unfreeze, or replace the operator. On the passkey path those calls
+  are signed by the user's passkey in the browser and only forwarded by the relay.
+- **It cannot pay outside a vault's limits.** The vault contract refuses a payment over the
+  daily cap, over the per-payment limit, to a payee that is not allowlisted while the
+  allowlist is on, or while the vault is frozen.
+- **The public agent-pay endpoint refuses every vault our registry records**, which includes
+  the vault at the top of this page, and refuses any vault whose owner is an ordinary
+  account and not a passkey smart account.
+- **It does not sign or pay for x402 settlements.** Those are broadcast by the fee payer
+  account, as long as `X402_STELLAR_PUBNET_FEE_PAYER` is set. If that setting were ever
+  removed, the code would fall back to the operator key (`stellarFeePayer` in
+  `mcp/src/chains/stellar/client.ts`), so the two settings should be kept together.
+- **It does not pay the fee of a passkey-signed transaction.** The relayer does (next
+  section).
+
+### The operator is also the agent key of the reference journey vault
+
+On 2026-12-24 the founder, as the owner, created a vault from a browser wallet on the live
+site: `CCDUKAAC7UEBVW7YH6IUBFKBPAVKRHQAUADHKSJQNNDSJ655LLKKTIIQ`. Read from the contract on
+2026-12-24 at 18:20 UTC (ledger 66169003): `owner` is the founder's wallet account
+`GCX3NHMIXQPY2NEWS2HQB2I6CIEWDIEM65LZJ4OOYHRPLKAKGXWVGLAW`, `operator` is the operator
+account above, `daily_cap` is 0.01 USDC, and `allowlist_enabled` is true. The owner can
+change those limits at any time; while they stand, the most the operator key can move out
+of that vault is 0.01 USDC per day, and only to a payee its owner allowlisted. The agent
+steps of that journey were signed with the operator key by
+`mcp/scripts/stellar-journey.mjs`, run by hand on the founder's machine and not by the
+backend. The script reads the agent key from the environment variable
+`STELLAR_JOURNEY_PUBNET_AGENT_SECRET` and never holds an owner key. The public agent-pay
+endpoint refuses this vault, because its owner is an ordinary account. The machine-written
+reports of the journey runs are kept under
+[reports/stellar-journey](https://github.com/getA-Identity/A-Identity/tree/main/reports/stellar-journey).
+
+### The relayer key
+
+`X402_STELLAR_PUBNET_OZ_KEY` is not a Stellar account key. It is an API key for
+OpenZeppelin Channels, a third-party relayer, and it has been a backend hosting setting
+since 2026-12-24 at about 17:49 UTC. With it the backend's relay
+(`POST /api/stellar/passkey/relay`) forwards a passkey-signed request to the relayer, which
+puts it on the ledger from the relayer's own account and pays its network fee. The key
+signs nothing and has no authority over any vault or account: the transaction it forwards
+is valid only because the user's passkey signed it. What a leaked key would allow is
+requests sent to the relayer under our key. The backend itself commits at most 100
+forwarded requests in 24 hours.
+
+### What the public status read shows
+
+`GET https://a-identity-backend.onrender.com/api/stellar/passkey/status?network=stellar:pubnet`
+names each setting and says whether it is set, and names the operator's public account. It
+returns no key. Read on 2026-12-24 at 18:19 UTC it reported five of five steps ready:
+relay key set, operator key set (account `GDLAJM25...ONO4S`), account code current,
+verifier reachable, and budget store persistent. Ready means configured: at the time of
+writing no passkey journey has been run on mainnet, and the same read showed 0 deploys, 0
+seeds and 0 forwarded requests in the current 24 hour window.
 
 ## The vault's own state on the same day
 
@@ -121,6 +221,17 @@ stellar contract invoke --id CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6
 
 # Which account pays fees on each network
 curl -s https://a-identity-backend.onrender.com/api/x402/stellar/status
+
+# Which passkey settings are set on mainnet, and the operator's public account (no key is returned)
+curl -s "https://a-identity-backend.onrender.com/api/stellar/passkey/status?network=stellar:pubnet"
+
+# The reference journey vault's operator and daily cap (100000 is 0.01 USDC at 7 decimals)
+stellar contract invoke --id CCDUKAAC7UEBVW7YH6IUBFKBPAVKRHQAUADHKSJQNNDSJ655LLKKTIIQ \
+  --source-account GCX3NHMIXQPY2NEWS2HQB2I6CIEWDIEM65LZJ4OOYHRPLKAKGXWVGLAW \
+  --network mainnet --send no -- operator
+stellar contract invoke --id CCDUKAAC7UEBVW7YH6IUBFKBPAVKRHQAUADHKSJQNNDSJ655LLKKTIIQ \
+  --source-account GCX3NHMIXQPY2NEWS2HQB2I6CIEWDIEM65LZJ4OOYHRPLKAKGXWVGLAW \
+  --network mainnet --send no -- daily_cap
 ```
 
 ## Related pages

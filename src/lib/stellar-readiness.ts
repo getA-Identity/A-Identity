@@ -92,6 +92,95 @@ const JOURNEY_DIR: ReadinessEvidence = {
   caption: 'The dated journey reports; the mainnet hashes of this result will be listed in the report of the run that produced them.',
 }
 
+/**
+ * The mainnet reference journey of 2026-12-24, wallet owner path, run 1. The owner is the founder
+ * with a browser wallet on the live vault page; the agent steps were signed by our operator
+ * account through mcp/scripts/stellar-journey.mjs. Every hash below was read back from Horizon on
+ * 2026-12-24: successful or not, ledger, source account and fee account.
+ */
+const JOURNEY_OWNER_ACCOUNT = 'GCX3NHMIXQPY2NEWS2HQB2I6CIEWDIEM65LZJ4OOYHRPLKAKGXWVGLAW'
+const JOURNEY_VAULT = 'CCDUKAAC7UEBVW7YH6IUBFKBPAVKRHQAUADHKSJQNNDSJ655LLKKTIIQ'
+const mainnetContract = (id: string) => `${EXPLORER}/contract/${id}`
+
+const RUN1_REPORT: ReadinessEvidence = {
+  label: 'Run 1 report, mainnet, 2026-12-24',
+  href: repoFile('reports/stellar-journey/mainnet-runs/pubnet-2026-12-24-wallet-owner-run1.md'),
+  kind: 'file',
+  caption: 'The report the journey script wrote, verdict FAIL: one row per step with its result and transaction link. Step 6b has no transaction: the network rejected it before any ledger (txBadSeq). Where the reading guide of the report speaks of a Frozen refusal at 6b, that is the stock sentence of the script for the step, not something a ledger did.',
+}
+const RUN1_CREATE: ReadinessEvidence = {
+  label: 'Run 1, step 2a: the owner creates its own vault',
+  href: mainnetTx('fd93f7e375e3b06135df872f45bfb9d1ac45432b3f82a5c715af6624a6035778'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66168634: one operation that creates a contract. The source account and the fee account are both the owner account GCX3NHMI..., and the new vault CCDUKAAC... is created from the v0.1.3 code 554219a7...',
+}
+const RUN1_SET_ALLOWED: ReadinessEvidence = {
+  label: 'Run 1, step 2c: the owner allows the one payee',
+  href: mainnetTx('2f0475d810e8d922c4b1edce4a5073d49596148521316efa64a53b62a01075bb'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66168642: the owner account calls set_allowed on the vault for one payee, the receiving account of our Stellar rail GARC7OFB...',
+}
+const RUN1_SET_POLICY: ReadinessEvidence = {
+  label: 'Run 1, step 2b: the owner sets the limits',
+  href: mainnetTx('eeaace5ace7c6659004b45042833ab23c71bd0bad839e44eb26f1ee9af376d41'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66168645: the owner account calls set_policy on the vault: daily cap 0.01 USDC, 0.01 USDC per payment, allowlist on.',
+}
+const RUN1_DEPOSIT: ReadinessEvidence = {
+  label: 'Run 1, step 2d: the owner deposits 0.05 USDC',
+  href: mainnetTx('3687a3c0d52f098c231d6fa8993e789200ea3ae57b0d2757201ae167c714e0da'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66168652: the owner account deposits 0.05 USDC into the vault.',
+}
+const RUN1_PAY: ReadinessEvidence = {
+  label: 'Run 1, step 4: the agent pays 0.001 USDC from the vault',
+  href: mainnetTx('76fc2da947012385bfc4fa083f8939cfbc6ca4dbea2efed96b1228523e893f31'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66168672: the agent key (our operator account GDLAJM25...) calls pay on the vault, and 0.001 USDC goes from the vault to the payee. The same payment was then redeemed on our x402 rail for one verify_agent check (HTTP 200).',
+}
+const RUN1_REFUSAL: ReadinessEvidence = {
+  label: 'Run 1, step 5: a payment over the daily cap, refused by the ledger',
+  href: mainnetTx('78d2bcc2cea76d07fc156b850b62e0503f7f31e629d00a0cbecc2cdd0c232908'),
+  kind: 'tx',
+  caption: 'FAILED, ledger 66168674, and that is the evidence, not a bug: the ledger included the payment and the vault refused it with its typed error DailyCapExceeded. No USDC moved.',
+}
+const RUN1_FREEZE: ReadinessEvidence = {
+  label: 'Run 1, step 6a: the owner freezes the vault',
+  href: mainnetTx('ebfe29c07cff01308a5a73e33d73574531dc78e5cc6920056650ca191047d10f'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66168680: the owner account calls set_frozen(true) on the vault, signed in the browser wallet.',
+}
+const JOURNEY_VAULT_PAGE: ReadinessEvidence = {
+  label: 'The vault of run 1',
+  href: mainnetContract(JOURNEY_VAULT),
+  kind: 'page',
+  caption: 'The contract page of vault CCDUKAAC... on mainnet, the vault that run 1 created and used.',
+}
+const JOURNEY_OWNER_PAGE: ReadinessEvidence = {
+  label: 'The owner account of run 1',
+  href: mainnetAccount(JOURNEY_OWNER_ACCOUNT),
+  kind: 'page',
+  caption: 'The account GCX3NHMI... on mainnet, which created the vault, paid for it and signed the owner steps of run 1.',
+}
+
+/**
+ * RUN 2 GOES HERE. A second mainnet run was in progress when this file was reviewed, and nothing
+ * in this file assumes its outcome. When its report is on main, add one entry per on-ledger step
+ * to JOURNEY_RUN2 (the report file first, then each transaction, kind 'tx'); the D1 card shows
+ * them right after the run 1 links. Add the owner's unfreeze and withdrawal, from whichever run
+ * produced them, to OWNER_UNFREEZE_AND_WITHDRAW; the row wallet-owner-actions shows those. Then
+ * rewrite the D1 caption and the notes of wallet-owner-actions to say what the links show.
+ */
+const JOURNEY_RUN2: ReadinessEvidence[] = []
+const OWNER_UNFREEZE_AND_WITHDRAW: ReadinessEvidence[] = []
+
+/**
+ * THE KIT'S FIRST MAINNET PAID CALL GOES HERE: its receipt (a file on main or a live endpoint that
+ * names @a-identity/stellar-paywall@0.1.0 and the transaction) and its transaction, kind 'tx'.
+ * The D2 card shows them; with both in place the card can move to done and its caption be rewritten.
+ */
+const KIT_MAINNET_PAID_CALL: ReadinessEvidence[] = []
+
 export const READINESS_ITEMS: readonly ReadinessItem[] = [
   {
     n: 1,
@@ -128,7 +217,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
               'A successful mainnet transaction from our operator account with one "extend footprint TTL" operation; it keeps the contract code live to ledger 69196769.',
           },
         ],
-        note: 'Landed in ledger 66086370 and extended by 3110399 ledgers. This is the v0.1.0 code the one mainnet vault runs.',
+        note: 'Landed in ledger 66086370 and extended by 3110399 ledgers. This is the v0.1.0 code that our first mainnet vault, CB5LYXFK..., runs. The vault created on 2026-12-24 (item 4) runs v0.1.3, which is a different code entry (item 2).',
       },
       {
         id: 'rent-balance',
@@ -163,7 +252,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'The read as a table: every entry the journey depends on with its live-until ledger, and the one entry inside the 45-day window marked.',
           },
         ],
-        note: 'The watch is on main since 2026-12-24: the weekly workflow reads every entry the journey depends on and fails when one is under 45 days from archival. Its first run that day ended red on two checks, the rent watch and the calendar; the allowlist and balance checks were green. Missing: the output of that run published as a file, because GitHub shows run logs only to signed-in readers and the run page shows only the two error notes. The Ed25519 verifier, a third-party entry our passkey path depends on, was 38 days from archival on 2026-12-24 and is not extended yet. The alert reaches us as a job-failure mail from GitHub; there is no pager. A smart account is read only when it owns a published vault.',
+        note: 'The watch is on main since 2026-12-24: the weekly workflow reads every entry the journey depends on and fails when one is under 45 days from archival. Its first run that day ended red on two checks, the rent watch and the calendar; the allowlist and balance checks were green. Missing: the output of that run published as a file, because GitHub shows run logs only to signed-in readers and the run page shows only the two error notes. The Ed25519 verifier, a third-party entry our passkey path depends on, was 38 days from archival on 2026-12-24 and is not extended yet. The alert reaches us as a job-failure mail from GitHub; there is no pager. A smart account is read only when it owns a published vault. The vault created on 2026-12-24 in item 4, CCDUKAAC..., is not a published vault (it is in neither the chain registry nor a release receipt), so the watch does not read its entries.',
       },
       {
         id: 'rent-policy',
@@ -276,8 +365,15 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         id: 'release-verified',
         title: 'stellar.expert shows the code as verified',
         status: 'open',
-        evidence: [],
-        note: 'The attested code is on mainnet since 2026-12-24 (ledger 66168190), but no vault runs it yet, and stellar.expert shows verification on the page of a contract. Missing: one mainnet vault created from 554219a7, then its stellar.expert page naming this repository and the commit it was built from. The release workflow told stellar.expert about the build; whether stellar.expert accepts a build from a workflow other than its own is not known. If it does not, the fallback is a rebuild with its reusable workflow, which means new bytes, a new rehearsal and a new upload.',
+        evidence: [
+          {
+            label: 'The first vault on the attested code',
+            href: mainnetContract(JOURNEY_VAULT),
+            kind: 'page',
+            caption: 'The contract page of vault CCDUKAAC... on mainnet; the row is done when this page names this repository and the commit the code was built from.',
+          },
+        ],
+        note: 'The attested code is on mainnet since 2026-12-24 (ledger 66168190), and one vault runs it since the same day: CCDUKAAC..., created in ledger 66168634 (item 4). stellar.expert shows verification on the page of a contract. Missing: that page naming this repository and the commit the code was built from. It was not read for this review: a person has to open it, and nobody has recorded what it shows. The release workflow told stellar.expert about the build; whether stellar.expert accepts a build from a workflow other than its own is not known. If it does not, the fallback is a rebuild with its reusable workflow, which means new bytes, a new rehearsal and a new upload.',
       },
       {
         id: 'release-sdk-decision',
@@ -310,17 +406,28 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'current-version-deploys',
         title: 'New mainnet vaults deploy the current version only',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
+          {
+            label: 'The first new mainnet vault, created from v0.1.3',
+            href: mainnetTx('fd93f7e375e3b06135df872f45bfb9d1ac45432b3f82a5c715af6624a6035778'),
+            kind: 'tx',
+            caption: 'SUCCESS on 2026-12-24, ledger 66168634: one operation that creates a contract, vault CCDUKAAC..., from the code hash 554219a7..., which is v0.1.3. The source account is GCX3NHMI..., the account of the owner and not our operator account.',
+          },
           {
             label: 'Passkey status, mainnet',
             href: `${BACKEND}/api/stellar/passkey/status?network=stellar:pubnet`,
             kind: 'endpoint',
-            caption: 'The live status answer; "vault.wasmHash" names the code our server creates a new mainnet vault from.',
+            caption: 'The live status answer; "vault.wasmHash" reads 554219a7..., the code our server creates a new mainnet vault from.',
           },
-          JOURNEY_DIR,
+          {
+            label: 'Chain registry',
+            href: repoFile('mcp/src/chains/registry.ts'),
+            kind: 'file',
+            caption: 'The registry on main: the Stellar mainnet entry names 554219a7... as the code a new vault is created from; the vault page and the server read that one entry.',
+          },
         ],
-        note: 'The rule is in place and no vault shows it yet. The v0.1.3 code (554219a7...) has been on mainnet since 2026-12-24, and our vault page, our server and our journey script create a new mainnet vault from it only; the page and the journey script refuse v0.1.0. Missing: the first mainnet vault created from v0.1.3, with its transaction (item 4). The first vault keeps v0.1.0, the code it was deployed with. The rule binds our own tools, not the ledger: anyone can create a contract from any uploaded code. Our operations deploy script does not refuse an older build yet.',
+        note: 'One vault shows the rule: every mainnet vault created since the v0.1.3 upload, which is this one vault, runs v0.1.3. The envelope of the transaction carries the code hash 554219a7... (read from Horizon on 2026-12-24). The vault was created on the live vault page by the founder as the owner (item 4); the transaction does not show which page built it. What the evidence does not show: a refusal. Our vault page and our journey script refuse v0.1.0 in their source, and no link here shows an attempt being refused. Our operations deploy script, a command-line tool for key holders, does not refuse an older build yet. The rule binds our own tools, not the ledger: anyone can create a contract from any uploaded code. The first vault, CB5LYXFK..., keeps v0.1.0, the code it was deployed with.',
       },
     ],
   },
@@ -333,16 +440,34 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'wallet-deploy',
         title: 'A user wallet deploys and pays for its own vault',
-        status: 'open',
-        evidence: [JOURNEY_DIR],
-        note: 'Needs a mainnet transaction signed in a person\'s own wallet, after the mainnet upload in item 2. The wallet path that exists today was delivered on testnet (SOW 2).',
+        status: 'done',
+        evidence: [
+          {
+            ...RUN1_CREATE,
+            label: 'Vault deploy from the owner wallet, 2026-12-24',
+          },
+          JOURNEY_VAULT_PAGE,
+          JOURNEY_OWNER_PAGE,
+          RUN1_REPORT,
+        ],
+        note: 'Read from Horizon on 2026-12-24: successful, ledger 66168634, source account and fee account both GCX3NHMI..., fee charged 0.0985929 XLM, so the owner account deployed the vault and paid for it. It was signed with the Freighter wallet on the live vault page. What the evidence does not show: the wallet screens, which are not recorded, and a person outside the team. The owner here is the founder. The vault is CCDUKAAC..., created from the v0.1.3 code.',
       },
       {
         id: 'wallet-owner-actions',
         title: 'Freeze, unfreeze and withdraw signed in the browser',
-        status: 'open',
-        evidence: [JOURNEY_DIR],
-        note: 'Needs three mainnet transactions signed in the owner\'s wallet. None is recorded here yet.',
+        status: 'in-progress',
+        evidence: [
+          {
+            ...RUN1_FREEZE,
+            label: 'Freeze from the owner wallet, 2026-12-24',
+          },
+          ...OWNER_UNFREEZE_AND_WITHDRAW,
+          RUN1_SET_ALLOWED,
+          RUN1_SET_POLICY,
+          RUN1_DEPOSIT,
+          RUN1_REPORT,
+        ],
+        note: 'One of the three is on the ledger: the freeze of 2026-12-24 (ledger 66168680), signed by the owner in a browser wallet on the live vault page. The same owner signed the allowlist entry, the limits and the deposit there, which the row does not ask for and which are linked as context. Missing: the unfreeze and the withdrawal, each as a mainnet transaction signed in the wallet. Run 1 of the journey stopped before them, because of a bug in our own journey script and not in the vault or the site (see the run report), and it left the vault frozen with 0.049 USDC in it, which is the owner\'s. A second run was in progress when this row was reviewed; its result is not known here.',
       },
       {
         id: 'wallet-backend-blocked',
@@ -394,23 +519,23 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'passkey-readiness',
         title: 'Relay and operator configured, the readiness endpoint reports every step ready',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
             label: 'Passkey status, mainnet',
             href: `${BACKEND}/api/stellar/passkey/status?network=stellar:pubnet`,
             kind: 'endpoint',
-            caption: 'The live status answer; the row is done when "readiness.everyStepReady" reads true: relay key, operator key, account code current, verifier reachable and budget store persistent, each with its own sentence under "readiness.steps".',
+            caption: 'The live status answer: "readiness.everyStepReady" reads true, and under "readiness.steps" each of the five steps reads ready with its own sentence: relay key, operator key, account code current, verifier reachable, budget store persistent.',
           },
         ],
-        note: 'Read on 2026-12-24 at 17:31 UTC: 3 of 5 steps ready. Account code current, verifier reachable and budget store persistent read true; relay key and operator key read false, so everyStepReady is false. Two host settings are missing on the server, the relay key X402_STELLAR_PUBNET_OZ_KEY and the operator key STELLAR_PUBNET_SIGNER_SECRET, so every mainnet step answers prepared and submits nothing. The endpoint is live and says so itself, step by step.',
+        note: 'Read on 2026-12-24 at 18:16 UTC: 5 of 5 steps ready, everyStepReady true. At 17:31 UTC the same read showed 3 of 5; the two host settings that were missing, the relay key X402_STELLAR_PUBNET_OZ_KEY and the operator key STELLAR_PUBNET_SIGNER_SECRET, were set at about 17:49 UTC, and the answer names the operator account GDLAJM25... What the evidence does not show: a passkey transaction on mainnet, which is the next row and has not been run. Ready here means configured and readable: the endpoint reports that the relay key is set, not that the relayer has accepted a request with it. The read is live, so it changes if a setting is removed or an entry it depends on expires.',
       },
       {
         id: 'passkey-mainnet-run',
         title: 'A passkey account deploy and a passkey-signed freeze, fee payer named',
         status: 'open',
         evidence: [JOURNEY_DIR],
-        note: 'Needs the two keys above and a person with a device passkey on mainnet. None is recorded here yet.',
+        note: 'No passkey journey has been run on mainnet yet. The two host settings it needs are in place since 2026-12-24 (the row above). Needs a person with a device passkey on mainnet: one account deploy and one passkey-signed freeze, each with its transaction and the account that paid its fee. None is recorded here yet.',
       },
       {
         id: 'passkey-relay-budgets',
@@ -458,7 +583,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'The owner account on mainnet; its signers and thresholds show three signers of weight 1 and a threshold of 2.',
           },
         ],
-        note: 'The record is live in the docs: role, weight and thresholds per signer, read from the ledger on 2026-12-24 (three signers of weight 1, every threshold 2). Missing: the device class of each key, which only the key holder can state. The line of the record on where the operator key is kept is also unconfirmed: our status endpoint reports that key is not set on the host.',
+        note: 'The record is live in the docs: role, weight and thresholds per signer, read from the ledger on 2026-12-24 (three signers of weight 1, every threshold 2). Missing: the device class of each key, which only the key holder can state. Read on 2026-12-24 at 18:16 UTC, our status endpoint reports the operator key as set on the host.',
       },
       {
         id: 'keys-cosigned',
@@ -485,7 +610,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'The older, shorter guidance for server keys: sweep, set the new key in hosting, redeploy, confirm a settlement. It does not cover replacing a vault operator.',
           },
         ],
-        note: 'The runbook is written, and its commands were checked against the contract source and stellar CLI 30.0.1. It has not been carried out yet on any network: its own table of recorded rotations is empty, which is the next row. Its operator steps assume the operator key is a hosting setting; today our status endpoint reports that key is not set on the host.',
+        note: 'The runbook is written, and its commands were checked against the contract source and stellar CLI 30.0.1. It has not been carried out yet on any network: its own table of recorded rotations is empty, which is the next row. Its operator steps assume the operator key is a hosting setting; read on 2026-12-24 at 18:16 UTC, our status endpoint reports that key as set on the host.',
       },
       {
         id: 'keys-rotation-recorded',
@@ -531,13 +656,13 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'monitoring-alerts',
         title: 'Alerts on set_frozen, withdraw, set_policy, large payments and low fee-payer XLM',
-        status: 'done',
+        status: 'in-progress',
         evidence: [
           {
             label: 'Alert run of 2026-12-24',
             href: workflowRun('51634596633'),
             kind: 'run',
-            caption: 'The first run of the alert job on main: it read both networks and opened five alerts. It is red on purpose; a red run is a run that raised an alert.',
+            caption: 'The first run of the alert job on main, started by hand: it read both networks and opened five alerts. It is red on purpose; a red run is a run that raised an alert.',
           },
           {
             label: 'Alert: set_frozen',
@@ -564,7 +689,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'The table of checks: what is watched, by which job, and when each goes red, with the thresholds below it.',
           },
         ],
-        note: 'The alerts raised so far are real set_frozen, withdraw and set_policy events on a testnet rehearsal vault. The mainnet vault emitted no event in the seven days the network keeps, and no large-payment or low fee-payer alert has fired for real. The schedule asks for a run every 30 minutes; GitHub has been starting the scheduled jobs of this repository four to eight hours apart (read 2026-12-24), so an alert can arrive hours late. Nothing is lost in between, because the job resumes from the last ledger it read. Alerts are GitHub issues, seen by whoever watches the repository, and a failed-run email that GitHub sends to one account. There is no pager, and only published vaults are watched.',
+        note: 'Missing: a run started by the schedule. Read on 2026-12-24 at 18:24 UTC, the alert job had run twice, and a person started both by hand; no scheduled run of it existed yet, so an alert that reaches us without anyone looking is not shown. Done when the first scheduled run is linked here. The alerts raised so far are real set_frozen, withdraw and set_policy events on a testnet rehearsal vault. The one mainnet vault on the watch list, CB5LYXFK..., had emitted no event in the seven days the network keeps when those runs read it, and no large-payment or low fee-payer alert has fired for real. The vault created on 2026-12-24 in item 4, CCDUKAAC..., is not on the watch list (it is in neither the chain registry nor a release receipt), so its set_policy call and its freeze of that day raised no alert. The schedule asks for a run every 30 minutes; GitHub has been starting the scheduled jobs of this repository four to eight hours apart (read 2026-12-24), so an alert can arrive hours late. Nothing is lost in between, because the job resumes from the last ledger it read. Alerts are GitHub issues, seen by whoever watches the repository, and a failed-run email that GitHub sends to one account. There is no pager, and only published vaults are watched.',
       },
       {
         id: 'monitoring-test-alert',
@@ -996,7 +1121,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'One JSON file per mainnet transaction we cite, named by its hash, with the raw envelope and result.',
           },
         ],
-        note: 'Read on 2026-12-24: the archive holds 26 mainnet transactions, among them the three rent extensions of item 1 and the upload of the v0.1.3 code. Missing: the file for 546bfa8d... (an x402 sale of 2026-08-28, ledger 64155975), which the proof record cites in short form and the live settlement log lists. Three of the 26 files hold the envelope and result without the result meta; the index says which. A mainnet transaction made after this date is covered only once its own file is added.',
+        note: 'Read on 2026-12-24 after journey run 1: the archive holds 35 mainnet transactions, among them the three rent extensions of item 1, the upload of the v0.1.3 code and the seven transactions of journey run 1 (item 4). Missing: the file for d6c71a90... (the account code upload of 2026-10-25 by a third party, ledger 65131905, which item 5 cites). Every other mainnet transaction this checklist links has its file; the hashes cited on other pages and in the reports were not walked again for this read. Four of the 35 files hold the envelope and result without the result meta; the index says which. A mainnet transaction made after this read is covered only once its own file is added.',
       },
       {
         id: 'archive-testnet',
@@ -1104,8 +1229,37 @@ export const SOW3_DELIVERABLES: readonly Sow3Deliverable[] = [
     title: 'One journey that works',
     status: 'in-progress',
     caption:
-      'The reference journey: an owner creates a vault, the agent pays inside the limit, the ledger refuses a payment outside it, the owner freezes and withdraws. The reports are dated with the day they were written. Not delivered yet: a run on Stellar mainnet with a transaction for every step, and the run by a person outside the team. The SOW dates for the two reports (15.11.2026 and 06.12.2026) have passed.',
+      'The reference journey: an owner creates a vault, the agent pays inside the limit, the ledger refuses a payment outside it, the owner freezes and withdraws. Run 1 on Stellar mainnet, 2026-12-24: the founder as the owner, with a browser wallet on the live vault page, and our journey script as the agent. Seven transactions are on the ledger and linked below: the vault created by the owner account, the payee allowed, the limits set, 0.05 USDC deposited, 0.001 USDC paid from the vault for one check, a payment over the daily cap refused by the ledger (a FAILED transaction with DailyCapExceeded, which is the evidence), and the freeze. Step 3, the payee check, is a read and has no transaction. Run 1 then stopped at step 6b with verdict FAIL, because of a bug in our own journey script, not in the vault and not in the site: the agent payment held back for after the freeze was built on a sequence number that the refused payment of step 5 had already used, so the network rejected it (txBadSeq) and it never reached a ledger. Not evidenced yet: the refusal of the agent after the freeze, the unfreeze and the withdrawal. The script is fixed and passed the whole journey in a testnet rehearsal; a second mainnet run is in progress at the time of writing. Not done: the recorded run by a person outside the team, and the second review cycle. The SOW dates for the two reports (15.11.2026 and 06.12.2026) have passed.',
     links: [
+      RUN1_REPORT,
+      RUN1_CREATE,
+      RUN1_SET_ALLOWED,
+      RUN1_SET_POLICY,
+      RUN1_DEPOSIT,
+      RUN1_PAY,
+      {
+        label: 'Run 1, step 4: the same payment in the settlement log',
+        href: `${BACKEND}/api/x402/stellar/proof?network=stellar:pubnet`,
+        kind: 'endpoint',
+        caption: 'The live settlement log of our Stellar rail, which lists the latest 25 payments of both networks: the entry with transaction 76fc2da9... is on stellar:pubnet and names the vault CCDUKAAC... as the payer, the tool verify_agent and the outcome settled. That payer is the vault of the founder from run 1, so this is a payment by our own team and not by an outside buyer.',
+      },
+      RUN1_REFUSAL,
+      RUN1_FREEZE,
+      JOURNEY_VAULT_PAGE,
+      // Run 2: its report and its transactions are shown here, see JOURNEY_RUN2 above.
+      ...JOURNEY_RUN2,
+      {
+        label: 'Testnet rehearsal of the fixed script, 2026-12-24',
+        href: repoFile('reports/stellar-journey/rehearsals/testnet-2026-12-24-hardened-script.md'),
+        kind: 'file',
+        caption: 'The journey script after the fix, verdict PASS on testnet, with the refusal after the freeze, the unfreeze and the withdrawal. A rehearsal in test money: it counts for nothing toward the mainnet journey.',
+      },
+      {
+        label: 'Journey script',
+        href: repoFile('mcp/scripts/stellar-journey.mjs'),
+        kind: 'file',
+        caption: 'The script that plays the agent and writes the reports; in wallet owner mode it signs the agent steps only and reads the owner steps back from the ledger.',
+      },
       {
         label: 'Journey reports',
         href: repoDir('reports/stellar-journey'),
@@ -1143,8 +1297,26 @@ export const SOW3_DELIVERABLES: readonly Sow3Deliverable[] = [
     title: 'A customer-ready paywall on Stellar',
     status: 'in-progress',
     caption:
-      'The paywall kit a seller installs in front of an API to take USDC on Stellar: @a-identity/stellar-paywall, version 0.1.0, source in this repository. Not delivered yet: a paid call settled on Stellar mainnet through the released kit, with its receipt on this page. The SOW date (29.11.2026) has passed, and no outside seller has taken a paid call through the kit.',
+      'The paywall kit a seller installs in front of an API to take USDC on Stellar. Released on 2026-12-24: @a-identity/stellar-paywall 0.1.0 is on npm (published at 17:49 UTC), its source is under the release tag stellar-paywall-v0.1.0 with the registry tarball attached, and the guide and a runnable example seller are public. The install line is: npm install @a-identity/stellar-paywall express. The package was published by hand with a one-time password, so it carries no npm provenance statement; the tarball hashes on the release page are how to check it. In CI on main the kit passes its own tests, and a buyer made of only the stock @x402 packages is run against a testnet route of our own rail, which is not a seller built with the kit. Not delivered yet, and the one reason this card is in progress: the first paid call settled on Stellar mainnet through the released kit, with its receipt and its transaction on this page. The SOW date (29.11.2026) has passed, and no outside seller has taken a paid call through the kit.',
     links: [
+      {
+        label: 'Package on npm, registry record',
+        href: 'https://registry.npmjs.org/@a-identity/stellar-paywall/0.1.0',
+        kind: 'endpoint',
+        caption: 'The registry record of version 0.1.0 as JSON: the name, the version, and under "dist" the tarball link with the shasum 36aa132b30165ebec4c7150140dcfc216b8b065d.',
+      },
+      {
+        label: 'Package page on npm',
+        href: 'https://www.npmjs.com/package/@a-identity/stellar-paywall/v/0.1.0',
+        kind: 'page',
+        caption: 'The same version on the npm website, for people: the readme and the install line. It opens in a browser; the website refuses scripted reads, which is why the registry record is linked too.',
+      },
+      {
+        label: 'Release stellar-paywall-v0.1.0',
+        href: `${REPO}/releases/tag/stellar-paywall-v0.1.0`,
+        kind: 'page',
+        caption: 'The release in the repository: the source under the tag, and attached the tarball the registry serves, sha256 3282db577c4e75dbdf797c738eddf3039782decab56f80db9819a3d5884b873f.',
+      },
       {
         label: 'Kit source',
         href: repoDir('stellar-paywall'),
@@ -1152,16 +1324,10 @@ export const SOW3_DELIVERABLES: readonly Sow3Deliverable[] = [
         caption: 'The source of the kit in the public repository.',
       },
       {
-        label: 'Package page',
-        href: 'https://www.npmjs.com/package/@a-identity/stellar-paywall',
-        kind: 'page',
-        caption: 'The package on npm; the version shown there is the released version.',
-      },
-      {
-        label: 'Release stellar-paywall-v0.1.0',
-        href: `${REPO}/releases/tag/stellar-paywall-v0.1.0`,
-        kind: 'page',
-        caption: 'The release tag in the repository; its version equals the one on the package page.',
+        label: 'Example seller',
+        href: repoDir('stellar-paywall/examples/seller'),
+        kind: 'file',
+        caption: 'A runnable seller: server.mjs puts the kit in front of one route, and pay.mjs is a buyer that pays it.',
       },
       {
         label: 'Seller guide',
@@ -1169,6 +1335,26 @@ export const SOW3_DELIVERABLES: readonly Sow3Deliverable[] = [
         kind: 'page',
         caption: 'The install guide, with the HTTP codes and retry rules.',
       },
+      {
+        label: 'CI on main: the kit passes its own tests',
+        href: workflowRun('51635045108'),
+        kind: 'run',
+        caption: 'A green CI run on main of 2026-12-24; its job build-and-test has the step "stellar-paywall\'s own tests", which installs the kit and runs its tests. The log needs a sign-in.',
+      },
+      {
+        label: 'CI on main: a stock @x402 buyer against our testnet route',
+        href: workflowRun('51637548610'),
+        kind: 'run',
+        caption: 'A green run of the job "Stock @x402 client pays our testnet route": a buyer made of only the stock @x402 packages against a route of our own rail, on testnet. The seller is not built with the kit, and whether this run paid or was the labeled no-op is in its summary, which needs a sign-in.',
+      },
+      {
+        label: 'Buyer side: trust-guard 0.6.0, registry record',
+        href: 'https://registry.npmjs.org/@a-identity/trust-guard/0.6.0',
+        kind: 'endpoint',
+        caption: 'The registry record of @a-identity/trust-guard 0.6.0, published the same day: the version that carries the Stellar payment path for a buyer.',
+      },
+      // The kit's first mainnet paid call: its receipt and its transaction are shown here, see KIT_MAINNET_PAID_CALL above.
+      ...KIT_MAINNET_PAID_CALL,
       {
         label: 'Settlement log, live',
         href: `${BACKEND}/api/x402/stellar/proof`,

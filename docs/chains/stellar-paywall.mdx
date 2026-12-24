@@ -13,15 +13,16 @@ seller would otherwise write by hand: a choice of facilitator, a paywall that re
 it is not configured, one behaviour for a settlement that is not confirmed yet, an optional
 check on who is paying, and a receipt that names the kit version.
 
-{/* PUBLISH STATUS: after npm publish, replace the next sentence with the published one. */}
-**Status: version 0.1.0 is built and tested in the repository and is not yet published on npm.**
+**Status: version 0.1.0 was published on npm on 2026-12-24, as
+[@a-identity/stellar-paywall 0.1.0](https://www.npmjs.com/package/@a-identity/stellar-paywall/v/0.1.0).**
 
 | What | Status on 2026-12-24 |
 | --- | --- |
+| npm package | Version 0.1.0, published at 2026-12-24T17:49:50Z. The [registry record](https://registry.npmjs.org/@a-identity/stellar-paywall/0.1.0) names the tarball and gives its sha1, `36aa132b30165ebec4c7150140dcfc216b8b065d`. The sha256 of that tarball is `3282db577c4e75dbdf797c738eddf3039782decab56f80db9819a3d5884b873f` |
+| Release | The source of this version is under the tag [stellar-paywall-v0.1.0](https://github.com/getA-Identity/A-Identity/releases/tag/stellar-paywall-v0.1.0), and the registry tarball is attached to that release, which shows the same sha256 for it. The package was published by hand with a one-time password, so it carries no npm provenance statement: compare the hashes above instead |
 | Source, tests and example seller | In the repository under [stellar-paywall](https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall) |
 | Stellar testnet | One end to end payment through the kit, [recorded below](#evidence) |
-| Stellar mainnet | Accepted by the kit as `stellar:pubnet`. No mainnet payment has been taken through the kit yet |
-| npm package | Planned. Until then, install from the repository |
+| Stellar mainnet | Accepted by the kit as `stellar:pubnet`. What is recorded on mainnet is stated under [Evidence](#evidence) |
 
 ## The 10-minute guide
 
@@ -43,7 +44,12 @@ secret key.
     `https://channels.openzeppelin.com/gen` for mainnet.
   </Step>
   <Step title="Install">
-    Until the package is on npm, build it from the repository and install it by path:
+    ```bash
+    npm install @a-identity/stellar-paywall express
+    ```
+
+    For contributors, or for a commit that is not released, build it from a checkout of
+    the repository and install it by path instead:
 
     ```bash
     git clone https://github.com/getA-Identity/A-Identity.git
@@ -51,8 +57,6 @@ secret key.
     # in your own project
     npm install /path/to/A-Identity/stellar-paywall express
     ```
-
-    Once published, this becomes `npm install @a-identity/stellar-paywall express`.
   </Step>
   <Step title="Put a price on a route">
     ```js
@@ -263,3 +267,6 @@ Channels settled it:
 
 This is test money on a network that is reset from time to time, after which the link stops
 opening. It is not a mainnet payment, and it does not count toward any mainnet claim.
+
+{/* MAINNET KIT CALL: when the first mainnet paid call through the released kit is recorded, replace the next sentence with the one that links its transaction. */}
+Stellar **mainnet**: the first mainnet paid call through the released kit is not recorded yet.

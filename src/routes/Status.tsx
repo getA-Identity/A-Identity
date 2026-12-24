@@ -331,7 +331,11 @@ export default function Status() {
 
   // One read when the page opens and one each time the reader asks. No timer: the paywall
   // question is rate limited per caller, and a page left open should not spend that budget.
+  // The build stores a copy of this page for readers without scripts. That copy is taken with no
+  // backend behind it, so a read made there fails and would be stored as "read failed": the
+  // stored copy makes no read and says "reading live" (scripts/prerender.mjs sets the flag).
   useEffect(() => {
+    if ((window as unknown as { __A_IDENTITY_SNAPSHOT__?: boolean }).__A_IDENTITY_SNAPSHOT__ === true) return
     load()
     return () => {
       loadSeq.current += 1
