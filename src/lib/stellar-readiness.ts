@@ -736,7 +736,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'hosting-paid',
         title: 'Paid hosting, so the service does not sleep',
-        status: 'done',
+        status: 'in-progress',
         evidence: [
           {
             label: 'Backend health',
@@ -746,7 +746,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
               'Answers at once with status "ok", the commit it runs and "startedAt", the time the running process started. Every release restarts the process, so startedAt is the time of the latest release.',
           },
         ],
-        note: 'On a paid plan since 2026-12-15, later than the first sprint week the SOW named. The link is uptime evidence, not an invoice: it shows that the backend answers at once, which commit it runs and when the running process started. It does not show the plan. Every release restarts the process, so a recent start time there is a release, not a sleep. This row is about the backend at the link.',
+        note: 'Not marked done, because no public link shows the plan: the invoice is not public, and the hosting file in the repository still names the free plan (broken list, B-15). On a paid plan since 2026-12-15 by our own statement, later than the first sprint week the SOW named. The link is uptime evidence, not an invoice: it shows that the backend answers at once, which commit it runs and when the running process started. It does not show the plan. Every release restarts the process, so a recent start time there is a release, not a sleep. This row is about the backend at the link.',
       },
     ],
   },
@@ -1290,7 +1290,7 @@ export const SOW3_DELIVERABLES: readonly Sow3Deliverable[] = [
         label: 'Broken list',
         href: repoFile('reports/stellar-journey/broken-list.md'),
         kind: 'file',
-        caption: 'Everything found broken, confusing or unused, each with its fix or its removal.',
+        caption: 'Everything found broken, confusing or unused, with the fix or the removal of each row that has one: of the 35 rows found on 2026-12-24, 16 are fixed, 6 are fixed in one half, 1 is by design and 12 are open.',
       },
       {
         label: 'Pivot decision record',
