@@ -20,6 +20,8 @@ import { money, shortId } from '../components/stellar/format'
 import DeviceSummary from '../components/stellar/DeviceSummary'
 import NetworkSwitch from '../components/stellar/NetworkSwitch'
 import OwnerActions from '../components/stellar/OwnerActions'
+import ReadyList from '../components/stellar/ReadyList'
+import { RealMoneyHold, RealMoneyNotice } from '../components/stellar/RealMoneyNotice'
 import { RECOVERY_FIRST_SENTENCE, RecoveryBadge, RecoveryNotice } from '../components/stellar/RecoveryState'
 import TxResult from '../components/stellar/TxResult'
 import { usePageMeta } from '../lib/head'
@@ -65,6 +67,7 @@ import {
   type PasskeyStatus,
   type SeedResult,
 } from '../lib/stellar/passkey-api'
+import { REAL_MONEY_HOLD, realMoneyHeld } from '../lib/stellar/passkey-readiness'
 
 /**
  * The vault this browser deployed for a smart account, remembered per network and account.
@@ -103,6 +106,11 @@ function rememberedVault(net: PasskeyNetwork, account: string): string | null {
  * ?network=testnet, which is where the SOW 2 D3 evidence is produced with a real device
  * passkey. The switch is in the open, each side says what it costs, and everything under the
  * head of the page remounts on a switch, so nothing from one network is ever shown on the other.
+ *
+ * With real money the floor before the steps also holds what is ready, read live from the
+ * status answer, and the real-money statement with its box. Every button that sends something
+ * waits for that box, for a returning owner too (lib/stellar/passkey-readiness.ts). With test
+ * money neither is shown and nothing waits.
  *
  * The page is a rail with eight stops, and the token waits at the one whose turn it is. Every
  * step can be opened and read from the start; its controls work once the steps before it are done.
@@ -302,6 +310,11 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
   const [supported, setSupported] = useState(true)
   const [hostRefusal, setHostRefusal] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
+  // The real-money box, ticked before anything is sent with real money. It is never asked with
+  // test money, and it is not stored: a new visit reads the statement again. A vault this
+  // browser gets back does not tick it, so a returning owner reads it too.
+  const [moneyAck, setMoneyAck] = useState(false)
+  const held = realMoneyHeld(info.realMoney, moneyAck)
   const [signerRefresh, setSignerRefresh] = useState(0)
 
   // The vault and its policy. Defaults arrive with the status, sized to its caps.
@@ -363,6 +376,21 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
       setStep(null)
     }
   }, [])
+
+  /**
+   * Everything that sends something goes through here. With real money it waits for the box:
+   * the buttons are off until then, and this is the same answer for a call that got past one.
+   * Signing in, signing out and a check send nothing, so they use run.
+   */
+  const send = (card: string, fn: () => Promise<void>) => {
+    if (held) {
+      fail(card, REAL_MONEY_HOLD)
+      return Promise.resolve()
+    }
+    return run(card, fn)
+  }
+  /** The line beside a button that waits for the box. */
+  const hold = held ? <RealMoneyHold /> : null
 
   // On load: whether this browser and host can do passkeys at all, how the deployment is
   // configured for this network, and a silent restore of a returning visitor's account on
@@ -444,7 +472,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
   const onCreated = (p: { contractId: string; credentialId: string; device: DeviceMeta | null }) => setPending(p)
 
   const createAccount = () =>
-    run('account', async () => {
+    send('account', async () => {
       setAccountUnconfirmed(null)
       const r = await createPasskeyAccount(net, { label: deviceLabel.trim() || null, onStep: setStep, onCreated })
       if (r.ok) {
@@ -459,7 +487,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
     })
 
   const retryDeploy = () =>
-    run('account', async () => {
+    send('account', async () => {
       if (!pending) return
       setAccountUnconfirmed(null)
       const r = await deployPendingPasskey(net, pending.credentialId, setStep)
@@ -492,7 +520,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
 
   // ── 3. the vault, and its limit signed by the passkey ───────────────────────────
   const deployVault = () =>
-    run('vault', async () => {
+    send('vault', async () => {
       if (!account || !defaults) return
       if (!account.publicKeyHex) {
         fail('vault', 'This browser does not have what we compare with your account before we set up a vault. Sign out, then sign in again on your device.')
@@ -531,7 +559,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
     })
 
   const setLimit = () =>
-    run('policy', async () => {
+    send('policy', async () => {
       if (!vault) return
       const w = await ownerSetPolicy(net, vault.contract, { dailyCapUsd: Number(dailyCap), autoApproveUsd: Number(ceiling), allowlistEnabled: true }, setStep)
       setPolicyWrite(w)
@@ -553,7 +581,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
     })
 
   const signAllowlist = (allowed: boolean, target: string) =>
-    run('allow', async () => {
+    send('allow', async () => {
       if (!vault) return
       const w = await ownerSetAllowed(net, vault.contract, target, allowed, setStep)
       setAllowWrite(w)
@@ -566,7 +594,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
   // ── 5 and 6. the agent pays ─────────────────────────────────────────────────────
   const payUsd = defaults?.payUsd ?? 0
   const pay = (card: 'refused' | 'settled', to: string) =>
-    run(card, async () => {
+    send(card, async () => {
       if (!vault || !payUsd) return
       const r = await agentPay(net, { contract: vault.contract, to, amountUsd: payUsd })
       if (card === 'refused') setRefusal(r)
@@ -674,7 +702,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-3">
-                  <button type="button" onClick={pending ? retryDeploy : createAccount} disabled={busy !== null || blocked || !status} className={BTN}>
+                  <button type="button" onClick={pending ? retryDeploy : createAccount} disabled={busy !== null || blocked || !status || held} className={BTN}>
                     {spin('account')}
                     {label('account', pending ? 'Finish setting it up' : 'Create my account')}
                   </button>
@@ -683,6 +711,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
                       {accountUnconfirmed ? 'It arrived: sign in' : 'I already have one'}
                     </button>
                   )}
+                  {hold}
                 </div>
               </div>
             )}
@@ -776,7 +805,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
                   <button
                     type="button"
                     onClick={deployVault}
-                    disabled={busy !== null || !account || !accepted || !defaults || vaultUnconfirmed !== null}
+                    disabled={busy !== null || !account || !accepted || !defaults || vaultUnconfirmed !== null || held}
                     className={BTN}
                   >
                     {spin('vault')}
@@ -788,6 +817,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
                     </span>
                   )}
                   {account && !accepted && <span className="text-small text-warn">Tick the box in step 2 first.</span>}
+                  {account && accepted && hold}
                 </div>
               ) : (
                 <div className="grid gap-3">
@@ -809,13 +839,14 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
                     </p>
                   )}
                   <div className="flex flex-wrap items-center gap-3">
-                    <button type="button" onClick={setLimit} disabled={busy !== null} className={policyWrite?.outcome === 'settled' ? BTN_QUIET : BTN}>
+                    <button type="button" onClick={setLimit} disabled={busy !== null || held} className={policyWrite?.outcome === 'settled' ? BTN_QUIET : BTN}>
                       {spin('policy')}
                       {label('policy', policyWrite?.outcome === 'settled' ? 'Sign it again' : 'Sign the limit on your device')}
                     </button>
                     <span className="text-small text-foreground/75">
                       {money(Number(dailyCap))} a day, {money(Number(ceiling))} a payment, and only to receivers you approve.
                     </span>
+                    {hold}
                   </div>
                   {policyWrite && <TxResult net={net} write={policyWrite} what="The limit" />}
                 </div>
@@ -936,7 +967,7 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
 
                   <div className="mt-4 flex flex-wrap items-center gap-3">
                     {plan.chainAction ? (
-                      <button type="button" onClick={() => signAllowlist(plan.chainAction!.ok, plan.chainAction!.payee)} disabled={busy !== null} className={BTN}>
+                      <button type="button" onClick={() => signAllowlist(plan.chainAction!.ok, plan.chainAction!.payee)} disabled={busy !== null || held} className={BTN}>
                         {spin('allow')}
                         {label('allow', plan.chainAction.ok ? 'Approve this receiver' : 'Take this receiver off the list')}
                       </button>
@@ -944,10 +975,11 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
                       <p className="text-small text-foreground/75">Be careful changes nothing in your vault. You decide whether to approve this receiver.</p>
                     )}
                     {plan.decision !== 'ALLOW' && (
-                      <button type="button" onClick={() => signAllowlist(true, plan.payee)} disabled={busy !== null} className={BTN_QUIET}>
+                      <button type="button" onClick={() => signAllowlist(true, plan.payee)} disabled={busy !== null || held} className={BTN_QUIET}>
                         Approve anyway
                       </button>
                     )}
+                    {hold}
                   </div>
                   {allowWrite && (
                     <div className="mt-3">
@@ -1005,12 +1037,13 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
                 <button
                   type="button"
                   onClick={() => pay('refused', untrusted.trim())}
-                  disabled={busy !== null || !vault || !payUsd || !isAddress(untrusted)}
+                  disabled={busy !== null || !vault || !payUsd || !isAddress(untrusted) || held}
                   className={BTN}
                 >
                   {spin('refused')}
                   {busy === 'refused' ? 'Asking the vault...' : payUsd ? `Try to pay ${money(payUsd)}` : 'Try to pay'}
                 </button>
+                {vault && allowlistOn && hold}
               </div>
               {refusal?.outcome === 'refused' && (
                 <div className="rounded-card bg-danger/10 p-4 sm:p-5">
@@ -1072,11 +1105,12 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
                 <p className="text-small text-foreground/75">Create your account in step 1 first. With real money, the receiver here is your own account.</p>
               )}
               <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={() => pay('settled', payTarget)} disabled={busy !== null || !vault || !payTarget || !payUsd} className={BTN}>
+                <button type="button" onClick={() => pay('settled', payTarget)} disabled={busy !== null || !vault || !payTarget || !payUsd || held} className={BTN}>
                   {spin('settled')}
                   {busy === 'settled' ? 'Paying...' : payUsd ? `Pay ${money(payUsd)}` : 'Pay'}
                 </button>
                 {!allowedPayee && <span className="text-small text-foreground/75">Approve the receiver in step 4 first, or the vault refuses this too.</span>}
+                {vault && allowlistOn && hold}
               </div>
               {payment?.outcome === 'settled' && (
                 <TxResult
@@ -1114,12 +1148,16 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
             status={ownerStatus}
           >
             {vault && account ? (
-              <OwnerActions
-                net={net}
-                vault={vault.contract}
-                smartAccount={account.contractId}
-                onSettled={(r) => addReceipt({ key: `owner-${r.write.txHash}`, label: `${r.label}, signed by you`, txHash: r.write.txHash, explorerUrl: r.write.explorerUrl })}
-              />
+              <div className="grid gap-2">
+                {hold}
+                <OwnerActions
+                  net={net}
+                  vault={vault.contract}
+                  smartAccount={account.contractId}
+                  disabled={held}
+                  onSettled={(r) => addReceipt({ key: `owner-${r.write.txHash}`, label: `${r.label}, signed by you`, txHash: r.write.txHash, explorerUrl: r.write.explorerUrl })}
+                />
+              </div>
             ) : (
               <p className="text-small text-foreground/75">Set up the vault in step 3 first.</p>
             )}
@@ -1140,11 +1178,14 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
             status={deviceStatus}
           >
             {account && vault ? (
-              <AddDevice
-                net={net}
-                disabled={busy !== null || blocked}
-                onAdded={() => setSignerRefresh((n) => n + 1)}
-              />
+              <div className="grid gap-2">
+                {hold}
+                <AddDevice
+                  net={net}
+                  disabled={busy !== null || blocked || held}
+                  onAdded={() => setSignerRefresh((n) => n + 1)}
+                />
+              </div>
             ) : account ? (
               <p className="text-small text-foreground/75">
                 Set up the vault in step 3 first. That step checks that only this device can open your account, so a second device added
@@ -1204,6 +1245,15 @@ function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwit
             {RECOVERY_FIRST_SENTENCE}
           </Notice>
         </div>
+
+        {/* Real money only: what is ready and what waits, read live, and the box every button that
+            sends something waits for. Before step 1, because step 1 already sends something. */}
+        {info.realMoney && (
+          <div className="mt-[var(--gap)] grid gap-[var(--gap)] lg:grid-cols-2">
+            <ReadyList className="rise" status={status} answered={statusRead ? status !== null : null} />
+            <RealMoneyNotice className="rise" accepted={moneyAck} onAccept={setMoneyAck} disabled={busy !== null} />
+          </div>
+        )}
 
         {/* What stops the demo here is a line of its own, open when nothing below can work. */}
         <Folds className="mt-[var(--head)]">

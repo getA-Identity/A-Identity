@@ -21,16 +21,22 @@ import TxResult from './TxResult'
  * because it is the one action that moves money out. After each, the whole hash, who paid
  * the fee and what was signed. The vault's state above the buttons is read live and re-read
  * after every write, so the page never reports a freeze it has not seen.
+ *
+ * `disabled` is the page's hold (with real money, the box that has not been ticked): the two
+ * buttons that sign are off and nothing is signed. Reading the vault stays on.
  */
 export default function OwnerActions({
   net,
   vault,
   smartAccount,
+  disabled = false,
   onSettled,
 }: {
   net: PasskeyNetwork
   vault: string
   smartAccount: string
+  /** The page holds every signature for now. */
+  disabled?: boolean
   onSettled: (r: { label: string; write: Extract<ChainWrite, { outcome: 'settled' }> }) => void
 }) {
   const [state, setState] = useState<VaultRead | null>(null)
@@ -55,6 +61,7 @@ export default function OwnerActions({
   }, [refresh])
 
   const act = async (kind: 'freeze' | 'withdraw', what: string, fn: () => Promise<ChainWrite>) => {
+    if (disabled) return
     setBusy(kind)
     setError(null)
     try {
@@ -104,7 +111,7 @@ export default function OwnerActions({
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          disabled={busy !== null || frozen === null}
+          disabled={busy !== null || frozen === null || disabled}
           onClick={() => act('freeze', frozen ? 'The unfreeze' : 'The freeze', () => ownerSetFrozen(net, vault, !frozen, setStep))}
           className={BTN_QUIET}
         >
@@ -168,7 +175,7 @@ export default function OwnerActions({
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                disabled={busy !== null}
+                disabled={busy !== null || disabled}
                 onClick={() =>
                   act('withdraw', `Taking out ${money(review.amountUsd)}`, async () => {
                     const w = await ownerWithdraw(net, vault, review.to, review.amountUsd, setStep)

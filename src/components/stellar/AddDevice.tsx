@@ -22,6 +22,7 @@ export default function AddDevice({ net, disabled, onAdded }: { net: PasskeyNetw
   const [error, setError] = useState<string | null>(null)
 
   const run = async () => {
+    if (disabled) return
     setBusy(true)
     setError(null)
     setResult(null)
