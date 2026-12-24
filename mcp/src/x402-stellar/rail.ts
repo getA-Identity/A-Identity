@@ -1004,6 +1004,11 @@ const KNOWN_INTERNAL_PAYERS = [
   // and the run after the caption fix). Throwaway keys of our own, one settlement each.
   'CDU7BAMZEHOAGHDAPRXKPPURWVPC4HARSZS4JEYUN4TRHF2FDSPMJ2GG',
   'CBEFUUCYFK4F5EBM5KUT6ERFFH72JT7TSO72I5XFTGV6BNAAB2ZJRRHO',
+  // The testnet vault of the wallet owner rehearsal of 2026-12-24 at 19:11 UTC
+  // (reports/stellar-journey/rehearsals/testnet-2026-12-24-wallet-owner-191145.md): the
+  // journey script in wallet owner mode as the agent, and a throwaway testnet key of our own
+  // playing the owner from outside the script. One settlement, in test money.
+  'CDH2IOLNSOFFDA25RTCFMEADBJKFEZIXAGTHBZMBXZDENJ7S5HGOX2XD',
 ]
 
 /**
