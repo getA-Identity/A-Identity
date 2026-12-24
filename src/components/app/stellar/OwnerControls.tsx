@@ -1,10 +1,14 @@
 /**
- * The owner's controls on a testnet vault whose owner is the wallet connected here.
+ * The owner's controls on a vault whose owner is the wallet connected here.
  *
  * The page mounts this only after it has established, from a live read, that the connected
- * account IS the owner, that the wallet reports the vault's network, and that the vault is
- * on testnet. It is never mounted for a pubnet vault, so no pubnet control exists to be
- * enabled by mistake.
+ * account IS the owner and that the wallet reports the vault's network. For a mainnet vault
+ * it asks for more first: the owner is read from the ledger in this browser, the vault must
+ * not run the first contract version, and the real-money box must be ticked. The signing
+ * code checks that box again on its own (vault.ts), so no mainnet control signs without it.
+ *
+ * When our backend cannot prepare calls (no session, or it is not reachable), the freeze is
+ * still offered: built here, signed by the wallet, sent straight to a public RPC.
  *
  * Each action is prepared by the backend, signed by the wallet as a whole transaction whose
  * source is the owner account (so the owner pays the fee and no separate auth entry exists),
@@ -14,6 +18,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Loader2, LogIn } from 'lucide-react'
 import { useLiveField } from '../arc/useLiveField'
 import { ownerAction, STEP_LABEL } from '../../../lib/stellar/vault'
+import { vaultBuildFor } from '../../../lib/stellar/vault-direct'
 import { parseAmount, type VaultRead } from '../../../lib/stellar/vault-read'
 import type { WalletSigner } from '../../../lib/wallet/types'
 import FailureNotice from './FailureNotice'
@@ -76,6 +81,24 @@ export default function OwnerControls({
             from your Profile page.
           </p>
         )}
+        <section aria-label="Freeze without our backend" className="rounded-xl border border-border bg-background/60 p-4">
+          <h4 className="text-sm font-semibold text-foreground">Freeze without our backend</h4>
+          <p className="mt-1 text-xs text-foreground/65">
+            A freeze does not need a session or our server: the call is built in this browser, your wallet signs it, and it goes straight
+            to a public Stellar RPC.
+          </p>
+          <div className="mt-2">
+            <FreezeButton
+              network={vault.network}
+              contract={vault.contract}
+              owner={vault.owner}
+              frozen={vault.frozen}
+              onReceipt={onReceipt}
+              held={pending}
+              transport="direct"
+            />
+          </div>
+        </section>
       </div>
     )
 
@@ -148,6 +171,8 @@ function PolicyForm({
   const { busy, step, failure, run } = useOwnerRun()
   const sym = vault.tokenSymbol || 'USDC'
   const id = vault.contract.slice(0, 8)
+  // Real money: the same coded limits a vault created from this page starts with.
+  const limits = vault.realMoney ? (vaultBuildFor(vault.network)?.newVaultLimits ?? null) : null
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -160,6 +185,14 @@ function PolicyForm({
     if (c === 0n || a === 0n) {
       setInvalid('A limit of 0 means NO LIMIT in this contract, not no spending, so this page refuses it. Set both above 0. To stop the agent, freeze the vault.')
       return
+    }
+    if (limits) {
+      const maxCap = parseAmount(limits.dailyCap, vault.decimals)
+      const maxPay = parseAmount(limits.perPayment, vault.decimals)
+      if (maxCap === null || maxPay === null || c > maxCap || a > maxPay) {
+        setInvalid(`On mainnet this page sets at most ${limits.dailyCap} ${sym} a day and ${limits.perPayment} ${sym} a payment.`)
+        return
+      }
     }
     setInvalid(null)
     void run('policy', async (onStep) => {
@@ -217,6 +250,12 @@ function PolicyForm({
           <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85 sm:col-span-3">
             This turns the allowlist off: the agent key can then pay any address, within the cap and the ceiling. The list itself stays on the
             contract, so turning it on again brings the same payees back.
+          </p>
+        )}
+        {limits && (
+          <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85 sm:col-span-3">
+            Mainnet, real money: this page sets a daily cap of at most {limits.dailyCap} {sym} and a single payment of at most{' '}
+            {limits.perPayment} {sym}.
           </p>
         )}
         <p className="text-xs text-foreground/75 sm:col-span-3">

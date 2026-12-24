@@ -2,6 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { CHAINS } from './chains/registry.js'
+import { networkPassphrase } from './chains/stellar/client.js'
+import { FRONTEND_VAULT_BUILDS_MODULE, RETIRED_FOR_NEW_VAULTS, frontendVaultBuilds, newVaultBuildOf, renderFrontendVaultBuilds } from './stellar-vault.js'
 
 /**
  * The Stellar console's pure helpers, run from src/ as they ship.
@@ -120,4 +123,151 @@ test('step 5 is drawn as finished only for the vault\'s own refusal: a payment t
   // What those statuses look like, and whose the refused chip is: the card and the chip as written.
   assert.match(page, /status === 'done' \? 'border-ok\/35' : status === 'stopped' \? 'border-warn\/35' : status === 'locked' \? 'border-border' : 'border-accent\/35'/)
   assert.match(page, /status=\{refusedStatus\}\s+chip=\{refusal\?\.outcome === 'refused' \? <Chip tone="danger">refused<\/Chip> : undefined\}/)
+})
+
+// ── the owner's wallet path on mainnet (SOW 3, D3 item 4) ─────────────────────────
+
+test('the generated vault build table is in sync with the registry', () => {
+  assert.equal(
+    repo(FRONTEND_VAULT_BUILDS_MODULE),
+    renderFrontendVaultBuilds(CHAINS, networkPassphrase),
+    'src/lib/stellar/vault-builds.generated.ts is stale: run cd mcp && npm run gen:chains',
+  )
+})
+
+test('a new vault is created from the newest published build, and never from the first version', () => {
+  const builds = frontendVaultBuilds(CHAINS, networkPassphrase)
+  assert.deepEqual(builds.map((b) => b.caip2).sort(), ['stellar:pubnet', 'stellar:testnet'])
+  for (const b of builds) {
+    const chain = CHAINS.find((c) => c.caip2 === b.caip2)
+    assert.ok(chain)
+    assert.equal(b.realMoney, !chain.testnet)
+    assert.equal(b.networkPassphrase, networkPassphrase(chain))
+    // The token a new vault holds is the chain's own USDC settlement token, unmodified.
+    const usdc = (chain.settlementTokens ?? []).find((t) => t.symbol === 'USDC')
+    assert.deepEqual(b.token, usdc ? { symbol: 'USDC', address: usdc.address, decimals: usdc.decimals } : null)
+    // Real money carries the coded limits; a test network carries none.
+    assert.deepEqual(b.newVaultLimits, chain.testnet ? null : { dailyCap: '1', perPayment: '0.25' })
+    const published = chain.contracts.knownVaultWasmHashes ?? []
+    const newest = published[published.length - 1]
+    if (b.newVaultWasmHash) {
+      assert.equal(b.newVaultWasmHash, newest.hash.toLowerCase())
+      assert.equal(b.newVaultVersion, newest.version)
+      assert.ok(!RETIRED_FOR_NEW_VAULTS.includes(newest.version), `${b.caip2} offers a retired build for new vaults`)
+      assert.equal(b.newVaultClosedReason, null)
+    } else {
+      assert.ok(b.newVaultClosedReason, `${b.caip2} offers no new vault and does not say why`)
+    }
+    for (const k of b.knownBuilds) assert.equal(k.retiredForNewVaults, RETIRED_FOR_NEW_VAULTS.includes(k.version))
+  }
+})
+
+test('mainnet offers no new vault while its only published build is v0.1.0, and one appended registry entry opens it', () => {
+  const pubnet = CHAINS.find((c) => c.caip2 === 'stellar:pubnet')
+  assert.ok(pubnet)
+  const today = newVaultBuildOf(pubnet)
+  const published = pubnet.contracts.knownVaultWasmHashes ?? []
+  if (published.every((k) => RETIRED_FOR_NEW_VAULTS.includes(k.version))) {
+    assert.deepEqual(today, { hash: null, version: null, closedReason: 'New vaults on mainnet open when the current contract version is uploaded there.' })
+  } else {
+    // A current build has been recorded since this test was written: it must be the one offered.
+    assert.equal(today.hash, published[published.length - 1].hash.toLowerCase())
+  }
+  // The one field: append the current build to contracts.knownVaultWasmHashes.
+  const current = { hash: 'AB'.repeat(32), version: 'v0.1.2' }
+  const opened = { ...pubnet, contracts: { ...pubnet.contracts, knownVaultWasmHashes: [...published.filter((k) => RETIRED_FOR_NEW_VAULTS.includes(k.version)), current] } }
+  assert.deepEqual(newVaultBuildOf(opened), { hash: 'ab'.repeat(32), version: 'v0.1.2', closedReason: null })
+  // spendVaultWasmHash alone does not open it: that field carries no version label to check.
+  const unlabeled = { ...pubnet, contracts: { ...pubnet.contracts, spendVaultWasmHash: 'cd'.repeat(32), knownVaultWasmHashes: published.filter((k) => RETIRED_FOR_NEW_VAULTS.includes(k.version)) } }
+  assert.equal(newVaultBuildOf(unlabeled).hash, null)
+  // Something that is not a wasm hash is never offered, and neither is a chain with no list.
+  assert.equal(newVaultBuildOf({ ...pubnet, contracts: { ...pubnet.contracts, knownVaultWasmHashes: [{ hash: 'nope', version: 'v0.1.2' }] } }).hash, null)
+  assert.equal(newVaultBuildOf({ ...pubnet, contracts: { ...pubnet.contracts, knownVaultWasmHashes: [] } }).hash, null)
+})
+
+test('the browser builders retire the same versions the registry projection does, and the deploy never asks our backend', () => {
+  const tx = repo('src/lib/stellar/vault-tx.ts')
+  const m = /export const RETIRED_VAULT_VERSIONS: readonly string\[\] = (\[[^\]]*\])/.exec(tx)
+  assert.ok(m, 'RETIRED_VAULT_VERSIONS moved; find it again')
+  assert.deepEqual(JSON.parse(m[1].replace(/'/g, '"')), [...RETIRED_FOR_NEW_VAULTS])
+  // The builders and the lookup they read are free of our API client: a deploy works with
+  // the backend unreachable because nothing in its path can call it.
+  for (const file of ['src/lib/stellar/vault-tx.ts', 'src/lib/stellar/vault-direct.ts', 'src/lib/stellar/mainnet-ack.ts']) {
+    const text = repo(file)
+    assert.doesNotMatch(text, /apiFetch|from '\.\.\/api'|\/api\//, `${file} reaches for the backend`)
+  }
+  const vault = repo('src/lib/stellar/vault.ts')
+  const deploy = vault.slice(vault.indexOf('export async function prepareDeployVault('))
+  assert.ok(deploy.startsWith('export async function prepareDeployVault('), 'prepareDeployVault moved; find it again')
+  assert.doesNotMatch(deploy, /apiFetch/, 'the deploy path calls the backend')
+  // The envelope the wallet signed must be the one that was shown, or it is not sent.
+  assert.match(tx, /if \(hashHex !== prepared\.hash\)\s+throw new DirectTxError\('failed', 'The wallet signed a different transaction than the one shown, so it was not sent\.'\)/)
+})
+
+test('no mainnet signature without the ticked disclosure: the signing code checks it, and the four facts are all stated', () => {
+  const vault = repo('src/lib/stellar/vault.ts')
+  const preflight = vault.slice(vault.indexOf('async function walletPreflight('), vault.indexOf('/** A direct-RPC step that stopped'))
+  assert.ok(preflight.startsWith('async function walletPreflight('), 'walletPreflight moved; find it again')
+  assert.match(preflight, /if \(isRealMoney\(input\.network\) && !mainnetAcknowledged\(\)\)\s+throw new OwnerActionError\(\{\s+code: 'mainnet_ack_needed'/)
+  assert.ok(preflight.indexOf("code: 'mainnet_ack_needed'") < preflight.lastIndexOf('return signer'), 'the acknowledgement is checked after the signer is returned')
+  // Every path that asks the wallet for a transaction signature runs the preflight first.
+  for (const fn of ['export async function prepareOwnerAction(', 'export async function signAndSubmit(', 'export async function prepareDeployVault(', 'export async function signAndSubmitDeploy(']) {
+    const body = vault.slice(vault.indexOf(fn))
+    assert.ok(body.startsWith(fn), `${fn} moved; find it again`)
+    const sign = body.indexOf('signWithWallet(')
+    const check = body.indexOf('walletPreflight(')
+    assert.ok(check > 0 && (sign < 0 || check < sign), `${fn} can reach the wallet before the preflight`)
+  }
+  assert.equal([...vault.matchAll(/signer\.signTransaction\b|signStellarTransaction\(/g)].length, 3, 'a second place signs transactions; route it through signWithWallet')
+  // An unknown network is treated as real money, so the gate fails closed.
+  assert.match(repo('src/lib/stellar/vault-direct.ts'), /return build \? build\.realMoney : true/)
+  // The tick lives in memory only: a reload asks again.
+  const ack = repo('src/lib/stellar/mainnet-ack.ts')
+  assert.doesNotMatch(ack, /localStorage|sessionStorage/)
+  for (const fact of [/USDC is real/, /no third-party audit/, /owner can never be changed/, /Circle can freeze USDC/]) assert.match(ack, fact)
+  assert.match(repo('src/components/app/stellar/MainnetDisclosure.tsx'), /type="checkbox"[\s\S]*setMainnetAcknowledged\(e\.target\.checked\)/)
+})
+
+test('a policy set from the console on mainnet stays inside the coded limits, on both transports', () => {
+  const vault = repo('src/lib/stellar/vault.ts')
+  const prepare = vault.slice(vault.indexOf('export async function prepareOwnerAction('), vault.indexOf('/** True when a prepared envelope'))
+  const limits = prepare.indexOf('await assertPolicyWithinLimits(input)')
+  assert.ok(limits > 0, 'prepareOwnerAction no longer checks the mainnet limits')
+  assert.ok(limits < prepare.indexOf("if (input.transport === 'direct')") && limits < prepare.indexOf("apiFetch('/api/stellar/vault/prepare'"), 'the limits are checked after a transport was already chosen')
+  assert.match(vault, /if \(input\.action !== 'set_policy' \|\| !isRealMoney\(input\.network\)\) return/)
+})
+
+test('the vault page opens mainnet controls only for the owner the ledger names, and keeps the first mainnet vault view-only', () => {
+  const page = repo('src/routes/app/StellarVault.tsx')
+  const section = page.slice(page.indexOf('function OwnerSection('))
+  assert.ok(section.startsWith('function OwnerSection('), 'OwnerSection moved; find it again')
+  // Real money unless both the registry flag and the backend read say testnet.
+  assert.match(section, /const realMoney = vault\.realMoney \|\| !testnet/)
+  // The first contract version stays view-only, before any wallet state is looked at.
+  const firstVersion = section.indexOf('if (realMoney && firstVersion)')
+  const notOwner = section.indexOf("if (realMoney && (!signerAddress || signerAddress !== vault.owner) && vault.ownerKind !== 'smart-account')")
+  assert.ok(firstVersion > 0 && notOwner > firstVersion, 'the view-only answers for mainnet moved or changed order')
+  // Two mounts of the controls: the real-money one sits behind the ledger read and the tick.
+  const mounts = [...section.matchAll(/<OwnerControls /g)].map((m) => m.index)
+  assert.equal(mounts.length, 2, 'OwnerControls is mounted a different number of times; check each mount against the mainnet gate')
+  const gated = section.slice(section.indexOf('if (realMoney) {'), mounts[0])
+  assert.match(gated, /if \(ledgerOwner\.state === 'failed' \|\| ledgerOwner\.owner !== signerAddress\)/)
+  assert.match(gated, /<MainnetDisclosure id="stellar-mainnet-ack-owner" \/>\s+\{ticked \? \(\s+$/)
+  assert.ok(section.indexOf('if (realMoney) {') < mounts[0] && mounts[0] < mounts[1])
+  // The ledger read is the browser's own, straight from a public RPC.
+  const hook = repo('src/components/app/stellar/useLedgerOwner.ts')
+  assert.match(hook, /tx\.readVaultOwner\(\{ rpcUrls: rpcUrlsFor\(build\), networkPassphrase: build\.networkPassphrase, contract \}\)/)
+  assert.doesNotMatch(hook, /apiFetch/)
+})
+
+test('the create-a-vault form starts on testnet and disables the mainnet button with the one sentence while no build is recorded', () => {
+  const form = repo('src/components/app/stellar/DeployVault.tsx')
+  assert.match(form, /useState<string>\(chains\.find\(\(c\) => c\.testnet\)\?\.caip2 \?\? /, 'the network switch no longer starts on testnet')
+  assert.match(form, /const open = Boolean\(build\?\.newVaultWasmHash\)/)
+  assert.match(form, /<button type="submit" disabled=\{!open \|\| needsTick \|\| busy !== null\}/)
+  assert.match(form, /\{build\?\.newVaultClosedReason \?\? 'New vaults are not open on this network\.'\}/)
+  assert.match(form, /\{build\?\.realMoney && <MainnetDisclosure id="stellar-mainnet-ack-deploy" \/>\}/)
+  // The allowlist is set with the contract's own two functions, straight from the browser.
+  assert.match(form, /action: 'set_allowed', args: \{ payee: who, allowed: true \}, transport: 'direct'/)
+  assert.match(form, /action: 'set_policy',\s+args: \{ dailyCapUsd: Number\(c\.dailyCap\), autoApproveUsd: Number\(c\.perPayment\), allowlistEnabled: true \},\s+transport: 'direct'/)
 })
