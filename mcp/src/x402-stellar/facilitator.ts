@@ -119,6 +119,11 @@ export function stellarSupported(env: NodeJS.ProcessEnv = process.env): Handled 
         payTo: status.payTo,
         broadcaster: status.broadcaster,
         expiryHeadroomLedgers: limits.expiryHeadroomLedgers,
+        // What a stock @x402/express server copies into the requirements it serves (the
+        // @x402/stellar server scheme reads exactly this key off the kind), and what the
+        // stock client then refuses to sign without. True because it is: whoever
+        // broadcasts for this facilitator, it is never the buyer who pays the network fee.
+        areFeesSponsored: true,
       },
       minAmountRequired: limits.minValue.toString(),
       maxAmountRequired: limits.maxValue.toString(),
@@ -175,16 +180,45 @@ type FacilitatorRequest = {
   x402Version?: number
 }
 
+/** True when an object carries one of the three things this rail can be paid with. */
+function carriesPayment(o: unknown): boolean {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return false
+  const p = o as Record<string, unknown>
+  return ['transaction', 'authEntryXdr', 'txHash'].some((k) => typeof p[k] === 'string' && (p[k] as string).trim() !== '')
+}
+
+/**
+ * The object the authorization actually sits in, in either wire shape.
+ *
+ * This facilitator first read `paymentPayload` itself as the payload, and everything that
+ * calls it that way keeps working untouched: when the top level carries the authorization,
+ * the top level is what is read. The x402 v2 PaymentPayload a stock @x402/express server
+ * forwards nests it one level down, `paymentPayload.payload.transaction`, beside `accepted`
+ * and `resource`, so when the top level carries nothing and `payload` does, that is read
+ * instead. Never a merge of the two: a body carrying an authorization at both levels is
+ * answered from the top level, exactly as it was before the nested shape was understood.
+ */
+export function stellarFacilitatorPayload(paymentPayload: unknown): unknown {
+  if (carriesPayment(paymentPayload)) return paymentPayload
+  const nested = (paymentPayload as { payload?: unknown } | null)?.payload
+  return carriesPayment(nested) ? nested : paymentPayload
+}
+
 function readRequest(
   body: unknown,
 ): { ok: true; chain: ChainDescriptor; requirements: StellarRequirements; payload: unknown } | { ok: false; reason: string; code: string } {
   const b = (body ?? {}) as FacilitatorRequest
   const req = b.paymentRequirements as Record<string, unknown> | undefined
-  const payload = b.paymentPayload as Record<string, unknown> | undefined
-  if (!req || !payload) {
+  const outer = b.paymentPayload as Record<string, unknown> | undefined
+  if (!req || !outer) {
     return { ok: false, code: 'malformed_payload', reason: 'body needs { paymentPayload, paymentRequirements }' }
   }
-  const chain = resolveStellarNetwork(req.network ?? (payload as { network?: unknown }).network)
+  const payload = stellarFacilitatorPayload(outer) as Record<string, unknown>
+  // x402 v2 moved the network the buyer signed for into `accepted`, the entry it picked
+  // out of the challenge. Read after the top-level name, so nothing that named it there
+  // changes, and held to the same rule: it must agree with the requirements.
+  const accepted = (outer as { accepted?: { network?: unknown } | null }).accepted
+  const chain = resolveStellarNetwork(req.network ?? (outer as { network?: unknown }).network)
   if (!chain) {
     return {
       ok: false,
@@ -208,7 +242,8 @@ function readRequest(
   // The payload's own network, when it carries one, must agree. A payload signed for one
   // network wrapped in requirements naming another is not a mismatch we should resolve by
   // picking a side; the signature check would catch it, and catching it here says why.
-  const payloadNetwork = (payload as { network?: unknown }).network
+  const topNetwork = (outer as { network?: unknown }).network
+  const payloadNetwork = typeof topNetwork === 'string' && topNetwork.trim() ? topNetwork : accepted?.network
   if (typeof payloadNetwork === 'string' && payloadNetwork.trim()) {
     const pn = resolveStellarNetwork(payloadNetwork)
     if (pn && pn.caip2 !== chain.caip2) {
@@ -227,10 +262,20 @@ function readRequest(
       network: chain.caip2,
       asset,
       payTo,
-      maxAmountRequired: jsonText(req.maxAmountRequired ?? '0'),
-      resource: jsonText(req.resource ?? '/api/x402/stellar/facilitator/settle'),
+      // x402 v1 called the price `maxAmountRequired` and v2 calls it `amount`. A stock v2
+      // server sends only the second, which used to read as a price of 0 here and refuse
+      // every payment it forwarded as wrong_amount. The v1 name is read first, so a body
+      // carrying both is priced exactly as it was.
+      maxAmountRequired: jsonText(req.maxAmountRequired ?? req.amount ?? '0'),
+      // Likewise the resource: v2 hoists it off the requirements onto the payload.
+      resource: jsonText(req.resource ?? v2ResourceUrl(outer) ?? '/api/x402/stellar/facilitator/settle'),
     },
   }
+}
+
+function v2ResourceUrl(paymentPayload: Record<string, unknown>): string | undefined {
+  const url = (paymentPayload.resource as { url?: unknown } | null | undefined)?.url
+  return typeof url === 'string' && url.trim() ? url : undefined
 }
 
 /** POST /api/x402/stellar/facilitator/verify. Read-only, open, never broadcasts. */
@@ -338,7 +383,10 @@ export async function stellarSettle(body: unknown, deps: StellarSettleDeps = {})
       },
     },
   })
-  if (result.success) return { httpStatus: 200, body: { ...result, network: parsed.chain.caip2 } }
+  // `amount` is the x402 v2 SettleResponse name for what `value` has always carried here.
+  // Both are sent: the old name for everything that already reads it, the new one for a
+  // stock server, which copies it into the PAYMENT-RESPONSE receipt it hands its buyer.
+  if (result.success) return { httpStatus: 200, body: { ...result, amount: result.value, network: parsed.chain.caip2 } }
   return { httpStatus: settleHttpStatus(result), body: { ...result, network: parsed.chain.caip2 } }
 }
 

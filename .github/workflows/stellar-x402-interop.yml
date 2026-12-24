@@ -1,0 +1,70 @@
+name: Stellar x402 interop
+
+# Pays one of our Stellar x402 routes with ONLY the stock packages (@x402/stellar,
+# @x402/fetch, @x402/core), on testnet, in test money.
+#
+# Our own buyer script builds the authorization by hand, so it shows that our rail works
+# and nothing about whether a buyer who installed the official packages can pay it. This
+# job is that other buyer. It runs on a calendar rather than on a push because the thing
+# it guards against is not only our own commits: a new release of the stock packages can
+# start requiring a field we do not send, which is exactly how this job came to exist
+# (the stock client refuses a challenge without extra.areFeesSponsored).
+#
+# The stock packages are installed at their LATEST published versions on purpose, into a
+# directory outside the repository, so the job meets a new release the week it ships. The
+# versions it ran with are printed in the summary.
+#
+# Prepared or executed, and the summary says which:
+#   - with the secret STELLAR_X402_INTEROP_BUYER_SECRET (a TESTNET seed holding test USDC),
+#     the stock client pays and the job fails unless the route answers 200 with a receipt
+#     naming a testnet transaction;
+#   - without it, the script still fetches the 402 and decodes it with the stock code,
+#     prints what it would sign, labels itself NO-OP and exits 0. Nothing is signed.
+#
+# Testnet only by construction: the script registers the stock client for stellar:testnet
+# and nothing else, so it has no scheme for any other entry of the challenge.
+#
+# The buyer is one of ours, so its payments must stay labeled internal on the proof page:
+# use the testnet buyer the rail already lists, or add the account to
+# X402_STELLAR_INTERNAL_PAYERS on the backend before giving this job a different one.
+
+on:
+  schedule:
+    # Monday 06:41 UTC, off the hour because GitHub drops scheduled jobs at contended slots.
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'The paid route to pay. Default: verify_agent on the live backend.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stellar-x402-interop
+  cancel-in-progress: false
+
+jobs:
+  stock-client:
+    name: Stock @x402 client pays our testnet route
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install the stock packages outside the repository
+        run: |
+          mkdir -p "$RUNNER_TEMP/x402-stock"
+          npm install --prefix "$RUNNER_TEMP/x402-stock" --no-audit --no-fund @x402/stellar @x402/fetch @x402/core
+
+      - name: Pay with the stock client (labeled no-op without the secret)
+        env:
+          X402_STOCK_PACKAGES_DIR: ${{ runner.temp }}/x402-stock
+          X402_STOCK_BUYER_SECRET: ${{ secrets.STELLAR_X402_INTEROP_BUYER_SECRET }}
+          X402_STOCK_URL: ${{ inputs.url || 'https://a-identity-backend.onrender.com/api/x402/stellar/tools/verify_agent' }}
+        run: node mcp/scripts/x402-stellar-stock-client.mjs
