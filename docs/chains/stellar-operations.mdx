@@ -1,0 +1,254 @@
+---
+title: "Stellar operations"
+description: "What A-Identity monitors on Stellar, the thresholds, where alerts go, the rent extension policy, the key and balance calendar, hosting, and the two broadcast paths with a dated risk acceptance."
+---
+
+This page is the operations record for the Stellar side of A-Identity: the spend vault, the
+x402 rail and the accounts around them. Everything described here is in the public
+repository and is read-only on chain. A monitor that can write is a monitor that can break
+the thing it watches, so no job on this page holds a signer or a secret.
+
+<Note>
+  **Status, stated plainly (2026-12-24).** The rent watch, the calendar and the alert job
+  are built and were run against both networks on 2026-12-24; the numbers on this page are
+  those reads. The scheduled alert job starts when this page's commit reaches the default
+  branch. The recorded test alert is **pending**: it is the first manual run of the alert
+  workflow with `test_alert` set, and its run and issue are linked here once it exists.
+</Note>
+
+## What is monitored
+
+| Check | How often | Job | Goes red when |
+|---|---|---|---|
+| Rent: the live-until ledger of every ledger entry the journey depends on | weekly | `stellar-ops.yml`, script `mcp/scripts/stellar-vault-archival.mjs` | the earliest expiry is under 45 days away, an entry is archived or missing, or an entry cannot be read |
+| Key and balance calendar: agent key expiries, fee payer XLM, vault USDC, rent dates, as one table | weekly | `stellar-ops.yml`, script `mcp/scripts/stellar-key-calendar.mjs` | a row is under its threshold or cannot be read |
+| Key roles: which account is owner, operator, fee payer and payTo | weekly | `stellar-ops.yml` | the fee payer is ever a vault owner (an operator overlap is a warning) |
+| Allowlist drift against the committed snapshot | weekly | `stellar-ops.yml` | the live allowlist no longer matches `soroban/releases/*-allowlist.json` |
+| Vault events: `set_frozen`, `withdraw`, `set_policy`, a new operator, a new agent key expiry | every 30 minutes | `stellar-alerts.yml`, script `mcp/scripts/stellar-event-alerts.mjs` | any of them happens on a published vault |
+| Large payments: a vault payment, or a USDC transfer to the x402 payTo account | every 30 minutes | `stellar-alerts.yml` | a single payment is at or above the threshold |
+| Fee payer XLM | every 30 minutes | `stellar-alerts.yml` | the x402 fee payer holds less than the threshold |
+
+"Published vault" means every vault the chain registry names plus every vault a release
+receipt under `soroban/releases/` names, on Stellar mainnet (pubnet) and testnet. A vault a
+user deploys for themselves and that we have not published is not watched.
+
+The entries the rent watch reads, per network:
+
+- for every published vault: its **instance** entry, the **code** entry its instance points
+  at, and its **USDC balance** entry on the token contract
+- the code entry new vaults are created from
+- where the registry names a smart account: the account **code** entry, both **verifier
+  instances** (WebAuthn and Ed25519) and the code behind each, and the instance of any
+  smart account that owns a published vault
+
+## Thresholds
+
+All of them live in one place, `THRESHOLDS` in `mcp/scripts/stellar-ops-lib.mjs`. This
+table is a copy; the file is the source.
+
+| Threshold | Mainnet | Testnet |
+|---|---|---|
+| Rent warning, days before the earliest expiry | 45 | 45 |
+| Fee payer XLM, alert below | 2 XLM | 100 XLM |
+| Large payment, alert at or above | 0.25 USDC | 2 USDC |
+| Flagship vault USDC, alert at or below | 0 USDC | 0 USDC |
+| Agent key expiry, alert this many days before | 14 | 14 |
+
+Why these numbers. 45 days is the warning the Statement of Work names. 0.25 USDC is the
+mainnet vault's own per-payment ceiling, so any payment at that size is the largest the
+agent can make alone; 2 USDC is the same ceiling on the testnet vault. 2 XLM is the
+account's 1 XLM minimum balance plus 1 XLM of fees, and one sale costs about 0.0023 XLM in
+fees (23,479 stroops, read from our first mainnet sale), so the alert leaves room for
+several hundred sales.
+
+## Where alerts go
+
+1. **A GitHub issue** in the source repository, labeled `stellar-alert`, opened by the
+   alert workflow with its own token. One issue per event. Every issue carries the id of
+   its event, and an event whose id already has an issue is skipped, so a re-read never
+   alerts twice. A low fee payer is one issue per account for as long as that issue stays
+   open.
+2. **The failed-run email.** A run that raised an alert ends red on purpose, and GitHub
+   mails the failure to the maintainers. The weekly job does the same when a check is red.
+3. **The run summary**, which holds the full output of every check.
+
+Nothing is missed between runs. The alert job keeps a cursor (the last ledger it read on
+each network) in the Actions cache and starts a few ledgers before it. Without a cursor it
+looks back six days for vault events and one day for transfers to payTo. The cursor moves only for a network that was read in full and whose
+alerts all have their issue. Stellar RPC keeps events for about seven days; if the job was
+ever off for longer than that, it raises the unread range as an alert of its own.
+
+**The test alert.** Start the workflow "Stellar alerts" by hand with `test_alert` set. It
+opens one issue titled "[stellar-alert] TEST alert, not a real event", labeled
+`stellar-alert` and `test`, through the same code as a real alert, and the run ends red so
+the email goes out too. Recorded test alert: pending, see the note at the top of this page.
+
+Limits, so nobody assumes more than there is. The event names for `set_frozen`,
+`set_policy`, the operator and the agent key expiry (`frozen_set`, `policy_updated`,
+`operator_set`, `session_key_expiry_set`) follow the contract's event definitions and were
+not seen in a live event while this was built, because no published vault emitted one in
+the seven days RPC keeps; `paid` and `withdrawn` appear under those names in the
+contract's test snapshots, and the token's `transfer` was read live. The job runs on GitHub's schedule, which can start late. Alerts
+reach people through GitHub only; there is no pager.
+
+## Rent policy
+
+A Soroban ledger entry lives until a ledger number and is archived after it. An archived
+contract entry is not lost: it is restored with its value by the next transaction that
+touches it, and whoever sends that transaction pays for the restore. What archiving costs
+is money and a surprise, so the policy is to extend before it happens.
+
+**Who extends.** The maintainer on call, from the operator account or any funded account.
+Extending needs no authority over the contract: `ExtendFootprintTTL` is permissionless, so
+it never needs the vault's 2-of-3 owner, and anyone else can do it too.
+
+**When.** When the weekly rent watch goes red, which is 45 days before the earliest expiry.
+
+**With which command.** The Stellar CLI, once per entry. 3,110,399 ledgers is the most the
+network accepts, about 180 days.
+
+```bash
+# The instance entry of a contract (a vault, a verifier, a smart account)
+stellar contract extend --id <CONTRACT_ID> --durability persistent \
+  --ledgers-to-extend 3110399 --source-account <ANY_FUNDED_ACCOUNT> --network mainnet
+
+# A code entry, by its wasm hash
+stellar contract extend --wasm-hash <WASM_HASH> \
+  --ledgers-to-extend 3110399 --source-account <ANY_FUNDED_ACCOUNT> --network mainnet
+
+# A vault's USDC balance entry, which lives on the USDC token contract
+stellar contract extend --id <USDC_CONTRACT_ID> --key-xdr <BALANCE_KEY_XDR> --durability persistent \
+  --ledgers-to-extend 3110399 --source-account <ANY_FUNDED_ACCOUNT> --network mainnet
+```
+
+`BALANCE_KEY_XDR` is the storage key `[Balance, <vault id>]`. For the mainnet flagship
+vault it is `AAAAEAAAAAEAAAACAAAADwAAAAdCYWxhbmNlAAAAABIAAAABerxcqlTUMchM8l3hcM2MKFCaS8DJP0O+S0qYSYFR/Ks=`.
+
+**What it cost last time.** Three extensions on mainnet in December 2026, each a single
+`ExtendFootprintTTL` paid by the operator account `GDLAJM25...NO4S`, read back from Horizon
+on 2026-12-24:
+
+| Entry | Date | Fee charged | New live-until ledger | Transaction |
+|---|---|---|---|---|
+| Vault instance | 2026-12-16 | 0.1405009 XLM | 69144633 | [07b771c8...](https://stellar.expert/explorer/public/tx/07b771c8dfec476db581dc811402fdcbc3138029f79511993427829fece4a512) |
+| Vault code (11,625 bytes, about 180 days) | 2026-12-19 | 17.8023681 XLM | 69196769 | [5c9368e1...](https://stellar.expert/explorer/public/tx/5c9368e1bf5cb9e590a21eb02b94d06cdf8061ee9f515f9629296d0a49c11bf7) |
+| Vault USDC balance entry | 2026-12-23 | 0.0556193 XLM | 69251717 | [da60a153...](https://stellar.expert/explorer/public/tx/da60a153db9beaf4a8dd0a9124f8c8291a45c73008e7ce19135432445864fc30) |
+
+Code is the expensive one because rent is charged by size. Budget about 18 XLM every 180
+days for the vault code and well under 1 XLM for everything else of ours.
+
+### Smart accounts: whose entries they are and who pays
+
+A passkey-owned vault has more entries behind it than a wallet-owned one, and they do not
+all belong to the same party.
+
+| Entry | Whose it is | Who pays to extend |
+|---|---|---|
+| The vault: instance, code, USDC balance | ours (we deployed the code; the vault's owner is its user) | we do |
+| Smart account **code** | OpenZeppelin's code. On mainnet it is the deployment made by the smart-account-kit maintainers; on testnet the same code was already there and we extended it | we do, because our passkey path cannot create or run an account without it. Nobody else has promised to |
+| **Verifier** instances and their code (WebAuthn, Ed25519) | on mainnet the smart-account-kit deployment, third party; on testnet the instances are ours and the code is OpenZeppelin's | we do, for the same reason |
+| A user's own **smart account** instance and its signer entries | the user's. It is their account and we hold no key for it | during the pilot we extend the accounts created through our hosted page when the watch warns. The owner can always do it themselves with the first command above, and so can anyone else |
+
+Limits. The watch reads a smart account's instance only when that account owns a published
+vault; an account behind an unpublished vault is not watched yet. It reads instance and
+code entries, not each signer entry inside an account. An archived account is still not
+lost: the next transaction that uses it restores it, and the fee payer of that transaction
+pays.
+
+### What the watch read on 2026-12-24
+
+Mainnet, ledger 66167040, dates at 5 seconds per ledger:
+
+| Entry | Live until ledger | About | Status |
+|---|---|---|---|
+| Flagship vault instance | 69144633 | 2027-06-14 | ok |
+| Flagship vault USDC balance | 69251717 | 2027-06-21 | ok |
+| Vault code `155eb31c` | 69196769 | 2027-06-17 | ok |
+| WebAuthn verifier instance and code | 68982909 | 2027-06-05 | ok |
+| Ed25519 verifier instance and code | 66824189 | 2027-01-31 | **inside the 45-day window** |
+| Smart account code `1b5f4534` | 66824189 | 2027-01-31 | **inside the 45-day window** |
+
+The three entries inside the window are third-party deployments our passkey path depends
+on. They are open items as of this read: extending them takes three of the commands above
+and has not been done yet. On testnet the same read found the two verifier instances
+archived and the smart account code `a12747ff` live until about 2026-12-31; the testnet
+reset announced for 2026-12-16 had not happened (the ledger sequence continued).
+
+## The key and balance calendar
+
+`node mcp/scripts/stellar-key-calendar.mjs` prints one table for both networks, and the
+weekly job writes it into its run summary:
+
+- **agent key expiries**, where the contract has them: each vault stores a session key
+  expiry on chain, and 0 means the owner set none. On 2026-12-24 no published vault had one
+  set, so there is no key date to alert on today
+- **fee payer XLM** for the x402 rail, for the accounts the live backend reports, and the
+  vault operator's XLM where that is a different account
+- **vault USDC** balances
+- **rent dates**, the same read as the rent watch
+
+Read on 2026-12-24: the mainnet fee payer `GAFVDEN6...4SXY` held 2.9976521 XLM (alert below
+2), the mainnet operator `GDLAJM25...NO4S` 23.4874563 XLM, the mainnet flagship vault 0.04
+USDC, and the testnet fee payer 9,839.2 XLM.
+
+Top-ups are plain payments: XLM to a fee payer from any account, and USDC to a vault with
+`mcp/scripts/stellar-vault-fund.mjs`. Owner keys are not on this calendar because they do
+not expire; who holds them is in the [custody record](/chains/stellar-custody).
+
+## Hosting
+
+The backend at `https://a-identity-backend.onrender.com` runs on a paid Render plan since
+2026-12-15, so it does not sleep between requests. `GET /health` answers with the commit it
+runs and the time it started, and a scheduled job calls it every 10 minutes
+(`keep-warm.yml`). The alert job depends on the backend for one thing only, the list of fee
+payer and payTo accounts; if that endpoint cannot be read the job says so, skips those two
+checks, and goes red after four misses in a row. Vault events are read straight from
+Stellar RPC and do not depend on our backend at all.
+
+## Broadcast paths
+
+When a buyer pays over the Stellar x402 rail they sign an authorization and pay no network
+fee; somebody has to put the transaction on the ledger. `mcp/src/x402-stellar/settle.ts`
+implements two broadcasters, and the settlement record says which one ran.
+
+1. **Our own broadcaster (`self`).** Our fee payer account builds, pays for and submits the
+   transaction. It is the default whenever a usable fee payer key is configured, and it is
+   what the live backend reports on both networks (`broadcaster: self`, read 2026-12-24).
+   It has settled real sales on mainnet since 2026-08-27.
+2. **OpenZeppelin Channels (`oz`).** A third-party service submits and pays. It is used
+   when `X402_STELLAR_FACILITATOR=oz` is set, or when no usable fee payer exists and a
+   Channels key for that network does. Each network has its own key variable; a missing
+   key is a labeled refusal, never a crash.
+
+Either way a payment counts only after our own read of the transfer event on the ledger. A
+broadcaster reporting success is an input to that check and never a substitute for it.
+
+Two things the code does **not** do, so they are not implied. It does not fail over inside
+one sale: if our broadcaster fails, that sale is refused or reported as undecided, and it
+is not retried through Channels, because a second submission of a payment whose first
+attempt may still land is how a buyer gets charged twice. And the choice of broadcaster is
+configuration read at settle time, so switching paths is an environment change on the
+host, not a deploy.
+
+What is tested. The Channels path has unit tests in `mcp/src/x402-stellar/settle.test.ts`
+and `mcp/src/x402-stellar/rail.test.ts` with the Channels call injected: selection, a
+missing key, a refusal, a thrown call treated as undecided, and the settlement record
+naming `oz`. OpenZeppelin Channels itself has carried our transactions on testnet through
+the passkey relay (2026-09-19 and 2026-10-04), which is a different code path from the
+x402 broadcaster.
+
+<Warning>
+  **Risk acceptance, dated 2026-12-24.** The second broadcast path (OpenZeppelin Channels
+  for x402 settlement) has **not** been tested end to end on mainnet: no mainnet sale has
+  been settled through it, and we hold no transaction hash that shows it working there.
+  The Statement of Work asks for a second broadcast path tested end to end, or a written
+  risk acceptance. This paragraph is the risk acceptance. The risk is that if our fee
+  payer key is lost, drained or rate limited, Stellar x402 sales stop until a maintainer
+  either funds or replaces the fee payer or sets the Channels key and switches the
+  broadcaster, and that the first real use of the Channels path would then happen during
+  an incident. We accept it for now because a stopped broadcaster fails closed (the buyer
+  is told nothing was charged, and nothing is marked settled without our own read), the
+  amounts are small, the fee payer balance is watched every 30 minutes, and the fee payer
+  is a thin account that holds only XLM. It is replaced by a recorded mainnet settlement
+  through Channels, at which point this paragraph is removed and the hash is linked here.
+</Warning>

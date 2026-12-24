@@ -1,0 +1,133 @@
+name: Stellar alerts
+
+# Event alerts for the Stellar vaults we publish, every 30 minutes.
+#
+# stellar-ops.yml is the weekly job for things that go wrong on a calendar. This one is for
+# things that HAPPEN: an owner call on a vault (set_frozen, withdraw, set_policy, a new
+# operator or agent key expiry), a payment at or above the large-payment threshold, and an
+# x402 fee payer running low on XLM. RPC keeps contract events for about 7 days, so a
+# weekly job would miss most of them; a 30-minute one reads each ledger several hundred
+# times over before it ages out.
+#
+# What it does, all of it in mcp/scripts/stellar-event-alerts.mjs:
+#   - reads events from the last ledger it read (a cursor kept in the Actions cache), a few
+#     ledgers of overlap included, on both networks
+#   - opens ONE GitHub issue per event, labeled `stellar-alert`, and skips an event whose
+#     id already has an issue, so nothing is alerted twice and an overlap costs nothing
+#   - ends the run red when it opened one, so the failed-run email goes out as well
+#   - advances the cursor only for a network it read in full and whose alerts all have
+#     their issue, so a failed run is read again by the next one
+#
+# READ-ONLY on chain: getEvents, getHealth, Horizon account reads and the backend's public
+# status endpoint. No signer and no secret. The only thing it can write is an issue in this
+# repository, which is why the permissions below are issues: write and contents: read and
+# nothing else.
+#
+# The test alert: run this workflow by hand with test_alert set. It raises one issue whose
+# title starts "[stellar-alert] TEST alert", labeled `stellar-alert` and `test`, through the
+# same code path as a real one, and the run ends red on purpose. That run and its issue are
+# the recorded test of the alert path.
+#
+# Thresholds live in mcp/scripts/stellar-ops-lib.mjs (THRESHOLDS) and are published in
+# docs/chains/stellar-operations.mdx.
+
+on:
+  schedule:
+    # Minutes 7 and 37, off the hour and the half hour on purpose: GitHub queues scheduled
+    # jobs, and the contended slots run late or are dropped. A late or dropped run loses
+    # nothing, because the next one starts from the cursor.
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: 'Raise one clearly labeled TEST alert end to end (an issue, and a red run on purpose)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+# One run at a time, never cancelled: two runs reading the same cursor would both try to
+# open the same issue, and a cancelled run could stop between opening an issue and saving
+# the cursor. The second is harmless (the id check skips it) but there is no reason to
+# invite either.
+concurrency:
+  group: stellar-alerts
+  cancel-in-progress: false
+
+jobs:
+  stellar-alerts:
+    name: Vault events, large payments, fee payer XLM
+    # The deploy mirror carries the same workflow files. Alerts belong in one place, the
+    # source repository, or every event would open two issues in two repositories.
+    if: github.repository == 'getA-Identity/A-Identity'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # `npm install`, not `npm ci`, for the reason stellar-ops.yml gives: the mcp lockfile
+      # is missing an optional Linux dependency and `npm ci` exits before anything runs.
+      - name: Install backend deps
+        run: npm install --prefix mcp
+
+      # The script imports the chain registry from mcp/dist, the same compiled output the
+      # server runs, so the vault ids, RPC hosts and token ids it reads are the published
+      # ones and not a second copy.
+      - name: Build
+        run: npm run build --prefix mcp
+
+      # The cursor. A cache entry is immutable, so every run saves under its own key and
+      # restores the newest one by prefix. A lost cache is safe: the script then looks back
+      # six days, and the issue ids keep it from alerting twice.
+      - name: Restore the cursor
+        uses: actions/cache/restore@v6
+        with:
+          path: .stellar-alerts
+          key: stellar-alerts-cursor-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            stellar-alerts-cursor-
+
+      - name: Read events and raise alerts
+        id: alerts
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TEST_ALERT: ${{ inputs.test_alert }}
+        run: |
+          set +e
+          flags=(--cursor-file .stellar-alerts/cursor.json)
+          if [ "$TEST_ALERT" = "true" ]; then flags+=(--test-alert); fi
+          node mcp/scripts/stellar-event-alerts.mjs "${flags[@]}" 2>&1 | tee /tmp/alerts.txt
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "## Stellar alerts"
+            echo '```'
+            cat /tmp/alerts.txt
+            echo '```'
+            echo "exit code: $code (0 nothing new, 1 an alert was raised, 2 a read or an issue call failed)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      # Saved even when the step above went red: red is what an alert looks like, and the
+      # script has already decided which networks may move forward.
+      - name: Save the cursor
+        if: always() && hashFiles('.stellar-alerts/cursor.json') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: .stellar-alerts
+          key: stellar-alerts-cursor-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Red on purpose. An alert that only opens an issue reaches whoever watches the
+      # repository; a failed run also reaches the maintainers by email.
+      - name: Fail the run when an alert was raised or a read failed
+        if: steps.alerts.outcome != 'success'
+        run: |
+          echo "::error::An alert was raised (an issue labeled stellar-alert was opened), or a read failed."
+          echo "::error::The summary of this run says which. A run started with test_alert ends here on purpose."
+          exit 1
