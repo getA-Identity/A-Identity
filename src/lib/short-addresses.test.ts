@@ -24,7 +24,6 @@ const SHORT: Record<string, string> = {
   '/stats': '/proof',
   '/algorand': '/check/algorand',
   '/use-cases/idle-usdc-parked-in-usyc': '/check',
-  '/terms': '/privacy#terms',
 }
 
 /** The two addresses with a redirect of their own kind: a post that moved for good, and a skill file the app never serves. */
@@ -60,6 +59,16 @@ test('each one lands on a page the app has, and on a part of it that exists', ()
   assert.match(read('src/routes/Contact.tsx'), /asked === 'feedback'/)
   assert.ok(read('src/lib/blog.ts').includes(`slug: '${MOVED_POST[1].slice('/blog/'.length)}'`), 'the post it moved to is gone')
   assert.ok(existsSync(new URL(`../../public${MOVED_SKILL[1]}`, import.meta.url)), 'the skill it moved to is gone')
+})
+
+test('/terms is a page of its own, and /privacy still answers at #terms and leads to it', () => {
+  // Until 2026-12-24 /terms was a short address for /privacy#terms. A host redirect left behind
+  // would answer before the app loads and hide the terms page for good.
+  assert.deepEqual(redirects.filter((r) => r.source === '/terms' || r.source === '/tr/terms'), [])
+  assert.ok(existsSync(new URL('../routes/Terms.tsx', import.meta.url)), 'the terms page is gone')
+  assert.match(read('src/routes/Privacy.tsx'), /id="terms"/)
+  assert.match(read('src/routes/legal/privacy-copy.tsx'), /<LegalLink page="terms" lang="en">/)
+  assert.match(read('src/routes/legal/privacy-copy.tsx'), /<LegalLink page="terms" lang="tr">/)
 })
 
 test('no redirect leads to another one', () => {

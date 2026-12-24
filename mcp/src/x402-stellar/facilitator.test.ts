@@ -434,6 +434,11 @@ test('a settlement for a third party is recorded as facilitated for them', async
   assert.equal(rows[0]?.facilitatedFor, OUTSIDER)
   assert.equal(rows[0]?.tool, 'facilitator')
   assert.equal(rows[0]?.payTo, OUTSIDER)
+  // And it is recorded as what it was: a payment we moved, at the value the transfer moved
+  // (2500000 base units of a 7-decimal USDC), not at 0 USD and not as a sale of ours.
+  assert.equal(rows[0]?.kind, 'facilitated')
+  assert.equal(rows[0]?.amountUsd, 0.25)
+  assert.equal(rows[0]?.baseUsd, 0, 'we charge nothing for facilitating, and the row says so')
 })
 
 /**
@@ -445,6 +450,10 @@ test('settling for our own payTo carries no facilitatedFor', async () => {
   const rows: Record<string, unknown>[] = []
   await stellarSettle(payloadBody(), settleDeps({ persist: async (rec) => { rows.push(rec as unknown as Record<string, unknown>) } }))
   assert.equal(rows[0]?.facilitatedFor, undefined)
+  // Our own sale arriving through the facilitator (the seller kit in front of our own checks)
+  // is an own sale at its real value.
+  assert.equal(rows[0]?.kind, 'own-sale')
+  assert.equal(rows[0]?.amountUsd, 0.25)
 })
 
 test('an unconfigured network answers 501 rather than pretending to settle', async () => {

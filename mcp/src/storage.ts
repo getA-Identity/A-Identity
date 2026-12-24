@@ -986,6 +986,14 @@ export type StellarSettlementRecord = {
   feeChargedStroops?: string
   /** Present when we broadcast for a third-party payTo rather than for ourselves. */
   facilitatedFor?: string
+  /** Whose sale this was: ours, or one our facilitator moved to another payTo. Written by the
+   *  facilitator since 2026-12-24. A row without it is read by x402-stellar/accounting.ts
+   *  (facilitated when `facilitatedFor` is set, an own sale otherwise), so no old row needs
+   *  rewriting. */
+  kind?: 'own-sale' | 'facilitated'
+  /** The name a seller kit gave itself on the settle request (a request header), for example
+   *  a package name and version. Self-reported, so it is a label and never evidence. */
+  kit?: string
 }
 
 const STELLAR_SETTLEMENTS_FILE = join(DATA_DIR, 'stellar-settlements.json')
@@ -2025,6 +2033,70 @@ export async function persistAdmittedArcVault(rec: ArcAdmittedVaultRecord, io: A
     const reason = reasonOf(e)
     console.error('[storage] admitted vault insert failed:', reason)
     return { ok: false, reason }
+  }
+}
+
+// ── passkey relay budgets ─────────────────────────────────────────────────────────
+// The counters behind the Stellar passkey endpoints (the relayer fee reserve, the seed
+// ceiling and the vault deploy count), kept so a restart does not hand every caller a fresh
+// day. One row, replaced whole: the three budgets are small and are read together. Postgres
+// when DATABASE_URL is set, else a local JSON file beside the other fallbacks. Additive: a
+// new table of its own, created on first use, and nothing else is touched.
+const PASSKEY_BUDGETS_FILE = join(DATA_DIR, 'passkey-budgets.json')
+const PASSKEY_BUDGETS_ROW = 'stellar-passkey'
+
+export type PasskeyBudgetStoreIo = { getPool?: () => Promise<unknown>; file?: string }
+export type PasskeyBudgetsRead = { ok: true; backend: 'postgres' | 'file'; data: unknown | null } | { ok: false; reason: string }
+export type PasskeyBudgetsWrite = { ok: true; backend: 'postgres' | 'file' } | { ok: false; reason: string }
+
+const passkeyBudgetsReady = new WeakSet<object>()
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function passkeyBudgetsPool(io: PasskeyBudgetStoreIo): Promise<any> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const p = (await (io.getPool ?? getPool)()) as any
+  if (!p) return null
+  if (!passkeyBudgetsReady.has(p)) {
+    await p.query('CREATE TABLE IF NOT EXISTS passkey_budgets (id text PRIMARY KEY, data jsonb NOT NULL)')
+    passkeyBudgetsReady.add(p)
+  }
+  return p
+}
+
+/** The stored counters, with "nothing stored yet" (data null) and "could not read" told apart. Never throws. */
+export async function loadPasskeyBudgets(io: PasskeyBudgetStoreIo = {}): Promise<PasskeyBudgetsRead> {
+  try {
+    const p = await passkeyBudgetsPool(io)
+    if (p) {
+      const r = await p.query('SELECT data FROM passkey_budgets WHERE id = $1', [PASSKEY_BUDGETS_ROW])
+      return { ok: true, backend: 'postgres', data: (r.rows[0]?.data as unknown) ?? null }
+    }
+  } catch (e) {
+    return { ok: false, reason: reasonOf(e) }
+  }
+  const file = io.file ?? PASSKEY_BUDGETS_FILE
+  try {
+    return { ok: true, backend: 'file', data: JSON.parse(readFileSync(file, 'utf8')) as unknown }
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') return { ok: true, backend: 'file', data: null }
+    return { ok: false, reason: reasonOf(e) }
+  }
+}
+
+/** Replace the stored counters. Never throws; a failed write is reported, not hidden. */
+export async function savePasskeyBudgets(data: unknown, io: PasskeyBudgetStoreIo = {}): Promise<PasskeyBudgetsWrite> {
+  try {
+    const p = await passkeyBudgetsPool(io)
+    if (p) {
+      await p.query('INSERT INTO passkey_budgets (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = $2', [PASSKEY_BUDGETS_ROW, jsonbText(data)])
+      return { ok: true, backend: 'postgres' }
+    }
+    const file = io.file ?? PASSKEY_BUDGETS_FILE
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, JSON.stringify(data))
+    return { ok: true, backend: 'file' }
+  } catch (e) {
+    return { ok: false, reason: reasonOf(e) }
   }
 }
 

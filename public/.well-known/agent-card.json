@@ -250,6 +250,27 @@
       "name": "celo-agent_passport",
       "endpoint": "https://a-identity.xyz/api/celo/tools/agent_passport",
       "description": "The agent_passport skill, sold per call in USDC on Celo mainnet over x402. A GET answers HTTP 402 with the price and the address to pay, and a paid POST returns the answer."
+    },
+    {
+      "name": "stellar-payee-check",
+      "endpoint": "https://a-identity.xyz/api/stellar/payee-check",
+      "description": "A check on a Stellar payee before paying it. GET with ?account=<G or C address>&network=stellar:pubnet (or stellar:testnet) answers ALLOW, WARN or DENY with its reasons, the facts and rules behind them, and when and from where they were read (Horizon and Soroban RPC). It reads public ledger data only and is not one of the ERC-8004 skills above."
+    },
+    {
+      "name": "stellar-paywall",
+      "endpoint": "https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall",
+      "version": "0.1.0",
+      "description": "@a-identity/stellar-paywall, an open-source x402 paywall kit for selling an HTTP API per call in USDC on Stellar. Version 0.1.0 is built in the repository; publishing to npm is pending, so installing it by that name does not work yet. Guide: https://a-identity.mintlify.site/chains/stellar-paywall."
+    },
+    {
+      "name": "stellar-readiness",
+      "endpoint": "https://a-identity.xyz/stellar/readiness",
+      "description": "The Mainnet Readiness Checklist for Stellar: what stands between the deployment and a mainnet launch, item by item, each with its status and an evidence link. The external audit is open: the vault contract has had no third-party audit."
+    },
+    {
+      "name": "status",
+      "endpoint": "https://a-identity.xyz/status",
+      "description": "The public status view of the service."
     }
   ],
   "active": true,

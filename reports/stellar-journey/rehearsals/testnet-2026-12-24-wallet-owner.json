@@ -1,0 +1,463 @@
+{
+  "title": "Stellar reference journey, TESTNET REHEARSAL, owner in a browser wallet",
+  "disclaimer": "TESTNET REHEARSAL. TEST MONEY ONLY. THIS RUN COUNTS FOR NOTHING IN THE SOW 3 SUCCESS METRIC, WHICH IS MAINNET ONLY. WALLET OWNER MODE: the owner steps (create the vault, limits, allowlist, deposit, freeze, unfreeze, withdraw) were signed by the owner in a browser wallet and are read back from the ledger; this script signed the agent steps only.",
+  "network": "stellar:testnet",
+  "chain": "Stellar Testnet",
+  "script": "mcp/scripts/stellar-journey.mjs",
+  "startedAt": "2026-12-24T15:54:15.067Z",
+  "finishedAt": "2026-12-24T15:54:58.943Z",
+  "verdict": "PASS",
+  "backend": {
+    "baseUrl": "https://a-identity-backend.onrender.com",
+    "commit": "1339c9c"
+  },
+  "wasm": {
+    "hash": "6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8",
+    "version": "v0.1.2",
+    "codeLiveUntilLedger": 8774854,
+    "source": "read from the vault's own instance entry on the ledger"
+  },
+  "token": {
+    "symbol": "USDC",
+    "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "decimals": 7
+  },
+  "policy": {
+    "source": "read from the vault on the ledger, not from options",
+    "depositRaw": "500000",
+    "dailyCapRaw": "100000",
+    "perPaymentRaw": "100000",
+    "allowlistEnabled": true,
+    "balanceAtStartRaw": "500000",
+    "spentTodayAtStartRaw": "0",
+    "vaultDay": "20811",
+    "sessionKeyExpiry": "0",
+    "readAtLedger": 6420799
+  },
+  "accounts": {
+    "owner": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+    "agent": "GAKXES5WKFBKHMLV365NFRRR4IGBT5JDORVLJLHNCGRV5PJLUIONE5TN",
+    "payTo": "GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI",
+    "vault": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+    "keys": "only the agent key was read from the environment (STELLAR_JOURNEY_TESTNET_AGENT_SECRET); the owner signs in a browser wallet and this script never holds an owner key"
+  },
+  "setup": [],
+  "steps": [
+    {
+      "step": "1",
+      "actor": "owner",
+      "what": "the owner account, read from the vault on the ledger; the owner signs in a browser wallet and this script holds no owner key",
+      "status": "READ",
+      "expected": "the owner the vault names",
+      "account": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+      "accountUrl": "https://stellar.expert/explorer/testnet/account/GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+      "signedBy": "the owner's wallet (not this script)"
+    },
+    {
+      "step": "2a",
+      "actor": "owner",
+      "what": "the owner created its own vault in a browser wallet, from wasm 6bb24241 (v0.1.2); the owner account sourced the deploy",
+      "status": "SUCCESS",
+      "expected": "SUCCESS, signed in the owner's wallet",
+      "signedBy": "the owner's wallet (not this script)",
+      "foundBy": "the owner account's transactions on Horizon, decoded from the envelope",
+      "call": {
+        "source": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+        "operation": "createCustomContract",
+        "constructorArgs": {
+          "owner": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+          "operator": "GAKXES5WKFBKHMLV365NFRRR4IGBT5JDORVLJLHNCGRV5PJLUIONE5TN",
+          "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "daily_cap": "100000",
+          "auto_approve_max": "100000"
+        }
+      },
+      "caption": "SUCCESS: the vault was created by the owner account itself, signed in the wallet.",
+      "txHash": "03a0e63015c949587bd60d7c32dc53445019e28d8dc9ddc77bce8b47094f9f4d",
+      "ledger": 6420796,
+      "createdAt": "2026-12-24T15:53:59Z",
+      "feeChargedStroops": "1230930",
+      "feeAccount": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+      "feeBump": false,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/03a0e63015c949587bd60d7c32dc53445019e28d8dc9ddc77bce8b47094f9f4d",
+      "vault": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+      "matchedBy": "the contract id derived from the deployer and the salt in the envelope, and the return value of the transaction on the RPC, both equal the vault",
+      "onLedger": "SUCCESS"
+    },
+    {
+      "step": "2b",
+      "actor": "owner",
+      "what": "the owner set the limits (daily cap 0.01, per payment 0.01 USDC) with the allowlist on",
+      "status": "SUCCESS",
+      "expected": "SUCCESS, signed in the owner's wallet",
+      "signedBy": "the owner's wallet (not this script)",
+      "foundBy": "the owner account's transactions on Horizon, decoded from the envelope",
+      "call": {
+        "source": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+        "contract": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "function": "set_policy",
+        "args": [
+          "100000",
+          "100000",
+          true
+        ]
+      },
+      "caption": "SUCCESS: limits set in the wallet.",
+      "txHash": "e4ed196ad01f7fdc0bb59cbc48ec01734a302400e85f5746815878c09beaae2d",
+      "ledger": 6420797,
+      "createdAt": "2026-12-24T15:54:04Z",
+      "feeChargedStroops": "4049",
+      "feeAccount": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+      "feeBump": false,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/e4ed196ad01f7fdc0bb59cbc48ec01734a302400e85f5746815878c09beaae2d",
+      "onLedger": "SUCCESS"
+    },
+    {
+      "step": "2c",
+      "actor": "owner",
+      "what": "the owner put the one payee on the allowlist",
+      "status": "SUCCESS",
+      "expected": "SUCCESS, signed in the owner's wallet",
+      "signedBy": "the owner's wallet (not this script)",
+      "foundBy": "the owner account's transactions on Horizon, decoded from the envelope",
+      "call": {
+        "source": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+        "contract": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "function": "set_allowed",
+        "args": [
+          "GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI",
+          true
+        ]
+      },
+      "caption": "SUCCESS: the payee was allowed in the wallet.",
+      "txHash": "ebe5d0628130a64468fd3d887ed45689a0ab15aa0b3150356d7f9e838e4b8d00",
+      "ledger": 6420798,
+      "createdAt": "2026-12-24T15:54:09Z",
+      "feeChargedStroops": "288593",
+      "feeAccount": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+      "feeBump": false,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/ebe5d0628130a64468fd3d887ed45689a0ab15aa0b3150356d7f9e838e4b8d00",
+      "onLedger": "SUCCESS"
+    },
+    {
+      "step": "2d",
+      "actor": "owner",
+      "what": "the owner deposited 0.05 USDC into the vault",
+      "status": "SUCCESS",
+      "expected": "SUCCESS, signed in the owner's wallet",
+      "signedBy": "the owner's wallet (not this script)",
+      "foundBy": "the owner account's transactions on Horizon, decoded from the envelope",
+      "call": {
+        "source": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+        "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "function": "transfer",
+        "args": [
+          "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+          "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+          "500000"
+        ]
+      },
+      "caption": "SUCCESS: the deposit, signed in the wallet.",
+      "txHash": "b7a3c4a9c78f96be4d55508a7558453d4aaa77d64116d737e2bf9d1949ff0df9",
+      "ledger": 6420799,
+      "createdAt": "2026-12-24T15:54:14Z",
+      "feeChargedStroops": "102040",
+      "feeAccount": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+      "feeBump": false,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/b7a3c4a9c78f96be4d55508a7558453d4aaa77d64116d737e2bf9d1949ff0df9",
+      "onLedger": "SUCCESS"
+    },
+    {
+      "step": "3",
+      "actor": "agent",
+      "what": "the agent checks the payee before paying: the vault's on-ledger allowlist, and the Stellar payee check",
+      "status": "READ",
+      "expected": "is_allowed(payee) true, is_allowed(an account that was never added) false",
+      "call": {
+        "read": [
+          {
+            "contract": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+            "function": "is_allowed",
+            "args": [
+              "GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI"
+            ]
+          },
+          {
+            "http": "GET https://a-identity-backend.onrender.com/api/stellar/payee-check?account=GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI&network=stellar:testnet"
+          }
+        ]
+      },
+      "allowlist": {
+        "source": "live read of the vault (simulation, no transaction)",
+        "payee": "GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI",
+        "isAllowed": true,
+        "anAccountNeverAdded": "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+        "thatAccountIsAllowed": false
+      },
+      "payeeCheck": {
+        "url": "https://a-identity-backend.onrender.com/api/stellar/payee-check?account=GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI&network=stellar%3Atestnet",
+        "httpStatus": 404,
+        "status": "NOT_DEPLOYED",
+        "note": "The backend answered 404: the Stellar payee check is not deployed on this host yet. Only the on-ledger allowlist was checked."
+      }
+    },
+    {
+      "step": "4a",
+      "actor": "agent",
+      "what": "the agent pays 0.001 USDC for one verify_agent check FROM THE VAULT, inside the limit",
+      "status": "SUCCESS",
+      "expected": "SUCCESS",
+      "call": {
+        "source": "GAKXES5WKFBKHMLV365NFRRR4IGBT5JDORVLJLHNCGRV5PJLUIONE5TN",
+        "contract": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "function": "pay",
+        "args": [
+          "GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI",
+          "10000"
+        ]
+      },
+      "caption": "SUCCESS: 0.001 USDC leaves the vault for the payee, through the policy.",
+      "txHash": "9a3b3a96e5f0aa4e3cb36040294da9d8b9c450e89e03043e9d87098f5c73f2f4",
+      "ledger": 6420800,
+      "createdAt": "2026-12-24T15:54:19.000Z",
+      "feeChargedStroops": "11942",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9a3b3a96e5f0aa4e3cb36040294da9d8b9c450e89e03043e9d87098f5c73f2f4",
+      "onLedger": "SUCCESS"
+    },
+    {
+      "step": "4b",
+      "actor": "agent",
+      "what": "the agent redeems that payment on the x402 rail and is served the verify_agent check",
+      "status": "SUCCESS",
+      "expected": "HTTP 200",
+      "call": {
+        "http": "POST https://a-identity-backend.onrender.com/api/x402/stellar/tools/verify_agent",
+        "header": "PAYMENT-SIGNATURE: base64(JSON {x402Version:2, scheme:\"exact\", network, payload:{txHash, from: vault}})",
+        "body": {
+          "agentId": "#849980"
+        }
+      },
+      "http": {
+        "url": "https://a-identity-backend.onrender.com/api/x402/stellar/tools/verify_agent",
+        "status": 200,
+        "settlement": {
+          "success": true,
+          "transaction": "9a3b3a96e5f0aa4e3cb36040294da9d8b9c450e89e03043e9d87098f5c73f2f4",
+          "ledger": 6420800,
+          "payer": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+          "network": "stellar:testnet",
+          "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "assetSymbol": "USDC",
+          "value": "10000",
+          "feeStroops": "0",
+          "broadcaster": "buyer",
+          "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9a3b3a96e5f0aa4e3cb36040294da9d8b9c450e89e03043e9d87098f5c73f2f4",
+          "settledAt": "2026-12-24T15:54:20.530Z"
+        },
+        "reason": null
+      },
+      "txHash": "9a3b3a96e5f0aa4e3cb36040294da9d8b9c450e89e03043e9d87098f5c73f2f4",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/9a3b3a96e5f0aa4e3cb36040294da9d8b9c450e89e03043e9d87098f5c73f2f4",
+      "ledger": 6420800,
+      "feeChargedStroops": null,
+      "createdAt": "2026-12-24T15:54:19.000Z",
+      "caption": null
+    },
+    {
+      "step": "5",
+      "actor": "agent",
+      "what": "a payment outside the limit: 0.01 more USDC would take the day to 0.011, over the 0.01 daily cap. Submitted, and refused by the ledger",
+      "status": "REFUSED_ON_LEDGER",
+      "expected": "FAILED with DailyCapExceeded",
+      "call": {
+        "source": "GAKXES5WKFBKHMLV365NFRRR4IGBT5JDORVLJLHNCGRV5PJLUIONE5TN",
+        "contract": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "function": "pay",
+        "args": [
+          "GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI",
+          "100000"
+        ]
+      },
+      "caption": "FAILED is the evidence here, not a bug: the ledger included the payment and the vault refused it with DailyCapExceeded. No USDC moved.",
+      "txHash": "34a05f33690c53a1f8ebec35def69d650734b5a29cc60ebfaeebcfb187b10d88",
+      "ledger": 6420801,
+      "createdAt": "2026-12-24T15:54:24.000Z",
+      "feeChargedStroops": "7929",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/34a05f33690c53a1f8ebec35def69d650734b5a29cc60ebfaeebcfb187b10d88",
+      "typedError": {
+        "code": 5,
+        "name": "DailyCapExceeded",
+        "raisedBy": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "source": "decoded from the failed transaction's diagnostic events"
+      },
+      "onLedger": "FAILED"
+    },
+    {
+      "step": "5-sim",
+      "actor": "agent",
+      "what": "the same payment tried the plain way: refused in simulation, so no transaction exists",
+      "status": "SIMULATED",
+      "expected": "a simulation refusal with DailyCapExceeded",
+      "typedError": {
+        "code": 5,
+        "name": "DailyCapExceeded",
+        "source": "simulation only"
+      },
+      "note": "Context only. A refusal that exists only in simulation is not evidence; the row above is."
+    },
+    {
+      "step": "6a",
+      "actor": "owner",
+      "what": "the owner froze the vault in the wallet",
+      "status": "SUCCESS",
+      "expected": "SUCCESS, signed in the owner's wallet",
+      "signedBy": "the owner's wallet (not this script)",
+      "foundBy": "the owner account's transactions on Horizon, decoded from the envelope",
+      "call": {
+        "source": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+        "contract": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "function": "set_frozen",
+        "args": [
+          true
+        ]
+      },
+      "caption": "SUCCESS: the freeze, signed in the wallet.",
+      "txHash": "24878ba518e1b1bf07986e91873d3d99f05a957e195ee94f49b4ebfe978370d9",
+      "ledger": 6420803,
+      "createdAt": "2026-12-24T15:54:34Z",
+      "feeChargedStroops": "3615",
+      "feeAccount": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+      "feeBump": false,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/24878ba518e1b1bf07986e91873d3d99f05a957e195ee94f49b4ebfe978370d9",
+      "onLedger": "SUCCESS"
+    },
+    {
+      "step": "6b",
+      "actor": "agent",
+      "what": "the agent's next payment (0.001 USDC, inside every limit, built before the freeze) is submitted and refused by the ledger",
+      "status": "REFUSED_ON_LEDGER",
+      "expected": "FAILED with Frozen",
+      "call": {
+        "source": "GAKXES5WKFBKHMLV365NFRRR4IGBT5JDORVLJLHNCGRV5PJLUIONE5TN",
+        "contract": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "function": "pay",
+        "args": [
+          "GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI",
+          "10000"
+        ]
+      },
+      "caption": "FAILED is the evidence here, not a bug: the vault is frozen, so the ledger refused the agent's payment with Frozen. No USDC moved.",
+      "txHash": "352a03c057a392602412369eae26bcc48959e3d262dba892c57a4b4b7c4e5b71",
+      "ledger": 6420804,
+      "createdAt": "2026-12-24T15:54:39.000Z",
+      "feeChargedStroops": "7933",
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/352a03c057a392602412369eae26bcc48959e3d262dba892c57a4b4b7c4e5b71",
+      "typedError": {
+        "code": 1,
+        "name": "Frozen",
+        "raisedBy": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "source": "decoded from the failed transaction's diagnostic events"
+      },
+      "onLedger": "FAILED"
+    },
+    {
+      "step": "6-sim",
+      "actor": "agent",
+      "what": "a fresh payment while frozen: refused in simulation, so no transaction exists",
+      "status": "SIMULATED",
+      "expected": "a simulation refusal with Frozen",
+      "typedError": {
+        "code": 1,
+        "name": "Frozen",
+        "source": "simulation only"
+      },
+      "frozenReadsAs": true,
+      "note": "Context only."
+    },
+    {
+      "step": "7a",
+      "actor": "owner",
+      "what": "the owner unfroze the vault in the wallet",
+      "status": "SUCCESS",
+      "expected": "SUCCESS, signed in the owner's wallet",
+      "signedBy": "the owner's wallet (not this script)",
+      "foundBy": "the owner account's transactions on Horizon, decoded from the envelope",
+      "call": {
+        "source": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+        "contract": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "function": "set_frozen",
+        "args": [
+          false
+        ]
+      },
+      "caption": "SUCCESS: the unfreeze, signed in the wallet.",
+      "txHash": "63bfa66e081a538d362ef950a2ffaad6473964c59c4c724442f7f3254fc430ee",
+      "ledger": 6420806,
+      "createdAt": "2026-12-24T15:54:49Z",
+      "feeChargedStroops": "3615",
+      "feeAccount": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+      "feeBump": false,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/63bfa66e081a538d362ef950a2ffaad6473964c59c4c724442f7f3254fc430ee",
+      "onLedger": "SUCCESS"
+    },
+    {
+      "step": "7b",
+      "actor": "owner",
+      "what": "the owner withdrew 0.049 USDC to its own account",
+      "status": "SUCCESS",
+      "expected": "SUCCESS, signed in the owner's wallet",
+      "signedBy": "the owner's wallet (not this script)",
+      "foundBy": "the owner account's transactions on Horizon, decoded from the envelope",
+      "call": {
+        "source": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+        "contract": "CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD",
+        "function": "withdraw",
+        "args": [
+          "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+          "490000"
+        ]
+      },
+      "caption": "SUCCESS: 0.049 USDC left the vault, signed in the wallet.",
+      "txHash": "4c54c21eadb66fa9adcbd7e1a2b6736d842bfb55565f75df68d5da9aba674880",
+      "ledger": 6420807,
+      "createdAt": "2026-12-24T15:54:54Z",
+      "feeChargedStroops": "7129",
+      "feeAccount": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+      "feeBump": false,
+      "explorerUrl": "https://stellar.expert/explorer/testnet/tx/4c54c21eadb66fa9adcbd7e1a2b6736d842bfb55565f75df68d5da9aba674880",
+      "onLedger": "SUCCESS"
+    },
+    {
+      "step": "7-read",
+      "actor": "anyone",
+      "what": "the vault read back after the journey",
+      "status": "READ",
+      "expected": "balance 0, not frozen",
+      "asExpected": true,
+      "vaultState": {
+        "balanceRaw": "0",
+        "frozen": false,
+        "spentTodayRaw": "10000",
+        "dailyCapRaw": "100000",
+        "autoApproveMaxRaw": "100000",
+        "allowlistEnabled": true,
+        "owner": "GD32LIK36TROHAQIM7YCZ3XCHRWJJZZXRBDFZNELIS3VN3LMHTDQUZZY",
+        "operator": "GAKXES5WKFBKHMLV365NFRRR4IGBT5JDORVLJLHNCGRV5PJLUIONE5TN",
+        "readAtLedger": 6420807
+      }
+    }
+  ],
+  "found": [
+    "Step 3: the Stellar payee check did not answer a verdict (NOT_DEPLOYED, https://a-identity-backend.onrender.com/api/stellar/payee-check?account=GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI&network=stellar%3Atestnet). The backend answered 404: the Stellar payee check is not deployed on this host yet. Only the on-ledger allowlist was checked. The journey went on with the on-ledger allowlist alone."
+  ],
+  "mode": "wallet-owner",
+  "counts": {
+    "success": 8,
+    "refusedOnLedger": 2,
+    "unexpected": 0,
+    "notFound": 0,
+    "notRun": 0,
+    "signedInTheOwnersWallet": 7,
+    "signedByThisScript": 3
+  }
+}

@@ -1,0 +1,541 @@
+# cargo geiger   (run in contracts/agent-spend-policy of a second temporary copy of soroban/)
+# git 1339c9c584fb2fd4d86406c8feb903d2005f887a, crate 0.1.1, soroban-sdk =30.0.0, rustc 1.96.0 (ac68faa20 2026-05-25), cargo-geiger 0.13.0, 2026-12-24T15:39:52Z
+# second run of the day: the first one completed too, but its saved output kept only the last 150 lines
+
+     Removed 2756 files, 782.6MiB total
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 24.89s
+    Scanning done
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sec1-0.7.3/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/signature-2.2.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ed25519-2.2.3/README.md
+WARNING: Dependency file was never scanned: <scratch>/copy2/soroban/target/debug/build/serde_core-0210dbbf84d0d189/out/private.rs
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-4.1.3/README.md
+WARNING: Dependency file was never scanned: <scratch>/copy2/soroban/target/debug/build/serde-9fae085d4d748f37/out/private.rs
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/stellar-xdr-30.0.0/xdr-version
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/primeorder-0.13.6/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/der-0.7.10/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ml-dsa-0.1.3/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ark-serialize-0.5.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/sponge-cursor-0.1.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/shake-0.1.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/p256-0.13.2/README.md
+WARNING: Dependency file was never scanned: <scratch>/copy2/soroban/target/debug/build/serde_core-4b883c4a64e103f0/out/private.rs
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cfg_eval-0.1.2/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/hybrid-array-0.4.14/README.md
+WARNING: Dependency file was never scanned: <scratch>/copy2/soroban/target/debug/build/serde_json-11f1d1df0e62b4c0/out/private.rs
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rfc6979-0.4.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/zeroize-1.9.0/README.md
+WARNING: Dependency file was never scanned: <scratch>/copy2/soroban/target/debug/build/serde_json-582d36ff69581ef9/out/private.rs
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/signature-3.0.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/digest-0.11.3/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cmov-0.5.4/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/cpufeatures-0.3.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/hex-literal-0.4.1/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/elliptic-curve-0.13.8/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-common-0.2.2/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ctutils-0.4.9/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/schemars-0.8.22/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ark-ff-0.5.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/module-lattice-0.2.6/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ecdsa-0.16.9/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/keccak-0.2.2/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ark-ec-0.5.0/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/const-oid-0.9.6/README.md
+WARNING: Dependency file was never scanned: ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/k256-0.13.4/README.md
+
+Metric output format: x/y
+    x = unsafe code used by the build
+    y = total unsafe code found in the crate
+
+Symbols:
+    :) = No `unsafe` usage found, declares #![forbid(unsafe_code)]
+    ?  = No `unsafe` usage found, missing #![forbid(unsafe_code)]
+    !  = `unsafe` usage found
+
+Functions  Expressions  Impls  Traits  Methods  Dependency
+
+0/0        0/0          0/0    0/0     0/0      ?  agent-spend-policy 0.1.1
+0/0        178/183      0/1    0/0     9/11     !  └── soroban-sdk 30.0.0
+0/0        0/16         0/0    0/0     0/0      ?      ├── arbitrary 1.3.2
+0/0        0/0          0/0    0/0     0/0      ?      │   └── derive_arbitrary 1.3.2
+0/0        14/14        0/0    0/0     3/3      !      │       ├── proc-macro2 1.0.107
+0/0        4/4          0/0    0/0     0/0      !      │       │   └── unicode-ident 1.0.24
+0/0        0/0          0/0    0/0     0/0      ?      │       ├── quote 1.0.47
+0/0        14/14        0/0    0/0     3/3      !      │       │   └── proc-macro2 1.0.107
+0/0        87/87        3/3    0/0     2/2      !      │       └── syn 2.0.119
+0/0        14/14        0/0    0/0     3/3      !      │           ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │           ├── quote 1.0.47
+0/0        4/4          0/0    0/0     0/0      !      │           └── unicode-ident 1.0.24
+0/0        0/0          0/0    0/0     0/0      ?      ├── bytes-lit 0.0.6
+0/0        3/3          0/0    0/0     0/0      !      │   ├── num-bigint 0.4.8
+0/0        0/16         0/0    0/0     0/0      ?      │   │   ├── arbitrary 1.3.2
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── num-integer 0.1.47
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   └── num-traits 0.2.19
+1/5        44/69        0/0    0/0     0/0      !      │   │   │       └── libm 0.2.16
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── num-traits 0.2.19
+0/0        32/32        1/1    0/0     0/0      !      │   │   ├── rand 0.8.7
+1/93       11/738       2/10   0/0     5/101    !      │   │   │   ├── libc 0.2.189
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── rand_chacha 0.3.1
+0/2        137/680      0/0    0/0     16/25    !      │   │   │   │   ├── ppv-lite86 0.2.21
+8/12       462/466      74/74  29/29   37/37    !      │   │   │   │   │   └── zerocopy 0.8.56
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   │   ├── rand_core 0.6.4
+3/6        51/192       0/1    0/0     1/3      !      │   │   │   │   │   ├── getrandom 0.2.17
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   ├── cfg-if 1.0.4
+1/93       11/738       2/10   0/0     5/101    !      │   │   │   │   │   │   └── libc 0.2.189
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   │   └── serde 1.0.230
+0/0        5/5          0/0    0/0     0/0      !      │   │   │   │   │       ├── serde_core 1.0.230
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │       └── serde_derive 1.0.230
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │           ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │           ├── quote 1.0.47
+0/0        88/88        3/3    0/0     2/2      !      │   │   │   │   │           └── syn 3.0.3
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │               ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │               ├── quote 1.0.47
+0/0        4/4          0/0    0/0     0/0      !      │   │   │   │   │               └── unicode-ident 1.0.24
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   └── serde 1.0.230
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   ├── rand_core 0.6.4
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   └── serde 1.0.230
+0/0        0/5          0/0    0/0     0/0      ?      │   │   └── serde 1.0.230
+0/0        14/14        0/0    0/0     3/3      !      │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   └── syn 2.0.119
+0/11       0/10         0/0    0/0     0/0      ?      ├── ctor 0.5.0
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── ctor-proc-macro 0.0.6
+0/2        0/0          0/0    0/0     0/0      ?      │   └── dtor 0.1.1
+0/0        0/0          0/0    0/0     0/0      ?      │       └── dtor-proc-macro 0.0.6
+0/0        0/0          0/0    0/0     0/0      ?      ├── derive_arbitrary 1.3.2
+0/0        0/0          0/0    0/0     0/0      ?      ├── ed25519-dalek 2.2.0
+0/2        7/806        0/0    0/0     0/0      !      │   ├── curve25519-dalek 4.1.3
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── cfg-if 1.0.4
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── digest 0.10.7
+0/0        16/16        0/0    0/0     0/0      !      │   │   │   ├── block-buffer 0.10.4
+1/1        285/285      20/20  8/8     5/5      !      │   │   │   │   └── generic-array 0.14.9
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │       ├── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │       ├── typenum 1.20.1
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   │       └── zeroize 1.9.0
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │           ├── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │           └── zeroize_derive 1.5.0
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │               ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │               ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │               └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── const-oid 0.9.6
+0/0        0/16         0/0    0/0     0/0      ?      │   │   │   │   └── arbitrary 1.3.2
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── crypto-common 0.1.6
+1/1        285/285      20/20  8/8     5/5      !      │   │   │   │   ├── generic-array 0.14.9
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   │   ├── rand_core 0.6.4
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   └── typenum 1.20.1
+0/0        8/8          0/0    0/0     0/0      !      │   │   │   └── subtle 2.6.1
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── ff 0.13.1
+0/1        162/179      0/0    0/0     0/0      !      │   │   │   ├── byteorder 1.5.0
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   ├── rand_core 0.6.4
+0/0        8/8          0/0    0/0     0/0      !      │   │   │   └── subtle 2.6.1
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── group 0.13.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── ff 0.13.1
+0/0        32/32        1/1    0/0     0/0      !      │   │   │   ├── rand 0.8.7
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   ├── rand_core 0.6.4
+0/0        8/8          0/0    0/0     0/0      !      │   │   │   └── subtle 2.6.1
+0/0        2/2          0/0    0/0     0/0      !      │   │   ├── rand_core 0.6.4
+0/0        0/5          0/0    0/0     0/0      ?      │   │   ├── serde 1.0.230
+0/0        8/8          0/0    0/0     0/0      !      │   │   ├── subtle 2.6.1
+2/2        27/37        0/1    0/0     0/2      !      │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── ed25519 2.2.3
+0/0        0/5          0/0    0/0     0/0      ?      │   │   ├── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── signature 2.2.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── digest 0.10.7
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   └── rand_core 0.6.4
+2/2        27/37        0/1    0/0     0/2      !      │   │   └── zeroize 1.9.0
+0/0        2/2          0/0    0/0     0/0      !      │   ├── rand_core 0.6.4
+0/0        0/5          0/0    0/0     0/0      ?      │   ├── serde 1.0.230
+0/18       4/707        0/0    0/0     0/0      !      │   ├── sha2 0.10.9
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── cfg-if 1.0.4
+1/1        11/12        0/0    0/0     0/0      !      │   │   ├── cpufeatures 0.2.17
+1/93       11/738       2/10   0/0     5/101    !      │   │   │   └── libc 0.2.189
+0/0        0/0          0/0    0/0     0/0      :)     │   │   └── digest 0.10.7
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── signature 2.2.0
+0/0        8/8          0/0    0/0     0/0      !      │   ├── subtle 2.6.1
+2/2        27/37        0/1    0/0     0/2      !      │   └── zeroize 1.9.0
+0/0        32/32        1/1    0/0     0/0      !      ├── rand 0.8.7
+0/0        0/5          0/0    0/0     0/0      ?      ├── serde 1.0.230
+0/0        75/80        0/0    0/0     0/1      !      ├── serde_json 1.0.157
+0/0        78/83        0/0    0/0     0/0      !      │   ├── indexmap 2.14.0
+0/0        0/16         0/0    0/0     0/0      ?      │   │   ├── arbitrary 1.3.2
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── equivalent 1.0.2
+1/1        1348/1612    18/23  1/1     86/99    !      │   │   ├── hashbrown 0.17.1
+2/3        819/903      12/13  1/1     28/32    !      │   │   │   ├── allocator-api2 0.2.21
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   └── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── equivalent 1.0.2
+0/0        5/5          0/0    0/0     0/0      !      │   │   │   └── serde_core 1.0.230
+0/0        5/5          0/0    0/0     0/0      !      │   │   └── serde_core 1.0.230
+1/1        145/145      0/0    0/0     0/0      !      │   ├── itoa 1.0.18
+34/48      1712/2440    2/2    0/0     83/148   !      │   ├── memchr 2.8.3
+0/0        5/5          0/0    0/0     0/0      !      │   ├── serde_core 1.0.230
+3/3        612/620      0/0    0/0     6/6      !      │   └── zmij 1.0.23
+0/0        111/143      0/0    0/0     0/0      !      ├── soroban-env-host 30.0.1
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── ark-bls12-381 0.5.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── ark-ec 0.5.0
+0/0        22/22        0/0    0/0     0/0      !      │   │   │   ├── ahash 0.8.12
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── cfg-if 1.0.4
+0/0        44/128       3/9    0/0     2/5      !      │   │   │   │   ├── once_cell 1.21.4
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   ├── serde 1.0.230
+8/12       462/466      74/74  29/29   37/37    !      │   │   │   │   └── zerocopy 0.8.56
+0/0        21/21        0/0    0/0     0/0      !      │   │   │   ├── ark-ff 0.5.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── ark-ff-asm 0.5.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │   │   └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── ark-ff-macros 0.5.0
+0/0        3/3          0/0    0/0     0/0      !      │   │   │   │   │   ├── num-bigint 0.4.8
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   ├── num-traits 0.2.19
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │   │   └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── ark-serialize 0.5.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   │   ├── ark-serialize-derive 0.5.0
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │   │   │   └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   ├── ark-std 0.5.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   ├── num-traits 0.2.19
+0/0        32/32        1/1    0/0     0/0      !      │   │   │   │   │   │   └── rand 0.8.7
+2/2        342/342      2/2    0/0     7/7      !      │   │   │   │   │   ├── arrayvec 0.7.8
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   │   │   ├── serde 1.0.230
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   │   │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   │   ├── digest 0.10.7
+0/0        3/3          0/0    0/0     0/0      !      │   │   │   │   │   └── num-bigint 0.4.8
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── ark-std 0.5.0
+2/2        342/342      2/2    0/0     7/7      !      │   │   │   │   ├── arrayvec 0.7.8
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── digest 0.10.7
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── educe 0.6.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   ├── enum-ordinalize 4.4.2
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   └── enum-ordinalize-derive 4.4.2
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │   │       ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │       ├── quote 1.0.47
+0/0        88/88        3/3    0/0     2/2      !      │   │   │   │   │   │       └── syn 3.0.3
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │   │   └── syn 2.0.119
+0/0        13/40        0/0    0/0     0/0      !      │   │   │   │   ├── itertools 0.13.0
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   │   │   └── either 1.17.0
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   │       └── serde 1.0.230
+0/0        3/3          0/0    0/0     0/0      !      │   │   │   │   ├── num-bigint 0.4.8
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── num-traits 0.2.19
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── paste 1.0.15
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── ark-poly 0.5.0
+0/0        22/22        0/0    0/0     0/0      !      │   │   │   │   ├── ahash 0.8.12
+0/0        21/21        0/0    0/0     0/0      !      │   │   │   │   ├── ark-ff 0.5.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── ark-serialize 0.5.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── ark-std 0.5.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── educe 0.6.0
+1/1        1249/1520    17/22  1/1     72/85    !      │   │   │   │   └── hashbrown 0.15.5
+2/3        819/903      12/13  1/1     28/32    !      │   │   │   │       ├── allocator-api2 0.2.21
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │       ├── equivalent 1.0.2
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │       └── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── ark-serialize 0.5.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── ark-std 0.5.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── educe 0.6.0
+1/1        1249/1520    17/22  1/1     72/85    !      │   │   │   ├── hashbrown 0.15.5
+0/0        13/40        0/0    0/0     0/0      !      │   │   │   ├── itertools 0.13.0
+0/0        3/3          0/0    0/0     0/0      !      │   │   │   ├── num-bigint 0.4.8
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── num-integer 0.1.47
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── num-traits 0.2.19
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   └── zeroize 1.9.0
+0/0        21/21        0/0    0/0     0/0      !      │   │   ├── ark-ff 0.5.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── ark-serialize 0.5.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   └── ark-std 0.5.0
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── ark-bn254 0.5.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── ark-ec 0.5.0
+0/0        21/21        0/0    0/0     0/0      !      │   │   ├── ark-ff 0.5.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   └── ark-std 0.5.0
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── ark-ec 0.5.0
+0/0        21/21        0/0    0/0     0/0      !      │   ├── ark-ff 0.5.0
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── ark-serialize 0.5.0
+0/2        5/802        0/0    0/0     0/0      !      │   ├── curve25519-dalek 5.0.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── cfg-if 1.0.4
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── digest 0.11.3
+0/0        73/73        0/0    0/0     3/3      !      │   │   │   ├── block-buffer 0.12.1
+0/0        129/129      4/4    1/1     2/2      !      │   │   │   │   ├── hybrid-array 0.4.14
+0/0        0/16         0/0    0/0     0/0      ?      │   │   │   │   │   ├── arbitrary 1.3.2
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   │   ├── ctutils 0.4.9
+4/4        36/36        0/0    0/0     0/0      !      │   │   │   │   │   │   ├── cmov 0.5.4
+0/0        8/8          0/0    0/0     0/0      !      │   │   │   │   │   │   └── subtle 2.6.1
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   │   ├── serde 1.0.230
+0/0        8/8          0/0    0/0     0/0      !      │   │   │   │   │   ├── subtle 2.6.1
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   │   ├── typenum 1.20.1
+8/12       462/466      74/74  29/29   37/37    !      │   │   │   │   │   ├── zerocopy 0.8.56
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   │   │   └── zeroize 1.9.0
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── crypto-common 0.2.2
+0/0        129/129      4/4    1/1     2/2      !      │   │   │   │   └── hybrid-array 0.4.14
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── ctutils 0.4.9
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   └── zeroize 1.9.0
+0/0        0/5          0/0    0/0     0/0      ?      │   │   ├── serde 1.0.230
+0/0        8/8          0/0    0/0     0/0      !      │   │   ├── subtle 2.6.1
+2/2        27/37        0/1    0/0     0/2      !      │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── ecdsa 0.16.9
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── der 0.7.10
+0/0        0/16         0/0    0/0     0/0      ?      │   │   │   ├── arbitrary 1.3.2
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── const-oid 0.9.6
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── digest 0.10.7
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── elliptic-curve 0.13.8
+0/0        4/4          0/0    0/0     0/0      !      │   │   │   ├── base16ct 0.2.0
+1/1        19/35        0/0    0/0     0/0      !      │   │   │   ├── crypto-bigint 0.5.5
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── der 0.7.10
+1/1        285/285      20/20  8/8     5/5      !      │   │   │   │   ├── generic-array 0.14.9
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   │   ├── rand_core 0.6.4
+0/0        8/8          0/0    0/0     0/0      !      │   │   │   │   ├── subtle 2.6.1
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── digest 0.10.7
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── ff 0.13.1
+1/1        285/285      20/20  8/8     5/5      !      │   │   │   ├── generic-array 0.14.9
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── group 0.13.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── hex-literal 0.4.1
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   ├── rand_core 0.6.4
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── sec1 0.7.3
+0/0        4/4          0/0    0/0     0/0      !      │   │   │   │   ├── base16ct 0.2.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── der 0.7.10
+1/1        285/285      20/20  8/8     5/5      !      │   │   │   │   ├── generic-array 0.14.9
+0/0        8/8          0/0    0/0     0/0      !      │   │   │   │   ├── subtle 2.6.1
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   │   └── zeroize 1.9.0
+0/0        75/80        0/0    0/0     0/1      !      │   │   │   ├── serde_json 1.0.157
+0/0        8/8          0/0    0/0     0/0      !      │   │   │   ├── subtle 2.6.1
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── rfc6979 0.4.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── hmac 0.12.1
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   └── digest 0.10.7
+0/0        8/8          0/0    0/0     0/0      !      │   │   │   └── subtle 2.6.1
+0/18       4/707        0/0    0/0     0/0      !      │   │   ├── sha2 0.10.9
+0/0        0/0          0/0    0/0     0/0      :)     │   │   └── signature 2.2.0
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── ed25519-dalek 2.2.0
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── elliptic-curve 0.13.8
+1/1        285/285      20/20  8/8     5/5      !      │   ├── generic-array 0.14.9
+3/6        51/192       0/1    0/0     1/3      !      │   ├── getrandom 0.2.17
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── hex-literal 0.4.1
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── hmac 0.12.1
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── k256 0.13.4
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── cfg-if 1.0.4
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── ecdsa 0.16.9
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── elliptic-curve 0.13.8
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── hex-literal 0.4.1
+0/0        44/128       3/9    0/0     2/5      !      │   │   ├── once_cell 1.21.4
+0/18       4/707        0/0    0/0     0/0      !      │   │   ├── sha2 0.10.9
+0/0        0/0          0/0    0/0     0/0      :)     │   │   └── signature 2.2.0
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── ml-dsa 0.1.3
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── crypto-common 0.2.2
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── ctutils 0.4.9
+0/0        129/129      4/4    1/1     2/2      !      │   │   ├── hybrid-array 0.4.14
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── module-lattice 0.2.6
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── ctutils 0.4.9
+0/0        129/129      4/4    1/1     2/2      !      │   │   │   ├── hybrid-array 0.4.14
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── num-traits 0.2.19
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── shake 0.1.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── digest 0.11.3
+6/6        241/241      0/0    0/0     0/0      !      │   │   │   ├── keccak 0.2.2
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── cfg-if 1.0.4
+1/1        11/12        0/0    0/0     0/0      !      │   │   │   │   ├── cpufeatures 0.3.0
+1/93       11/738       2/10   0/0     5/101    !      │   │   │   │   │   └── libc 0.2.189
+0/0        129/129      4/4    1/1     2/2      !      │   │   │   │   └── hybrid-array 0.4.14
+0/0        17/17        0/0    0/0     0/0      !      │   │   │   └── sponge-cursor 0.1.0
+2/2        27/37        0/1    0/0     0/2      !      │   │   │       └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── signature 3.0.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   └── digest 0.11.3
+2/2        27/37        0/1    0/0     0/2      !      │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── num-derive 0.4.2
+0/0        14/14        0/0    0/0     3/3      !      │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── num-integer 0.1.47
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── num-traits 0.2.19
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── p256 0.13.2
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── ecdsa 0.16.9
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── elliptic-curve 0.13.8
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── hex-literal 0.4.1
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── primeorder 0.13.6
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   └── elliptic-curve 0.13.8
+0/18       4/707        0/0    0/0     0/0      !      │   │   └── sha2 0.10.9
+0/0        32/32        1/1    0/0     0/0      !      │   ├── rand 0.8.7
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── rand_chacha 0.3.1
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── sec1 0.7.3
+0/18       4/707        0/0    0/0     0/0      !      │   ├── sha2 0.10.9
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── sha3 0.10.9
+0/0        0/0          0/0    0/0     0/0      :)     │   │   ├── digest 0.10.7
+0/1        2/2          0/0    0/0     0/0      !      │   │   ├── keccak 0.1.6
+1/1        11/12        0/0    0/0     0/0      !      │   │   │   └── cpufeatures 0.2.17
+2/2        27/37        0/1    0/0     0/2      !      │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── soroban-builtin-sdk-macros 30.0.1
+0/0        13/40        0/0    0/0     0/0      !      │   │   ├── itertools 0.13.0
+0/0        14/14        0/0    0/0     3/3      !      │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   └── syn 2.0.119
+0/0        104/104      0/0    0/0     10/10    !      │   ├── soroban-env-common 30.0.1
+0/0        0/16         0/0    0/0     0/0      ?      │   │   ├── arbitrary 1.3.2
+3/3        356/370      0/0    0/0     0/0      !      │   │   ├── ethnum 1.5.3
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   └── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── num-derive 0.4.2
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── num-traits 0.2.19
+0/0        0/5          0/0    0/0     0/0      ?      │   │   ├── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── soroban-env-macros 30.0.1
+0/0        13/40        0/0    0/0     0/0      !      │   │   │   ├── itertools 0.13.0
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── quote 1.0.47
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   ├── serde 1.0.230
+0/0        75/80        0/0    0/0     0/1      !      │   │   │   ├── serde_json 1.0.157
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── stellar-xdr 30.0.0
+0/0        0/16         0/0    0/0     0/0      ?      │   │   │   │   ├── arbitrary 1.3.2
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── base64 0.22.1
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── cfg_eval 0.1.2
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │   │   └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── escape-bytes 0.1.1
+3/3        356/370      0/0    0/0     0/0      !      │   │   │   │   ├── ethnum 1.5.3
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── hex 0.4.3
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   │   └── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   ├── schemars 0.8.22
+2/2        342/342      2/2    0/0     7/7      !      │   │   │   │   │   ├── arrayvec 0.7.8
+0/0        15/15        0/0    0/0     0/0      !      │   │   │   │   │   ├── dyn-clone 1.0.20
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   │   │   ├── either 1.17.0
+0/0        78/83        0/0    0/0     0/0      !      │   │   │   │   │   ├── indexmap 2.14.0
+5/5        120/120      2/2    0/0     1/1      !      │   │   │   │   │   ├── semver 1.0.28
+0/0        5/5          0/0    0/0     0/0      !      │   │   │   │   │   │   └── serde_core 1.0.230
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   │   ├── serde 1.0.230
+0/0        75/80        0/0    0/0     0/1      !      │   │   │   │   │   ├── serde_json 1.0.157
+1/1        555/557      7/7    1/1     14/14    !      │   │   │   │   │   └── smallvec 1.15.2
+0/0        0/16         0/0    0/0     0/0      ?      │   │   │   │   │       ├── arbitrary 1.3.2
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   │       └── serde 1.0.230
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   ├── serde 1.0.230
+0/0        75/80        0/0    0/0     0/1      !      │   │   │   │   ├── serde_json 1.0.157
+0/0        9/9          0/0    0/0     0/0      !      │   │   │   │   ├── serde_with 3.22.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   │   ├── base64 0.22.1
+1/1        1249/1520    17/22  1/1     72/85    !      │   │   │   │   │   ├── hashbrown 0.15.5
+1/1        1348/1612    18/23  1/1     86/99    !      │   │   │   │   │   ├── hashbrown 0.17.1
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   ├── hex 0.4.3
+0/0        78/83        0/0    0/0     0/0      !      │   │   │   │   │   ├── indexmap 2.14.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   │   ├── schemars 0.8.22
+0/0        5/5          0/0    0/0     0/0      !      │   │   │   │   │   ├── serde_core 1.0.230
+0/0        75/80        0/0    0/0     0/1      !      │   │   │   │   │   ├── serde_json 1.0.157
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   │   ├── serde_with_macros 3.22.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   ├── darling 0.23.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   │   ├── darling_core 0.23.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   │   │   ├── ident_case 1.0.1
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │   │   │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   │   │   ├── quote 1.0.47
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   │   │   │   │   ├── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   │   │   │   │   │   ├── strsim 0.11.1
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │   │   │   │   │   └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   │   └── darling_macro 0.23.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   │       ├── darling_core 0.23.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   │       ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │   │   │   │       └── syn 2.0.119
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │   │   │   └── syn 2.0.119
+1/1        555/557      7/7    1/1     14/14    !      │   │   │   │   │   └── smallvec 1.15.2
+0/18       4/707        0/0    0/0     0/0      !      │   │   │   │   ├── sha2 0.10.9
+0/0        3/3          0/0    0/0     0/0      !      │   │   │   │   ├── stellar-strkey 1.0.0
+0/0        12/12        0/0    0/0     0/0      !      │   │   │   │   │   ├── data-encoding 2.11.1
+2/6        1238/1440    7/19   0/0     42/53    !      │   │   │   │   │   ├── heapless 0.9.4
+0/0        70/70        0/0    0/0     0/0      !      │   │   │   │   │   │   ├── hash32 0.3.1
+0/1        162/179      0/0    0/0     0/0      !      │   │   │   │   │   │   │   └── byteorder 1.5.0
+0/0        5/5          0/0    0/0     0/0      !      │   │   │   │   │   │   ├── serde_core 1.0.230
+0/0        0/0          23/23  2/2     0/0      !      │   │   │   │   │   │   ├── stable_deref_trait 1.2.1
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   │   │   │   └── zeroize 1.9.0
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │   │   │   ├── serde 1.0.230
+0/0        75/80        0/0    0/0     0/1      !      │   │   │   │   │   ├── serde_json 1.0.157
+0/0        9/9          0/0    0/0     0/0      !      │   │   │   │   │   ├── serde_with 3.22.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   ├── thiserror 1.0.69
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │   └── thiserror-impl 1.0.69
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   │   │   │       ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   │   │       ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   │   │   │       └── syn 2.0.119
+2/2        27/37        0/1    0/0     0/2      !      │   │   │   │   │   └── zeroize 1.9.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   └── thiserror 1.0.69
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   └── syn 2.0.119
+0/0        35/35        1/1    0/0     0/0      !      │   │   ├── soroban-wasmi 29.0.0
+1/1        555/557      7/7    1/1     14/14    !      │   │   │   ├── smallvec 1.15.2
+0/0        129/225      20/31  0/0     14/25    !      │   │   │   ├── spin 0.9.9
+0/0        0/0          4/4    0/0     0/0      !      │   │   │   ├── wasmi_arena 0.4.1
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── wasmi_core 0.13.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── downcast-rs 1.2.1
+1/5        44/69        0/0    0/0     0/0      !      │   │   │   │   ├── libm 0.2.16
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   ├── num-traits 0.2.19
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   │   └── paste 1.0.15
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   └── wasmparser-nostd 0.100.2
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │       └── indexmap-nostd 0.4.0
+0/0        0/5          0/0    0/0     0/0      ?      │   │   │           └── serde 1.0.230
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── static_assertions 1.1.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── stellar-xdr 30.0.0
+0/0        2/2          0/0    0/0     0/0      !      │   │   └── wasmparser 0.116.1
+0/0        78/83        0/0    0/0     0/0      !      │   │       ├── indexmap 2.14.0
+5/5        120/120      2/2    0/0     1/1      !      │   │       └── semver 1.0.28
+0/0        35/35        1/1    0/0     0/0      !      │   ├── soroban-wasmi 29.0.0
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── static_assertions 1.1.0
+0/0        3/3          0/0    0/0     0/0      !      │   ├── stellar-strkey 1.0.0
+0/0        2/2          0/0    0/0     0/0      !      │   └── wasmparser 0.116.1
+0/0        0/0          0/0    0/0     0/0      ?      ├── soroban-ledger-snapshot 30.0.0
+0/0        0/5          0/0    0/0     0/0      ?      │   ├── serde 1.0.230
+0/0        75/80        0/0    0/0     0/1      !      │   ├── serde_json 1.0.157
+0/0        9/9          0/0    0/0     0/0      !      │   ├── serde_with 3.22.0
+0/0        104/104      0/0    0/0     10/10    !      │   ├── soroban-env-common 30.0.1
+0/0        111/143      0/0    0/0     0/0      !      │   ├── soroban-env-host 30.0.1
+0/0        0/0          0/0    0/0     0/0      ?      │   └── thiserror 1.0.69
+0/0        0/0          0/0    0/0     0/0      ?      ├── soroban-sdk-macros 30.0.0
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── darling 0.20.11
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── darling_core 0.20.11
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── fnv 1.0.7
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── ident_case 1.0.1
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── quote 1.0.47
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── strsim 0.11.1
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      ?      │   │   └── darling_macro 0.20.11
+0/0        0/0          0/0    0/0     0/0      ?      │   │       ├── darling_core 0.20.11
+0/0        0/0          0/0    0/0     0/0      ?      │   │       ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │       └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      :)     │   ├── heck 0.5.0
+0/0        13/40        0/0    0/0     0/0      !      │   ├── itertools 0.13.0
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── macro-string 0.1.4
+0/0        14/14        0/0    0/0     3/3      !      │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !      │   │   └── syn 2.0.119
+0/0        14/14        0/0    0/0     3/3      !      │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── quote 1.0.47
+0/18       4/707        0/0    0/0     0/0      !      │   ├── sha2 0.10.9
+0/0        104/104      0/0    0/0     10/10    !      │   ├── soroban-env-common 30.0.1
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── soroban-spec-rust 30.0.0
+0/0        0/48         0/0    0/0     0/0      ?      │   │   ├── prettyplease 0.2.37
+0/0        14/14        0/0    0/0     3/3      !      │   │   │   ├── proc-macro2 1.0.107
+0/0        87/87        3/3    0/0     2/2      !      │   │   │   └── syn 2.0.119
+0/0        14/14        0/0    0/0     3/3      !      │   │   ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── quote 1.0.47
+0/18       4/707        0/0    0/0     0/0      !      │   │   ├── sha2 0.10.9
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── soroban-meta 30.0.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── stellar-xdr 30.0.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── thiserror 1.0.69
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   └── wasmparser 0.116.1
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── soroban-spec 30.0.0
+0/0        0/0          0/0    0/0     0/0      :)     │   │   │   ├── base64 0.22.1
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── stellar-xdr 30.0.0
+0/0        0/0          0/0    0/0     0/0      ?      │   │   │   ├── thiserror 1.0.69
+0/0        2/2          0/0    0/0     0/0      !      │   │   │   └── wasmparser 0.116.1
+0/0        0/0          0/0    0/0     0/0      ?      │   │   ├── stellar-xdr 30.0.0
+0/0        87/87        3/3    0/0     2/2      !      │   │   ├── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      ?      │   │   └── thiserror 1.0.69
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── soroban-spec 30.0.0
+0/0        0/0          0/0    0/0     0/0      ?      │   ├── stellar-xdr 30.0.0
+0/0        87/87        3/3    0/0     2/2      !      │   └── syn 2.0.119
+0/0        0/0          0/0    0/0     0/0      ?      ├── soroban-spec 30.0.0
+0/0        3/3          0/0    0/0     0/0      !      ├── stellar-strkey 1.0.0
+0/0        3/3          0/0    0/0     0/0      !      ├── stellar-strkey 1.0.0
+0/0        0/0          0/0    0/0     0/0      ?      ├── stellar-xdr 30.0.0
+0/0        0/0          0/0    0/0     0/0      :)     └── visibility 0.1.1
+0/0        14/14        0/0    0/0     3/3      !          ├── proc-macro2 1.0.107
+0/0        0/0          0/0    0/0     0/0      ?          ├── quote 1.0.47
+0/0        87/87        3/3    0/0     2/2      !          └── syn 2.0.119
+
+84/245     11418/17108  225/276 44/44   450/682
+
+error: Found 39 warnings
+GEIGER exit=1

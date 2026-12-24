@@ -73,10 +73,38 @@ export type FeePayerRead =
       feeChargedStroops: string | null
     }
 
+/** A wasm code entry, read by its hash: whether the bytes an account would be instantiated from are on the ledger and live. */
+export type WasmEntryRead = {
+  /** The ledger the read was answered at. */
+  ledger: number
+  /** False when no code entry exists for this hash on this network. */
+  found: boolean
+  /** The ledger the entry is live until, when the RPC said. */
+  liveUntilLedger: number | null
+  /** The entry exists and has lapsed: it needs a restore before anything can be instantiated from it. */
+  archived: boolean
+}
+
+/**
+ * Account builds this project has instantiated passkey wallets from and no longer does,
+ * each with the reason. All of them predate OpenZeppelin's fix for advisory
+ * GHSA-jpg9-m7w4-c7wc (stellar-accounts v0.7.3 and later carry it), so a registry that still
+ * named one would be serving superseded account code, and the readiness view says so by
+ * hash instead of leaving it to a reader to know the release history.
+ */
+export const SUPERSEDED_ACCOUNT_WASM: Readonly<Record<string, string>> = {
+  '1b5f4534a76322da2ad7c745f6900857a6802b0ca79850c35a03561df997785a':
+    'OpenZeppelin stellar-contracts main@1e513890 as smart-account-kit deployed it on 2026-07-09, before the fix for advisory GHSA-jpg9-m7w4-c7wc',
+  a12747ff6c139dc14fc2fd30d200d6bbb5da7b5d59812c047ce1f9cad226b289:
+    'our own build of OpenZeppelin stellar-contracts tag v0.7.2, the release before the fix for advisory GHSA-jpg9-m7w4-c7wc',
+}
+
 export type SmartAccountRpc = Pick<rpc.Server, 'simulateTransaction' | 'getLedgerEntries' | 'getTransaction'>
 
 export type SmartAccountReader = {
   readCode(contract: string, env?: NodeJS.ProcessEnv): Promise<ContractCode>
+  /** The code entry for a wasm hash. Optional so a test double that never reads one need not carry it. */
+  readWasm?(hash: string, env?: NodeJS.ProcessEnv): Promise<WasmEntryRead>
   readRules(account: string, env?: NodeJS.ProcessEnv): Promise<SmartAccountRules>
   readFeePayer(hash: string, env?: NodeJS.ProcessEnv): Promise<FeePayerRead>
 }
@@ -178,6 +206,20 @@ export function createSmartAccountReader(
         executable,
         wasmHash,
         archived: !isLiveLedgerEntry(entry as { liveUntilLedgerSeq?: number }, res.latestLedger),
+      }
+    },
+
+    async readWasm(hash, env = process.env) {
+      if (!/^[0-9a-f]{64}$/i.test(hash)) throw new Error('a wasm hash is 64 hex characters')
+      const key = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(hash, 'hex') }))
+      const res = await rpcFor(env).getLedgerEntries(key)
+      const entry = res.entries[0] as { liveUntilLedgerSeq?: number } | undefined
+      if (!entry) return { ledger: res.latestLedger, found: false, liveUntilLedger: null, archived: false }
+      return {
+        ledger: res.latestLedger,
+        found: true,
+        liveUntilLedger: typeof entry.liveUntilLedgerSeq === 'number' ? entry.liveUntilLedgerSeq : null,
+        archived: !isLiveLedgerEntry(entry, res.latestLedger),
       }
     },
 

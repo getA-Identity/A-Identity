@@ -28,6 +28,7 @@ const Intro = lazy(() => import('./routes/Intro'))
 const Contact = lazy(() => import('./routes/Contact'))
 const Faq = lazy(() => import('./routes/Faq'))
 const Privacy = lazy(() => import('./routes/Privacy'))
+const Terms = lazy(() => import('./routes/Terms'))
 const Blog = lazy(() => import('./routes/Blog'))
 const BlogPost = lazy(() => import('./routes/BlogPost'))
 const UseCase = lazy(() => import('./routes/UseCase'))
@@ -40,7 +41,9 @@ const CeloCheck = lazy(() => import('./routes/CeloCheck'))
 const CeloPayment = lazy(() => import('./routes/CeloPayment'))
 const Arc = lazy(() => import('./routes/Arc'))
 const Stellar = lazy(() => import('./routes/Stellar'))
+const StellarReadiness = lazy(() => import('./routes/StellarReadiness'))
 const ProofIndex = lazy(() => import('./routes/ProofIndex'))
+const Status = lazy(() => import('./routes/Status'))
 const Architecture = lazy(() => import('./routes/Architecture'))
 const BrandKit = lazy(() => import('./routes/BrandKit'))
 const Deck = lazy(() => import('./routes/Deck'))
@@ -137,7 +140,10 @@ export default function App() {
         <Route path="/stats" element={<Navigate to="/proof" replace />} />
         <Route path="/algorand" element={<Navigate to="/check/algorand" replace />} />
         <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
-        <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
+        {/* Terms, risk disclosure and pilot consent, with the Turkish pages beside the English ones. */}
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/tr/privacy" element={<Privacy lang="tr" />} />
+        <Route path="/tr/terms" element={<Terms lang="tr" />} />
         <Route path="/blog" element={<Blog />} />
         <Route path="/blog/instant-finality-algorand-agents" element={<Navigate to="/blog/x402-on-algorand-gasless-agent-payments" replace />} />
         <Route path="/blog/:slug" element={<BlogPost />} />
@@ -151,6 +157,8 @@ export default function App() {
         <Route path="/celo-proof" element={<CeloProof />} />
         <Route path="/proof" element={<ProofIndex />} />
         <Route path="/proof/:rail" element={<ChainProof />} />
+        {/* Live status: every value is read when the page opens and carries its read time. */}
+        <Route path="/status" element={<Status />} />
         {/* Arc Mainnet: the featured network, live since the day it opened. */}
         <Route path="/arc" element={<Arc />} />
         {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}
@@ -164,6 +172,8 @@ export default function App() {
         <Route path="/celo-payment" element={<CeloPayment />} />
         {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
         <Route path="/stellar" element={<Stellar />} />
+        {/* The Mainnet Readiness Checklist of the Stellar work: every item with a link to its result. */}
+        <Route path="/stellar/readiness" element={<StellarReadiness />} />
         <Route path="/architecture" element={<Architecture />} />
         {/* The pitch deck. Unlinked and noindex; /deck?print=1 is the PDF source. */}
         <Route path="/deck" element={<Deck />} />

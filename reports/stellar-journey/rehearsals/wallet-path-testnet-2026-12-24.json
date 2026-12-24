@@ -1,0 +1,81 @@
+{
+  "network": "stellar:testnet",
+  "startedAt": "2026-12-24T15:28:24.383Z",
+  "wasmHash": "6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8",
+  "version": "v0.1.2",
+  "steps": [
+    {
+      "step": "deploy",
+      "outcome": "settled",
+      "hash": "ffebd0e71d2d65d05d388ece82abfa05ba59d9f84b9acd7cc47d2e351ba936da",
+      "ledger": 6420491,
+      "feeXlm": "0.1419689",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/ffebd0e71d2d65d05d388ece82abfa05ba59d9f84b9acd7cc47d2e351ba936da"
+    },
+    {
+      "step": "set_allowed",
+      "outcome": "settled",
+      "hash": "89fbc995dea7947ae6e74a0a898dd393915075cf1480aa23d7b4278d7482a09a",
+      "ledger": 6420492,
+      "feeXlm": "0.0336146",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/89fbc995dea7947ae6e74a0a898dd393915075cf1480aa23d7b4278d7482a09a"
+    },
+    {
+      "step": "set_policy (allowlist on)",
+      "outcome": "settled",
+      "hash": "bc4ec79de3c9648ec2d316fb1fd89c761339955d01f24b4393d74c0b76777725",
+      "ledger": 6420493,
+      "feeXlm": "0.0008931",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/bc4ec79de3c9648ec2d316fb1fd89c761339955d01f24b4393d74c0b76777725"
+    },
+    {
+      "step": "freeze",
+      "outcome": "settled",
+      "hash": "7ec1bd0da7d7584308fd9146a42af52c5d20d88db37097bc7735a12b4bcd34fb",
+      "ledger": 6420494,
+      "feeXlm": "0.000846",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/7ec1bd0da7d7584308fd9146a42af52c5d20d88db37097bc7735a12b4bcd34fb"
+    },
+    {
+      "step": "unfreeze",
+      "outcome": "settled",
+      "hash": "8c4b75b552497fd3f3fd693dd82aef4bc944bbf74ed77508964dccb359099ab9",
+      "ledger": 6420495,
+      "feeXlm": "0.000846",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/8c4b75b552497fd3f3fd693dd82aef4bc944bbf74ed77508964dccb359099ab9"
+    }
+  ],
+  "wasm": {
+    "live": true,
+    "liveUntilLedger": 8774854,
+    "latestLedger": 6420489
+  },
+  "owner": "GDRUVDWTR4PD4L2IXLKM33RKWPBIAOOUHS47TQEIJCMQDPDRVVY4BP2A",
+  "operator": "GAQWN2WRLYIWL3AYHYYSQ7X4ZAJZTEHOWE65RFHTITMPUOPTAWCJUJ5L",
+  "payee": "GADA7QZLF5CYVVK4FEETYT7W3JYSYA4VAP3L2YXVJWEI4H6ZZL5KIA35",
+  "contract": "CCIXF5QYNXDNJRTDCJFA6G3ABFDWMJDFJ35ERFTYSQQ4T46KDYHSHFGB",
+  "ownerReadBack": "GDRUVDWTR4PD4L2IXLKM33RKWPBIAOOUHS47TQEIJCMQDPDRVVY4BP2A",
+  "ownerMatches": true,
+  "policyReadBack": {
+    "dailyCap": "10000000",
+    "autoApproveMax": "2500000",
+    "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  },
+  "allowlistEnabled": true,
+  "frozenAfterFreeze": true,
+  "frozenAfterUnfreeze": false,
+  "withdrawFromEmptyVault": {
+    "refusedInSimulation": true,
+    "code": "refused",
+    "errorName": "InsufficientBalance",
+    "errorCode": 9,
+    "signed": false
+  },
+  "ok": true,
+  "finishedAt": "2026-12-24T15:28:55.091Z"
+}

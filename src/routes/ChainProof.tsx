@@ -5,6 +5,8 @@ import { Link, useParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import ArcSeasonProgress from '../components/proof/ArcSeasonProgress'
 import StellarSow2Evidence, { type PublishedAccount, type Sow2Report } from '../components/proof/StellarSow2Evidence'
+import StellarSow3Evidence from '../components/proof/StellarSow3Evidence'
+import StellarSellerReceipts from '../components/proof/StellarSellerReceipts'
 import StellarVaultsLive from '../components/proof/StellarVaultsLive'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
@@ -186,6 +188,9 @@ type OwnRailSettlement = {
   explorerUrl?: string
   /** True when we paid ourselves. Absent on an older backend, which reads as not internal. */
   internal?: boolean
+  /** Only the Stellar log publishes it: 'facilitated' is a payment our facilitator moved to
+   *  another seller's payTo, which is not a sale of ours and is not in the log's totals. */
+  kind?: string
 }
 type OwnRailProof = {
   configured: boolean
@@ -363,6 +368,9 @@ function fromOwnRail(p: OwnRailProof, source: string, basis: string, explorer: s
     // A log without an outcome field records settled payments only; one with it also keeps
     // reverted and ambiguous rows, which are not payments.
     .filter((s) => (s.outcome ?? 'settled') === 'settled')
+    // The count and the dollars above are our own sales. A facilitated payment is in neither,
+    // so it is not listed among them either: the seller receipts block lists it, labeled.
+    .filter((s) => s.kind !== 'facilitated')
     .map((s) => ({
       key: s.tx ?? s.ts,
       tool: s.tool,
@@ -673,6 +681,15 @@ export default function ChainProof() {
             </div>
           )}
 
+          {/* The SoW 3 section: three deliverables, their status and the links that show it.
+              Static on purpose (src/lib/stellar-readiness.ts), so it reads the same in the
+              prerendered snapshot and with the backend down. */}
+          {rail === 'stellar' && (
+            <div className="mt-8">
+              <StellarSow3Evidence />
+            </div>
+          )}
+
           {/* The vaults that enforce the policy on this rail, re-read from the ledger. */}
           {rail === 'stellar' && !failure && (
             <motion.div {...revealAt(4)} className="mt-8">
@@ -689,6 +706,9 @@ export default function ChainProof() {
               </p>
             </motion.div>
           )}
+
+          {/* Settled payments per receiving account, with facilitated payments kept apart. */}
+          {rail === 'stellar' && !failure && <StellarSellerReceipts className="mt-8" />}
 
           {!proof && !failure && (
             <div className="mt-5 rounded-3xl border border-border bg-card p-6 sm:p-8">

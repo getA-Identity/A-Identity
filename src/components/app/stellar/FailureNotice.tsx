@@ -261,6 +261,26 @@ function explain(
       }
     case 'unreachable':
       return { title: 'The backend did not answer.', body: f.message, next: 'Wait a few seconds (the free tier may be waking up), read the vault again, then retry.' }
+    case 'mainnet_ack_needed':
+      return {
+        title: 'Tick the real-money box first.',
+        body: f.message,
+        next: 'Read the four points in the mainnet notice on this page, tick its box, then press the button again.',
+      }
+    case 'over_limit':
+      return {
+        title: 'That is above what this page sets on mainnet.',
+        body: f.message,
+        next: 'Enter a daily cap of at most 1 USDC and a single payment of at most 0.25 USDC, then try again.',
+      }
+    case 'deploy_closed':
+      return { title: 'New vaults are not open on this network yet.', body: f.message, next: 'Create a vault on testnet for now. Existing vaults keep working.' }
+    case 'rpc_unreachable':
+      return {
+        title: 'No public Stellar RPC answered.',
+        body: f.message,
+        next: 'Check your connection and press the button again. If a transaction was already sent, read the vault first so nothing is signed twice.',
+      }
     case 'wallet_error':
     default:
       return { title: 'The wallet stopped the request.', body: f.message, next: 'Open the wallet, finish or dismiss any prompt there, then press the button again.' }

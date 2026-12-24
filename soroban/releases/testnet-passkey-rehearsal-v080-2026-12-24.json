@@ -1,0 +1,344 @@
+{
+  "note": "A REHEARSAL of the passkey owner path on the OpenZeppelin smart-account code the registry names for stellar:testnet (wasm c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1, read back from the deployed account in this run), with SOFTWARE P-256 keys generated in mcp/scripts/stellar-passkey-proof.mjs standing in for device passkeys. Nothing here is device evidence: the chain verifies a P-256 signature and cannot tell a device authenticator from a key in our process. It exists so the recorded device session is not the first time this path runs.",
+  "record": "testnet-passkey-rehearsal-v080-2026-12-24",
+  "deliverable": "rehearsal",
+  "network": "stellar:testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "ranAt": {
+    "start": "2026-12-24T15:34:00.175Z",
+    "end": "2026-12-24T15:35:08.844Z",
+    "date": "2026-12-24"
+  },
+  "route": {
+    "kind": "direct-rpc",
+    "note": "The kit submitted over RPC with our operator key as source and fee payer; this script deployed, seeded and paid itself."
+  },
+  "kit": {
+    "package": "smart-account-kit",
+    "version": "0.11.0",
+    "thirdParty": true
+  },
+  "smartAccount": {
+    "contractId": "CDT6DAPVWSKS4PSKVOD7G4PC7X3BLLABNB3C3D3PAQAX6FIJQCJSJ553",
+    "deployTx": "54891e7c693b72314ac8c0e2fe06b953a3d4949027a93eb750c432a93a46c298",
+    "wasmHash": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
+    "wasmHashReadAtLedger": 6420557,
+    "webauthnVerifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+    "rulesAfterRun": [
+      {
+        "id": 0,
+        "contextType": "default",
+        "policies": 0,
+        "signers": [
+          {
+            "kind": "external",
+            "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F"
+          }
+        ]
+      },
+      {
+        "id": 1,
+        "contextType": "default",
+        "policies": 0,
+        "signers": [
+          {
+            "kind": "external",
+            "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F"
+          }
+        ]
+      }
+    ],
+    "note": "Rule 0 holds the first passkey alone; the second rule holds the second passkey alone, Default context, no policy, so either can authorize on its own. Public keys and credential ids are deliberately not recorded."
+  },
+  "vault": {
+    "contractId": "CCRUSDKWKFXLQUMF2HZHNUKEWD2HPVPAYIEBFGBJRKOQ7AEOQXCDPH4J",
+    "deployTx": "52336d7de12c0d57705356a3070c298a80e953dfb8189eb3f7c86f9df638444d",
+    "wasmHash": "6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8",
+    "owner": "CDT6DAPVWSKS4PSKVOD7G4PC7X3BLLABNB3C3D3PAQAX6FIJQCJSJ553",
+    "operator": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+    "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "dailyCapUsd": 0.5,
+    "autoApproveUsd": 0.1,
+    "seedUsd": 0.05
+  },
+  "payee": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+  "withdrawTo": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+  "withdrawTrustline": "checked on Horizon: USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5 present and authorized",
+  "secondDeviceRuleId": 1,
+  "artifacts": [
+    {
+      "step": "smart account deploy",
+      "txHash": "54891e7c693b72314ac8c0e2fe06b953a3d4949027a93eb750c432a93a46c298",
+      "ledger": 6420557,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "109828"
+    },
+    {
+      "step": "vault deploy",
+      "txHash": "52336d7de12c0d57705356a3070c298a80e953dfb8189eb3f7c86f9df638444d",
+      "ledger": 6420558,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "1222578"
+    },
+    {
+      "step": "set_policy by passkey",
+      "txHash": "74d12e9dfb9fae3ad8847c6ce534f744fa178bb182f40c83c27a30fa4873fdd0",
+      "ledger": 6420560,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "207704",
+      "authorization": {
+        "credential": "address_v2",
+        "address": "CDT6DAPVWSKS4PSKVOD7G4PC7X3BLLABNB3C3D3PAQAX6FIJQCJSJ553",
+        "signerKind": "webauthn-secp256r1",
+        "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        "contextRuleIds": [
+          0
+        ],
+        "flags": {
+          "UP": true,
+          "UV": true,
+          "BE": false,
+          "BS": false,
+          "AT": false,
+          "ED": false
+        },
+        "origin": "https://a-identity.xyz",
+        "challengeBinding": "auth-digest-preimage",
+        "signatureVerifies": true
+      }
+    },
+    {
+      "step": "set_allowed by passkey",
+      "txHash": "37adcd649f2473331cdf03d017d700cfa0cc691c82472cea3652920f42141983",
+      "ledger": 6420561,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "295481",
+      "authorization": {
+        "credential": "address_v2",
+        "address": "CDT6DAPVWSKS4PSKVOD7G4PC7X3BLLABNB3C3D3PAQAX6FIJQCJSJ553",
+        "signerKind": "webauthn-secp256r1",
+        "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        "contextRuleIds": [
+          0
+        ],
+        "flags": {
+          "UP": true,
+          "UV": true,
+          "BE": false,
+          "BS": false,
+          "AT": false,
+          "ED": false
+        },
+        "origin": "https://a-identity.xyz",
+        "challengeBinding": "auth-digest-preimage",
+        "signatureVerifies": true
+      }
+    },
+    {
+      "step": "seed",
+      "txHash": "61a6d7daebb3231cb02c11286d5b91f4d5f7df71d3c2d24ea621b3bf7a28cfdf",
+      "ledger": 6420562,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "102040"
+    },
+    {
+      "step": "agent pays the allowed payee",
+      "txHash": "33c9857c4a75f5c5879ceb71d12512283f4ece2cec4fa4a42541c044b813235b",
+      "ledger": 6420563,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "11943"
+    },
+    {
+      "step": "set_frozen(true) by passkey",
+      "txHash": "5f46385832e343eb07b04f91477a0057c690bfe562a502bbfe4ac28101cad76f",
+      "ledger": 6420564,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "10500",
+      "authorization": {
+        "credential": "address_v2",
+        "address": "CDT6DAPVWSKS4PSKVOD7G4PC7X3BLLABNB3C3D3PAQAX6FIJQCJSJ553",
+        "signerKind": "webauthn-secp256r1",
+        "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        "contextRuleIds": [
+          0
+        ],
+        "flags": {
+          "UP": true,
+          "UV": true,
+          "BE": false,
+          "BS": false,
+          "AT": false,
+          "ED": false
+        },
+        "origin": "https://a-identity.xyz",
+        "challengeBinding": "auth-digest-preimage",
+        "signatureVerifies": true
+      }
+    },
+    {
+      "step": "set_frozen(false) by passkey",
+      "txHash": "1d4748f021f572c151a1d08cd3b83a6fbafe179b2fa06116740f89a741646268",
+      "ledger": 6420565,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "10500",
+      "authorization": {
+        "credential": "address_v2",
+        "address": "CDT6DAPVWSKS4PSKVOD7G4PC7X3BLLABNB3C3D3PAQAX6FIJQCJSJ553",
+        "signerKind": "webauthn-secp256r1",
+        "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        "contextRuleIds": [
+          0
+        ],
+        "flags": {
+          "UP": true,
+          "UV": true,
+          "BE": false,
+          "BS": false,
+          "AT": false,
+          "ED": false
+        },
+        "origin": "https://a-identity.xyz",
+        "challengeBinding": "auth-digest-preimage",
+        "signatureVerifies": true
+      }
+    },
+    {
+      "step": "withdraw by passkey",
+      "txHash": "ee4949b03c52c84c72f7432f86cfc9b0c5fca7750f5a450f98f1e1949a457b63",
+      "ledger": 6420566,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "14025",
+      "authorization": {
+        "credential": "address_v2",
+        "address": "CDT6DAPVWSKS4PSKVOD7G4PC7X3BLLABNB3C3D3PAQAX6FIJQCJSJ553",
+        "signerKind": "webauthn-secp256r1",
+        "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        "contextRuleIds": [
+          0
+        ],
+        "flags": {
+          "UP": true,
+          "UV": true,
+          "BE": false,
+          "BS": false,
+          "AT": false,
+          "ED": false
+        },
+        "origin": "https://a-identity.xyz",
+        "challengeBinding": "auth-digest-preimage",
+        "signatureVerifies": true
+      }
+    },
+    {
+      "step": "add_context_rule (second device)",
+      "txHash": "3593a026a16eeb5c7e404452a64edefda9e16d6970e7340018b853b9dc6819a0",
+      "ledger": 6420567,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "94857",
+      "authorization": {
+        "credential": "address_v2",
+        "address": "CDT6DAPVWSKS4PSKVOD7G4PC7X3BLLABNB3C3D3PAQAX6FIJQCJSJ553",
+        "signerKind": "webauthn-secp256r1",
+        "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        "contextRuleIds": [
+          0
+        ],
+        "flags": {
+          "UP": true,
+          "UV": true,
+          "BE": false,
+          "BS": false,
+          "AT": false,
+          "ED": false
+        },
+        "origin": "https://a-identity.xyz",
+        "challengeBinding": "auth-digest-preimage",
+        "signatureVerifies": true
+      }
+    },
+    {
+      "step": "withdraw by the second passkey",
+      "txHash": "9f031b1b0a9bdf3a64b4d8dad22ab05f93fae68b2a8d5bacc7d6ed3a0f352150",
+      "ledger": 6420569,
+      "status": "SUCCESS",
+      "sourceAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeAccount": "GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6",
+      "feeBump": false,
+      "feeChargedStroops": "213347",
+      "authorization": {
+        "credential": "address_v2",
+        "address": "CDT6DAPVWSKS4PSKVOD7G4PC7X3BLLABNB3C3D3PAQAX6FIJQCJSJ553",
+        "signerKind": "webauthn-secp256r1",
+        "verifier": "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
+        "contextRuleIds": [
+          1
+        ],
+        "flags": {
+          "UP": true,
+          "UV": true,
+          "BE": false,
+          "BS": false,
+          "AT": false,
+          "ED": false
+        },
+        "origin": "https://a-identity.xyz",
+        "challengeBinding": "auth-digest-preimage",
+        "signatureVerifies": true
+      }
+    }
+  ],
+  "refusals": [
+    {
+      "step": "agent pays an unlisted payee",
+      "refusedWith": "PayeeNotAllowed",
+      "code": 3,
+      "note": "refused in simulation, so no transaction exists"
+    },
+    {
+      "step": "agent pays while frozen",
+      "refusedWith": "Frozen",
+      "code": 1,
+      "note": "refused in simulation, so no transaction exists"
+    }
+  ],
+  "finalState": {
+    "balance": 0,
+    "frozen": false,
+    "allowlistEnabled": true,
+    "readAtLedger": 6420569
+  },
+  "caveats": [
+    "Software keys, not devices. The flags 0x05 (UP, UV) and the origin https://a-identity.xyz in every assertion were produced by this script; a device authenticator reports its own.",
+    "Testnet. A reset (next scheduled 2026-12-16) deletes every id above; the archived envelopes in soroban/releases/tx-archive/stellar-testnet/ are what survive it."
+  ]
+}

@@ -1,0 +1,330 @@
+---
+title: "Stellar runbooks"
+description: "What to do when something goes wrong with a Stellar spend vault: freeze first without our website or backend, verify it, diagnose, unfreeze, and how to handle a compromised or rotated key."
+---
+
+These are the written procedures for a Stellar spend vault (the `AgentSpendPolicy`
+contract). They are written for the vault's owner and for our own maintainer. Every command
+below was checked against the contract source and the `stellar` command line tool, version
+30.0.1, on 2026-12-24. Where a step has not been run on mainnet by us, the page says so.
+
+<Warning>
+  **In any incident, freeze first and think afterwards.** A freeze stops the agent from
+  paying within one ledger, about five seconds. It moves no money, it costs a small
+  network fee, and the owner can undo it at any time. You do not need our website, our
+  backend or our permission to do it.
+</Warning>
+
+## What a freeze does, and what it does not
+
+Read from the contract source
+([`soroban/contracts/agent-spend-policy/src`](https://github.com/getA-Identity/A-Identity/tree/main/soroban/contracts/agent-spend-policy/src)):
+
+- `set_frozen(true)` can be called only by the owner. After it, every `pay` call from the
+  operator (the agent's key) is refused with the error `Frozen` (code 1).
+- It does **not** stop the owner. `owner_pay` and `withdraw` keep working while the vault
+  is frozen. That is on purpose: the owner must be able to move the balance out during an
+  incident.
+- It does **not** protect you from a stolen owner key. See "An owner key" below.
+- It does not touch payments made to a seller account directly. Those never pass through a
+  vault.
+
+## Runbook 1. Incident: freeze first
+
+### Step 1. Freeze, with the command line (no website, no backend)
+
+You need the `stellar` command line tool, the vault's contract id (it starts with `C`), and
+the owner key as a named identity in the tool. The tool talks to a Stellar RPC server
+directly. Nothing in this step calls A-Identity.
+
+```bash
+stellar contract invoke \
+  --id <VAULT_CONTRACT_ID> \
+  --source-account <OWNER_IDENTITY> \
+  --network mainnet \
+  -- set_frozen --frozen true
+```
+
+Use `--network testnet` for a testnet vault. If your tool has no network called `mainnet`,
+add one first with `stellar network add`, giving it an RPC address from a provider you
+trust and the passphrase `Public Global Stellar Network ; September 2015`. The owner
+account pays the fee, so it needs a little spare XLM. A simulation of this exact call on
+our mainnet vault on 2026-12-24 quoted a fee of 8,460 stroops (0.000846 XLM).
+
+This single command works when the owner is one key. Our own mainnet vault is owned by a
+2-of-3 account, which needs the co-signing steps further down.
+
+### Step 1, wallet route: Stellar Lab
+
+If the owner key lives in a browser wallet and you have no command line identity, use
+Stellar Lab at `https://lab.stellar.org`, which is run by the Stellar Development
+Foundation and not by us.
+
+1. Choose the network (Mainnet or Testnet) at the top of the page.
+2. Open the smart contract section, enter the vault's contract id in the contract explorer,
+   and open its "Invoke contract" view.
+3. Connect the owner wallet. Choose the function `set_frozen` and set `frozen` to `true`.
+4. Simulate, sign in the wallet, and submit.
+
+If that view is not available to you, the fallback always works: build the transaction with
+the first two commands under "The 2-of-3 owner" below (building needs no key), paste the
+result into Lab's "Sign transaction" page, sign with the wallet, and submit it from Lab's
+"Submit transaction" page. The command line tool can also hand the signing to Lab itself
+with the flag `--sign-with-lab`.
+
+<Note>
+  Status, stated plainly: our recorded browser-wallet freezes were signed in Freighter from
+  our own vault panel (testnet, 2026-10-03). A freeze through Stellar Lab's own contract
+  view has not been recorded by us. Lab's menu names can change; the build, sign and submit
+  fallback does not depend on them.
+</Note>
+
+### Step 1, the 2-of-3 owner: two signers co-sign
+
+The owner of our mainnet vault needs two of its three signers
+([custody record](/chains/stellar-custody)). One machine builds, each signer signs on its
+own machine, and anyone submits. No machine ever needs two keys.
+
+On any machine (no key needed), build and simulate:
+
+```bash
+stellar contract invoke \
+  --id <VAULT_CONTRACT_ID> \
+  --source-account <OWNER_ACCOUNT_G_ADDRESS> \
+  --network mainnet \
+  --build-only \
+  -- set_frozen --frozen true > freeze.unsigned.xdr
+
+stellar tx simulate \
+  --source-account <OWNER_ACCOUNT_G_ADDRESS> \
+  --network mainnet < freeze.unsigned.xdr > freeze.ready.xdr
+
+stellar tx hash --network mainnet < freeze.ready.xdr
+```
+
+On machine A, check what you are about to sign, then sign:
+
+```bash
+stellar tx decode < freeze.ready.xdr      # must show set_frozen, the vault id, frozen true
+stellar tx hash --network mainnet < freeze.ready.xdr   # must match the hash from the build
+stellar tx sign --sign-with-key <SIGNER_A_IDENTITY> --network mainnet \
+  < freeze.ready.xdr > freeze.signed-a.xdr
+```
+
+Send `freeze.signed-a.xdr` to machine B. It contains a signature and no secret, so any
+channel will do. On machine B, run the same two checks on the file, then add the second
+signature and submit:
+
+```bash
+stellar tx sign --sign-with-key <SIGNER_B_IDENTITY> --network mainnet \
+  < freeze.signed-a.xdr > freeze.signed-ab.xdr
+
+stellar tx send --network mainnet < freeze.signed-ab.xdr
+```
+
+Three things to know:
+
+- The transaction hash does not change when signatures are added. Both signers should read
+  the same hash aloud to each other before signing.
+- The built transaction carries no time limit (checked on 2026-12-24: its precondition
+  field is empty). It stays valid until the owner account sends any other transaction, which
+  uses up its sequence number. If that happens, build again.
+- With one signature only, the network rejects the transaction. A signer can also be a
+  hardware wallet: replace `--sign-with-key` with `--sign-with-ledger`.
+
+### Step 2. Verify the freeze on a public explorer
+
+1. Open the transaction: `https://stellar.expert/explorer/public/tx/<HASH>` (for testnet,
+   replace `public` with `testnet`). It must be marked successful and show a call to
+   `set_frozen` with `true`, and an event named `FrozenSet`.
+2. Open the vault: `https://stellar.expert/explorer/public/contract/<VAULT_CONTRACT_ID>`.
+   The same call appears at the top of its history.
+3. Read the state directly. This needs no key; any existing account address works as the
+   source because nothing is sent:
+
+```bash
+stellar contract invoke --id <VAULT_CONTRACT_ID> \
+  --source-account <ANY_ACCOUNT_G_ADDRESS> --network mainnet --send no -- frozen
+# true
+```
+
+A real example to compare against: the freeze of our mainnet vault on 2026-08-24,
+[c003e3fe...](https://stellar.expert/explorer/public/tx/c003e3fed6d39d820da51ea281b6d17fc910961bee88163ef8fb6fa084e059cf),
+and a two-signature unfreeze of the same vault on 2026-08-25,
+[816edb35...](https://stellar.expert/explorer/public/tx/816edb35bcfede93ee72c46d77f90c78f9f33d6123502a07035ae1ce5290691b).
+
+### Step 3. Diagnose, with the vault frozen
+
+Work through these in order and write down what you find, with times in UTC.
+
+1. **What did the vault pay?** On the vault's explorer page, read the `Paid` events since
+   the last moment you trust. Each one names the payee, the amount and whether the owner
+   (`by_owner: true`) or the agent made it.
+2. **What can it still lose?** Read `balance`, `spent_today`, `daily_cap`,
+   `auto_approve_max`, `allowlist_enabled` and `operator` with the read command from step 2
+   (replace `frozen` with the name). While frozen, the agent path can lose nothing.
+3. **Who signed?** Agent payments are signed by the operator account. Open that account on
+   the explorer. Payments you cannot explain mean the operator key is compromised: go to
+   Runbook 2.
+4. **Is it our service?** `https://a-identity-backend.onrender.com/health` and
+   `https://a-identity-backend.onrender.com/api/x402/stellar/status` say whether our backend
+   is up and which accounts it uses. A backend outage cannot move vault funds; it only
+   stops the agent from paying.
+5. **Is it the owner account?** Look at the owner account's own history for transactions
+   you did not sign. If you find one, go to "An owner key" below at once.
+
+Report a suspected weakness in our code to `security@a-identity.xyz`
+([SECURITY.md](https://github.com/getA-Identity/A-Identity/blob/main/SECURITY.md)).
+
+### Step 4. Unfreeze
+
+Only after the cause is known and fixed. It is the same command with `false`:
+
+```bash
+stellar contract invoke --id <VAULT_CONTRACT_ID> --source-account <OWNER_IDENTITY> \
+  --network mainnet -- set_frozen --frozen false
+```
+
+For the 2-of-3 owner, repeat the co-signing steps with `--frozen false`. Verify as in step
+2: the read must answer `false`. The daily spend counter is not reset by a freeze, so the
+agent resumes inside whatever is left of the day's cap.
+
+## Runbook 2. Key compromise
+
+### The operator (agent) key
+
+What it can do: call `pay` inside the policy, and nothing else. It cannot withdraw, change
+the policy, or unfreeze. The most it can take is the daily cap per UTC day, in payments no
+larger than the per-payment ceiling, and only to allowlisted payees if the allowlist is on.
+
+1. Freeze (Runbook 1). From this moment the stolen key is useless against the vault.
+2. Create a new operator account and fund it with a little XLM for fees.
+3. As owner, replace the operator. The old key loses its authority in the same ledger:
+
+```bash
+stellar contract invoke --id <VAULT_CONTRACT_ID> --source-account <OWNER_IDENTITY> \
+  --network mainnet -- set_operator --operator <NEW_OPERATOR_G_ADDRESS>
+```
+
+4. Verify with the read command (`-- operator` must answer the new address) and on the
+   explorer (event `OperatorSet`).
+5. Give the new key to the agent. For the vault we operate, that means replacing the
+   operator secret in the backend's hosting settings and redeploying, which is our
+   maintainer's step.
+6. Move any XLM left in the old operator account out, then unfreeze.
+
+The contract refuses an operator that is the same address as the owner
+(`OwnerIsOperator`, code 10).
+
+### The fee-payer key
+
+The fee payer is the account our backend uses to submit paid requests and pay their network
+fee. It has no authority over any vault and holds XLM only. A thief can spend its XLM, and
+an empty fee payer makes our payment route stop accepting payments rather than misbehave.
+There is nothing to freeze. Rotate it at once (Runbook 3) and merge the old account's
+remaining XLM into a safe account.
+
+### A lost passkey device
+
+A passkey-owned vault has no seed phrase and we hold no copy of the passkey. What a second
+device changes, and what is lost for good without one, is on the
+[passkey recovery page](/chains/stellar-passkey-recovery). In short: if another device
+still holds a working passkey, use it to freeze and to withdraw; if none does, the owner
+controls are gone, nobody including us can restore them, and the agent can keep paying
+inside the limits until the balance runs out.
+
+### An owner key
+
+This is the serious case. The owner can withdraw the whole balance, and a freeze does not
+stop the owner.
+
+**What cannot be done.** The vault's owner address can never be changed. The contract has
+no owner transfer and no upgrade. Nobody, including us, can replace the owner or take the
+funds back after a thief withdraws them.
+
+**What can be done, in this order:**
+
+1. **Withdraw to a safe account first.** Before anything else, move the whole balance to an
+   account whose key was never on the affected machine. The destination must already hold a
+   USDC trustline. Amounts are in units of 0.0000001 USDC, so 1 USDC is `10000000`.
+
+```bash
+stellar contract invoke --id <VAULT_CONTRACT_ID> --source-account <OWNER_IDENTITY> \
+  --network mainnet -- withdraw --to <SAFE_ACCOUNT_G_ADDRESS> --amount <AMOUNT>
+```
+
+2. Freeze the now empty vault so the agent stops paying into the incident, and stop sending
+   money to it.
+3. Treat the vault as retired. Deploy a new vault with a new owner and point the agent at
+   it. The old address stays on the ledger, empty.
+
+**If the owner is a multi-signature account, one stolen signer is not yet a loss.** Our
+mainnet owner needs two of three signers, so a single stolen key cannot sign alone. The two
+remaining signers should still withdraw to a safe account first, and can then replace the
+stolen signer on the owner account itself with an ordinary Stellar "set options"
+transaction (remove the stolen key, add a new one). That changes who can sign for the owner
+address; the address the vault knows stays the same. If two of the three signers are stolen
+or lost, the account is lost and the steps above no longer work.
+
+## Runbook 3. Rotating the operator and the fee payer
+
+Rotate on any suspicion, when a person with access leaves, and on a planned schedule. Plan
+a quiet hour; a rotation never needs the vault to hold more than usual.
+
+**Operator rotation**
+
+1. Create the new operator account and fund it with XLM for fees. Write down its public
+   address.
+2. Owner calls `set_operator` with the new address (command in Runbook 2). For the 2-of-3
+   owner, use the co-signing steps of Runbook 1 with `set_operator --operator <NEW>` in
+   place of `set_frozen --frozen true`.
+3. Read `operator` back; it must be the new address.
+4. Replace the operator secret in the backend's hosting settings (for mainnet the setting is
+   named `STELLAR_PUBNET_SIGNER_SECRET`) and redeploy.
+5. Confirm one small agent payment settles from the vault, with a `Paid` event.
+6. Empty the old operator account and delete its key.
+
+**Fee-payer rotation**
+
+1. Create the new fee-payer account and fund it with XLM. It needs no USDC trustline.
+2. Replace the fee-payer secret in the backend's hosting settings (for mainnet the setting
+   is named `X402_STELLAR_PUBNET_FEE_PAYER`) and redeploy.
+3. Open `https://a-identity-backend.onrender.com/api/x402/stellar/status`. The entry for
+   the network must name the new account.
+4. Confirm one paid request settles, and that the transaction's source account on the
+   explorer is the new fee payer.
+5. Merge the old account's remaining XLM into a safe account and delete its key.
+
+**What is recorded for every rotation:** the date (UTC), the network, the role, the old
+public address, the new public address, the transaction hash that proves the change (the
+`set_operator` transaction for an operator; the first settlement sent by the new account
+for a fee payer), and who carried it out. Public addresses and hashes only, never a secret.
+
+### Recorded rotations
+
+| Date (UTC) | Network | Role | Old public key | New public key | Proof transaction |
+| --- | --- | --- | --- | --- | --- |
+| none recorded yet | | | | | |
+
+This table is empty because no rotation has been carried out under this runbook yet. The
+first real rotation needs the owner signers and the hosting dashboard, so it is the
+founder's step. Until a row appears here, the rotation runbook is written but not proven.
+
+One earlier, related event is on the record and is not counted as a rotation, because no
+key was retired: on 2026-09-15 the mainnet fee-paying job was moved off the operator
+account `GDLAJM25...NO4S` onto a dedicated account, `GAFVDEN6...4SXY`. The first sale sent
+by the new account is
+[43a97d67...](https://stellar.expert/explorer/public/tx/43a97d67dad5f90a4c8dff703fb07bd9b5f17503201ffb37d5168b08bd12b2b4).
+The operator account kept its operator role.
+
+## Runbook 4. Rent extension
+
+Contract data on Stellar is kept alive by paying rent, and a vault that is not extended in
+time is archived until someone restores it. The dates, the weekly check and the extension
+procedure are on the [Stellar operations page](/chains/stellar-operations).
+
+## Related pages
+
+- [Key custody record](/chains/stellar-custody): which public keys hold which role today.
+- [Passkey recovery](/chains/stellar-passkey-recovery): what a lost passkey means.
+- [Stellar](/chains/stellar): the vault, its limits and its evidence.

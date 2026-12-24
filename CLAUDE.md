@@ -60,8 +60,9 @@ public/llms-full.txt, public/.well-known/ (agent card, MCP server card, agent sk
   day it lands. Two limits stated rather than implied: the scan does not reach src/ or
   scripts/ yet, and CAIP-2 ids are not banned because they legitimately appear in prose
   and published copy. Exceptions are named with reasons in the test.
-- Generated files, never hand-edit: src/lib/chains.ts, src/lib/arc-ledger.ts and
-  trust-guard/src/arc-mainnet.generated.ts (all three: run cd mcp && npm run gen:chains),
+- Generated files, never hand-edit: src/lib/chains.ts, src/lib/arc-ledger.ts,
+  src/lib/stellar/vault-builds.generated.ts, trust-guard/src/arc-mainnet.generated.ts and
+  trust-guard/src/stellar.generated.ts (all five: run cd mcp && npm run gen:chains),
   mcp/src/contracts/AgentSpendPolicy.ts (run cd mcp && npm run compile), and
   src/lib/contracts/agent-spend-policy.ts, the browser's copy of the vault build (run
   cd mcp && npm run gen:contracts after compile). CI recompiles and fails on any drift.
@@ -73,7 +74,7 @@ public/llms-full.txt, public/.well-known/ (agent card, MCP server card, agent sk
 
 ## Verification
 
-- Backend: cd mcp && npm test (tsc + 2853 unit tests; new test files must be added to the
+- Backend: cd mcp && npm test (tsc + 2949 unit tests; new test files must be added to the
   test script in mcp/package.json, and the count literal in mcp/src/asp/proof.ts must
   match the number of test() declarations). The mcp tests need the root npm ci first.
 - E2E: boot node mcp/dist/http.js, then npm run e2e, e2e:guardrail, http-smoke.

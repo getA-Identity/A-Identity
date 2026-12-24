@@ -1,0 +1,146 @@
+# outcome lists of the full run, from mutants.out/ (cargo-mutants 27.1.0, 2026-12-24)
+
+## caught (125)
+contracts/agent-spend-policy/src/lib.rs:91:9: replace AgentSpendPolicy::__constructor with ()
+contracts/agent-spend-policy/src/lib.rs:94:22: replace < with > in AgentSpendPolicy::__constructor
+contracts/agent-spend-policy/src/lib.rs:94:22: replace < with <= in AgentSpendPolicy::__constructor
+contracts/agent-spend-policy/src/lib.rs:94:46: replace < with == in AgentSpendPolicy::__constructor
+contracts/agent-spend-policy/src/lib.rs:94:46: replace < with > in AgentSpendPolicy::__constructor
+contracts/agent-spend-policy/src/lib.rs:94:46: replace < with <= in AgentSpendPolicy::__constructor
+contracts/agent-spend-policy/src/lib.rs:122:9: replace AgentSpendPolicy::pay -> Result<(), Error> with Ok(())
+contracts/agent-spend-policy/src/lib.rs:135:9: replace AgentSpendPolicy::owner_pay -> Result<(), Error> with Ok(())
+contracts/agent-spend-policy/src/lib.rs:144:9: replace AgentSpendPolicy::withdraw -> Result<(), Error> with Ok(())
+contracts/agent-spend-policy/src/lib.rs:151:58: replace < with == in AgentSpendPolicy::withdraw
+contracts/agent-spend-policy/src/lib.rs:151:58: replace < with > in AgentSpendPolicy::withdraw
+contracts/agent-spend-policy/src/lib.rs:151:58: replace < with <= in AgentSpendPolicy::withdraw
+contracts/agent-spend-policy/src/lib.rs:167:9: replace AgentSpendPolicy::set_policy -> Result<(), Error> with Ok(())
+contracts/agent-spend-policy/src/lib.rs:169:26: replace || with && in AgentSpendPolicy::set_policy
+contracts/agent-spend-policy/src/lib.rs:169:22: replace < with == in AgentSpendPolicy::set_policy
+contracts/agent-spend-policy/src/lib.rs:169:22: replace < with > in AgentSpendPolicy::set_policy
+contracts/agent-spend-policy/src/lib.rs:169:22: replace < with <= in AgentSpendPolicy::set_policy
+contracts/agent-spend-policy/src/lib.rs:169:46: replace < with == in AgentSpendPolicy::set_policy
+contracts/agent-spend-policy/src/lib.rs:169:46: replace < with > in AgentSpendPolicy::set_policy
+contracts/agent-spend-policy/src/lib.rs:91:18: replace == with != in AgentSpendPolicy::__constructor
+contracts/agent-spend-policy/src/lib.rs:185:9: replace AgentSpendPolicy::set_allowed with ()
+contracts/agent-spend-policy/src/lib.rs:169:46: replace < with <= in AgentSpendPolicy::set_policy
+contracts/agent-spend-policy/src/lib.rs:192:9: replace AgentSpendPolicy::set_operator -> Result<(), Error> with Ok(())
+contracts/agent-spend-policy/src/lib.rs:194:35: replace == with != in AgentSpendPolicy::set_operator
+contracts/agent-spend-policy/src/lib.rs:207:9: replace AgentSpendPolicy::set_session_key_expiry with ()
+contracts/agent-spend-policy/src/lib.rs:214:9: replace AgentSpendPolicy::set_frozen with ()
+contracts/agent-spend-policy/src/lib.rs:94:22: replace < with == in AgentSpendPolicy::__constructor
+contracts/agent-spend-policy/src/lib.rs:235:9: replace AgentSpendPolicy::decimals -> u32 with 0
+contracts/agent-spend-policy/src/lib.rs:235:9: replace AgentSpendPolicy::decimals -> u32 with 1
+contracts/agent-spend-policy/src/lib.rs:239:9: replace AgentSpendPolicy::daily_cap -> i128 with 0
+contracts/agent-spend-policy/src/lib.rs:239:9: replace AgentSpendPolicy::daily_cap -> i128 with 1
+contracts/agent-spend-policy/src/lib.rs:239:9: replace AgentSpendPolicy::daily_cap -> i128 with -1
+contracts/agent-spend-policy/src/lib.rs:243:9: replace AgentSpendPolicy::auto_approve_max -> i128 with 0
+contracts/agent-spend-policy/src/lib.rs:243:9: replace AgentSpendPolicy::auto_approve_max -> i128 with -1
+contracts/agent-spend-policy/src/lib.rs:243:9: replace AgentSpendPolicy::auto_approve_max -> i128 with 1
+contracts/agent-spend-policy/src/lib.rs:247:9: replace AgentSpendPolicy::frozen -> bool with true
+contracts/agent-spend-policy/src/lib.rs:94:26: replace || with && in AgentSpendPolicy::__constructor
+contracts/agent-spend-policy/src/lib.rs:251:9: replace AgentSpendPolicy::allowlist_enabled -> bool with true
+contracts/agent-spend-policy/src/lib.rs:251:9: replace AgentSpendPolicy::allowlist_enabled -> bool with false
+contracts/agent-spend-policy/src/lib.rs:247:9: replace AgentSpendPolicy::frozen -> bool with false
+contracts/agent-spend-policy/src/lib.rs:255:9: replace AgentSpendPolicy::session_key_expiry -> u64 with 0
+contracts/agent-spend-policy/src/lib.rs:259:9: replace AgentSpendPolicy::is_allowed -> bool with true
+contracts/agent-spend-policy/src/lib.rs:255:9: replace AgentSpendPolicy::session_key_expiry -> u64 with 1
+contracts/agent-spend-policy/src/lib.rs:259:9: replace AgentSpendPolicy::is_allowed -> bool with false
+contracts/agent-spend-policy/src/lib.rs:264:9: replace AgentSpendPolicy::today -> u64 with 0
+contracts/agent-spend-policy/src/lib.rs:268:9: replace AgentSpendPolicy::spent_today -> i128 with 0
+contracts/agent-spend-policy/src/lib.rs:264:9: replace AgentSpendPolicy::today -> u64 with 1
+contracts/agent-spend-policy/src/lib.rs:268:9: replace AgentSpendPolicy::spent_today -> i128 with 1
+contracts/agent-spend-policy/src/lib.rs:268:9: replace AgentSpendPolicy::spent_today -> i128 with -1
+contracts/agent-spend-policy/src/lib.rs:278:9: replace AgentSpendPolicy::require_owner with ()
+contracts/agent-spend-policy/src/lib.rs:272:9: replace AgentSpendPolicy::balance -> i128 with 0
+contracts/agent-spend-policy/src/lib.rs:272:9: replace AgentSpendPolicy::balance -> i128 with -1
+contracts/agent-spend-policy/src/lib.rs:272:9: replace AgentSpendPolicy::balance -> i128 with 1
+contracts/agent-spend-policy/src/lib.rs:286:16: replace == with != in AgentSpendPolicy::require_valid_payee
+contracts/agent-spend-policy/src/lib.rs:286:57: replace == with != in AgentSpendPolicy::require_valid_payee
+contracts/agent-spend-policy/src/lib.rs:286:9: replace AgentSpendPolicy::require_valid_payee -> Result<(), Error> with Ok(())
+contracts/agent-spend-policy/src/lib.rs:286:50: replace || with && in AgentSpendPolicy::require_valid_payee
+contracts/agent-spend-policy/src/policy.rs:63:15: replace <= with > in check_amount
+contracts/agent-spend-policy/src/lib.rs:308:9: replace AgentSpendPolicy::settle -> Result<(), Error> with Ok(())
+contracts/agent-spend-policy/src/policy.rs:72:5: replace check_operator_pay -> Result<i128, Error> with Ok(0)
+contracts/agent-spend-policy/src/policy.rs:63:5: replace check_amount -> Result<(), Error> with Ok(())
+contracts/agent-spend-policy/src/policy.rs:72:5: replace check_operator_pay -> Result<i128, Error> with Ok(1)
+contracts/agent-spend-policy/src/policy.rs:82:29: replace != with == in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:82:34: replace && with || in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:72:5: replace check_operator_pay -> Result<i128, Error> with Ok(-1)
+contracts/agent-spend-policy/src/policy.rs:82:43: replace > with == in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:86:28: replace && with || in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:82:43: replace > with >= in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:82:43: replace > with < in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:90:32: replace && with || in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:90:27: replace != with == in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:86:31: delete ! in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:90:42: replace > with == in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:95:25: replace && with || in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:90:42: replace > with < in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:95:20: replace != with == in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:90:42: replace > with >= in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:95:33: replace > with == in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:95:33: replace > with < in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:95:33: replace > with >= in check_operator_pay
+contracts/agent-spend-policy/src/policy.rs:110:5: replace check_owner_pay -> Result<i128, Error> with Ok(0)
+contracts/agent-spend-policy/src/policy.rs:110:5: replace check_owner_pay -> Result<i128, Error> with Ok(1)
+contracts/agent-spend-policy/src/policy.rs:110:5: replace check_owner_pay -> Result<i128, Error> with Ok(-1)
+contracts/agent-spend-policy/src/policy.rs:120:5: replace accumulate -> Result<i128, Error> with Ok(0)
+contracts/agent-spend-policy/src/policy.rs:120:5: replace accumulate -> Result<i128, Error> with Ok(1)
+contracts/agent-spend-policy/src/policy.rs:127:16: replace < with > in check_balance
+contracts/agent-spend-policy/src/policy.rs:120:5: replace accumulate -> Result<i128, Error> with Ok(-1)
+contracts/agent-spend-policy/src/policy.rs:127:5: replace check_balance -> Result<(), Error> with Ok(())
+contracts/agent-spend-policy/src/policy.rs:127:16: replace < with == in check_balance
+contracts/agent-spend-policy/src/policy.rs:127:16: replace < with <= in check_balance
+contracts/agent-spend-policy/src/storage.rs:148:5: replace set_owner with ()
+contracts/agent-spend-policy/src/storage.rs:62:40: replace * with +
+contracts/agent-spend-policy/src/storage.rs:136:5: replace bump_instance with ()
+contracts/agent-spend-policy/src/storage.rs:156:5: replace set_operator with ()
+contracts/agent-spend-policy/src/storage.rs:164:5: replace set_token with ()
+contracts/agent-spend-policy/src/storage.rs:172:5: replace set_decimals with ()
+contracts/agent-spend-policy/src/storage.rs:168:5: replace get_decimals -> u32 with 0
+contracts/agent-spend-policy/src/storage.rs:168:5: replace get_decimals -> u32 with 1
+contracts/agent-spend-policy/src/storage.rs:176:5: replace get_daily_cap -> i128 with 0
+contracts/agent-spend-policy/src/storage.rs:176:5: replace get_daily_cap -> i128 with 1
+contracts/agent-spend-policy/src/storage.rs:183:5: replace set_daily_cap with ()
+contracts/agent-spend-policy/src/storage.rs:176:5: replace get_daily_cap -> i128 with -1
+contracts/agent-spend-policy/src/storage.rs:187:5: replace get_auto_approve_max -> i128 with 1
+contracts/agent-spend-policy/src/storage.rs:187:5: replace get_auto_approve_max -> i128 with -1
+contracts/agent-spend-policy/src/storage.rs:194:5: replace set_auto_approve_max with ()
+contracts/agent-spend-policy/src/storage.rs:187:5: replace get_auto_approve_max -> i128 with 0
+contracts/agent-spend-policy/src/storage.rs:198:5: replace get_frozen -> bool with true
+contracts/agent-spend-policy/src/storage.rs:205:5: replace set_frozen with ()
+contracts/agent-spend-policy/src/storage.rs:209:5: replace get_allowlist_enabled -> bool with true
+contracts/agent-spend-policy/src/storage.rs:198:5: replace get_frozen -> bool with false
+contracts/agent-spend-policy/src/storage.rs:216:5: replace set_allowlist_enabled with ()
+contracts/agent-spend-policy/src/storage.rs:209:5: replace get_allowlist_enabled -> bool with false
+contracts/agent-spend-policy/src/storage.rs:222:5: replace get_session_key_expiry -> u64 with 1
+contracts/agent-spend-policy/src/storage.rs:222:5: replace get_session_key_expiry -> u64 with 0
+contracts/agent-spend-policy/src/storage.rs:229:5: replace set_session_key_expiry with ()
+contracts/agent-spend-policy/src/storage.rs:246:5: replace set_allowed with ()
+contracts/agent-spend-policy/src/storage.rs:235:5: replace is_allowed -> bool with true
+contracts/agent-spend-policy/src/storage.rs:235:5: replace is_allowed -> bool with false
+contracts/agent-spend-policy/src/storage.rs:265:5: replace today -> u64 with 0
+contracts/agent-spend-policy/src/storage.rs:265:5: replace today -> u64 with 1
+contracts/agent-spend-policy/src/storage.rs:265:30: replace / with % in today
+contracts/agent-spend-policy/src/storage.rs:265:30: replace / with * in today
+contracts/agent-spend-policy/src/storage.rs:271:5: replace get_spent_on_day -> i128 with 0
+contracts/agent-spend-policy/src/storage.rs:271:5: replace get_spent_on_day -> i128 with 1
+contracts/agent-spend-policy/src/storage.rs:280:5: replace set_spent_on_day with ()
+
+## unviable (11)
+contracts/agent-spend-policy/src/lib.rs:223:9: replace AgentSpendPolicy::owner -> Address with Default::default()
+contracts/agent-spend-policy/src/lib.rs:227:9: replace AgentSpendPolicy::operator -> Address with Default::default()
+contracts/agent-spend-policy/src/lib.rs:231:9: replace AgentSpendPolicy::token -> Address with Default::default()
+contracts/agent-spend-policy/src/storage.rs:57:42: replace * with +
+contracts/agent-spend-policy/src/storage.rs:57:42: replace * with /
+contracts/agent-spend-policy/src/storage.rs:62:40: replace * with /
+contracts/agent-spend-policy/src/storage.rs:63:38: replace * with +
+contracts/agent-spend-policy/src/storage.rs:63:38: replace * with /
+contracts/agent-spend-policy/src/storage.rs:144:5: replace get_owner -> Address with Default::default()
+contracts/agent-spend-policy/src/storage.rs:152:5: replace get_operator -> Address with Default::default()
+contracts/agent-spend-policy/src/storage.rs:160:5: replace get_token -> Address with Default::default()
+
+## timeout (1)
+contracts/agent-spend-policy/src/storage.rs:271:5: replace get_spent_on_day -> i128 with -1
+
+## missed (0)

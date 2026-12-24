@@ -110,9 +110,11 @@ Newest first. Each item names the day it landed and where to check it.
 
 - **Stellar SoW 2, D3: an owner action signed by a device passkey** (2026-10-04; Spending limits)
 
-  A passkey created in the browser is the one signer of a smart account, under our
+  A passkey created in the browser became the one signer of a smart account, under our
   verifier instance of OpenZeppelin's audited v0.7.2 code, and that account owns the
-  vault. The owner froze it with the passkey and paid no fee.
+  vault. The owner froze it with the passkey and paid no fee. Since 2026-12-24 a new
+  passkey account runs OpenZeppelin's v0.8.0 account code instead, which is outside that
+  audit's scope.
 
   The smart account and the vault were published in the accounts table before any owner
   action. The 2026-09-19 passkey runs were rehearsals driven by software keys in our own

@@ -13,6 +13,7 @@ import { inspectRelayPayload } from '../chains/stellar/relay.js'
 import type { ContractCode, FeePayerRead, SmartAccountReader, SmartAccountRules } from '../chains/stellar/smart-account.js'
 import { __resetPlatformStateForTests } from '../platform.js'
 import { createDeployBudget, createRelayBudget, createSeedBudget, passkeyCaps, type PasskeyRelayLimits } from '../stellar-passkey.js'
+import { createBudgetPersistence } from '../stellar-passkey-budgets.js'
 import { handleStellarPasskeyRoutes, type PasskeyAdapter, type PasskeyRouteDeps } from './stellar-passkey-routes.js'
 import type { RouteCtx } from './shared.js'
 
@@ -332,8 +333,9 @@ test('the relay refuses a body that is neither of the kit\'s two shapes', async 
 
 test('the relay serves pubnet, and answers prepared while the MAINNET key is unset', async () => {
   const { deps, spy } = stubs()
-  // Pubnet's own account code: the networks no longer share one (testnet runs our v0.7.2
-  // build, pubnet the kit's deployment), and the relay checks the hash per network.
+  // The account code and the verifier the registry names for PUBNET: since 2026-12-24 both
+  // networks instantiate the same v0.8.0 account code, each under its own verifier
+  // instance, and the relay checks hash and verifier per network.
   const func = deployFunc(accountId(), pubnet.contracts.smartAccount!.wasmHash, accountArgs(pubnet.contracts.smartAccount!.webauthnVerifier))
   const r = await call('POST', '/api/stellar/passkey/relay', relayBody(func, [authEntry(func, accountId())], { network: 'stellar' }), deps)
   // Not a refusal any more, and not a broadcast either: with no pubnet key the relay says
@@ -2077,4 +2079,116 @@ test('GET fee-payer names the fee-bump outer source from the ledger, and 404s a 
   assert.equal(missing.status, 404)
   const bad = await call('GET', '/api/stellar/passkey/fee-payer?hash=xyz', undefined, deps)
   assert.equal(bad.status, 400)
+})
+
+// ── readiness, from the one URL a reviewer reads ─────────────────────────────────
+
+test('READINESS: status names every step for pubnet, read through the reader, and today two keys are what is missing', async () => {
+  const asked: string[] = []
+  const { deps, spy } = stubs({}, {
+    readWasm: async (hash: string) => {
+      asked.push(hash)
+      return { ledger: 500, found: true, liveUntilLedger: 9_000, archived: false }
+    },
+  })
+  const relay = createRelayBudget()
+  const seed = createSeedBudget()
+  const deploy = createDeployBudget()
+  let row: unknown = null
+  const budgetStore = createBudgetPersistence({
+    relay,
+    seed,
+    deploy,
+    load: async () => ({ ok: true, backend: 'postgres', data: row }),
+    save: async (data) => {
+      row = data
+      return { ok: true, backend: 'postgres' }
+    },
+  })
+  const r = await call('GET', '/api/stellar/passkey/status?network=stellar:pubnet', undefined, { ...deps, env: {}, signerAddress: () => null, relayBudget: relay, seedBudget: seed, deployBudget: deploy, budgetStore })
+  assert.equal(r.status, 200)
+  const pubnet = CHAINS.find((c) => c.id === 'stellar')!
+  assert.deepEqual(asked, [pubnet.contracts.smartAccount!.wasmHash], 'the account code is read by the hash the registry names')
+  assert.ok(spy.codes.includes(pubnet.contracts.smartAccount!.webauthnVerifier), 'and the verifier is read at the id the registry names')
+  const readiness = r.body.readiness as Record<string, unknown>
+  const steps = readiness.steps as { id: string; ready: boolean; note: string }[]
+  assert.deepEqual(
+    steps.map((s) => [s.id, s.ready]),
+    [
+      ['relayKey', false],
+      ['operatorKey', false],
+      ['accountCodeCurrent', true],
+      ['verifierReachable', true],
+      ['budgetStorePersistent', true],
+    ],
+  )
+  assert.equal(readiness.everyStepReady, false)
+  assert.equal(readiness.relay, false, 'the fields the page already reads keep their meaning')
+  assert.equal(readiness.operator, false)
+  assert.match(String(readiness.summary), /relay key, operator key/)
+  assert.match(String((readiness.feePayer as Record<string, string>).passkeyTransactions), /openzeppelin-channels/)
+
+  // With both keys set the same URL reads "every step ready", and not before.
+  const ready = await call('GET', '/api/stellar/passkey/status?network=stellar:pubnet', undefined, {
+    ...deps,
+    env: { X402_STELLAR_PUBNET_OZ_KEY: 'k' },
+    signerAddress: () => accountId(),
+    relayBudget: relay,
+    seedBudget: seed,
+    deployBudget: deploy,
+    budgetStore,
+  })
+  const rr = ready.body.readiness as Record<string, unknown>
+  assert.equal(rr.everyStepReady, true, JSON.stringify(rr.steps))
+  assert.match(String(rr.summary), /^Every step ready on stellar:pubnet/)
+  assert.equal(JSON.stringify(ready.body).includes('"k"'), false, 'the key itself is never in the answer')
+})
+
+test('READINESS: a ledger read that fails is carried into the answer as not ready, and status still answers', async () => {
+  const { deps } = stubs({}, {
+    readWasm: async () => {
+      throw new Error('rpc timed out')
+    },
+    readCode: async () => {
+      throw new Error('rpc timed out')
+    },
+  })
+  const r = await call('GET', '/api/stellar/passkey/status?network=stellar:pubnet', undefined, deps)
+  assert.equal(r.status, 200, 'a reviewer reading this URL during an RPC outage gets an answer, not a 5xx')
+  const steps = (r.body.readiness as Record<string, unknown>).steps as { id: string; ready: boolean; note: string }[]
+  const byId = Object.fromEntries(steps.map((s) => [s.id, s]))
+  assert.equal(byId.accountCodeCurrent.ready, false)
+  assert.match(byId.accountCodeCurrent.note, /rpc timed out/)
+  assert.equal(byId.verifierReachable.ready, false)
+  assert.equal(byId.budgetStorePersistent.ready, false, 'no store was handed in, so none is claimed')
+})
+
+test('READINESS: a ledger read that never answers is bounded, reported as not ready, and never held open', async () => {
+  const never = new Promise<never>(() => {})
+  const { deps } = stubs({}, { readWasm: () => never, readCode: () => never })
+  const started = Date.now()
+  const r = await call('GET', '/api/stellar/passkey/status?network=stellar:pubnet', undefined, { ...deps, readinessReadTimeoutMs: 25 })
+  assert.ok(Date.now() - started < 5_000, 'the page waits for this answer before it enables anything, so it must come')
+  assert.equal(r.status, 200)
+  const readiness = r.body.readiness as Record<string, unknown>
+  const byId = Object.fromEntries((readiness.steps as { id: string; ready: boolean; note: string }[]).map((s) => [s.id, s]))
+  assert.equal(byId.accountCodeCurrent.ready, false)
+  assert.match(byId.accountCodeCurrent.note, /no answer within 25 ms/)
+  assert.equal(byId.verifierReachable.ready, false)
+  assert.equal(readiness.everyStepReady, false)
+})
+
+test('READINESS: a reader that throws before it returns a promise is a failed read, and its words are cut to one bounded line', async () => {
+  const { deps } = stubs({}, {
+    readWasm: () => {
+      throw new Error(`boom\n${'x'.repeat(2_000)}`)
+    },
+  })
+  const r = await call('GET', '/api/stellar/passkey/status?network=stellar:pubnet', undefined, deps)
+  assert.equal(r.status, 200)
+  const steps = (r.body.readiness as Record<string, unknown>).steps as { id: string; ready: boolean; note: string }[]
+  const code = steps.find((s) => s.id === 'accountCodeCurrent')!
+  assert.equal(code.ready, false)
+  assert.equal(code.note.includes('\n'), false)
+  assert.ok(code.note.length < 600, String(code.note.length))
 })

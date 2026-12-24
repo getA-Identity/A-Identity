@@ -1,0 +1,10 @@
+# cargo mutants -j 4 -p agent-spend-policy --no-shuffle -o <scratch>/mutants
+# run 2026-12-24T15:20:20Z on Darwin/arm64, rustc 1.96.0 (ac68faa20 2026-05-25), cargo-mutants 27.1.0
+# source: crate agent-spend-policy 0.1.1, soroban-sdk =30.0.0, git 1339c9c584fb2fd4d86406c8feb903d2005f887a
+
+Found 137 mutants to test
+ok       Unmutated baseline in 34s build + 3s test
+ INFO Auto-set test timeout to 20s
+TIMEOUT  contracts/agent-spend-policy/src/storage.rs:271:5: replace get_spent_on_day -> i128 with -1 in 6s build + 20s test
+137 mutants tested in 10m: 125 caught, 11 unviable, 1 timeouts
+MUTANTS_DONE exit=3 at 2026-12-24T15:30:23Z

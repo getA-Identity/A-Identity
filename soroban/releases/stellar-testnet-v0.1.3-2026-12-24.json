@@ -1,0 +1,99 @@
+{
+  "note": "The code upload for AgentSpendPolicy v0.1.3 on Stellar testnet, and the rehearsal of those bytes. v0.1.3 is the first build made and attested on GitHub by .github/workflows/soroban-release.yml instead of on a maintainer's machine. Written from what the network answered (the CLI's own output, Horizon and Soroban RPC reads on 2026-12-24). This is a testnet record: test money only, and nothing here says anything about pubnet.",
+  "version": "v0.1.3",
+  "versionNote": "v0.1.3 names these bytes, not a source change: the crate manifest still says 0.1.1 and the contract source is the one v0.1.2 was built from. The wasm is new because it was built on a GitHub-hosted Linux runner and carries SEP-55 metadata naming this repository, so the code entry is new and needs its own name.",
+  "network": "stellar:testnet",
+  "chainId": "stellar-testnet",
+  "passphrase": "Test SDF Network ; September 2015",
+  "release": {
+    "tag": "soroban-v0.1.3",
+    "commit": "109f94f74b2b145cb3bdc109b680624adee37fc3",
+    "releaseUrl": "https://github.com/getA-Identity/A-Identity/releases/tag/soroban-v0.1.3",
+    "workflowRun": "https://github.com/getA-Identity/A-Identity/actions/runs/51619228848",
+    "buildReceipt": "agent_spend_policy_soroban-v0.1.3.receipt.json (an asset of the release)"
+  },
+  "source": {
+    "crate": "agent-spend-policy 0.1.1",
+    "sourceChange": "none since v0.1.1",
+    "sdkPin": "soroban-sdk =30.0.0"
+  },
+  "build": {
+    "command": "stellar contract build --locked --package agent-spend-policy --meta source_repo=github:getA-Identity/A-Identity",
+    "stellarCli": "30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)",
+    "rustc": "1.96.0 (ac68faa20 2026-05-25)",
+    "target": "wasm32v1-none",
+    "host": "GitHub-hosted runner, ubuntu-latest (image ubuntu26, 20261214.36.1)",
+    "contractMeta": {
+      "rsver": "1.96.0",
+      "rssdkver": "30.0.0#414dd7dd95e6798db7d23899f94187017e41077d",
+      "cliver": "30.0.1#f2a7b74175c34585f3b30a1abf42a2d41cbcc390",
+      "source_repo": "github:getA-Identity/A-Identity"
+    },
+    "withoutMetadata": "The same source built on the same runner without --meta hashes cf2958ea72c83726052feb26d813be3655b1e329f3f6d00664178f37c7aedea5, the literal the drift gate in .github/workflows/soroban.yml holds. It differs from the released hash only because the metadata is part of the bytes."
+  },
+  "wasm": {
+    "sha256": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf",
+    "bytes": 11471
+  },
+  "attestation": {
+    "url": "https://github.com/getA-Identity/A-Identity/attestations/86420298",
+    "verify": "gh attestation verify agent_spend_policy_soroban-v0.1.3.wasm --repo getA-Identity/A-Identity",
+    "verifiedOn": "2026-12-24",
+    "verified": "The command exited 0 on the downloaded release asset. The statement names the file's sha256 554219a7..., the workflow .github/workflows/soroban-release.yml at refs/tags/soroban-v0.1.3, and the source commit 109f94f74b2b145cb3bdc109b680624adee37fc3."
+  },
+  "uploadTx": {
+    "txHash": "b8640c449c85e9234c2f7efbcd846d25de0569521b71e3b156248a21c98f1bd4",
+    "ledger": 6420881,
+    "closedAt": "2026-12-24T16:01:04Z",
+    "feeChargedStroops": "7579945",
+    "source": "GC2QG3MGAO5TYQGHMBHDXSEOP4FDATQM7GAETTWOD3GE52EQVEG3PCRV",
+    "command": "stellar contract upload --wasm agent_spend_policy_soroban-v0.1.3.wasm --source-account <throwaway testnet identity> --network testnet"
+  },
+  "readBack": {
+    "command": "stellar contract fetch --wasm-hash 554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf --network testnet",
+    "sha256": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf",
+    "equalsReleaseAsset": true,
+    "how": "The bytes read from the ledger were compared with the downloaded release asset by cmp, byte for byte."
+  },
+  "rehearsal": {
+    "what": "The whole reference journey on the attested bytes, run by mcp/scripts/stellar-journey.mjs with throwaway keys funded by Friendbot.",
+    "report": "reports/stellar-journey/rehearsals/testnet-2026-12-24-attested-v0.1.3.md",
+    "verdict": "PASS",
+    "vault": "CBHUVOBOBSUFRITTAYT2V3BQHABWM3KJO3BKPGIQS35JA3GHMYB44HSR",
+    "steps": [
+      { "step": "create the vault from the attested code, owner account sources and pays", "result": "SUCCESS", "txHash": "95ef91cd08c3ff86c5da9b5622afca1f5d252b0a1e57b4d59065413890bc5926" },
+      { "step": "set the limits and turn the allowlist on", "result": "SUCCESS", "txHash": "92cd0710a0ac1819e2feee5ab6a265e5d69b9405fba6a2cc119a86bbda6037c2" },
+      { "step": "allow the one payee", "result": "SUCCESS", "txHash": "17e176e126768207723475b0610d81f6666f4fe1a355c5a0157d2c3b99cb03ba" },
+      { "step": "deposit 0.05 test USDC", "result": "SUCCESS", "txHash": "d0b9d868dfa25375a13eed068944c7a7fe7475c2320273b62c021cf6bdf8a9ba" },
+      { "step": "settle: the agent pays 0.001 test USDC from the vault and is served the check", "result": "SUCCESS", "txHash": "e976bc60571d0c1f71bd771bb87772d71f4811270c1db7f4600045ee3d48a0e2" },
+      { "step": "typed refusal: a payment over the daily cap, submitted", "result": "FAILED on the ledger, DailyCapExceeded", "txHash": "d0193c3ec98fbeca7ea7d687a246017bc27b883f2088e6e36f6674a2fe991e68" },
+      { "step": "freeze", "result": "SUCCESS", "txHash": "0c9e4b0d6ccb596d1072fb0e840fac171dae20b4f973e1aafb97ff66c0b5e384" },
+      { "step": "a payment built before the freeze, submitted after it", "result": "FAILED on the ledger, Frozen", "txHash": "1c01f522764c146c3488b1b0aec4599daf91f402d5008c23a4183b8d92fc077b" },
+      { "step": "unfreeze", "result": "SUCCESS", "txHash": "0909fa124198d99361b69f967966e0ed731266ad47148d2e3fe2038e2d1c5cb1" },
+      { "step": "withdraw the rest, 0.049 test USDC", "result": "SUCCESS", "txHash": "bd19f618d7caba96e0075cc3664d308a8b696f7c1361fe17582b9b1849361004" }
+    ]
+  },
+  "rent": {
+    "liveUntilLedgerAfterUpload": 6541840,
+    "liveUntilLedgerAfterRehearsal": 9012906,
+    "readAtLedger": 6420933,
+    "extendTx": {
+      "txHash": "5c0c3106937f7013ffa6abb6a34dbfa0763728b92964a97e2cc131cf2c78dfda",
+      "ledger": 6420930,
+      "feeChargedStroops": "1114",
+      "source": "GC2QG3MGAO5TYQGHMBHDXSEOP4FDATQM7GAETTWOD3GE52EQVEG3PCRV",
+      "effect": "none: the CLI reported no change, because the entry already lived until ledger 9012906"
+    },
+    "note": "Read straight after the upload the code entry had the testnet minimum, about seven days. Read after the rehearsal it lived until ledger 9012906, about 150 days. The vault extends its own instance on use (storage.rs, LONG_TTL_EXTEND), and an instance extension reaches the code it runs, which is the likely cause; that link was not isolated in a separate test here."
+  },
+  "explorer": {
+    "notified": "The release workflow's last step posted the build to stellar.expert and got HTTP 200 with {\"ok\":1}.",
+    "shown": "Whether stellar.expert shows a testnet contract's source as verified was not checked for this record."
+  },
+  "notes": [
+    "GC2QG3MG... is a throwaway testnet account created for this upload and funded by Friendbot. It holds no role anywhere: an upload is permissionless and gives the payer no power over the code or over any vault.",
+    "From this record on, the chain registry names 554219a7... as testnet's vault code for new vaults. Every vault deployed before keeps the code it was deployed with.",
+    "Not audited on this build. The audit under soroban/audit/ was run on the source; the unit tests ran in the release workflow before the build.",
+    "Pubnet is a separate record. Nothing in this file is a claim about pubnet."
+  ]
+}

@@ -11,6 +11,7 @@ import AddDevice from '../components/stellar/AddDevice'
 import { AddressLink, BTN, BTN_QUIET, Chip, INPUT, LABEL, TxLink } from '../components/stellar/bits'
 import { money, shortId } from '../components/stellar/format'
 import DeviceSummary from '../components/stellar/DeviceSummary'
+import MainnetReadiness from '../components/stellar/MainnetReadiness'
 import NetworkSwitch from '../components/stellar/NetworkSwitch'
 import OwnerActions from '../components/stellar/OwnerActions'
 import { RecoveryBadge, RecoveryNotice } from '../components/stellar/RecoveryState'
@@ -223,6 +224,9 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
   const [supported, setSupported] = useState(true)
   const [hostRefusal, setHostRefusal] = useState<string | null>(null)
   const [accepted, setAccepted] = useState(false)
+  // The mainnet real-money disclosure, ticked before the first mainnet transaction. It is
+  // never asked on testnet, and it is not stored: a new visit reads it again.
+  const [moneyAck, setMoneyAck] = useState(false)
   const [signerRefresh, setSignerRefresh] = useState(0)
 
   // The vault and its policy. Defaults arrive with the status, sized to its caps.
@@ -597,6 +601,8 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
 
       <SectionShell size="tight">
         <div className="grid gap-4">
+          {/* Mainnet only: what is ready, what waits, and the real-money disclosure, before step 1. */}
+          {!testnet && <MainnetReadiness status={status} accepted={moneyAck} onAccept={setMoneyAck} disabled={busy !== null} />}
           {/* 1 ── the passkey */}
           <StepCard
             index={1}
@@ -662,7 +668,12 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-3">
-                  <button type="button" onClick={pending ? retryDeploy : createAccount} disabled={busy !== null || blocked || !status} className={BTN}>
+                  <button
+                    type="button"
+                    onClick={pending ? retryDeploy : createAccount}
+                    disabled={busy !== null || blocked || !status || (!testnet && !moneyAck)}
+                    className={BTN}
+                  >
                     {spin('account')}
                     {label('account', pending ? 'Finish deploying it' : 'Create a passkey account')}
                   </button>
@@ -671,6 +682,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                       {accountUnconfirmed ? 'It landed: sign in' : 'I already have one'}
                     </button>
                   )}
+                  {!testnet && !moneyAck && <span className="text-xs text-warn">Tick the real-money box above first.</span>}
                 </div>
               </div>
             )}
@@ -750,7 +762,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                   <button
                     type="button"
                     onClick={deployVault}
-                    disabled={busy !== null || !account || !accepted || !defaults || vaultUnconfirmed !== null}
+                    disabled={busy !== null || !account || !accepted || !defaults || vaultUnconfirmed !== null || (!testnet && !moneyAck)}
                     className={BTN}
                   >
                     {spin('vault')}
@@ -762,6 +774,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                     </span>
                   )}
                   {account && !accepted && <span className="text-xs text-warn">Tick the box in step 2 first.</span>}
+                  {account && accepted && !testnet && !moneyAck && <span className="text-xs text-warn">Tick the real-money box at the top first.</span>}
                 </div>
               ) : (
                 <div className="grid gap-3">

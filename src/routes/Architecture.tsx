@@ -300,7 +300,7 @@ function Terminal() {
 // otherwise about.
 const STATS = [
   { k: '120', v: 'real x402 settlements', mono: 'X Layer, fixed record' },
-  { k: '2853', v: 'unit tests, green', mono: 'deterministic' },
+  { k: '2949', v: 'unit tests, green', mono: 'deterministic' },
   { k: '7', v: 'services, one free', mono: '$0 to $0.01' },
   { k: '8', v: 'chains read live', mono: 'ERC-8004 registries' },
 ]

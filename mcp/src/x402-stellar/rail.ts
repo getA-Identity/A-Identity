@@ -67,6 +67,7 @@ import { getChain, getChainById, tokenUnits, type ChainDescriptor, type Settleme
 import type { StellarLimits, StellarRequirements, StellarSettleDeps, StellarSettleSuccess } from './settle.js'
 import { redeemStellarPayment, schemeOf, settleStellarPayment } from './settle.js'
 import { loadStellarSettlements, type StellarSettlementRecord } from '../storage.js'
+import { stellarAccounting, stellarSettlementKind, stellarSettlementUsd, type StellarAccounting, type StellarSettlementKind } from './accounting.js'
 import { agentPassport, reputationScore, riskCheck, verifyAgent, type TxContext } from '../asp/tools.js'
 import { feePayerEnvVar, stellarFeePayer, networkPassphrase } from '../chains/stellar/client.js'
 import { isAccountId, isContractId } from '../chains/stellar/strkey.js'
@@ -411,6 +412,34 @@ export function stellarAmountRaw(tool: RailToolName, token: SettlementToken): bi
 }
 
 /**
+ * In which order the challenge lists the networks it sells on.
+ *
+ * `configured` is what this rail has always done and stays the default: the network the
+ * request resolved to first, then the rest in X402_STELLAR_NETWORKS order. `mainnet-first`
+ * lists every non-testnet network before any testnet one, which is what a stock
+ * @x402/stellar client registered for `stellar:*` needs in order to pay on mainnet: the
+ * reference client takes the FIRST entry it has a scheme for, so the order of this list is
+ * the seller's statement of which network it wants paid on.
+ *
+ * Opt-in through X402_STELLAR_CHALLENGE_ORDER rather than switched on, because the order is
+ * an answer existing buyers already read: mcp/scripts/x402-stellar-buyer.mjs pays
+ * `accepts[0]`, so flipping the default would move that buyer from testnet to mainnet
+ * without a line of its own changing. A request that names its network (`?network=`) keeps
+ * that network first in either mode, so the old order stays reachable per request.
+ */
+export type StellarChallengeOrder = 'configured' | 'mainnet-first'
+
+export function stellarChallengeOrder(env: NodeJS.ProcessEnv = process.env): StellarChallengeOrder {
+  return env.X402_STELLAR_CHALLENGE_ORDER?.trim().toLowerCase() === 'mainnet-first' ? 'mainnet-first' : 'configured'
+}
+
+export type StellarChallengeOptions = {
+  /** True when the request itself named the network (`?network=`, or a payload that paid on
+   *  it). A named network is listed first whatever X402_STELLAR_CHALLENGE_ORDER says. */
+  networkNamed?: boolean
+}
+
+/**
  * The 402 challenge for one tool.
  *
  * `accepts` is an array in the x402 spec so a seller can offer several ways to pay and the
@@ -422,6 +451,7 @@ export function stellarRailChallenge(
   tool: RailToolName,
   status: StellarRailStatus,
   env: NodeJS.ProcessEnv = process.env,
+  opts: StellarChallengeOptions = {},
 ): { httpStatus: 402; body: Record<string, unknown> } | { httpStatus: 501; body: { error: string; reason?: string } } {
   const gate = stellarRailPaywallGate(status)
   if (!gate.ok) return { httpStatus: gate.httpStatus, body: gate.body }
@@ -468,6 +498,12 @@ export function stellarRailChallenge(
         // exist; latent is not the same as absent.
         networkPassphrase: networkPassphrase(chain!),
         broadcaster: s.broadcaster,
+        // The field the stock @x402/stellar client refuses to sign without (its exact
+        // scheme throws "requires areFeesSponsored to be true"). True here is a statement
+        // of fact rather than a flag set to please a client: on both broadcasters this
+        // rail offers, self and OpenZeppelin Channels, somebody other than the buyer
+        // assembles the transaction and pays its network fee.
+        areFeesSponsored: true,
         // Said at the POINT OF SALE, not only in the docs: a buyer deciding whether to pay
         // for a trust check on Stellar is exactly the party who needs to know that the
         // passport being checked is anchored on an EVM chain and that KYA cannot be
@@ -476,6 +512,12 @@ export function stellarRailChallenge(
         identity: stellar8004SaleIdentity(),
       },
     })
+  }
+
+  // Stable, so two mainnets or two testnets keep the order they were configured in.
+  if (stellarChallengeOrder(env) === 'mainnet-first' && !opts.networkNamed) {
+    const isTestnet = (a: Record<string, unknown>) => (getChain(String(a.network))?.testnet ? 1 : 0)
+    accepts.sort((a, b) => isTestnet(a) - isTestnet(b))
   }
 
   return {
@@ -596,6 +638,8 @@ export type StellarRailServeResult = { httpStatus: number; body: unknown; header
 
 export type StellarRailServeDeps = StellarSettleDeps & {
   handlers?: Record<RailToolName, (input: StellarRailToolInput) => Promise<unknown>>
+  /** True when the request named its network, so a fresh challenge keeps that one first. */
+  networkNamed?: boolean
 }
 
 /**
@@ -676,7 +720,7 @@ export async function stellarRailServeTool(
   try {
     payload = parseJsonBounded(Buffer.from(paymentHeader, 'base64').toString('utf8'))
   } catch {
-    const challenge = stellarRailChallenge(tool, status, env)
+    const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
     return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: 'X-PAYMENT is not base64-encoded JSON' } }
   }
 
@@ -688,7 +732,7 @@ export async function stellarRailServeTool(
   if (paidNetwork) {
     const s = stellarRailStatus(env, paidNetwork)
     if (!s.configured) {
-      const challenge = stellarRailChallenge(tool, status, env)
+      const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
       return {
         httpStatus: challenge.httpStatus,
         body: { ...challenge.body, reason: s.reason ?? `this rail does not settle on '${paidNetwork}'` },
@@ -696,7 +740,9 @@ export async function stellarRailServeTool(
     }
     chosen = s
   }
-  return stellarRailServeToolOn(tool, input, payload, chosen, deps)
+  // A payload that names the network it paid on has named it as surely as `?network=`
+  // does, so a fresh challenge after a refusal lists that network first.
+  return stellarRailServeToolOn(tool, input, payload, chosen, paidNetwork ? { ...deps, networkNamed: true } : deps)
 }
 
 /**
@@ -734,7 +780,7 @@ export async function stellarRailServeToolOn(
   const inner = ((payload as { payload?: unknown })?.payload ?? payload) as Record<string, unknown>
   const scheme = schemeOf(inner)
   if (!scheme.ok) {
-    const challenge = stellarRailChallenge(tool, status, env)
+    const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
     return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: scheme.reason } }
   }
   // On the settled scheme the document names its payer, and only a string is read as one.
@@ -743,7 +789,7 @@ export async function stellarRailServeToolOn(
   // A payer that is absent keeps the refusal it always had, which says what to send instead.
   // (txHash needs no such check: schemeOf chose this scheme because it is a string.)
   if (scheme.scheme === 'settled' && inner.from != null && typeof inner.from !== 'string') {
-    const challenge = stellarRailChallenge(tool, status, env)
+    const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
     return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: 'payload.from must be a string: the id of the contract the payment came from' } }
   }
 
@@ -791,7 +837,7 @@ export async function stellarRailServeToolOn(
       'expired', 'expiring_too_soon', 'bad_signature', 'already_redeemed', 'payment_not_found',
     ]
     if (retryable.includes(settled.code)) {
-      const challenge = stellarRailChallenge(tool, status, env)
+      const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
       return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: settled.errorReason } }
     }
     return {
@@ -858,8 +904,17 @@ export type StellarRailProof = {
   asset: string | null
   assetSymbol: string | null
   payTo: string | null
+  /** OUR OWN SALES, settled. Since 2026-12-24 a payment our facilitator moved to another
+   *  payTo is not in this number, nor in totalUsd, byTool, byNetwork or the internal and
+   *  external split below: it is counted under `facilitated` and nowhere else. */
   totalSettlements: number
   totalUsd: number
+  /** Payments our facilitator broadcast to a payTo that is not this deployment's: recorded at
+   *  the value the transfer moved, and kept out of every figure above. */
+  facilitated: StellarAccounting['facilitated']
+  /** Own sales plus facilitated payments: every settled row, which is what byBroadcaster counts. */
+  settledIncludingFacilitated: number
+  accountingNote: string
   reverted: number
   /** Broadcast but never confirmed by us. Counted apart from both, because it is both. */
   ambiguous: number
@@ -886,7 +941,7 @@ export type StellarRailProof = {
   }
   /** Each row carries whether its payer is one of ours, so a reader does not have to
    *  cross-reference `internalPayers` by hand. */
-  recent: (StellarSettlementRecord & { internal: boolean })[]
+  recent: (StellarSettlementRecord & { internal: boolean; kind: StellarSettlementKind })[]
   note: string
   /** What the top-level network, chain, asset and payTo describe. They are the DEFAULT
    *  network's, while the counts and rows span every network; on 2026-10-11 production
@@ -913,6 +968,19 @@ const KNOWN_INTERNAL_PAYERS = [
   'GAHWB3OFVABZL3FDDOZDF5XHDECJQC3YG2J3KZQCC2Q34MQJHTTQK45W',
   // The testnet buyer, which signed every gasless rehearsal on that network.
   'GBRKRUDYKYOSGH4QIYAFONPWXFCFC7K5AYHIVJDNYJAZ33BE5YSMTS6R',
+  // Our own journey rehearsal vaults on testnet (2026-12-24, mcp/scripts/stellar-journey.mjs).
+  // A vault pays as a contract, so its payments arrive with a C... payer. Before this entry
+  // the proof endpoint counted these rehearsals as outside payers, which they are not. Seven
+  // vaults, one settlement each: the two first rehearsals, the reviewer's own run, the three
+  // runs that proved the wallet owner mode, and the release rehearsal of the attested
+  // v0.1.3 code. A later rehearsal vault goes in X402_STELLAR_INTERNAL_PAYERS, or here.
+  'CBNJ2VKWVCYVEGWK4MKPICQ54BMSC6MGTV3Q6Y2T6DPVS7GXSATCF2R3',
+  'CDLGKUASAAIP7HQBVWRL5Z4M6C32FTRGJFDLRY2DVM5HJUIDZY6BMA2T',
+  'CCB7T2HXG7Z7PSTGW56FF45NMK465F3UDUAD7LDIXU3UWCGB576ECJPX',
+  'CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD',
+  'CAXKRX6A2V4F2QGU5AM3R5P45HHO5PS5MXZRKOFTK3IFNKOBUGMQRCGV',
+  'CCZAT2NNZW7OVN5T37RM2OR3VYTFFZIIFDHNVACBYICDWLEBFWTOAGY3',
+  'CBHUVOBOBSUFRITTAYT2V3BQHABWM3KJO3BKPGIQS35JA3GHMYB44HSR',
 ]
 
 /**
@@ -925,8 +993,9 @@ const KNOWN_INTERNAL_PAYERS = [
  * Compared EXACTLY, never lowercased. A StrKey is case-significant base32, so the EVM habit
  * of normalising both sides would turn every entry into a string that matches nothing:
  * the same bug this repo already fixed once in the Stellar replay key and once in the payTo
- * allowlist. Entries from the env are validated with isAccountId, so a malformed value is
- * dropped rather than silently widening or narrowing the label.
+ * allowlist. Entries from the env are validated as a Stellar account (G...) or a contract
+ * (C..., a vault that pays), so a malformed value is dropped rather than silently widening or
+ * narrowing the label.
  */
 export function stellarInternalPayers(env: NodeJS.ProcessEnv = process.env): string[] {
   const out = new Set<string>(KNOWN_INTERNAL_PAYERS)
@@ -943,7 +1012,7 @@ export function stellarInternalPayers(env: NodeJS.ProcessEnv = process.env): str
     }
   }
   for (const a of (env.X402_STELLAR_INTERNAL_PAYERS ?? '').split(',').map((s) => s.trim())) {
-    if (isAccountId(a)) out.add(a)
+    if (isAccountId(a) || isContractId(a)) out.add(a)
   }
   return [...out]
 }
@@ -964,6 +1033,10 @@ export async function stellarRailProof(
   const rows = await (deps.load ?? loadStellarSettlements)()
   const mine = new Set(stellarInternalPayers(env))
   const settled = rows.filter((r) => r.outcome === 'settled')
+  // Our own sales and the payments we only moved are two different things: the totals below
+  // are revenue and demand for our checks, so they sum own sales alone (accounting.ts).
+  const ownSales = settled.filter((r) => stellarSettlementKind(r) === 'own-sale')
+  const accounting = stellarAccounting(rows, mine)
   const byTool: Record<string, { count: number; usd: number }> = {}
   const byNetwork: Record<string, { count: number; usd: number; assetSymbol: string }> = {}
   const byBroadcaster: Record<Broadcaster, number> = { self: 0, oz: 0, buyer: 0 }
@@ -990,18 +1063,20 @@ export async function stellarRailProof(
       }
     }
   }
-  for (const r of settled) {
-    totalUsd += r.amountUsd
+  // Who moved the payment is a claim about the facilitator, so it counts every settled row.
+  for (const r of settled) byBroadcaster[r.broadcaster] += 1
+  for (const r of ownSales) {
+    const usd = stellarSettlementUsd(r)
+    totalUsd += usd
     const t = (byTool[r.tool] ??= { count: 0, usd: 0 })
     t.count += 1
-    t.usd = Number((t.usd + r.amountUsd).toFixed(6))
+    t.usd = Number((t.usd + usd).toFixed(6))
     const n = (byNetwork[r.network] ??= { count: 0, usd: 0, assetSymbol: r.assetSymbol })
     n.count += 1
-    n.usd = Number((n.usd + r.amountUsd).toFixed(6))
-    byBroadcaster[r.broadcaster] += 1
+    n.usd = Number((n.usd + usd).toFixed(6))
     if (mine.has(r.payer)) {
       internalSettlements += 1
-      internalUsd += r.amountUsd
+      internalUsd += usd
     }
   }
   return {
@@ -1012,11 +1087,14 @@ export async function stellarRailProof(
     asset: status.token?.address ?? null,
     assetSymbol: status.token?.symbol ?? null,
     payTo: status.payTo,
-    totalSettlements: settled.length,
+    totalSettlements: ownSales.length,
     totalUsd: Number(totalUsd.toFixed(6)),
+    facilitated: accounting.facilitated,
+    settledIncludingFacilitated: settled.length,
+    accountingNote: accounting.note,
     internalSettlements,
     internalUsd: Number(internalUsd.toFixed(6)),
-    externalSettlements: settled.length - internalSettlements,
+    externalSettlements: ownSales.length - internalSettlements,
     externalUsd: Number((totalUsd - internalUsd).toFixed(6)),
     internalPayers: [...mine],
     reverted: rows.filter((r) => r.outcome === 'reverted').length,
@@ -1042,7 +1120,7 @@ export async function stellarRailProof(
         'baked in here. GET /api/x402/stellar/status prices it live off the order book on the very ' +
         'ledger these settled on.',
     },
-    recent: rows.slice(-25).reverse().map((r) => ({ ...r, internal: mine.has(r.payer) })),
+    recent: rows.slice(-25).reverse().map((r) => ({ ...r, internal: mine.has(r.payer), kind: stellarSettlementKind(r) })),
     note:
       'Rows counted as settled were confirmed by our own read of the SEP-41 transfer event, ' +
       'whoever broadcast it. HOW each was bound differs and the difference matters: a row with ' +

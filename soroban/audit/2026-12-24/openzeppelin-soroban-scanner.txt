@@ -1,0 +1,176 @@
+# OpenZeppelin soroban-security-detectors-sdk (soroban-scanner), built from source in a scratch directory
+# run 2026-12-24T15:31:20Z on Darwin/arm64
+$ git clone --depth 1 https://github.com/OpenZeppelin/soroban-security-detectors-sdk.git
+Cloning into 'soroban-security-detectors-sdk'...
+HEAD f3888e0619c8cb6a718ee48c69cfe6daa527ed00 2025-10-01T13:55:58+09:00
+$ cargo build --release --workspace -j 4
+    Updating crates.io index
+     Locking 222 packages to latest compatible versions
+      Adding crypto-common v0.1.6 (available: v0.1.7)
+      Adding libloading v0.8.9 (available: v0.9.1)
+      Adding soroban-builtin-sdk-macros v22.1.3 (available: v22.1.4)
+      Adding soroban-env-common v22.1.3 (available: v22.1.4)
+      Adding soroban-env-guest v22.1.3 (available: v22.1.4)
+      Adding soroban-env-host v22.1.3 (available: v22.1.4)
+      Adding soroban-env-macros v22.1.3 (available: v22.1.4)
+      Adding soroban-sdk v22.0.11 (available: v30.1.0)
+      Adding soroban-wasmi v0.31.1-soroban.20.0.1 (available: v0.31.1-soroban.29.0.0)
+      Adding stellar-xdr v22.1.0 (available: v22.2.0)
+      Adding syn v2.0.119 (available: v3.0.10)
+    Finished `release` profile [optimized] target(s) in 1m 45s
+BUILD exit=0
+binary: target/release/soroban-scanner
+$ soroban-scanner metadata
+{
+  "name": "soroban-scanner",
+  "description": "Static analyzer for Stellar Soroban source code files",
+  "version": "0.0.2",
+  "org": "OpenZeppelin",
+  "extensions": [
+    ".rs"
+  ],
+  "detectors": [
+    {
+      "id": "contract-without-functions",
+      "uid": "4JkLmN",
+      "description": "Detects smart contracts that do not define any functions, which may indicate incomplete or improperly implemented contracts. Ensuring that contracts include necessary functions is critical for proper functionality and usability.",
+      "report": {
+        "severity": "medium",
+        "tags": [
+          "audit",
+          "reportable",
+          "completeness"
+        ],
+        "template": {
+          "title": "Contract Without Functions Detected",
+          "opening": "Smart contracts should define at least one function to ensure proper functionality and usability. Contracts without functions may indicate incomplete or improperly implemented code.",
+          "body-single-file-single-instance": "In `$file_name`, the contract `$CONTRACT_NAME` does not define any functions.",
+          "body-single-file-multiple-instance": "In `$file_name`, multiple contracts do not define any functions.",
+          "body-multiple-file-multiple-instance": "Across $total_files files, multiple contracts do not define any functions.",
+          "body-list-item-intro": "The following contracts were found without any defined functions:",
+          "body-list-item-single-file": "- Contract `$CONTRACT_NAME` in [`$file_name`]($instance_line_link)",
+          "body-list-item-multiple-file": "- Contract `$CONTRACT_NAME` in [`$file_name`]($instance_line_link)",
+          "closing": "To ensure proper functionality and usability, define at least one function in each contract. Review the identified contracts and add necessary functions as required."
+        }
+      }
+    },
+    {
+      "id": "file-without-no-std",
+      "uid": "4JkLmN",
+      "description": "Detects files that do not include the `#![no_std]` attribute, which is essential for ensuring compatibility with environments that lack a standard library, such as embedded systems or certain blockchain platforms.",
+      "report": {
+        "severity": "medium",
+        "tags": [
+          "audit",
+          "compatibility",
+          "no_std"
+        ],
+        "template": {
+          "title": "Missing `#![no_std]` Attribute",
+          "opening": "Files intended for environments without a standard library should include the `#![no_std]` attribute. Omitting this attribute may lead to compatibility issues or unintended dependencies on the standard library.",
+          "body-single-file-single-instance": "In `$file_name`, the `#![no_std]` attribute is missing, which may cause compatibility issues in environments without a standard library.",
+          "body-single-file-multiple-instance": "In `$file_name`, multiple instances indicate the absence of the `#![no_std]` attribute, which may lead to compatibility issues.",
+          "body-multiple-file-multiple-instance": "Across $total_files files, the `#![no_std]` attribute is missing, potentially causing compatibility issues in environments without a standard library.",
+          "body-list-item-intro": "The following files are missing the `#![no_std]` attribute:",
+          "body-list-item-single-file": "- [`$file_name`]($instance_line_link)",
+          "body-list-item-multiple-file": "- [`$file_name`]($instance_line_link)",
+          "closing": "To ensure compatibility with environments lacking a standard library, include the `#![no_std]` attribute in the file. This helps avoid unintended dependencies and ensures proper functionality in constrained environments."
+        }
+      }
+    },
+    {
+      "id": "temporary-storage-value-used-as-condition",
+      "uid": "YYzXwV",
+      "description": "Detects functions that use a temporary storage value as a condition, which may lead to unintended behavior or vulnerabilities. Temporary storage values should not be used in conditions as they can disappear unexpectedly.",
+      "report": {
+        "severity": "medium",
+        "tags": [
+          "audit",
+          "reportable",
+          "completeness"
+        ],
+        "template": {
+          "title": "Function Using Temporary Storage Value as Condition Detected",
+          "opening": "Using a temporary storage value as a condition in a function can lead to unintended behavior or vulnerabilities. Temporary storage values should not be used in conditions as they can disappear unexpectedly, potentially causing logic errors or security issues.",
+          "body-single-file-single-instance": "In `$file_name`, the function `$FUNCTION_NAME` uses a temporary storage value as a condition.",
+          "body-single-file-multiple-instance": "In `$file_name`, multiple functions use temporary storage values as conditions.",
+          "body-multiple-file-multiple-instance": "Across $total_files files, multiple functions use temporary storage values as conditions.",
+          "body-list-item-intro": "The following functions were found using temporary storage values as conditions:",
+          "body-list-item-single-file": "- Function `$FUNCTION_NAME` in [`$file_name`]($instance_line_link)",
+          "body-list-item-multiple-file": "- Function `$FUNCTION_NAME` in [`$file_name`]($instance_line_link)",
+          "closing": "To ensure proper functionality and usability, avoid using temporary storage values as conditions in functions. Review the identified functions and refactor them to use stable and reliable conditions instead."
+        }
+      }
+    },
+    {
+      "id": "contract-can-panic",
+      "uid": "23XyZw",
+      "description": "Detect `panic!`, `unwrap`, and `expect` calls inside all contract functions (directly or indirectly). We need to ensure a contract does not explicitly interrupt execution with panics because it interrupts a caller call.",
+      "report": {
+        "severity": "medium",
+        "tags": [
+          "audit",
+          "reportable"
+        ],
+        "template": {
+          "title": "Contract With Panic Detected",
+          "opening": "Smart contracts should avoid using `panic!`, `unwrap`, or `expect` calls to ensure that execution does not abruptly stop. These calls can lead to unexpected behavior and disrupt the contract's functionality.",
+          "body-single-file-single-instance": "In `$file_name`, the contract `$CONTRACT_NAME` contains a panic call.",
+          "body-single-file-multiple-instance": "In `$file_name`, multiple contracts contain panic calls.",
+          "body-multiple-file-multiple-instance": "Across $total_files files, multiple contracts contain panic calls.",
+          "body-list-item-intro": "The following contracts were found with panic calls:",
+          "body-list-item-single-file": "- Contract `$CONTRACT_NAME` in [`$file_name`]($instance_line_link) in the function `$FUNCTION_NAME`",
+          "body-list-item-multiple-file": "- Contract `$CONTRACT_NAME` in [`$file_name`]($instance_line_link) in the function `$FUNCTION_NAME`",
+          "closing": "To ensure proper functionality and usability, avoid using `panic!`, `unwrap`, or `expect` calls in contract functions. Review the identified contracts and refactor the code to handle errors gracefully without interrupting execution."
+        }
+      }
+    },
+    {
+      "id": "extend-ttl-with-max-ttl",
+      "uid": "pQwXyZ",
+      "description": "Detects smart contracts that do not extend `TTL` with a `max_ttl` value, it should be calculated instead.",
+      "report": {
+        "severity": "medium",
+        "tags": [
+          "audit",
+          "reportable",
+          "completeness"
+        ],
+        "template": {
+          "title": "Contract With MAX TTL Extension Detected",
+          "opening": "Smart contracts should extend `TTL` with a `max_ttl` value, which should be calculated instead of being used as is. Contracts that do not follow this practice may lead to unexpected behavior or vulnerabilities.",
+          "body-single-file-single-instance": "In `$file_name`, the contract `$CONTRACT_NAME` extends `TTL` with a `max_ttl` value.",
+          "body-single-file-multiple-instance": "In `$file_name`, multiple contracts extend `TTL` with a `max_ttl` value.",
+          "body-multiple-file-multiple-instance": "Across $total_files files, multiple contracts extend `TTL` with a `max_ttl` value.",
+          "body-list-item-intro": "The following contracts were found extending `TTL` with a `max_ttl` value:",
+          "body-list-item-single-file": "- Contract `$CONTRACT_NAME` in [`$file_name`]($instance_line_link)",
+          "body-list-item-multiple-file": "- Contract `$CONTRACT_NAME` in [`$file_name`]($instance_line_link)",
+          "closing": "To ensure proper functionality and usability, extend `TTL` with a calculated `max_ttl` value. Review the identified contracts and adjust the `max_ttl` implementation as required."
+        }
+      }
+    }
+  ]
+}
+$ soroban-scanner scan <copy>/contracts/agent-spend-policy/src --project-root <copy>/contracts/agent-spend-policy
+
+thread 'main' (41605721) panicked at sdk/src/ast_types_builder.rs:254:60:
+Invalid UTF-8 sequence: FromUtf8Error { bytes: [97, 195, 40, 100], error: Utf8Error { valid_up_to: 1, error_len: Some(1) } }
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: core::result::unwrap_failed
+   3: soroban_security_detectors_sdk::ast_types_builder::ParserCtx::build_literal_expression
+   4: soroban_security_detectors_sdk::ast_types_builder::ParserCtx::build_statement
+   5: <alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter
+   6: soroban_security_detectors_sdk::ast_types_builder::ParserCtx::build_block_statement
+   7: soroban_security_detectors_sdk::ast_types_builder::ParserCtx::build_function_from_item_fn
+   8: soroban_security_detectors_sdk::ast_types_builder::ParserCtx::build_definition
+   9: <alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter
+  10: soroban_security_detectors_sdk::ast_types_builder::ParserCtx::build_definition
+  11: soroban_security_detectors_sdk::ast_types_builder::ParserCtx::parse
+  12: soroban_security_detectors_sdk::extern_prelude::insert_into_extern_prelude
+  13: soroban_security_detectors_sdk::build_codebase
+  14: soroban_scanner::main
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+SCAN exit=101
+OZ_DONE at 2026-12-24T15:33:09Z

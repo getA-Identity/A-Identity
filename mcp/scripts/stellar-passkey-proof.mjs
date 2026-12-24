@@ -57,7 +57,7 @@
  *   node --env-file=.env scripts/stellar-passkey-proof.mjs
  *   node scripts/stellar-passkey-proof.mjs --key-name asp-operator --payee G...
  *   node scripts/stellar-passkey-proof.mjs --backend http://localhost:3399 \
- *     --receipt ../soroban/releases/testnet-passkey-rehearsal-v072-<UTC date>.json
+ *     --receipt ../soroban/releases/testnet-passkey-rehearsal-<account build>-<UTC date>.json
  *
  * Prepared-or-executed, like every other write in this repo: with no key (direct) or no
  * configured backend (--backend) it prints what it would do and submits nothing. Testnet
@@ -394,10 +394,11 @@ const kit = new sak.SmartAccountKit({
   networkPassphrase: PASSPHRASE,
   accountWasmHash: sa.wasmHash,
   // Since 0.11.0 the kit refuses to create or sign for an account build whose authorization
-  // digest scheme it cannot name. Its own table knows OpenZeppelin's canonical deployments
-  // (pubnet's 1b5f4534... among them); the testnet build is ours, from tag v0.7.2, which
-  // predates the AuthDigestPreimage change, so it is named here exactly as
-  // src/lib/stellar/passkey.ts names it for the page.
+  // digest scheme it cannot name. Its own table knows OpenZeppelin's canonical deployments,
+  // the registry's current v0.8.0 account code c514d35e... among them ('preimage-v1'). The
+  // entry below is for our own earlier build of tag v0.7.2, which the registry named until
+  // 2026-12-24 and the kit's table cannot contain; it is kept so a run pointed at that
+  // build still signs, exactly as src/lib/stellar/passkey.ts keeps it for the page.
   authDigestSchemes: { a12747ff6c139dc14fc2fd30d200d6bbb5da7b5d59812c047ce1f9cad226b289: 'legacy-concat' },
   webauthnVerifierAddress: sa.webauthnVerifier,
   ed25519VerifierAddress: sa.ed25519Verifier,
@@ -643,7 +644,12 @@ for (const s of steps.filter((x) => x.hash)) {
     const bound = mine.flatMap((a) => a.contextRuleIds ?? [])
     if (!pk.length || pk.some((x) => x.verifier !== sa.webauthnVerifier)) stop(`${s.step} is not authorized by a webauthn-secp256r1 signer under ${sa.webauthnVerifier}`)
     if (!bound.length || bound.some((id) => id !== s.expectRule)) stop(`${s.step} was bound to rule(s) ${bound.join(', ') || '(none)'}, not rule ${s.expectRule}`)
-    if (pk.some((x) => x.webauthn?.challengeBinding !== 'auth-digest' || x.webauthn?.signatureVerifies !== true)) stop(`${s.step}: a passkey signature does not bind to the auth digest or does not re-verify`)
+    // Which digest a signer commits to depends on the account build: 'auth-digest' on the
+    // builds before OpenZeppelin's AuthDigestPreimage change, 'auth-digest-preimage' from
+    // v0.8.0 (the registry's account code since 2026-12-24). Either one is a binding to this
+    // entry, recomputed from the entry itself; a bare payload or no match is not.
+    const BOUND = new Set(['auth-digest', 'auth-digest-preimage'])
+    if (pk.some((x) => !BOUND.has(x.webauthn?.challengeBinding) || x.webauthn?.signatureVerifies !== true)) stop(`${s.step}: a passkey signature does not bind to the auth digest or does not re-verify`)
     s.authorization = {
       credential: mine[0].credential,
       address: smartAccount,
@@ -669,8 +675,10 @@ if (receiptPath) {
   const date = new Date().toISOString().slice(0, 10)
   const receipt = {
     note:
-      'A REHEARSAL of the SoW 2 D3 owner path on our own OpenZeppelin v0.7.2 build, with SOFTWARE P-256 keys generated in mcp/scripts/stellar-passkey-proof.mjs standing in for device passkeys. ' +
-      'Nothing here is D3 evidence: the chain verifies a P-256 signature and cannot tell a device authenticator from a key in our process. It exists so the recorded device session is not the first time this path runs.',
+      // The account code is named by the hash this run read back, never by a release name
+      // typed here: until 2026-12-24 this sentence said "our own v0.7.2 build" whatever ran.
+      `A REHEARSAL of the passkey owner path on the OpenZeppelin smart-account code the registry names for ${chain.caip2} (wasm ${accountCode.wasmHash}, read back from the deployed account in this run), with SOFTWARE P-256 keys generated in mcp/scripts/stellar-passkey-proof.mjs standing in for device passkeys. ` +
+      'Nothing here is device evidence: the chain verifies a P-256 signature and cannot tell a device authenticator from a key in our process. It exists so the recorded device session is not the first time this path runs.',
     record: receiptPath.replace(/^.*\//, '').replace(/\.json$/, ''),
     deliverable: 'rehearsal',
     network: chain.caip2,
