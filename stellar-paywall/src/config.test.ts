@@ -73,6 +73,15 @@ test('the facilitator choice is checked, and OpenZeppelin Channels needs its key
   assert.deepEqual(problems({ ...base, facilitator: 'openzeppelin-channels', facilitatorApiKey: 'k' }), [])
   assert.deepEqual(problems({ ...base, facilitator: 'a-identity' }), [])
   assert.deepEqual(problems({ ...base, facilitator: { url: 'http://127.0.0.1:4022' } }), [])
+  // Credentials in the URL would travel to buyers in error text and on the receipt.
+  for (const facilitator of ['https://seller:hunter2@facilitator.example/x402', { url: 'https://seller:hunter2@facilitator.example/x402' }]) {
+    const found = problems({ ...base, facilitator }).join(' ')
+    assert.match(found, /must not carry a user name or password/)
+    assert.ok(!found.includes('hunter2'))
+  }
+  const labelled = validateConfig({ ...base, facilitator: 'https://facilitator.example/x402?token=hunter2#frag' })
+  assert.ok(labelled.ok)
+  assert.equal(labelled.ok && labelled.config.facilitatorLabel, 'https://facilitator.example/x402')
 })
 
 test('a trust hook that cannot run is a configuration problem', () => {

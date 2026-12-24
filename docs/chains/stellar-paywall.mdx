@@ -115,7 +115,8 @@ A paywall that is not sure refuses. It never serves the paid content for free.
 | The middleware mounted under a path prefix | 503 `paywall_mounted_under_prefix` |
 | The facilitator cannot be reached, or does not support the network | 503 `facilitator_unreachable` |
 | Verification errors | 503 `facilitator_unreachable` |
-| Settlement fails or is refused | 402, or 503 `facilitator_refused` |
+| Settlement fails or is refused, and no transaction was broadcast | 402, or 503 `facilitator_refused` |
+| Settlement fails and the answer names a transaction hash | 503 `settlement_pending` |
 | Settlement is not confirmed inside the bounded wait | 503 `settlement_pending` |
 | The trust hook is on and it throws, stalls or answers without a verdict | 503 `trust_hook_failed` |
 
@@ -128,7 +129,7 @@ routes keep working.
 | HTTP | `error` in the body | Meaning | Was the buyer charged? |
 | --- | --- | --- | --- |
 | 200 | none | Verified, settled and served. Headers `PAYMENT-RESPONSE`, `X-Paywall-Receipt`, `X-Paywall-Kit` | Yes, once |
-| 402 | the x402 challenge | No payment, an invalid payment, or a settlement that failed. `PAYMENT-REQUIRED` carries the price | No |
+| 402 | the x402 challenge | No payment, an invalid payment, or a settlement that failed before any transaction was broadcast. `PAYMENT-REQUIRED` carries the price | No |
 | 403 | `payer_refused` | The seller's trust hook refused this payer, before settlement | No |
 | 409 | `payment_already_used` | This payment header was already served, or is being used on another route | Not again |
 | 409 | `settlement_unresolved` | A broadcast payment could not be read before the pending window closed | Unknown: check the transaction |
@@ -164,7 +165,9 @@ For a buyer, or a buyer's agent:
 The kit waits a bounded time for the facilitator (30 seconds by default) and holds the
 route's answer back for all of it. If the settlement is confirmed, the answer is released
 with its receipt. If it is not, the buyer gets `503 settlement_pending` with `Retry-After`,
-and the content stays with the seller.
+and the content stays with the seller. A failure answer that names a transaction hash is
+treated the same way: the payment was broadcast, so only the ledger can say what became of
+it, and the buyer is not told to pay again.
 
 On the retry the kit does not settle again. It reads the outcome: the facilitator's late
 answer, or the transaction's status from Soroban RPC when the facilitator gave a hash. A
@@ -184,7 +187,8 @@ Three limits to know before production:
 - The route handler runs before settlement, and may run again when a pending payment is
   confirmed on retry. Keep paid handlers free of side effects that cannot be repeated.
 - On mainnet, set `rpcUrl` to your Soroban RPC provider. Without it the kit can only resolve
-  a pending settlement from the facilitator's late answer.
+  a pending settlement from the facilitator's late answer, and one it cannot resolve ends
+  as `409 settlement_unresolved`.
 
 ## Optional: a verdict on the payer
 

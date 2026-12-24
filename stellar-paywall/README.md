@@ -70,7 +70,7 @@ test buyer is in [examples/seller](./examples/seller).
 | `network` | yes | `stellar:pubnet` (mainnet, real USDC) or `stellar:testnet`. Anything else refuses. |
 | `payTo` | yes | The Stellar account (`G...`) that receives the USDC. Checked for a valid checksum. It must hold a USDC trustline. |
 | `routes` | yes | `{ "METHOD /path": { priceUsd, description?, mimeType? } }`. `priceUsd` is a positive US dollar amount with at most 7 decimals. A route that is not listed is not protected. |
-| `facilitator` | yes | `"openzeppelin-channels"`, `"a-identity"`, an `http(s)` URL of another x402 facilitator, `{ url, apiKey }`, or a facilitator client object. |
+| `facilitator` | yes | `"openzeppelin-channels"`, `"a-identity"`, an `http(s)` URL of another x402 facilitator, `{ url, apiKey }`, or a facilitator client object. A URL with a user name or password in it is refused: pass the key as `facilitatorApiKey` or `{ url, apiKey }`. |
 | `facilitatorApiKey` | for OpenZeppelin Channels | Sent as `Authorization: Bearer <key>`. |
 | `settleTimeoutMs` | no | Bounded wait for one verification or settlement. Default 30000, maximum 120000. |
 | `retryAfterSeconds` | no | The value of `Retry-After` on a retryable refusal. Default 5. |
@@ -101,7 +101,7 @@ adapter in this package (`AIdentityFacilitatorClient`) that sends both shapes in
 | HTTP | `error` | When | Charged? | Retry? |
 | --- | --- | --- | --- | --- |
 | 200 | (none) | Verified, settled, served. Headers `PAYMENT-RESPONSE`, `X-Paywall-Receipt`, `X-Paywall-Kit`. | yes, once | no |
-| 402 | (x402 challenge) | No payment, an invalid payment, or a settlement the facilitator failed. Header `PAYMENT-REQUIRED` carries the price. | no | sign a payment and send it |
+| 402 | (x402 challenge) | No payment, an invalid payment, or a settlement the facilitator failed before any transaction was broadcast. Header `PAYMENT-REQUIRED` carries the price. | no | sign a payment and send it |
 | 403 | `payer_refused` | The seller's trust hook answered DENY (or WARN with `blockOn: "WARN"`). | no | no |
 | 409 | `payment_already_used` | The same payment header was already served, or is being sent to another route. | not again | sign a new payment for a new request |
 | 409 | `settlement_unresolved` | A broadcast payment could not be read before `pendingTtlMs` ran out. | unknown | no. Check the transaction first, then contact the seller |
@@ -130,7 +130,8 @@ Every refusal body is JSON: `{ error, message, retryable, retryAfterSeconds?, tr
 | facilitator does not list `exact` on the configured network | 503 `facilitator_unreachable` |
 | verification errors | 503 `facilitator_unreachable` |
 | verification says the payment is invalid | 402 |
-| settlement fails or is refused | 402 or 503 `facilitator_refused`, the handler's answer is discarded |
+| settlement fails or is refused, and no transaction was broadcast | 402 or 503 `facilitator_refused`, the handler's answer is discarded |
+| settlement fails and the answer names a transaction hash | 503 `settlement_pending`: the payment was broadcast, so the ledger decides |
 | settlement not confirmed inside the bounded wait | 503 `settlement_pending` |
 | trust hook on, and it throws, stalls, answers nonsense, or the payer is unknown | 503 `trust_hook_failed` |
 | anything unexpected inside the package | 500 `paywall_error` |
@@ -148,7 +149,9 @@ One behaviour, on every facilitator:
    held back the whole time.
 2. If the settlement is confirmed inside that wait, the answer is released with its receipt.
 3. If it is not (the facilitator timed out, the connection broke after the request left, a
-   gateway error, or the facilitator said "broadcast, not confirmed"), the buyer gets
+   gateway error, the facilitator said "broadcast, not confirmed", or it answered a failure
+   that names a transaction hash, which is how the stock Stellar facilitator reports a
+   payment it broadcast and did not see confirmed), the buyer gets
    `503 settlement_pending` with `Retry-After`. Nothing is served.
 4. The buyer retries **the same request with the same payment header**. It must not sign a
    new payment. The package recognises the header and never sends it to settle a second
@@ -174,6 +177,9 @@ Limits, stated plainly:
   effects that cannot be repeated.
 - An unconfirmed settlement without a transaction hash and without a late answer from the
   facilitator cannot be resolved by this package. It ends as `409 settlement_unresolved`.
+- On mainnet there is no default Soroban RPC. Without `rpcUrl` or `confirmSettlement`, a
+  payment that was broadcast and not confirmed by the facilitator cannot be read again,
+  and it also ends as `409 settlement_unresolved`. Set one of them before taking real USDC.
 
 ## Trust hook
 
@@ -290,7 +296,7 @@ is a mainnet payment.
 npm test
 ```
 
-31 tests with `node:test`, no network: the stock middleware runs for real inside an Express
+34 tests with `node:test`, no network: the stock middleware runs for real inside an Express
 app on a loopback port, and the facilitator is a stub.
 
 ## License
