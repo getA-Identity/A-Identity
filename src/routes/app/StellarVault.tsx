@@ -375,7 +375,7 @@ function OwnerSection({
           failure={{
             code: 'wallet_network_unknown',
             message:
-              'This wallet does not report which network it is on, so we cannot confirm it is on testnet. Use Freighter, or a wallet that reports its network.',
+              `This wallet does not report which network it is on, so we cannot confirm it is on ${networkWord(vault.network)}. Use Freighter, or a wallet that reports its network.`,
           }}
           network={vault.network}
         />
