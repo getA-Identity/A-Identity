@@ -551,6 +551,18 @@ Live today:
   passport is bridged, never anchored here. TrionLabs' Stellar 8004 agent registry is
   READ, read-only and labeled third-party: a pointer someone can check, never our
   identity anchor, and KYA cannot be anchored on this chain at all.
+  For sellers, `@a-identity/stellar-paywall` 0.1.0 is an open-source x402 paywall kit for an
+  HTTP API paid per call in USDC on Stellar (source:
+  https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall, guide:
+  https://a-identity.mintlify.site/chains/stellar-paywall). It is built in the repository and
+  its npm publishing is pending, so installing it by that name does not work yet. A payee
+  check answers before a payment:
+  `GET https://a-identity.xyz/api/stellar/payee-check?account=<G or C address>&network=stellar:pubnet`
+  (or `stellar:testnet`) returns `verdict` (ALLOW, WARN or DENY), `reasons`, `facts`, `rules`,
+  `network`, `checkedAt`, `source` and `reads`, from Horizon and Soroban RPC reads. What stands
+  between this deployment and a mainnet launch is listed item by item, each with its status
+  and an evidence link, at https://a-identity.xyz/stellar/readiness. The external audit is
+  open there: the vault contract has had no third-party audit.
 - **Algorand mainnet** (`algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73k`). Native Circle
   USDC as ASA 31566704 (6 decimals, read live from the indexer before it was recorded)
   and an x402 v2 rail through the GoPlausible facilitator: the buyer signs a fee-zero
@@ -755,6 +767,13 @@ from published methods or verifiable on a public chain.
 | Stellar vault panel | https://a-identity.xyz/app/vault/stellar |
 | Passkey selection record | https://a-identity.mintlify.site/chains/stellar-d3-selection |
 | Passkey recovery | https://a-identity.mintlify.site/chains/stellar-passkey-recovery |
+| Stellar paywall kit (0.1.0, npm publishing pending) | https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall |
+| Stellar paywall guide | https://a-identity.mintlify.site/chains/stellar-paywall |
+| Stellar payee check | https://a-identity.xyz/api/stellar/payee-check (pass ?account= and &network=) |
+| Mainnet Readiness Checklist (Stellar) | https://a-identity.xyz/stellar/readiness |
+| Status | https://a-identity.xyz/status |
+| Terms and risk disclosure | https://a-identity.xyz/terms (Turkish: https://a-identity.xyz/tr/terms) |
+| Privacy and KVKK data notice | https://a-identity.xyz/privacy (Turkish: https://a-identity.xyz/tr/privacy) |
 | Integrate on Arc Mainnet (10-minute guide) | https://a-identity.mintlify.site/chains/arc-integration |
 | Machine summary | https://a-identity.xyz/llms.txt |
 | This document | https://a-identity.xyz/llms-full.txt |

@@ -91,6 +91,7 @@ can still DENY on its limits.
 - [Reputation](https://a-identity.xyz/api/reputation): pass ?id= an agent id.
 - [Guardrail status](https://a-identity-backend.onrender.com/api/guardrail-status): answers 503 when the engine is not enforcing.
 - [X Layer settlement proof](https://a-identity-asp.onrender.com/proof.json): the closed record of those 120 settlements, with transaction hashes.
+- [Stellar payee check](https://a-identity.xyz/api/stellar/payee-check): pass ?account= a G or C address and &network=stellar:pubnet or stellar:testnet. Answers ALLOW, WARN or DENY with reasons, the facts and rules behind them, and when and from where they were read (Horizon and Soroban RPC).
 - [Every proof rail](https://a-identity.xyz/api/proof/rails): the rails we publish, each with its own ledger at https://a-identity.xyz/api/proof/<rail> and a human page at https://a-identity.xyz/proof/<rail>. Each rail's settlement log counts on its own: /api/facilitator/proof, /api/x402/gateway/proof, /api/x402/stellar/proof, /api/x402/algorand/proof and /api/celo/proof.
 
 ## SDK
@@ -98,6 +99,10 @@ can still DENY on its limits.
 npm install @a-identity/trust-guard
 
 Checks a payee before your agent pays and throws on DENY or WARN. Zero runtime dependencies.
+
+For sellers on Stellar: `@a-identity/stellar-paywall` 0.1.0, an open-source x402 paywall kit for an
+HTTP API paid per call in USDC (source: https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall).
+Built in the repository; publishing to npm is pending, so installing it by that name does not work yet.
 
 ## Docs
 
@@ -119,6 +124,10 @@ Checks a payee before your agent pays and throws on DENY or WARN. Zero runtime d
 - [Arc Mainnet](https://a-identity.xyz/arc): the featured network, live since it opened on 2026-09-16. A-Identity holds agent #0, the first identity minted on Arc Mainnet's ERC-8004 registry; every receipt is linked.
 - [Stellar passkey vault](https://a-identity.xyz/stellar): run the whole policy flow yourself. A WebAuthn passkey becomes an OpenZeppelin smart account, that account owns an AgentSpendPolicy vault and signs its limit, the risk engine answers ALLOW, WARN or DENY, and the vault refuses a payment to a payee that is not allowlisted. It opens on Stellar pubnet by default, in real USDC with dust amounts capped by the backend; add ?network=testnet (https://a-identity.xyz/stellar?network=testnet) to run it on testnet. Network fees are sponsored through OpenZeppelin Channels only while the deployment has a Channels key configured for that network; when it does not, the page says so and submits nothing. Read the recovery page before creating a passkey: losing every device that holds it loses the vault's owner for good.
 - [Stellar vault panel](https://a-identity.xyz/app/vault/stellar): the live state of an AgentSpendPolicy vault (status, headroom today and when it resets, auto-approve ceiling, allowlist, session expiry, USDC balance), read off the ledger with a timestamp per value. No wallet and no sign-in needed to read.
+- [Stellar paywall guide](https://a-identity.mintlify.site/chains/stellar-paywall): put an x402 paywall in front of an HTTP API with the kit above; the 402, the payment in USDC on Stellar and the receipt.
+- [Mainnet Readiness Checklist](https://a-identity.xyz/stellar/readiness): what stands between the Stellar deployment and a mainnet launch, item by item, each with its status and an evidence link. The external audit is open: the vault contract has had no third-party audit.
+- [Status](https://a-identity.xyz/status): the public status view of the service.
+- [Terms and risk disclosure](https://a-identity.xyz/terms): the risks of an unaudited vault first, then the terms of use and the pilot consent. Privacy and the KVKK data notice: https://a-identity.xyz/privacy. Both in Turkish under /tr. Written by the team, not legal advice.
 - [Passkey account selection record](https://a-identity.mintlify.site/chains/stellar-d3-selection): which smart account may own a vault, the audit at a named version, and the risk that remains.
 - [Passkey recovery](https://a-identity.mintlify.site/chains/stellar-passkey-recovery): what a lost passkey costs, how a second device helps, and what nobody can do for you.
 - [Check before you pay](https://a-identity.xyz/check): paste a token, a wallet, an agent id or an x402 link and see whether the dollar is the real one and who gets paid, read live from Arbitrum One. The same question on Robinhood Chain and the paid check on Celo are one click away, each with its own page below. A deep link runs it on load: https://a-identity.xyz/check?q=<input>.
