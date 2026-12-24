@@ -670,8 +670,12 @@ test('REFUSAL: an owner call is relayed only onto one of our vault builds, decid
       assert.equal(r.ok, true, `${chain.id} ${b.version}`)
     }
   }
-  const onPubnet = decide(rules[0], views, signer, DEMO_CODE, [], { vaultCode: VAULT.vaultCode, vaultBuilds: pubnet.contracts.knownVaultWasmHashes })
-  assert.ok(!onPubnet.ok && onPubnet.code === 'vault_code_mismatch', 'the build testnet deploys today is not a pubnet build')
+  // Since 2026-12-24 both networks deploy the same attested build, so the refusal is shown
+  // with a build that really is testnet-only, picked from the registry rather than typed.
+  const onlyOnTestnet = (testnet.contracts.knownVaultWasmHashes ?? []).find((b) => !(pubnet.contracts.knownVaultWasmHashes ?? []).some((p) => p.hash === b.hash))
+  assert.ok(onlyOnTestnet, 'no build is testnet-only any more: this refusal needs another fixture')
+  const onPubnet = decide(rules[0], views, signer, DEMO_CODE, [], { vaultCode: { found: true, executable: 'wasm', wasmHash: onlyOnTestnet.hash }, vaultBuilds: pubnet.contracts.knownVaultWasmHashes })
+  assert.ok(!onPubnet.ok && onPubnet.code === 'vault_code_mismatch', 'a build published for testnet only is not a pubnet build')
   // The two refusals that need no read still come first, so neither waits on the code.
   const recorded = decide(preOk({ smartAccount, vault: testnet.contracts.spendVault! }), views, signer, DEMO_CODE, flagshipVaults(testnet), { ...VAULT, vaultCode: null })
   assert.ok(!recorded.ok && recorded.code === 'flagship_vault')
@@ -1453,12 +1457,13 @@ test('the vault code verdict passes every build the registry records for the net
       assert.equal(spendVaultCodeVerdict(vault, { found: true, executable: 'wasm', wasmHash: b.hash.toUpperCase() }, builds).ok, true, 'hex case is not identity')
     }
   }
-  // As recorded today, pubnet carries v0.1.0 only, so a vault on a testnet-only build is code
-  // pubnet never had from us. Appending a build to pubnet's list widens agent-pay there too,
-  // and this line is the one to update when ops does.
+  // As recorded today, pubnet carries v0.1.0 and v0.1.3 (the attested build, uploaded on
+  // 2026-12-24), so a vault on a testnet-only build is code pubnet never had from us.
+  // Appending a build to pubnet's list widens agent-pay there too, and this line is the one
+  // to update when ops does.
   const pubnetBuilds = pubnet.contracts.knownVaultWasmHashes
   const testnetOnly = (testnet.contracts.knownVaultWasmHashes ?? []).filter((b) => !(pubnetBuilds ?? []).some((p) => p.hash === b.hash))
-  assert.deepEqual(testnetOnly.map((b) => b.version), ['v0.1.1', 'v0.1.2', 'v0.1.3'])
+  assert.deepEqual(testnetOnly.map((b) => b.version), ['v0.1.1', 'v0.1.2'])
   for (const b of testnetOnly) {
     const v = spendVaultCodeVerdict(vault, { found: true, executable: 'wasm', wasmHash: b.hash }, pubnetBuilds)
     assert.equal(v.ok, false, b.version)

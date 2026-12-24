@@ -21,10 +21,10 @@ week) or `horizon` (after it). "Fetched" is the day the file was first written.
 
 | Network | Directory | Transactions | With result meta | With fee meta |
 |---|---|---|---|---|
-| stellar:pubnet | `stellar/` | 25 | 22 | 5 |
+| stellar:pubnet | `stellar/` | 26 | 23 | 6 |
 | stellar:testnet | `stellar-testnet/` | 98 | 98 | 24 |
 
-## stellar:pubnet (`stellar/`, 25 transactions)
+## stellar:pubnet (`stellar/`, 26 transactions)
 
 | Hash | Ledger | Closed (UTC) | Status | Stored | Envelope and result from | Fetched | What it is |
 |---|---|---|---|---|---|---|---|
@@ -53,6 +53,7 @@ week) or `horizon` (after it). "Fetched" is the day the file was first written.
 | [`07b771c8dfec476db581dc811402fdcbc3138029f79511993427829fece4a512`](stellar/07b771c8dfec476db581dc811402fdcbc3138029f79511993427829fece4a512.json) | 66034234 | 2026-12-16 23:08:09 | success | envelope, result, no meta, fee meta (horizon) | horizon | 2026-12-24 | Rent: ExtendFootprintTTL on the pubnet vault's contract instance (CB5LYXFK...), sourced and paid by the operator account; live until ledger 69144633 |
 | [`5c9368e1bf5cb9e590a21eb02b94d06cdf8061ee9f515f9629296d0a49c11bf7`](stellar/5c9368e1bf5cb9e590a21eb02b94d06cdf8061ee9f515f9629296d0a49c11bf7.json) | 66086370 | 2026-12-19 23:33:40 | success | envelope, result, meta (rpc), fee meta (horizon) | rpc | 2026-12-24 | Rent: ExtendFootprintTTL on the pubnet v0.1.0 contract code entry (wasm 155eb31c...), sourced and paid by the operator account; live until ledger 69196769 |
 | [`da60a153db9beaf4a8dd0a9124f8c8291a45c73008e7ce19135432445864fc30`](stellar/da60a153db9beaf4a8dd0a9124f8c8291a45c73008e7ce19135432445864fc30.json) | 66141318 | 2026-12-23 03:53:17 | success | envelope, result, meta (rpc), fee meta (horizon) | rpc | 2026-12-24 | Rent: ExtendFootprintTTL on the pubnet vault's USDC balance entry, sourced and paid by the operator account; live until ledger 69251717 |
+| [`8992235104728683284aeff9acce96816ce83771e8359a3c3cb76e1f7c72cffd`](stellar/8992235104728683284aeff9acce96816ce83771e8359a3c3cb76e1f7c72cffd.json) | 66168190 | 2026-12-24 17:12:58 | success | envelope, result, meta (rpc), fee meta (horizon) | rpc | 2026-12-24 | The attested v0.1.3 vault code, uploaded to mainnet |
 
 ## stellar:testnet (`stellar-testnet/`, 98 transactions)
 

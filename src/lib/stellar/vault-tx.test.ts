@@ -111,9 +111,18 @@ test('the same deployer and salt give a different vault address on each network'
   assert.notEqual(vaultContractId(testnet.networkPassphrase, OWNER, SALT), vaultContractId(testnet.networkPassphrase, AGENT, SALT))
 })
 
-test('mainnet today: no current build is recorded, so no deploy is planned and the reason is the one sentence', () => {
-  const r = planDeploy({ build: pubnet, owner: OWNER, operator: AGENT, dailyCap: '1', perPayment: '0.25' })
-  assert.equal(pubnet.newVaultWasmHash, null, 'pubnet gained a new-vault build: update this test and the readiness page together')
+test('mainnet today: the attested v0.1.3 build is recorded, so a dust deploy is planned from it, and a network without a build stays closed', () => {
+  // The build a new mainnet vault gets is the one the registry records last. Update this test
+  // and the readiness page together when that changes.
+  assert.equal(pubnet.newVaultVersion, 'v0.1.3')
+  assert.equal(pubnet.newVaultWasmHash, '554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf')
+  assert.equal(pubnet.newVaultClosedReason, null)
+  const p = plan(pubnet)
+  assert.equal(p.realMoney, true)
+  assert.equal(p.version, 'v0.1.3')
+  // The same row with no build recorded offers nothing, and says why in the one sentence.
+  const closedRow: StellarVaultBuild = { ...pubnet, newVaultWasmHash: null, newVaultVersion: null, newVaultClosedReason: 'New vaults on mainnet open when the current contract version is uploaded there.' }
+  const r = planDeploy({ build: closedRow, owner: OWNER, operator: AGENT, dailyCap: '1', perPayment: '0.25' })
   assert.deepEqual(r, { ok: false, code: 'closed', reason: 'New vaults on mainnet open when the current contract version is uploaded there.' })
 })
 

@@ -1865,7 +1865,11 @@ test('agent-pay refuses a vault on our own build that holds another token, befor
   assert.equal(held.status, 403, JSON.stringify(held.body))
   assert.equal(held.body.code, 'token_mismatch')
   assert.match(String(held.body.reason), new RegExp(pubnetToken))
-  const newer = await call('POST', '/api/stellar/passkey/agent-pay', asked, { ...onPubnet(testnet.contracts.spendVaultWasmHash!).deps, signerAddress: () => signer })
+  // A build published for testnet only. Since 2026-12-24 both networks deploy the same attested
+  // build, so the fixture is picked from the registry: the first testnet build pubnet never had.
+  const onlyOnTestnet = (testnet.contracts.knownVaultWasmHashes ?? []).find((b) => !(pubnet.contracts.knownVaultWasmHashes ?? []).some((p) => p.hash === b.hash))
+  assert.ok(onlyOnTestnet, 'no build is testnet-only any more: this refusal needs another fixture')
+  const newer = await call('POST', '/api/stellar/passkey/agent-pay', asked, { ...onPubnet(onlyOnTestnet.hash).deps, signerAddress: () => signer })
   assert.equal(newer.status, 403, JSON.stringify(newer.body))
   assert.equal(newer.body.code, 'vault_code_mismatch')
   assert.equal(paid, 0)
