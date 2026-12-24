@@ -1,10 +1,15 @@
 /**
- * The owner's controls on a testnet vault whose owner is the wallet connected here.
+ * The owner's controls on a vault whose owner is the wallet connected here.
  *
  * The page mounts this only after it has established, from a live read, that the connected
- * account IS the owner, that the wallet reports the vault's network, and that the vault is
- * on testnet. It is never mounted for a pubnet vault, so no pubnet control exists to be
- * enabled by mistake.
+ * account IS the owner and that the wallet reports the vault's network. For a mainnet vault
+ * it asks for more first: the owner is read from the ledger in this browser, the vault must
+ * not run the first contract version, and the real-money box must be ticked. The signing
+ * code checks that box again on its own (vault.ts), so no mainnet control signs without it.
+ *
+ * When our backend cannot prepare calls (no session), two things are still offered, because
+ * neither needs it: a freeze and a deposit, built here, signed by the wallet and sent straight
+ * to a public RPC.
  *
  * Each action is prepared by the backend, signed by the wallet as a whole transaction whose
  * source is the owner account (so the owner pays the fee and no separate auth entry exists),
@@ -13,9 +18,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Loader2, LogIn } from 'lucide-react'
 import { useLiveField } from '../arc/useLiveField'
+import { DEPOSIT, FREEZE_DIRECT, REAL_MONEY_OWNER } from '../../../lib/stellar/owner-copy'
 import { ownerAction, STEP_LABEL } from '../../../lib/stellar/vault'
+import { vaultBuildFor } from '../../../lib/stellar/vault-direct'
 import { parseAmount, type VaultRead } from '../../../lib/stellar/vault-read'
 import type { WalletSigner } from '../../../lib/wallet/types'
+import DepositForm from './DepositForm'
 import FailureNotice from './FailureNotice'
 import FreezeButton from './FreezeButton'
 import type { Receipt } from './TxReceipt'
@@ -44,6 +52,12 @@ export default function OwnerControls({
   pending?: boolean
 }) {
   const session = useOwnerSession(signer.address, signer)
+  const sym = vault.tokenSymbol || 'USDC'
+  const addMoney = (
+    <Action title={`Add ${sym}`} about={DEPOSIT.about(sym)}>
+      <DepositForm vault={vault} depositor={signer.address} onReceipt={onReceipt} held={pending} />
+    </Action>
+  )
 
   const signInButton = (
     <span className="mt-2 flex flex-wrap items-center gap-3">
@@ -74,6 +88,20 @@ export default function OwnerControls({
             from your Profile page.
           </p>
         )}
+        <ActionList>
+          <Action title={FREEZE_DIRECT.title} about={FREEZE_DIRECT.about}>
+            <FreezeButton
+              network={vault.network}
+              contract={vault.contract}
+              owner={vault.owner}
+              frozen={vault.frozen}
+              onReceipt={onReceipt}
+              held={pending}
+              transport="direct"
+            />
+          </Action>
+          {addMoney}
+        </ActionList>
       </div>
     )
 
@@ -99,7 +127,8 @@ export default function OwnerControls({
             held={pending}
           />
         </Action>
-        <Action title={`Withdraw ${vault.tokenSymbol || 'USDC'}`} about={`Sends ${vault.tokenSymbol || 'USDC'} out of the vault, to your account or to an address you type.`}>
+        {addMoney}
+        <Action title={`Withdraw ${sym}`} about={`Sends ${sym} out of the vault, to your account or to an address you type.`}>
           <WithdrawFlow
             network={vault.network}
             contract={vault.contract}
@@ -143,6 +172,8 @@ function PolicyForm({
   const { busy, step, failure, run } = useOwnerRun()
   const sym = vault.tokenSymbol || 'USDC'
   const id = vault.contract.slice(0, 8)
+  // Real money: the same coded limits a vault created from this page starts with.
+  const limits = vault.realMoney ? (vaultBuildFor(vault.network)?.newVaultLimits ?? null) : null
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -155,6 +186,14 @@ function PolicyForm({
     if (c === 0n || a === 0n) {
       setInvalid('A limit of 0 means NO LIMIT in this vault, not no spending, so this page refuses it. Set both above 0. To stop the agent, freeze the vault.')
       return
+    }
+    if (limits) {
+      const maxCap = parseAmount(limits.dailyCap, vault.decimals)
+      const maxPay = parseAmount(limits.perPayment, vault.decimals)
+      if (maxCap === null || maxPay === null || c > maxCap || a > maxPay) {
+        setInvalid(REAL_MONEY_OWNER.limits(limits.dailyCap, limits.perPayment, sym))
+        return
+      }
     }
     setInvalid(null)
     void run('policy', async (onStep) => {
@@ -215,6 +254,7 @@ function PolicyForm({
             turning it on again brings the same receivers back.
           </p>
         )}
+        {limits && <p className={`${NOTE.careful} xl:col-span-3`}>{REAL_MONEY_OWNER.limits(limits.dailyCap, limits.perPayment, sym)}</p>}
         <p className="max-w-[75ch] text-small text-foreground/75 xl:col-span-3">
           The day resets at 00:00 UTC. Around that reset up to twice the cap can go within seconds, so set the daily limit to half the most
           you would accept losing quickly. Lowering it does not undo what was already spent today, and the new one applies again after 00:00

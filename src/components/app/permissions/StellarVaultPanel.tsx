@@ -19,9 +19,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExternalLink } from 'lucide-react'
 import { ownerAction, STEP_LABEL } from '../../../lib/stellar/vault'
+import { isRealMoney } from '../../../lib/stellar/vault-direct'
 import { readVault, type VaultRead } from '../../../lib/stellar/vault-read'
 import FailureNotice from '../stellar/FailureNotice'
 import FreezeButton from '../stellar/FreezeButton'
+import MainnetDisclosure from '../stellar/MainnetDisclosure'
 import { Tag } from '../../site/Tag'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
@@ -132,6 +134,9 @@ export default function StellarVaultPanel({
 
   return (
     <div className="mt-6 grid gap-6">
+      {/* Real money: the four points and the box. The signing code refuses a mainnet
+          signature until it is ticked, so this is the gate and not a decoration. */}
+      {isRealMoney(network) && <MainnetDisclosure id="stellar-mainnet-ack-limits" />}
       {receipt && <TxReceipt receipt={receipt} onUpdate={setReceipt} onSettled={() => void onDone()} />}
       {held && (
         <p role="status" className="text-small text-warn">

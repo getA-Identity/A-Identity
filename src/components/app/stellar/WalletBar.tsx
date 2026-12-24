@@ -72,7 +72,7 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
                     ? 'Could not load the wallet list. Reading vaults works without it.'
                     : wallet.rememberedAddress
                       ? `${wallet.rememberedName ?? 'A wallet'} (${shortId(wallet.rememberedAddress)}) was connected earlier. Connect again to sign in this tab.`
-                      : 'Optional. Connect to see whether you own a vault, and to use one you own that holds test money.'}
+                      : 'Optional. Connect to see whether you own a vault, to create one, and to use one you own.'}
             </p>
           )}
         </div>

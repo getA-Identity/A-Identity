@@ -11,6 +11,7 @@
  */
 import type { ReactNode } from 'react'
 import type { VaultFailure } from '../../../lib/stellar/vault'
+import { vaultBuildFor } from '../../../lib/stellar/vault-direct'
 import { FREIGHTER_URL, stellarChainFor, txExplorerUrl } from '../../../lib/stellar/vault-read'
 import { Notice } from '../../site/Notice'
 import { CopyButton, Mono, Out } from './bits'
@@ -270,6 +271,34 @@ function explain(
       }
     case 'unreachable':
       return { title: 'Our server did not answer.', body: f.message, next: 'Wait a few seconds, it may be waking up. Then read the vault again and retry.' }
+    case 'mainnet_ack_needed':
+      return {
+        title: 'Tick the real-money box first.',
+        body: f.message,
+        next: 'Read the four points in the real-money box on this page, tick it, then press the button again.',
+      }
+    case 'over_limit': {
+      const limits = vaultBuildFor(target)?.newVaultLimits
+      return {
+        title: 'That is above what this page sets with real money.',
+        body: f.message,
+        next: limits
+          ? `Enter a daily limit of at most ${limits.dailyCap} USDC and a single payment of at most ${limits.perPayment} USDC, then try again.`
+          : 'Enter smaller limits, then try again.',
+      }
+    }
+    case 'deploy_closed':
+      return {
+        title: 'New vaults are not open on this network yet.',
+        body: f.message,
+        next: 'Create a vault with test money for now. The vaults that exist keep working.',
+      }
+    case 'rpc_unreachable':
+      return {
+        title: 'The Stellar network did not answer.',
+        body: f.message,
+        next: 'Check your connection and press the button again. If something was already sent, read the vault first, so nothing is signed twice.',
+      }
     case 'wallet_error':
     default:
       return { title: 'The wallet stopped the request.', body: f.message, next: 'Open the wallet, finish or dismiss any prompt there, then press the button again.' }
