@@ -22,6 +22,7 @@ export default function FreezeButton({
   onReceipt,
   signIn,
   held = false,
+  transport,
 }: {
   network: string
   contract: string
@@ -31,6 +32,8 @@ export default function FreezeButton({
   signIn?: ReactNode
   /** A transaction for this vault is still pending: the button waits for it. */
   held?: boolean
+  /** 'direct': build it here and send it to the Stellar network itself, without asking our server. */
+  transport?: 'direct'
 }) {
   const { busy, step, failure, run } = useOwnerRun()
   const next = !frozen
@@ -38,7 +41,7 @@ export default function FreezeButton({
 
   const go = () =>
     void run('freeze', async (onStep) => {
-      const r = await ownerAction({ network, contract, source: owner, action: 'set_frozen', args: { frozen: next }, onStep })
+      const r = await ownerAction({ network, contract, source: owner, action: 'set_frozen', args: { frozen: next }, transport, onStep })
       onReceipt(receiptOf(what, network, r))
       return r
     })

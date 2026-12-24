@@ -8,7 +8,7 @@
  * and is not, and is never presented as anything more.
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Plus } from 'lucide-react'
 import {
   CONTRACT_ID,
   READ_FAILURE_TITLE,
@@ -29,6 +29,7 @@ export default function VaultPicker({
   contract,
   autoPick,
   onPick,
+  onCreate,
 }: {
   network: string | null
   contract: string | null
@@ -37,6 +38,8 @@ export default function VaultPicker({
   autoPick: boolean
   /** `replace` is true for the automatic first pick, so it does not add a history entry. */
   onPick: (network: string, contract: string, replace?: boolean) => void
+  /** Open the form that creates a vault. */
+  onCreate?: () => void
 }) {
   const [rows, setRows] = useState<VaultListRow[] | null>(null)
   const [failure, setFailure] = useState<ReadFailure | null>(null)
@@ -101,6 +104,13 @@ export default function VaultPicker({
     <Chooser
       current={network && contract ? `${network}:${contract}` : null}
       mustChoose={invalid !== null || (!(network && contract) && (!autoPick || failure !== null || rows?.length === 0))}
+      action={
+        onCreate && (
+          <Button onClick={onCreate}>
+            <Plus size={17} aria-hidden="true" /> Create your own
+          </Button>
+        )
+      }
       aside={
         rows === null && !failure ? (
           <span className="inline-flex items-center gap-2">
