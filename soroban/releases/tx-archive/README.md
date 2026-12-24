@@ -33,6 +33,7 @@ its raw bytes are kept here together with what they decode to.
 | `sourceAccount`, `feeAccount`, `feeChargedStroops` | Who the transaction is from and who paid its fee. They differ only under a fee bump, where `feeAccount` is the outer source. |
 | `envelopeXdr`, `resultXdr` | The raw transaction envelope and result, base64, byte for byte as served. The envelope hashes to `hash`; the script checks that before it writes anything. |
 | `resultMetaXdr`, `metaFrom`, `metaNote` | The result meta when any source still had it, or null with a note saying why not. `metaFrom: "rpc"` is Soroban RPC; `"stellar-expert"` is Stellar Expert's public API, a third-party indexer, accepted only when the envelope and result it served beside the meta match RPC or Horizon byte for byte. Meta is not covered by the transaction hash, so that cross-check is the most that can be said for it. |
+| `feeMetaXdr`, `feeMetaFrom` | Present in files written from 2026-12-24 on, when Horizon served it: Horizon's `fee_meta_xdr`, the ledger changes of charging the fee, which RPC's result meta does not carry. Accepted only when the envelope and result Horizon served beside it match the ones in the file byte for byte. Like the result meta, it is not covered by the transaction hash. If Horizon ever serves a `result_meta_xdr` where no other source had one, it is stored with `metaFrom: "horizon"` under the same rule. |
 | `fetchedFrom` | Where the envelope and result came from: `rpc` or `horizon`. |
 | `explorer` | The stellar.expert link, derived from the registry. |
 | `archivedAt` | When the file was first written. A re-run keeps it. |
@@ -99,6 +100,13 @@ transaction, reported as skipped. `--list` prints what it would look up and fetc
 All three forms are idempotent: a re-run keeps the existing caption and deliverable unless new
 ones are given, keeps the first `archivedAt`, and never drops a meta an earlier run
 captured. The script is read-only against the network: it signs and submits nothing.
+
+`node mcp/scripts/stellar-archive-tx.mjs --index` writes `INDEX.md` from the files here and
+from `not-retrievable.json`: one row per transaction with its network, what is stored, where
+it came from and the day it was fetched, then the cited hashes no source would serve, each
+with its reason. Run it after adding files. `INDEX.md` holds the current count and the dated
+notes (for 2026-12-24: the testnet reset that did not happen, and the indexer that no longer
+answers for free); the paragraph below is the record of 2026-10-04 and is left as it was.
 
 As of 2026-10-04 the archive holds 92 transactions (20 pubnet, 72 testnet), all with
 result meta, and neither `--all-provenance` nor `--all-receipts` finds a cited transaction

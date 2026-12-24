@@ -1,0 +1,332 @@
+name: Soroban release
+
+# Builds the AgentSpendPolicy vault wasm on GitHub from a tag, attests it, and publishes it as
+# a GitHub release with a JSON receipt. It uploads NOTHING to any Stellar network: the upload
+# of these exact bytes (testnet first, then pubnet) is a person's step, written down in
+# soroban/releases/RELEASE-RUNBOOK.md.
+#
+# Why it exists. Every vault wasm before this one was built on a developer's Mac, and a reader
+# had only our word that the bytes on the ledger came from the source in this repository. A
+# GitHub build provenance attestation is a signed statement, made by GitHub and not by us,
+# that a given sha256 was produced by this workflow at this commit. SEP-55 is the Stellar
+# convention that joins the two ends: the wasm carries `source_repo=github:<owner>/<repo>` in
+# its contractmetav0 section, and anyone can take the wasm hash from the ledger, ask
+# https://api.github.com/repos/<owner>/<repo>/attestations/sha256:<hash>, and read the commit.
+#
+# Hand-written, not the stellar-expert/soroban-build-workflow reusable workflow. That workflow
+# fits our layout (relative_path soroban, package agent-spend-policy) and was read on
+# 2026-12-24 at commit 17be6f66. It is not used because:
+#   - it installs its own Stellar CLI (30.1.0 since 2026-12-22, two days before this was
+#     written) and the CLI writes its version into the wasm, so the bytes would follow a pin
+#     we do not hold. Ours is 30.0.1, the version the drift gate in soroban.yml and the
+#     testnet v0.1.2 build use;
+#   - it builds with --optimize, which is a different artifact from the one our tests, drift
+#     gate and rehearsals run;
+#   - its documented reference is @main, which moves; pinning it by commit would fix that but
+#     not the two points above;
+#   - it names the release itself and exposes no outputs, so it cannot carry our receipt.
+# What is kept from it: the same three permissions, the same `--meta source_repo=...`, the
+# same attestation action, and the notification it sends to stellar.expert (last step).
+# The steps below follow the sample workflow in the SEP-55 text itself.
+#
+# This build is NOT the build the drift gate in soroban.yml pins. The gate hashes a plain
+# `stellar contract build`; this one adds SEP-55 metadata, which adds bytes to the wasm and so
+# changes its sha256. Both numbers are right. See "Releases" in soroban/README.md before
+# "fixing" either to match the other.
+
+on:
+  push:
+    tags:
+      - 'soroban-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing soroban-v* tag to build. Start the run FROM that tag (Use workflow from: Tags), not from a branch.'
+        required: true
+        type: string
+
+# The three SEP-55 names. id-token signs the attestation through Sigstore, attestations stores
+# it on the repository, contents creates the release. Declared at the top level, as SEP-55
+# asks, and nothing else is granted.
+permissions:
+  id-token: write
+  attestations: write
+  contents: write
+
+concurrency:
+  group: soroban-release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: soroban
+
+jobs:
+  release:
+    # Only the source-of-truth repository releases. The deploy mirror receives the same tags
+    # and would otherwise attest the same source under another repository's name, with a
+    # source_repo that does not match where the attestation is stored.
+    if: github.repository == 'getA-Identity/A-Identity'
+    # The same runner label as the drift gate in soroban.yml, so the plain build below can be
+    # compared with that gate's literal. The image actually used is recorded in the receipt.
+    runs-on: ubuntu-latest
+    env:
+      # The same pin as soroban.yml. The CLI writes its version into the wasm (`cliver`), so
+      # moving it moves the hash with no source change. Move both workflows together.
+      STELLAR_CLI_VERSION: 30.0.1
+      PACKAGE: agent-spend-policy
+      WASM_NAME: agent_spend_policy.wasm
+      SOURCE_REPO: github:getA-Identity/A-Identity
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The attestation names github.sha, the commit of the ref the run started on. So the
+      # run must start on the tag itself: a run started on a branch that checked out a tag
+      # would attest the branch's commit for bytes built from another one. No `ref:` is ever
+      # passed to checkout for the same reason.
+      - name: Require a soroban-v tag as the ref
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "::error::This run is on a $REF_TYPE, not a tag. Start it from the tag: gh workflow run soroban-release.yml --ref <tag> -f tag=<tag>"
+            exit 1
+          fi
+          case "$TAG" in
+            soroban-v[0-9]*) ;;
+            *) echo "::error::Tag $TAG is not a soroban-v* tag."; exit 1 ;;
+          esac
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$INPUT_TAG" != "$TAG" ]; then
+            echo "::error::The tag input ($INPUT_TAG) is not the tag this run is on ($TAG)."
+            exit 1
+          fi
+          echo "Releasing $TAG at $GITHUB_SHA"
+
+      - uses: actions/checkout@v7
+
+      # A release is published once. Building again under the same tag could produce a second
+      # attested hash for one name, so an existing release stops the run before anything is
+      # signed. To redo a release, use a new tag.
+      - name: Refuse to overwrite an existing release
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. A release is not rebuilt; use a new tag."
+            exit 1
+          fi
+
+      # rust-toolchain.toml pins the channel (and the wasm32v1-none target), and rustup
+      # installs it on first use. No `rustup update` here: the SEP-55 sample runs one because
+      # it has no pin to respect.
+      - name: Show the pinned toolchain
+        run: |
+          rustc --version
+          cargo --version
+          echo "RUSTC_VERSION=$(rustc --version)" >> "$GITHUB_ENV"
+          echo "CARGO_VERSION=$(cargo --version)" >> "$GITHUB_ENV"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: soroban
+
+      # A tag push does not run soroban.yml's contract job for this commit by itself, so the
+      # suite runs here: bytes are not attested from source whose tests fail.
+      - name: Unit tests
+        run: cargo test --locked
+
+      # The published binary at the pinned version, as in soroban.yml (building the CLI from
+      # source needs libdbus on the runner and takes minutes).
+      - name: Install the Stellar CLI
+        working-directory: .
+        run: |
+          curl -sSfL "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin stellar
+          stellar --version
+          echo "STELLAR_CLI=$(stellar --version | head -1)" >> "$GITHUB_ENV"
+
+      # The same source without metadata, which is what the drift gate hashes. Built first and
+      # only to be recorded: it shows, in the receipt, that the release bytes differ from the
+      # gate's bytes by the metadata and not by the source or the runner.
+      - name: Build without metadata (for comparison only)
+        run: |
+          stellar contract build --locked --package "$PACKAGE" --out-dir "$RUNNER_TEMP/plain"
+          PLAIN_SHA=$(sha256sum "$RUNNER_TEMP/plain/$WASM_NAME" | cut -d' ' -f1)
+          GATE=$(grep -m1 -oE 'LINUX_X64=[0-9a-f]{64}' ../.github/workflows/soroban.yml | cut -d= -f2)
+          echo "plain build on this runner : $PLAIN_SHA"
+          echo "drift gate literal         : $GATE"
+          echo "PLAIN_SHA=$PLAIN_SHA" >> "$GITHUB_ENV"
+          echo "GATE_SHA=$GATE" >> "$GITHUB_ENV"
+
+      - name: Build the release wasm with SEP-55 metadata
+        run: |
+          stellar contract build --locked --package "$PACKAGE" \
+            --out-dir "$RUNNER_TEMP/release" \
+            --meta "source_repo=$SOURCE_REPO"
+
+      - name: Hash, size gate and metadata check
+        run: |
+          BUILT="$RUNNER_TEMP/release/$WASM_NAME"
+          ASSET="$RUNNER_TEMP/release/agent_spend_policy_${TAG}.wasm"
+          cp "$BUILT" "$ASSET"
+          SHA=$(sha256sum "$ASSET" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$ASSET")
+          echo "wasm   : $ASSET"
+          echo "sha256 : $SHA"
+          echo "bytes  : $SIZE"
+          # The network rejects a contract over 128KB.
+          test "$SIZE" -lt 131072 || { echo "::error::over the 128KB network limit"; exit 1; }
+          # The whole point of this build: the metadata must be in the bytes that get attested.
+          stellar contract info meta --wasm "$ASSET" | tee "$RUNNER_TEMP/meta.txt"
+          grep -q "source_repo: $SOURCE_REPO" "$RUNNER_TEMP/meta.txt" || { echo "::error::source_repo metadata is missing from the wasm"; exit 1; }
+          if [ "$SHA" = "$PLAIN_SHA" ]; then
+            echo "::error::The build with metadata hashes the same as the build without it."
+            exit 1
+          fi
+          {
+            echo "WASM_ASSET=$ASSET"
+            echo "WASM_SHA256=$SHA"
+            echo "WASM_BYTES=$SIZE"
+            echo "META_RSVER=$(sed -n 's/^.*rsver: \([^ ]*\).*$/\1/p' "$RUNNER_TEMP/meta.txt" | head -1)"
+            echo "META_RSSDKVER=$(sed -n 's/^.*rssdkver: \([^ ]*\).*$/\1/p' "$RUNNER_TEMP/meta.txt" | head -1)"
+            echo "META_CLIVER=$(sed -n 's/^.*cliver: \([^ ]*\).*$/\1/p' "$RUNNER_TEMP/meta.txt" | head -1)"
+            echo "CRATE_VERSION=$(cargo metadata --format-version=1 --no-deps --locked | jq -r --arg p "$PACKAGE" '.packages[] | select(.name == $p) | .version')"
+            echo "SDK_PIN=$(grep -m1 -E '^soroban-sdk *=' Cargo.toml | sed -E 's/^soroban-sdk *= *"(.*)"$/\1/')"
+          } >> "$GITHUB_ENV"
+
+      # actions/attest-build-provenance is the action SEP-55 and stellar-expert's workflow
+      # name. Since v4 it is a thin wrapper over actions/attest and produces the same SLSA
+      # build provenance statement, whose resolvedDependencies[0] carries the repository and
+      # the git commit that a SEP-55 verifier reads.
+      - name: Attest the wasm
+        id: attest
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ${{ env.WASM_ASSET }}
+
+      - name: Write the receipt
+        env:
+          ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
+          ATTESTATION_ID: ${{ steps.attest.outputs.attestation-id }}
+        run: |
+          RECEIPT="$RUNNER_TEMP/release/agent_spend_policy_${TAG}.receipt.json"
+          jq -n \
+            --arg tag "$TAG" \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg commit "$GITHUB_SHA" \
+            --arg workflow "$GITHUB_WORKFLOW_REF" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg event "$GITHUB_EVENT_NAME" \
+            --arg builtAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg package "$PACKAGE" \
+            --arg crateVersion "$CRATE_VERSION" \
+            --arg sdkPin "$SDK_PIN" \
+            --arg rustc "$RUSTC_VERSION" \
+            --arg cargo "$CARGO_VERSION" \
+            --arg stellarCli "$STELLAR_CLI" \
+            --arg imageOs "${ImageOS:-unknown}" \
+            --arg imageVersion "${ImageVersion:-unknown}" \
+            --arg sourceRepo "$SOURCE_REPO" \
+            --arg rsver "$META_RSVER" \
+            --arg rssdkver "$META_RSSDKVER" \
+            --arg cliver "$META_CLIVER" \
+            --arg asset "$(basename "$WASM_ASSET")" \
+            --arg sha "$WASM_SHA256" \
+            --argjson bytes "$WASM_BYTES" \
+            --arg plainSha "$PLAIN_SHA" \
+            --arg gateSha "$GATE_SHA" \
+            --arg attestationUrl "$ATTESTATION_URL" \
+            --arg attestationId "$ATTESTATION_ID" \
+            '{
+              note: "Build receipt for an AgentSpendPolicy vault wasm, written by .github/workflows/soroban-release.yml on a GitHub-hosted runner. It records a build and its attestation. It is not an upload receipt: this workflow uploads nothing to any Stellar network, and whether these bytes are on a ledger is recorded separately, in soroban/releases/.",
+              tag: $tag,
+              source: { repository: $repository, commit: $commit, package: $package, crateVersion: $crateVersion, sdkPin: ("soroban-sdk " + $sdkPin) },
+              build: {
+                command: ("stellar contract build --locked --package " + $package + " --meta source_repo=" + $sourceRepo),
+                workflow: $workflow,
+                run: $run,
+                runAttempt: $attempt,
+                event: $event,
+                builtAt: $builtAt,
+                runner: { label: "ubuntu-latest", imageOs: $imageOs, imageVersion: $imageVersion },
+                rustc: $rustc,
+                cargo: $cargo,
+                stellarCli: $stellarCli,
+                target: "wasm32v1-none",
+                contractMeta: { rsver: $rsver, rssdkver: $rssdkver, cliver: $cliver, source_repo: $sourceRepo }
+              },
+              wasm: { file: $asset, sha256: $sha, bytes: $bytes },
+              withoutMetadata: {
+                sha256: $plainSha,
+                driftGateLiteral: $gateSha,
+                equalsDriftGate: ($plainSha == $gateSha),
+                note: "The same source built on this runner without --meta, which is what the drift gate in soroban.yml hashes. It differs from wasm.sha256 because the SEP-55 metadata is part of the bytes. Neither number is wrong."
+              },
+              attestation: {
+                url: $attestationUrl,
+                id: $attestationId,
+                api: ("https://api.github.com/repos/" + $repository + "/attestations/sha256:" + $sha),
+                verify: ("gh attestation verify " + $asset + " --repo " + $repository)
+              },
+              deployed: "Not by this workflow. See soroban/releases/RELEASE-RUNBOOK.md."
+            }' > "$RECEIPT"
+          cat "$RECEIPT"
+          echo "RECEIPT=$RECEIPT" >> "$GITHUB_ENV"
+
+      - name: Publish the GitHub release
+        run: |
+          {
+            echo "AgentSpendPolicy vault wasm, built and attested on GitHub by \`.github/workflows/soroban-release.yml\`."
+            echo
+            echo "- sha256: \`$WASM_SHA256\` ($WASM_BYTES bytes)"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- crate: $PACKAGE $CRATE_VERSION, soroban-sdk $SDK_PIN, $STELLAR_CLI, $RUSTC_VERSION"
+            echo "- SEP-55 metadata: \`source_repo=$SOURCE_REPO\`"
+            echo "- attestation: ${{ steps.attest.outputs.attestation-url }}"
+            echo
+            echo "Verify: \`gh attestation verify $(basename "$WASM_ASSET") --repo $GITHUB_REPOSITORY\`"
+            echo
+            echo "This release is a build, not a deployment. Whether these bytes are on testnet or pubnet is recorded in \`soroban/releases/\` in the repository, not here."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "$WASM_ASSET" "$RECEIPT" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+          {
+            echo "### $TAG"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| wasm sha256 | \`$WASM_SHA256\` |"
+            echo "| bytes | $WASM_BYTES |"
+            echo "| without metadata | \`$PLAIN_SHA\` (drift gate literal \`$GATE_SHA\`) |"
+            echo "| attestation | ${{ steps.attest.outputs.attestation-url }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Not part of SEP-55. stellar-expert's own reusable workflow sends this notification so
+      # the explorer learns that a build exists; ours sends the same fields. Best effort: a
+      # failure here does not fail the release, because the attestation is already public
+      # and a SEP-55 verifier needs nothing but the wasm hash. Not verified on 2026-12-24:
+      # whether stellar.expert needs this call, or marks a wasm verified when the build came
+      # from a workflow other than its own. The runbook's last step is where that is learned.
+      - name: Tell stellar.expert about the build (best effort)
+        if: always() && steps.attest.outcome == 'success'
+        continue-on-error: true
+        working-directory: .
+        run: |
+          BODY=$(jq -n \
+            --arg repository "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --arg commitHash "$GITHUB_SHA" \
+            --arg jobId "$GITHUB_JOB" \
+            --arg runId "$GITHUB_RUN_ID" \
+            --arg contractHash "$WASM_SHA256" \
+            --arg relativePath "soroban" \
+            --arg packageName "$PACKAGE" \
+            '{repository: $repository, commitHash: $commitHash, jobId: $jobId, runId: $runId, contractHash: $contractHash, relativePath: $relativePath, packageName: $packageName}')
+          echo "$BODY"
+          curl -sS -o /dev/stderr -w '\nHTTP %{http_code}\n' --max-time 15 \
+            -X POST "https://api.stellar.expert/explorer/public/contract-validation/match" \
+            -H "Content-Type: application/json" -d "$BODY"
