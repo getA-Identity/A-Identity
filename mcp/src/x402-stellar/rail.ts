@@ -970,9 +970,17 @@ const KNOWN_INTERNAL_PAYERS = [
   'GBRKRUDYKYOSGH4QIYAFONPWXFCFC7K5AYHIVJDNYJAZ33BE5YSMTS6R',
   // Our own journey rehearsal vaults on testnet (2026-12-24, mcp/scripts/stellar-journey.mjs).
   // A vault pays as a contract, so its payments arrive with a C... payer. Before this entry
-  // the proof endpoint counted these two rehearsals as outside payers, which they are not.
+  // the proof endpoint counted these rehearsals as outside payers, which they are not. Seven
+  // vaults, one settlement each: the two first rehearsals, the reviewer's own run, the three
+  // runs that proved the wallet owner mode, and the release rehearsal of the attested
+  // v0.1.3 code. A later rehearsal vault goes in X402_STELLAR_INTERNAL_PAYERS, or here.
   'CBNJ2VKWVCYVEGWK4MKPICQ54BMSC6MGTV3Q6Y2T6DPVS7GXSATCF2R3',
   'CDLGKUASAAIP7HQBVWRL5Z4M6C32FTRGJFDLRY2DVM5HJUIDZY6BMA2T',
+  'CCB7T2HXG7Z7PSTGW56FF45NMK465F3UDUAD7LDIXU3UWCGB576ECJPX',
+  'CBFTSHF4NEG4ANH7DDBG53Z7YJD4L5TF3Z7ITSOYSQOHIP5KMLHNYIKD',
+  'CAXKRX6A2V4F2QGU5AM3R5P45HHO5PS5MXZRKOFTK3IFNKOBUGMQRCGV',
+  'CCZAT2NNZW7OVN5T37RM2OR3VYTFFZIIFDHNVACBYICDWLEBFWTOAGY3',
+  'CBHUVOBOBSUFRITTAYT2V3BQHABWM3KJO3BKPGIQS35JA3GHMYB44HSR',
 ]
 
 /**

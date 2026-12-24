@@ -53,8 +53,8 @@ export const STELLAR_VAULT_BUILDS: readonly StellarVaultBuild[] = [
     "caip2": "stellar:testnet",
     "realMoney": false,
     "networkPassphrase": "Test SDF Network ; September 2015",
-    "newVaultWasmHash": "6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8",
-    "newVaultVersion": "v0.1.2",
+    "newVaultWasmHash": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf",
+    "newVaultVersion": "v0.1.3",
     "newVaultClosedReason": null,
     "knownBuilds": [
       {
@@ -70,6 +70,11 @@ export const STELLAR_VAULT_BUILDS: readonly StellarVaultBuild[] = [
       {
         "hash": "6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8",
         "version": "v0.1.2",
+        "retiredForNewVaults": false
+      },
+      {
+        "hash": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf",
+        "version": "v0.1.3",
         "retiredForNewVaults": false
       }
     ],

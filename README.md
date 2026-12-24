@@ -1,7 +1,7 @@
 # A-Identity
 
 [![CI](https://github.com/getA-Identity/A-Identity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/getA-Identity/A-Identity/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-2944%20unit%20%2B%20E2E-brightgreen)](mcp/README.md#develop)
+[![Tests](https://img.shields.io/badge/tests-2949%20unit%20%2B%20E2E-brightgreen)](mcp/README.md#develop)
 [![npm: trust-guard](https://img.shields.io/npm/v/%40a-identity%2Ftrust-guard?label=trust-guard)](https://www.npmjs.com/package/@a-identity/trust-guard)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/getA-Identity/A-Identity)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -196,7 +196,7 @@ engine answers on every rail.
 - **Free:** `POST https://a-identity-asp.onrender.com/tools/<name>` answers without payment, and so
   do `GET /proof`, `GET /methodology` and `GET /health` there.
 
-Scoring is **deterministic and unit-tested** (2944 unit tests as of Dec 2026): it reads on-chain live
+Scoring is **deterministic and unit-tested** (2949 unit tests as of Dec 2026): it reads on-chain live
 via viem, no language model takes part in a verdict, and the method is documented in full at
 `GET /methodology`. The score is recency-weighted and decays as settlements age, so read it live
 rather than quoting it.

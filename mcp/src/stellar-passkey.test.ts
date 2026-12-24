@@ -1458,7 +1458,7 @@ test('the vault code verdict passes every build the registry records for the net
   // and this line is the one to update when ops does.
   const pubnetBuilds = pubnet.contracts.knownVaultWasmHashes
   const testnetOnly = (testnet.contracts.knownVaultWasmHashes ?? []).filter((b) => !(pubnetBuilds ?? []).some((p) => p.hash === b.hash))
-  assert.deepEqual(testnetOnly.map((b) => b.version), ['v0.1.1', 'v0.1.2'])
+  assert.deepEqual(testnetOnly.map((b) => b.version), ['v0.1.1', 'v0.1.2', 'v0.1.3'])
   for (const b of testnetOnly) {
     const v = spendVaultCodeVerdict(vault, { found: true, executable: 'wasm', wasmHash: b.hash }, pubnetBuilds)
     assert.equal(v.ok, false, b.version)
