@@ -100,9 +100,14 @@ not our anchor. See [Identity on Stellar](#identity-on-stellar-stated-plainly) b
 two OpenZeppelin rows are theirs as well: the smart account instance is ours, the account
 wasm and the WebAuthn verifier behind it are OpenZeppelin's published deployments, read
 out of the `smart-account-kit` manifest rather than built by us. The device-passkey owner
-for SOW 2 does not use them on testnet: we build the account and verifier ourselves from
-OpenZeppelin's audited release line, as the [selection record](/chains/stellar-d3-selection)
-explains. See [Passkey owner](#passkey-owner) below.
+for SOW 2 did not use them on testnet: that run was made on an account and verifier we built
+ourselves from OpenZeppelin's audited release line, as the
+[selection record](/chains/stellar-d3-selection) explains. Since 2026-12-24 a new passkey
+account on either network is an instance of the `smart-account-kit` maintainers' build of
+OpenZeppelin's `v0.8.0` account code, wasm `c514d35e...b9e1`, under the WebAuthn verifier
+in the row above. That code carries the fix for advisory GHSA-jpg9-m7w4-c7wc and is outside
+the scope of OpenZeppelin's published audit, which is of `v0.7.0`. See
+[Passkey owner](#passkey-owner) below.
 
 The three vaults above carry the same wasm, `v0.1.0`, sha256
 `155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239`, byte for byte, so
@@ -139,7 +144,7 @@ Each vault's release receipt is in
 [`soroban/releases`](https://github.com/getA-Identity/A-Identity/tree/main/soroban/releases). The existing vaults keep `v0.1.0`: the contract has no upgrade
 entrypoint, so a fix reaches a vault only through a new deployment.
 
-Since 2026-12-11 new testnet vaults instantiate against `v0.1.2` instead: the same
+From 2026-12-11 to 2026-12-24 new testnet vaults instantiated against `v0.1.2` instead: the same
 `v0.1.1` source, with no change, rebuilt on `soroban-sdk` 30.0.0, which takes the
 `heapless` crate off 0.8.0, the version nine unsoundness advisories name. Its code entry, sha256
 `6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8`, 11,414 bytes, was uploaded
@@ -148,6 +153,18 @@ in [`9e3185b3...1882`](https://stellar.expert/explorer/testnet/tx/9e3185b338bf32
 [`c7eaecdf...493e`](https://stellar.expert/explorer/testnet/tx/c7eaecdff7fef71bc703ca9e7a2cf0e1c1504d7bb39462ba56ea25704fb9493e).
 Every vault above keeps the code it was deployed with, and pubnet still has only `v0.1.0`.
 This build is not audited either, and the internal review was run on the build before the SDK move.
+
+Since 2026-12-24 new testnet vaults instantiate against `v0.1.3`: the same source once
+more, this time built and attested on GitHub by the release workflow at tag
+[`soroban-v0.1.3`](https://github.com/getA-Identity/A-Identity/releases/tag/soroban-v0.1.3)
+instead of on a maintainer's machine, with SEP-55 metadata naming this repository. Its code
+entry, sha256 `554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf`, 11,471 bytes, was
+uploaded in
+[`b8640c44...1bd4`](https://stellar.expert/explorer/testnet/tx/b8640c449c85e9234c2f7efbcd846d25de0569521b71e3b156248a21c98f1bd4)
+(ledger 6420881) and read back byte for byte. The whole journey was rehearsed on those bytes
+the same day; the receipt is `stellar-testnet-v0.1.3-2026-12-24.json` in
+[`soroban/releases`](https://github.com/getA-Identity/A-Identity/tree/main/soroban/releases).
+It is not audited on this build either.
 
 ## The spend vault
 
@@ -310,9 +327,14 @@ worth reading first.
 The page that runs this flow is [a-identity.xyz/stellar](https://a-identity.xyz/stellar).
 It opens on **pubnet** by default, with dust amounts capped by the backend and
 OpenZeppelin's own published account and verifier, labelled as theirs. Add
-`?network=testnet` to run it on testnet, where the SOW 2 device-passkey evidence is
-produced, against an account and verifier we build from OpenZeppelin's audited release
-line. Fees are sponsored through OpenZeppelin Channels only when the deployment has a
+`?network=testnet` to run it on testnet, where the SOW 2 device-passkey evidence was
+produced, at that time against an account and verifier we built from OpenZeppelin's audited
+release line. Since 2026-12-24 both networks instantiate the same account code, the
+`smart-account-kit` maintainers' build of OpenZeppelin's `v0.8.0` (wasm
+`c514d35e...b9e1`), each under that kit's own verifier instances. It carries the fix for
+advisory GHSA-jpg9-m7w4-c7wc and it is outside the scope of the published `v0.7.0` audit.
+On testnet an account made on the earlier code no longer passes our relay's checks, so its
+owner makes a new one. Fees are sponsored through OpenZeppelin Channels only when the deployment has a
 Channels key configured for that network; when it does not, the page says so and submits
 nothing.
 
@@ -438,9 +460,10 @@ in which such a payee got DENY and a revoke plan, and it stays as recorded.
   - **The SDK is unaudited by its own statement**, and the account wasm the rehearsal used,
     `1b5f4534...785a`, was built from an OpenZeppelin commit 46 commits after the audited
     `v0.7.0` release, from an example crate the audit does not list. That is why the SOW 2
-    run uses an account and verifier we build from the audited release line; the
-    [selection record](/chains/stellar-d3-selection) has the details. Our `AgentSpendPolicy`
-    is not audited either.
+    run used an account and verifier we built from the audited release line; the
+    [selection record](/chains/stellar-d3-selection) has the details. The account code the
+    page instantiates since 2026-12-24, the kit's `v0.8.0` build, is also later than that
+    audit's scope. Our `AgentSpendPolicy` is not audited either.
   - **The rehearsal's verifier and account wasm are third party.** We deployed one instance
     against ids read from someone else's manifest. We did not build them.
   - **Two fee payers, and they are separate claims.** The release record above was paid by

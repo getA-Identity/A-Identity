@@ -145,8 +145,8 @@ all belong to the same party.
 | Entry | Whose it is | Who pays to extend |
 |---|---|---|
 | The vault: instance, code, USDC balance | ours (we deployed the code; the vault's owner is its user) | we do |
-| Smart account **code** | OpenZeppelin's code. On mainnet it is the deployment made by the smart-account-kit maintainers; on testnet the same code was already there and we extended it | we do, because our passkey path cannot create or run an account without it. Nobody else has promised to |
-| **Verifier** instances and their code (WebAuthn, Ed25519) | on mainnet the smart-account-kit deployment, third party; on testnet the instances are ours and the code is OpenZeppelin's | we do, for the same reason |
+| Smart account **code** | OpenZeppelin's code. On both networks it is the `v0.8.0` build the smart-account-kit maintainers uploaded (`c514d35e`), which the registry names since 2026-12-24 | we do, because our passkey path cannot create or run an account without it. Nobody else has promised to |
+| **Verifier** instances and their code (WebAuthn, Ed25519) | the smart-account-kit deployments on both networks, third party. Until 2026-12-24 testnet ran verifier instances of our own, which have since lapsed | we do, for the same reason |
 | A user's own **smart account** instance and its signer entries | the user's. It is their account and we hold no key for it | during the pilot we extend the accounts created through our hosted page when the watch warns. The owner can always do it themselves with the first command above, and so can anyone else |
 
 Limits. The watch reads a smart account's instance only when that account owns a published
@@ -157,7 +157,8 @@ pays.
 
 ### What the watch read on 2026-12-24
 
-Mainnet, ledger 66167040, dates at 5 seconds per ledger:
+Mainnet, read again at ledger 66167443 after the registry moved to the `v0.8.0` account
+code, dates at 5 seconds per ledger:
 
 | Entry | Live until ledger | About | Status |
 |---|---|---|---|
@@ -166,13 +167,16 @@ Mainnet, ledger 66167040, dates at 5 seconds per ledger:
 | Vault code `155eb31c` | 69196769 | 2027-06-17 | ok |
 | WebAuthn verifier instance and code | 68982909 | 2027-06-05 | ok |
 | Ed25519 verifier instance and code | 66824189 | 2027-01-31 | **inside the 45-day window** |
-| Smart account code `1b5f4534` | 66824189 | 2027-01-31 | **inside the 45-day window** |
+| Smart account code `c514d35e` | 68054447 | 2027-04-12 | ok |
 
-The three entries inside the window are third-party deployments our passkey path depends
-on. They are open items as of this read: extending them takes three of the commands above
-and has not been done yet. On testnet the same read found the two verifier instances
-archived and the smart account code `a12747ff` live until about 2026-12-31; the testnet
-reset announced for 2026-12-16 had not happened (the ledger sequence continued).
+The two entries inside the window, the Ed25519 verifier's instance and its code, are
+third-party deployments our passkey path depends on. They are open items as of this read:
+extending them takes two of the commands above and has not been done yet. On testnet the
+same read found the smart account code `c514d35e` and both of the kit's verifier instances
+live until about 2027-06-22, and the code new vaults instantiate against, `554219a7`, live
+until about 2027-05-23. The superseded account code `a12747ff` is live there until about
+2026-12-31 and no new account runs it; the testnet reset announced for 2026-12-16 had not
+happened (the ledger sequence continued).
 
 ## The key and balance calendar
 

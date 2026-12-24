@@ -24,13 +24,15 @@ name: Stellar ops
 #      needs no owner and works at any remaining life; the policy, the commands and what
 #      they cost are in docs/chains/stellar-operations.mdx.
 #
-#   2. One key is doing two jobs. The pubnet x402 fee payer IS the pubnet vault operator,
-#      and the same is true on testnet. A fee payer is hot on a server and signs on every
+#   2. One key must not do two jobs. A fee payer is hot on a server and signs on every
 #      sale; an operator can spend the vault's daily budget. Those are different threat
-#      models sharing one secret. The role step reports it every week and deliberately
-#      exits 0, because it is a known state with a known fix and a job that is red for
-#      months teaches people to ignore it. It exits 1 only if the fee payer ever becomes
-#      the vault OWNER, which would be handing the whole balance to a server key.
+#      models. On pubnet they are two accounts since 2026-09-15: the x402 fee payer is
+#      GAFVDEN6... and the vault operator is GDLAJM25.... On testnet one key still does
+#      both (GDZXSO4A...), which is test money. The role step reports any overlap every
+#      week and deliberately exits 0, because it is a known state with a known fix and a
+#      job that is red for months teaches people to ignore it. It exits 1 only if the fee
+#      payer ever becomes the vault OWNER, which would be handing the whole balance to a
+#      server key.
 #
 #   3. A redeploy silently drops the allowlist (audit A7-01, decision D-2). The allowlist
 #      lives in entries keyed to the contract id, there is no view that enumerates it, and

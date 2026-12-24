@@ -691,7 +691,7 @@ Beta, wired and readable:
   SOW 2 is separate and done: on 2026-10-04 a person enrolled a real device passkey
   on https://a-identity.xyz/stellar?network=testnet, and it is the one signer of the
   OpenZeppelin smart account CBII2K5RHXA7QTBXXUG6O3EMR25NOVOL73KMVGWKWGH7PHO7QXDTHMUD,
-  an account we build ourselves from the audited stellar-contracts release line (tag
+  an account we built ourselves from the audited stellar-contracts release line (tag
   v0.7.2). That account owns the vault CCTYM23I6UCKKFWHBUWU2GFUSDY6WJEJ3FYSS7WI33DTI5P5HARB72EH,
   deployed the same day (tx fa1080f6..., ledger 5019022). OpenZeppelin Channels paid the
   account deploy's network fee through our relay, with the paying account named on the
@@ -705,7 +705,14 @@ Beta, wired and readable:
   (ed25519); the receipt is
   soroban/third-party/openzeppelin-smart-account/receipt-testnet-deploy-2026-10-01.json. The page
   opens on pubnet by default, where it uses OpenZeppelin's own published deployment,
-  labelled as theirs, with dust amounts capped by the backend. The selection record is
+  labelled as theirs, with dust amounts capped by the backend. Since 2026-12-24 a NEW passkey
+  account, on testnet and on pubnet, is an instance of the smart-account-kit maintainers'
+  build of OpenZeppelin's v0.8.0 account code (wasm
+  c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1) under that kit's own
+  verifier instances: it carries the fix for advisory GHSA-jpg9-m7w4-c7wc and is outside the
+  scope of OpenZeppelin's published v0.7.0 audit, so we claim the fix and no audit of those
+  bytes. Our own two verifier instances had lapsed on testnet when read that day; the SOW 2
+  transactions signed under them still decode. The selection record is
   https://a-identity.mintlify.site/chains/stellar-d3-selection and the recovery position
   (losing every device that holds the passkey loses the owner for good) is
   https://a-identity.mintlify.site/chains/stellar-passkey-recovery. The SOW 2 vaults
@@ -770,6 +777,7 @@ from published methods or verifiable on a public chain.
 | Stellar paywall kit (0.1.0, npm publishing pending) | https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall |
 | Stellar paywall guide | https://a-identity.mintlify.site/chains/stellar-paywall |
 | Stellar payee check | https://a-identity.xyz/api/stellar/payee-check (pass ?account= and &network=) |
+| Stellar seller receipts | https://a-identity.xyz/api/x402/stellar/receipts (optional ?payTo=, &network=, &limit= 1 to 200, &cursor=; settled payments only, newest first) |
 | Mainnet Readiness Checklist (Stellar) | https://a-identity.xyz/stellar/readiness |
 | Status | https://a-identity.xyz/status |
 | Terms and risk disclosure | https://a-identity.xyz/terms (Turkish: https://a-identity.xyz/tr/terms) |
