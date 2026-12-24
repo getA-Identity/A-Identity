@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { cn } from '../../lib/utils'
+import { Download } from 'lucide-react'
+import { nth } from '../site/Band'
+import { Button } from '../ui/button'
+import { Panel } from '../ui/panel'
 import { Coin, Rail } from '../site/Rail'
 import { Ring, type RingTone } from '../site/Ring'
 
@@ -21,7 +24,7 @@ export default function TokenAndRing() {
   const [w, setW] = useState(480)
   const [tone, setTone] = useState<RingTone>('violet')
   const lane = useRef<HTMLDivElement>(null)
-  const size = 132
+  const size = 168
 
   useEffect(() => {
     const el = lane.current
@@ -34,18 +37,18 @@ export default function TokenAndRing() {
   const now = TONES.find((t) => t.tone === tone)!
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <div className="flex flex-col overflow-hidden rounded-[32px] bg-card p-7 sm:p-9">
-        <h3 className="text-2xl font-semibold tracking-[-0.02em]">The token</h3>
-        <p className="mt-2 max-w-[38ch] text-[17px] leading-snug text-foreground/75">One payment. Round and even, so it can roll. Drag it along the rail.</p>
-        <div ref={lane} className="relative mt-auto pt-10">
+    <div className="grid gap-[var(--gap)] lg:grid-cols-2">
+      <Panel tone="lilac" className="rise flex flex-col overflow-hidden">
+        <h3 className="text-title font-semibold">The token</h3>
+        <p className="mt-3 max-w-[38ch] text-body text-foreground/80">One payment. Round and even, so it can roll. Drag it along the rail.</p>
+        <div ref={lane} className="group relative mt-auto pt-12">
           <div style={{ width: size, height: size, transform: `translateX(${x}px)` }} className="relative -mb-[3px]">
             <span aria-hidden="true" className="absolute bottom-[-2%] left-[14%] h-[7%] w-[72%] rounded-[50%] bg-black/30 blur-[5px]" />
-            <span className="block h-full w-full" style={{ transform: `rotate(${x / (size / 2)}rad)` }}>
+            <span className="block h-full w-full rounded-full group-has-[:focus-visible]:outline-3 group-has-[:focus-visible]:outline-offset-2 group-has-[:focus-visible]:outline-ring" style={{ transform: `rotate(${x / (size / 2)}rad)` }}>
               <Coin size={size} className="h-full w-full" />
             </span>
           </div>
-          <Rail height={20} />
+          <Rail height={24} />
           <input
             type="range"
             min={0}
@@ -55,43 +58,37 @@ export default function TokenAndRing() {
             onChange={(e) => setV(Number(e.target.value))}
             aria-label="Roll the token along the rail"
             aria-valuetext={`${Math.round(v)} percent of the way`}
-            className="absolute inset-x-0 bottom-0 h-[150px] w-full cursor-grab opacity-0 [touch-action:pan-y] active:cursor-grabbing"
+            className="absolute inset-x-0 bottom-0 h-[190px] w-full cursor-grab opacity-0 [touch-action:pan-y] active:cursor-grabbing"
           />
         </div>
-        <div className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
-          <a href="/scene/coin-640.webp" download className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline dark:text-[#b79cff]">
-            Download the token
-          </a>
-        </div>
-      </div>
-      <div className="flex flex-col rounded-[32px] bg-ink p-7 text-cream sm:p-9">
-        <h3 className="text-2xl font-semibold tracking-[-0.02em]">The ring</h3>
-        <p aria-live="polite" className="mt-2 max-w-[38ch] text-[17px] leading-snug text-cream/80">
+        <p className="mt-6">
+          <Button asChild>
+            <a href="/scene/coin-640.webp" download>
+              <Download size={16} aria-hidden="true" /> Download the token
+            </a>
+          </Button>
+        </p>
+      </Panel>
+      <Panel tone="ink" className="rise flex flex-col" style={nth(1)}>
+        <h3 className="text-title font-semibold">The ring</h3>
+        <p aria-live="polite" className="mt-3 max-w-[38ch] text-body text-foreground/80">
           {now.name}: {now.use}.
         </p>
-        <div className="mx-auto mt-6 w-[min(100%,250px)]">
-          <Ring tone={tone} tones={['violet', 'ok', 'careful', 'stop']} sizes="250px">
-            <Coin size={180} className="absolute left-[9.5%] top-[9.5%] h-[81%] w-[81%]" />
+        <div className="mx-auto mt-6 w-[min(100%,300px)]">
+          <Ring tone={tone} tones={['violet', 'ok', 'careful', 'stop']} sizes="300px">
+            <Coin size={220} className="absolute left-[9.5%] top-[9.5%] h-[81%] w-[81%]" />
           </Ring>
         </div>
-        <ul className="mt-7 flex flex-wrap justify-center gap-1.5">
+        <ul className="mt-auto flex flex-wrap justify-center gap-1 pt-6">
           {TONES.map((t) => (
             <li key={t.tone}>
-              <button
-                type="button"
-                onClick={() => setTone(t.tone)}
-                aria-pressed={tone === t.tone}
-                className={cn(
-                  'min-h-11 rounded-full px-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#a884ff]',
-                  tone === t.tone ? 'bg-cream text-ink' : 'text-cream/85 hover:bg-white/10',
-                )}
-              >
+              <Button type="button" variant={tone === t.tone ? 'inverse' : 'ghost'} aria-pressed={tone === t.tone} onClick={() => setTone(t.tone)}>
                 {t.name}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
-      </div>
+      </Panel>
     </div>
   )
 }

@@ -40,7 +40,7 @@ export default function ChainLogo({
     <span
       className={cn(
         'grid shrink-0 place-items-center overflow-hidden rounded-full',
-        INK_DISC.has(id) ? 'bg-ink' : 'bg-white',
+        INK_DISC.has(id) ? 'bg-[#192837]' : 'bg-[#fff]',
         className,
       )}
       style={{ width: size, height: size }}

@@ -15,10 +15,20 @@ import '../../../styles/vault.css'
 
 export type ReadingFigure = { label: string; value: ReactNode; unit?: string; note?: ReactNode }
 
-/** The first sentence is the answer, and what follows it is read after. */
+/** Longer than this and the answer no longer fits the large type in three lines. */
+const LARGE = 72
+
+/**
+ * The first sentence is the answer, and what follows it is read after. A long first sentence is
+ * cut at its first comma after the point, and the rest of it goes on in the smaller type.
+ */
 function split(text: string): [string, string] {
   const at = text.search(/[.:] (?=[A-Z])/)
-  return at < 0 ? [text, ''] : [text.slice(0, at + 1), text.slice(at + 2)]
+  const [first, rest] = at < 0 ? [text, ''] : [text.slice(0, at + 1), text.slice(at + 2)]
+  const comma = first.indexOf(', ', 40)
+  if (first.length <= LARGE || comma < 0) return [first, rest]
+  const tail = first.slice(comma + 2)
+  return [`${first.slice(0, comma)}.`, `${tail[0].toUpperCase()}${tail.slice(1)}${rest ? ` ${rest}` : ''}`]
 }
 
 export default function VaultReading({
@@ -64,25 +74,28 @@ export default function VaultReading({
   }, [to])
 
   return (
-    <section aria-label="Can the agent pay" className="vault-ink dark relative overflow-hidden rounded-[30px] bg-ink px-[var(--pad)] pt-7 text-cream sm:pt-9">
-      <div className="grid gap-x-6 xl:grid-cols-[minmax(0,1fr)_400px]">
+    <section aria-label="Can the agent pay" className="vault-ink tone tone-ink relative overflow-hidden rounded-panel px-[var(--pad)] pt-7 sm:pt-8">
+      <div className="grid gap-x-6 xl:grid-cols-[minmax(0,1fr)_392px]">
         <div className="relative z-10 xl:pb-24">
-          <div className="flex flex-wrap items-center gap-2">{state}</div>
-          <p className="mt-5">
-            <span className={cn('block font-semibold tracking-[-0.028em]', answer.length > 70 ? 'max-w-[34ch] text-[clamp(1.375rem,1.2rem+0.8vw,1.75rem)] leading-[1.18]' : 'max-w-[24ch] text-[clamp(1.5rem,1.2rem+1.3vw,2.125rem)] leading-[1.12]')}>{answer}</span>
-            {more && <span className="mt-3 block max-w-[56ch] text-[17px] leading-relaxed text-cream/85">{more}</span>}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h3 className="text-body font-medium text-foreground/80">May the agent pay right now?</h3>
+            <span className="flex flex-wrap items-center gap-2">{state}</span>
+          </div>
+          <p className="mt-4">
+            <span className={cn('block font-semibold [text-wrap:balance]', answer.length > LARGE ? 'max-w-[32ch] text-title' : 'max-w-[20ch] text-section')}>{answer}</span>
+            {more && <span className="mt-4 block max-w-[52ch] text-body text-foreground/85">{more}</span>}
           </p>
-          {aside && <p className="mt-3 max-w-[56ch] text-[16px] leading-relaxed text-cream/80">{aside}</p>}
+          {aside && <p className="mt-3 max-w-[52ch] text-body text-foreground/80">{aside}</p>}
           <dl className="mt-8 grid max-w-[460px] grid-cols-2 gap-x-6 gap-y-7 sm:gap-x-10">
             {figures.map((f) => (
               <div key={f.label} className="flex min-w-0 flex-col-reverse justify-end">
-                <dt className="mt-1.5 max-w-[20ch] text-[15px] leading-snug text-cream/80">
+                <dt className="mt-1.5 max-w-[20ch] text-small leading-snug text-foreground/80">
                   {f.label}
-                  {f.note && <span className="block text-cream/70">{f.note}</span>}
+                  {f.note && <span className="block text-foreground/75">{f.note}</span>}
                 </dt>
-                <dd className="text-[28px] font-semibold leading-none tracking-[-0.03em] tabular-nums">
+                <dd className="text-title font-semibold tabular-nums">
                   {f.value}
-                  {f.unit && <span className="ml-1.5 text-[16px] font-medium tracking-normal text-cream/80">{f.unit}</span>}
+                  {f.unit && <span className="ml-1.5 text-body font-medium text-foreground/80">{f.unit}</span>}
                 </dd>
               </div>
             ))}
@@ -108,19 +121,19 @@ export default function VaultReading({
         </span>
       </div>
 
-      <dl className="mt-5 flex items-start justify-between gap-x-8 text-[15px] leading-snug">
+      <dl className="mt-5 flex items-start justify-between gap-x-8 text-small leading-snug">
         <div className="flex max-w-[34ch] flex-col-reverse justify-end">
-          <dt className="mt-1 text-cream/80">{spentLabel}</dt>
-          <dd className="text-[19px] font-semibold tracking-[-0.015em] tabular-nums">{spent}</dd>
+          <dt className="mt-1 text-foreground/80">{spentLabel}</dt>
+          <dd className="text-sub font-semibold tabular-nums">{spent}</dd>
         </div>
         <div className="flex shrink-0 flex-col-reverse justify-end text-right">
-          <dt className="mt-1 max-w-[18ch] text-cream/80">{limitLabel}</dt>
-          <dd className={cn('text-[19px] font-semibold tracking-[-0.015em] tabular-nums', share === null && 'text-warn')}>{limit}</dd>
+          <dt className="mt-1 max-w-[18ch] text-foreground/80">{limitLabel}</dt>
+          <dd className={cn('text-sub font-semibold tabular-nums', share === null && 'text-warn')}>{limit}</dd>
         </div>
       </dl>
-      <p className="mt-3 text-[15px] leading-snug text-cream/75">{resets}</p>
+      <p className="mt-3 text-small leading-snug text-foreground/75">{resets}</p>
 
-      <div className="mt-7 border-t border-white/15 py-5 text-[15px] leading-relaxed text-cream/80">
+      <div className="mt-6 border-t border-border py-5 text-small text-foreground/80">
         {foot}
         <div className="mt-3">{stamp}</div>
       </div>

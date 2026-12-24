@@ -299,15 +299,15 @@ export default function ConsoleTour({
           scroll. Hidden until the first measurement places it. */}
       <div
         ref={spotRef}
-        className="cn-tour-spot absolute left-0 top-0 rounded-[24px] ring-[3px] ring-accent dark:ring-[#a884ff]"
-        style={{ visibility: 'hidden', boxShadow: '0 0 0 3px var(--accent), 0 0 0 9999px rgba(15, 26, 38, 0.6)' }}
+        className="cn-tour-spot absolute left-0 top-0 rounded-panel ring-[3px] ring-ring"
+        style={{ visibility: 'hidden', boxShadow: '0 0 0 9999px rgba(15, 26, 38, 0.6)' }}
       />
 
       {/* The card is a new element at every step, so its entrance plays again; the frame loop
           writes its place in the same pass as the light. */}
-      <div key={idx} ref={cardRef} className="cn-pop-in absolute rounded-[24px] bg-card p-5 shadow-[0_24px_60px_-20px_rgba(15,26,38,0.6)]" style={{ visibility: 'hidden', width: CARD_W }}>
+      <div key={idx} ref={cardRef} className="cn-pop-in absolute rounded-panel bg-card p-5 shadow-[0_24px_60px_-20px_rgba(15,26,38,0.6)]" style={{ visibility: 'hidden', width: CARD_W }}>
         <div className="flex items-start justify-between gap-3">
-          <p className="pt-2 text-[15px] tabular-nums text-foreground/75">
+          <p className="pt-2 text-small tabular-nums text-foreground/75">
             {idx + 1} of {steps.length}
           </p>
           <Button type="button" variant="ghost" size="icon" onClick={finish} aria-label="Skip the tour" className="-mr-2 -mt-2">
@@ -315,8 +315,8 @@ export default function ConsoleTour({
           </Button>
         </div>
         <div aria-live="polite">
-          <h3 className="mt-1 text-xl font-semibold leading-tight tracking-[-0.02em]">{step.title}</h3>
-          <p className="mt-2 text-base leading-relaxed text-foreground/80">{step.body}</p>
+          <h3 className="mt-1 text-sub font-semibold">{step.title}</h3>
+          <p className="mt-2 text-body text-foreground/80">{step.body}</p>
         </div>
         <div className="mt-5 flex items-center gap-2">
           <Button type="button" data-tour-next onClick={() => (last ? finish() : setIdx((i) => i + 1))}>

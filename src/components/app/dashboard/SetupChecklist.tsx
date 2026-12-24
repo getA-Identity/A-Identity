@@ -4,6 +4,7 @@ import { RailSteps } from '../../site/RailSteps'
 import { Button } from '../../ui/button'
 import { DisplayHeading } from '../../ui/display'
 import { Panel } from '../../ui/panel'
+import { Skeleton } from '../../ui/skeleton'
 import TextLink from '../TextLink'
 
 /**
@@ -27,12 +28,12 @@ export default function SetupChecklist({ steps }: { steps: Step[] }) {
   const next = steps.find((s) => !s.done && !s.blockedBy)
 
   return (
-    <Panel className="h-full">
+    <Panel className="rise h-full">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <DisplayHeading size="sub" as="h2">
+        <DisplayHeading size="title" as="h2">
           Get your agent running
         </DisplayHeading>
-        <span className="text-[15px] tabular-nums text-foreground/75">
+        <span className="text-small tabular-nums text-foreground/75">
           {doneCount} of {steps.length} done
         </span>
       </div>
@@ -61,18 +62,35 @@ export default function SetupChecklist({ steps }: { steps: Step[] }) {
   )
 }
 
+/** The room of the list while the account is being read. */
+export function SetupLoading() {
+  return (
+    <Panel className="h-full min-h-[560px]" role="status" aria-label="Reading the setup">
+      <Skeleton className="h-8 w-64 max-w-full" />
+      <div className="mt-8 grid gap-10">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="flex items-center gap-5">
+            <Skeleton className="h-6 w-6 shrink-0 rounded-full" />
+            <Skeleton className="h-6 w-full max-w-[220px]" />
+          </div>
+        ))}
+      </div>
+    </Panel>
+  )
+}
+
 /** All of it done: one line, and the three things it left behind, each a way to its screen. */
 export function SetupDone({ facts }: { facts: { label: string; to: string }[] }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-base">
-      <span className="inline-flex items-center gap-2.5 font-medium">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-panel bg-card px-6 py-4 text-small sm:px-8">
+      <span className="inline-flex items-center gap-2.5 text-body font-medium">
         <span aria-hidden="true" className="grid h-6 w-6 place-items-center rounded-full bg-foreground text-background">
           <Check size={14} strokeWidth={3} />
         </span>
         Setup is done.
       </span>
       {facts.map((f) => (
-        <Link key={f.to} to={f.to} className="inline-flex min-h-9 items-center text-foreground/80 underline decoration-foreground/25 underline-offset-[6px] hover:decoration-foreground">
+        <Link key={f.to} to={f.to} className="inline-flex min-h-11 items-center rounded-lg text-foreground/80 underline decoration-foreground/25 underline-offset-[6px] hover:decoration-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
           {f.label}
         </Link>
       ))}

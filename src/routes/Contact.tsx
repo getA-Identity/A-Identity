@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, CircleAlert } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
 import PageStage from '../components/site/PageStage'
-import { LivingOwl } from '../components/site/LivingOwl'
+import { Band, BandHead, Split, nth } from '../components/site/Band'
+import OwlWindow from '../components/brandkit/OwlWindow'
 import { OwlOnDisc, OwlSwitch, type OwlPose } from '../components/site/Owl'
 import { Coin, Rail } from '../components/site/Rail'
 import { RingPictures } from '../components/site/Ring'
@@ -21,7 +22,7 @@ import {
   submitFeedback,
   type FeedbackDraft,
 } from '../lib/feedback'
-import '../styles/entry.css'
+import '../styles/company.css'
 
 /**
  * The server allows 2000 characters for the whole message, and the name and the topic lead it.
@@ -60,15 +61,19 @@ const ABOUT: Record<Topic, { ask: string; note: string; quick?: { before: string
   'Something else': { ask: 'How can we help?', note: 'Anything that fits nowhere above.' },
 }
 
+/** One of the four ways round the form: equal blocks, each one a link as a whole. */
+const tile =
+  'rise block-hit group flex h-full min-h-[172px] flex-col justify-between gap-6 sm:min-h-[220px] lg:min-h-[264px] rounded-panel p-6 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:p-8'
+
 /** The people behind the inboxes, for someone who would rather write to one of them. */
 const PEOPLE = [
-  { label: 'Aybars Dorman, CEO', address: CONTACT.ceo },
-  { label: 'Meriç Cintosun, CTO', address: 'meric@a-identity.xyz' },
-  { label: 'Müge Ayşe Polat, Head of Brand and Strategy', address: 'muge@a-identity.xyz' },
+  { name: 'Aybars Dorman', role: 'CEO', address: CONTACT.ceo },
+  { name: 'Meriç Cintosun', role: 'CTO', address: 'meric@a-identity.xyz' },
+  { name: 'Müge Ayşe Polat', role: 'Head of Brand and Strategy', address: 'muge@a-identity.xyz' },
 ]
 
 const linkClass =
-  'rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-[#b79cff]'
+  'rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
 
 type Phase =
   | { name: 'idle' }
@@ -81,12 +86,12 @@ type Phase =
 function Field({ id, label, error, children }: { id: string; label: ReactNode; error?: string | false; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-[17px] font-medium leading-snug">
+      <label htmlFor={id} className="mb-2 block text-body font-medium">
         {label}
       </label>
       {children}
       {error && (
-        <p id={`${id}-error`} role="alert" className="mt-2 flex items-start gap-2 text-[15px] font-medium leading-snug text-danger">
+        <p id={`${id}-error`} role="alert" className="mt-2 flex items-start gap-2 text-small font-medium text-danger">
           <CircleAlert size={17} aria-hidden="true" className="mt-px shrink-0" />
           {error}
         </p>
@@ -107,9 +112,9 @@ export function Outcome({ phase, mailto, onAgain, headingRef }: { phase: Exclude
         <OwlOnDisc className="mx-auto -mb-[3px] w-fit">
           <OwlSwitch pose={POSE[phase.name]} poses={POSES} width={big ? 200 : 140} />
         </OwlOnDisc>
-        <Rail height={12} className="rounded-[3px]" />
+        <Rail height={16} />
       </div>
-      <div className="max-w-[46ch] text-[17px] leading-relaxed text-foreground/80">
+      <div className="max-w-[46ch] text-body text-foreground/80">
         {phase.name === 'sending' && <p role="status">Sending your message.</p>}
         {phase.name === 'sent' && (
           <div role="status">
@@ -150,27 +155,32 @@ export function Outcome({ phase, mailto, onAgain, headingRef }: { phase: Exclude
 function Topics({ topic, onPick, disabled }: { topic: Topic; onPick: (t: Topic) => void; disabled: boolean }) {
   return (
     <fieldset disabled={disabled} className="min-w-0">
-      <legend className="mb-9 sm:mb-11">
-        <DisplayHeading as="h2">
-          What is it about?
-        </DisplayHeading>
+      <legend className="band-head">
+        <DisplayHeading as="h2">What is it about?</DisplayHeading>
       </legend>
-      <ul className="shelf grid-cols-2 gap-x-3 gap-y-[40px] sm:grid-cols-3 lg:grid-cols-6 lg:gap-x-4">
-        {TOPICS.map((t) => (
+      <ul className="shelf grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+        {TOPICS.map((t, i) => (
           <li key={t}>
-            <label className="topic group flex h-[126px] cursor-pointer flex-col justify-between rounded-t-[26px] bg-card p-4 transition-colors duration-150 hover:bg-foreground/[0.1] has-[:checked]:bg-ink has-[:checked]:text-cream dark:has-[:checked]:bg-[#2c4259] has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring sm:h-[158px] sm:p-5">
+            {/* The transparent outline is for high contrast mode, which paints it and drops the ring. */}
+            <label
+              className={cn(
+                'topic rise block-hit flex h-[164px] cursor-pointer flex-col justify-between rounded-t-panel p-5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-transparent has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background sm:h-[208px]',
+                topic === t ? 'tone tone-violet' : 'bg-card text-card-foreground hover:bg-row',
+              )}
+              style={nth(i % 6)}
+            >
               <input type="radio" name="topic" value={t} checked={topic === t} onChange={() => onPick(t)} className="sr-only" />
               <span aria-hidden="true" className="topic-window -ml-1 -mt-1">
-                <span className="absolute inset-[9%] overflow-hidden rounded-full group-has-[:checked]:bg-[#0f1a26]">
+                <span className={cn('absolute inset-[9%] overflow-hidden rounded-full', topic === t && 'gate-window')}>
                   <span className="topic-token">
-                    <Coin size={40} className="h-full w-full" />
+                    <Coin size={52} className="h-full w-full" />
                   </span>
                 </span>
                 <span className="topic-ring absolute inset-0">
-                  <RingPictures tone="violet" tones={['violet']} sizes="52px" />
+                  <RingPictures tone="violet" tones={['violet']} sizes="64px" />
                 </span>
               </span>
-              <span className="text-[17px] sm:max-w-[9ch] sm:text-[19px] font-semibold leading-[1.12] tracking-[-0.018em]">{t}</span>
+              <span className="text-body font-semibold leading-tight sm:max-w-[9ch] sm:text-sub">{t}</span>
             </label>
           </li>
         ))}
@@ -267,83 +277,48 @@ export default function Contact() {
   const flag = (id: string, error: string | false) => (tried && error ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})
   const bad = (error: string | false) => tried && error && 'border-danger hover:border-danger'
 
-  // The ways that are not this form. The calendar is a link because a Google booking page does not
-  // render inside an iframe.
-  const others = (
-    <div className="flex flex-col self-end">
-      <h2 className="text-[clamp(1.5rem,1.3rem+0.8vw,2rem)] font-semibold leading-[1.1] tracking-[-0.024em]">Or skip the form.</h2>
-      <dl className="mb-8 mt-3 divide-y divide-foreground/15">
-        {PEOPLE.map((p) => (
-          <div key={p.address} className="py-3.5 text-[17px] leading-snug">
-            <dt className="text-foreground/80">{p.label}</dt>
-            <dd className="mt-1">
-              <a href={`mailto:${p.address}`} className={cn(linkClass, 'break-hash')}>
-                {p.address}
-              </a>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <a
-        href={MEETING_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex min-h-[300px] flex-col justify-between rounded-t-[32px] bg-ink p-8 text-cream transition-colors duration-150 hover:bg-[#213549] focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#a884ff]"
-      >
-        <span>
-          <span className="block text-[clamp(1.75rem,1.4rem+1.4vw,2.375rem)] font-semibold leading-[1.06] tracking-[-0.03em]">Book a call.</span>
-          <span className="mt-3 block max-w-[26ch] text-[17px] leading-relaxed text-cream/85">Pick a time that suits you. The calendar is a Google page and opens in a new tab.</span>
-        </span>
-        <span className="inline-flex items-center gap-2 text-[17px] font-medium">
-          Open the calendar <ArrowUpRight size={18} aria-hidden="true" />
-        </span>
-      </a>
-    </div>
-  )
-  const columns = 'grid gap-x-20 gap-y-16 lg:grid-cols-[minmax(0,1fr)_380px]'
-
   return (
     <ThemeScope className="min-h-screen">
       <main>
         <PageStage
+          tone="lilac"
           title="Talk to a human."
           lede={
             <>
               Write to us below, or send an email to{' '}
-              <a href={`mailto:${CONTACT.agents}`} className={linkClass}>
-                {CONTACT.agents}
+              <a href={`mailto:${CONTACT.hello}`} className={linkClass}>
+                {CONTACT.hello}
               </a>
               .
             </>
           }
-          prop={{ node: <LivingOwl className="w-[min(78vw,320px)] lg:w-[420px]" /> }}
+          prop={{ node: <OwlWindow /> }}
         />
 
-        <section aria-label="Write to us" className="relative overflow-x-clip px-5 pt-10 sm:px-8 sm:pt-14">
-          <div className="mx-auto max-w-[1160px]">
-            {phase.name === 'sent' ? (
-              <div className={columns}>
-                <div className="self-center">
-                  <Outcome phase={phase} mailto="" onAgain={reset} headingRef={sentRef} />
-                </div>
-                {others}
-              </div>
-            ) : (
-              <form onSubmit={onSubmit} noValidate>
-                <Topics
-                  topic={topic}
-                  disabled={sending}
-                  onPick={(t) => {
-                    setTopic(t)
-                    edited()
-                  }}
-                />
+        {phase.name === 'sent' ? (
+          <Band tone="white" label="Write to us">
+            <Outcome phase={phase} mailto="" onAgain={reset} headingRef={sentRef} />
+          </Band>
+        ) : (
+          <form onSubmit={onSubmit} noValidate aria-label="Write to us">
+            <Band as="div" tone="cream" stand>
+              <Topics
+                topic={topic}
+                disabled={sending}
+                onPick={(t) => {
+                  setTopic(t)
+                  edited()
+                }}
+              />
+            </Band>
 
-                <p className="mt-8 text-[17px] leading-relaxed text-foreground/80">
-                  {about.note}
-                  {about.quick && (
-                    <>
-                      {' '}
+            <Band as="div" tone="white">
+              <Split
+                title={topic}
+                lede={about.note}
+                aside={
+                  about.quick && (
+                    <p className="text-body text-foreground/80">
                       {about.quick.before}{' '}
                       {about.quick.to ? (
                         <Link to={about.quick.to} className={linkClass}>
@@ -354,112 +329,125 @@ export default function Contact() {
                           {about.quick.label}
                         </a>
                       )}
-                    </>
-                  )}
-                </p>
-
-                <div className={cn(columns, 'mt-10 sm:mt-12')}>
-                  <div className="flex max-w-[680px] flex-col gap-6 pb-4 lg:pb-14">
-                    <div className="grid gap-6 sm:grid-cols-2 sm:gap-5">
-                      <Field id="contact-name" label="Your name" error={tried && wrong.name}>
-                        <Input
-                          ref={nameRef}
-                          id="contact-name"
-                          autoComplete="name"
-                          required
-                          maxLength={NAME_MAX}
-                          value={name}
-                          onChange={(e) => {
-                            setName(e.target.value)
-                            edited()
-                          }}
-                          disabled={sending}
-                          className={cn(bad(wrong.name))}
-                          {...flag('contact-name', wrong.name)}
-                        />
-                      </Field>
-                      <Field id="contact-email" label="Your email" error={tried && wrong.email}>
-                        <Input
-                          ref={emailRef}
-                          id="contact-email"
-                          type="email"
-                          autoComplete="email"
-                          required
-                          maxLength={EMAIL_MAX}
-                          value={email}
-                          onChange={(e) => {
-                            setEmail(e.target.value)
-                            setEmailOdd(e.target.validity.typeMismatch)
-                            edited()
-                          }}
-                          disabled={sending}
-                          className={cn(bad(wrong.email))}
-                          {...flag('contact-email', wrong.email)}
-                        />
-                      </Field>
-                    </div>
-                    <Field id="contact-message" label={about.ask} error={tried && wrong.message}>
-                      <textarea
-                        ref={messageRef}
-                        id="contact-message"
-                        rows={6}
-                        required
-                        minLength={FEEDBACK_MESSAGE_MIN}
-                        maxLength={FEEDBACK_MESSAGE_MAX - 200}
-                        value={message}
-                        onChange={(e) => {
-                          setMessage(e.target.value)
-                          edited()
-                        }}
-                        disabled={sending}
-                        className={cn(
-                          'block min-h-[168px] w-full resize-y rounded-2xl border border-foreground/20 bg-card px-4 py-3 text-[17px] leading-relaxed text-foreground transition-colors duration-150 hover:border-foreground/35 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50',
-                          bad(wrong.message),
-                        )}
-                        {...flag('contact-message', wrong.message)}
-                      />
-                    </Field>
-                    {/* The honeypot: hidden from people, so only a bot fills it. */}
-                    <input
-                      type="text"
-                      name="website"
-                      tabIndex={-1}
-                      autoComplete="off"
-                      aria-hidden="true"
-                      className="hidden"
-                      value={website}
-                      onChange={(e) => setWebsite(e.target.value)}
+                    </p>
+                  )
+                }
+              >
+                <div className="flex flex-col gap-6">
+                  <Field id="contact-name" label="Your name" error={tried && wrong.name}>
+                    <Input
+                      ref={nameRef}
+                      id="contact-name"
+                      autoComplete="name"
+                      required
+                      maxLength={NAME_MAX}
+                      value={name}
+                      onChange={(e) => {
+                        setName(e.target.value)
+                        edited()
+                      }}
+                      disabled={sending}
+                      className={cn(bad(wrong.name))}
+                      {...flag('contact-name', wrong.name)}
                     />
-                    <div>
-                      <Button type="submit" size="lg" disabled={sending} aria-busy={sending} className="w-full sm:w-auto sm:min-w-[180px]">
-                        {sending ? 'Sending' : 'Send message'}
-                      </Button>
-                    </div>
-                    {phase.name !== 'idle' && <Outcome phase={phase} mailto={feedbackMailto(draft())} onAgain={reset} />}
-                    <p className="max-w-[62ch] text-[15px] leading-relaxed text-foreground/70">
-                      This goes to the team inbox, {CONTACT.hello}. With it we send the page, your browser details,
-                      your account if you are signed in, and a hashed connection marker. Never your IP address.
+                  </Field>
+                  <Field id="contact-email" label="Your email" error={tried && wrong.email}>
+                    <Input
+                      ref={emailRef}
+                      id="contact-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      maxLength={EMAIL_MAX}
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        setEmailOdd(e.target.validity.typeMismatch)
+                        edited()
+                      }}
+                      disabled={sending}
+                      className={cn(bad(wrong.email))}
+                      {...flag('contact-email', wrong.email)}
+                    />
+                  </Field>
+                  <Field id="contact-message" label={about.ask} error={tried && wrong.message}>
+                    <textarea
+                      ref={messageRef}
+                      id="contact-message"
+                      rows={6}
+                      required
+                      minLength={FEEDBACK_MESSAGE_MIN}
+                      maxLength={FEEDBACK_MESSAGE_MAX - 200}
+                      value={message}
+                      onChange={(e) => {
+                        setMessage(e.target.value)
+                        edited()
+                      }}
+                      disabled={sending}
+                      className={cn(
+                        'block min-h-[188px] w-full resize-y rounded-card border border-foreground/20 bg-card px-4 py-3 text-base text-foreground transition-colors duration-150 hover:border-foreground/35 focus:border-accent focus:outline-hidden focus:ring-2 focus:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50',
+                        bad(wrong.message),
+                      )}
+                      {...flag('contact-message', wrong.message)}
+                    />
+                  </Field>
+                  {/* The honeypot: hidden from people, so only a bot fills it. */}
+                  <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={website} onChange={(e) => setWebsite(e.target.value)} />
+                  <div className="flex flex-col gap-x-6 gap-y-4 sm:flex-row sm:items-start">
+                    <Button type="submit" size="lg" disabled={sending} aria-busy={sending} className="w-full shrink-0 sm:w-auto sm:min-w-[180px]">
+                      {sending ? 'Sending' : 'Send message'}
+                    </Button>
+                    <p className="max-w-[62ch] text-small text-foreground/75">
+                      This goes to our team inbox, {CONTACT.hello}. We also send the page you wrote from, your browser details, your account if you are signed in, and a coded mark of your connection. The mark is not your IP address.
                     </p>
                   </div>
-                  {others}
+                  {phase.name !== 'idle' && <Outcome phase={phase} mailto={feedbackMailto(draft())} onAgain={reset} />}
                 </div>
-              </form>
-            )}
-          </div>
-          <Rail height={20} className="-mx-5 w-auto sm:-mx-8" />
-          <div className="mx-auto max-w-[1160px] pt-10">
-            <p className="text-[17px] text-foreground/80">
-              To look someone up yourself, the explorer is open to everyone.{' '}
-              <Link to="/explorer" className={cn(linkClass, 'whitespace-nowrap')}>
-                Look up an agent
-              </Link>
-            </p>
-          </div>
-        </section>
+              </Split>
+            </Band>
+          </form>
+        )}
 
+        <Band tone="violet">
+          <BandHead title="Or skip the form." lede="Write to one of us, or pick a time and talk." />
+          <ul className="grid gap-[var(--gap)] sm:grid-cols-2 lg:grid-cols-4">
+            {PEOPLE.map((p, i) => (
+              <li key={p.address}>
+                <a href={`mailto:${p.address}`} style={nth(i)} className={cn(tile, 'bg-card text-card-foreground')}>
+                  <span>
+                    <span className="block text-title font-semibold">{p.name}</span>
+                    <span className="mt-2 block text-body">{p.role}</span>
+                  </span>
+                  <span className="break-hash text-body font-medium underline decoration-current/50 underline-offset-4 group-hover:decoration-current">{p.address}</span>
+                </a>
+              </li>
+            ))}
+            {/* A link, because a Google booking page does not render inside an iframe. */}
+            <li>
+              <a href={MEETING_URL} target="_blank" rel="noopener noreferrer" style={nth(3)} className={cn(tile, 'tone tone-ink')}>
+                <span>
+                  <span className="block text-title font-semibold">Book a call.</span>
+                  <span className="mt-2 block text-body text-foreground/85">The calendar is a Google page and opens in a new tab.</span>
+                </span>
+                <span className="inline-flex items-center gap-2 text-body font-medium">
+                  Open the calendar <ArrowUpRight size={18} aria-hidden="true" className="transition-[translate] duration-200 group-hover:translate-x-1 motion-reduce:transition-none" />
+                </span>
+              </a>
+            </li>
+          </ul>
+        </Band>
+
+        <Band tone="cream" size="tight">
+          <p className="text-lead text-foreground/80">
+            To look someone up yourself, the explorer is open to everyone.{' '}
+            <Link to="/explorer" className={cn(linkClass, 'whitespace-nowrap')}>
+              Look up an agent
+            </Link>
+          </p>
+        </Band>
       </main>
 
-      <SiteFooter />
+      <SiteFooter owl={false} />
     </ThemeScope>
   )
 }

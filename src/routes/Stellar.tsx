@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, Loader2 } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, CircleAlert, Loader2 } from 'lucide-react'
 import Plainly from '../components/network/Plainly'
 import SiteFooter from '../components/sections/SiteFooter'
+import { Band, BandHead, nth, Split } from '../components/site/Band'
 import { Fold, Folds } from '../components/site/Fold'
 import { Notice } from '../components/site/Notice'
-import { ObjectPicture } from '../components/site/ObjectPicture'
+import { StandingObject } from '../components/site/ObjectPicture'
+import { OwlOnDisc, OwlSwitch, type OwlPose } from '../components/site/Owl'
 import PageStage from '../components/site/PageStage'
+import { Rail } from '../components/site/Rail'
 import { RailSteps, type RailStep } from '../components/site/RailSteps'
+import StopsNav, { type PageStop } from '../components/site/StopsNav'
 import ThemeScope from '../components/ThemeScope'
-import { DisplayHeading, Lede } from '../components/ui/display'
-import { SectionShell } from '../components/ui/section'
+import { Button } from '../components/ui/button'
 import AddDevice from '../components/stellar/AddDevice'
 import { AddressLink, BTN, BTN_QUIET, Chip, INPUT, LABEL, TxLink, WELL } from '../components/stellar/bits'
 import { money, shortId } from '../components/stellar/format'
@@ -172,7 +175,7 @@ function StepCard({
   const open = wish?.status === status ? wish.open : turn || (status !== 'locked' && status !== 'ready')
   return (
     <>
-      <p className="max-w-[60ch]">{lede}</p>
+      <p className="max-w-[66ch]">{lede}</p>
       <details
         open={open}
         onToggle={(e) => {
@@ -180,11 +183,11 @@ function StepCard({
           if (now !== open) setWish({ status, open: now })
         }}
         className={cn(
-          'fold group mt-4 rounded-[24px] border bg-card text-foreground transition-colors duration-150',
+          'fold group mt-5 rounded-panel border bg-card text-foreground transition-colors duration-150',
           status === 'done' ? 'border-ok/35' : status === 'stopped' ? 'border-warn/35' : status === 'locked' ? 'border-border' : 'border-accent/35',
         )}
       >
-        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-[24px] py-2 pl-5 pr-3 text-[16px] font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:pl-6 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-[60px] cursor-pointer list-none items-center gap-3 rounded-panel py-2 pl-5 pr-3 text-body font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:pl-8 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1 text-foreground/80">{status === 'locked' ? waits : status === 'ready' && !turn ? 'Ready when you are' : SAYS[status]}</span>
           {chip}
           <span aria-hidden="true" className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-foreground/[0.07] transition-colors duration-150 group-hover:bg-foreground/[0.12]">
@@ -192,14 +195,25 @@ function StepCard({
             <span className="absolute h-3.5 w-[2px] rounded bg-current transition-transform duration-300 ease-[var(--ease-enter)] group-open:rotate-90 motion-reduce:transition-none" />
           </span>
         </summary>
-        {/* The backend's own reasons are short and small in the markup; here they read at 15 px. */}
-        <fieldset disabled={status === 'locked'} className="min-w-0 px-4 pb-6 pt-2 text-[16px] sm:px-6 [&_.text-xs]:text-[15px] [&_.text-xs]:leading-relaxed">
+        {/* The backend's own reasons are small in the markup; here they take the site's small size. */}
+        <fieldset disabled={status === 'locked'} className="min-w-0 px-5 pb-6 pt-2 text-body sm:px-8 sm:pb-8 [&_.text-xs]:text-small">
           {children}
         </fieldset>
       </details>
     </>
   )
 }
+
+/** The owl beside the steps says what our own check answered, and nothing about anybody's payment. */
+const DECISION_OWL: Record<Decision, OwlPose> = { ALLOW: 'ok', WARN: 'careful', DENY: 'stop' }
+const STEP_OWLS: readonly OwlPose[] = ['neutral', 'down', 'ok', 'careful', 'stop']
+
+const STOPS: readonly PageStop[] = [
+  { id: 'before', label: 'Before you start' },
+  { id: 'steps', label: 'The eight steps' },
+  { id: 'receipts', label: 'Your receipts' },
+  { id: 'plainly', label: 'Stated plainly' },
+]
 
 const DECISION_TONE: Record<Decision, 'ok' | 'warn' | 'danger'> = { ALLOW: 'ok', WARN: 'warn', DENY: 'danger' }
 
@@ -614,7 +628,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                   </div>
                 )}
                 {pending && (
-                  <div className="grid gap-3 rounded-[20px] bg-warn/10 p-4 sm:p-5">
+                  <div className="grid gap-3 rounded-card bg-warn/10 p-4 sm:p-5">
                     <AddressLink
                       net={net}
                       value={pending.contractId}
@@ -637,9 +651,9 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                 </div>
               </div>
             )}
-            {errors.account && <p className="mt-3 text-[15px] leading-relaxed text-danger">{errors.account}</p>}
+            {errors.account && <p className="mt-3 text-small text-danger">{errors.account}</p>}
             {pending && accountUnconfirmed && !errors.account && busy !== 'account' && (
-              <p className="mt-3 text-[15px] leading-relaxed text-warn">
+              <p className="mt-3 text-small text-warn">
                 The deploy was submitted and was not in a ledger yet when the wait ran out, so it may still land. Check the link
                 before you press Finish deploying it: if it landed, sign in instead; a second deploy of an account
                 that already exists is refused and costs nothing.{' '}
@@ -647,7 +661,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
               </p>
             )}
             {pending && !accountUnconfirmed && !errors.account && busy !== 'account' && (
-              <p className="mt-3 text-[15px] leading-relaxed text-warn">The passkey exists on your device, but its account is not deployed yet.</p>
+              <p className="mt-3 text-small text-warn">The passkey exists on your device, but its account is not deployed yet.</p>
             )}
           </StepCard>
       ),
@@ -734,26 +748,26 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                     {busy === 'vault' ? 'Checking your account and deploying...' : 'Deploy the vault'}
                   </button>
                   {defaults && (
-                    <span className="text-[15px] leading-relaxed text-foreground/75">
+                    <span className="text-small text-foreground/75">
                       Seeded with {money(defaults.seedUsd)} {usdcWord} so it can pay.
                     </span>
                   )}
-                  {account && !accepted && <span className="text-[15px] leading-relaxed text-warn">Tick the box in step 2 first.</span>}
+                  {account && !accepted && <span className="text-small text-warn">Tick the box in step 2 first.</span>}
                 </div>
               ) : (
                 <div className="grid gap-3">
                   <AddressLink net={net} value={vault.contract} label="Your vault" />
                   {vault.ownerReadBack.read === 'live' ? (
-                    <p className={`text-[15px] leading-relaxed ${vault.ownerReadBack.matches ? 'text-ok' : 'text-danger'}`}>
+                    <p className={`text-small ${vault.ownerReadBack.matches ? 'text-ok' : 'text-danger'}`}>
                       owner() read back from the vault: <span className="break-all font-mono">{vault.ownerReadBack.owner}</span>
                       {vault.ownerReadBack.matches ? ', which is your smart account.' : ', which is NOT your smart account.'}
                     </p>
                   ) : (
-                    <p className="text-[15px] leading-relaxed text-warn">The vault's owner() could not be read back just now; the explorer link above shows it.</p>
+                    <p className="text-small text-warn">The vault's owner() could not be read back just now; the explorer link above shows it.</p>
                   )}
                   {deployWrite && <TxResult net={net} write={deployWrite.write} what="The vault deploy" feePayer={deployWrite.feePayer} decode={false} />}
                   {seed && !seed.txHash && (
-                    <p className="text-[15px] leading-relaxed text-warn">
+                    <p className="text-small text-warn">
                       The vault starts empty: {seed.reason ?? 'the seed transfer did not happen.'} Step 6 will be refused for want of a
                       balance until it holds some {usdcWord}.
                     </p>
@@ -763,7 +777,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                       {spin('policy')}
                       {label('policy', policyWrite?.outcome === 'settled' ? 'Sign it again' : 'Sign the limit with your passkey')}
                     </button>
-                    <span className="text-[15px] leading-relaxed text-foreground/75">
+                    <span className="text-small text-foreground/75">
                       set_policy({money(Number(dailyCap))} a day, {money(Number(ceiling))} a payment, allowlist on)
                     </span>
                   </div>
@@ -771,7 +785,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                 </div>
               )}
               {vaultUnconfirmed && !vault && (
-                <p className="text-[15px] leading-relaxed text-warn">
+                <p className="text-small text-warn">
                   The vault deploy was submitted and is not confirmed yet: {vaultUnconfirmed.reason} The deploy button stays off so a
                   second vault is not created. If the link shows the transaction failed, reload the page to try again.
                   {vaultUnconfirmed.txHash ? (
@@ -782,8 +796,8 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                   ) : null}
                 </p>
               )}
-              {errors.vault && <p className="text-[15px] leading-relaxed text-danger">{errors.vault}</p>}
-              {errors.policy && <p className="text-[15px] leading-relaxed text-danger">{errors.policy}</p>}
+              {errors.vault && <p className="text-small text-danger">{errors.vault}</p>}
+              {errors.policy && <p className="text-small text-danger">{errors.policy}</p>}
             </div>
           </StepCard>
       ),
@@ -817,7 +831,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                   placeholder="G... or C..."
                   className={`${INPUT} font-mono`}
                 />
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-[15px] leading-relaxed text-foreground/75">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-small text-foreground/75">
                   {(testnet || account) && 'Try'}
                   {testnet ? (
                     <>
@@ -870,13 +884,13 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                   {plan.reasons.length > 0 && (
                     <ul className="mt-3 grid gap-1.5">
                       {plan.reasons.map((r) => (
-                        <li key={r} className="text-[16px] leading-relaxed text-foreground/80">
+                        <li key={r} className="text-body text-foreground/80">
                           {r}
                         </li>
                       ))}
                     </ul>
                   )}
-                  {plan.serverWarning && <p className="mt-3 text-[15px] leading-relaxed text-warn">{plan.serverWarning}</p>}
+                  {plan.serverWarning && <p className="mt-3 text-small text-warn">{plan.serverWarning}</p>}
 
                   <div className="mt-4 flex flex-wrap items-center gap-3">
                     {plan.chainAction ? (
@@ -885,7 +899,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                         {label('allow', plan.chainAction.ok ? 'Allow this payee with your passkey' : 'Revoke this payee with your passkey')}
                       </button>
                     ) : (
-                      <p className="text-[15px] leading-relaxed text-foreground/75">A WARN writes nothing on chain. It is a flag our server keeps, and the vault is unchanged.</p>
+                      <p className="text-small text-foreground/75">A WARN writes nothing on chain. It is a flag our server keeps, and the vault is unchanged.</p>
                     )}
                     {plan.decision !== 'ALLOW' && (
                       <button type="button" onClick={() => signAllowlist(true, plan.payee)} disabled={busy !== null} className={BTN_QUIET}>
@@ -898,11 +912,11 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                       <TxResult net={net} write={allowWrite} what="The allowlist entry" />
                     </div>
                   )}
-                  {errors.allow && <p className="mt-3 text-[15px] leading-relaxed text-danger">{errors.allow}</p>}
+                  {errors.allow && <p className="mt-3 text-small text-danger">{errors.allow}</p>}
                 </div>
               )}
-              {errors.kya && <p className="text-[15px] leading-relaxed text-danger">{errors.kya}</p>}
-              <p className="text-[15px] leading-relaxed text-foreground/75">
+              {errors.kya && <p className="text-small text-danger">{errors.kya}</p>}
+              <p className="text-small text-foreground/75">
                 The on-chain allowlist is binary: ALLOW writes an entry, WARN is a server-side flag and writes nothing, and DENY writes
                 a revoke so pay() reverts with PayeeNotAllowed. Only two of the three verdicts ever touch the ledger.
               </p>
@@ -942,7 +956,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                     placeholder="G... or C..."
                     className={`${INPUT} font-mono`}
                   />
-                  <p className="mt-1.5 text-[15px] leading-snug text-foreground/75">Any Stellar address that is not on your allowlist. A refused payment moves nothing and costs nothing.</p>
+                  <p className="mt-1.5 text-small text-foreground/75">Any Stellar address that is not on your allowlist. A refused payment moves nothing and costs nothing.</p>
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-3">
@@ -957,18 +971,18 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                 </button>
               </div>
               {refusal?.outcome === 'refused' && (
-                <div className="rounded-[20px] bg-danger/10 p-4 sm:p-5">
-                  <p className="text-[17px] font-semibold text-danger">
+                <div className="rounded-card bg-danger/10 p-4 sm:p-5">
+                  <p className="text-body font-semibold text-danger">
                     {refusal.contractErrorName ?? 'refused'}
                     {refusal.contractErrorCode != null ? ` (#${refusal.contractErrorCode})` : ''}
                   </p>
-                  <p className="mt-2 text-[16px] leading-relaxed text-foreground/80">
+                  <p className="mt-2 text-body text-foreground/80">
                     {refusal.note ??
                       'The vault rejected the call in simulation, so no transaction was ever submitted and there is no hash to show. A refused payment costs nothing and leaves no ledger entry.'}
                   </p>
                   {testnet && (
                     <>
-                      <p className="mt-3 text-[16px] leading-relaxed text-foreground/80">
+                      <p className="mt-3 text-body text-foreground/80">
                         For what the same refusal looks like ON a ledger, here is one recorded on testnet, from a rehearsal where the payee
                         was revoked while the agent's transaction was already in flight, so it landed and reverted:
                       </p>
@@ -981,12 +995,12 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
               )}
               {refusal && refusal.outcome !== 'refused' && refusal.outcome !== 'settled' && <p className="text-xs text-warn">{refusal.reason}</p>}
               {refusal?.outcome === 'settled' && (
-                <p className="text-[15px] leading-relaxed text-warn">
+                <p className="text-small text-warn">
                   This payment settled, which means the payee was on the allowlist after all (or the allowlist is not on yet: sign the
                   limit in step 3). <TxLink hash={refusal.txHash} url={refusal.explorerUrl} />
                 </p>
               )}
-              {errors.refused && <p className="text-[15px] leading-relaxed text-danger">{errors.refused}</p>}
+              {errors.refused && <p className="text-small text-danger">{errors.refused}</p>}
             </div>
           </StepCard>
       ),
@@ -1013,14 +1027,14 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                   label={allowedPayee ? 'The payee you allowed' : testnet ? 'Trusted payee' : 'Your own smart account'}
                 />
               ) : (
-                <p className="text-[15px] leading-relaxed text-foreground/75">Create your passkey account first; on mainnet the trusted payee is your own smart account.</p>
+                <p className="text-small text-foreground/75">Create your passkey account first; on mainnet the trusted payee is your own smart account.</p>
               )}
               <div className="flex flex-wrap items-center gap-3">
                 <button type="button" onClick={() => pay('settled', payTarget)} disabled={busy !== null || !vault || !payTarget || !payUsd} className={BTN}>
                   {spin('settled')}
                   {busy === 'settled' ? 'Paying...' : `Pay ${money(payUsd)}`}
                 </button>
-                {!allowedPayee && <span className="text-[15px] leading-relaxed text-foreground/75">Allow it in step 4 first, or the vault will refuse this too.</span>}
+                {!allowedPayee && <span className="text-small text-foreground/75">Allow it in step 4 first, or the vault will refuse this too.</span>}
               </div>
               {payment?.outcome === 'settled' && (
                 <TxResult
@@ -1032,13 +1046,13 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                 />
               )}
               {payment?.outcome === 'refused' && (
-                <p className="text-[15px] leading-relaxed text-warn">
+                <p className="text-small text-warn">
                   The vault refused it: {payment.contractErrorName ?? 'contract error'}
                   {payment.contractErrorCode != null ? ` (#${payment.contractErrorCode})` : ''}. {payment.note ?? 'Allow the payee in step 4, then try again.'}
                 </p>
               )}
               {payment && payment.outcome !== 'settled' && payment.outcome !== 'refused' && <p className="text-xs text-warn">{payment.reason}</p>}
-              {errors.settled && <p className="text-[15px] leading-relaxed text-danger">{errors.settled}</p>}
+              {errors.settled && <p className="text-small text-danger">{errors.settled}</p>}
             </div>
           </StepCard>
       ),
@@ -1064,7 +1078,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                 onSettled={(r) => addReceipt({ key: `owner-${r.write.txHash}`, label: `${r.label}, signed by the passkey`, txHash: r.write.txHash, explorerUrl: r.write.explorerUrl })}
               />
             ) : (
-              <p className="text-[15px] leading-relaxed text-foreground/75">Deploy the vault in step 3 first.</p>
+              <p className="text-small text-foreground/75">Deploy the vault in step 3 first.</p>
             )}
           </StepCard>
       ),
@@ -1089,12 +1103,12 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
                 onAdded={() => setSignerRefresh((n) => n + 1)}
               />
             ) : account ? (
-              <p className="text-[15px] leading-relaxed text-foreground/75">
+              <p className="text-small text-foreground/75">
                 Deploy the vault in step 3 first. The vault deploy checks that this passkey is your account's one signer, so a second
                 device added before it would stop the deploy for this account.
               </p>
             ) : (
-              <p className="text-[15px] leading-relaxed text-foreground/75">Create your passkey account in step 1 first.</p>
+              <p className="text-small text-foreground/75">Create your passkey account in step 1 first.</p>
             )}
           </StepCard>
       ),
@@ -1104,29 +1118,32 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
   return (
     <>
       <PageStage
+        tone="ink"
         above={
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[17px] font-medium">
-            <img src="/chains/stellar.svg" width={28} height={28} alt="" aria-hidden="true" className="h-7 w-7 dark:h-8 dark:w-8 dark:rounded-lg dark:bg-white dark:p-1" />
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+            {/* The mark is black, so on ink it stands on a pale plate, unchanged. */}
+            <img src="/chains/stellar.svg" width={28} height={28} alt="" aria-hidden="true" className="h-7 w-7 rounded-lg bg-foreground p-0.5" />
             Stellar
             <span className="font-normal text-foreground/75">a working demo, made by us</span>
-          </p>
+          </span>
         }
         title="A spending limit only you can move."
-        lede="Your face or fingerprint becomes an account on Stellar. It owns a small vault, sets what an agent may spend from it, and can freeze it or take the money back."
+        lede="Your face or fingerprint becomes an account on Stellar: it owns a small vault, sets what an agent may spend, and can freeze it or take the money back."
         prop={{ object: 'safe' }}
       >
         <NetworkSwitch value={net} onChange={onSwitch} disabled={busy !== null} />
       </PageStage>
+      <StopsNav stops={STOPS} />
 
-      <SectionShell size="tight" className="pb-0 pt-4 sm:pb-0 sm:pt-6">
-        {/* The two things nobody may miss, side by side, before the first button. */}
-        <div className="grid gap-4 lg:grid-cols-2">
+      <Band id="before">
+        <BandHead title="Before you start." lede="Two things nobody may miss. The rest is one line each." />
+        <div className="grid gap-[var(--gap)] lg:grid-cols-2">
           {testnet ? (
-            <Notice title="Testnet. No real money.">
+            <Notice className={NOTICE} title="Testnet. No real money.">
               Everything here runs on Stellar testnet with test USDC. Nothing on this side moves real money.
             </Notice>
           ) : (
-            <Notice tone="careful" title="Mainnet. This is real money, in tiny amounts.">
+            <Notice className={NOTICE} tone="careful" title="Mainnet. This is real money, in tiny amounts.">
               This side is Stellar mainnet with real Circle USDC, in dust amounts the server enforces
               {caps ? (
                 <>
@@ -1137,85 +1154,30 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
               .
             </Notice>
           )}
-          <Notice tone="careful" title="There is no way back in without your device.">
+          <Notice className={NOTICE} tone="careful" title="There is no way back in without your device.">
             {RECOVERY_FIRST_SENTENCE}
           </Notice>
         </div>
 
-        <div className="mt-6 grid gap-4 empty:hidden">
+        {/* What stops the demo here is a line of its own, open when nothing below can work. */}
+        <Folds className="mt-[var(--head)]">
           {!supported && (
-            <Notice tone="careful" title="This browser cannot create passkeys.">
+            <Fold open size="sm" title={<Stop>This browser cannot create passkeys.</Stop>}>
               Open this page in a current Chrome, Safari or Edge over https to run the demo; every step below still explains what it does.
-            </Notice>
+            </Fold>
           )}
-          {hostRefusal && <Notice tone="careful">{hostRefusal}</Notice>}
+          {hostRefusal && (
+            <Fold open size="sm" title={<Stop>Passkeys do not work at this address.</Stop>}>
+              {hostRefusal}
+            </Fold>
+          )}
           {statusRead && !status && (
-            <Notice tone="careful" title={`The backend did not answer for ${info.label}.`}>
+            <Fold open size="sm" title={<Stop>The backend did not answer for {info.label}.</Stop>}>
               The caps and contract ids this page needs are unknown. Give it a few seconds and reload.
-            </Notice>
+            </Fold>
           )}
-          {sponsor === false && (
-            <Notice tone="careful" title="Nothing can be submitted from here right now.">
-              The fee sponsor is not configured on this deployment for {info.label}, so the signing steps will report what they would have submitted rather than submitting it.
-            </Notice>
-          )}
-          {account && <RecoveryBadge net={net} contractId={account.contractId} refreshKey={signerRefresh} vaultDeployed={Boolean(vault)} />}
-        </div>
-      </SectionShell>
-
-      <SectionShell className="overflow-visible">
-        <DisplayHeading>Eight steps, in order.</DisplayHeading>
-        <Lede className="mt-4">
-          You need no wallet, no seed phrase and no XLM. Read any step now; it starts to work when the token reaches it.
-        </Lede>
-        <div className="mt-10 grid items-start gap-x-14 gap-y-14 sm:mt-14 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
-          <RailSteps name="stellar" steps={steps} className="min-w-0" />
-
-          {/* The receipts: everything this session put on the ledger, in order, beside the steps
-              that made it. */}
-          <section aria-labelledby="stellar-receipts" className="overflow-hidden rounded-[28px] bg-ink text-cream lg:sticky lg:top-[96px]">
-            <div className="px-6 pb-6 pt-6 sm:px-7 sm:pt-7">
-              <h2 id="stellar-receipts" className="text-[clamp(1.25rem,1.14rem+0.5vw,1.625rem)] font-semibold leading-[1.2] tracking-[-0.018em]">
-                Your receipts
-              </h2>
-              <p className="mt-2 text-[16px] leading-relaxed text-cream/80">
-                Every transaction this page put on {info.label}, in the order it happened. Nothing is listed here without a hash that made a ledger.
-              </p>
-              {vault && (
-                <p className="mt-3 text-[15px] text-cream/80">
-                  Your vault:{' '}
-                  <a href={contractUrl(net, vault.contract)} target="_blank" rel="noopener noreferrer" className="rounded-md font-mono text-cream underline decoration-cream/40 underline-offset-4 hover:decoration-cream">
-                    {shortId(vault.contract)}
-                  </a>{' '}
-                  on stellar.expert ({info.short}).
-                </p>
-              )}
-              <div aria-live="polite">
-                {receipts.length === 0 ? (
-                  <p className="mt-5 text-[17px] font-medium">No transactions yet. Do step 1 and this fills itself in.</p>
-                ) : (
-                  <ol className="mt-4 divide-y divide-white/15">
-                    {receipts.map((r) => (
-                      <li key={r.txHash} className="py-3">
-                        <span className="block text-[16px] font-medium leading-snug">{r.label}</span>
-                        <a href={r.explorerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-[15px] text-cream/90 underline decoration-cream/40 underline-offset-4 hover:decoration-cream focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#a884ff]">
-                          transaction <span className="font-mono text-sm">{r.txHash.slice(0, 10)}</span> <ArrowUpRight size={15} aria-hidden="true" />
-                        </a>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-            </div>
-            {receipts.length === 0 && <ObjectPicture name="record" decorative sizes="420px" className="-mb-[6%] -mt-[8%] hidden lg:block" />}
-          </section>
-        </div>
-      </SectionShell>
-
-      <SectionShell size="tight">
-        <Folds>
-          <Fold title="Who pays the network fees" size="sm">
-            {sponsor === true && 'Network fees are sponsored: a relayer (OpenZeppelin Channels) pays them, and each transaction above names the account that paid.'}
+          <Fold title={sponsor === false ? <Stop>Nothing can be submitted from here right now.</Stop> : 'Who pays the network fees'} size="sm">
+            {sponsor === true && 'Network fees are sponsored: a relayer (OpenZeppelin Channels) pays them, and each transaction below names the account that paid.'}
             {sponsor === false &&
               `The fee sponsor is not configured on this deployment for ${info.label}, so the signing steps will report what they would have submitted rather than submitting it.`}
             {sponsor === null && (statusRead ? `This deployment did not say whether fees are sponsored on ${info.label}.` : 'Reading whether fees are sponsored here.')}
@@ -1226,8 +1188,8 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
               {sa ? (
                 <>
                   {' '}
-                  (account wasm <span className="font-mono text-[0.94em]">{sa.wasmHash.slice(0, 8)}...</span>, WebAuthn verifier{' '}
-                  <span className="font-mono text-[0.94em]">{shortId(sa.webauthnVerifier)}</span>, as recorded for {info.label})
+                  (account wasm <span className="font-mono">{sa.wasmHash.slice(0, 8)}...</span>, WebAuthn verifier{' '}
+                  <span className="font-mono">{shortId(sa.webauthnVerifier)}</span>, as recorded for {info.label})
                 </>
               ) : null}
               .
@@ -1235,9 +1197,95 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
             {sa?.verified && <p className="mt-3 break-words">Where those ids come from: {sa.verified}</p>}
           </Fold>
         </Folds>
-      </SectionShell>
+      </Band>
 
-      <SectionShell className="pb-28">
+      <Band id="steps" tone="lilac">
+        <Split
+          title="Eight steps, in order."
+          lede="You need no wallet, no seed phrase and no XLM. Read any step now; it starts to work when the token reaches it."
+          aside={
+            <>
+              <p className="text-body font-medium" aria-live="polite">
+                {turn < 0 ? 'Nothing left to do.' : `Step ${turn + 1} of 8`}
+                <span className="block text-small font-normal text-foreground/80">
+                  {receipts.length === 0 ? 'No transaction yet' : `${receipts.length} transaction${receipts.length === 1 ? '' : 's'} so far`}
+                </span>
+              </p>
+              <span aria-hidden="true" className="mt-4 block h-1.5 overflow-hidden rounded-full bg-secondary">
+                <span
+                  className="block h-full origin-left rounded-full bg-action transition-[scale] duration-700 ease-[var(--ease-glide)] motion-reduce:transition-none"
+                  style={{ scale: `${turn < 0 ? 1 : (turn + 1) / 8} 1` }}
+                />
+              </span>
+              <Button asChild variant="secondary" className="mt-6">
+                <a href="#receipts">
+                  Your receipts <ArrowRight size={16} aria-hidden="true" />
+                </a>
+              </Button>
+              {/* On a low window the column would be cut off while it stays in view, so there it goes. */}
+              <div aria-hidden="true" className="mt-10 hidden lg:block [@media(max-height:820px)]:!hidden">
+                <OwlOnDisc className="mx-auto -mb-[5px] w-[270px]">
+                  <OwlSwitch pose={busy ? 'down' : plan ? DECISION_OWL[plan.decision] : 'neutral'} poses={STEP_OWLS} className="w-full" />
+                </OwlOnDisc>
+                <Rail height={16} />
+              </div>
+            </>
+          }
+        >
+          {account && (
+            <div className="mb-10">
+              <RecoveryBadge net={net} contractId={account.contractId} refreshKey={signerRefresh} vaultDeployed={Boolean(vault)} />
+            </div>
+          )}
+          {/* The upright rail stands on column 5 and the words of every step start on column 6. */}
+          <RailSteps name="stellar" steps={steps} className="min-w-0 [&>li]:gap-x-3.5 sm:[&>li]:gap-x-[22px] lg:[&>li]:gap-x-0 lg:[&>li]:grid-cols-[calc((100%+var(--gap))/8)_minmax(0,1fr)]" />
+        </Split>
+      </Band>
+
+      {/* Everything this session put on the ledger, in order, with the stack of records it goes on. */}
+      <Band id="receipts" tone="ink" stand>
+        <div className="grid-12 items-end">
+          <div className="relative z-10 self-start lg:col-span-7 lg:pb-[var(--head)]">
+            <BandHead
+              id="stellar-receipts"
+              className="[&>div]:!col-span-full"
+              title="Your receipts"
+              lede={`Every transaction this page put on ${info.label}, in the order it happened. Nothing is listed here without a hash that made a ledger.`}
+            />
+            {vault && (
+              <p className="mb-6 text-body text-foreground/80">
+                Your vault:{' '}
+                <a href={contractUrl(net, vault.contract)} target="_blank" rel="noopener noreferrer" className={`font-mono ${ON_INK_LINK}`}>
+                  {shortId(vault.contract)}
+                </a>{' '}
+                on stellar.expert ({info.short}).
+              </p>
+            )}
+            <div aria-live="polite">
+              {receipts.length === 0 ? (
+                <p className="border-t border-border pt-5 text-sub font-medium">No transactions yet. Do step 1 and this fills itself in.</p>
+              ) : (
+                <ol className="border-t border-border">
+                  {receipts.map((r, i) => (
+                    <li key={r.txHash} style={nth(i)} className="flex flex-wrap items-center justify-between gap-x-6 border-b border-border py-4">
+                      <span className="text-sub font-medium">{r.label}</span>
+                      <a href={r.explorerUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center gap-1.5 text-small ${ON_INK_LINK}`}>
+                        transaction <span className="font-mono">{r.txHash.slice(0, 10)}</span> <ArrowUpRight size={15} aria-hidden="true" />
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          </div>
+          <div className="rise w-full max-w-[420px] justify-self-end lg:col-span-5 lg:max-w-none">
+            <StandingObject name="record" size={0.62} align="right" decorative sizes="(min-width: 1024px) 860px, 150vw" />
+          </div>
+        </div>
+        <Rail height={20} className="rail-bleed" />
+      </Band>
+
+      <Band id="plainly">
         <Plainly
           link={{ to: '/explorer', label: 'Browse all agents' }}
           items={[
@@ -1262,8 +1310,22 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
             { key: 'ours', says: 'We build on Stellar. That does not mean the network or its makers endorse us.' },
           ]}
         />
-      </SectionShell>
+      </Band>
     </>
+  )
+}
+
+/** The two notices are one row, so they are one size. */
+const NOTICE = 'rise rounded-panel p-6 sm:p-8'
+const ON_INK_LINK = 'rounded-md underline decoration-foreground/40 underline-offset-4 transition-colors duration-150 hover:decoration-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
+
+/** The name of something that stops the demo, with its sign, so it is not read as one more question. */
+function Stop({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="flex items-start gap-3">
+      <CircleAlert size={20} aria-hidden="true" className="mt-[3px] shrink-0 text-warn" />
+      <span>{children}</span>
+    </span>
   )
 }
 

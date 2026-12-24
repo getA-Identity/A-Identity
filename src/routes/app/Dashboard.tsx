@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../store/auth'
 import { CHAINS } from '../../lib/chains'
 import { onNetworkList, registryLine } from '../../lib/network-rows'
@@ -7,19 +8,22 @@ import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { fetchPlatformAgents, subscribePlatformAgents } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { humanizeActivity, ago } from '../../lib/format'
-import { gradeOf } from '../../lib/reputation-bands'
+import { isUnconfirmed, walletNetwork } from '../../lib/payment-words'
+import { levelIndexOf, REPUTATION_LEVELS } from '../../lib/reputation-bands'
+import { cn } from '../../lib/utils'
 import { useSelectedAgent } from '../../store/agent'
 import AppPage from '../../components/app/AppPage'
 import { StatusLine, StatusOwl, statusTitle, type AgentState } from '../../components/app/dashboard/AgentStatusBar'
 import ChainLogo from '../../components/app/ChainLogo'
-import SetupChecklist, { SetupDone, type Step } from '../../components/app/dashboard/SetupChecklist'
+import SetupChecklist, { SetupDone, SetupLoading, type Step } from '../../components/app/dashboard/SetupChecklist'
 import SpendSummary, { type Ix } from '../../components/app/dashboard/SpendSummary'
 import TextLink from '../../components/app/TextLink'
+import { nth } from '../../components/site/Band'
 import { Figures, type Figure } from '../../components/site/Figures'
 import { Notice } from '../../components/site/Notice'
 import { Tag } from '../../components/site/Tag'
 import { DisplayHeading } from '../../components/ui/display'
-import { Skeleton } from '../../components/ui/skeleton'
+import { Panel } from '../../components/ui/panel'
 
 type Perms = { dailyCapUsd: number; autoApproveUnderUsd: number; frozen: boolean }
 /** GET /api/agents/policy: the same permissions plus today's usage against the cap. */
@@ -47,6 +51,12 @@ export default function Dashboard() {
   const [balance, setBalance] = useState<number | null>(null)
   const [settlements, setSettlements] = useState<number | null>(null)
   const [pending, setPending] = useState<number | null>(null)
+  /** Cleared by the rules or by you, and still not sent. */
+  const [toSend, setToSend] = useState(0)
+  /** Sent, with no receipt yet: neither waiting for you nor over. */
+  const [unconfirmed, setUnconfirmed] = useState(0)
+  /** The chain the balance was read from. */
+  const [walletChain, setWalletChain] = useState<string | null>(null)
   const [txTotal, setTxTotal] = useState<number | null>(null)
   /** How many marketplace hires this account has made. Null until read. */
   const [hires, setHires] = useState<number | null>(null)
@@ -109,6 +119,9 @@ export default function Dashboard() {
     setBalance(null)
     setSettlements(null)
     setPending(null)
+    setToSend(0)
+    setUnconfirmed(0)
+    setWalletChain(null)
     setTxTotal(null)
     setInstructions(null)
     setPolicy(null)
@@ -127,7 +140,9 @@ export default function Dashboard() {
         const ix = ixRes.instructions as Ix[]
         setInstructions(ix)
         setSettlements(ix.filter((i) => i.status === 'executed_onchain').length)
-        setPending(ix.filter((i) => i.status === 'pending_approval').length)
+        setPending(ix.filter((i) => i.status === 'pending_approval' && !isUnconfirmed(i)).length)
+        setToSend(ix.filter((i) => (i.status === 'approved' || i.status === 'auto_approved') && !isUnconfirmed(i)).length)
+        setUnconfirmed(ix.filter(isUnconfirmed).length)
         setTxTotal(ix.length)
       }
       if (polRes && typeof polRes.spentTodayUsd === 'number') setPolicy(polRes as Policy)
@@ -136,6 +151,7 @@ export default function Dashboard() {
           .then((r) => r.json())
           .catch(() => null)
         if (active && bal?.balance != null) setBalance(Number(bal.balance))
+        if (active && typeof bal?.chain === 'string') setWalletChain(bal.chain)
       }
       if (active) setReadAt(Date.now())
     })()
@@ -166,24 +182,42 @@ export default function Dashboard() {
           ? 'frozen'
           : (pending ?? 0) > 0
             ? 'waiting'
-            : !canPay
-              ? 'setup'
-              : pending == null
-                ? 'unread'
-                : 'ready'
+            : unconfirmed > 0
+              ? 'unconfirmed'
+              : toSend > 0
+                ? 'tosend'
+                : !canPay
+                  ? 'setup'
+                  : pending == null
+                    ? 'unread'
+                    : 'ready'
+  const about = state === 'waiting' ? (pending ?? 0) : state === 'unconfirmed' ? unconfirmed : toSend
+  const net = walletNetwork(walletChain)
 
   // Only what we can prove. A figure we have not read is left out, never shown as zero.
-  const clauses: string[] = []
+  const clauses: ReactNode[] = []
   if (state === 'unreachable') clauses.push(error ?? '')
   if (state === 'none') clauses.push('Give it an ID, a wallet and limits, and it can pay within them. The steps are below.')
   if (state === 'frozen') clauses.push('Every payment is paused until you unfreeze it.')
-  if (state === 'waiting') clauses.push('Nothing moves until you say so.')
+  // While an agent is frozen everything it asks for waits, so this is when the number matters most.
+  if (state === 'frozen' && (pending ?? 0) > 0)
+    clauses.push(
+      <Link to="/app/settlements" className="font-medium text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground">
+        {pending === 1 ? '1 payment waits for you.' : `${pending} payments wait for you.`}
+      </Link>,
+    )
+  // Only the waiting ones are held. The agent goes on paying inside its limits, and the line says it.
+  if (state === 'waiting') clauses.push(`${pending === 1 ? 'It is not sent until you approve it.' : 'They are not sent until you approve them.'} Smaller payments inside your limits still go out.`)
+  if (state === 'unconfirmed') clauses.push(`${unconfirmed === 1 ? 'It may have arrived' : 'They may have arrived'}. Read the chain again in Payments: nothing is sent twice.`)
+  if (state === 'tosend') clauses.push(`${toSend === 1 ? 'It is' : 'They are'} cleared and not sent yet, so no money has moved.`)
   if (state === 'unread') clauses.push('So we cannot say whether something is waiting for you. Reload the page to try again.')
   if (state === 'ready' && balance != null) clauses.push('The agent can pay within your limits.')
   if (policy && !reading) clauses.push(`$${policy.spentTodayUsd.toFixed(2)} of your $${policy.permissions.dailyCapUsd} daily cap used today.`)
 
   const statusAction =
-    state === 'waiting'
+    state === 'unconfirmed' || state === 'tosend'
+      ? { label: 'See the payments', to: '/app/settlements' }
+      : state === 'waiting'
       ? { label: pending === 1 ? 'Review the payment' : 'Review the payments', to: '/app/settlements' }
       : state === 'frozen'
         ? { label: 'Unfreeze', to: '/app/permissions' }
@@ -243,16 +277,18 @@ export default function Dashboard() {
 
   /** A number that was read, a bar while it is being read, or the words for why there is none. */
   const figure = (value: string | null): Figure['value'] => (error ? 'No answer' : value ?? (reading ? null : agent ? 'No answer' : 'None yet'))
-  const noAnswerSize = (v: Figure['value']) => (v === 'No answer' || v === 'None yet' ? <span className="text-[22px] tracking-[-0.02em]">{v}</span> : v)
+  const inWords = (v: Figure['value']) => (v === 'No answer' || v === 'None yet' ? <span className="text-title">{v}</span> : v)
+  // Each number stands on the ground of the screen it opens.
   const figures: Figure[] = [
-    { value: noAnswerSize(figure(rep != null ? String(rep) : null)), label: 'Reputation', note: rep != null ? `${gradeOf(rep).label}, out of 1000` : 'From real activity', href: '/app/agent-id' },
-    { value: noAnswerSize(figure(balance != null ? balance.toFixed(2) : agent && !agent.walletAddress && !reading ? 'None yet' : null)), label: 'Wallet balance', note: 'USDC on Arc', href: '/app/wallet' },
-    { value: noAnswerSize(figure(settlements != null ? String(settlements) : null)), label: 'Payments', note: 'Settled on-chain', href: '/app/settlements' },
+    { value: inWords(figure(rep != null ? String(rep) : null)), label: 'Reputation', note: rep != null ? `${REPUTATION_LEVELS[levelIndexOf(rep)].name}, ${rep} of 1000` : 'From real activity', href: '/app/agent-id' },
+    { value: inWords(figure(balance != null ? balance.toFixed(2) : agent && !agent.walletAddress && !reading ? 'None yet' : null)), label: 'Wallet balance', note: `${net.test ? 'Test USDC' : 'USDC'} on ${net.name}`, href: '/app/wallet', tone: 'sand' },
+    { value: inWords(figure(settlements != null ? String(settlements) : null)), label: 'Payments', note: 'Settled on-chain', href: '/app/settlements', tone: 'ink' },
     {
-      value: noAnswerSize(figure(p ? `$${p.dailyCapUsd}` : null)),
+      value: inWords(figure(p ? `$${p.dailyCapUsd}` : null)),
       label: 'Daily cap',
       note: policy ? `$${policy.remainingTodayUsd.toFixed(2)} left today` : p ? `Auto-approve under $${p.autoApproveUnderUsd}` : 'Set your limits',
       href: '/app/permissions',
+      tone: 'accent',
     },
   ]
 
@@ -260,123 +296,123 @@ export default function Dashboard() {
     <AppPage
       title={
         <span data-tour="status" aria-live="polite">
-          {statusTitle(state, agent?.name ?? 'Your agent', pending ?? 0)}
+          {statusTitle(state, agent?.name ?? 'Your agent', about)}
         </span>
       }
-      description={<StatusLine clauses={clauses} agentName={agent?.name ?? ''} lastActedAt={reading ? null : lastActedAt} readAt={reading ? null : readAt} action={statusAction} />}
-      actions={<StatusOwl state={state} />}
+      description={<StatusLine loading={state === 'loading'} clauses={clauses} agentName={agent?.name ?? ''} lastActedAt={reading ? null : lastActedAt} readAt={reading ? null : readAt} action={statusAction} />}
+      prop={<StatusOwl state={state} />}
     >
       {/* Someone who signed in with an Algorand wallet came for the Algorand product, which
           lives on Checks, not in the Arc setup below. One line that says where. */}
       {ecosystem === 'algorand' && (
-        <Notice title="Signed in with Algorand" className="mb-8" action={<TextLink to="/app/checks">Checks</TextLink>}>
+        <Notice title="Signed in with Algorand" action={<TextLink to="/app/checks">Checks</TextLink>}>
           See every check your agent paid for, and connect it in one line.
         </Notice>
+      )}
+
+      {(showChecklist || agent || reading) && !error && (
+        <div className={cn('grid gap-[inherit]', !(showChecklist && !agent) && 'xl:grid-cols-2')}>
+          {/* What is left to set up, or what the agent did once nothing is. The same place and the
+              same height while it is being read, so the week beside it never moves. */}
+          {reading ? (
+            <SetupLoading />
+          ) : showChecklist ? (
+            <div data-tour="checklist">
+              <SetupChecklist steps={steps} />
+            </div>
+          ) : (
+            <Activity items={activity} />
+          )}
+          {/* What the money actually did this week. */}
+          {(agent || reading) && (
+            <div data-tour="last7">
+              <SpendSummary instructions={instructions} loading={reading} usdc={net.usdc} />
+            </div>
+          )}
+        </div>
       )}
 
       {setupFinished && agent && (
         <SetupDone
           facts={[
             { label: `ERC-8004 ${agent.onchain === 'registered' ? 'anchored' : 'registration queued'}, KYA ${agent.kya}`, to: '/app/agent-id' },
-            ...(balance != null ? [{ label: `${balance.toFixed(4)} USDC on Arc`, to: '/app/wallet' }] : []),
+            ...(balance != null ? [{ label: `${balance.toFixed(4)} ${net.usdc} on ${net.name}`, to: '/app/wallet' }] : []),
             ...(p ? [{ label: p.frozen ? 'Frozen, all activity paused' : `Daily cap $${p.dailyCapUsd}`, to: '/app/permissions' }] : []),
           ]}
         />
       )}
 
-      {(showChecklist || agent || reading) && !error && (
-        <div className={showChecklist && !agent ? '' : 'mt-8 grid gap-5 xl:grid-cols-2'}>
-          {showChecklist && (
-            <div data-tour="checklist">
-              <SetupChecklist steps={steps} />
-            </div>
-          )}
-          {/* What the money actually did this week. */}
-          {(agent || reading) && (
-            <div data-tour="last7">
-              <SpendSummary instructions={instructions} loading={reading} />
-            </div>
-          )}
-          {!showChecklist && <Activity items={activity} reading={reading} boxed />}
-        </div>
-      )}
-
-      <div data-tour="stats" className="mt-12">
-        <Figures items={figures} size="sm" className="items-stretch" label="Four numbers about your agent" />
+      <div data-tour="stats" className="mt-6">
+        <Figures items={figures} size="sm" className="lg:grid-cols-2 xl:grid-cols-4" label="Four numbers about your agent" />
       </div>
 
-      {showChecklist && (
-        <div className="mt-14">
-          <Activity items={activity} reading={reading} />
+      {showChecklist && agent && !reading && (
+        <div className="console-part">
+          <Activity items={activity} />
         </div>
       )}
 
       {/* One row per live or beta network (onNetworkList in lib/network-rows). Arc leads with its
           real agent count; every other row names only what the chain registry lists for that
           chain, so none of them can claim more than the registry knows. */}
-      <section className="mt-14" data-tour="network">
-        <DisplayHeading size="sub" as="h2">
+      <Panel tone="lilac" className={cn('rise', !(showChecklist && agent && !reading) && 'console-part')} data-tour="network">
+        <DisplayHeading size="title" as="h2">
           Networks
         </DisplayHeading>
-        <ul className="mt-4 grid border-t border-foreground/15 xl:grid-cols-2 xl:gap-x-10">
-          {CHAINS.filter(onNetworkList).map((c) => (
-            <li key={c.id} className="flex min-h-[76px] items-center gap-4 border-b border-foreground/15 py-3">
-              <ChainLogo id={c.id} size={36} />
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-base font-medium">
-                  {c.id === 'arc' ? 'Circle Arc' : c.shortName}
-                  <Tag tone={c.status === 'live' ? 'live' : 'plain'} className="min-h-6 px-2.5">
-                    {c.status}
-                  </Tag>
-                </p>
-                <p className="mt-0.5 text-[15px] leading-snug text-foreground/75">
-                  {c.id !== 'arc' ? registryLine(c) : agentTotal != null ? `${agentTotal} live agent${agentTotal === 1 ? '' : 's'}` : loaded ? 'No answer about its agents' : 'Reading its agents'}
-                </p>
+        <ul className="console-list mt-6 xl:auto-rows-fr xl:grid-cols-2 xl:gap-x-6">
+          {CHAINS.filter(onNetworkList).map((c, i) => (
+            <li key={c.id} className="rise" style={nth(i % 4)}>
+              <div className="flex items-center gap-3 sm:gap-4">
+                <ChainLogo id={c.id} size={44} />
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-body font-medium">
+                    {c.id === 'arc' ? 'Circle Arc' : c.shortName}
+                    <Tag tone={c.status === 'live' ? 'live' : 'plain'} className="min-h-6 px-2.5">
+                      {c.status}
+                    </Tag>
+                  </p>
+                  <p className="mt-0.5 text-small leading-snug text-foreground/80">
+                    {c.id !== 'arc' ? registryLine(c) : agentTotal != null ? `${agentTotal} live agent${agentTotal === 1 ? '' : 's'}` : loaded ? 'No answer about its agents' : 'Reading its agents'}
+                  </p>
+                </div>
+                {c.explorer && (
+                  <TextLink href={c.explorer} className="shrink-0">
+                    <span className="sr-only">{c.shortName} </span>
+                    <span className="max-[359px]:sr-only">Explorer</span>
+                  </TextLink>
+                )}
               </div>
-              {c.explorer && (
-                <TextLink href={c.explorer} className="shrink-0">
-                  <span className="sr-only">{c.shortName} </span>
-                  Explorer
-                </TextLink>
-              )}
             </li>
           ))}
         </ul>
-      </section>
+      </Panel>
     </AppPage>
   )
 }
 
 /** What the agent did, newest first. */
-function Activity({ items, reading, boxed = false }: { items: { at: string; text: string }[]; reading: boolean; boxed?: boolean }) {
+function Activity({ items }: { items: { at: string; text: string }[] }) {
   return (
-    <section data-tour="activity" className={boxed ? 'rounded-[24px] bg-card p-5 sm:p-7' : ''}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <DisplayHeading size="sub" as="h2">
-          Recent activity
-        </DisplayHeading>
-        {!boxed && <TextLink to="/app/settlements">All payments</TextLink>}
-      </div>
-      {reading ? (
-        <div className="mt-4 space-y-4" role="status" aria-label="Reading the activity">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-6 w-full" />
-          ))}
-        </div>
-      ) : items.length > 0 ? (
-        <ul className="mt-3 border-t border-foreground/15">
+    <Panel data-tour="activity" className="rise h-full">
+      <DisplayHeading size="title" as="h2">
+        Recent activity
+      </DisplayHeading>
+      {items.length > 0 ? (
+        <ul className="console-list mt-6">
           {items.map((a, i) => (
-            <li key={i} className="flex items-baseline justify-between gap-6 border-b border-foreground/15 py-3.5 text-base leading-snug last:border-0">
-              <span className="min-w-0 break-words">{humanizeActivity(a.text)}</span>
-              <time dateTime={a.at} className="shrink-0 text-[15px] tabular-nums text-foreground/70">
-                {ago(a.at)}
-              </time>
+            <li key={i} className="!min-h-[60px]">
+              <div className="flex items-baseline justify-between gap-6 text-body leading-snug">
+                <span className="min-w-0 break-words">{humanizeActivity(a.text)}</span>
+                <time dateTime={a.at} className="shrink-0 text-small tabular-nums text-foreground/75">
+                  {ago(a.at)}
+                </time>
+              </div>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-3 text-base text-foreground/75">No activity yet. Register an agent and make a payment.</p>
+        <p className="mt-4 text-body text-foreground/80">No activity yet. Make a payment and it is written down here.</p>
       )}
-    </section>
+    </Panel>
   )
 }

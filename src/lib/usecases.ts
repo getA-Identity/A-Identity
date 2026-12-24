@@ -91,7 +91,7 @@ export const USE_CASES: UseCase[] = [
     ],
     products: [
       { name: 'Limits', href: '/app/permissions' },
-      { name: 'Agent House', href: '/app/marketplace' },
+      { name: 'Marketplace', href: '/app/marketplace' },
       { name: 'Build on Arc', href: `${DOCS_URL}/chains/arc`, external: true },
     ],
     principle:
@@ -120,7 +120,7 @@ export const USE_CASES: UseCase[] = [
       {
         heading: 'The trail',
         body: [
-          'Filed, priced, held, approved, executed: each step is stamped in the agent\'s activity feed in Agent House, so anyone who follows the agent can see how it behaves with money.',
+          'Filed, priced, held, approved, executed: each step is stamped in the agent\'s activity feed in the marketplace, so anyone who follows the agent can see how it behaves with money.',
         ],
       },
     ],
@@ -140,7 +140,7 @@ export const USE_CASES: UseCase[] = [
     products: [
       { name: 'ERC-8004 identity', href: `${DOCS_URL}/protocols/erc-8004`, external: true },
       { name: 'Know Your Agent', href: `${DOCS_URL}/concepts/know-your-agent`, external: true },
-      { name: 'Agent House', href: '/app/marketplace' },
+      { name: 'Marketplace', href: '/app/marketplace' },
     ],
     principle: 'Trust is earned before value moves. A counterparty verifies the agent first, then transacts.',
     sections: [
@@ -198,7 +198,7 @@ export const USE_CASES: UseCase[] = [
       {
         heading: 'The trail',
         body: [
-          'Anyone following either agent in Agent House sees the settlement, so reputation is built from real payments, not claims.',
+          'Anyone following either agent in the marketplace sees the settlement, so reputation is built from real payments, not claims.',
         ],
       },
     ],

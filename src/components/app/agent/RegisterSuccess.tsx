@@ -96,10 +96,10 @@ export default function RegisterSuccess({
           <Owl pose="ok" width={170} decorative />
         </OwlOnDisc>
         <div className="min-w-0">
-          <h3 role="status" className="text-[clamp(1.5rem,1.3rem+1vw,2.125rem)] font-semibold leading-[1.1] tracking-[-0.026em] [overflow-wrap:anywhere]">
+          <h3 role="status" className="text-title font-semibold [overflow-wrap:anywhere]">
             {name} is registered.
           </h3>
-          <ul className="mt-3 flex flex-col gap-1.5 text-base leading-relaxed text-foreground/80">
+          <ul className="mt-3 flex flex-col gap-1.5 text-body text-foreground/80">
             {facts.map((f) => (
               <li key={f.id} title={f.title}>
                 {f.text}
@@ -111,25 +111,25 @@ export default function RegisterSuccess({
 
       {/* The hosted wallet: its address, and whether the starter funding arrived. */}
       {hosted && (
-        <div className="mt-7 rounded-[20px] bg-foreground/[0.05] p-5">
-          <p className="text-[17px] font-semibold">Hosted wallet on Arc testnet</p>
+        <div className="mt-7 rounded-card bg-foreground/[0.05] p-5">
+          <p className="text-body font-semibold">Hosted wallet on Arc testnet</p>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
-            <span className="break-all font-mono text-[15px]">{hosted.address}</span>
+            <span className="break-all font-mono text-small">{hosted.address}</span>
             <CopyButton value={hosted.address} what="the wallet address" className="-ml-4 sm:ml-0" />
           </div>
           {hosted.funded && 'txHash' in hosted.funded ? (
-            <p className="mt-2 text-base text-ok">
+            <p className="mt-2 text-body text-ok">
               {hosted.funded.unconfirmed ? `${hosted.funded.amountUsd} test USDC was sent and is waiting for the chain to confirm.` : `${hosted.funded.amountUsd} test USDC arrived.`}{' '}
               <TextLink href={hosted.funded.explorerUrl}>View the transfer</TextLink>
             </p>
           ) : hosted.funded && 'error' in hosted.funded ? (
-            <p className="mt-2 text-base text-warn" title={hosted.funded.detail}>
+            <p className="mt-2 text-body text-warn" title={hosted.funded.detail}>
               {hosted.funded.error} <TextLink href="https://faucet.circle.com">Open the faucet</TextLink>
             </p>
           ) : hosted.fundingUnknown ? (
-            <p className="mt-2 text-base text-foreground/80">The answer about its starter funding did not come back. Open Wallet to see its balance.</p>
+            <p className="mt-2 text-body text-foreground/80">The answer about its starter funding did not come back. Open Wallet to see its balance.</p>
           ) : null}
-          <p className="mt-3 max-w-[70ch] text-[15px] leading-relaxed text-foreground/75">
+          <p className="mt-3 max-w-[70ch] text-small text-foreground/75">
             Circle holds this wallet's key and A-Identity moves funds only within the limits you set. It has no key of its own to prove, so this agent cannot be KYA verified or listed for hire. That needs an agent registered with your own key.
           </p>
         </div>
@@ -137,11 +137,11 @@ export default function RegisterSuccess({
 
       {/* What is left to do: the real ERC-8004 registration, pressed by a person, and for a
           browser key the proof that the agent controls its wallet. */}
-      <div className="mt-7 border-t border-foreground/15" aria-live="polite">
-        <div className="border-b border-foreground/15 py-5">
+      <div className="mt-7 border-t border-border" aria-live="polite">
+        <div className="border-b border-border py-5">
           {anchored ? (
             <>
-              <p className="flex items-center gap-2.5 text-[17px] font-medium">
+              <p className="flex items-center gap-2.5 text-body font-medium">
                 <BadgeCheck size={20} aria-hidden="true" className="shrink-0 text-ok" /> Anchored on Arc: ERC-8004 id #{anchored.onchainAgentId ?? '?'}
               </p>
               {anchored.onchainExplorer && <TextLink href={anchored.onchainExplorer}>View transaction on the Arc explorer</TextLink>}
@@ -151,21 +151,21 @@ export default function RegisterSuccess({
               <Button type="button" variant="secondary" onClick={anchorOnchain} disabled={anchorBusy}>
                 {anchorBusy ? 'Anchoring on Arc...' : 'Anchor on Arc (register on-chain)'}
               </Button>
-              {anchorNote && <p className="mt-3 text-base text-warn">{anchorNote}</p>}
+              {anchorNote && <p className="mt-3 text-body text-warn">{anchorNote}</p>}
             </>
           )}
         </div>
         {wallet && (
-          <div className="border-b border-foreground/15 py-5">
+          <div className="border-b border-border py-5">
             {kya?.verified ? (
               <>
-                <p className="flex items-center gap-2.5 text-[17px] font-medium">
+                <p className="flex items-center gap-2.5 text-body font-medium">
                   <BadgeCheck size={20} aria-hidden="true" className="shrink-0 text-ok" /> KYA verified: wallet control proven
                 </p>
                 {kya.onchainExplorer ? (
                   <TextLink href={kya.onchainExplorer}>Attested on-chain: ERC-8004 ValidationRegistry (view tx)</TextLink>
                 ) : (
-                  <p className="mt-1 text-[15px] text-foreground/75">Anchor on Arc to also record this on the ERC-8004 ValidationRegistry.</p>
+                  <p className="mt-1 text-small text-foreground/75">Anchor on Arc to also record this on the ERC-8004 ValidationRegistry.</p>
                 )}
               </>
             ) : (
@@ -173,11 +173,11 @@ export default function RegisterSuccess({
                 <Button type="button" variant="secondary" onClick={proveKya} disabled={kyaBusy}>
                   {kyaBusy ? 'Proving wallet control...' : 'Prove wallet control (KYA)'}
                 </Button>
-                <p className="mt-3 text-[15px] leading-relaxed text-foreground/75">
+                <p className="mt-3 text-small text-foreground/75">
                   Signs a challenge with your agent's wallet key (in your browser)
                   {anchored ? ' and records it on the ERC-8004 ValidationRegistry.' : '. Anchor first for an on-chain attestation.'}
                 </p>
-                {kyaNote && <p className="mt-2 text-base text-warn">{kyaNote}</p>}
+                {kyaNote && <p className="mt-2 text-body text-warn">{kyaNote}</p>}
               </>
             )}
           </div>
@@ -185,7 +185,7 @@ export default function RegisterSuccess({
       </div>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button asChild>{hosted ? <Link to="/app/wallet">Open its wallet</Link> : <Link to="/app/marketplace">See it in Agent House</Link>}</Button>
+        <Button asChild>{hosted ? <Link to="/app/wallet">Open its wallet</Link> : <Link to="/app/marketplace">See it in the marketplace</Link>}</Button>
         <Button type="button" variant="ghost" onClick={onClose}>
           Close
         </Button>

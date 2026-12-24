@@ -1,14 +1,15 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '../../lib/utils'
-import { CodeBlock } from '../site/CodeBlock'
+import { nth } from '../site/Band'
 import { CopyButton } from '../site/CopyButton'
-import { ObjectPicture } from '../site/ObjectPicture'
+import { StandingObject } from '../site/ObjectPicture'
 
 /**
  * Connect an agent: pick what you use, copy one line.
  *
- * The block is made to stand on a rail. The plug is lit on exactly the same ink as the code, so
- * the picture and the command are one object: the plug is about to go into the socket.
+ * The block stands on the stage's rail, at the right edge of the frame. The plug is lit on exactly
+ * the same ink as the code, so the picture and the command are one object: the plug is about to
+ * go into the socket. Its height does not change with the tool, so nothing jumps.
  *
  * Every line here is real and goes to a live production address; the last one calls the free
  * tool and needs no key.
@@ -29,7 +30,17 @@ const TOOLS = [
 /** One for each family of tools the server has. */
 const ASKS = ['Verify agent 849980 before I pay it', 'What is the reputation score of agent 849980?', 'Find a KYA-verified translation agent and hire it for $2'] as const
 
-export function ConnectBlock({ className }: { className?: string }) {
+/** A command may only break between its words: "--" on one line and "transport" on the next cannot be read. */
+const words = (cmd: string) =>
+  cmd.split(/(\s+)/).map((w, i) =>
+    i % 2 ? w : (
+      <span key={i} className="inline-block max-w-full [overflow-wrap:anywhere]">
+        {w}
+      </span>
+    ),
+  )
+
+export function ConnectBlock() {
   const [at, setAt] = useState(0)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const onKey = (e: KeyboardEvent) => {
@@ -42,35 +53,38 @@ export function ConnectBlock({ className }: { className?: string }) {
   }
   const t = TOOLS[at]
   return (
-    <div className={cn('grid overflow-hidden rounded-t-[28px] bg-ink text-cream sm:rounded-t-[36px] lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]', className)}>
-      <div className="relative z-10 flex min-w-0 flex-col pt-5 sm:pt-8">
-        <div role="tablist" aria-label="What your agent runs in" onKeyDown={onKey} className="no-scrollbar flex gap-1 overflow-x-auto px-4 py-1 sm:px-5">
-          {TOOLS.map((x, i) => (
-            <button
-              key={x.key}
-              ref={(el) => { tabs.current[i] = el }}
-              type="button"
-              role="tab"
-              id={`connect-${x.key}`}
-              aria-selected={at === i}
-              aria-controls="connect-line"
-              tabIndex={at === i ? 0 : -1}
-              onClick={() => setAt(i)}
-              className={cn(
-                'min-h-11 shrink-0 rounded-full px-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#a884ff]',
-                at === i ? 'bg-cream text-ink' : 'text-cream/85 hover:bg-white/10 hover:text-cream',
-              )}
-            >
-              {x.label}
-            </button>
-          ))}
-        </div>
-        <div role="tabpanel" id="connect-line" aria-labelledby={`connect-${t.key}`} className="mt-4 min-h-[168px] lg:min-h-0">
-          <CodeBlock key={t.key} title={t.where} code={t.cmd} className="rounded-none [&_pre]:whitespace-pre-wrap [&_pre]:pt-5 [&_pre]:[overflow-wrap:anywhere] lg:[&_pre]:text-base" />
-        </div>
-        <p className="hidden pb-9 pl-7 text-[15px] text-cream/80 lg:mt-auto lg:block">Everything the console can do becomes a tool your agent can call.</p>
+    <div className="connect-block tone tone-ink stage-rise flex w-full flex-col overflow-hidden rounded-t-panel pt-5 sm:pt-6">
+      <div role="tablist" aria-label="What your agent runs in" onKeyDown={onKey} className="no-scrollbar relative z-10 flex gap-1 overflow-x-auto px-3 py-1 sm:px-5 lg:max-xl:gap-0 lg:max-xl:px-3">
+        {TOOLS.map((x, i) => (
+          <button
+            key={x.key}
+            ref={(el) => { tabs.current[i] = el }}
+            type="button"
+            role="tab"
+            id={`connect-${x.key}`}
+            aria-selected={at === i}
+            aria-controls="connect-line"
+            tabIndex={at === i ? 0 : -1}
+            onClick={() => setAt(i)}
+            className={cn(
+              'min-h-11 shrink-0 rounded-full px-4 text-small lg:max-xl:px-3 font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+              at === i ? 'bg-foreground text-background' : 'text-foreground/85 hover:bg-foreground/10 hover:text-foreground',
+            )}
+          >
+            {x.label}
+          </button>
+        ))}
       </div>
-      <ObjectPicture name="plug" eager sizes="(min-width: 1024px) 520px, 92vw" className="plug-picture -mt-8 w-full max-lg:max-h-[300px] max-lg:object-cover lg:mb-[-4%] lg:ml-[-12%] lg:mt-0 lg:w-[116%] lg:max-w-none lg:self-end" />
+      <div role="tabpanel" id="connect-line" aria-labelledby={`connect-${t.key}`} className="relative z-10 mt-2 min-h-[210px] lg:min-h-[190px]">
+        <div className="flex items-start justify-between gap-4 pl-6 pr-3 pt-3 sm:pl-8">
+          <p className="pt-2.5 text-body font-semibold leading-snug">{t.where}</p>
+          <CopyButton key={t.key} value={t.cmd} what="the line" className="shrink-0" />
+        </div>
+        <pre className={cn('whitespace-pre-wrap px-6 pb-6 pt-4 font-mono text-small text-foreground sm:px-8', t.key === 'curl' ? 'sm:text-base' : 'sm:text-sub sm:leading-normal lg:max-xl:text-base')}>
+          <code>{words(t.cmd)}</code>
+        </pre>
+      </div>
+      <StandingObject name="plug" size={0.5} eager sizes="(min-width: 1024px) 760px, 140vw" className="mt-auto sm:max-lg:mx-auto sm:max-lg:w-3/4" />
     </div>
   )
 }
@@ -78,11 +92,11 @@ export function ConnectBlock({ className }: { className?: string }) {
 /** Three things to say to an agent that is connected. Each one is a line to copy. */
 export function FirstAsks({ className }: { className?: string }) {
   return (
-    <ul className={cn('border-t border-foreground/15', className)}>
-      {ASKS.map((a) => (
-        <li key={a} className="flex items-center justify-between gap-4 border-b border-foreground/15 py-3">
-          <span className="min-w-0 text-[clamp(1.0625rem,1rem+0.45vw,1.375rem)] font-medium leading-snug tracking-[-0.012em]">{a}</span>
-          <CopyButton value={a} what={a} className="shrink-0" />
+    <ul className={cn('border-t border-border', className)}>
+      {ASKS.map((a, i) => (
+        <li key={a} className="rise flex min-h-[84px] items-center justify-between gap-4 border-b border-border py-4" style={nth(i)}>
+          <span className="min-w-0 text-sub font-medium">{a}</span>
+          <CopyButton value={a} what={a} className="-mr-4 shrink-0" />
         </li>
       ))}
     </ul>

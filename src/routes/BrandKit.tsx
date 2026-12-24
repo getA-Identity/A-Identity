@@ -2,12 +2,15 @@ import { Link } from 'react-router-dom'
 import { Check, Download, X } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
+import MoodPicker from '../components/site/MoodPicker'
 import PageStage from '../components/site/PageStage'
 import StopsNav from '../components/site/StopsNav'
-import { LivingOwl } from '../components/site/LivingOwl'
-import { ObjectPicture } from '../components/site/ObjectPicture'
+import { Band, BandHead, Split, nth } from '../components/site/Band'
+import { Shelf } from '../components/site/Shelf'
+import { StandingObject } from '../components/site/ObjectPicture'
 import { OBJECTS, type ObjectName } from '../components/site/objects'
 import OwlMark, { type OwlVerdict } from '../components/brand/OwlMark'
+import OwlWindow from '../components/brandkit/OwlWindow'
 import SceneMap from '../components/brandkit/SceneMap'
 import OwlWardrobe from '../components/brandkit/OwlWardrobe'
 import TokenAndRing from '../components/brandkit/TokenAndRing'
@@ -16,10 +19,11 @@ import Colours from '../components/brandkit/Colours'
 import TypeTester from '../components/brandkit/TypeTester'
 import Easings from '../components/brandkit/Easings'
 import LogoDesk from '../components/brandkit/LogoDesk'
-import { DisplayHeading, Lede } from '../components/ui/display'
-import { SectionShell } from '../components/ui/section'
+import { Button } from '../components/ui/button'
+import { Panel } from '../components/ui/panel'
 import { APP_NAME } from '../lib/brand'
 import { usePageMeta } from '../lib/head'
+import '../styles/company.css'
 
 /**
  * The brand page: every picture, film, colour and rule the brand owns, each one working.
@@ -32,12 +36,12 @@ const STOPS = [
   { id: 'scene', label: 'The picture' },
   { id: 'logo', label: 'Logo' },
   { id: 'owl', label: 'Owl' },
-  { id: 'token', label: 'Token and ring' },
-  { id: 'objects', label: 'Objects' },
-  { id: 'films', label: 'Films' },
-  { id: 'colour', label: 'Colour' },
   { id: 'type', label: 'Type' },
+  { id: 'objects', label: 'Objects' },
+  { id: 'colour', label: 'Colour' },
+  { id: 'films', label: 'Films' },
   { id: 'motion', label: 'Motion' },
+  { id: 'token', label: 'Token and ring' },
   { id: 'rules', label: 'Rules' },
   { id: 'made', label: 'How it was made' },
 ] as const
@@ -64,13 +68,53 @@ const DONT = [
   'Use the owl with red eyes for anything but a real no.',
 ]
 
-function Section({ id, title, text, children }: { id: string; title: string; text?: string; children: React.ReactNode }) {
+/** The small drawing in both sizes it is used in, on the pale disc it needs in every theme. */
+function SmallOwls() {
   return (
-    <SectionShell id={id}>
-      <DisplayHeading>{title}</DisplayHeading>
-      {text && <Lede className="mt-4">{text}</Lede>}
-      <div className="mt-10 sm:mt-12">{children}</div>
-    </SectionShell>
+    <div className="rise mt-[var(--gap)] grid items-center gap-x-[var(--gap)] gap-y-8 rounded-panel bg-card p-6 text-card-foreground sm:p-8 lg:grid-cols-2">
+      <div>
+        <h3 className="text-title font-semibold">Smaller than a thumbnail</h3>
+        <p className="mt-3 max-w-[46ch] text-body text-card-foreground/75">Under 48 pixels the picture turns to mush, so the same owl exists as a drawing. Its eyes carry the same four states.</p>
+      </div>
+      <ul className="grid grid-cols-4 gap-3 sm:gap-6">
+        {MARKS.map(({ v, label }) => (
+          <li key={v} className="flex flex-col items-center gap-3 text-center text-small text-card-foreground/85">
+            <span className="flex items-end gap-2">
+              <span className="specimen-sand grid h-[72px] w-[72px] place-items-center rounded-full">
+                <OwlMark verdict={v} size={46} />
+              </span>
+              <span className="specimen-sand hidden h-7 w-7 place-items-center rounded-full sm:grid">
+                <OwlMark verdict={v} size={18} />
+              </span>
+            </span>
+            {label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** The six pictures were lit on exactly this ink, so here they simply stand on the rail. */
+function Objects() {
+  return (
+    <Shelf cols={3} from="right" className="grid-cols-2">
+      {OBJECT_ORDER.map((name) => (
+        <li key={name}>
+          <div className="rise flex h-full flex-col justify-between gap-6">
+            <div className="relative z-10 flex items-start justify-between gap-4">
+              <h3 className="max-w-[17ch] text-body font-semibold sm:text-title">{OBJECTS[name].idea}</h3>
+              <Button asChild variant="secondary" size="icon" className="shrink-0">
+                <a href={`/objects/${name}-1436.webp`} download aria-label={`Download the picture: ${OBJECTS[name].idea}`}>
+                  <Download size={17} aria-hidden="true" />
+                </a>
+              </Button>
+            </div>
+            <StandingObject name={name} size={0.6} sizes="(min-width: 1024px) 640px, 92vw" />
+          </div>
+        </li>
+      ))}
+    </Shelf>
   )
 }
 
@@ -85,113 +129,87 @@ export default function BrandKit() {
   return (
     <ThemeScope className="min-h-screen">
       <main>
-        <PageStage
-          title="The brand, ready to use."
-          lede="Every picture, film and colour we own, each with its file. Press things: they work."
-          prop={{ node: <LivingOwl className="w-[min(78vw,340px)] lg:w-[440px]" /> }}
-        />
+        <PageStage tone="sand" title="The brand, ready to use." lede="Every picture, film and colour we own, each with its file. Press things: they work." prop={{ node: <OwlWindow /> }} />
         <StopsNav stops={STOPS} />
 
-        <Section id="scene" title="One picture explains us." text="A token rolls along a rail. A gate stands in its way, and an owl looks at it first. Everything else on this page comes from that.">
+        <Band id="scene" tone="cream">
+          <BandHead title="One picture explains us." lede="A token rolls along a rail. A gate stands in its way, and an owl looks at it first. Everything else on this page comes from that." />
           <SceneMap />
-        </Section>
+        </Band>
 
-        <Section id="logo" title="The logo." text="One mark in three forms. Press one to download it.">
+        <Band id="logo" tone="white">
+          <BandHead title="The logo." lede="One mark in three forms. Press one to download it." />
           <LogoDesk />
-        </Section>
+        </Band>
 
-        <Section id="owl" title="One owl, eight poses." text="Each pose is one state of the product and is used for that state only.">
+        <Band id="owl" tone="lilac">
+          <BandHead title="One owl, eight poses." lede="Each pose is one state of the product and is used for that state only." />
           <OwlWardrobe />
-          <div className="mt-16 grid items-center gap-x-12 gap-y-6 rounded-[32px] bg-card p-7 sm:p-9 lg:grid-cols-[1fr_auto]">
-            <div>
-              <h3 className="text-2xl font-semibold tracking-[-0.02em]">Smaller than a thumbnail</h3>
-              <p className="mt-2 max-w-[46ch] text-[17px] leading-snug text-foreground/75">Under 48 pixels the picture turns to mush, so the same owl exists as a drawing. Its eyes carry the same four states.</p>
-            </div>
-            <ul className="grid grid-cols-4 gap-6">
-              {MARKS.map(({ v, label }) => (
-                <li key={v} className="flex flex-col items-center gap-3 text-center text-[15px] text-foreground/80">
-                  <span className="grid h-[72px] w-[72px] place-items-center rounded-full bg-sand">
-                    <OwlMark verdict={v} size={46} />
-                  </span>
-                  <span className="grid h-7 w-7 place-items-center rounded-full bg-sand">
-                    <OwlMark verdict={v} size={18} />
-                  </span>
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Section>
+          <SmallOwls />
+        </Band>
 
-        <Section id="token" title="The token and the ring." text="The two round things. One is what is being paid, the other is us looking at it.">
-          <TokenAndRing />
-        </Section>
-
-        <Section id="objects" title="Six objects, six ideas." text="One idea each. They are lit on exactly our ink, so on an ink block they have no edges.">
-          <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
-            {OBJECT_ORDER.map((name) => (
-              <li key={name} className="flex flex-col overflow-hidden rounded-[24px] bg-ink text-cream sm:rounded-[32px]">
-                <ObjectPicture name={name} sizes="(min-width: 1024px) 380px, 92vw" className="-mb-[3%] mt-[-6%]" />
-                <div className="flex flex-1 flex-col items-start justify-between gap-3 px-4 pb-4 sm:flex-row sm:items-end sm:gap-4 sm:px-7 sm:pb-6">
-                  <h3 className="max-w-[17ch] text-[17px] font-semibold leading-snug tracking-[-0.015em] sm:text-xl">{OBJECTS[name].idea}</h3>
-                  <a
-                    href={`/objects/${name}-1436.webp`}
-                    download
-                    aria-label={`Download the picture: ${OBJECTS[name].idea}`}
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#a884ff]"
-                  >
-                    <Download size={17} aria-hidden="true" />
-                  </a>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Section>
-
-        <Section id="films" title="Three films and a GIF." text="Silent, short and made to loop. A film never starts by itself for someone who asked for less motion.">
-          <FilmShelf />
-        </Section>
-
-        <Section id="colour" title="Seven colours." text="The taller the block, the more of a page the colour may take. Press one to copy it.">
-          <Colours />
-          <p className="mt-10 max-w-[64ch] text-[17px] leading-relaxed text-foreground/75">
-            Green, amber and red belong to the three answers and to nothing else. On the dark page they are lighter so that they can still be read: #34d399, #fbbf24 and #f87171. Another company&apos;s name or token keeps its own colour next to ours.
-          </p>
-        </Section>
-
-        <Section id="type" title="One family." text="Geist for words and Geist Mono for data. Both are open source, under the SIL Open Font License.">
+        <Band id="type" tone="cream">
+          <BandHead title="One family." lede="Geist for words and Geist Mono for data. Both are open source, under the SIL Open Font License." />
           <TypeTester />
-        </Section>
+        </Band>
 
-        <Section id="motion" title="Things roll. They do not float." text="Motion shows what is happening or it is not there. It plays once, or it has a pause button.">
+        <Band id="objects" tone="ink" stand>
+          <BandHead title="Six objects, six ideas." lede="One idea each. They are lit on exactly our ink, so on an ink block they have no edges." />
+          <Objects />
+        </Band>
+
+        <Band id="colour" tone="white">
+          <BandHead title="Seven colours." lede="Press one to copy it." />
+          <Colours />
+          <p className="mt-[var(--head)] max-w-[64ch] text-body text-foreground/75">
+            Green, amber and red belong to the three answers and to nothing else. Another company&apos;s name or token keeps its own colour next to ours.
+          </p>
+          <div className="mt-[var(--band)]">
+            <BandHead size="title" title="The same colours, dealt again." lede="Press a theme and the whole site wears it." />
+            <MoodPicker size="large" />
+          </div>
+        </Band>
+
+        <Band id="films" tone="sand">
+          <BandHead title="Three films and a GIF." lede="Silent, short and made to loop. A film never starts by itself for someone who asked for less motion." />
+          <FilmShelf />
+        </Band>
+
+        <Band id="motion" tone="white">
+          <BandHead title="Things roll. They do not float." lede="Motion shows what is happening or it is not there. It plays once, or it loops in silence and stays still for anyone whose device asks for less motion." />
           <Easings />
-        </Section>
+        </Band>
 
-        <Section id="rules" title="Rules.">
-          <div className="grid gap-5 lg:grid-cols-2">
+        <Band id="token" tone="violet">
+          <BandHead title="The token and the ring." lede="The two round things. One is what is being paid, the other is us looking at it." />
+          <TokenAndRing />
+        </Band>
+
+        <Band id="rules" tone="white">
+          <BandHead title="Rules." />
+          <div className="grid gap-[var(--gap)] lg:grid-cols-2">
             {[
-              { title: 'Do', items: DO, Icon: Check, tone: 'text-ok' },
-              { title: 'Do not', items: DONT, Icon: X, tone: 'text-danger' },
-            ].map((g) => (
-              <div key={g.title} className="rounded-[32px] bg-card p-7 sm:p-9">
-                <h3 className="text-2xl font-semibold tracking-[-0.02em]">{g.title}</h3>
-                <ul className="mt-4 divide-y divide-foreground/10">
+              { title: 'Do', items: DO, Icon: Check },
+              { title: 'Do not', items: DONT, Icon: X },
+            ].map((g, n) => (
+              <Panel key={g.title} className="rise" style={nth(n)}>
+                <h3 className="text-title font-semibold">{g.title}</h3>
+                <ul className="mt-4 divide-y divide-border">
                   {g.items.map((t) => (
-                    <li key={t} className="flex gap-3.5 py-3.5 text-[17px] leading-snug text-foreground/85">
-                      <g.Icon size={20} aria-hidden="true" className={`mt-0.5 shrink-0 ${g.tone}`} />
+                    <li key={t} className="flex gap-4 py-4 text-body text-card-foreground/85 lg:min-h-[86px]">
+                      <g.Icon size={20} aria-hidden="true" className="mt-[3px] shrink-0 text-accent" />
                       {t}
                     </li>
                   ))}
                 </ul>
-              </div>
+              </Panel>
             ))}
           </div>
-        </Section>
+        </Band>
 
-        <SectionShell id="made" className="pb-28">
-          <div className="grid gap-x-16 gap-y-6 lg:grid-cols-[0.8fr_1.2fr]">
-            <DisplayHeading>How it was made.</DisplayHeading>
-            <div className="max-w-[62ch] space-y-5 text-[17px] leading-relaxed text-foreground/80">
+        <Band id="made" tone="cream">
+          <Split title="How it was made.">
+            <div className="max-w-[68ch] space-y-5 text-body text-foreground/80">
               <p>
                 The owl, the scene, the objects and the films were made with AI tools from our own descriptions: the pictures with ChatGPT, the films with video models. We then cut them out, evened the backgrounds, gave the ring its four colours and closed the loops.
               </p>
@@ -200,16 +218,16 @@ export default function BrandKit() {
               </p>
               <p>
                 Need something that is not here?{' '}
-                <Link to="/contact" className="font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]">
+                <Link to="/contact" className="rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                   Ask us for it
                 </Link>
                 .
               </p>
             </div>
-          </div>
-        </SectionShell>
+          </Split>
+        </Band>
       </main>
-      <SiteFooter />
+      <SiteFooter owl={false} />
     </ThemeScope>
   )
 }

@@ -3,6 +3,7 @@ import { Loader2, QrCode, Wallet, X } from 'lucide-react'
 import type { Chain } from '../../../lib/chains'
 import { Notice } from '../../site/Notice'
 import { Button } from '../../ui/button'
+import { useFocusTrap } from '../../../hooks/useFocusTrap'
 import {
   connectWalletConnect,
   currentEvmWallet,
@@ -118,6 +119,9 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
   const [wallets, setWallets] = useState<WalletOption[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The keyboard stays in the window, Escape closes it, and the focus goes back to the pay button.
+  const panel = useRef<HTMLDivElement>(null)
+  useFocusTrap(open, panel, { onClose })
 
   useEffect(() => {
     if (!open) return
@@ -127,15 +131,8 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
     setWallets(getInjectedWallets())
     // Extensions announce a beat late; read again before calling anything "not installed".
     const t = setTimeout(() => setWallets(getInjectedWallets()), 200)
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      clearTimeout(t)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open, onClose])
+    return () => clearTimeout(t)
+  }, [open])
 
   if (!open) return null
 
@@ -162,24 +159,26 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
   }
 
   const row =
-    'flex min-h-14 items-center gap-4 rounded-[18px] px-3 py-2 text-left text-[17px] font-medium transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+    'flex min-h-14 items-center gap-4 rounded-card px-3 py-2 text-left text-body font-medium transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 dark:bg-black/60" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center cn-scrim bg-[rgb(15_26_38/0.6)] p-4" onClick={onClose}>
       <div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="pay-wallet-title"
-        className="cn-pop-in w-full max-w-sm rounded-[28px] bg-card p-3 shadow-[0_24px_60px_-20px_rgba(15,26,38,0.55)]"
+        className="cn-pop-in w-full max-w-sm rounded-panel bg-card p-3 focus:outline-hidden shadow-[0_24px_60px_-20px_rgba(15,26,38,0.55)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 pb-3 pl-3 pt-3">
           <div>
-            <h3 id="pay-wallet-title" className="text-2xl font-semibold tracking-[-0.025em]">
+            <h3 id="pay-wallet-title" className="text-title font-semibold">
               Pay with
             </h3>
-            <p className="mt-1 text-base text-foreground/75">Pick the EVM wallet to pay from.</p>
+            <p className="mt-1 text-body text-foreground/75">Pick the EVM wallet to pay from.</p>
           </div>
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close" autoFocus>
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X size={20} aria-hidden="true" />
           </Button>
         </div>
@@ -206,7 +205,7 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
             </button>
           )}
           {wallets.length === 0 && !walletConnectEnabled() && (
-            <p className="px-3 pb-4 pt-1 text-base text-foreground/80">No EVM wallet in this browser. Install Rabby or MetaMask, then reload.</p>
+            <p className="px-3 pb-4 pt-1 text-body text-foreground/80">No EVM wallet in this browser. Install Rabby or MetaMask, then reload.</p>
           )}
         </div>
       </div>

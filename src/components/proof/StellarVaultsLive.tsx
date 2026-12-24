@@ -147,10 +147,10 @@ export default function StellarVaultsLive({
 
   return (
     <div className={className}>
-      {heading && <h2 className="text-xl font-semibold tracking-[-0.018em]">{heading}</h2>}
-      {caption && <p className="mt-1.5 text-[17px] leading-relaxed text-foreground/75">{caption}</p>}
+      {heading && <h2 className="text-sub font-semibold">{heading}</h2>}
+      {caption && <p className="mt-1.5 text-body leading-relaxed text-foreground/75">{caption}</p>}
 
-      {!data && !failed && <p className={cn('border-y border-foreground/15 py-6 text-[17px] text-foreground/75', (heading || caption) && 'mt-4')}>The vaults load live from GET /api/stellar/vaults.</p>}
+      {!data && !failed && <p className={cn('border-y border-border py-6 text-body text-foreground/75', (heading || caption) && 'mt-4')}>The vaults load live from GET /api/stellar/vaults.</p>}
 
       {failed && (
         <Notice tone="careful" className={heading || caption ? 'mt-4' : undefined}>
@@ -158,7 +158,7 @@ export default function StellarVaultsLive({
         </Notice>
       )}
 
-      {data && vaults.length === 0 && <p className="text-[17px] text-foreground/75">No Stellar vault is published yet.</p>}
+      {data && vaults.length === 0 && <p className="text-body text-foreground/75">No Stellar vault is published yet.</p>}
 
       {vaults.length > 0 && (
         <Folds className={heading || caption ? 'mt-4' : undefined}>
@@ -171,10 +171,11 @@ export default function StellarVaultsLive({
               <Fold
                 key={v.caip2 + v.contract}
                 size="sm"
+                className="[&>summary]:min-h-[84px] [&>summary]:py-2"
                 aside={
                   v.live.reachable && typeof s?.balanceUsd === 'number' ? (
                     <span className="block text-right">
-                      <span className="block text-xl font-semibold tabular-nums tracking-[-0.02em] text-foreground">{usd(s.balanceUsd)}</span>
+                      <span className="block text-sub font-semibold tabular-nums text-foreground">{usd(s.balanceUsd)}</span>
                       balance
                     </span>
                   ) : undefined
@@ -182,7 +183,7 @@ export default function StellarVaultsLive({
                 title={
                   <>
                     <span className="block first-letter:uppercase">{role?.text ?? v.label ?? 'vault'}</span>
-                    <span className="mt-2 flex flex-wrap items-center gap-2 tracking-normal">
+                    <span className="mt-1.5 flex flex-wrap items-center gap-2">
                       <Chip tone={v.network === 'pubnet' ? 'ok' : 'warn'}>{v.network === 'pubnet' ? 'pubnet, real money' : 'testnet'}</Chip>
                       {v.live.reachable ? s?.frozen ? <Chip tone="danger">frozen</Chip> : <Chip tone="muted">not frozen</Chip> : <Chip tone="warn">could not be read</Chip>}
                       {v.archived && <Chip tone="warn">lapsed record</Chip>}

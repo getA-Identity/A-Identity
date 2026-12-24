@@ -14,12 +14,11 @@
  */
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../../lib/api'
+import { Band, BandHead } from '../site/Band'
 import { Figures } from '../site/Figures'
 import { Fold, Folds } from '../site/Fold'
 import { Notice } from '../site/Notice'
 import { Tag } from '../site/Tag'
-import { DisplayHeading, Lede } from '../ui/display'
-import { SectionShell } from '../ui/section'
 
 type Traction = {
   activeAgents: number
@@ -70,48 +69,61 @@ export default function TractionPanel() {
   const surfaces = Object.entries(t?.bySurface ?? {}).filter(([, n]) => n > 0)
   const hasActivity = (t?.checks ?? 0) > 0
 
-  return (
-    <SectionShell>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <DisplayHeading>The limits, at work.</DisplayHeading>
-        {status && (
-          <Tag tone={status.enforcing ? 'live' : 'stop'}>
-            {status.enforcing ? 'Enforcing now' : 'Not enforcing'}, {status.vectors.filter((v) => v.pass).length} of {status.vectors.length} live tests pass
-          </Tag>
+  const words = {
+    title: 'The limits, at work.',
+    lede: 'Owners set limits, and our policy engine checks every payment that goes through us against them. These are its real decisions so far, not a forecast.',
+    aside: status && (
+      <Tag tone={status.enforcing ? 'live' : 'stop'}>
+        {status.enforcing ? 'Enforcing now' : 'Not enforcing'}, {status.vectors.filter((v) => v.pass).length} of {status.vectors.length} live tests pass
+      </Tag>
+    ),
+  }
+  const counted = (
+    <Folds>
+      <Fold title="How these are counted">
+        <p>
+          Stopped is USD of intended action the policy refused. It is protected value, not revenue. Totals only: nothing here identifies an agent, an owner, a holding or an individual amount.
+          {(t?.ci.checks ?? 0) > 0 && ` Our own monitoring (${t?.ci.checks} canary checks) is left out of every number above.`}
+        </p>
+        {surfaces.length > 0 && <p className="mt-3">By kind of action: {surfaces.map(([s, n]) => `${s} ${n.toLocaleString('en-US')}`).join(', ')}.</p>}
+        {(t?.overrideAttempts ?? 0) > 0 && (
+          <p className="mt-3">
+            {t?.overrideAttempts} attempt{t?.overrideAttempts === 1 ? '' : 's'} to overwrite a refusal, each one refused.
+          </p>
         )}
-      </div>
-      <Lede className="mt-4">Owners set limits, and our policy engine holds every agent to them. These are its real decisions so far, not a forecast.</Lede>
-      {hasActivity && t ? (
+      </Fold>
+    </Folds>
+  )
+
+  if (!hasActivity || !t)
+    return (
+      <Band tone="ink">
+        <BandHead {...words} />
+        <Notice title="The engine is live, and no policy decisions have been recorded yet.">
+          Numbers appear here once agents start asking for verdicts. We would rather show none than invent any.
+          {t ? ` ${t.registeredAgents} agent${t.registeredAgents === 1 ? '' : 's'} registered so far, which is not the same as traction.` : ''}
+        </Notice>
+        <div className="mt-[var(--head)]">{counted}</div>
+      </Band>
+    )
+
+  return (
+    <>
+      <Band tone="ink" stand>
+        <BandHead {...words} />
         <Figures
-          className="mt-10"
           label="Guardrail numbers"
           items={[
-            { value: usd(t.protectedNotionalUsd), label: 'stopped', note: 'action the policy refused, not revenue', tone: 'ink' },
+            { value: usd(t.protectedNotionalUsd), label: 'stopped', note: 'action the policy refused, not revenue', tone: 'accent' },
             { value: t.checks.toLocaleString('en-US'), label: t.checks === 1 ? 'decision' : 'decisions', note: `for ${t.activeAgents} active agent${t.activeAgents === 1 ? '' : 's'}` },
             { value: `${pct(t.warn, t.checks)}%`, label: 'needed a person', note: `${t.warn.toLocaleString('en-US')} paused for approval` },
             { value: `${pct(t.deny, t.checks)}%`, label: 'refused', note: `${t.deny.toLocaleString('en-US')} of ${t.checks.toLocaleString('en-US')}` },
           ]}
         />
-      ) : (
-        <Notice className="mt-8 max-w-[640px]" title="The engine is live, and no policy decisions have been recorded yet.">
-          Numbers appear here once agents start asking for verdicts. We would rather show none than invent any.
-          {t ? ` ${t.registeredAgents} agent${t.registeredAgents === 1 ? '' : 's'} registered so far, which is not the same as traction.` : ''}
-        </Notice>
-      )}
-      <Folds className="mt-10">
-        <Fold title="How these are counted" size="sm">
-          <p>
-            Stopped is USD of intended action the policy refused. It is protected value, not revenue. Totals only: nothing here identifies an agent, an owner, a holding or an individual amount.
-            {(t?.ci.checks ?? 0) > 0 && ` Our own monitoring (${t?.ci.checks} canary checks) is left out of every number above.`}
-          </p>
-          {surfaces.length > 0 && <p className="mt-3">By kind of action: {surfaces.map(([s, n]) => `${s} ${n.toLocaleString('en-US')}`).join(', ')}.</p>}
-          {(t?.overrideAttempts ?? 0) > 0 && (
-            <p className="mt-3">
-              {t?.overrideAttempts} attempt{t?.overrideAttempts === 1 ? '' : 's'} to overwrite a refusal, each one refused.
-            </p>
-          )}
-        </Fold>
-      </Folds>
-    </SectionShell>
+      </Band>
+      <Band tone="cream" size="tight">
+        {counted}
+      </Band>
+    </>
   )
 }

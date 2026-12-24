@@ -24,6 +24,19 @@
     />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#f2f2ee" />
+    <!-- The visitor's colours, before the first paint. src/lib/moods.ts keeps the same names. -->
+    <script>
+      ;(function (root) {
+        var mood = 'cream'
+        try {
+          mood = localStorage.getItem('a-identity-theme') || mood
+        } catch (e) {}
+        if (mood === 'dark') mood = 'night'
+        if (!/^(cream|violet|sand|night|plum)$/.test(mood)) mood = 'cream'
+        root.setAttribute('data-mood', mood)
+        if (mood === 'night' || mood === 'plum') root.classList.add('dark')
+      })(document.documentElement)
+    </script>
     <meta name="author" content="A-Identity" />
     <link rel="canonical" href="https://a-identity.xyz/" />
 

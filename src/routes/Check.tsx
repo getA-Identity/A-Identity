@@ -1,28 +1,30 @@
-import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
+import { AnswerFloor, AnswerRegion, Checked, Facts, NextStep, Reading, ReasonList } from '../components/check/AnswerPanel'
 import CheckStage from '../components/check/CheckStage'
-import Networks from '../components/check/Networks'
-import { AnswerRegion, AnswerWords, Checked, Facts, NextStep, Reading, ReasonList } from '../components/check/AnswerPanel'
 import { CheckWalletProvider } from '../components/check/CheckWallet'
+import Examples from '../components/check/Examples'
+import ForAgents from '../components/check/ForAgents'
+import Meanings, { type Meaning } from '../components/check/Meanings'
+import Networks from '../components/check/Networks'
 import PaidChecks, { type CheckedAddress } from '../components/check/PaidChecks'
 import { PayProgress, StopBox } from '../components/check/Receipt'
 import ReportView from '../components/check/ReportView'
 import { REPORT_BOUGHT_EVENT, loadBought, saveBought, type Bought } from '../components/check/bought'
 import { day, n, plural, sentence } from '../components/check/format'
-import { tokenIsIn, useKeepInView } from '../components/check/gateMotion'
+import { closeKeyboard, tokenIsIn, useAnswerFocus, useKeepInView } from '../components/check/gateMotion'
 import { GATE_OF, TONE_ICON, VERDICTS, type Tone, type Verdict } from '../components/check/tones'
 import { useCheckWallet } from '../components/check/walletContext'
 import { AddressField } from '../components/site/AddressField'
-import { CodeBlock } from '../components/site/CodeBlock'
+import { Band, Split } from '../components/site/Band'
 import { CopyButton } from '../components/site/CopyButton'
 import { Fold, Folds } from '../components/site/Fold'
 import { type GateState } from '../components/site/Gate'
 import { Button } from '../components/ui/button'
-import { DisplayHeading } from '../components/ui/display'
-import { SectionShell } from '../components/ui/section'
+import { Panel } from '../components/ui/panel'
 import { apiFetch, readJson } from '../lib/api'
 import { paymentIsOut, purchase, type PayStep, type Stop } from '../lib/algorand/purchase'
 import { PAY_CHECK_PATH, formatUsd, readReport, reportBody, type Poster } from '../lib/algorand/x402pay'
@@ -33,8 +35,8 @@ import { cn } from '../lib/utils'
 /**
  * /check/algorand: paste an Algorand address (or an x402 service link) and see, in plain words,
  * whether it looks safe to pay. Built for someone we send a link to, not for a developer: one
- * field, the gate with its owl giving the answer, a few short reasons under it. The paid checks
- * stand on their own rail further down.
+ * field, the gate with its owl giving the answer, a few short reasons under it. The order is the
+ * one of every check page (routes/ChainCheck.tsx); the paid checks have a floor of their own.
  *
  * The URL is the state. /check/algorand?q=<address or link> runs the check on load, a submit
  * writes ?q= back, and the back button returns to the previous answer, so every answer is a
@@ -81,7 +83,7 @@ export type CheckOutcome =
   | { kind: 'failed' }
 
 /**
- * The examples, standing on the rail as tokens (pills on a phone). An entry with an empty `q` is a slot waiting for a
+ * The examples, one token each under the rail. An entry with an empty `q` is a slot waiting for a
  * real address and is not rendered, so a placeholder can never ship as a broken token.
  */
 const EXAMPLES: { label: string; q: string }[] = [
@@ -101,7 +103,10 @@ const MCP_COMMAND = 'claude mcp add a-identity-trust \\\n  -e A_IDENTITY_ALGORAN
 const SDK_SNIPPET = `import { TrustGuard } from '@a-identity/trust-guard'
 import { algorandPayer } from '@a-identity/trust-guard/algorand'
 
-const oracle = new TrustGuard({ rail: 'algorand', onPaymentRequired: algorandPayer({ mnemonic, maxUsdPerCall: 10 }) })
+const oracle = new TrustGuard({
+  rail: 'algorand',
+  onPaymentRequired: algorandPayer({ mnemonic, maxUsdPerCall: 10 }),
+})
 await oracle.guard(agentId) // throws unless it is ALLOW`
 
 /** The body is someone else's code, written in parallel; anything off-shape is a failed check, not a guess. */
@@ -207,7 +212,16 @@ function headlineOf(r: CheckResult): string | null {
   return !text || text.replace(/\.$/, '').toLowerCase() === SAID[r.verdict].toLowerCase() ? null : sentence(text)
 }
 
-function Answer({ view, onRetry, onAgain }: { view: View; onRetry: (q: string) => void; onAgain: () => void }) {
+/** The one sentence a screen reader hears. */
+function saidOf(view: View): string {
+  if (view.s === 'idle') return ''
+  if (view.s === 'loading') return 'Checking.'
+  if (view.outcome.kind !== 'ok') return `${TROUBLE[view.outcome.kind].title} ${errorText(view.outcome)}`
+  const r = view.outcome.result
+  return `${SAID[r.verdict]}. ${headlineOf(r) ?? r.reasons[0]?.text ?? ''}`.trim()
+}
+
+function Answer({ view, onRetry, onAgain, below }: { view: Exclude<View, { s: 'idle' }>; onRetry: (q: string) => void; onAgain: () => void; /** The detailed report, for an address that has one. */ below?: ReactNode }) {
   const [slow, setSlow] = useState(false)
   const loadingQ = view.s === 'loading' ? view.q : null
   useEffect(() => {
@@ -218,62 +232,70 @@ function Answer({ view, onRetry, onAgain }: { view: View; onRetry: (q: string) =
   }, [loadingQ])
 
   const { state } = gateOf(view)
-  if (view.s === 'idle') return <AnswerWords state="idle" />
   if (view.s === 'loading') {
     return (
-      <>
-        <AnswerWords state={state} title="Checking.">
-          {slow ? 'Still checking. This can take a few more seconds.' : 'Reading the Algorand ledger, live.'}
-        </AnswerWords>
+      <AnswerFloor state={state} title="Checking." lead={slow ? 'Still checking. This can take a few more seconds.' : 'Reading the Algorand ledger, live.'}>
         <Reading />
-      </>
+      </AnswerFloor>
     )
   }
   if (view.outcome.kind !== 'ok') {
     const { kind } = view.outcome
     return (
-      <div className="pb-8">
-        <AnswerWords state={state} title={TROUBLE[kind].title}>
-          {errorText(view.outcome)}
-        </AnswerWords>
-        <Button type="button" className="mt-6" onClick={() => (kind === 'bad_input' ? onAgain() : onRetry(view.q))}>
-          {kind === 'bad_input' ? 'Paste something else' : 'Try again'}
-        </Button>
-      </div>
+      <AnswerFloor state={state} title={TROUBLE[kind].title}>
+        <NextStep
+          actions={
+            <Button type="button" onClick={() => (kind === 'bad_input' ? onAgain() : onRetry(view.q))}>
+              {kind === 'bad_input' ? 'Paste something else' : 'Try again'}
+            </Button>
+          }
+        >
+          <span className="[overflow-wrap:anywhere]">{errorText(view.outcome)}</span>
+        </NextStep>
+      </AnswerFloor>
     )
   }
   const r = view.outcome.result
   const what = r.address ?? r.query
   return (
-    <div className="grid items-start gap-x-16 gap-y-8 pb-8 lg:grid-cols-[minmax(0,1fr)_372px]">
-      <div className="min-w-0">
-        <AnswerWords state={state} title={`${SAID[r.verdict]}.`}>
-          {headlineOf(r)}
-        </AnswerWords>
-        <Checked lead={r.address && r.resolvedFrom === 'url' ? 'This link pays' : null} value={what} shown={short(what, 6)} explorerUrl={r.explorerUrl} />
-        {r.reasons.length > 0 && <ReasonList className="mt-5" reasons={r.reasons} />}
-        <Facts items={factsOf(r)} />
-      </div>
-      <div className="lg:pt-9">
-        <NextStep
-          actions={
-            <>
-              <Button type="button" variant="secondary" onClick={onAgain}>
-                Check another
-              </Button>
-              <CopyButton value={`${window.location.origin}/check/algorand?q=${encodeURIComponent(view.q)}`} label="Copy the link" what="a link to this answer" />
-            </>
-          }
-        >
-          {NEXT[r.verdict]}
-        </NextStep>
-        <p className="mt-4 px-6 text-[15px] sm:px-7 text-foreground/75">Read live from the Algorand ledger, {ago(r.checkedAt)}.</p>
-      </div>
-    </div>
+    <AnswerFloor
+      state={state}
+      title={`${SAID[r.verdict]}.`}
+      lead={headlineOf(r)}
+      under={
+        <>
+          <Checked lead={r.address && r.resolvedFrom === 'url' ? 'This link pays' : null} value={what} shown={short(what, 6)} explorerUrl={r.explorerUrl} />
+          <Facts items={factsOf(r)} />
+          <p className="mt-4 text-small text-foreground/80">Read live from the Algorand ledger, {ago(r.checkedAt)}.</p>
+        </>
+      }
+      below={below}
+    >
+      {r.reasons.length > 0 && <ReasonList reasons={r.reasons} />}
+      <NextStep
+        actions={
+          <>
+            <Button type="button" onClick={onAgain}>
+              Check another
+            </Button>
+            <CopyButton value={`${window.location.origin}/check/algorand?q=${encodeURIComponent(view.q)}`} label="Copy the link" what="a link to this answer" />
+          </>
+        }
+      >
+        {NEXT[r.verdict]}
+      </NextStep>
+    </AnswerFloor>
   )
 }
 
 // ---- Explainers ----
+
+/** The three answers in short. The exact rules stand under "How we decide". */
+const MEANINGS: readonly Meaning[] = [
+  { answer: 'ok', label: SAID.safe, text: 'At least 30 days old, paid by at least 3 different wallets, and nothing found against it.' },
+  { answer: 'careful', label: SAID.careful, text: 'Less than 7 days old, or most of its money came from one wallet or from its own. A person should look.' },
+  { answer: 'stop', label: SAID.dont_pay, text: 'Blocked by the x402 facilitator, not on Algorand, or not able to receive USDC, so a payment would fail.' },
+]
 
 const RULES: { tone: Tone; label: string; text: string }[] = [
   {
@@ -398,30 +420,35 @@ function ReportOffer({ result, onBusy }: { result: CheckResult; onBusy: (busy: b
   const canBuy = !(pay.s === 'stopped' && paymentIsOut(pay.stop))
 
   return (
-    <section aria-label="Detailed report" className="mt-6 grid items-center gap-x-16 gap-y-5 rounded-[28px] bg-card px-7 py-7 sm:px-9 sm:py-8 lg:grid-cols-[minmax(0,1fr)_auto]">
-      <div>
-        <h3 className="text-[clamp(1.375rem,1.2rem+0.6vw,1.75rem)] font-semibold leading-tight tracking-[-0.024em]">Who pays this address?</h3>
-        <p className="mt-2 max-w-[56ch] text-[17px] leading-relaxed text-foreground/80">
-          The detailed report: its ten biggest payers, its last ten payments, and the wallet that created it.
-        </p>
-      </div>
-      <div className="min-w-0 lg:max-w-[400px]">
-        {pay.s === 'stopped' && <StopBox stop={pay.stop} noun="report" className="mb-4" />}
-        {pay.s === 'checking' || pay.s === 'signing' || pay.s === 'confirming' ? (
-          <PayProgress step={pay} price={price} onCancel={cancelSigning} />
-        ) : (
-          canBuy && (
-            <Button type="button" size="lg" className="w-full sm:w-auto" onClick={() => void start()} disabled={pay.s === 'quoting' || pay.s === 'wallet' || w.paying}>
-              {(pay.s === 'quoting' || pay.s === 'wallet') && <Loader2 size={17} className="animate-spin motion-reduce:animate-none" />}
-              Buy the report for {price}
-            </Button>
-          )
-        )}
-      </div>
-      <p className="max-w-[66ch] text-[15px] leading-relaxed text-foreground/75 lg:col-span-2">
-        Paid in USDC on Algorand from your own wallet. Network fees are covered. If the report cannot be produced, nothing is charged.
-      </p>
-    </section>
+    <Panel tone="ink" className="rise mt-[var(--gap)]">
+      <section aria-label="Detailed report" className="grid items-center gap-x-[var(--gap)] gap-y-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div>
+          <h3 className="text-title font-semibold">Who pays this address?</h3>
+          <p className="mt-3 max-w-[56ch] text-body text-foreground/85">
+            The detailed report: its ten biggest payers, its last ten payments, and the wallet that created it.
+          </p>
+          {/* Only while it can still be bought: once a payment is out, "nothing is charged" would be false. */}
+          {canBuy && (
+            <p className="mt-3 max-w-[62ch] text-small text-foreground/80">
+              Paid in USDC on Algorand from your own wallet. Network fees are covered. If the report cannot be produced, nothing is charged.
+            </p>
+          )}
+        </div>
+        <div className="min-w-0">
+          {pay.s === 'stopped' && <StopBox stop={pay.stop} noun="report" className={cn(canBuy && 'mb-4')} />}
+          {pay.s === 'checking' || pay.s === 'signing' || pay.s === 'confirming' ? (
+            <PayProgress step={pay} price={price} onCancel={cancelSigning} />
+          ) : (
+            canBuy && (
+              <Button type="button" size="lg" className="w-full" onClick={() => void start()} disabled={pay.s === 'quoting' || pay.s === 'wallet' || w.paying}>
+                {(pay.s === 'quoting' || pay.s === 'wallet') && <Loader2 size={17} className="animate-spin motion-reduce:animate-none" />}
+                Buy the report for {price}
+              </Button>
+            )
+          )}
+        </div>
+      </section>
+    </Panel>
   )
 }
 
@@ -443,8 +470,8 @@ export default function Check() {
   const [payBusy, setPayBusy] = useState(false)
   const seq = useRef(0)
   const [runId, setRunId] = useState(0)
-  const gateRef = useRef<HTMLDivElement>(null)
-  const answerRef = useRef<HTMLElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const answerRef = useRef<HTMLDivElement>(null)
 
   const run = useCallback(async (q: string) => {
     const id = ++seq.current
@@ -478,8 +505,7 @@ export default function Check() {
       return
     }
     setInput(q)
-    // Closes the phone keyboard so the answer is not hidden behind it.
-    document.getElementById(FIELD)?.blur()
+    closeKeyboard(FIELD)
     if (q === urlQ) void run(q)
     else
       setParams((prev) => {
@@ -501,7 +527,8 @@ export default function Check() {
     window.scrollTo({ top: 0 })
   }
 
-  useKeepInView(view.s === 'idle' ? 'idle' : view.s === 'loading' ? 'running' : 'answered', gateRef, answerRef, runId)
+  useKeepInView(view.s === 'idle' ? 'idle' : view.s === 'loading' ? 'running' : 'answered', stageRef, answerRef, runId)
+  useAnswerFocus(view.s === 'done', runId)
 
   const gate = gateOf(view)
   const result = view.s === 'done' && view.outcome.kind === 'ok' ? view.outcome.result : null
@@ -515,6 +542,8 @@ export default function Check() {
   const checked: CheckedAddress | null =
     view.s === 'done' && result ? { query: view.q, address: result.address, neverUsed: !!result.address && result.facts.payers === null } : null
 
+  const busy = view.s === 'loading' || payBusy
+
   return (
     <ThemeScope surface="background" className="flex min-h-screen w-full flex-col">
       <CheckWalletProvider>
@@ -522,14 +551,9 @@ export default function Check() {
           <CheckStage
             title="Is it safe to pay?"
             lede="Paste an Algorand address or a service link. We read the ledger and say whether it looks safe to pay, with the reasons."
-            tokens={EXAMPLES.filter((e) => e.q).map((e) => ({ label: e.label, value: e.q }))}
-            active={view.s === 'idle' ? null : view.q}
-            onToken={submit}
-            disabled={view.s === 'loading' || payBusy}
             gate={gate.state}
             words={gate.words}
-            run={runId}
-            gateRef={gateRef}
+            stageRef={stageRef}
           >
             <AddressField
               id={FIELD}
@@ -540,17 +564,39 @@ export default function Check() {
               onChange={setInput}
               maxLength={512}
               onSubmit={onSubmit}
-              busy={view.s === 'loading' || payBusy}
+              busy={busy}
               busyLabel={payBusy ? 'Paying' : 'Checking'}
               placeholder="Address or link"
             />
             <Networks at="/check/algorand" />
           </CheckStage>
 
-          <AnswerRegion regionRef={answerRef} busy={view.s === 'loading'}>
-            <Answer view={view} onRetry={(q) => void run(q)} onAgain={again} />
-            {view.s === 'done' && result && offerReport && <ReportOffer key={result.address} result={result} onBusy={setPayBusy} />}
+          <AnswerRegion regionRef={answerRef} busy={view.s === 'loading'} said={saidOf(view)}>
+            {view.s !== 'idle' && (
+              <Answer
+                view={view}
+                onRetry={(q) => void run(q)}
+                onAgain={again}
+                below={result && offerReport ? <ReportOffer key={result.address} result={result} onBusy={setPayBusy} /> : undefined}
+              />
+            )}
           </AnswerRegion>
+
+          <Examples
+            examples={EXAMPLES.filter((e) => e.q).map((e) => ({ label: e.label, value: e.q, shown: e.q.length > 24 ? short(e.q, 6) : e.q }))}
+            active={view.s === 'idle' ? null : view.q}
+            onPress={submit}
+            disabled={busy}
+          />
+
+          <Meanings
+            items={MEANINGS}
+            lede={
+              <>
+                For everything else we say <span className="font-medium text-foreground">{SAID.unknown}</span>. New is not bad: there is just not much to read yet.
+              </>
+            }
+          />
 
           {/* Its own boundary: the prices arrive after the first render, so a snapshot taken
               with other prices (or none) re-renders this section alone, not the page. */}
@@ -558,17 +604,16 @@ export default function Check() {
             <PaidChecks boxValue={input} checked={checked} reportAddress={offerReport && result ? result.address : null} onCheckFirst={again} />
           </Suspense>
 
-          <SectionShell className="!pt-6">
-            <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-              <DisplayHeading className="max-w-[12ch]">Read it the long way.</DisplayHeading>
+          <Band>
+            <Split title="Read it the long way." lede="Everything on this page comes from public data, read live.">
               <Folds>
                 <Fold title="How we decide">
                   <ul className="space-y-4">
                     {RULES.map((r) => {
                       const t = TONE_ICON[r.tone]
                       return (
-                        <li key={r.label} className="flex gap-3.5 leading-normal">
-                          <t.Icon size={20} className={cn('mt-0.5 shrink-0', t.cls)} aria-hidden="true" />
+                        <li key={r.label} className="flex gap-3.5">
+                          <t.Icon size={20} className={cn('mt-1 shrink-0', t.cls)} aria-hidden="true" />
                           <span>
                             <span className="font-semibold text-foreground">{r.label}:</span> {r.text}
                           </span>
@@ -576,38 +621,45 @@ export default function Check() {
                       )
                     })}
                   </ul>
-                  <p className="mt-5">All of it is read live from public data: the Algorand ledger and the x402 facilitator's public records.</p>
                 </Fold>
-                <Fold title="For AI agents">
+                <Fold title="What we read">
+                  <p>All of it is read live from public data: the Algorand ledger and the x402 facilitator's public records.</p>
+                </Fold>
+                <Fold title="What an AI agent is">
                   <p>
                     Some computer programs, called AI agents, now buy and sell from each other on their own. Each one has an ID number, a bit like a
                     company registration number. If you run one, or you are about to pay one, the paid checks above look it up before any money moves.
                   </p>
                 </Fold>
-                <Fold title="For developers">
-                  <p>
-                    {hasPrice
-                      ? `An AI agent can buy the same detailed report for ${formatUsd(reportPrice)} per call, paid over x402 on Algorand.`
-                      : 'An AI agent can buy the same detailed report, paid per call over x402 on Algorand.'}
-                  </p>
-                  <CodeBlock className="mt-4" title="Ask from an agent" note="Answers 402 with the payment terms" code={curlFor(result?.address ?? '<ALGORAND_ADDRESS>')} />
-                  <p className="mt-7">
-                    Or add the check to your agent. It pays from its own account, and anything above its limit is refused before it signs.
-                  </p>
-                  <div className="mt-4 space-y-4">
-                    <CodeBlock title="Claude, Cursor, any MCP client" note="One command" code={MCP_COMMAND} />
-                    <CodeBlock title="TypeScript" note="npm install @a-identity/trust-guard algosdk" code={SDK_SNIPPET} />
-                  </div>
+                <Fold title="The receipts on Algorand">
+                  <p>The payments behind these checks are on one page.</p>
                   <Link
                     to="/proof/algorand"
-                    className="mt-4 inline-flex min-h-11 items-center gap-1.5 font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]"
+                    className="mt-3 inline-flex min-h-11 items-center gap-1.5 font-medium text-accent underline underline-offset-4 hover:no-underline"
                   >
                     Every payment, with its transaction <ArrowUpRight size={16} aria-hidden="true" />
                   </Link>
                 </Fold>
               </Folds>
-            </div>
-          </SectionShell>
+            </Split>
+          </Band>
+
+          <ForAgents
+            title="The same check, for your agent."
+            lede={
+              hasPrice
+                ? `An AI agent can buy the same detailed report for ${formatUsd(reportPrice)} per call, paid over x402 on Algorand.`
+                : 'An AI agent can buy the same detailed report, paid per call over x402 on Algorand.'
+            }
+            object="plug"
+            commands={[
+              { title: 'Ask from an agent', note: 'Answers 402 with the payment terms', code: curlFor(result?.address ?? '<ALGORAND_ADDRESS>') },
+              { title: 'Claude, Cursor, any MCP client', note: 'One command', code: MCP_COMMAND },
+              { title: 'TypeScript', note: 'npm install @a-identity/trust-guard algosdk', code: SDK_SNIPPET },
+            ]}
+          >
+            Added to your agent, the check pays from the agent's own account, and anything above its limit is refused before it signs.
+          </ForAgents>
         </main>
       </CheckWalletProvider>
       <SiteFooter call={{ title: 'Your agent can ask too.', text: 'The same question, asked by the agent itself before every payment.', to: '/intro', label: 'Set it up' }} />

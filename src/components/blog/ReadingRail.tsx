@@ -69,8 +69,8 @@ export function ReadingRail({ stops, label, className }: { stops: readonly Stop[
               href={`#${s.id}`}
               aria-current={i === active ? 'location' : undefined}
               className={cn(
-                'flex min-h-11 items-center rounded-lg py-2 pl-[52px] pr-2 text-[15px] leading-snug transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                i === active ? 'font-medium text-foreground' : 'text-foreground/70',
+                'flex min-h-11 items-center rounded-lg py-2 pl-[52px] pr-2 text-small leading-snug transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                i === active ? 'font-medium text-foreground' : 'text-foreground/75',
               )}
             >
               <span aria-hidden="true" data-dot className="reading-rail-dot" />

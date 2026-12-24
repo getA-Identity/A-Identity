@@ -86,7 +86,7 @@ export default function TxReceipt({
     receipt.outcome === 'settled' ? 'bg-ok/[0.07]' : receipt.outcome === 'failed' ? 'bg-danger/[0.07]' : 'bg-warn/10'
 
   return (
-    <div className={`rounded-[20px] px-5 py-4 text-[16px] leading-relaxed ${tone}`} role="status" aria-live="polite">
+    <div className={`rounded-card px-5 py-4 text-body ${tone}`} role="status" aria-live="polite">
       <div className="flex items-start gap-3 font-semibold text-foreground">
         {receipt.outcome === 'settled' ? (
           <CheckCircle2 size={20} className="mt-[3px] shrink-0 text-ok" aria-hidden="true" />
@@ -104,7 +104,7 @@ export default function TxReceipt({
         </span>
       </div>
       {receipt.summary && (
-        <div className="mt-1 text-[15px] text-foreground/75">
+        <div className="mt-1 text-small text-foreground/75">
           {/* The backend's words about the call it prepared, before the wallet signed it, so a
               "NOT signed" here describes that preparation, not the settled transaction. */}
           <span className="font-semibold text-foreground/75">The call as prepared, before your signature: </span>
@@ -113,19 +113,19 @@ export default function TxReceipt({
       )}
       {receipt.hash ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-[15px] font-medium text-foreground/80">Transaction</span>
+          <span className="text-small font-medium text-foreground/80">Transaction</span>
           <Mono>{receipt.hash}</Mono>
           <CopyButton text={receipt.hash} label="Copy hash" />
           {href && (
-            <Out href={href} className="text-[15px]">
+            <Out href={href} className="text-small">
               View on the explorer
             </Out>
           )}
         </div>
       ) : (
-        <div className="mt-2 text-[15px] text-foreground/75">The backend returned no transaction hash.</div>
+        <div className="mt-2 text-small text-foreground/75">The backend returned no transaction hash.</div>
       )}
-      <div className="mt-2 text-[15px] leading-relaxed text-foreground/75">
+      <div className="mt-2 text-small text-foreground/75">
         Submitted at {localTime(receipt.submittedAt)} (local).
         {receipt.outcome === 'pending' &&
           (gaveUp ? (

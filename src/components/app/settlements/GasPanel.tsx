@@ -49,10 +49,10 @@ export default function GasPanel() {
               letting an account pay gas in USDC where the native token is something else.
             </p>
             <p className="mt-3">
-              We probed the published address with <span className="font-mono text-[15px]">eth_getCode</span> and report what came back, so
+              We probed the published address with <span className="font-mono text-small">eth_getCode</span> and report what came back, so
               this line is checked against the chain and not copied from a page.
             </p>
-            <p className="mt-3 break-all font-mono text-sm">{gas.address}</p>
+            <p className="mt-3 break-all font-mono text-tiny">{gas.address}</p>
           </>
         ) : undefined
       }

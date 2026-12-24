@@ -4,33 +4,30 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/utils'
 
 /**
- * The one button. A pill in three heights: 36, 44 and 52 px. It answers a pointer with colour
- * in 150 ms and never by growing, because a growing button blurs its own words and nudges its
- * neighbours. `asChild` lets it wrap a react-router <Link> or an <a> without changing markup
- * semantics.
+ * The one button. A pill in three heights: 52 px for the one thing a page wants, 44 px for
+ * everything else, 36 px inside the console's tables. Its colours come from the ground it stands
+ * on, so it is violet on cream and white on violet without being told.
+ *
+ * It answers a pointer with colour, an arrow at its end moves on by three pixels, and it gives
+ * way a little when it is pressed. It never grows: a growing button blurs its own words.
  */
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-[background-color,border-color,color,filter] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+  'btn inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap border border-transparent font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-60',
   {
     variants: {
       variant: {
-        // Primary CTA, brand purple pill, white text (was bg-accent text-white).
-        default: 'bg-accent text-white hover:bg-accent-deep',
-        // Secondary: the ink at a whisper, so it reads as a button on cream and on white alike.
-        secondary: 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.12]',
-        // Inverse, solid neutral that flips with the theme (was bg-ink text-white).
+        default: 'bg-action text-action hover:bg-action-hover',
+        // The ink at a whisper, so it reads as a button on every ground.
+        secondary: 'bg-foreground/[0.08] text-foreground hover:bg-foreground/[0.14]',
         inverse: 'bg-foreground text-background hover:bg-foreground/85',
-        // Outline, bordered, transparent fill.
-        outline: 'border border-foreground/20 bg-transparent text-foreground hover:border-foreground/40 hover:bg-foreground/[0.04]',
-        // Ghost, no chrome until hover.
-        ghost: 'text-foreground hover:bg-foreground/[0.06]',
-        // Link, inline text action.
+        outline: 'border-foreground/20 bg-transparent text-foreground hover:border-foreground/45 hover:bg-foreground/[0.05]',
+        ghost: 'text-foreground hover:bg-foreground/[0.07]',
         link: 'text-accent underline-offset-4 hover:underline',
       },
       size: {
-        default: 'min-h-11 px-5 py-2 text-[15px]',
+        default: 'min-h-11 px-5 py-2 text-small',
         lg: 'min-h-[52px] px-7 py-2.5 text-base',
-        sm: 'min-h-9 px-4 py-1.5 text-sm',
+        sm: 'min-h-9 px-4 py-1.5 text-small',
         icon: 'h-11 w-11',
       },
       shape: {

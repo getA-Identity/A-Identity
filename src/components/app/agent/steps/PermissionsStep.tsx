@@ -26,9 +26,9 @@ export default function PermissionsStep({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-base">Permissions are set at KYA, like the limits on a card.</p>
+      <p className="text-body">Permissions are set at KYA, like the limits on a card.</p>
       <div className="grid gap-6 sm:grid-cols-2">
-        <Field id="agent-cap" label="Daily cap (USD)" hint="It cannot spend more than this in a day.">
+        <Field id="agent-cap" label="Daily cap (USD)" hint="A payment that would take the day past this waits for you.">
           <Input id="agent-cap" type="number" inputMode="decimal" min="0" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} />
         </Field>
         <Field id="agent-auto" label="Auto-approve under (USD)" hint="Anything above waits for you.">
@@ -42,7 +42,7 @@ export default function PermissionsStep({
             ['Agent-to-human payments', a2h, setA2h],
           ] as const
         ).map(([text, on, set]) => (
-          <label key={text} className="flex min-h-11 cursor-pointer items-center gap-3 text-base text-foreground">
+          <label key={text} className="flex min-h-11 cursor-pointer items-center gap-3 text-body text-foreground">
             <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-5 w-5 accent-accent" />
             {text}
           </label>

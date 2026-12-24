@@ -54,7 +54,7 @@ export default function StopsNav({ stops, label = 'On this page', className }: {
 
   return (
     <div ref={place} className={cn('stops-nav print:hidden', className)}>
-      <StopsRow stops={stops} label={label} active={active} className="mx-auto max-w-[1224px] pb-2 pl-1.5 pr-7 sm:pl-[18px]" />
+      <StopsRow stops={stops} label={label} active={active} className="mx-auto max-w-[calc(var(--frame)+2*var(--gutter))] px-[calc(var(--gutter)-14px)] pb-2 pt-7" />
     </div>
   )
 }

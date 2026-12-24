@@ -1,34 +1,40 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import { Button } from '../ui/button'
+import { Flood, type Answer } from '../site/Flood'
 import GateScene from '../site/GateScene'
 
 /*
- * The first screen says one thing, and then lets you do it: before an AI agent pays, we check
+ * The first screen says one thing, and then lets you see it: before an AI agent pays, we check
  * who gets the money.
  *
- * The words stand over the rail, the gate and its owl stand on it, and the three tokens under
- * the headline are the three answers. One claim, one line under it, one button, and the two
- * promises a company asks about first (we never hold the money, the decision stays theirs).
+ * Four quarters stand on one rail: three payments and the gate. When the gate has judged a
+ * payment, the colour of its answer fills the whole screen, so a visitor learns what the
+ * product does before reading a word of it. One claim, one line under it, one button, and the
+ * two promises a company asks about first (we never hold the money, the decision stays theirs).
  *
- * The words are in the page from the first paint and do not animate in: the headline is the
- * largest thing on the screen, so it should be the first thing drawn. Only the scene moves.
+ * The words are in the page from the first paint and the headline does not animate in: it is
+ * the largest thing on the screen, so it should be the first thing drawn.
  */
 export default function Hero() {
+  const [answer, setAnswer] = useState<Answer | null>(null)
   return (
-    <section data-keeps-corner className="relative w-full overflow-x-clip bg-background text-foreground lg:h-[calc(min(100svh,1000px)-67px)] lg:min-h-[560px]">
-      <div className="relative z-10 mx-auto w-full max-w-[1400px] px-5 pt-9 sm:px-8 sm:pt-12 lg:pointer-events-none lg:pt-[clamp(1.25rem,5.2svh,3.5rem)]">
-        <div className="lg:pointer-events-auto lg:w-[min(56%,780px)]">
-          <h1 className="text-[clamp(2.5rem,1.35rem+4.9vw,5.25rem)] font-semibold leading-[0.99] tracking-[-0.042em] [text-wrap:balance] lg:text-[min(clamp(2.5rem,0.6rem+5vw,5.25rem),9.6svh)]">
+    <section data-keeps-corner className="hero stage tone tone-lilac">
+      <Flood answer={answer} at={{ x: 'var(--hero-x)', y: 'var(--hero-y)' }} />
+      <div className="frame relative z-[6] lg:pointer-events-none">
+        <div className="pt-9 sm:pt-12 lg:pointer-events-auto lg:w-[calc((100%-11*var(--gap))/12*8+7*var(--gap))] lg:pt-[clamp(1rem,4.6svh,3.25rem)]">
+          <h1 className="text-[clamp(2.625rem,1.3rem+5.2vw,3.5rem)] font-semibold leading-[0.98] tracking-[-0.042em] [text-wrap:balance] lg:text-[min(5.5vw,5.25rem,9.4svh)]">
             Before your AI agent pays, we check who gets the money.
           </h1>
-          <p className="mt-5 max-w-[36ch] text-[clamp(1.0625rem,0.98rem+0.45vw,1.3125rem)] leading-normal text-foreground/75 short:lg:mt-3">
-            One of three answers, and the reason for it.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 short:lg:mt-4">
+          <p className="mt-5 max-w-[40ch] text-lead text-foreground/80 short:lg:mt-3">One of three answers, and the reason for it.</p>
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4 short:lg:mt-4">
             <Button asChild size="lg">
-              <Link to="/contact">Check my payees</Link>
+              <Link to="/check">
+                Check an address <ArrowRight size={18} aria-hidden="true" />
+              </Link>
             </Button>
-            <p className="text-[15px] leading-snug text-foreground/70">
+            <p className="text-small leading-snug text-foreground/80">
               We never hold your money.
               <br />
               The final decision is yours.
@@ -36,7 +42,7 @@ export default function Hero() {
           </div>
         </div>
       </div>
-      <GateScene className="mt-8 sm:mt-10 lg:mt-0" />
+      <GateScene onAnswer={setAnswer} className="mt-8 sm:mt-10 lg:mt-0" />
     </section>
   )
 }

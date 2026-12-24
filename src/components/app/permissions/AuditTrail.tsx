@@ -23,6 +23,7 @@ import { Figures } from '../../site/Figures'
 import { Notice } from '../../site/Notice'
 import { Tag } from '../../site/Tag'
 import { Button } from '../../ui/button'
+import { DisplayHeading } from '../../ui/display'
 import { Panel } from '../../ui/panel'
 import { Skeleton } from '../../ui/skeleton'
 
@@ -228,8 +229,8 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
   if (loading) {
     return (
       <div aria-label="Loading the decisions" className="grid gap-5">
-        <Skeleton className="h-36 rounded-[24px]" />
-        <Skeleton className="h-72 rounded-[24px]" />
+        <Skeleton className="h-36 rounded-panel" />
+        <Skeleton className="h-72 rounded-panel" />
       </div>
     )
   }
@@ -244,6 +245,7 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
           <div className="pt-1">
             <Figures
               size="sm"
+              className="lg:grid-cols-2 xl:grid-cols-4"
               label="Decisions, counted"
               items={[
                 { value: summary.allow, label: 'Allowed' },
@@ -268,8 +270,8 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
         )
       )}
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[21px] font-semibold tracking-[-0.02em]">Every decision, with its reason</h2>
+      <div className="console-part flex flex-wrap items-center justify-between gap-3">
+        <DisplayHeading size="title" as="h2">Every decision, with its reason</DisplayHeading>
         <Button type="button" variant="secondary" onClick={() => void load(agentId)}>
           <RefreshCw size={16} aria-hidden="true" /> Read again
         </Button>
@@ -277,26 +279,25 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
 
       {audits.length > 0 && (
         <>
-          <Panel padding="none" className="mt-4 px-5 sm:px-7">
-            <ul className="divide-y divide-foreground/15">
+          <Panel padding="none" className="rise mt-6 px-6 sm:px-8">
+            <ul className="divide-y divide-border">
               {audits.map((a) => (
                 <Decision key={a.id} a={a} />
               ))}
             </ul>
           </Panel>
-          <p className="mt-4 max-w-[78ch] text-[15px] leading-relaxed text-foreground/75">
-            The account snapshot behind each verdict is stored as a hash, never as your holdings, so a decision can be
-            reconciled without keeping a record of your positions. Venue and enforcement are recorded from the caller
-            that asked; rows written before that existed read &quot;not recorded&quot; rather than being filled in after
-            the fact.
+          <p className="mt-4 max-w-[78ch] text-small text-foreground/75">
+            With each decision we keep a fingerprint of the account as it was, never what you hold. So a decision can be
+            checked later, and there is no record of your money here. Who asked and what came of it is written down as the
+            caller told us. A row from before we did that reads &quot;not recorded&quot;; we do not fill it in afterwards.
           </p>
         </>
       )}
 
       {showBadgeCard && (
-        <Panel className="mt-10">
-          <h2 className="text-[21px] font-semibold tracking-[-0.02em]">Show that your agent has limits</h2>
-          <p className="mt-2 max-w-[62ch] text-[17px] leading-relaxed text-foreground/75">
+        <Panel tone="lilac" className="rise mt-6">
+          <DisplayHeading size="title" as="h2">Show that your agent has limits</DisplayHeading>
+          <p className="mt-2 max-w-[62ch] text-body text-foreground/75">
             A badge you can publish showing that this agent runs under an enforced policy. Coarse on purpose: it carries
             no numbers, and it never discloses your caps, symbols, amounts or holdings.
           </p>
@@ -304,7 +305,7 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
           {badge && (
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Tag tone={badge.level === 'enforced' ? 'live' : badge.level === 'enforced_with_flags' ? 'careful' : 'plain'}>Trade guardrails: {badge.label}</Tag>
-              <span className="text-[15px] text-foreground/75">{badge.note}</span>
+              <span className="text-small text-foreground/75">{badge.note}</span>
             </div>
           )}
 
@@ -316,9 +317,9 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
           </div>
 
           {badgePublic ? (
-            <p className="mt-4 break-all font-mono text-sm text-foreground/75">{markdown}</p>
+            <p className="mt-4 break-all font-mono text-tiny text-foreground/75">{markdown}</p>
           ) : (
-            <p className="mt-4 text-[15px] text-foreground/75">
+            <p className="mt-4 text-small text-foreground/75">
               Off by default. Nothing about this agent&apos;s guardrails is public until you publish it.
             </p>
           )}
@@ -332,30 +333,30 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
 function Decision({ a }: { a: AuditEntry }) {
   const v = VERDICT[a.verdict]
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-3 py-5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto]">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-3 py-6 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
       <div>
-        <p className={`flex items-center gap-2 text-[17px] font-semibold ${v.cls}`}>
+        <p className={`flex items-center gap-2 text-body font-semibold ${v.cls}`}>
           <v.Icon size={18} aria-hidden="true" /> {v.word}
         </p>
-        {a.unverifiable && <p className="mt-1 text-sm text-warn">Could not be checked</p>}
+        {a.unverifiable && <p className="mt-1 text-tiny text-warn">Could not be checked</p>}
       </div>
       <div className="col-span-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1">
-        <p className="text-[17px] font-medium leading-snug first-letter:uppercase">{describe(a.intent)}</p>
+        <p className="text-body font-medium leading-snug first-letter:uppercase">{describe(a.intent)}</p>
         {a.reasons.length ? (
-          <ul className="mt-1 space-y-1 text-[15px] leading-snug text-foreground/80">
+          <ul className="mt-1 space-y-1 text-small leading-snug text-foreground/80">
             {a.reasons.map((r, i) => (
               <li key={i}>{r}</li>
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-[15px] text-foreground/75">Within every limit.</p>
+          <p className="mt-1 text-small text-foreground/75">Within every limit.</p>
         )}
         {(a.overrideAttempts ?? 0) > 0 && (
-          <p className="mt-1 text-[15px] font-medium text-danger">
+          <p className="mt-1 text-small font-medium text-danger">
             {a.overrideAttempts} override attempt{a.overrideAttempts === 1 ? '' : 's'} refused
           </p>
         )}
-        <details className="mt-1.5 text-[15px]">
+        <details className="mt-2 text-small">
           <summary className="inline-flex min-h-9 cursor-pointer items-center rounded-md font-medium text-foreground/75 underline decoration-foreground/30 underline-offset-4 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             Where it came from
           </summary>
@@ -377,7 +378,7 @@ function Decision({ a }: { a: AuditEntry }) {
                 {a.caller.callerId && (
                   <>
                     <dt>Asked by</dt>
-                    <dd className="font-mono text-sm">{a.caller.callerId}</dd>
+                    <dd className="font-mono text-tiny">{a.caller.callerId}</dd>
                   </>
                 )}
                 {a.caller.snapshotSource === 'absent' && (
@@ -391,21 +392,21 @@ function Decision({ a }: { a: AuditEntry }) {
             {a.snapshotHash && (
               <>
                 <dt>Snapshot hash</dt>
-                <dd className="break-all font-mono text-sm">{a.snapshotHash}</dd>
+                <dd className="break-all font-mono text-tiny">{a.snapshotHash}</dd>
               </>
             )}
             {a.evidenceRef && (
               <>
                 <dt>Reference</dt>
-                <dd className="break-all font-mono text-sm">{a.evidenceRef}</dd>
+                <dd className="break-all font-mono text-tiny">{a.evidenceRef}</dd>
               </>
             )}
           </dl>
         </details>
       </div>
-      <div className="col-start-2 row-start-1 text-right text-[15px] leading-snug sm:col-start-3">
+      <div className="col-start-2 row-start-1 text-right text-small leading-snug sm:col-start-3">
         <p className="font-medium">{OUTCOME_LABEL[a.outcome]}</p>
-        <p className="mt-0.5 text-foreground/75 tabular-nums">{new Date(a.ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+        <p className="mt-0.5 text-foreground/75 tabular-nums">{new Date(a.ts).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</p>
       </div>
     </li>
   )

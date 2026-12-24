@@ -129,7 +129,7 @@ export default function VaultPicker({
         </VaultGroup>
       ))}
 
-      <form onSubmit={load} className="mt-8 grid gap-4 border-t border-foreground/10 pt-7 md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-end">
+      <form onSubmit={load} className="mt-8 grid gap-4 border-t border-border pt-7 md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-end">
         <div className="min-w-0">
           <label htmlFor="vault-address" className={LABEL}>
             Or read any AgentSpendPolicy vault by its contract id
@@ -157,12 +157,12 @@ export default function VaultPicker({
             ))}
           </select>
         </div>
-        <Button type="submit" variant="inverse" className="min-h-12">
+        <Button type="submit" variant="inverse" className="min-h-[52px]">
           Read live
         </Button>
       </form>
       {invalid && (
-        <p role="alert" className="mt-3 text-[15px] font-medium text-danger">
+        <p role="alert" className="mt-3 text-small font-medium text-danger">
           {invalid}
         </p>
       )}

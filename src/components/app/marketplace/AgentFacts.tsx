@@ -9,9 +9,9 @@ import { Stars } from './Stars'
 import { cheapestService, fmtUsd, type MarketAgent } from './types'
 
 /**
- * What the marketplace knows about one agent, as short lines with a name and a value. The card
- * and the list row show the same lines, so an agent never knows more in one view than in the
- * other. Every line maps to one field of the backend, and a line with nothing to say is not
+ * What the marketplace knows about one agent, as short lines with a name and a value. The row
+ * of the list and the agent's own page have them all; the card keeps the few a choice is made on.
+ * Every line maps to one field of the backend, and a line with nothing to say is not
  * drawn.
  */
 
@@ -19,11 +19,11 @@ import { cheapestService, fmtUsd, type MarketAgent } from './types'
 export function PriceLine({ a, className }: { a: MarketAgent; className?: string }) {
   const c = cheapestService(a)
   return (
-    <span className={cn('text-[19px] font-semibold leading-snug tracking-[-0.018em] tabular-nums', className)}>
+    <span className={cn('text-sub font-semibold tabular-nums', className)}>
       {c ? (
         <>
           from ${fmtUsd(c.priceUsd)}
-          {c.unit && <span className="text-base font-normal tracking-normal text-foreground/75"> per {c.unit}</span>}
+          {c.unit && <span className="text-body font-normal text-foreground/75"> per {c.unit}</span>}
         </>
       ) : (
         'Quote per task'
@@ -41,7 +41,7 @@ export function AgentFacts({ a, className }: { a: MarketAgent; className?: strin
   const lines: [string, ReactNode][] = [
     ['Rating', <Stars key="r" avg={a.feedback?.avg ?? null} count={a.feedback?.count ?? 0} size={13} />],
   ]
-  if (pct != null) lines.push(['Positive', `${pct}%`])
+  if (pct != null) lines.push(['All ratings', `${pct}% positive`])
   if (sold > 0) lines.push(['Sold', String(sold)])
   lines.push(['Reputation', `${a.reputation ? a.reputation.score : '-'} of 1000`])
   lines.push(['Network', <ChainRow key="c" chains={a.chains ?? [a.chain]} />])
@@ -49,7 +49,7 @@ export function AgentFacts({ a, className }: { a: MarketAgent; className?: strin
   lines.push([
     'Wallet',
     a.walletAddress ? (
-      <span key="w" className="font-mono text-sm" title={`Payable wallet${chain ? ` on ${chain.name}` : ''}: ${a.walletAddress}`}>
+      <span key="w" className="font-mono text-small" title={`Payable wallet${chain ? ` on ${chain.name}` : ''}: ${a.walletAddress}`}>
         {short(a.walletAddress)}
       </span>
     ) : (
@@ -57,10 +57,10 @@ export function AgentFacts({ a, className }: { a: MarketAgent; className?: strin
     ),
   ])
   return (
-    <dl className={cn('text-[15px]', className)}>
+    <dl className={cn('text-small', className)}>
       {lines.map(([name, value]) => (
         <div key={name} className="flex min-h-8 items-center justify-between gap-3">
-          <dt className="shrink-0 text-foreground/70">{name}</dt>
+          <dt className="shrink-0 text-foreground/75">{name}</dt>
           <dd className="min-w-0 text-right tabular-nums">{value}</dd>
         </div>
       ))}
@@ -86,8 +86,8 @@ export function FollowButton({ a, onToggle, className }: { a: MarketAgent; onTog
       aria-pressed={a.followedByViewer}
       aria-label={`${a.followedByViewer ? 'Unfollow' : 'Follow'} ${a.name}, ${a.followers} follower${a.followers === 1 ? '' : 's'}`}
       className={cn(
-        'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-        a.followedByViewer ? 'bg-accent/10 text-accent hover:bg-accent/15 dark:bg-[#a884ff]/15 dark:text-[#b79cff]' : 'bg-foreground/[0.07] hover:bg-foreground/[0.12]',
+        'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-small font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+        a.followedByViewer ? 'bg-row text-accent hover:bg-secondary' : 'bg-foreground/[0.07] hover:bg-foreground/[0.12]',
         className,
       )}
     >

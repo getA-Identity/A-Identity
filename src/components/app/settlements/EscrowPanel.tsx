@@ -91,10 +91,10 @@ export default function EscrowPanel() {
     >
       <DemoRow>
         <DemoAmount label="Price of the job" value={budget} onChange={setBudget} step="0.01" />
-        <Button type="button" variant="inverse" onClick={() => run('complete')} disabled={!!busy} className="min-h-12">
+        <Button type="button" variant="inverse" onClick={() => run('complete')} disabled={!!busy} size="lg">
           {busy === 'complete' ? 'Running the job...' : 'Run a job that is accepted'}
         </Button>
-        <Button type="button" variant="outline" onClick={() => run('refund')} disabled={!!busy} className="min-h-12">
+        <Button type="button" variant="outline" onClick={() => run('refund')} disabled={!!busy} size="lg">
           {busy === 'refund' ? 'Running the dispute...' : 'Run one that is refunded'}
         </Button>
       </DemoRow>
@@ -103,12 +103,12 @@ export default function EscrowPanel() {
       {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
       {result && result.executed && (
         <div aria-live="polite" className="mt-6">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[17px]">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-body">
             <span className="font-medium">
               Job #{result.jobId}, {result.budgetUsd} USDC
             </span>
             <Tag tone={!okOutcome ? 'careful' : refunded ? 'plain' : 'live'}>{result.status}</Tag>
-            {refunded && okOutcome && <span className="text-[15px] text-foreground/80">{result.refundedUsd ?? result.budgetUsd} USDC went back to the client.</span>}
+            {refunded && okOutcome && <span className="text-small text-foreground/80">{result.refundedUsd ?? result.budgetUsd} USDC went back to the client.</span>}
           </p>
           <DemoLines>
             {LIFECYCLE[outcome].map((name) => {
@@ -122,7 +122,7 @@ export default function EscrowPanel() {
             })}
           </DemoLines>
           {result.failedAt && (
-            <p className="mt-3 text-[15px] text-danger">
+            <p className="mt-3 text-small text-danger">
               Reverted at {result.failedAt}: {result.reason}
             </p>
           )}

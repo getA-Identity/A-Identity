@@ -8,7 +8,7 @@ import { deviceClassLabel, providerLabel, type DeviceMeta } from '../../lib/stel
 export default function DeviceSummary({ device, label }: { device: DeviceMeta | null; label?: string | null }) {
   if (!device) {
     return (
-      <p className="text-[15px] leading-relaxed text-foreground/75">
+      <p className="text-small text-foreground/75">
         {label ? `You named this device "${label}". ` : ''}This browser did not record which authenticator made this passkey (it
         was made elsewhere, or before the page recorded it). The chain does not know either.
       </p>
@@ -16,7 +16,7 @@ export default function DeviceSummary({ device, label }: { device: DeviceMeta | 
   }
   const f = device.flags
   return (
-    <div className="grid gap-1.5 text-[15px] leading-relaxed text-foreground/80">
+    <div className="grid gap-1.5 text-small text-foreground/80">
       <p>
         <span className="font-semibold text-foreground">Your passkey lives on {deviceClassLabel(device)}</span>
         {label ? <span>, which you named "{label}"</span> : null}.

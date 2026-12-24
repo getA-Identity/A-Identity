@@ -2,56 +2,84 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
-import StoryGate, { type StoryEnd } from '../components/product/StoryGate'
+import StoryGate from '../components/product/StoryGate'
+import { STORIES, type Story } from '../components/product/stories'
+import { Band, BandHead, nth, Split } from '../components/site/Band'
 import { Figures } from '../components/site/Figures'
+import { Owl } from '../components/site/Owl'
 import PageStage from '../components/site/PageStage'
+import { Ring } from '../components/site/Ring'
 import { Block, Shelf } from '../components/site/Shelf'
 import { DisplayHeading } from '../components/ui/display'
-import { SectionShell } from '../components/ui/section'
-import { getUseCase, USE_CASES, type UseCaseProduct } from '../lib/usecases'
+import { getUseCase, USE_CASES, type UseCase as Case, type UseCaseProduct } from '../lib/usecases'
 import { usePageMeta } from '../lib/head'
 import NotFound from './NotFound'
 
 /**
  * /use-cases/<slug>: one payment, told as a short story.
  *
- * The agent about to pay stands in the header, the gate stands
- * beside the text and shows how this story ends, and three facts of it stand on the rail after. The words come
- * from lib/usecases.ts; only the ending on the gate is written here.
+ * All seven are built the same way: a picture of their own on the stage, the story to play at
+ * the gate, the words of it, three facts on the rail, and the way on. The words come from
+ * lib/usecases.ts; the picture and the three beats at the gate from product/stories.ts.
  */
-const GO: StoryEnd = { state: 'ok', words: 'OK to pay' }
-const ENDS: Record<string, StoryEnd> = {
-  // Over the owner's approval line: nothing is wrong, a person has to say yes.
-  'gpu-hours-rented-by-agent': { state: 'careful', words: 'Waits for your yes' },
-  // The budget is used up, so the next call is refused.
-  'pay-per-inference': { state: 'stop', words: 'Budget is used up' },
+
+/** Who somebody is: the owl looking out of the ring. The one story without an object. */
+function Face({ className }: { className?: string }) {
+  return (
+    <span className={`face block ${className ?? ''}`}>
+      <Ring tones={['violet']} sizes="360px" windowClassName="bg-disc-face">
+        <Owl pose="neutral" decorative blink={false} className="absolute left-[-7%] top-[7%] w-[114%]" />
+      </Ring>
+    </span>
+  )
 }
 
-/** A row of blocks reads as a skyline, not as six equal cards. On a phone they are one low column. */
-const LOOK = [
-  { tone: 'ink', rise: 'min-h-[176px] md:min-h-[290px]' },
-  { tone: 'card', rise: 'min-h-[176px] md:min-h-[230px]' },
-  { tone: 'sand', rise: 'min-h-[176px] md:min-h-[260px]' },
-  { tone: 'card', rise: 'min-h-[176px] md:min-h-[240px]' },
-  { tone: 'sand', rise: 'min-h-[176px] md:min-h-[290px]' },
-  { tone: 'ink', rise: 'min-h-[176px] md:min-h-[250px]' },
-] as const
+const stageOf = (s: Story) =>
+  s.picture === 'face'
+    ? {
+        node: (
+          <div className="stage-box stage-rise">
+            <Face className="mx-auto w-[74%]" />
+          </div>
+        ),
+      }
+    : { object: s.picture }
 
-const chip = 'inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground/[0.07] px-4 text-[15px] font-medium transition-colors duration-150 hover:bg-foreground/[0.13] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
+const row = 'group flex min-h-[84px] items-center justify-between gap-4 py-4 text-sub font-medium transition-colors duration-200 hover:text-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+const go = 'shrink-0 transition-transform duration-200 ease-[var(--ease-enter)] group-hover:translate-x-1 motion-reduce:transition-none'
 
 function ProductLink({ p }: { p: UseCaseProduct }) {
   if (p.external || p.href.startsWith('http')) {
     return (
-      <a href={p.href} target="_blank" rel="noopener noreferrer" className={chip}>
-        {p.name} <ArrowUpRight size={15} aria-hidden="true" />
+      <a href={p.href} target="_blank" rel="noopener noreferrer" className={row}>
+        {p.name} <ArrowUpRight size={20} aria-hidden="true" className={go} />
       </a>
     )
   }
   return (
-    <Link to={p.href} className={chip}>
-      {p.name} <ArrowRight size={15} aria-hidden="true" />
+    <Link to={p.href} className={row}>
+      {p.name} <ArrowRight size={20} aria-hidden="true" className={go} />
     </Link>
   )
+}
+
+/** Another story, with the picture it opens with. On a phone the six are one short column of words. */
+function StoryBlock({ u }: { u: Case }) {
+  const { picture } = STORIES[u.slug]
+  const to = `/use-cases/${u.slug}`
+  if (picture === 'face') {
+    return (
+      <Block tone="ink" height="auto" className="story-block" title={u.title} to={to}>
+        <span className="-mt-1 inline-flex items-center gap-2 text-base font-medium">
+          Read it <ArrowRight size={17} aria-hidden="true" className={go} />
+        </span>
+        <span className="absolute inset-x-0 bottom-0 max-md:hidden">
+          <Face className="mx-auto w-[60%]" />
+        </span>
+      </Block>
+    )
+  }
+  return <Block tone="ink" height="auto" className="story-block max-md:[&_.block-pic]:hidden" title={u.title} to={to} more="Read it" object={picture} />
 }
 
 export default function UseCase() {
@@ -73,38 +101,56 @@ export default function UseCase() {
   return (
     <ThemeScope className="min-h-screen">
       <main>
-        <PageStage title={uc.title} lede={uc.teaser} prop={{ object: 'agent' }} />
+        <PageStage tone="violet" title={uc.title} lede={uc.teaser} prop={stageOf(STORIES[uc.slug])} />
 
-        <section className="w-full bg-background px-5 py-12 text-foreground sm:px-8 sm:py-20">
-          <div className="mx-auto max-w-[1160px]">
-            <StoryGate key={uc.slug} sections={uc.sections} end={ENDS[uc.slug] ?? GO} />
-          </div>
-        </section>
+        <StoryGate key={uc.slug} story={STORIES[uc.slug]} />
 
-        <SectionShell size="tight">
-          <Figures label="In numbers" size="sm" items={uc.metrics.map((m) => ({ value: m.value, label: m.label, note: m.note }))} />
-        </SectionShell>
-
-        <SectionShell size="tight">
-          <p className="max-w-[26ch] text-[clamp(1.625rem,1.2rem+1.8vw,2.625rem)] font-semibold leading-[1.14] tracking-[-0.028em] [text-wrap:balance]">{uc.principle}</p>
-          <h2 className="mt-10 text-[15px] font-medium text-foreground/75">What this story uses</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {uc.products.map((p) => (
-              <ProductLink key={p.name} p={p} />
+        <Band tone="white">
+          <div className="border-b border-border">
+            {uc.sections.map((s, i) => (
+              <section key={s.heading} className="rise grid-12 !gap-y-4 border-t border-border py-10 sm:py-12" style={nth(i % 2)}>
+                <DisplayHeading as="h2" size="title" className="lg:col-span-4">
+                  {s.heading}
+                </DisplayHeading>
+                <div className="space-y-4 text-lead text-foreground/85 lg:col-span-8">
+                  {s.body.map((p) => (
+                    <p key={p} className="max-w-[62ch] [text-wrap:pretty]">
+                      {p}
+                    </p>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
-        </SectionShell>
+        </Band>
 
-        <SectionShell className="pb-8 sm:pb-8">
-          <DisplayHeading>Six more stories.</DisplayHeading>
-          <Shelf className="mt-12" label="More use cases">
-            {more.map((u, i) => (
-              <Block key={u.slug} tone={LOOK[i % LOOK.length].tone} height="auto" className={LOOK[i % LOOK.length].rise} title={u.title} to={`/use-cases/${u.slug}`} more="Read it" />
+        <Band tone="lilac" stand>
+          <BandHead title={uc.principle} />
+          <Figures label="In numbers" size="sm" className="sm:grid-cols-1 lg:grid-cols-3" items={uc.metrics.map((m) => ({ value: m.value, label: m.label, note: m.note }))} />
+        </Band>
+
+        <Band>
+          <Split title="What it uses.">
+            <ul className="border-t border-border">
+              {uc.products.map((p, i) => (
+                <li key={p.name} className="rise border-b border-border" style={nth(i)}>
+                  <ProductLink p={p} />
+                </li>
+              ))}
+            </ul>
+          </Split>
+        </Band>
+
+        <Band tone="sand" stand>
+          <BandHead title="Six more stories." />
+          <Shelf from="right" label="More use cases">
+            {more.map((u) => (
+              <StoryBlock key={u.slug} u={u} />
             ))}
           </Shelf>
-        </SectionShell>
+        </Band>
       </main>
-      <SiteFooter call={{ title: 'Run this with your own agent.', text: 'Register it, set the permissions, and watch it in Agent House. Arc testnet, real rails, and you decide.', to: '/login', label: 'Get an ID' }} />
+      <SiteFooter call={{ title: 'Run this with your own agent.', text: 'Register it, set the permissions, and watch it in the marketplace. Arc testnet, real rails, and you decide.', to: '/login', label: 'Get an ID' }} />
     </ThemeScope>
   )
 }

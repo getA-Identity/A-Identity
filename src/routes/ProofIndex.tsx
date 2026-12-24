@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ChainLogo from '../components/app/ChainLogo'
 import Skyline, { type SkyView } from '../components/proof/Skyline'
-import { Chip, InkBlock, OutLink, linkClass } from '../components/proof/parts'
+import { Chip, OutLink, Stop, Waiting, linkClass } from '../components/proof/parts'
 import { mergeNewest, newestOf, type Newest, type RawDoc } from '../components/proof/newest'
 import { towersOf, type Tower } from '../components/proof/sky'
-import { plural } from '../components/proof/words'
+import { plural, since } from '../components/proof/words'
 import LiveProof from '../components/sections/LiveProof'
 import SiteFooter from '../components/sections/SiteFooter'
+import { Band, BandHead, nth } from '../components/site/Band'
 import { Fold, Folds } from '../components/site/Fold'
 import { Notice } from '../components/site/Notice'
 import PageStage from '../components/site/PageStage'
@@ -17,7 +18,6 @@ import { NetworkSplitTable } from '../components/stats/NetworkSplitTable'
 import ThemeScope from '../components/ThemeScope'
 import { Button } from '../components/ui/button'
 import { DisplayHeading, Lede } from '../components/ui/display'
-import { SectionShell } from '../components/ui/section'
 import { apiFetch } from '../lib/api'
 import { CHAINS } from '../lib/chains'
 import { ago } from '../lib/format'
@@ -36,10 +36,10 @@ import {
 /**
  * /proof: every payment we can show, network by network, on one rail.
  *
- * The page answers three questions in order: how much has settled and where (the skyline), whose
- * money it was (the switch, and the ink block that says it in words), and what is newest. What a
- * reviewer needs after that is folded underneath: the same numbers as a table, how each log
- * counts, and what each network's own page holds.
+ * The page answers three questions in order, each on a floor of its own: how much has settled and
+ * where (the skyline), whose money it was, and what is newest. What a reviewer needs after that
+ * is folded underneath: the same numbers as a table, how each log counts, and what each
+ * network's own page holds.
  *
  * Two honesty rules shape it. The counts of transactions and contracts come from the rail index
  * in GET /api/proof/rails, which is local ledger data only, so this page never claims a live
@@ -132,10 +132,10 @@ function LiveFact({ value, children }: { value: React.ReactNode | null; children
     <div>
       <dt className="sr-only">{children}</dt>
       <dd>
-        <span className="block text-[clamp(1.625rem,1.35rem+0.9vw,2.125rem)] font-semibold leading-none tracking-[-0.03em]">
+        <span className="block text-title font-semibold tabular-nums">
           {value === null ? <span aria-label="Loading" className="block h-[0.8em] w-[2.2ch] animate-pulse rounded-md bg-current opacity-15 motion-reduce:animate-none" /> : value}
         </span>
-        <span aria-hidden="true" className="mt-2 block max-w-[17ch] text-[15px] leading-snug text-foreground/75">
+        <span aria-hidden="true" className="mt-1.5 block max-w-[17ch] text-small leading-snug text-foreground/80">
           {children}
         </span>
       </dd>
@@ -151,26 +151,31 @@ const WHO = {
 
 const who = (r: Newest) => (r.payer ? WHO[r.payer] : 'Payer not labeled')
 
-/** The newest payment of each network, one line each. */
+/** The newest payment of each network, one row each: network, amount, whose, transaction. */
 function NewestList({ rows }: { rows: readonly Newest[] }) {
   return (
-    <ul className="border-t border-foreground/15">
-      {rows.map((r) => (
-        <li key={r.chain} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-foreground/15 py-4 sm:grid-cols-[44px_minmax(0,1.2fr)_minmax(0,1.1fr)_minmax(0,1fr)_auto]">
-          <ChainLogo id={r.chain} size={44} />
-          <span className="min-w-0 text-[17px] font-semibold leading-tight tracking-[-0.012em]">
-            {r.name}
-            <span className="mt-1 block text-[15px] font-normal tracking-normal text-foreground/75">
-              {ago(r.ts)}
-              <span className="sm:hidden">, {who(r).toLowerCase()}</span>
+    <ul className="border-t border-border">
+      {rows.map((r, i) => (
+        <li key={r.chain} className="proof-row rise grid min-h-[88px] grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-4 lg:grid-cols-12 lg:gap-x-[var(--gap)] lg:py-3" style={nth(i)}>
+          <span className="flex items-center gap-4 max-lg:contents lg:col-span-4">
+            <ChainLogo id={r.chain} size={44} className="ring-1 ring-border" />
+            <span className="min-w-0 text-sub font-semibold leading-tight">
+              {r.name}
+              <span className="mt-0.5 block text-small font-normal text-foreground/75">
+                {ago(r.ts)}
+              </span>
             </span>
           </span>
-          <span className="col-start-2 text-[15px] leading-snug sm:col-start-auto">
-            <span className="font-medium tabular-nums">{r.amount}</span>
-            <span className="text-foreground/75 sm:block"> for {r.tool}</span>
+          <span className="col-span-2 col-start-2 text-small lg:col-span-3 lg:col-start-auto">
+            <span className="font-medium tabular-nums lg:block lg:text-body lg:leading-snug">{r.amount}</span>
+            <span className="text-foreground/75">
+              {' '}
+              for {r.tool}
+              <span className="lg:hidden">, {who(r).toLowerCase()}</span>
+            </span>
           </span>
-          <span className="hidden text-[15px] text-foreground/75 sm:block">{who(r)}</span>
-          <span className="col-start-3 row-start-1 text-[15px] sm:col-start-auto sm:row-start-auto">
+          <span className="hidden text-small text-foreground/75 lg:col-span-3 lg:block">{who(r)}</span>
+          <span className="col-start-3 row-start-1 text-small lg:col-span-2 lg:col-start-auto lg:row-start-auto lg:text-right">
             {r.href ? (
               <OutLink href={r.href} mono={false}>
                 Transaction
@@ -190,9 +195,9 @@ function TowerTable({ towers }: { towers: readonly Tower[] }) {
   const cell = (t: Tower, n: number | null) => (t.state === 'ok' ? (n === null ? 'not told apart' : n.toLocaleString('en-US')) : t.state === 'none' ? 'no answer' : 'reading')
   return (
     <div className="proof-scroll" tabIndex={0} role="region" aria-label="Settled payments by network">
-      <table className="w-full min-w-[33rem] text-left text-[15px] leading-snug">
+      <table className="w-full min-w-[33rem] text-left text-small leading-snug">
         <caption className="sr-only">Settled payments by network, our own apart from everyone else&apos;s</caption>
-        <thead className="border-b border-foreground/15 text-foreground/75">
+        <thead className="border-b border-border text-foreground/75">
           <tr>
             <th scope="col" className="py-2.5 pr-3 font-medium">Network</th>
             <th scope="col" className="px-3 py-2.5 text-right font-medium">Settled</th>
@@ -200,7 +205,7 @@ function TowerTable({ towers }: { towers: readonly Tower[] }) {
             <th scope="col" className="py-2.5 pl-3 text-right font-medium">From others</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-foreground/15 tabular-nums">
+        <tbody className="divide-y divide-border tabular-nums">
           {towers.map((t) => (
             <tr key={t.chain}>
               <th scope="row" className="py-3 pr-3 font-semibold text-foreground">
@@ -328,6 +333,7 @@ export default function ProofIndex() {
   ]
   const towers = useMemo(() => towersOf({ logs, split, railsAsked, pages: rails }), [logs, split, railsAsked, rails])
   const latest = useMemo(() => mergeNewest(Object.values(newest)), [newest])
+  const newestSaid = latest.length > 0 ? since(ago(latest[0].ts), 'the newest payment') : null
   // Every network was asked and none answered: the words for it, where a number would stand.
   const silent = towers.every((t) => t.state === 'none') ? 'No answer' : null
   const known = towers.filter((t) => t.state === 'ok' && t.external !== null)
@@ -336,29 +342,31 @@ export default function ProofIndex() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <main>
-        <PageStage title="Real payments, with receipts." lede="How many payments have settled on each network, whose they were, and where to open the transactions." prop={{ object: 'record' }}>
+      <main className="proof-page">
+        <PageStage tone="ink" title="Real payments, with receipts." lede="How many payments have settled on each network, whose they were, and where to open the transactions." prop={{ object: 'record' }}>
           <dl className="grid max-w-[560px] grid-cols-3 gap-x-5 sm:gap-x-8">
             <LiveFact value={settledMainnets.length > 0 || towers.some((t) => t.state === 'ok') ? settledMainnets.length : silent}>networks with payments</LiveFact>
-            <LiveFact value={latest.length === 0 ? silent : ago(latest[0].ts)}>newest payment</LiveFact>
+            <LiveFact value={newestSaid ? newestSaid.value : silent}>{newestSaid?.label ?? 'newest payment'}</LiveFact>
             <LiveFact value={read.length === 0 ? null : `${read.length} of ${SETTLEMENT_LOGS.length}`}>payment logs just read</LiveFact>
           </dl>
         </PageStage>
 
-        <SectionShell id="skyline" className="pt-8 sm:pt-10">
+        <Band id="skyline" tone="lilac" size="tight">
           <Skyline
             towers={towers}
             view={view}
             onView={setView}
+            newest={latest}
+            who={who}
             title={<DisplayHeading>Taller means more payments.</DisplayHeading>}
-            text={<Lede className="mt-3">Press a network to see what is behind its block.</Lede>}
+            text={<Lede className="mt-3">Press a block to see whose payments they were.</Lede>}
           />
 
           {failure && !rails && (
             // True at any read, the saved page included (made with no backend to read): the index
             // loads live and has not loaded yet. Nothing about the backend being down.
             <Notice
-              className="mt-8 max-w-[760px]"
+              className="mt-8"
               action={
                 <Button variant="secondary" onClick={load}>
                   Try again
@@ -369,50 +377,45 @@ export default function ProofIndex() {
               loaded yet. Give it a few seconds, or use the button to try again.
             </Notice>
           )}
+        </Band>
 
-          <Folds className="mt-10 max-w-[860px]">
-            <Fold size="sm" title="The same numbers as a table">
+        <Stop
+          id="whose"
+          tone="white"
+          title={mostlyOurs ? 'Most of these payments are our own.' : 'We say which payments are our own.'}
+          aside={
+            <Button asChild variant="secondary">
+              <a href="#skyline" onClick={() => setView('others')}>
+                See it without ours
+              </a>
+            </Button>
+          }
+        >
+          <p className="rise text-lead">
+            We paid ourselves to show that each network works from end to end. The money moved, and that is all it proves: it says nothing about demand. So payments from wallets we own are labeled wherever the log can tell.
+            {withOthers.length > 0 && ` Other people paid on ${withOthers.map((t) => `${t.name} (${(t.external ?? 0).toLocaleString('en-US')})`).join(' and ')}.`}
+          </p>
+          <div className="mt-8 grid gap-x-[var(--gap)] gap-y-5 text-body text-foreground/80 sm:grid-cols-2">
+            <p className="rise">
+              Each log is counted on its own and never added to another, because one figure across all of them describes none. A log keeps its newest rows, so a full log shows those rows and not an all-time total.
+            </p>
+            <p className="rise" style={nth(1)}>
+              Every network&apos;s page opens with a list of what it does not prove: what is a testnet, what has no identity registry, which payments were between wallets we both own. A test fails our build when one of those lists is empty.
+            </p>
+          </div>
+          <Folds className="mt-10">
+            <Fold size="sm" title="The same numbers as a table" className="[&>div]:max-w-none [&>div]:pr-0">
               <TowerTable towers={towers} />
             </Fold>
           </Folds>
-        </SectionShell>
+        </Stop>
 
-        <SectionShell id="whose" className="py-0 sm:py-0">
-          <InkBlock>
-            <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-              <div>
-                <DisplayHeading>{mostlyOurs ? 'Most of these payments are our own.' : 'We say which payments are our own.'}</DisplayHeading>
-                <Button asChild variant="secondary" className="mt-7">
-                  <a href="#skyline" onClick={() => setView('others')}>
-                    See it without ours
-                  </a>
-                </Button>
-              </div>
-              <div className="space-y-5 text-[17px] leading-relaxed text-foreground/85">
-                <p>
-                  We paid ourselves to show that each network works from end to end. The money moved, and that is all it proves: it says nothing about demand. So payments from wallets we own are labeled wherever the log can tell.
-                  {withOthers.length > 0 && ` Other people paid on ${withOthers.map((t) => `${t.name} (${(t.external ?? 0).toLocaleString('en-US')})`).join(' and ')}.`}
-                </p>
-                <p>
-                  Each log is counted on its own and never added to another, because one figure across all of them describes none. A log keeps its newest rows, so a full log shows those rows and not an all-time total.
-                </p>
-                <p>
-                  Every network&apos;s page opens with a list of what it does not prove: what is a testnet, what has no identity registry, which payments were between wallets we both own. A test fails our build when one of those lists is empty.
-                </p>
-              </div>
-            </div>
-          </InkBlock>
-        </SectionShell>
+        <Band id="newest" tone="ink">
+          <BandHead title="The newest payment on each network." lede="Read from the logs a moment ago. Open the transaction to see it on the chain." />
+          {latest.length > 0 ? <NewestList rows={latest} /> : <Waiting>{silent ? 'The settlement logs gave no answer just now. This page asks again every minute.' : 'Settlement logs: checking live sources.'}</Waiting>}
+        </Band>
 
-        <SectionShell id="newest">
-          <DisplayHeading>The newest payment on each network.</DisplayHeading>
-          <Lede className="mb-8 mt-4">Read from the logs a moment ago. Open the transaction to see it on the chain.</Lede>
-          {latest.length > 0 ? <NewestList rows={latest} /> : <p className="border-y border-foreground/15 py-6 text-[17px] text-foreground/75">{silent ? 'The settlement logs gave no answer just now. This page asks again every minute.' : 'Settlement logs: checking live sources.'}</p>}
-        </SectionShell>
-
-        <SectionShell id="pages" className="pt-0 sm:pt-0">
-          <DisplayHeading>What is on each page.</DisplayHeading>
-          <Lede className="mb-8 mt-4">The transactions, the contracts and the limits we publish for each network. Its own page reads the agent and the contracts again from the chain while you watch.</Lede>
+        <Stop id="pages" title="What is on each page." text={<p>The transactions, the contracts and the limits we publish for each network. Its own page reads the agent and the contracts again from the chain while you watch.</p>}>
           {rails ? (
             <Folds>
               {rails.map((rail) => (
@@ -420,7 +423,7 @@ export default function ProofIndex() {
                   key={rail.slug}
                   title={
                     <span className="flex items-center gap-4">
-                      {rail.networks[0] && <ChainLogo id={rail.networks[0].chain as Tower['chain']} size={40} />}
+                      {rail.networks[0] && <ChainLogo id={rail.networks[0].chain as Tower['chain']} size={44} />}
                       {rail.title}
                     </span>
                   }
@@ -459,21 +462,30 @@ export default function ProofIndex() {
               ))}
             </Folds>
           ) : (
-            <p className="border-y border-foreground/15 py-6 text-[17px] text-foreground/75">The list loads with the rail index.</p>
+            <Waiting>The list loads with the rail index.</Waiting>
           )}
           {uncovered.length > 0 && (
             <Notice className="mt-8" title="Live, with no page yet">
               {uncovered.map((c) => `${c.name} (${c.caip2})`).join(', ')}: live in the registry, with no proof published on this site yet.
             </Notice>
           )}
-        </SectionShell>
+        </Stop>
 
         <LiveProof />
 
-        <SectionShell id="logs" className="pt-0 sm:pt-0">
-          <DisplayHeading>How it is counted.</DisplayHeading>
-          <Folds className="mt-8">
-            <Fold title="What a payment has to pass before it counts" aside={plural(SETTLEMENT_LOGS.length, 'log', 'logs')}>
+        <Stop
+          id="logs"
+          tone="white"
+          title="How it is counted."
+          text={<LogsReadLine readAt={logsReadAt} answered={read.length} total={SETTLEMENT_LOGS.length} />}
+          aside={
+            <Link to="/architecture" className={linkClass}>
+              How the rails are built
+            </Link>
+          }
+        >
+          <Folds>
+            <Fold title="What a payment has to pass before it counts" aside={plural(SETTLEMENT_LOGS.length, 'log', 'logs')} className="[&>div]:max-w-none">
               <p>
                 Mainnets we run on where a payment has actually cleared: {settledMainnets.map(chainName).join(', ') || (read.length === 0 ? 'reading' : 'none yet')}.
               </p>
@@ -484,30 +496,22 @@ export default function ProofIndex() {
               </ul>
             </Fold>
             {split && (
-              <Fold title="Circle Gateway and our facilitator, by network">
+              <Fold title="Circle Gateway and our facilitator, by network" className="[&>div]:max-w-none [&>div]:pr-0">
                 <NetworkSplitTable split={split} />
               </Fold>
             )}
           </Folds>
-          <div className="mt-6 max-w-[70ch] space-y-3">
-            {season && (
-              <p className="text-[15px] leading-relaxed text-foreground/75">
-                The Arc Mainnet rows in the facilitator and Gateway logs include the {season.programName ?? 'Arc Acceleration Season'} checks the season endpoint counts from the same two logs: {season.internalChecks ?? 'an unknown number of'} internal and{' '}
-                {season.externalChecks ?? 'an unknown number of'} external as of {season.asOf ? season.asOf.slice(0, 10) : 'this read'}.{' '}
-                <Link to={season.evidenceHref} className={linkClass}>
-                  Progress against each measure is on the Arc page
-                </Link>
-                .
-              </p>
-            )}
-            <LogsReadLine readAt={logsReadAt} answered={read.length} total={SETTLEMENT_LOGS.length} />
-            <p className="text-[15px]">
-              <Link to="/architecture" className={linkClass}>
-                How the rails are built
+          {season && (
+            <p className="mt-6 max-w-[70ch] text-small text-foreground/75">
+              The Arc Mainnet rows in the facilitator and Gateway logs include the {season.programName ?? 'Arc Acceleration Season'} checks the season endpoint counts from the same two logs: {season.internalChecks ?? 'an unknown number of'} internal and{' '}
+              {season.externalChecks ?? 'an unknown number of'} external as of {season.asOf ? season.asOf.slice(0, 10) : 'this read'}.{' '}
+              <Link to={season.evidenceHref} className={linkClass}>
+                Progress against each measure is on the Arc page
               </Link>
+              .
             </p>
-          </div>
-        </SectionShell>
+          )}
+        </Stop>
       </main>
       <SiteFooter call={{ title: 'Check an address before you pay it.', to: '/check', label: 'Check it', second: { href: '/explorer', label: 'Look up any agent' } }} />
     </ThemeScope>

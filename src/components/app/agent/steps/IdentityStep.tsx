@@ -47,7 +47,7 @@ export default function IdentityStep({
               id="agent-category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="min-h-12 w-full cursor-pointer appearance-none rounded-2xl border border-foreground/20 bg-card px-4 pr-11 text-base transition-colors duration-150 hover:border-foreground/35 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/35"
+              className="min-h-[52px] w-full cursor-pointer appearance-none rounded-card border border-foreground/20 bg-card px-4 pr-11 text-body transition-colors duration-150 hover:border-foreground/35 focus:border-accent focus:outline-hidden focus:ring-2 focus:ring-ring/35"
             >
               {CATEGORIES.map((c) => (
                 <option key={c}>{c}</option>
@@ -56,24 +56,24 @@ export default function IdentityStep({
         </Field>
       </div>
 
-      <Field id="agent-desc" label="What does this agent do?" hint="At least 20 characters. Verified agents with a description appear in the Agent House showcase.">
-        <Input id="agent-desc" placeholder="Shown in Agent House" value={desc} onChange={(e) => setDesc(e.target.value)} required minLength={20} />
+      <Field id="agent-desc" label="What does this agent do?" hint="At least 20 characters. Verified agents with a description appear in the marketplace.">
+        <Input id="agent-desc" placeholder="Shown in the marketplace" value={desc} onChange={(e) => setDesc(e.target.value)} required minLength={20} />
       </Field>
 
       <div>
-        <p className="text-base font-medium">
+        <p className="text-body font-medium">
           Logo <span className="font-normal text-foreground/75">(optional)</span>
         </p>
         <div className="mt-2">
           <PictureDrop
-            preview={logoUrl ? <img src={logoUrl} alt="Agent logo preview" className="h-[72px] w-[72px] shrink-0 rounded-[20px] object-cover" /> : undefined}
+            preview={logoUrl ? <img src={logoUrl} alt="Agent logo preview" className="h-[72px] w-[72px] shrink-0 rounded-card object-cover" /> : undefined}
             title={logoUrl ? 'Change the logo' : 'Upload a logo'}
             help="Press here or drop an image. Square works best; it is resized to 96px in your browser before anything is sent."
             onFile={onLogoPick}
           />
         </div>
         {logoErr && (
-          <p role="alert" className="mt-2 text-[15px] font-medium text-danger">
+          <p role="alert" className="mt-2 text-small font-medium text-danger">
             {logoErr}
           </p>
         )}
@@ -85,7 +85,7 @@ export default function IdentityStep({
       </div>
 
       <div role="group" aria-label="Card style">
-        <p className="text-base font-medium">
+        <p className="text-body font-medium">
           Card style <span className="font-normal text-foreground/75">(optional)</span>
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -107,7 +107,7 @@ export default function IdentityStep({
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[15px] leading-snug text-foreground/75">The colour behind its picture on its public profile in Agent House.</p>
+        <p className="mt-2 text-small leading-snug text-foreground/75">The colour behind its picture on its public profile in the marketplace.</p>
       </div>
     </div>
   )

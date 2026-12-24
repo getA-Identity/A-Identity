@@ -137,32 +137,30 @@ export default function Profile() {
 
   return (
     <AppPage
-      width="form"
+      tone="sand"
       title="Profile"
       description="Your account in this console: who you are signed in as, the photo shown on your avatar, and the wallets you have proven control of."
     >
-      <div className="flex flex-col gap-5">
+      <div className="grid gap-[var(--gap)] xl:grid-cols-12">
         {/* Who you are, and what this session is allowed to do. */}
-        <Panel>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-            <div className="grid h-[104px] w-[104px] shrink-0 place-items-center overflow-hidden rounded-full bg-ink text-[34px] font-semibold tracking-[-0.03em] text-cream dark:bg-[#2b3b4c]">
-              {avatar ? <img src={avatar} alt="Your profile photo" className="h-full w-full object-cover" /> : loaded ? initials : <Skeleton className="h-full w-full rounded-full" />}
-            </div>
-            <div className="min-w-0 flex-1 basis-[220px]">
-              <h2 className="text-[clamp(1.5rem,1.3rem+0.9vw,2rem)] font-semibold leading-tight tracking-[-0.025em] [overflow-wrap:anywhere]">{name}</h2>
-              {account && <p className="mt-1 text-[17px] text-foreground/75 [overflow-wrap:anywhere]">{account}</p>}
-              <Tag tone={verified ? 'live' : 'careful'} className="mt-3 gap-2 py-1">
-                {verified ? <ShieldCheck size={16} aria-hidden="true" className="shrink-0" /> : <Lock size={16} aria-hidden="true" className="shrink-0" />}
-                {verified ? 'Verified session, so changes here save' : 'Guest session, read-only'}
-              </Tag>
-            </div>
+        <Panel tone="ink" className="flex min-w-0 flex-col xl:col-span-4">
+          <div className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-full bg-foreground text-section font-semibold text-background">
+            {avatar ? <img src={avatar} alt="Your profile photo" className="h-full w-full object-cover" /> : loaded ? initials : <Skeleton className="h-full w-full rounded-full" />}
           </div>
+          <div className="min-h-8 flex-1" />
+          <h2 className="text-title font-semibold [overflow-wrap:anywhere]">{name}</h2>
+          {account && <p className="mt-1 text-body text-foreground/80 [overflow-wrap:anywhere]">{account}</p>}
+          <Tag tone={verified ? 'live' : 'careful'} className="mt-4 w-fit gap-2 py-1">
+            {verified ? <ShieldCheck size={16} aria-hidden="true" className="shrink-0" /> : <Lock size={16} aria-hidden="true" className="shrink-0" />}
+            {verified ? 'Verified session, so changes here save' : 'Guest session, read-only'}
+          </Tag>
+        </Panel>
 
-          <div className="mt-8 border-t border-foreground/15 pt-6">
-            <DisplayHeading size="sub" as="h2">
+        <Panel className="min-w-0 xl:col-span-8">
+            <DisplayHeading size="title" as="h2">
               Profile photo
             </DisplayHeading>
-            <p className="mt-2 text-base leading-relaxed text-foreground/80">
+            <p className="mt-2 text-body text-foreground/80">
               Shown on your avatar in this console. It belongs to your account, not to any agent you own, and it is not published anywhere your agents appear.
             </p>
             {isGuest ? (
@@ -187,7 +185,7 @@ export default function Profile() {
                     onFile={onPick}
                   />
                 </div>
-                <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-5 text-[15px]" aria-live="polite">
+                <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-5 text-small" aria-live="polite">
                   {avatar ? (
                     <Button type="button" variant="ghost" size="sm" onClick={() => send(null)} disabled={disabled} className="-ml-3">
                       {busy === 'remove' ? 'Removing...' : 'Remove the photo'}
@@ -204,12 +202,11 @@ export default function Profile() {
                 </div>
               </>
             )}
-          </div>
         </Panel>
-
-        {/* The wallets the account can be reached at, across chain families. */}
-        <LinkedWallets isGuest={isGuest} />
       </div>
+
+      {/* The wallets the account can be reached at, across chain families. */}
+      <LinkedWallets isGuest={isGuest} />
     </AppPage>
   )
 }

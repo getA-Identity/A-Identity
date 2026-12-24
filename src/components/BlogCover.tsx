@@ -1,11 +1,10 @@
 import { type CSSProperties, type ReactNode } from 'react'
 import { cn } from '../lib/utils'
-import { ObjectPicture } from './site/ObjectPicture'
-import type { ObjectName } from './site/objects'
+import { StandingObject } from './site/ObjectPicture'
 import { Owl, OwlOnDisc } from './site/Owl'
 import { Coin, Rail } from './site/Rail'
 import { Ring } from './site/Ring'
-import type { SceneName } from './blog/covers'
+import { isObject, type SceneName } from './blog/covers'
 import '../styles/reading.css'
 
 /**
@@ -13,15 +12,11 @@ import '../styles/reading.css'
  *
  * Everything in a scene stands on its lower edge, because the block around it stands on the
  * rail. One length, --s, is the height of the scene; every part is a share of it, so the same
- * scene works on a phone, on a wide block and in a page header. Point at a block and its token
- * rolls a little: that is the whole animation.
+ * scene works on a phone, on a wide block and on the stage of a post. Point at a cover and its
+ * token rolls a little: that is the whole animation.
  *
  * Which post gets which scene is in blog/covers.ts.
  */
-
-/** How far down its picture each object's foot is, so that all six stand on the same line. */
-const FOOT: Record<ObjectName, number> = { agent: 0.755, reason: 0.765, safe: 0.75, switch: 0.8, record: 0.75, plug: 0.665 }
-const isObject = (s: SceneName): s is ObjectName => s in FOOT
 
 const s = (n: number) => `calc(${n} * var(--s))`
 
@@ -29,7 +24,7 @@ const s = (n: number) => `calc(${n} * var(--s))`
 function Token({ size, x, lift = 0, still = false, children }: { size: number; x: number; lift?: number; still?: boolean; children?: ReactNode }) {
   return (
     <span className={cn('absolute block', !still && 'cover-roll')} style={{ width: s(size), height: s(size), left: `calc(${x}% - ${size / 2} * var(--s))`, bottom: s(lift) }}>
-      <span className="absolute bottom-[-2%] left-[16%] h-[6%] w-[68%] rounded-[50%] bg-black/30 blur-[3px]" />
+      <span className="absolute bottom-[-2%] left-[16%] h-[6%] w-[68%] rounded-full bg-black/30 blur-[3px]" />
       <span className={cn('relative block h-full w-full', !still && 'cover-turn')}>
         <Coin className="h-full w-full" />
       </span>
@@ -40,8 +35,8 @@ function Token({ size, x, lift = 0, still = false, children }: { size: number; x
 
 function Window({ x, size = 0.96, children, light = false }: { x: number; size?: number; children?: ReactNode; light?: boolean }) {
   return (
-    <span className="absolute block" style={{ width: s(size), bottom: s(-0.032), left: `calc(${x}% - ${size / 2} * var(--s))` }}>
-      <Ring tones={['violet']} sizes="300px" windowClassName={light ? 'bg-cream shadow-none' : undefined}>
+    <span className="cover-ring absolute block" style={{ width: s(size), bottom: s(-0.032), left: `calc(${x}% - ${size / 2} * var(--s))` }}>
+      <Ring tones={['violet']} sizes="300px" windowClassName={light ? 'bg-[var(--color-cream)] shadow-none' : undefined}>
         {children}
       </Ring>
     </span>
@@ -84,7 +79,7 @@ function Parts({ scene }: { scene: SceneName }) {
         </>
       )
     case 'one':
-      return <Token size={1.02} x={72} />
+      return <Token size={0.94} x={65} />
     case 'gather':
       return (
         <>
@@ -131,6 +126,30 @@ function Parts({ scene }: { scene: SceneName }) {
           <Owl pose="neutral" decorative blink={false} className="absolute left-[-7%] top-[7%] w-[114%]" />
         </Window>
       )
+    case 'meet':
+      return (
+        <>
+          <Token size={0.46} x={19} />
+          <Window x={66} light>
+            <Owl pose="down" decorative blink={false} className="absolute left-[-7%] top-[7%] w-[114%]" />
+          </Window>
+        </>
+      )
+    case 'two':
+      return (
+        <>
+          <Window x={70} size={0.8} />
+          <Token size={0.8} x={27} />
+        </>
+      )
+    case 'row':
+      return (
+        <>
+          {[14, 38, 62, 86].map((x) => (
+            <Token key={x} size={0.4} x={x} />
+          ))}
+        </>
+      )
     default:
       return null
   }
@@ -141,8 +160,8 @@ export function CoverScene({ scene, className, style }: { scene: SceneName; clas
   return (
     <span aria-hidden="true" className={cn('cover-scene', className)} style={style}>
       {isObject(scene) ? (
-        <span className="absolute left-1/2 block -translate-x-1/2" style={{ width: s(2.12), bottom: s(-(1 - FOOT[scene] - 0.035) * 2.12 * 0.748) }}>
-          <ObjectPicture name={scene} decorative sizes="(min-width: 1024px) 620px, 100vw" className="cover-object max-w-none" />
+        <span className="absolute bottom-0 left-1/2 block -translate-x-1/2" style={{ width: s(1.8) }}>
+          <StandingObject name={scene} size={0.5} decorative sizes="(min-width: 1024px) 720px, 150vw" />
         </span>
       ) : (
         <Parts scene={scene} />

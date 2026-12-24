@@ -37,13 +37,13 @@ export function RailSteps({ steps, name, className, size = 'default' }: { steps:
           </span>
           <div className="rail-step-body">
             <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
-              <h3 className={cn('font-semibold tracking-[-0.018em]', sm ? 'text-[17px]' : 'text-[clamp(1.25rem,1.14rem+0.5vw,1.625rem)] leading-[1.2]', s.state === 'next' && 'text-foreground/75')}>
+              <h3 className={cn('font-semibold', sm ? 'text-body' : 'text-title', s.state === 'next' && 'text-foreground/75')}>
                 <span className="sr-only">{SAID[s.state]}</span>
                 {s.title}
               </h3>
-              {s.aside && <span className="text-[15px] text-foreground/70">{s.aside}</span>}
+              {s.aside && <span className="text-small text-foreground/70">{s.aside}</span>}
             </div>
-            {s.children && <div className={cn('text-foreground/80', sm ? 'mt-1 text-[15px]' : 'mt-3 text-[17px] leading-relaxed')}>{s.children}</div>}
+            {s.children && <div className={cn('text-foreground/80', sm ? 'mt-1 text-small' : 'mt-3 text-body')}>{s.children}</div>}
           </div>
         </li>
       ))}

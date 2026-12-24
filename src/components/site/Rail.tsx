@@ -38,3 +38,28 @@ export function Coin({ size, className, style, eager = false }: { size?: number;
     />
   )
 }
+
+/**
+ * The token on its way down the page. It crosses the window as this line crosses it, driven by
+ * the visitor's own scrolling (frame.css, .run), and turns as fast as it rolls. Neighbouring
+ * lines run it in opposite directions, so it reads as one token going down through the page.
+ */
+export function Rolling({ from = 'left', className }: { from?: 'left' | 'right'; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn('run pointer-events-none block h-0 w-full', from === 'right' && 'run-left', className)}>
+      <span className="run-token">
+        <Coin size={84} />
+      </span>
+    </span>
+  )
+}
+
+/** A length of rail with the token rolling over it. */
+export function RunRail({ from, height = 20, className }: { from?: 'left' | 'right'; height?: number; className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn('relative', className)}>
+      <Rolling from={from} />
+      <Rail height={height} />
+    </div>
+  )
+}

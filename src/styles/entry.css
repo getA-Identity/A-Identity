@@ -1,23 +1,32 @@
 /* The door (sign-in), the end of the line (404) and the topic buttons of the contact form. */
 @layer components {
 /* ----------------------------------------------------------------- the door ---
-   The gate and the sign-in block stand on one rail. On a phone the gate has a rail of its own
-   and the words follow under it; from 1024 px both stand on the same one, near the foot of the
-   window, and the gate is as tall as the window allows. */
+   The card and the gate stand on one rail near the foot of the window, on the site's own columns:
+   the card on 1 to 6, the gate ending on the right edge of the frame and as tall as the window
+   allows. On a phone the gate has a rail of its own and the card follows under it. */
 .door { display: flex; min-height: 100svh; flex-direction: column; overflow-x: clip; }
-.door-gate { --u: 0.35px; }
-.door-stage { display: grid; width: 100%; max-width: 1160px; margin-inline: auto; padding-inline: 20px; }
+.door-gate { --u: 0.36px; }
+.door-stage { display: grid; grid-template-columns: minmax(0, 1fr); }
+.door-gate-place { position: relative; z-index: 2; display: flex; justify-content: center; }
+.door-card { position: relative; z-index: 1; width: 100%; max-width: 480px; margin: 32px auto 0; padding: 32px 24px 28px; border-radius: 28px; }
 .door-rail-end { display: none; }
 @media (min-width: 640px) {
   .door-gate { --u: 0.46px; }
-  .door-stage { padding-inline: 32px; }
+  .door-card { padding: 40px 40px 32px; }
 }
 @media (min-width: 1024px) {
-  .door-gate { --u: min(0.86px, calc((100svh - 76px - 96px - 28px) / 676)); }
-  .door-stage { flex: 1; grid-template-columns: minmax(0, 1fr) 480px; align-items: end; column-gap: 40px; }
+  .door-gate { --u: min(0.92px, calc((100svh - 76px - 100px - 24px) / 690)); margin-right: calc(-48 * var(--u)); }
+  .door-stage { flex: 1; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap); align-items: end; }
+  .door-gate-place { grid-column: 7 / -1; grid-row: 1; justify-content: flex-end; }
+  .door-card { grid-column: 1 / span 6; grid-row: 1; margin: 24px 0 0; border-radius: 28px 28px 0 0; }
   .door-rail-near { display: none; }
   .door-rail-end { display: block; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .door-card { animation: door-card 800ms var(--ease-enter) backwards; }
+  .door-gate-place { animation: door-card 900ms var(--ease-enter) 80ms backwards; }
+}
+@keyframes door-card { from { translate: 0 64px; opacity: 0; } }
 
 /* ------------------------------------------------------------ the topic buttons ---
    A choice is a small gate: pick it and the token rolls into its window. */

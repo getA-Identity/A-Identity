@@ -12,7 +12,7 @@ export function TxLink({ tx, children }: { tx: string; children?: ReactNode }) {
       href={txUrl(tx)}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-0.5 break-all font-mono font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]"
+      className="inline-flex items-center gap-0.5 break-all font-mono font-medium text-accent underline underline-offset-4 hover:no-underline"
     >
       {children ?? short(tx, 6)}
       <ArrowUpRight size={13} className="shrink-0" />
@@ -91,17 +91,17 @@ export function PayProgress({
   className?: string
 }) {
   return (
-    <div className={cn('rounded-[20px] bg-foreground/[0.06] px-5 py-4', className)} role="status" aria-live="polite">
-      <p className="flex items-center gap-2 text-[17px] font-semibold leading-snug text-foreground">
-        <Loader2 size={18} className="shrink-0 animate-spin text-accent motion-reduce:animate-none dark:text-[#b79cff]" />
+    <div className={cn('rounded-card bg-foreground/[0.06] px-5 py-4', className)} role="status" aria-live="polite">
+      <p className="flex items-center gap-2 text-body font-semibold text-foreground">
+        <Loader2 size={18} className="shrink-0 animate-spin text-accent motion-reduce:animate-none" />
         {step.s === 'checking' ? 'Checking the USDC in your wallet...' : step.s === 'signing' ? `Approve the ${price} payment in your wallet` : 'Confirming on Algorand...'}
       </p>
-      <p className="mt-1.5 text-[15px] leading-snug text-foreground/80">
+      <p className="mt-1.5 text-small text-foreground/80">
         Paying from <span className="font-mono">{short(step.from, 4)}</span> in {step.wallet}.
         {step.s === 'confirming' && ' This can take up to a minute. Keep this page open.'}
       </p>
       {step.s === 'signing' && (
-        <button type="button" onClick={onCancel} className="mt-1 inline-flex min-h-11 items-center text-[15px] font-medium text-foreground/85 underline underline-offset-4 hover:text-foreground">
+        <button type="button" onClick={onCancel} className="mt-1 inline-flex min-h-11 items-center text-small font-medium text-foreground/85 underline underline-offset-4 hover:text-foreground">
           Cancel
         </button>
       )}
@@ -116,7 +116,7 @@ export function StopBox({ stop, noun, className, children }: { stop: Stop; noun?
       role="alert"
       className={cn(
         // A refusal reason can carry a 58-character address; it wraps instead of widening the page.
-        'break-words rounded-[20px] px-5 py-4 text-[16px] leading-relaxed [overflow-wrap:anywhere]',
+        'break-words rounded-card px-5 py-4 text-body [overflow-wrap:anywhere]',
         stop.kind === 'pending' || stop.kind === 'unknown' ? 'bg-warn/10 text-foreground' : 'bg-foreground/[0.06] text-foreground/85',
         className,
       )}

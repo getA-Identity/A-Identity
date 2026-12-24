@@ -18,8 +18,8 @@ export function EmptyState({ pose = 'resting', title, children, action, width = 
         </OwlOnDisc>
         <Rail height={13} className="rounded-[3px]" />
       </div>
-      <p className="mt-3 text-[clamp(1.25rem,1.14rem+0.5vw,1.5rem)] font-semibold leading-tight tracking-[-0.018em]">{title}</p>
-      {children && <div className="mt-2 max-w-[44ch] text-[17px] leading-relaxed text-foreground/75">{children}</div>}
+      <p className="mt-3 text-title font-semibold [text-wrap:balance]">{title}</p>
+      {children && <div className="mt-2 max-w-[44ch] text-body text-foreground/75 [text-wrap:pretty]">{children}</div>}
       {action && <div className="mt-6 flex flex-wrap justify-center gap-3">{action}</div>}
     </div>
   )

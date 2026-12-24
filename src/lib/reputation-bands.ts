@@ -32,25 +32,25 @@ export const REPUTATION_LEVELS: readonly ReputationLevel[] = [
     threshold: 100,
     name: 'Verified',
     milestone: 'First verified agent',
-    info: 'Reputation 100+. The agent has a verified identity and its first real settlements behind it.',
+    info: 'Score 100 and up. The agent has proved its identity and has its first real payments behind it.',
   },
   {
     threshold: 300,
-    name: 'Trusted',
-    milestone: 'Trusted agent',
-    info: 'Reputation 300+. Counterparties can safely auto-approve small payments from this agent without a manual click.',
+    name: 'Known',
+    milestone: 'Known agent',
+    info: 'Score 300 and up. A real payment record has started. Below 500 our check still says be careful.',
   },
   {
     threshold: 500,
     name: 'Established',
     milestone: 'Established agent',
-    info: 'Reputation 500+. A settlement track record long enough to justify a raised daily cap.',
+    info: 'Score 500 and up. A payment record long enough to raise the daily limit.',
   },
   {
     threshold: 900,
     name: 'Elite',
     milestone: 'Elite agent',
-    info: 'Reputation 900+. The top autonomy tier: broad limits with minimal supervision.',
+    info: 'Score 900 and up. The highest level: wide limits with little supervision.',
   },
 ]
 

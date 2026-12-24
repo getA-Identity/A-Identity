@@ -16,6 +16,7 @@ import AppPage from '../../components/app/AppPage'
 import { EmptyState } from '../../components/site/EmptyState'
 import { Notice } from '../../components/site/Notice'
 import { Button } from '../../components/ui/button'
+import { DisplayHeading } from '../../components/ui/display'
 import { NumberField } from '../../components/ui/number-field'
 import { Panel } from '../../components/ui/panel'
 import { Skeleton } from '../../components/ui/skeleton'
@@ -184,6 +185,7 @@ export default function Permissions() {
     <AppPage
       title="Limits"
       description="What your agent may do without asking you. The rules below decide on every payment it asks for."
+      tone="violet"
       actions={policy && draft ? <AgentSelect agents={agents} inline /> : undefined}
     >
       {error && !policy && (
@@ -191,10 +193,10 @@ export default function Permissions() {
       )}
 
       {loading && !error && (
-        <div aria-label="Loading the limits" className="grid gap-5">
-          <Skeleton className="h-[330px] w-full rounded-[28px]" />
-          <Skeleton className="h-[210px] w-full rounded-[24px]" />
-          <Skeleton className="h-[260px] w-full rounded-[24px]" />
+        <div aria-label="Loading the limits" className="grid gap-[inherit]">
+          <Skeleton className="h-[400px] w-full rounded-panel" />
+          <Skeleton className="h-14 w-60 rounded-panel" />
+          <Skeleton className="h-[260px] w-full rounded-panel" />
         </div>
       )}
 
@@ -217,39 +219,39 @@ export default function Permissions() {
             name={policy.name || 'your agent'}
             cap={policy.permissions.dailyCapUsd}
             auto={policy.permissions.autoApproveUnderUsd}
+            narrowed={!policy.permissions.agentToAgent || !policy.permissions.agentToHuman || policy.permissions.payeeAllowlist.length > 0}
             frozen={policy.permissions.frozen}
             spent={policy.spentTodayUsd}
             left={policy.remainingTodayUsd}
             resetsIn={untilReset(policy.resetsAt)}
           />
 
-          <div className="mt-8">
-            <TabRow tabs={TABS} active={tab} onSelect={setTab} label="Rules and decisions" name="limits" tour="tabs" />
-          </div>
+          <TabRow tabs={TABS} active={tab} onSelect={setTab} label="Rules and decisions" name="limits" tour="tabs" />
 
-          <div id={paneId('limits', tab)} role="tabpanel" aria-labelledby={tabId('limits', tab)} className="mt-5">
+          <div id={paneId('limits', tab)} role="tabpanel" aria-labelledby={tabId('limits', tab)}>
             {tab === 'payments' && (
               <>
-                <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
-                  <div className="grid gap-5">
+                <div className="flex flex-col gap-4 sm:gap-6">
+                  <div className="grid gap-4 sm:gap-6 xl:grid-cols-12">
+                  <div className="grid gap-4 sm:gap-6 xl:col-span-7 xl:grid-rows-[auto_1fr]">
                     <Panel data-tour="limits">
-                      <h2 className="text-[21px] font-semibold tracking-[-0.02em]">How much</h2>
-                      <div className="mt-5 grid gap-x-6 gap-y-6 sm:grid-cols-2">
+                      <DisplayHeading size="title" as="h2">How much</DisplayHeading>
+                      <div className="mt-6 grid gap-6 sm:grid-cols-2">
                         <div>
-                          <label htmlFor={`${fields}-auto`} className="text-[17px] font-medium">One payment, without asking</label>
+                          <label htmlFor={`${fields}-auto`} className="text-body font-medium">One payment, without asking</label>
                           <Amount>
-                            <NumberField id={`${fields}-auto`} value={draft.autoApproveUnderUsd} onChange={(n) => set('autoApproveUnderUsd', n)} className="pr-16 text-[21px] font-semibold" />
+                            <NumberField id={`${fields}-auto`} value={draft.autoApproveUnderUsd} onChange={(n) => set('autoApproveUnderUsd', n)} className="min-h-[52px] rounded-card pr-16 text-sub font-semibold" />
                           </Amount>
-                          <p className="mt-2 text-[15px] leading-snug text-foreground/75">
+                          <p className="mt-2 text-small leading-snug text-pretty text-foreground/75">
                             {draft.autoApproveUnderUsd > 0 ? `A payment above ${usd(draft.autoApproveUnderUsd)} waits for you.` : 'Every payment waits for you.'}
                           </p>
                         </div>
                         <div>
-                          <label htmlFor={`${fields}-cap`} className="text-[17px] font-medium">All payments in one day</label>
+                          <label htmlFor={`${fields}-cap`} className="text-body font-medium">All payments in one day</label>
                           <Amount>
-                            <NumberField id={`${fields}-cap`} value={draft.dailyCapUsd} onChange={(n) => set('dailyCapUsd', n)} className="pr-16 text-[21px] font-semibold" />
+                            <NumberField id={`${fields}-cap`} value={draft.dailyCapUsd} onChange={(n) => set('dailyCapUsd', n)} className="min-h-[52px] rounded-card pr-16 text-sub font-semibold" />
                           </Amount>
-                          <p className="mt-2 text-[15px] leading-snug text-foreground/75">
+                          <p className="mt-2 text-small leading-snug text-foreground/75">
                             A payment that would take the day past {usd(draft.dailyCapUsd)} waits for you.
                           </p>
                         </div>
@@ -257,8 +259,8 @@ export default function Permissions() {
                     </Panel>
 
                     <Panel data-tour="access">
-                      <h2 className="text-[21px] font-semibold tracking-[-0.02em]">Who it may pay</h2>
-                      <div className="mt-2 divide-y divide-foreground/15">
+                      <DisplayHeading size="title" as="h2">Who it may pay</DisplayHeading>
+                      <div className="mt-2 divide-y divide-border">
                         <Row
                           label="Other agents"
                           desc={draft.agentToAgent ? 'It pays other agents on its own, within the limits above.' : 'A payment to another agent waits for you.'}
@@ -272,14 +274,14 @@ export default function Permissions() {
                           onChange={() => set('agentToHuman', !draft.agentToHuman)}
                         />
                         <div className="pt-4">
-                          <h3 className="text-[17px] font-medium leading-snug">Only these receivers</h3>
-                          <p className="mt-1 text-[15px] leading-snug text-foreground/75">
+                          <h3 className="text-body font-medium leading-snug">Only these receivers</h3>
+                          <p className="mt-1 text-small leading-snug text-foreground/75">
                             {draft.payeeAllowlist.length === 0 ? 'There is no list, so it may pay anyone within the limits above.' : 'A payment to anyone else waits for you. Empty the list to let it pay anyone within the limits.'}
                           </p>
                           {draft.payeeAllowlist.length > 0 && (
                             <ul className="mt-3 flex flex-wrap gap-2">
                               {draft.payeeAllowlist.map((p) => (
-                                <li key={p} title={p} className="inline-flex min-h-11 items-center rounded-full bg-foreground/[0.07] pl-4 font-mono text-[15px]">
+                                <li key={p} title={p} className="inline-flex min-h-11 items-center rounded-full bg-foreground/[0.07] pl-4 font-mono text-small">
                                   {p.length > 14 ? short(p) : p}
                                   <button
                                     type="button"
@@ -302,8 +304,14 @@ export default function Permissions() {
                       </div>
                     </Panel>
 
-                    <Panel data-tour="safety" className={cn('pb-1 sm:pb-3', draft.frozen && 'bg-danger/10')}>
-                      <h2 className="text-[21px] font-semibold tracking-[-0.02em]">Stop everything</h2>
+                  </div>
+                    <div className="xl:col-span-5">
+                      <PolicyTester key={agentId} agentId={agentId} unsaved={unsaved} onSpent={() => loadPolicy(agentId, () => true, unsaved)} />
+                    </div>
+                  </div>
+
+                    <Panel data-tour="safety" className={cn('pb-2 sm:pb-4', draft.frozen && 'bg-danger/10')}>
+                      <DisplayHeading size="title" as="h2">Stop everything</DisplayHeading>
                       <Row
                         label="Freeze the agent"
                         desc={draft.frozen ? 'Frozen: every payment waits for you until you switch this off.' : 'For an emergency. Every payment waits for you until you switch it off again.'}
@@ -316,16 +324,16 @@ export default function Permissions() {
                     {/* While something is not saved the bar stays in sight: a rule that is only on
                         the screen protects nothing. On a small screen it stands above the feedback button. */}
                     <div className={cn(unsaved && 'sticky bottom-[76px] z-20 xl:bottom-3')}>
-                      <div data-tour="save" className={cn('flex flex-wrap items-center gap-x-4 gap-y-3', unsaved && 'rounded-[24px] bg-ink px-5 py-3.5 text-cream')}>
-                        <Button type="button" onClick={save} disabled={saving} className="min-h-12">
+                      <div data-tour="save" className={cn('flex flex-wrap items-center gap-x-4 gap-y-3', unsaved && 'tone tone-ink rounded-panel px-6 py-4 shadow-[0_18px_36px_-16px_rgb(25_40_55/0.5)]')}>
+                        <Button type="button" onClick={save} disabled={saving} size="lg">
                           {saving ? 'Saving...' : 'Save the rules'}
                         </Button>
                         {unsaved && (
-                          <Button type="button" variant="ghost" onClick={() => setDraft(policy.permissions)} disabled={saving} className="text-cream hover:bg-white/10">
+                          <Button type="button" variant="ghost" onClick={() => setDraft(policy.permissions)} disabled={saving}>
                             Undo
                           </Button>
                         )}
-                        <p role="status" className={cn('text-[15px]', unsaved ? 'text-cream/85' : 'text-foreground/75')}>
+                        <p role="status" className={cn('text-small', unsaved ? 'text-foreground/85' : 'text-foreground/75')}>
                           {unsaved ? 'Not saved yet. The old rules still decide.' : saved ? 'Saved. They decide from now on.' : 'Saved rules apply to every new payment at once.'}
                         </p>
                       </div>
@@ -341,7 +349,7 @@ export default function Permissions() {
                           <>
                             {vaultSync.note ?? 'New limits pushed to the on-chain policy vault.'}
                             {vaultSync.txs?.setPolicy && (
-                              <a href={`${ARCSCAN_TX}${vaultSync.txs.setPolicy}`} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-1 font-medium text-accent underline-offset-4 hover:underline dark:text-[#b79cff]">
+                              <a href={`${ARCSCAN_TX}${vaultSync.txs.setPolicy}`} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-1 font-medium text-accent underline-offset-4 hover:underline">
                                 View the transaction <ExternalLink size={14} aria-hidden="true" />
                               </a>
                             )}
@@ -353,14 +361,11 @@ export default function Permissions() {
                     )}
                   </div>
 
-                  <div className="xl:sticky xl:top-4">
-                    <PolicyTester key={agentId} agentId={agentId} unsaved={unsaved} onSpent={() => loadPolicy(agentId, () => true, unsaved)} />
-                  </div>
+                <div className="console-part">
+                  <DisplayHeading size="title" as="h2">Hold the same limits outside our server</DisplayHeading>
+                  <p className="mt-2 text-body text-foreground/75">Optional. Our server already checks every payment. These two places can refuse one as well.</p>
                 </div>
-
-                <h2 className="mt-14 text-[clamp(1.375rem,1.2rem+0.7vw,1.75rem)] font-semibold leading-tight tracking-[-0.026em]">Hold the same limits outside our server</h2>
-                <p className="mt-2 max-w-[60ch] text-[17px] leading-relaxed text-foreground/75">Optional. Our server already checks every payment. These two places can refuse one as well.</p>
-                <div className="mt-6 grid gap-5">
+                <div className="mt-6 grid gap-4 sm:gap-6">
                   <VaultPanel agentId={agentId} />
                   <CirclePolicyPanel agentId={agentId} />
                 </div>
@@ -380,7 +385,7 @@ function Amount({ children }: { children: ReactNode }) {
   return (
     <div className="relative mt-2">
       {children}
-      <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[15px] text-foreground/70">USDC</span>
+      <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-small text-foreground/70">USDC</span>
     </div>
   )
 }

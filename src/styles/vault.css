@@ -4,25 +4,25 @@
 @layer components {
   .vault-ink { --token: 56px; --pad: 24px; }
   @media (min-width: 640px) {
-    .vault-ink { --pad: 36px; }
+    .vault-ink { --pad: 32px; }
   }
 
   /* The safe stands on the rail: the picture is cut where its floor begins, 19.3% of its width
      from its lower edge, and its knob ends short of the stop. */
   .vault-safe { --w: 380px; position: relative; clip-path: inset(0 0 0 -400px); align-self: end; height: 150px; margin-right: calc(var(--pad) * -1); }
   .vault-safe > div { position: absolute; right: -24px; bottom: calc(var(--w) * -0.193); width: var(--w); }
+  /* Only the object and the soft light around it are drawn: the ink of the picture is not the ink
+     of the block in every theme, and a straight edge would show. */
+  .vault-safe img {
+    mask-image: linear-gradient(to right, transparent 5%, #000 20%, #000 82%, transparent 93%), linear-gradient(to bottom, transparent 9%, #000 24%);
+    mask-composite: intersect;
+  }
   @media (min-width: 1280px) {
     .vault-safe { --w: 640px; height: 340px; }
     .vault-safe > div { right: -44px; }
   }
 
-  /* The light clay in both themes. Said here and not on the block, which is .dark for its words. */
   .vault-day {
-    --rail-edge: #e4e0dc;
-    --rail-top: #d7d1cd;
-    --rail-front: #bab1ac;
-    --rail-foot: #8f8680;
-    --rail-cast: rgba(0, 0, 0, 0.35);
     position: relative;
     margin-left: calc(var(--pad) * -1);
   }
@@ -44,4 +44,11 @@
   @media (prefers-reduced-motion: reduce) {
     .vault-day-run, .vault-day-token { transition: none; }
   }
+
+  /* The till slip of /app/checks comes out of the till from its upper edge. Its box keeps its
+     size meanwhile, so nothing under it moves. */
+  @media (prefers-reduced-motion: no-preference) {
+    .slip-out { animation: slip-out 900ms var(--ease-enter) backwards; }
+  }
+  @keyframes slip-out { from { clip-path: inset(0 0 100% 0); translate: 0 -12px; } to { clip-path: inset(0 0 0 0); translate: 0 0; } }
 }

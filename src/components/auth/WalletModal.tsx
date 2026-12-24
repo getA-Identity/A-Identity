@@ -16,6 +16,7 @@ import { connectStellar, listStellarWallets, stellarWalletPresence, type Stellar
 import { ALGORAND_WALLETS, connectAlgorand, type AlgorandWalletId } from '../../lib/algorand/wallet'
 import { CHAINS } from '../../lib/chains'
 import { networkMarks, type Ecosystem, type WalletSigner } from '../../lib/wallet/types'
+import { useFocusTrap } from '../../hooks/useFocusTrap'
 import { DUR, EASE_ENTER } from '../../lib/motion'
 import { Button } from '../ui/button'
 import { cn } from '../../lib/utils'
@@ -93,6 +94,10 @@ export default function WalletModal({
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [open, onClose])
+
+  // Escape stays with the listener above: it has to stop the key before the page behind reads it.
+  const panel = useRef<HTMLDivElement>(null)
+  useFocusTrap(open, panel)
 
   const rows = useMemo<PickerRow[]>(() => {
     const out: PickerRow[] = []
@@ -178,7 +183,7 @@ export default function WalletModal({
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-3 dark:bg-black/60 sm:p-4"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-3 sm:p-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -186,10 +191,12 @@ export default function WalletModal({
           onClick={onClose}
         >
           <motion.div
+            ref={panel}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="wallet-modal-title"
-            className="relative flex max-h-[min(88vh,760px)] w-full max-w-[480px] flex-col overflow-hidden rounded-[28px] bg-card text-foreground shadow-[0_32px_80px_-20px_rgba(15,26,38,0.55)]"
+            className="tone tone-cream relative flex max-h-[min(88vh,760px)] w-full max-w-[480px] flex-col overflow-hidden rounded-panel bg-card shadow-[0_32px_80px_-20px_rgba(0,0,0,0.55)] outline-hidden"
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
@@ -198,10 +205,10 @@ export default function WalletModal({
           >
             <div className="flex items-start justify-between gap-4 pl-6 pr-4 pt-6 sm:pl-7 sm:pr-5">
               <div>
-                <h2 id="wallet-modal-title" className="text-[1.75rem] font-semibold leading-[1.1] tracking-[-0.026em]">
+                <h2 id="wallet-modal-title" className="text-title font-semibold">
                   {mode === 'link' ? 'Link a wallet' : 'Connect a wallet'}
                 </h2>
-                <p className="mt-2 text-[17px] leading-snug text-foreground/75">
+                <p className="mt-2 text-body leading-snug text-foreground/75">
                   {mode === 'link' ? 'Prove one more wallet is yours.' : 'Pick the wallet you already use.'}
                 </p>
               </div>
@@ -221,14 +228,14 @@ export default function WalletModal({
                   scrolls out of view, and a person who just approved a signature in the
                   extension reads the silence as the link having quietly failed. */}
               {error && (
-                <p role="alert" aria-live="assertive" className="mb-3 flex gap-2.5 rounded-[20px] bg-danger/10 px-4 py-3.5 text-[15px] font-medium leading-snug text-danger">
+                <p role="alert" aria-live="assertive" className="mb-3 flex gap-2.5 rounded-card bg-danger/10 px-4 py-3.5 text-small font-medium leading-snug text-danger">
                   <CircleAlert size={18} aria-hidden="true" className="mt-px shrink-0" />
                   {error}
                 </p>
               )}
               <div className="flex flex-col gap-0.5">
                 {primary.length === 0 && (
-                  <p className="px-3 py-4 text-[17px] leading-relaxed text-foreground/80">
+                  <p className="px-3 py-4 text-body text-foreground/80">
                     {stellarReady
                       ? 'No wallet found in this browser. Install MetaMask, Freighter or Lute, or use a phone wallet.'
                       : 'Looking for wallets...'}
@@ -243,7 +250,7 @@ export default function WalletModal({
                     type="button"
                     onClick={() => setMore((m) => !m)}
                     aria-expanded={more}
-                    className="mt-1 flex min-h-[52px] items-center justify-between rounded-2xl px-3 text-[15px] font-medium text-foreground/75 transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="mt-1 flex min-h-[52px] items-center justify-between rounded-card px-3 text-small font-medium text-foreground/75 transition-colors duration-150 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     <span>{more ? 'Fewer wallets' : `More wallets (${rest.length})`}</span>
                     <ChevronDown size={18} aria-hidden="true" className={`transition-transform duration-200 motion-reduce:transition-none ${more ? 'rotate-180' : ''}`} />
@@ -253,7 +260,7 @@ export default function WalletModal({
               </div>
 
               {busy && (
-                <div role="status" className="mt-3 flex items-center justify-between gap-3 rounded-[20px] bg-foreground/[0.06] py-2.5 pl-4 pr-2.5 text-[15px] leading-snug text-foreground/80">
+                <div role="status" className="mt-3 flex items-center justify-between gap-3 rounded-card bg-foreground/[0.06] py-2.5 pl-4 pr-2.5 text-small leading-snug text-foreground/80">
                   <span>Waiting for your wallet. If it opened a prompt, finish it there.</span>
                   <Button type="button" variant="ghost" onClick={cancel} className="shrink-0">
                     Cancel
@@ -262,7 +269,7 @@ export default function WalletModal({
               )}
             </div>
 
-            <div className="shrink-0 border-t border-foreground/15 px-6 py-4 text-[15px] leading-snug text-foreground/75 sm:px-7">
+            <div className="shrink-0 border-t border-border px-6 py-4 text-small leading-snug text-foreground/75 sm:px-7">
               One signature to prove the wallet is yours. No transaction, no fee, no key leaves your wallet.
             </div>
           </motion.div>
@@ -310,11 +317,11 @@ function WalletRow({ row, index, busy, onPick }: { row: PickerRow; index: number
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: DUR.base, delay: Math.min(index, 8) * 0.03, ease: EASE_ENTER }}
       className={cn(
-        'flex min-h-16 w-full items-center gap-3.5 rounded-2xl px-3 py-2 text-left transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+        'flex min-h-16 w-full items-center gap-3.5 rounded-card px-3 py-2 text-left transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         isBusy ? 'bg-foreground/[0.05]' : 'disabled:opacity-50',
       )}
     >
-      <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[14px] bg-foreground/[0.06]">
+      <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-card bg-foreground/[0.06]">
         {row.icon ? (
           <img src={row.icon} alt="" className="h-7 w-7 rounded-lg object-contain" />
         ) : row.status === 'phone' ? (
@@ -324,8 +331,8 @@ function WalletRow({ row, index, busy, onPick }: { row: PickerRow; index: number
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[17px] font-medium leading-tight tracking-[-0.012em]">{row.name}</span>
-        <span className="mt-1 flex items-center gap-1.5 text-sm leading-tight text-foreground/75">
+        <span className="block truncate text-body font-medium leading-tight">{row.name}</span>
+        <span className="mt-1 flex items-center gap-1.5 text-small leading-tight text-foreground/75">
           {row.status === 'detected' && <span className="h-2 w-2 shrink-0 rounded-full bg-ok" aria-hidden="true" />}
           {row.status === 'detected'
             ? 'Detected in this browser'
@@ -338,14 +345,14 @@ function WalletRow({ row, index, busy, onPick }: { row: PickerRow; index: number
       </span>
       <span className="flex shrink-0 items-center" aria-label={`Works on ${networks.map((c) => c.shortName).join(', ')}`} title={networks.map((c) => c.shortName).join(', ')}>
         {isBusy ? (
-          <Loader2 size={18} aria-hidden="true" className="animate-spin text-accent motion-reduce:animate-none dark:text-[#b79cff]" />
+          <Loader2 size={18} aria-hidden="true" className="animate-spin text-accent motion-reduce:animate-none" />
         ) : (
           <>
             {shown.map((c, i) => (
-              <ChainLogo key={c.id} id={c.id} size={24} className={i > 0 ? '-ml-2 ring-2 ring-card' : 'ring-2 ring-card'} />
+              <ChainLogo key={c.id} id={c.id} size={28} className={i > 0 ? '-ml-2 ring-2 ring-card' : 'ring-2 ring-card'} />
             ))}
             {extra > 0 && (
-              <span className="ml-1.5 text-sm text-foreground/75">
+              <span className="ml-1.5 text-small text-foreground/75">
                 +{extra}
               </span>
             )}

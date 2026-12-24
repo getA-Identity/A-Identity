@@ -1,7 +1,7 @@
+import { Stop } from '../proof/parts'
+import { Band, BandHead } from '../site/Band'
 import { Figures } from '../site/Figures'
 import { Folds } from '../site/Fold'
-import { DisplayHeading, Lede } from '../ui/display'
-import { SectionShell } from '../ui/section'
 import AgentRing from './AgentRing'
 import SettlementTicker from './SettlementTicker'
 
@@ -23,14 +23,17 @@ const STATS = [
  */
 export default function LiveProof() {
   return (
-    <SectionShell id="fixed">
-      <DisplayHeading>Numbers that stand still.</DisplayHeading>
-      <Lede className="mt-4">These are not live. They are fixed records, and each one can be checked.</Lede>
-      <Figures className="mt-10" label="Fixed records" items={STATS.map((s) => ({ value: s.n === null ? s.k : s.n.toLocaleString('en-US'), label: s.v, note: s.sub }))} />
-      <Folds className="mt-14">
-        <SettlementTicker total={STATS[0].n} />
-        <AgentRing />
-      </Folds>
-    </SectionShell>
+    <>
+      <Band id="fixed" tone="ink" stand>
+        <BandHead title="Numbers that stand still." lede="These are not live. They are fixed records, and each one can be checked." />
+        <Figures from="right" label="Fixed records" items={STATS.map((s, i) => ({ value: s.n === null ? s.k : s.n.toLocaleString('en-US'), label: s.v, note: s.sub, tone: i === 0 ? 'accent' : 'card' }))} />
+      </Band>
+      <Stop id="records" tone="white" title="Open the records." text={<p>The closed list of payments, and the agents we hold.</p>}>
+        <Folds>
+          <SettlementTicker total={STATS[0].n} />
+          <AgentRing />
+        </Folds>
+      </Stop>
+    </>
   )
 }

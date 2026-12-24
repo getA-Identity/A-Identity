@@ -128,7 +128,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
     if (s === 'identity') {
       if (!name.trim()) return 'Give the agent a name.'
       if (desc.trim().length < 20)
-        return 'Describe what this agent does (at least 20 characters), so it can appear in the Agent House showcase.'
+        return 'Describe what this agent does (at least 20 characters), so it can appear in the marketplace.'
       if (!category) return 'Pick a category.'
     }
     if (s === 'capabilities' && caps.length === 0) return 'Pick at least one capability.'
@@ -272,7 +272,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
 
   const submit = async () => {
     if (!name.trim()) { setError('Give the agent a name.'); return }
-    if (desc.trim().length < 20) { setError('Describe what this agent does (at least 20 characters), so it can appear in the Agent House showcase.'); return }
+    if (desc.trim().length < 20) { setError('Describe what this agent does (at least 20 characters), so it can appear in the marketplace.'); return }
     if (wallet && !keySaved) { setError('Confirm you saved the private key before continuing.'); return }
     setSubmitBusy(true)
     setSubmitPhase('agent')
@@ -524,7 +524,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
       )}
 
       {error && (
-        <p role="alert" className="mt-5 text-base font-medium text-danger">
+        <p role="alert" className="mt-5 text-body font-medium text-danger">
           {error}
         </p>
       )}
@@ -608,16 +608,16 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
           >
             <div className="flex flex-col gap-3 sm:flex-row">
               <Input id="agent-manifest" type="url" placeholder="https://your-agent.example.com/.well-known/agent-manifest.json" value={quickUrl} onChange={(e) => setQuickUrl(e.target.value)} />
-              <Button type="button" variant="secondary" onClick={quickRegister} disabled={quickBusy} className="shrink-0 sm:min-h-12">
+              <Button type="button" variant="secondary" onClick={quickRegister} disabled={quickBusy} className="shrink-0 sm:min-h-[52px]">
                 {quickBusy ? 'Registering...' : 'Register from this URL'}
               </Button>
             </div>
           </Field>
           <div aria-live="polite">
-            {quickNote && <p className="mt-3 text-base font-medium text-warn">{quickNote}</p>}
+            {quickNote && <p className="mt-3 text-body font-medium text-warn">{quickNote}</p>}
             {quickDone && (
               <Notice tone="good" title="Registered from your manifest." className="mt-4">
-                <span className="block break-all font-mono text-[15px]">{quickDone.agentId}</span>
+                <span className="block break-all font-mono text-small">{quickDone.agentId}</span>
                 On-chain: {quickDone.onchain}. KYA: {quickDone.kya}. It is selected in your roster above.
                 <TextLink to={`/app/marketplace/${quickDone.agentId}`} className="flex w-fit">
                   View its profile
@@ -627,13 +627,13 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
           </div>
 
           {/* The fields the registrar reads from the hosted JSON, exactly as the backend does. */}
-          <h4 className="mt-7 text-[17px] font-semibold text-foreground">Manifest fields</h4>
-          <p className="mt-1 text-[15px]">Top-level fields of your hosted JSON. Only name is required; everything else is optional.</p>
-          <dl className="mt-3 border-t border-foreground/15 text-[15px] leading-relaxed">
+          <h4 className="mt-7 text-body font-semibold text-foreground">Manifest fields</h4>
+          <p className="mt-1 text-small">Top-level fields of your hosted JSON. Only name is required; everything else is optional.</p>
+          <dl className="mt-3 border-t border-border text-small">
             {(
               [
                 ['name', 'Required. The agent\'s display name.'],
-                ['description', 'What the agent does. Verified agents with a description appear in the Agent House showcase.'],
+                ['description', 'What the agent does. Verified agents with a description appear in the marketplace.'],
                 ['category', 'Free-form category string. Defaults to Other.'],
                 ['capabilities', 'Array of strings. Without services, each capability becomes a hireable service.'],
                 ['services', 'Array of { name, priceUsd, unit } the agent sells.'],
@@ -643,7 +643,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
                 ['ci', 'true marks a canary or monitoring agent; its activity is excluded from traction headlines.'],
               ] as const
             ).map(([k, v]) => (
-              <div key={k} className="grid gap-x-6 border-b border-foreground/15 py-2.5 sm:grid-cols-[160px_minmax(0,1fr)]">
+              <div key={k} className="grid gap-x-6 border-b border-border py-2.5 sm:grid-cols-[160px_minmax(0,1fr)]">
                 <dt className="font-mono text-foreground">{k}</dt>
                 <dd>{v}</dd>
               </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { cn } from '../../lib/utils'
+import Eyes from './Eyes'
 
 /**
  * The A-Identity owl: one character, one pose per state.
@@ -103,6 +104,7 @@ export function Owl({
       {...(decorative ? { 'aria-hidden': true } : {})}
     >
       <Picture pose={pose} sizes={sizes} eager={eager} alt={decorative ? '' : LABEL[pose]} />
+      {pose === 'neutral' && blink && <Eyes />}
       {blink && <Lids pose={pose} sizes={sizes} />}
     </span>
   )
@@ -162,6 +164,7 @@ export function OwlSwitch({
             <span className={cn('absolute inset-y-0', p === 'pointing' ? 'left-[9.615%] w-[107.692%]' : 'inset-x-0')}>
               <Picture pose={p} sizes={sizes} eager={eager && p === pose} alt="" />
             </span>
+            {blink && p === pose && p === 'neutral' && <Eyes />}
             {blink && p === pose && <Lids pose={p} sizes={sizes} />}
           </span>
         ) : null,

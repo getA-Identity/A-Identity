@@ -5,30 +5,52 @@ import { Coin, Rail } from '../../site/Rail'
 /**
  * The payments that wait for a person, as tokens standing in line on the rail. The oldest is in
  * front, at the right. When one is answered it rolls off and the line moves up, so the picture
- * is always the list under it and never more.
+ * is always the list under it and never more. It stands on violet, the ground where you decide.
+ *
+ * Only payments that really wait are counted. One that was sent and has no receipt yet may have
+ * arrived, so it gets its own line and never the words "nothing is sent".
  */
-const SHOWN = 5
-const SIZE = 52
+const SHOWN = 4
+const SIZE = 84
 
-export default function WaitingRail({ waiting, prepared, loading }: { waiting: readonly { id: string; amount: number }[]; /** Approved and not sent yet. */ prepared: number; loading: boolean }) {
+export default function WaitingRail({
+  waiting,
+  prepared,
+  unconfirmed,
+  loading,
+}: {
+  waiting: readonly { id: string; amount: number }[]
+  /** Approved and not sent yet. */
+  prepared: number
+  /** Sent, with no receipt yet. */
+  unconfirmed: number
+  loading: boolean
+}) {
   const reduced = useReducedMotion() ?? false
   const n = waiting.length
   const total = waiting.reduce((sum, w) => sum + w.amount, 0)
   const line = waiting.slice(0, SHOWN)
   return (
-    <section aria-label="Waiting for you" className="flex min-h-[252px] flex-col overflow-hidden rounded-[24px] bg-ink text-cream">
-      <div className="px-5 pt-5 sm:px-7 sm:pt-7" aria-live="polite">
-        <h2 className="text-[clamp(1.375rem,1.2rem+0.7vw,1.75rem)] font-semibold leading-[1.12] tracking-[-0.026em]">
+    <section aria-label="Waiting for you" className="tone tone-violet flex h-full min-h-[340px] flex-col overflow-hidden rounded-panel">
+      <div className="px-6 pt-6 sm:px-8 sm:pt-8" aria-live="polite">
+        <h2 className="text-title font-semibold">
           {loading ? 'Reading your payments' : n === 0 ? 'Nothing waits for you.' : n === 1 ? '1 payment waits for you.' : `${n} payments wait for you.`}
         </h2>
         {!loading && (
-          <p className="mt-2 text-[17px] leading-snug text-cream/85">
-            {n === 0 ? 'A payment above a limit stops here first.' : `${total.toFixed(2)} USDC. Nothing is sent before you say yes.`}
+          <p className="mt-2 text-body text-foreground/90">{n === 0 ? 'A payment above a limit stops here first.' : `${total.toFixed(2)} USDC, not sent before you say yes.`}</p>
+        )}
+        {prepared > 0 && (
+          <p className="mt-1.5 text-small text-foreground/90">
+            {prepared} more {prepared === 1 ? 'is' : 'are'} cleared and not sent yet.
           </p>
         )}
-        {prepared > 0 && <p className="mt-1.5 text-[15px] text-cream/85">{prepared} more {prepared === 1 ? 'is' : 'are'} cleared and not sent yet.</p>}
+        {unconfirmed > 0 && (
+          <p className="mt-1.5 text-small text-foreground/90">
+            {unconfirmed} more {unconfirmed === 1 ? 'was sent and is' : 'were sent and are'} not confirmed yet.
+          </p>
+        )}
       </div>
-      <div aria-hidden="true" className="mt-auto flex flex-row-reverse items-end gap-4 px-7 pt-5">
+      <div aria-hidden="true" className="mt-auto flex flex-row-reverse items-end gap-4 px-6 pt-6 sm:px-8">
         <AnimatePresence initial={false} mode="popLayout">
           {line.map((w) => (
             <motion.span
@@ -38,19 +60,19 @@ export default function WaitingRail({ waiting, prepared, loading }: { waiting: r
               animate={{ opacity: 1, x: 0 }}
               exit={reduced ? { opacity: 0 } : { x: 420, transition: { duration: 0.9, ease: EASE_GLIDE } }}
               transition={{ duration: 0.6, ease: EASE_ENTER }}
-              className="flex shrink-0 flex-col items-center gap-1.5"
+              className="flex min-w-0 flex-col items-center gap-2"
             >
-              <span className="text-sm font-medium tabular-nums text-cream/85">{w.amount < 0.01 ? w.amount.toFixed(4) : w.amount.toFixed(2)}</span>
-              <motion.span className="block" exit={reduced ? undefined : { rotate: 900, transition: { duration: 0.9, ease: EASE_GLIDE } }}>
-                <Coin size={SIZE} eager />
+              <span className="text-small font-medium tabular-nums">{w.amount < 0.01 ? w.amount.toFixed(4) : w.amount.toFixed(2)}</span>
+              <motion.span className="-mb-[3px] block max-w-full" exit={reduced ? undefined : { rotate: 900, transition: { duration: 0.9, ease: EASE_GLIDE } }}>
+                <Coin size={SIZE} eager className="h-auto max-w-full" />
               </motion.span>
             </motion.span>
           ))}
         </AnimatePresence>
-        {n > SHOWN && <span className="mb-4 mr-auto text-[15px] text-cream/85">and {n - SHOWN} more</span>}
+        {n > SHOWN && <span className="mb-8 mr-auto shrink-0 text-small text-foreground/90">and {n - SHOWN} more</span>}
       </div>
-      <Rail height={16} className="shrink-0" />
-      <div className="h-6 shrink-0" />
+      <Rail height={16} className="relative z-[1] shrink-0" />
+      <div className="h-7 shrink-0" />
     </section>
   )
 }

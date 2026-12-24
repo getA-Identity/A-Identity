@@ -5,16 +5,18 @@ import ArcTry from '../components/arc/ArcTry'
 import PayRails from '../components/arc/PayRails'
 import Plainly from '../components/network/Plainly'
 import SiteFooter from '../components/sections/SiteFooter'
+import { Band, BandHead } from '../components/site/Band'
 import { CodeBlock } from '../components/site/CodeBlock'
+import { Figures, type Figure } from '../components/site/Figures'
 import { Fold, Folds } from '../components/site/Fold'
 import { Notice } from '../components/site/Notice'
 import PageStage from '../components/site/PageStage'
 import { Ring } from '../components/site/Ring'
 import { Block, Shelf } from '../components/site/Shelf'
+import StopsNav, { type PageStop } from '../components/site/StopsNav'
 import ThemeScope from '../components/ThemeScope'
 import { Button } from '../components/ui/button'
 import { DisplayHeading, Lede } from '../components/ui/display'
-import { SectionShell } from '../components/ui/section'
 import { CHAIN_BY_ID } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
 import { sumPaidChecks, type ByNetwork, type PaidChecks } from '../lib/paidChecks'
@@ -69,12 +71,21 @@ const MCP_COMMAND = 'claude mcp add a-identity \\\n  --transport http https://a-
 const PAY_SNIPPET = `# Ask for a paid verdict on our Arc Mainnet agent. The 402 that
 # answers carries the exact price, asset and GatewayWalletBatched
 # domain in its PAYMENT-REQUIRED header.
-curl -i -X POST https://a-identity.xyz/api/x402/gateway/tools/risk_check \\
+curl -i -X POST \\
+  https://a-identity.xyz/api/x402/gateway/tools/risk_check \\
   -H 'content-type: application/json' \\
   -d '{"agentId":"${MAINNET_AGENT}"}'
 
 # Sign it from your Circle Gateway balance on Arc and send it back
 # in PAYMENT-SIGNATURE. No gas on either side.`
+
+const STOPS: readonly PageStop[] = [
+  { id: 'running', label: 'What runs' },
+  { id: 'try', label: 'Try it' },
+  { id: 'pay', label: 'Prices' },
+  { id: 'add', label: 'Add it' },
+  { id: 'plainly', label: 'Stated plainly' },
+]
 
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`
 
@@ -131,10 +142,10 @@ function receipt(proof: ProofNetwork | null, kind: string, match?: RegExp): Arti
 }
 
 /** The receipt of one block: its transaction on Arc's explorer, named by the start of its hash. */
-function Receipt({ artifact, label, failed }: { artifact?: Artifact; label: string; failed: boolean }) {
+function Receipt({ artifact, label, failed, digits = 6 }: { artifact?: Artifact; label: string; failed: boolean; digits?: number }) {
   if (!artifact?.explorerUrl) {
     return failed ? (
-      <Link to="/proof/arc" className="inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4">
+      <Link to="/proof/arc" className="inline-flex min-h-11 items-center text-small font-medium underline underline-offset-4">
         Receipt not read here. See the ledger
       </Link>
     ) : (
@@ -148,111 +159,123 @@ function Receipt({ artifact, label, failed }: { artifact?: Artifact; label: stri
       href={artifact.explorerUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md text-[15px] font-medium underline decoration-current/40 underline-offset-4 transition-colors duration-150 hover:decoration-current focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md text-small font-medium underline decoration-current/40 underline-offset-4 transition-colors duration-150 hover:decoration-current focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {label} <span className="font-mono text-sm">{artifact.txHash.slice(0, 10)}</span> <ArrowUpRight size={15} aria-hidden="true" />
+      {label} <span className="font-mono">{artifact.txHash.slice(0, digits)}</span> <ArrowUpRight size={15} aria-hidden="true" />
     </a>
   )
 }
 
 /**
- * Our agent, in the round window: the one frame that means "we are looking at this". The ring's
- * picture is flat at the foot, a little above its own edge, so it is lowered onto the rail.
+ * Our agent in the round window, on an ink block that stands on the rail, with what the registry
+ * itself says about it above: the first thing on the page is a live read and not a picture of one.
+ *
+ * The ring takes what the stage leaves it, so the block is never higher than the stage. Its
+ * picture is flat at the foot, a little above its own edge, so it is lowered by that much.
  */
-function AgentWindow() {
-  return (
-    <Ring sizes="400px" className="-mb-[13px] w-[270px] sm:-mb-[16px] sm:w-[330px] lg:-mb-[19px] lg:w-[400px]">
-      <span className="flex h-full flex-col items-center justify-center text-cream">
-        <span className="text-[17px] font-medium text-cream/85">Our agent</span>
-        <span className="text-[92px] font-semibold leading-[1.02] tracking-[-0.05em] sm:text-[116px] lg:text-[144px]">#0</span>
-        <span className="mt-1 text-[15px] text-cream/85">on Arc Mainnet</span>
-      </span>
-    </Ring>
-  )
-}
-
-/** What the registry itself says about token #0, read on every visit. */
-function Passport({ proof, failed }: { proof: ProofNetwork | null; failed: boolean }) {
+function AgentWindow({ proof, failed }: { proof: ProofNetwork | null; failed: boolean }) {
   const verified = Boolean(proof?.live?.reachable && proof.live.matchesLedger)
   // The ledger's owner is shown only while ownerOf(0) agrees with it, so a token that has moved
   // is never shown under an address that no longer holds it.
   const owner = verified ? proof?.agent?.owner : undefined
   const unread = failed || (proof && !verified)
   const facts: { name: string; says: ReactNode }[] = [
-    { name: 'Held by', says: owner ? <>A-Identity, <span className="font-mono text-[0.94em]">{short(owner)}</span></> : 'A-Identity' },
-    { name: 'Registry', says: <>ERC-8004, <span className="font-mono text-[0.94em]">{REGISTRY ? short(REGISTRY) : ''}</span></> },
-    { name: 'Network', says: <span className="font-mono text-[0.94em]">{NETWORK}</span> },
-    { name: 'Checked', says: verified ? `Live, at block ${Number(proof?.live?.blockNumber ?? 0).toLocaleString('en-US')}` : unread ? 'The registry did not answer just now' : 'Reading the registry' },
+    { name: 'Held by', says: owner ? <>A-Identity <span className="font-mono text-small">{short(owner)}</span></> : 'A-Identity' },
+    { name: 'Registry', says: <>ERC-8004 <span className="font-mono text-small">{REGISTRY ? short(REGISTRY) : ''}</span></> },
+    { name: 'Network', says: <span className="font-mono text-small">{NETWORK}</span> },
+    { name: 'Checked', says: verified ? `Live, at block ${Number(proof?.live?.blockNumber ?? 0).toLocaleString('en-US')}` : unread ? 'No answer just now' : 'Reading the registry' },
   ]
   return (
-    <dl aria-label="Agent #0 on the registry" className="mx-auto grid max-w-[1224px] grid-cols-2 gap-x-6 gap-y-5 px-5 pb-6 sm:px-8 lg:grid-cols-4">
-      {facts.map((f) => (
-        <div key={f.name}>
-          <dt className="text-[15px] text-foreground/75">{f.name}</dt>
-          <dd className="mt-0.5 text-[16px] font-medium leading-snug">{f.says}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="arc-window tone tone-ink stage-rise w-full overflow-hidden rounded-t-panel px-6 pt-6 sm:px-8 sm:pt-7">
+      <dl aria-label="Agent #0 on the registry" className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-[auto_auto] sm:justify-between">
+        {facts.map((f) => (
+          <div key={f.name} className="min-w-0">
+            <dt className="text-tiny text-foreground/75">{f.name}</dt>
+            <dd className="text-small font-medium leading-snug sm:min-h-[1.45em]">{f.says}</dd>
+          </div>
+        ))}
+      </dl>
+      <Ring sizes="320px" className="arc-ring mx-auto mt-5">
+        <span className="flex h-full flex-col items-center justify-center text-foreground">
+          <span className="text-small font-medium text-foreground/85">Our agent</span>
+          <span className="text-hero font-semibold">#0</span>
+          <span className="text-small text-foreground/85">on Arc Mainnet</span>
+        </span>
+      </Ring>
+    </div>
   )
 }
 
 function WhatRuns({ proof, paidChecks, failed }: { proof: ProofNetwork | null; paidChecks: PaidChecks | null; failed: { proof: boolean; checks: boolean } }) {
-  // One sentence on who paid, so our own test payments are never read as demand.
+  // One sentence on who paid, so our own test payments are never read as demand. It names the
+  // row for a screen reader; the three blocks say the same with one number each.
   const said = paidChecks?.split
     ? `paid checks settled in production: ${paidChecks.split.internal} from our own wallets, ${paidChecks.split.external} from other wallets`
     : 'paid checks settled in production'
+  const one = receipt(proof, 'settlement', /Gateway/)
+  // A log that does not say who paid leaves the split unknown, and unknown is not zero.
+  const part = (n: number | undefined) => (paidChecks ? (n ?? <span className="text-title">Not known</span>) : failed.checks ? <span className="text-title">Not read</span> : null)
+  const figures: Figure[] = [
+    {
+      value: paidChecks ? paidChecks.count : failed.checks ? <span className="text-title">No answer from the log</span> : null,
+      label: 'paid checks settled in production',
+      note: one?.explorerUrl ? <>Open one: <span className="font-mono">{one.txHash.slice(0, 10)}</span></> : failed.proof ? 'Receipt not read here. See the ledger' : 'Reading a receipt',
+      href: one?.explorerUrl ?? '/proof/arc',
+      tone: 'accent',
+    },
+    { value: part(paidChecks?.split?.internal), label: 'from our own wallets', note: 'The ledger labels them internal' },
+    { value: part(paidChecks?.split?.external), label: 'from other wallets', note: 'Counted apart from ours' },
+  ]
   return (
     <>
-      <Shelf cols={2} label="What runs on Arc Mainnet" className="xl:grid-cols-[1.32fr_1fr_1fr_1fr]">
-        <Block tone="ink" height="tall" object="record">
-          <p className="text-[clamp(3.25rem,2.4rem+2.6vw,5rem)] font-semibold leading-none tracking-[-0.045em]">
-            {paidChecks ? (
-              paidChecks.count
-            ) : failed.checks ? (
-              <span className="text-[22px] tracking-[-0.02em]">No answer from the log</span>
-            ) : (
-              <span aria-label="Reading the log" className="block h-[0.8em] w-[2.2ch] animate-pulse rounded-lg bg-current opacity-15 motion-reduce:animate-none" />
-            )}
-          </p>
-          <p className="mt-4 text-[17px] leading-snug text-cream/85">{said}.</p>
-          <div className="mt-3">
-            <Receipt artifact={receipt(proof, 'settlement', /Gateway/)} label="One of them" failed={failed.proof} />
-          </div>
-        </Block>
-        <Block tone="card" height="low" title="An identity" text="Agent #0 is the first token this ERC-8004 registry minted, the day Arc Mainnet opened. Base and Arbitrum One use the same registry.">
-          <Receipt artifact={receipt(proof, 'mint')} label="The mint" failed={failed.proof} />
-        </Block>
-        <Block tone="card" height="mid" title="A reputation anyone can check" text="We wrote the agent's score to the shared reputation registry, so a caller can verify it instead of trusting us.">
-          <Receipt artifact={receipt(proof, 'attestation')} label="The score" failed={failed.proof} />
-        </Block>
-        <Block tone="sand" height="low" title="A budget the contract kept" text={<span className="text-ink/80">A vault paid real USDC under a $1 daily cap and refused what went over its limit. Emptied and retired on 2026-11-11.</span>}>
-          <Receipt artifact={receipt(proof, 'settlement', /vault/i)} label="Paid" failed={failed.proof} />
-          <br />
-          <Receipt artifact={receipt(proof, 'settlement', /refused by the contract/i)} label="Refused" failed={failed.proof} />
-        </Block>
-      </Shelf>
       {failed.proof && (
-        <Notice tone="careful" className="mt-10" title="The live ledger could not be read right now.">
+        <Notice tone="careful" className="mb-[var(--gap)]" title="The live ledger could not be read right now.">
           Every receipt is still at <Link to="/proof/arc" className="font-medium underline underline-offset-4">/proof/arc</Link>.
         </Notice>
       )}
-      <Folds className="mt-14">
-        <Fold title="What happened to the vault" size="sm">
-          <p>
-            The spend vault held real USDC under a $1 daily cap that the contract enforced on chain. It paid inside its policy. On launch day a payment over its limit came back as AboveAutoApprove in simulation, with nothing broadcast. On 2026-11-01 a 0.50 payment was mined and the contract reverted it on chain with the same error (tx 0x134de0b2...).
-          </p>
-          <p className="mt-3">
-            On 2026-11-11 the founder emptied the vault and it is retired: its owner is the former operating wallet, an address A-Identity retired that day, and the contract has no owner transfer.
-          </p>
-          <p className="mt-2 text-foreground">
-            <Receipt artifact={receipt(proof, 'deploy')} label="The deploy" failed={failed.proof} />
-          </p>
-        </Fold>
-        <Fold title="How the paid checks settle" size="sm">
-          <p>Circle Gateway nanopayments and our own EIP-3009 rail both settled here, so two payment rails are live, both in USDC. Neither asks the buyer for gas, and on Arc the gas is USDC too.</p>
-        </Fold>
-      </Folds>
+      <Figures items={figures} label={paidChecks ? `${paidChecks.count} ${said}` : said} />
+      <div className="mt-[var(--head)]">
+        <Shelf cols={3} label="What runs on Arc Mainnet" from="right" className="md:grid-cols-3">
+          <Block tone="ink" height="tall" object="agent" title="An identity" text="Agent #0 is the first token this ERC-8004 registry minted, the day Arc Mainnet opened.">
+            <Receipt artifact={receipt(proof, 'mint')} label="The mint" failed={failed.proof} />
+          </Block>
+          <Block tone="ink" height="tall" object="record" title="An open reputation" text="We wrote the agent's score to the shared registry, so a caller can verify it instead of trusting us.">
+            <Receipt artifact={receipt(proof, 'attestation')} label="The score" failed={failed.proof} />
+          </Block>
+          <Block tone="ink" height="tall" object="safe" title="A budget that held" text="A vault paid real USDC under a $1 daily cap and refused what went over. Retired on 2026-11-11.">
+            <div className="flex flex-wrap gap-x-5">
+              <Receipt artifact={receipt(proof, 'settlement', /vault/i)} label="Paid" failed={failed.proof} />
+              <Receipt artifact={receipt(proof, 'settlement', /refused by the contract/i)} label="Refused" failed={failed.proof} />
+            </div>
+          </Block>
+        </Shelf>
+      </div>
     </>
+  )
+}
+
+/** The two long answers behind the blocks, for whoever wants the whole story. */
+function Longer({ proof, failed }: { proof: ProofNetwork | null; failed: boolean }) {
+  return (
+    <Folds>
+      <Fold title="What happened to the vault" size="sm">
+        <p>
+          The spend vault held real USDC under a $1 daily cap that the contract enforced on chain. It paid inside its policy. On launch day a payment over its limit came back as AboveAutoApprove in simulation, with nothing broadcast. On 2026-11-01 a 0.50 payment was mined and the contract reverted it on chain with the same error (tx 0x134de0b2...).
+        </p>
+        <p className="mt-3">
+          On 2026-11-11 the founder emptied the vault and it is retired: its owner is the former operating wallet, an address A-Identity retired that day, and the contract has no owner transfer.
+        </p>
+        <p className="mt-2 text-foreground">
+          <Receipt artifact={receipt(proof, 'deploy')} label="The deploy" digits={10} failed={failed} />
+        </p>
+      </Fold>
+      <Fold title="Which registry agent #0 is on" size="sm">
+        <p>The shared ERC-8004 identity registry on Arc Mainnet, <span className="break-hash font-mono">{REGISTRY}</span>. Base and Arbitrum One use the same registry, and the reputation registry beside it is shared as well.</p>
+      </Fold>
+      <Fold title="How the paid checks settle" size="sm">
+        <p>Circle Gateway nanopayments and our own EIP-3009 rail both settled here, so two payment rails are live, both in USDC. Neither asks the buyer for gas, and on Arc the gas is USDC too.</p>
+      </Fold>
+    </Folds>
   )
 }
 
@@ -278,18 +301,20 @@ export default function Arc() {
     <ThemeScope className="min-h-screen">
       <main>
         <PageStage
+          tone="lilac"
           above={
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[17px] font-medium">
-              <img src="/chains/arc.svg" width={28} height={28} alt="" aria-hidden="true" className="h-7 w-7 dark:h-8 dark:w-8 dark:rounded-lg dark:bg-white dark:p-1" />
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+              {/* The pale plate is there only on a dark ground, where the mark would be lost. */}
+              <img src="/chains/arc.svg" width={28} height={28} alt="" aria-hidden="true" className="h-7 w-7 rounded-lg bg-disc" />
               Arc Mainnet
               <span className="font-normal text-foreground/75">live since 16 September 2026</span>
-            </p>
+            </span>
           }
           title="Know who you pay on Arc."
           lede="Your agent asks us about a payee before it pays. It pays for the answer in USDC, and it needs no gas."
-          prop={{ node: <AgentWindow /> }}
+          prop={{ node: <AgentWindow proof={proof} failed={failed.proof} /> }}
         >
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <Button asChild size="lg">
               <a href="#try">Check an agent</a>
             </Button>
@@ -298,44 +323,44 @@ export default function Arc() {
             </Button>
           </div>
         </PageStage>
-        <Passport proof={proof} failed={failed.proof} />
+        <StopsNav stops={STOPS} />
 
-        <SectionShell id="running">
-          <DisplayHeading>Already running on Arc.</DisplayHeading>
-          <Lede className="mt-4">Not a plan. Each of these is a transaction on Arc Mainnet you can open.</Lede>
-          <div className="mt-10 sm:mt-14">
-            <WhatRuns proof={proof} paidChecks={paidChecks} failed={failed} />
-          </div>
-        </SectionShell>
+        <Band id="running" stand>
+          <BandHead title="Already running on Arc." lede="Not a plan. Each of these is a transaction on Arc Mainnet you can open." />
+          <WhatRuns proof={proof} paidChecks={paidChecks} failed={failed} />
+        </Band>
 
-        <SectionShell id="try">
+        <Band id="try" tone="lilac">
           <ArcTry examples={ARC_EXAMPLES} footnote="This one is free. On Arc your agent pays $0.005 in USDC for the full ALLOW, WARN or DENY verdict (risk_check), or $0.001 for an identity check alone." />
-        </SectionShell>
+        </Band>
 
-        <SectionShell id="pay">
-          <DisplayHeading>Two ways to pay for an answer.</DisplayHeading>
-          <Lede className="mt-4">Same question, same answer, both in USDC. One costs less, the other needs no preparation.</Lede>
-          <div className="mt-10">
-            <PayRails gatewayPrices={gatewayPrices} directFee={directFee} failed={failed} />
-          </div>
-        </SectionShell>
+        <Band id="pay" tone="white">
+          <BandHead title="Two ways to pay for an answer." lede="Same question, same answer, both in USDC. One costs less, the other needs no preparation." />
+          <PayRails gatewayPrices={gatewayPrices} directFee={directFee} failed={failed} />
+        </Band>
 
-        <SectionShell id="add">
-          <DisplayHeading>Add it to your agent.</DisplayHeading>
-          <Lede className="mt-4">Free reads in one line. A paid verdict when your agent is about to move money.</Lede>
-          <ul className="shelf mt-10 lg:grid-cols-[0.8fr_1.2fr]">
-            <li className="min-w-0">
-              <CodeBlock stands title="Claude, Cursor, any MCP client" note="One command, free tools" code={MCP_COMMAND} />
+        {/* The words and the short command on the left, the long one on the right: both blocks of
+            code stand on the same rail. */}
+        <Band id="add" tone="violet" stand>
+          <ul className="shelf lg:grid-cols-12" aria-label="Two ways to add it">
+            <li className="flex min-w-0 flex-col justify-between gap-y-10 lg:col-span-5">
+              <div>
+                <DisplayHeading>Add it to your agent.</DisplayHeading>
+                <Lede className="mt-4">Free reads in one line. A paid verdict when your agent is about to move money.</Lede>
+              </div>
+              <CodeBlock stands title="Claude, Cursor, any MCP client" note="One command, free tools" code={MCP_COMMAND} className="rise" />
             </li>
-            <li className="min-w-0">
-              <CodeBlock stands title="Any HTTP client" note="A paid check over x402, on Arc Mainnet" code={PAY_SNIPPET} />
+            <li className="min-w-0 lg:col-span-7">
+              <CodeBlock stands title="Any HTTP client" note="A paid check over x402, on Arc Mainnet" code={PAY_SNIPPET} className="rise h-full" />
             </li>
           </ul>
-        </SectionShell>
+        </Band>
 
-        <SectionShell id="plainly" className="pb-28">
-          <Plainly items={PLAINLY.map((t) => ({ key: t, says: t }))} link={{ to: '/explorer', label: 'Browse all agents' }} />
-        </SectionShell>
+        <Band id="plainly">
+          <Plainly items={PLAINLY.map((t) => ({ key: t, says: t }))} link={{ to: '/explorer', label: 'Browse all agents' }}>
+            <Longer proof={proof} failed={failed.proof} />
+          </Plainly>
+        </Band>
       </main>
       <SiteFooter
         call={{

@@ -1,38 +1,76 @@
-/* The reading pages: blog, manifesto, roadmap, privacy. Layered like index.css, so a utility
+/* The reading pages: blog, questions, manifesto, roadmap. Layered like index.css, so a utility
    in the markup still wins. */
 @layer components {
   /* ------------------------------------------------------------- blog covers ---
      --s is the height of a scene; every part of it is a share of that (BlogCover.tsx). */
-  .cover-scene { --s: 184px; position: relative; display: block; height: var(--s); }
+  .cover-scene { --s: 208px; position: relative; display: block; height: var(--s); }
+  .cover-scene-large { --s: 224px; }
+  .cover-scene-stage { --s: min(224px, 58vw); }
   @media (min-width: 640px) {
-    .cover-scene { --s: 212px; }
-  }
-  /* The six pictures were lit on the brand ink, but their floor is a shade lighter. On a block
-     wider than the picture that shade needs a soft end. */
-  .cover-object { mask-image: linear-gradient(to right, transparent 3%, #000 24%, #000 76%, transparent 97%), linear-gradient(to bottom, transparent 4%, #000 26%); mask-composite: intersect; }
-  .cover-scene-header { --s: 190px; }
-  @media (min-width: 640px) {
-    .cover-scene-header { --s: 236px; }
+    .cover-scene-large { --s: 256px; }
+    .cover-scene-stage { --s: 300px; }
   }
   @media (min-width: 1024px) {
-    .cover-scene-header { --s: 284px; }
-  }
-  .cover-scene-newest { --s: min(238px, 56vw); margin-top: 20px; }
-  @media (min-width: 1024px) {
-    .cover-scene-wide { --s: 330px; }
+    .cover-scene { --s: 164px; }
+    .cover-scene-large { --s: 224px; }
+    .cover-scene-wide { --s: 320px; }
+    .cover-scene-stage { --s: calc(var(--stage-h) * 0.48); }
   }
 
-  /* Point at a block and its token rolls on a little, and back when you leave. */
+  @media (min-width: 1200px) {
+    .cover-scene { --s: 212px; }
+    .cover-scene-large { --s: 276px; }
+    .cover-scene-wide { --s: 380px; }
+    .cover-scene-stage { --s: calc(var(--stage-h) * 0.64); }
+  }
+
+  /* On violet the violet ring needs its own shadow to stand clear of the ground. */
+  .tone-violet .cover-ring { filter: drop-shadow(0 6px 22px rgba(24, 8, 70, 0.55)); }
+  /* Its shadow stays on the wall behind it and does not fall over the rail. */
+  .cover-scene-stage { clip-path: inset(-80px -80px -2px); }
+
+  /* A group of questions or terms stays in view below the bar with its row of stops. */
+
+  /* Point at a cover and its token rolls on a little, and back when you leave. */
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .cover-roll, .cover-turn { transition: transform 800ms var(--ease-enter); }
     .cover-block:hover .cover-roll { transform: translateX(9%); }
     .cover-block:hover .cover-turn { transform: rotate(10.4deg); }
   }
 
-  /* A new choice of topic: the blocks stand up again. Never on the first view. */
-  @keyframes block-rise { from { opacity: 0; translate: 0 18px; } to { opacity: 1; translate: 0 0; } }
+  /* A new choice of topic: the wall is built again from the rail up. Never on the first view. */
+  @keyframes wall-again { from { opacity: 0; translate: 0 56px; } }
   @media (prefers-reduced-motion: no-preference) {
-    .block-rise { animation: block-rise 420ms var(--ease-enter) backwards; }
+    .wall-again { animation: wall-again 620ms var(--ease-enter) backwards; animation-delay: calc(var(--i, 0) * 80ms); }
+  }
+
+  /* The topics are stops along a length of rail. The token stands at the one you chose and rolls
+     to the next one you choose. Under 1200 px the row is longer than the window and slides. */
+  .topics { position: relative; display: flex; justify-content: space-between; min-width: max-content; }
+  .topics::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 60px;
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(to bottom, var(--rail-edge) 0%, var(--rail-top) 6%, var(--rail-top) 22%, var(--rail-front) 34%, var(--rail-front) 86%, var(--rail-foot) 100%);
+  }
+  .topics-stop { position: relative; display: block; height: 74px; width: 100%; }
+  .topics-dot { position: absolute; left: calc(50% - 5px); top: 62px; width: 10px; height: 10px; border-radius: 50%; background: var(--background); }
+  .topics-token { position: absolute; left: calc(50% - 28px); top: 5px; display: block; width: 56px; height: 56px; }
+
+  /* Six questions, a round window each. Point at one and the token rolls into its window. */
+  .asked-token { position: absolute; inset: 7%; translate: -118% 0; rotate: -160deg; }
+  @media (hover: hover) {
+    .asked:hover .asked-token { translate: 0 0; rotate: 0deg; }
+  }
+  @media (hover: none) {
+    .asked-token { translate: 0 0; rotate: 0deg; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .asked-token { transition: translate 760ms var(--ease-enter), rotate 760ms var(--ease-enter); }
   }
 
   /* ------------------------------------------------- headings on an upright rail ---

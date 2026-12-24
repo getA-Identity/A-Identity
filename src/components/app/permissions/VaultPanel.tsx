@@ -10,6 +10,7 @@ import { Notice } from '../../site/Notice'
 import { Tag } from '../../site/Tag'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
+import { DisplayHeading } from '../../ui/display'
 import { Panel } from '../../ui/panel'
 import { Skeleton } from '../../ui/skeleton'
 import StellarVaultPanel, { KeyState } from './StellarVaultPanel'
@@ -45,7 +46,7 @@ function liveLabel(v: VaultState): string {
   return c ? `Live on ${c.name}` : 'Live on an unrecognized chain'
 }
 
-const LINK = 'font-medium text-accent underline underline-offset-4 dark:text-[#b79cff]'
+const LINK = 'font-medium text-accent underline underline-offset-4'
 
 /** Human-readable "expires in ~Xh Ym" for a UNIX-seconds expiry. */
 function untilLabel(expiryUnix?: number): string {
@@ -193,22 +194,25 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
   const usd = (n?: number) => `${(n ?? 0).toFixed(2)} USDC`
 
   return (
-    <Panel>
+    <Panel className="rise">
+      <div className={has ? undefined : 'grid gap-x-6 gap-y-6 xl:grid-cols-12'}>
+      <div className="xl:col-span-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="text-[21px] font-semibold tracking-[-0.02em]">In a contract on chain</h3>
+        <DisplayHeading size="title" as="h3">In a contract on chain</DisplayHeading>
         {has && <Tag tone="live">{liveLabel(vault!)}</Tag>}
         {!has && !loading && <Tag>Not set up</Tag>}
       </div>
-      <p className="mt-2 max-w-[62ch] text-[17px] leading-relaxed text-foreground/75">
+      <p className="mt-3 max-w-[62ch] text-body text-foreground/75">
         {has
           ? "The agent's payments to an address go through this contract. Anything over a limit is refused by the chain itself, not only by our server."
           : `A small contract on ${chainName} holds the money and the same limits. Once it is live, the agent's payments go through it, and anything over a limit is refused by the chain itself.`}
       </p>
+      </div>
 
       {loading && !vault ? (
-        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4" aria-label="Loading the vault">
+        <div className="grid grid-cols-2 gap-4 xl:col-span-6" aria-label="Loading the vault">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-14 rounded-2xl" />
+            <Skeleton key={i} className="h-14 rounded-card" />
           ))}
         </div>
       ) : has ? (
@@ -228,12 +232,12 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
               ] as const
             ).map(([k, v]) => (
               <div key={k}>
-                <dt className="text-[15px] text-foreground/75">{k}</dt>
-                <dd className="mt-0.5 text-[21px] font-semibold tracking-[-0.02em] tabular-nums">{v}</dd>
+                <dt className="text-small text-foreground/75">{k}</dt>
+                <dd className="mt-0.5 text-sub font-semibold tabular-nums">{v}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px]">
+          <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
             <a href={vault!.explorer} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-9 items-center gap-1.5 font-mono ${LINK}`}>
               {short(vault!.vaultAddress!)} <ExternalLink size={14} aria-hidden="true" />
               <span className="sr-only">on the explorer</span>
@@ -267,26 +271,26 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
 
           {/* Session key: a time-bounded spend authority the human grants the agent. */}
           {!stellarOwnerControls && (
-            <div className="mt-6 border-t border-foreground/15 pt-6">
+            <div className="mt-6 border-t border-border pt-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-[17px] font-medium">How long the agent may use it</h4>
+                <h4 className="text-body font-medium">How long the agent may use it</h4>
                 <KeyState active={keyActive} expired={!!vault!.sessionKeyExpired} left={untilLabel(vault!.sessionKeyExpiry)} />
               </div>
-              <div className="mt-4 flex flex-wrap items-end gap-2.5">
+              <div className="mt-4 flex flex-wrap items-end gap-3">
                 <div>
-                  <label htmlFor="vault-hours" className="text-[15px] font-medium">Hours from now</label>
-                  <Input id="vault-hours" type="number" min="0" step="1" value={sessionHours} onChange={(e) => setSessionHours(e.target.value)} className="mt-1.5 w-28 tabular-nums" />
+                  <label htmlFor="vault-hours" className="text-small font-medium">Hours from now</label>
+                  <Input id="vault-hours" type="number" min="0" step="1" value={sessionHours} onChange={(e) => setSessionHours(e.target.value)} className="mt-2 w-28 tabular-nums" />
                 </div>
-                <Button type="button" variant="inverse" onClick={() => setSessionKey({ durationHours: Math.max(0, Number(sessionHours) || 0) })} disabled={busyKey} className="min-h-12">
+                <Button type="button" variant="inverse" onClick={() => setSessionKey({ durationHours: Math.max(0, Number(sessionHours) || 0) })} disabled={busyKey} size="lg">
                   {busyKey ? 'Signing...' : keyActive ? 'Extend the key' : 'Set the end time'}
                 </Button>
                 {keyActive && (
-                  <Button type="button" variant="outline" onClick={() => setSessionKey({ revoke: true })} disabled={busyKey} className="min-h-12">
+                  <Button type="button" variant="outline" onClick={() => setSessionKey({ revoke: true })} disabled={busyKey} size="lg">
                     Revoke now
                   </Button>
                 )}
               </div>
-              <p className="mt-4 max-w-[68ch] text-[15px] leading-relaxed text-foreground/75">
+              <p className="mt-4 max-w-[68ch] text-small text-foreground/75">
                 Grant the agent a spend authority scoped to the cap/allowlist above and a <b>time limit</b>.
                 When it expires, the agent's on-chain payments revert until you extend or re-grant it. A new date turns the current key back on,
                 even after Revoke, because the date belongs to the vault and not to one key. If the key may have leaked, freeze the vault and{' '}
@@ -299,28 +303,28 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
           )}
         </div>
       ) : (
-        <div className="mt-6">
-          <div className="flex flex-wrap items-end gap-2.5">
+        <div className="xl:col-span-6">
+          <div className="flex flex-wrap items-end gap-3">
             {/* Arc funds the vault at deploy time from the server signer. Stellar does not:
                 the vault is funded by sending USDC to its contract id afterwards. */}
             {!onStellar && (
               <div>
-                <label htmlFor="vault-fund" className="text-[15px] font-medium">Test USDC to start with</label>
-                <Input id="vault-fund" type="number" min="0" step="0.5" value={fund} onChange={(e) => setFund(e.target.value)} className="mt-1.5 w-full tabular-nums" />
+                <label htmlFor="vault-fund" className="text-small font-medium">Test USDC to start with</label>
+                <Input id="vault-fund" type="number" min="0" step="0.5" value={fund} onChange={(e) => setFund(e.target.value)} className="mt-2 w-full tabular-nums" />
               </div>
             )}
-            <Button type="button" variant="inverse" onClick={provision} disabled={busy} className="min-h-12">
+            <Button type="button" size="lg" variant="inverse" onClick={provision} disabled={busy} className="max-w-full whitespace-normal">
               {busy ? `Deploying on ${chainName}...` : `Deploy a vault on ${chainName}`}
             </Button>
           </div>
           {onStellar && (
-            <p className="mt-4 max-w-[68ch] text-[15px] leading-relaxed text-foreground/75">
+            <p className="mt-4 max-w-[68ch] text-small text-foreground/75">
               You sign with your Stellar wallet, and it owns the vault. There is no funding step
               here: send USDC to the vault's contract id once it is deployed.
             </p>
           )}
           {!onStellar && (
-            <p className="mt-4 max-w-[68ch] text-[15px] leading-relaxed text-foreground/75">
+            <p className="mt-4 max-w-[68ch] text-small text-foreground/75">
               This one is a test, with test USDC. For real money, deploy a vault from your own wallet in the{' '}
               <Link to="/app/vault/arc?deploy=1" className={LINK}>
                 Arc vault panel
@@ -328,8 +332,11 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
               .
             </p>
           )}
-
-          <Folds className="mt-6 -mb-3 [&>details:last-child]:border-b-0">
+        </div>
+      )}
+      </div>
+      {!has && !loading && (
+          <Folds className="mt-8 -mb-3 [&>details:last-child]:border-b-0">
             {!onStellar && (
               <Fold size="sm" title="Who deploys it, who owns it">
                 <p>
@@ -348,9 +355,8 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
               <StellarVaultsLive />
             </Fold>
           </Folds>
-        </div>
       )}
-      {note && <p role="status" className="mt-4 text-[15px] text-foreground/80">{note}</p>}
+      {note && <p role="status" className="mt-4 text-small text-foreground/80">{note}</p>}
       {err && <Notice tone="careful" role="alert" className="mt-4">{err}</Notice>}
     </Panel>
   )

@@ -1,34 +1,45 @@
+import { receiptChain, settlementOpen } from '../../../lib/payment-words'
+import { nth } from '../../site/Band'
 import { Rail } from '../../site/Rail'
+import { RollingNumber } from '../../site/RollingNumber'
+import { cn } from '../../../lib/utils'
 import { DisplayHeading } from '../../ui/display'
 import { Panel } from '../../ui/panel'
 import { Skeleton } from '../../ui/skeleton'
 import TextLink from '../TextLink'
 
 /**
- * What this agent has done with money in the last week: one block per day, standing on the rail.
+ * What this agent has done with money in the last week: one block per day, coming up from the rail
+ * it stands on. It is a record, so it stands on ink.
  *
  * Everything here is worked out from payments the console has already read. No new request, no
  * estimate, no projection. A day with no payment is a real zero and is an empty place on the
  * rail, because the gaps are part of the shape.
  */
-export type Ix = { status: string; amountUsd: number; count: number; createdAt: string }
+export type Ix = { status: string; amountUsd: number; count: number; createdAt: string; explorerUrl?: string; unconfirmedTx?: string; unconfirmedCircleTx?: string; circleIdempotencyKey?: string }
 
 const DAY = 86_400_000
 
-export default function SpendSummary({ instructions, loading }: { instructions: Ix[] | null; loading?: boolean }) {
+/** What the settled money was. A row whose receipt we cannot place is taken for the wallet's own network. */
+function moneyWord(rows: Ix[], usdc: string): string {
+  const kinds = new Set(rows.map((ix) => receiptChain(ix.explorerUrl)?.testnet ?? usdc !== 'USDC'))
+  return kinds.size === 2 ? 'USDC, test and real money together' : kinds.has(true) ? 'test USDC' : kinds.has(false) ? 'USDC' : usdc
+}
+
+export default function SpendSummary({ instructions, loading, usdc, className }: { instructions: Ix[] | null; loading?: boolean; /** What USDC is called on the wallet's network. */ usdc: string; className?: string }) {
   if (loading || !instructions) {
     return (
-      <Panel className="h-full">
-        <DisplayHeading size="sub" as="h2">
+      <Panel tone="ink" className={cn('h-full min-h-[420px]', className)}>
+        <DisplayHeading size="title" as="h2">
           Last 7 days
         </DisplayHeading>
         {loading ? (
           <>
-            <Skeleton className="mt-5 h-9 w-40" />
-            <Skeleton className="mt-6 h-28 w-full" />
+            <Skeleton className="mt-5 h-12 w-40" />
+            <Skeleton className="mt-8 h-56 w-full rounded-card" />
           </>
         ) : (
-          <p className="mt-4 text-base text-foreground/75">No answer from the payment list. Reload the page to try again.</p>
+          <p className="mt-4 text-body text-foreground/80">No answer from the payment list. Reload the page to try again.</p>
         )}
       </Panel>
     )
@@ -62,57 +73,70 @@ export default function SpendSummary({ instructions, loading }: { instructions: 
 
   const peak = Math.max(...days.map((d) => d.total))
   const weekTotal = days.reduce((s, d) => s + d.total, 0)
+  const settledWeek = instructions.filter((ix) => onchainOnly(ix.status) && new Date(ix.createdAt).getTime() >= weekFrom)
+  const word = moneyWord(settledWeek, usdc)
   const counts = [
     { k: 'Settled', v: instructions.filter((ix) => ix.status === 'executed_onchain').length },
-    { k: 'Waiting', v: instructions.filter((ix) => ix.status === 'pending_approval').length },
+    { k: 'Waiting', v: instructions.filter((ix) => ix.status === 'pending_approval' && !settlementOpen(ix)).length },
     { k: 'Refused', v: instructions.filter((ix) => ix.status === 'rejected').length },
   ]
 
   return (
-    <Panel className="flex h-full flex-col">
+    <Panel tone="ink" className={cn('rise flex h-full flex-col', className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <DisplayHeading size="sub" as="h2">
+        <DisplayHeading size="title" as="h2">
           Last 7 days
         </DisplayHeading>
         <TextLink to="/app/settlements">All payments</TextLink>
       </div>
 
-      <p className="mt-3 text-[17px] text-foreground/75">
-        <span className="mr-2 text-[32px] font-semibold leading-none tracking-[-0.03em] text-foreground tabular-nums">
-          {weekTotal.toFixed(weekTotal > 0 && weekTotal < 1 ? 4 : 2)}
+      <p className="mt-4 flex flex-wrap items-baseline gap-x-3 text-body text-foreground/80">
+        <span className="text-section font-semibold text-foreground tabular-nums">
+          <RollingNumber value={weekTotal.toFixed(weekTotal > 0 && weekTotal < 1 ? 4 : 2)} />
         </span>
-        USDC settled
+        {word} settled
       </p>
       {simulatedWeek > 0 && (
-        <p className="mt-1.5 text-[15px] text-foreground/75">
+        <p className="mt-1.5 text-small text-foreground/80">
           Plus {simulatedWeek.toFixed(simulatedWeek < 1 ? 4 : 2)} USDC executed in simulation, which moved no money.
         </p>
       )}
 
-      <div className="mt-7 flex flex-1 flex-col" role="img" aria-label={`Settled per day over the last seven days, ${weekTotal.toFixed(2)} USDC in total. ${days.filter((d) => d.total > 0).map((d) => `${d.label} ${d.total.toFixed(2)}`).join(', ')}`}>
-        <div className="flex min-h-[92px] flex-1 items-stretch gap-2 px-2 sm:gap-3 sm:px-3">
-          {days.map((d) => (
-            <div key={d.from} className="flex flex-1 items-end" title={`${new Date(d.from).toLocaleDateString()}: ${d.total.toFixed(2)} USDC`}>
+      <div
+        className="mt-8 flex flex-1 flex-col"
+        role="img"
+        aria-label={`Settled per day over the last seven days, ${weekTotal.toFixed(2)} ${word} in total. ${days
+          .filter((d) => d.total > 0)
+          .map((d) => `${d.label} ${d.total.toFixed(2)}`)
+          .join(', ')}`}
+      >
+        <div className="flex min-h-[180px] flex-1 items-stretch gap-2 px-1 sm:gap-4 sm:px-3">
+          {days.map((d, i) => (
+            <div key={d.from} className="flex flex-1 flex-col justify-end" title={`${new Date(d.from).toLocaleDateString()}: ${d.total.toFixed(2)} USDC`}>
               {d.total > 0 && peak > 0 && (
-                <div className="w-full rounded-t-[8px] bg-ink dark:bg-[#8494a5]" style={{ height: `${Math.max(8, (d.total / peak) * 100)}%` }} />
+                <>
+                  <span className="mb-1.5 text-center text-tiny font-medium tabular-nums">{d.total < 0.01 ? d.total.toFixed(4) : d.total.toFixed(2)}</span>
+                  {/* The tallest day leaves room for its own number over it. */}
+                  <span className={cn('console-bar block w-full rounded-t-card forced-colors:bg-[CanvasText]', i === 6 ? 'bg-ring' : 'bg-foreground')} style={{ ...nth(i), height: `${Math.max(6, (d.total / peak) * 86)}%` }} />
+                </>
               )}
             </div>
           ))}
         </div>
-        <Rail height={9} className="rounded-[2px]" />
-        <div className="mt-3 flex gap-2 px-2 text-center text-sm text-foreground/75 sm:gap-3 sm:px-3">
-          {days.map((d) => (
-            <span key={d.from} className="flex-1">
+        <Rail height={12} className="rounded-[3px]" />
+        <div className="mt-3 flex gap-2 px-1 text-center text-tiny text-foreground/80 sm:gap-4 sm:px-3">
+          {days.map((d, i) => (
+            <span key={d.from} className={cn('flex-1', i === 6 && 'font-semibold text-foreground')}>
               {d.label}
             </span>
           ))}
         </div>
       </div>
 
-      <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-1 text-base">
+      <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-1 border-t border-border pt-5 text-body">
         {counts.map(({ k, v }) => (
           <div key={k} className="flex items-baseline gap-2">
-            <dt className="text-foreground/75">{k}</dt>
+            <dt className="text-foreground/80">{k}</dt>
             <dd className="font-semibold tabular-nums">{v}</dd>
           </div>
         ))}

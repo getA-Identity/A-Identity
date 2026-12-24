@@ -64,7 +64,7 @@ curl -X POST https://a-identity.xyz/api/agents/register-url \\
           </div>
         </Fold>
         <Fold size="sm" title="What registration needs" className={WIDE}>
-          <div className="grid gap-8 text-base sm:grid-cols-2">
+          <div className="grid gap-8 text-body sm:grid-cols-2">
             <div>
               <h3 className="font-semibold text-foreground">Off-chain</h3>
               <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5">

@@ -115,10 +115,11 @@ export default function StellarVault() {
 
   return (
     <AppPage
+      tone="violet"
       title="Stellar vault"
       description="Read any spending vault on Stellar live, with no account. The owner of a testnet vault can freeze it and withdraw from it here, signing in their own wallet."
     >
-      <div className="space-y-6 sm:space-y-8">
+      <div className="flex flex-col gap-6">
         <WalletBar wallet={wallet} />
         <VaultPicker network={network} contract={contract} autoPick={!contractParam && !(networkParam && !chain)} onPick={pick} />
 
@@ -139,7 +140,7 @@ export default function StellarVault() {
         )}
 
         {network && contract && (
-          <section aria-label="Vault" className="space-y-5">
+          <section aria-label="Vault" className="mt-4 space-y-6">
             <VaultHead
               title={`${v?.role ? ROLE_NAME[v.role] : 'Vault'} on Stellar ${networkWord(network)}`}
               tags={
@@ -152,7 +153,7 @@ export default function StellarVault() {
               onRefresh={() => void load()}
             />
 
-            {v?.roleLabel && <p className={v.role === 'rehearsal' ? NOTE.careful : 'max-w-[75ch] text-[16px] leading-relaxed text-foreground/75'}>{v.roleLabel}</p>}
+            {v?.roleLabel && <p className={v.role === 'rehearsal' ? NOTE.careful : 'max-w-[75ch] text-body text-foreground/75'}>{v.roleLabel}</p>}
 
             {/* Above the values and outside anything the refetch replaces, so the hash
                 stays on screen while the vault's new state loads under it. */}
@@ -180,8 +181,8 @@ export default function StellarVault() {
                     numbers are not shown because they may no longer be true.
                   </p>
                 )}
-                <p className="mt-2 break-words text-[15px]">What came back: {read.failure.reason}.</p>
-                {read.failure.wasmHash && <p className="mt-1 break-all font-mono text-[14px]">Code hash: {read.failure.wasmHash}</p>}
+                <p className="mt-2 break-words text-small">What came back: {read.failure.reason}.</p>
+                {read.failure.wasmHash && <p className="mt-1 break-all font-mono text-small">Code hash: {read.failure.wasmHash}</p>}
               </Problem>
             )}
 

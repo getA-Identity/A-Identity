@@ -16,8 +16,8 @@ export function CallbackDoor({ step }: { step: Step }) {
     return (
       <Door state={ok ? 'ok' : 'looking'} words={ok ? 'Come in' : 'Reading your link'}>
         <div role="status">
-          <h1 className="text-[clamp(1.875rem,1.6rem+1vw,2.375rem)] font-semibold leading-[1.06] tracking-[-0.03em]">{ok ? 'You are signed in' : 'Signing you in'}</h1>
-          <p className="mt-3 text-[17px] leading-relaxed text-foreground/75">{ok ? 'Opening your console.' : 'We are checking the link from your email. It takes a moment.'}</p>
+          <h1 className="text-section font-semibold [text-wrap:balance]">{ok ? 'You are signed in' : 'Signing you in'}</h1>
+          <p className="mt-3 text-body text-foreground/75">{ok ? 'Opening your console.' : 'We are checking the link from your email. It takes a moment.'}</p>
         </div>
         <Button asChild size="lg" variant={ok ? 'default' : 'secondary'} className="mt-7">
           <Link to={ok ? '/app' : '/login'}>{ok ? 'Open the console' : 'Back to sign in'}</Link>
@@ -28,9 +28,9 @@ export function CallbackDoor({ step }: { step: Step }) {
   return (
     <Door state="error" words="That did not work">
       <div role="alert">
-        <h1 className="text-[clamp(1.875rem,1.6rem+1vw,2.375rem)] font-semibold leading-[1.06] tracking-[-0.03em]">This link did not work</h1>
-        <p className="mt-3 text-[17px] leading-relaxed text-foreground/80">{step.error}</p>
-        <p className="mt-2 text-[17px] leading-relaxed text-foreground/80">Ask for a new link, or sign in with a wallet.</p>
+        <h1 className="text-section font-semibold [text-wrap:balance]">This link did not work</h1>
+        <p className="mt-3 text-body text-foreground/80">{step.error}</p>
+        <p className="mt-2 text-body text-foreground/80">Ask for a new link, or sign in with a wallet.</p>
       </div>
       <Button asChild size="lg" className="mt-7">
         <Link to="/login">Back to sign in</Link>

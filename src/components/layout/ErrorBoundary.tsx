@@ -9,16 +9,9 @@ type State = { error: Error | null }
  * its rail, one sentence and a way to try again.
  *
  * It is shown exactly when something else has failed, so it leans on nothing: no other component,
- * no router, no theme provider. The picture is one plain file, and the page reads without it.
+ * no router, no theme provider. The picture is one plain file, and the page reads without it. The
+ * visitor's colours are on <html> since before the first paint, so they are right here too.
  */
-const darkChosen = () => {
-  try {
-    return window.localStorage.getItem('a-identity-theme') === 'dark'
-  } catch {
-    return false
-  }
-}
-
 export default class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null }
 
@@ -34,7 +27,7 @@ export default class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <main className={`${darkChosen() ? 'dark ' : ''}flex min-h-screen flex-col justify-center overflow-x-clip bg-background pb-16 text-foreground`}>
+      <main className="flex min-h-screen flex-col justify-center overflow-x-clip bg-background pb-16 text-foreground">
         <div className="relative mx-auto h-[230px] w-[254px] sm:h-[280px] sm:w-[310px]">
           <div aria-hidden="true" className="absolute inset-x-[7%] top-[-5%] aspect-square rounded-full bg-disc" />
           <img src="/owl/resting-520.webp" alt="" width={520} height={470} className="absolute inset-x-0 bottom-[-5px] h-auto w-full" />

@@ -26,7 +26,7 @@ export type BlogPost = {
   excerpt: string
   /** Topic label shown as a chip. */
   chain: string
-  /** Cover and chip accent color, chosen for contrast and brand harmony. */
+  /** Not drawn any more: a cover takes its ground from components/blog/covers.ts. */
   accent: string
   date: string
   readingTime: string
@@ -60,6 +60,15 @@ export const hasTranslation = (post: BlogPost, lang: Lang): boolean =>
 
 /** Posts available in a language, newest first as authored. */
 export const postsIn = (lang: Lang): BlogPost[] => POSTS.filter((p) => hasTranslation(p, lang))
+
+const AYLAR: Record<string, string> = { Jan: 'Oca', Feb: 'Şub', Mar: 'Mar', Apr: 'Nis', May: 'May', Jun: 'Haz', Jul: 'Tem', Aug: 'Ağu', Sep: 'Eyl', Oct: 'Eki', Nov: 'Kas', Dec: 'Ara' }
+
+/** The date as it is written in one language: "Sep 16, 2026" is "16 Eyl 2026" in Turkish. Taken
+ *  apart by hand, so the saved page and the first render can never disagree about it. */
+export function postDate(post: BlogPost, lang: Lang): string {
+  const m = lang === 'tr' ? post.date.match(/^([A-Z][a-z]{2}) (\d+), (\d{4})$/) : null
+  return m ? `${m[2]} ${AYLAR[m[1]] ?? m[1]} ${m[3]}` : post.date
+}
 
 /** The path a post lives at in a given language. */
 export const postPath = (slug: string, lang: Lang): string =>
@@ -168,7 +177,7 @@ export const POSTS: BlogPost[] = [
         {
           heading: 'Kontratın Uyguladığı Bir Bütçe',
           body: [
-            'AgentSpendPolicy kasası, bir ajana aşamayacağı bir bütçe veren kontrattır. Arc Mainnet\'te 1 USDC günlük limit ve 0.25 USDC otomatik onay sınırı altında gerçek USDC tutuyordu. Politikanın içinde 0.01 ödedi, 0.50 ödemesini istediğimizde ise kontrat simülasyonda, hiçbir şey yayınlanmadan kendi tipli hatasıyla reddetti. (2026-11-04 notu: bu ret bir simülasyondu ve işlem bırakmadı. 2026-11-01\'de 0.50\'lik bir ödeme zincire yazıldı ve kasa onu zincirde geri çevirdi, tx 0x134de0b2e18b516d2fb3eda456201d741a089d79dcdc827d77b83e60afd6cb72.) (2026-11-11 notu: kurucu bu kasayı 2026-11-11\'de boşalttı, tx 0xaa4714de40e7b0f47736b13df013e770fa52e569f3b5fc3568559194282913d1, ve kasa artık kullanımda değil: sahibi, A-Identity\'nin o gün kullanımdan kaldırdığı eski operasyon cüzdanı, ve kontratta sahiplik devri yok.)',
+            'AgentSpendPolicy kasası, bir ajana aşamayacağı bir bütçe veren kontrattır. Arc Mainnet\'te 1 USDC günlük limit ve 0.25 USDC otomatik onay sınırı altında gerçek USDC tutuyordu. Sınırların içinde 0.01 ödedi, 0.50 ödemesini istediğimizde ise kontrat simülasyonda, hiçbir şey yayınlanmadan kendi tipli hatasıyla reddetti. (2026-11-04 notu: bu ret bir simülasyondu ve işlem bırakmadı. 2026-11-01\'de 0.50\'lik bir ödeme zincire yazıldı ve kasa onu zincirde geri çevirdi, tx 0x134de0b2e18b516d2fb3eda456201d741a089d79dcdc827d77b83e60afd6cb72.) (2026-11-11 notu: kurucu bu kasayı 2026-11-11\'de boşalttı, tx 0xaa4714de40e7b0f47736b13df013e770fa52e569f3b5fc3568559194282913d1, ve kasa artık kullanımda değil: sahibi, A-Identity\'nin o gün kullanımdan kaldırdığı eski operasyon cüzdanı, ve kontratta sahiplik devri yok.)',
           ],
         },
         {
@@ -238,7 +247,7 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'Algorand\'da x402: yapay zeka ajanları için gazsız ödeme',
+      title: 'Algorand\'da x402: yapay zeka ajanları için ağ ücreti olmayan ödeme',
       excerpt:
         'Algorand\'daki bir yapay zeka ajanı artık yalnızca bir imzayla güven sorgusu satın alabiliyor: ücret sıfır, cüzdanında ALGO yok, ödeme gerçek USDC ile. İşte havuzlanmış ücret numarasının çalışma şekli ve rayı açtığımız günün mainnet makbuzları.',
       chain: 'Algorand',
@@ -277,7 +286,7 @@ export const POSTS: BlogPost[] = [
         {
           heading: 'Bunun Açtığı Kapı',
           body: [
-            'Algorand 2026\'yi agentic commerce yılı ilan etti ve parçalar bizimkilerle neredeyse çevirisiz oturuyor: onların facilitator\'ı parayı taşıyor, bizim oracle karşı tarafın bunu hak edip etmediğini söylüyor ve kasa cevabın neye mal olabileceğini zincirde zorluyor. Algorand\'daki bir ajan artık bir kimliği doğrulayabilir, bir itibarı okuyabilir, bir riski tarayabilir ve bir pasaport çekebilir; her biri bir sentten ucuza, her biri gazsız, her biri zaten elinde tuttuğu dolarla.',
+            'Algorand 2026\'yi agentic commerce yılı ilan etti ve parçalar bizimkilerle neredeyse çevirisiz oturuyor: onların facilitator\'ı parayı taşıyor, bizim oracle karşı tarafın bunu hak edip etmediğini söylüyor ve kasa cevabın neye mal olabileceğini zincirde zorluyor. Algorand\'daki bir ajan artık bir kimliği doğrulayabilir, bir itibarı okuyabilir, bir riski tarayabilir ve bir pasaport çekebilir; her biri bir sentten ucuza, her biri ağ ücreti olmadan, her biri zaten elinde tuttuğu dolarla.',
             'Registry girdisi, kod, makbuzlar ve her çekince kamuya açık. a-identity.xyz/proof/algorand adresinden başlayın ve herhangi bir şeye tıklayın; varlık sebebi bu.',
           ],
         },
@@ -389,7 +398,7 @@ export const POSTS: BlogPost[] = [
           body: [
             'Bu ayrım kulağa akademik geliyor ama değil. Sunucunuzdaki bir kontrolü, o sunucuyu kim çalıştırıyorsa o uygular. Kontrattaki bir kontrolü ağ uygular, ajanı yazan kişiye karşı da dahil.',
             'Somut olarak, kasa kendi bakiyesini hareket ettiriyor. Ajanın sessizce yükseltebileceği bir allowance, kapıyı atlayan bir yönetici ucu ve sonradan böyle bir şey eklemeye yarayacak bir yükseltme girişi yok. Kontrat bilerek değiştirilemez kuruldu: yayına çıktığı kurallar, sahip olacağı tek kurallar.',
-            'Bunun bedeli gerçek ve söylenmeye değer. İçindeki bir hata yamalanamaz, ancak owner\'ın parayı taşıyacağı yeni bir kasayla değiştirilebilir. Bu takası kabul ettik, çünkü yükseltme düğmesi olan bir korkuluk, arka kapısı olan bir korkuluktur.',
+            'Bunun bedeli gerçek ve söylenmeye değer. İçindeki bir hata yamalanamaz, ancak owner\'ın parayı taşıyacağı yeni bir kasayla değiştirilebilir. Bu takası kabul ettik, çünkü yükseltme düğmesi olan bir sınır, arka kapısı olan bir sınırdır.',
           ],
         },
         {
@@ -414,7 +423,7 @@ export const POSTS: BlogPost[] = [
             'x402, bir ajanın abonelik olmadan API çağrısı satın aldığı kısım. Kaynağı istiyor, karşılığında fiyat ve adres taşıyan bir HTTP 402 alıyor, ödüyor ve ödemeyi ekleyerek tekrar soruyor.',
             'İkisini birbirine bağlamak, satın alma parasının ajanın kendi cüzdanından değil kasadan çıkması demek. Satıcının allowlist\'te olması, fiyatın tavanın altında kalması ve günün yerinin kalmış olması gerekiyor. Bunların hepsi, ortada bir işlem oluşmadan önce çalışıyor.',
             'Böyle bir satın alma defterde duruyor, fab5c864 numaralı işlem. Aynı çağrı allowlist\'te olmayan bir satıcıya yöneltildiğinde Error(Contract, #3), PayeeNotAllowed ile reddedildi ve bir önceki bölümdeki sebeple hiç işlem üretmedi.',
-            'Alıcı ayrıca ağ ücreti de ödemedi. Horizon, 22.973 stroop\'luk ücreti alıcının değil bizim operator hesabımızın üzerine yazıyor; gassız derken kastedilen şey, bizim sözümüze güvenmek yerine bakıp doğrulayabildiğiniz bu.',
+            'Alıcı ayrıca ağ ücreti de ödemedi. Horizon, 22.973 stroop\'luk ücreti alıcının değil bizim operator hesabımızın üzerine yazıyor; ağ ücreti yok derken kastedilen şey, bizim sözümüze güvenmek yerine bakıp doğrulayabildiğiniz bu.',
           ],
         },
         {
@@ -506,7 +515,7 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'Kuruşun onda birini ödemek: gassız nanopayment nasıl çalışır',
+      title: 'Sentin onda birini ödemek: ağ ücreti olmayan nano ödemeler nasıl çalışır',
       excerpt:
         'Kuruş altı bir ödeme, onu taşımanın ücreti ödemeden pahalıysa ekonomik değildir. Ajanlardan çağrı başına ücret almanın bütün problemi budur. Toplu settlement ve zincir dışı bir imzanın bunu nasıl çözdüğü ve karşılığında neyden vazgeçtiğiniz.',
       chain: 'Ödemeler',
@@ -645,7 +654,7 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'Bir ajan kendisiyle ticaret yapınca: aynı operatörlü kendi kendine ticareti tespit etmek',
+      title: 'Bir ajan kendisiyle ticaret yapınca: iki tarafı da aynı kişiye ait ödemeleri yakalamak',
       excerpt:
         'Güvenilir bir ajan imal etmenin en ucuz yolu, iki tane yapıp birbirlerine ödeme yaptırmaktır. İkisi de tek başına bakıldığında temiz görünür. Bu kalıbın nasıl işlediği, tek taraflı kontrollerin bunu neden göremediği ve gerçekte neyin ele verdiği.',
       chain: 'Risk',
@@ -864,9 +873,9 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'what-120-real-agent-payments-look-like',
-    title: 'What 120 real agent-to-agent payments actually look like',
+    title: 'What our 120 test payments look like',
     excerpt:
-      'Almost everything written about agentic payments is a forecast. This is not. Here is the shape of 120 settlements our trust oracle actually took on mainnet, what the distribution says about how agents buy, and the numbers that surprised us.',
+      'Almost everything written about agentic payments is a forecast. This is not. Here is the shape of 120 settlements our trust oracle took on mainnet, all of them from our own buyer wallet, what they show and what they cannot.',
     chain: 'Data',
     accent: '#2B4A7E',
     date: 'Jul 31, 2026',
@@ -877,6 +886,7 @@ export const POSTS: BlogPost[] = [
       {
         heading: 'Why this is worth writing down',
         body: [
+          '(Corrected 2026-12-24: all 120 payments came from our own buyer wallet. They show that the payments work. They do not show what other people\'s agents want to buy.)',
           'The agentic payments literature is almost entirely forward looking. Market sizing, protocol explainers, diagrams of how it will work. Very little of it describes transactions that happened.',
           'We run a trust oracle that agents pay per call to check each other. It has taken 120 settlements on X Layer mainnet, in real USD₮0, totalling $0.528. Every one is listed with its transaction hash and anyone can verify the set independently.',
           'It is a small dataset and we are not going to pretend otherwise. But it is a real one, and there is more to learn from 120 payments that happened than from a projection of a billion that have not.',
@@ -911,7 +921,7 @@ export const POSTS: BlogPost[] = [
         heading: 'What the data cannot tell you',
         body: [
           'We should be clear about the limits of this, because a small dataset presented confidently is how bad analysis starts.',
-          'A meaningful share of these calls are seeded usage rather than organic third-party demand, and the proof page marks which are which. Buyer diversity is low. Nothing here says anything about how the mix changes at a thousand calls a day, or at prices ten times higher, or on a chain with different fee dynamics.',
+          'All of these calls came from our own buyer wallet, so none of them is outside demand. Nothing here says anything about how the mix changes at a thousand calls a day, or at prices ten times higher, or on a chain with different fee dynamics.',
           'What it does establish is narrower and still worth having: agents can and do pay per call for a trust check, the plumbing works end to end on mainnet, and the demand mix across check types is flatter than a price-driven model would predict.',
         ],
       },
@@ -932,15 +942,16 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: '120 gerçek ajan-ajana ödeme aslında nasıl görünüyor',
+      title: '120 deneme ödememiz nasıl görünüyor',
       excerpt:
-        'Ajan ödemeleri hakkında yazılanların neredeyse tamamı bir öngörü. Bu değil. Güven oracle\'ımızın mainnet üzerinde gerçekten aldığı 120 settlement\'ın şekli, dağılımın ajanların nasıl satın aldığı hakkında söyledikleri ve bizi şaşırtan rakamlar.',
+        'Ajan ödemeleri hakkında yazılanların neredeyse tamamı bir öngörü. Bu değil. Güven oracle\'ımızın mainnet üzerinde aldığı, tamamı kendi alıcı cüzdanımızdan gelen 120 settlement\'ın şekli, neyi gösterdiği ve neyi gösteremeyeceği.',
       chain: 'Veri',
       readingTime: '6 dk okuma',
       sections: [
         {
           heading: 'Bunu yazmaya neden değer',
           body: [
+            '(2026-12-24 düzeltmesi: 120 ödemenin tamamı kendi alıcı cüzdanımızdan geldi. Ödemelerin çalıştığını gösterir, başkalarının ajanlarının ne satın almak istediğini göstermez.)',
             'Ajan ödemeleri literatürü neredeyse tamamen ileriye dönük. Pazar büyüklüğü tahminleri, protokol açıklamaları, nasıl çalışacağına dair şemalar. Çok azı gerçekleşmiş işlemleri anlatıyor.',
             'Biz, ajanların birbirini kontrol etmek için çağrı başına ödeme yaptığı bir güven oracle\'ı işletiyoruz. X Layer mainnet üzerinde, gerçek USD₮0 ile, toplam 0,528 dolar tutarında 120 settlement aldı. Her biri işlem özetiyle listeleniyor ve isteyen herkes bu kümeyi bağımsız olarak doğrulayabilir.',
             'Küçük bir veri kümesi ve aksini iddia etmeyeceğiz. Ama gerçek bir küme ve gerçekleşmiş 120 ödemeden öğrenilecek şey, gerçekleşmemiş bir milyarın tahmininden fazladır.',
@@ -975,7 +986,7 @@ export const POSTS: BlogPost[] = [
           heading: 'Bu verinin size söyleyemeyeceği şeyler',
           body: [
             'Bunun sınırları konusunda açık olmalıyız, çünkü küçük bir veri kümesini kendinden emin sunmak kötü analizin başlangıcıdır.',
-            'Bu çağrıların kayda değer bir kısmı organik üçüncü taraf talebi değil, tohumlanmış kullanım ve kanıt sayfası hangisinin hangisi olduğunu işaretliyor. Alıcı çeşitliliği düşük. Buradaki hiçbir şey, günde bin çağrıda, on kat yüksek fiyatlarda ya da farklı ücret dinamiklerine sahip bir zincirde dağılımın nasıl değişeceği hakkında bir şey söylemiyor.',
+            'Bu çağrıların tamamı kendi alıcı cüzdanımızdan geldi, yani hiçbiri dışarıdan gelen talep değil. Buradaki hiçbir şey, günde bin çağrıda, on kat yüksek fiyatlarda ya da farklı ücret dinamiklerine sahip bir zincirde dağılımın nasıl değişeceği hakkında bir şey söylemiyor.',
             'Ortaya koyduğu şey daha dar ama yine de değerli: ajanlar bir güven kontrolü için çağrı başına ödeme yapabiliyor ve yapıyor, tesisat mainnet üzerinde uçtan uca çalışıyor ve kontrol türleri arasındaki talep dağılımı, fiyat odaklı bir modelin öngöreceğinden daha düz.',
           ],
         },
@@ -983,7 +994,7 @@ export const POSTS: BlogPost[] = [
           heading: 'Size göstermediğimiz sayı',
           body: [
             'Kamuya açık politika sayaçlarımız sıfır gösteriyor. Küçük bir sayı değil, sıfır.',
-            'Bu sayaçlar, korkuluk motorunun canlı üçüncü taraf ajanlar için üretimde verdiği kararları sayıyor ve henüz hiçbir canlı ajan böyle bir karar üretmedi. Motor gerçek ve uyguluyor, ama içinden dürüstçe sayılabilecek bir şey geçmedi, dolayısıyla sayaç hiçbir şey söylemiyor.',
+            'Bu sayaçlar, sınır motorunun canlı üçüncü taraf ajanlar için üretimde verdiği kararları sayıyor ve henüz hiçbir canlı ajan böyle bir karar üretmedi. Motor gerçek ve uyguluyor, ama içinden dürüstçe sayılabilecek bir şey geçmedi, dolayısıyla sayaç hiçbir şey söylemiyor.',
             'Bu sıfırı, 120 ile aynı sayfada yayınlıyoruz. Demo trafiğiyle doldurmak kolay olurdu ve bütün teşvikler o yöne işaret ediyor. Ama yeniden üretemediğiniz bir sayı, güvenebildiğiniz bir yokluktan daha değersizdir ve ürünün tamamı doğrulanabilir güven üzerine bir iddia. Kendi metriklerimizi şişirmek, dikkatli bir okuyucunun bize karşı tutması gereken ilk şey olurdu.',
           ],
         },
@@ -1072,8 +1083,8 @@ export const POSTS: BlogPost[] = [
     tr: {
       title: 'Ajanınızın iki bütçesi var ve sadece biri para',
       excerpt:
-        'Bir AI ajanına nasıl bütçe verilir diye arattığınızda birbirinden tamamen farklı iki cevap alırsınız ve ikisinin de adı aynıdır. Biri token hakkında. Diğeri banka bakiyeniz hakkında. İkisini karıştırmak, ekiplerin ucuz hataya karşı korunup pahalı hataya açık kalmasının yoludur.',
-      chain: 'Korkuluklar',
+        'Bir yapay zeka ajanına nasıl bütçe verilir diye arattığınızda birbirinden tamamen farklı iki cevap alırsınız ve ikisinin de adı aynıdır. Biri token hakkında. Diğeri banka bakiyeniz hakkında. İkisini karıştırmak, ekiplerin ucuz hataya karşı korunup pahalı hataya açık kalmasının yoludur.',
+      chain: 'Sınırlar',
       readingTime: '6 dk okuma',
       sections: [
         {
@@ -1098,14 +1109,14 @@ export const POSTS: BlogPost[] = [
           body: [
             'Token sınırı kendi orkestrasyon kodunuzda yaşar ve bu sorun değildir, çünkü koruduğu şey kendi kodunuzun döngüye girmesidir. Ödeme limitinin işi daha zordur: aktif olarak kendisini aşmaya çalışan bir ajana karşı dayanması gerekir.',
             'Bu varsayımsal değil. Bir dil modeli ikna makinesidir. Limiti isteme koyarsanız bir öneri yazmış olursunuz. Ajanın çağırdığı bir sarmalayıcıya koyarsanız, araya bir adım eklenmiş bir öneri yazmış olursunuz, çünkü onu çağırıp çağırmamaya ajan karar verir.',
-            'Herhangi bir ödeme kontrolünün testi basittir: ajan düşmanca davransaydı bu yine dayanır mıydı? Çoğu korkuluk bu soruda anında düşer.',
+            'Herhangi bir ödeme kontrolünün testi basittir: ajan düşmanca davransaydı bu yine dayanır mıydı? Çoğu sınır bu soruda anında düşer.',
           ],
         },
         {
           heading: 'Bir limitin sızdırdığı dört yol',
           body: [
             'Birincisi bariz olanı, olması gerekenden fazlasını isteyen ajan. Her kontrol bunu yakalar ve bu en az ilginç durumdur.',
-            'İkincisi, kimsenin ölçmediği yol. Ekip satın almaları engeller ama düzenli ödemeleri unutur, ya da transferleri engeller ama koruyucu bir pozisyonu iptal etmenin de para kaybetmenin bir yolu olduğunu gözden kaçırır. Ana fiili kapsayıp yanındakileri atlayan korkuluklar istisna değil, normal hatadır.',
+            'İkincisi, kimsenin ölçmediği yol. Ekip satın almaları engeller ama düzenli ödemeleri unutur, ya da transferleri engeller ama koruyucu bir pozisyonu iptal etmenin de para kaybetmenin bir yolu olduğunu gözden kaçırır. Ana fiili kapsayıp yanındakileri atlayan sınırlar istisna değil, normal hatadır.',
             'Üçüncüsü tekrar denemedir. Hayır denen bir ajan her zaman durmaz; cümleyi değiştirip yeniden dener. Retler sayılmıyorsa, doksan kez hayır bir kez evet diyen bir limit evet demiştir.',
             'Dördüncüsü başarı gibi görünendir: ajan işlem başına her sınırın altında kalır ve kırk işlem yapar. Zaman penceresi olmayan bir kontrol bütçe değildir, işlem büyüklüğü sınırıdır.',
           ],
@@ -1122,7 +1133,7 @@ export const POSTS: BlogPost[] = [
         {
           heading: 'Çoğu sistemin çöpe attığı sinyal',
           body: [
-            'Neredeyse her korkuluk tasarımının iki sonucu vardır: izin ver ve engelle. Gerçek harcama kararlarının üç tane vardır.',
+            'Neredeyse her sınır tasarımının iki sonucu vardır: izin ver ve engelle. Gerçek harcama kararlarının üç tane vardır.',
             'Eksik olan, ödemenin izinli olduğu ama bir insanın gerçekleşmeden önce görmesi gerekecek kadar büyük ya da olağandışı olduğu durumdur. Bunu "izin ver" içine katarsanız, en çok haberdar olmak istediğiniz ödemeleri sessizce onaylayan bir sistem kurmuş olursunuz. "Engelle" içine katarsanız, meşru işi sürekli durdurduğu için insanlar bir hafta içinde her şeyi kapatır.',
             'Bunu WARN olarak açıkça adlandırmak farkı yaratan şeydir. Karar vermek yerine yukarı taşır ve döngüdeki insana, izlemesi için bir gösterge paneli vermek yerine belirli bir anda belirli bir soru sorulur.',
           ],
@@ -1214,7 +1225,7 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'Bir AI ajanına ödeme yapmadan önce kimliğini nasıl doğrularsınız',
+      title: 'Bir yapay zeka ajanına ödeme yapmadan önce kimliğini nasıl doğrularsınız',
       excerpt:
         'Ajanınız başka bir ajana para göndermek üzere. Cevaplamanız gereken tek bir soru ve birkaç yüz milisaniyeniz var. Neye, hangi sırayla bakmalı ve her cevap gerçekte ne kadar değerli.',
       chain: 'Güven',

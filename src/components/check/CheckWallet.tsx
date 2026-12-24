@@ -224,22 +224,22 @@ function WalletList({
   }, [onClose])
   const busyName = ALGORAND_WALLETS.find((w) => w.id === busy)?.name
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#0e161e]/60 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="algorand-wallet-title"
-        className="w-full max-w-[420px] overflow-hidden rounded-[28px] bg-card text-foreground outline-hidden"
+        className="w-full max-w-[420px] overflow-hidden rounded-panel bg-card text-foreground outline-hidden"
         ref={box}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-7 pt-6">
           <div>
-            <h3 id="algorand-wallet-title" className="text-2xl font-semibold tracking-[-0.024em]">
+            <h3 id="algorand-wallet-title" className="text-title font-semibold">
               {list.mode === 'pay' ? 'Pay with' : 'Connect a wallet'}
             </h3>
-            <p className="mt-1 text-[15px] text-foreground/75">Pick the Algorand wallet that holds your USDC.</p>
+            <p className="mt-1 text-small text-foreground/75">Pick the Algorand wallet that holds your USDC.</p>
           </div>
           <button
             type="button"
@@ -252,7 +252,7 @@ function WalletList({
         </div>
         <div className="flex flex-col gap-1 px-4 pb-2 pt-4">
           {error && (
-            <p role="alert" className="mb-1 rounded-2xl bg-danger/10 px-4 py-3 text-[15px] font-medium text-danger">
+            <p role="alert" className="mb-1 rounded-card bg-danger/10 px-4 py-3 text-small font-medium text-danger">
               {error}
             </p>
           )}
@@ -262,11 +262,11 @@ function WalletList({
               type="button"
               onClick={() => onPick(w.id)}
               disabled={busy !== null}
-              className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-foreground/[0.06] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="flex items-center gap-3 rounded-card px-3 py-2.5 text-left transition-colors hover:bg-foreground/[0.06] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-foreground/[0.07]">
                 {busy === w.id ? (
-                  <Loader2 size={18} className="animate-spin text-accent motion-reduce:animate-none dark:text-[#b79cff]" />
+                  <Loader2 size={18} className="animate-spin text-accent motion-reduce:animate-none" />
                 ) : w.kind === 'mobile' ? (
                   <QrCode size={19} className="text-foreground/75" />
                 ) : (
@@ -274,13 +274,13 @@ function WalletList({
                 )}
               </span>
               <span className="min-w-0">
-                <span className="block text-[17px] font-medium">{w.name}</span>
-                <span className="block text-[15px] text-foreground/75">{w.kind === 'mobile' ? 'Phone app, scan a code' : 'Browser extension'}</span>
+                <span className="block text-body font-medium">{w.name}</span>
+                <span className="block text-small text-foreground/75">{w.kind === 'mobile' ? 'Phone app, scan a code' : 'Browser extension'}</span>
               </span>
             </button>
           ))}
           {busy && (
-            <div className="mt-1 flex items-center justify-between gap-3 rounded-2xl bg-foreground/[0.06] px-4 py-2 text-[15px] leading-snug text-foreground/80">
+            <div className="mt-1 flex items-center justify-between gap-3 rounded-card bg-foreground/[0.06] px-4 py-2 text-small text-foreground/80">
               <span>Waiting for {busyName ?? 'your wallet'}. If it opened a prompt, finish it there.</span>
               <button type="button" onClick={onStopWaiting} className="inline-flex min-h-11 shrink-0 items-center font-medium underline underline-offset-4">
                 Cancel
@@ -288,7 +288,7 @@ function WalletList({
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2.5 px-7 pb-6 pt-3 text-[15px] leading-snug text-foreground/75">
+        <div className="flex items-center gap-2.5 px-7 pb-6 pt-3 text-small text-foreground/75">
           <Lock size={16} className="shrink-0" aria-hidden="true" />
           {list.mode === 'pay'
             ? `You approve one ${list.price} USDC payment in your wallet. Network fees are covered.`
@@ -322,11 +322,11 @@ export function WalletBar() {
       <div
         role="group"
         aria-label="Your Algorand wallet"
-        className="flex max-w-full items-center gap-2 rounded-full bg-card py-1 pl-4 pr-1 text-[15px]"
+        className="flex max-w-full items-center gap-2 rounded-full bg-card py-1 pl-4 pr-1 text-small"
       >
         <Wallet size={17} className="shrink-0 text-foreground/75" aria-hidden="true" />
         <span className="hidden text-foreground/75 sm:inline">{wallet.name}</span>
-        <span className="font-mono text-sm" title={wallet.address}>
+        <span className="font-mono text-small" title={wallet.address}>
           {shortAddress(wallet.address)}
         </span>
         <span className="h-4 w-px shrink-0 bg-foreground/20" aria-hidden="true" />

@@ -14,7 +14,7 @@ import { SORT_KEYS, SORT_LABELS, type PayFilter, type SavedSearch, type SortKey 
  */
 
 const PILL =
-  'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
+  'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-small transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
 const OFF = 'bg-foreground/[0.07] hover:bg-foreground/[0.12]'
 const ON = 'bg-foreground font-medium text-background hover:bg-foreground/85'
 
@@ -86,7 +86,7 @@ export default function Filters(p: {
         }}
       >
         <div className="relative min-w-0 flex-1 basis-[200px]">
-          <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-foreground/70" />
+          <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-foreground/75" />
           <Input
             type="search"
             value={p.query}
@@ -102,8 +102,8 @@ export default function Filters(p: {
           </Button>
         )}
       </form>
-      <p className="mt-1 flex flex-wrap items-center gap-x-4 text-[15px] text-foreground/75">
-        <button type="button" aria-pressed={p.semantic} onClick={p.onSemantic} className="inline-flex min-h-11 cursor-pointer items-center font-medium text-accent underline-offset-4 hover:underline dark:text-[#b79cff]">
+      <p className="mt-1 flex flex-wrap items-center gap-x-4 text-small text-foreground/75">
+        <button type="button" aria-pressed={p.semantic} onClick={p.onSemantic} className="inline-flex min-h-11 cursor-pointer items-center font-medium text-accent underline-offset-4 hover:underline">
           {p.semantic ? 'Back to searching by name' : 'Describe it in your own words'}
         </button>
         <span>
@@ -154,15 +154,15 @@ export default function Filters(p: {
       </div>
 
       {openCats && (
-        <ul id="market-categories" className="mt-3 grid gap-x-8 rounded-[20px] bg-card px-4 py-2.5 @2xl:grid-cols-2 sm:px-5">
+        <ul id="market-categories" className="mt-3 grid gap-x-8 rounded-card bg-card px-5 py-3 @2xl:grid-cols-2 sm:px-6">
           {p.categories.map(([c, n]) => (
             <li key={c}>
-              <label className="flex min-h-12 cursor-pointer items-start gap-3 py-2.5">
+              <label className="flex min-h-[52px] cursor-pointer items-start gap-3 py-2.5">
                 <input type="checkbox" checked={p.picked.includes(c)} onChange={() => p.onCategory(c)} className="mt-0.5 h-5 w-5 shrink-0" style={{ accentColor: 'var(--color-accent)' }} />
-                <span className="min-w-0 text-base leading-snug">
-                  {c} <span className="tabular-nums text-foreground/70">({n})</span>
+                <span className="min-w-0 text-body leading-snug">
+                  {c} <span className="tabular-nums text-foreground/75">({n})</span>
                   {/* What this category sells, for a category we have words for. Nothing for one we do not. */}
-                  {categoryDescription(c) && <span className="block text-[15px] text-foreground/75">{categoryDescription(c)}</span>}
+                  {categoryDescription(c) && <span className="block text-small text-foreground/75">{categoryDescription(c)}</span>}
                 </span>
               </label>
             </li>
@@ -171,7 +171,7 @@ export default function Filters(p: {
       )}
 
       {p.saved.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-[15px]">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-small">
           <span className="text-foreground/75">Saved searches</span>
           {p.saved.map((s) => (
             <span key={s.name} className="inline-flex max-w-full items-center rounded-full bg-card">
@@ -193,11 +193,11 @@ export default function Filters(p: {
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <p aria-live="polite" className="text-[15px] text-foreground/75">
+        <p aria-live="polite" className="text-small text-foreground/75">
           {p.count}
         </p>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={p.onSave} className="mr-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg text-[15px] font-medium underline-offset-4 hover:underline">
+          <button type="button" onClick={p.onSave} className="mr-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg text-small font-medium underline-offset-4 hover:underline">
             Save this search
           </button>
           {(
@@ -206,7 +206,7 @@ export default function Filters(p: {
               ['list', List, 'Show as a list'],
             ] as const
           ).map(([v, Icon, label]) => (
-            <button key={v} type="button" aria-pressed={p.view === v} aria-label={label} title={label} onClick={() => p.onView(v)} className={cn('grid h-11 w-11 cursor-pointer place-items-center rounded-full transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', p.view === v ? 'bg-foreground/[0.1]' : 'text-foreground/70 hover:text-foreground')}>
+            <button key={v} type="button" aria-pressed={p.view === v} aria-label={label} title={label} onClick={() => p.onView(v)} className={cn('grid h-11 w-11 cursor-pointer place-items-center rounded-full transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', p.view === v ? 'bg-row text-accent' : 'text-foreground/75 hover:text-foreground')}>
               <Icon size={19} aria-hidden="true" />
             </button>
           ))}

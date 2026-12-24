@@ -58,7 +58,6 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
           id: 'lookup',
           label: `Look up ${q.trim()}`,
           hint: 'In the explorer',
-         
           to: `/explorer?q=${encodeURIComponent(q.trim().replace(/^#/, ''))}`,
           keywords: '',
         }]
@@ -110,13 +109,13 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
 
   return (
     <div
-      className="cn-scrim fixed inset-0 z-50 flex items-start justify-center bg-ink/50 px-4 pt-[10vh] dark:bg-black/60"
+      className="cn-scrim fixed inset-0 z-50 flex items-start justify-center bg-[rgb(15_26_38/0.6)] px-4 pt-[10vh]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label="Go to" onKeyDown={onKeyDown} className="cn-pop-in w-full max-w-xl overflow-hidden rounded-[28px] bg-card shadow-[0_24px_60px_-20px_rgba(15,26,38,0.55)]">
-        <div className="flex items-center gap-3 border-b border-foreground/15 pl-5 pr-3">
+      <div role="dialog" aria-modal="true" aria-label="Go to" onKeyDown={onKeyDown} className="cn-pop-in w-full max-w-xl overflow-hidden rounded-panel bg-card shadow-[0_24px_60px_-20px_rgba(15,26,38,0.55)]">
+        <div className="flex items-center gap-3 border-b border-border pl-5 pr-3">
           <Search size={20} aria-hidden="true" className="shrink-0 text-foreground/75" />
           <input
             ref={inputRef}
@@ -131,7 +130,7 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
             spellCheck={false}
             placeholder="A screen, or an agent id"
             aria-label="Type a command, or paste an agent id"
-            className="min-w-0 flex-1 bg-transparent py-5 text-[17px] outline-hidden placeholder:text-foreground/70"
+            className="min-w-0 flex-1 bg-transparent py-5 text-body outline-hidden placeholder:text-foreground/70"
           />
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X size={20} aria-hidden="true" />
@@ -139,7 +138,7 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
         </div>
 
         <ul ref={listRef} id="command-list" role="listbox" aria-label="Where to go" className="max-h-[56vh] overflow-y-auto overscroll-contain p-2.5">
-          {results.length === 0 && <li className="px-4 py-8 text-center text-base text-foreground/75">Nothing matches that. Try "pay", "limits" or an agent id.</li>}
+          {results.length === 0 && <li className="px-4 py-8 text-center text-body text-foreground/75">Nothing matches that. Try "pay", "limits" or an agent id.</li>}
           {results.map((c, i) => (
             <li
               key={c.id}
@@ -149,10 +148,10 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
               aria-selected={i === active}
               onMouseMove={() => i !== active && setActive(i)}
               onClick={() => run(c)}
-              className={cn('flex min-h-12 cursor-pointer items-center justify-between gap-5 rounded-[18px] px-4 py-2', i === active && 'bg-foreground/[0.08]')}
+              className={cn('flex min-h-12 cursor-pointer items-center justify-between gap-5 rounded-card px-4 py-2', i === active && 'bg-row')}
             >
-              <span className="min-w-0 truncate text-[17px] font-medium">{c.label}</span>
-              <span className="flex shrink-0 items-center gap-2.5 text-[15px] text-foreground/75">
+              <span className="min-w-0 truncate text-body font-medium">{c.label}</span>
+              <span className="flex shrink-0 items-center gap-2.5 text-small text-foreground/75">
                 {c.hint}
                 <CornerDownLeft size={16} aria-hidden="true" className={cn('hidden sm:block', i !== active && 'invisible')} />
               </span>

@@ -12,7 +12,7 @@ export default function PictureDrop({ preview, title, help, busy, disabled = bus
   return (
     <label
       className={cn(
-        'flex cursor-pointer items-center gap-5 rounded-[20px] border-2 border-dashed border-foreground/25 p-4 transition-colors duration-150 focus-within:ring-2 focus-within:ring-ring hover:border-foreground/45 hover:bg-foreground/[0.03] sm:p-5',
+        'flex cursor-pointer items-center gap-5 rounded-card border-2 border-dashed border-foreground/25 p-4 transition-colors duration-150 focus-within:ring-2 focus-within:ring-ring hover:border-foreground/45 hover:bg-foreground/[0.03] sm:p-5',
         disabled && 'pointer-events-none opacity-60',
       )}
       onDragOver={(e) => e.preventDefault()}
@@ -22,16 +22,16 @@ export default function PictureDrop({ preview, title, help, busy, disabled = bus
       }}
     >
       {preview ?? (
-        <span aria-hidden="true" className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-[20px] bg-foreground/[0.07] text-foreground/75">
+        <span aria-hidden="true" className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-card bg-foreground/[0.07] text-foreground/75">
           <ImageUp size={26} />
         </span>
       )}
       <span className="min-w-0">
-        <span className="flex items-center gap-2 text-[17px] font-medium">
+        <span className="flex items-center gap-2 text-body font-medium">
           {busy && <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
           {title}
         </span>
-        <span className="mt-1 block text-[15px] leading-snug text-foreground/75">{help}</span>
+        <span className="mt-1 block text-small leading-snug text-foreground/75">{help}</span>
       </span>
       <input type="file" accept="image/*" className="sr-only" disabled={disabled} onChange={(e) => onFile(e.target.files?.[0])} />
     </label>

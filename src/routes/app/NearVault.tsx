@@ -12,6 +12,7 @@ import AppPage from '../../components/app/AppPage'
 import { CodeBlock } from '../../components/site/CodeBlock'
 import { Fold, Folds } from '../../components/site/Fold'
 import { BLOCK_TITLE, LINK } from '../../components/app/stellar/look'
+import { Panel } from '../../components/ui/panel'
 import { cn } from '../../lib/utils'
 
 const CONTRACT_SOURCE = 'https://github.com/getA-Identity/A-Identity/tree/hackathon-submission/near/contracts/agent-spend-policy'
@@ -75,20 +76,21 @@ const refusedFor = (network: Network): Command[] => [
 
 /** These commands are one long line each: broken over lines, the whole of one can be read before it is run. */
 const WHOLE = '[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]'
-const CODE = 'rounded-md bg-foreground/[0.07] px-1.5 py-0.5 font-mono text-[14px]'
+const CODE = 'rounded-md bg-foreground/[0.07] px-1.5 py-0.5 font-mono text-small'
 
 export default function NearVault() {
   const [network, setNetwork] = useState<Network>('testnet')
 
   return (
     <AppPage
-      width="form"
+      tone="violet"
       title="NEAR vault"
       description="This site no longer runs a console for NEAR vaults. A vault on NEAR is its own contract: it keeps working on chain, and its owner still controls it. These are the commands to read it, freeze it and take the tokens out."
     >
-      <section>
+      <div className="grid gap-[var(--gap)] gap-y-10 xl:grid-cols-12">
+      <Panel tone="lilac" className="self-start xl:sticky xl:top-24 xl:col-span-4">
         <h2 className={BLOCK_TITLE}>Before you start</h2>
-        <ul className="mt-4 list-disc space-y-2.5 pl-5 text-[17px] leading-relaxed text-foreground/80 marker:text-foreground/50">
+        <ul className="mt-4 list-disc space-y-2.5 pl-5 text-body text-foreground/80 marker:text-foreground/50">
           <li>
             Install the public NEAR command line, near-cli-rs (the command is <code className={CODE}>near</code>), and sign in with the
             account that owns the vault: <code className={CODE}>near account import-account</code>.
@@ -97,9 +99,9 @@ export default function NearVault() {
           <li>Replace VAULT_ID, OWNER_ID and TOKEN_ID with your own. Step 1 shows the owner and the token.</li>
           <li>Never paste a key or a seed phrase into a web page.</li>
         </ul>
-      </section>
+      </Panel>
 
-      <section className="mt-12">
+      <section className="min-w-0 xl:col-span-8">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <h2 className={BLOCK_TITLE}>The commands, in order</h2>
           <div className="flex rounded-full bg-foreground/[0.07] p-1" role="group" aria-label="Network">
@@ -110,7 +112,7 @@ export default function NearVault() {
                 aria-pressed={network === n.id}
                 onClick={() => setNetwork(n.id)}
                 className={cn(
-                  'min-h-11 rounded-full px-5 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                  'min-h-11 rounded-full px-5 text-small font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
                   network === n.id ? 'bg-foreground text-background' : 'text-foreground/75 hover:text-foreground',
                 )}
               >
@@ -119,7 +121,7 @@ export default function NearVault() {
             ))}
           </div>
         </div>
-        <p aria-live="polite" className="mt-3 text-[15px] leading-relaxed text-foreground/75">
+        <p aria-live="polite" className="mt-3 text-small text-foreground/75">
           {network === 'mainnet' ? 'Written for NEAR mainnet: real money.' : 'Written for NEAR testnet: not real money.'}
         </p>
         <div className="mt-5 space-y-4">
@@ -128,9 +130,8 @@ export default function NearVault() {
             <CodeBlock key={`${network}-${s.title}`} title={s.title} note={s.subtitle} code={s.text} className={WHOLE} />
           ))}
         </div>
-      </section>
-
-      <Folds className="mt-10">
+      
+      <Folds className="mt-8">
         <Fold size="sm" title="If the withdrawal returns false">
           <div className="space-y-4 pt-1">
             {refusedFor(network).map((s) => (
@@ -154,6 +155,8 @@ export default function NearVault() {
           </ul>
         </Fold>
       </Folds>
+        </section>
+      </div>
     </AppPage>
   )
 }

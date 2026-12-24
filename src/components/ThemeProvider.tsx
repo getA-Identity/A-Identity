@@ -1,73 +1,64 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-
-type Theme = 'light' | 'dark'
-
-type ThemeContextValue = {
-  theme: Theme
-  setTheme: (t: Theme) => void
-  toggleTheme: () => void
-}
-
-const STORAGE_KEY = 'a-identity-theme'
-
-const ThemeContext = createContext<ThemeContextValue | null>(null)
-
-function readInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'light'
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-    if (stored === 'dark' || stored === 'light') return stored
-  } catch {
-    /* localStorage can throw in private mode, fall through to default */
-  }
-  return 'light'
-}
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { FIRST, SECOND, draw, moodOf, readMood, readNext, settle, subscribe, wear, type Mood, type Point } from '../lib/moods'
+import { driven } from '../lib/motion'
 
 /**
- * Light/dark theme. Holds the preference (persisted to localStorage) and hands it to
- * consumers. It does NOT force a class onto <html>: every page's own wrapper
- * (ThemeScope) reads `theme` and applies `.dark` to its subtree.
+ * The colours of the site, for the few parts that have to know them (the logo, the button that
+ * changes them). Everything else is painted by styles/moods.css and never asks.
  */
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(readInitialTheme)
-
-  const setTheme = useCallback((t: Theme) => {
-    setThemeState(t)
-    try {
-      window.localStorage.setItem(STORAGE_KEY, t)
-    } catch {
-      /* ignore persistence failures */
-    }
-  }, [])
-
-  const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark'
-      try {
-        window.localStorage.setItem(STORAGE_KEY, next)
-      } catch {
-        /* ignore */
-      }
-      return next
-    })
-  }, [])
-
-  // Native controls / scrollbars follow `color-scheme`, which we scope to the
-  // `.dark` subtree in CSS (see index.css) so it stays landing/app-local rather
-  // than forcing the whole document dark.
-
-  // The browser's own bar takes the colour of the page, so the header and the bar read as one.
-  useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0e161e' : '#f2f2ee')
-  }, [theme])
-
-  const value = useMemo(() => ({ theme, setTheme, toggleTheme }), [theme, setTheme, toggleTheme])
-
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+export function useTheme() {
+  const mood = useSyncExternalStore(subscribe, readMood, () => FIRST)
+  const next = useSyncExternalStore(subscribe, readNext, () => SECOND)
+  return { mood, next, theme: moodOf(mood).dark ? ('dark' as const) : ('light' as const) }
 }
 
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext)
-  if (!ctx) throw new Error('useTheme must be used within a ThemeProvider')
-  return ctx
+let travels = 0
+
+/**
+ * Puts another mood on. With a point the new colour opens from there over the whole page, like
+ * the gate's window; without one, with reduced motion, or where the browser cannot do it, the
+ * page simply has the new colour.
+ */
+export function putMood(mood: Mood, from?: Point) {
+  if (mood === readMood()) return
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!from || still || typeof document.startViewTransition !== 'function' || document.visibilityState !== 'visible') {
+    wear(mood)
+    return
+  }
+  const root = document.documentElement
+  const reach = Math.hypot(Math.max(from.x, window.innerWidth - from.x), Math.max(from.y, window.innerHeight - from.y))
+  root.style.setProperty('--mx', `${from.x}px`)
+  root.style.setProperty('--my', `${from.y}px`)
+  root.style.setProperty('--mr', `${Math.ceil(reach)}px`)
+  root.dataset.travel = 'mood'
+  const mine = ++travels
+  const done = () => {
+    if (mine === travels) delete root.dataset.travel
+  }
+  document.startViewTransition(() => wear(mood, flushSync)).finished.then(done, done)
+}
+
+/** The middle of the thing that was pressed. */
+export const middleOf = (el: Element): Point => {
+  const r = el.getBoundingClientRect()
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+}
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const { mood } = useTheme()
+
+  // The first offer is drawn after the page is here: the saved page shows a fixed one.
+  useEffect(() => {
+    settle()
+    if (!driven()) draw()
+  }, [])
+
+  // The browser's own bar takes the colour of the page.
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', moodOf(mood).paper)
+  }, [mood])
+
+  return children
 }

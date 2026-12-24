@@ -8,7 +8,7 @@ import { localTime } from '../../../lib/stellar/vault-read'
 
 export default function ReadStamp({ ledger, readAt, refreshing }: { ledger: number; readAt: string; refreshing?: boolean }) {
   return (
-    <span className="text-[15px] tabular-nums text-foreground/75">
+    <span className="text-small tabular-nums text-foreground/75">
       Read live at ledger {ledger.toLocaleString('en-US')}, {localTime(readAt)} (local)
       {refreshing ? ', refreshing...' : ''}
     </span>

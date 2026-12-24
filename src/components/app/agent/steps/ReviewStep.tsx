@@ -32,7 +32,7 @@ export default function ReviewStep({
     ['Auto-approve under', `$${Number(autoApprove) || 1}`],
     ['Agent-to-agent', a2a ? 'Allowed' : 'Off'],
     ['Agent-to-human', a2h ? 'Allowed' : 'Off'],
-    ['Logo', logoUrl ? <img key="logo" src={logoUrl} alt="Agent logo preview" className="h-12 w-12 rounded-[14px] object-cover" /> : 'None'],
+    ['Logo', logoUrl ? <img key="logo" src={logoUrl} alt="Agent logo preview" className="h-12 w-12 rounded-card object-cover" /> : 'None'],
     [
       'Card style',
       cardStyle ? (
@@ -47,7 +47,7 @@ export default function ReviewStep({
     [
       'Wallet',
       wallet ? (
-        <span key="wallet" className="break-all font-mono text-[15px]">
+        <span key="wallet" className="break-all font-mono text-small">
           {wallet.address}
         </span>
       ) : hostedWallet ? (
@@ -59,15 +59,15 @@ export default function ReviewStep({
   ]
   return (
     <div>
-      <dl className="border-t border-foreground/15 text-base">
+      <dl className="border-t border-border text-body">
         {rows.map(([k, v]) => (
-          <div key={k} className="grid gap-x-6 border-b border-foreground/15 py-3 sm:grid-cols-[180px_minmax(0,1fr)]">
+          <div key={k} className="grid gap-x-6 border-b border-border py-3 sm:grid-cols-[180px_minmax(0,1fr)]">
             <dt className="text-foreground/75">{k}</dt>
             <dd className="font-medium text-foreground [overflow-wrap:anywhere]">{v}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-4 text-[15px] leading-snug">
+      <p className="mt-4 text-small leading-snug">
         Registration writes to the A-Identity registry now; the on-chain anchor is queued and broadcast only after a human approves it.
       </p>
     </div>

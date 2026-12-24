@@ -51,19 +51,19 @@ export default function BatchPanel() {
       more={
         <p>
           Settle many USDC payments atomically in one Arc transaction via the Multicall3From precompile. Each transfer
-          keeps your wallet as the sender (one on-chain <code className="font-mono text-[15px]">Transfer</code> per payment), so an agent can pay a
+          keeps your wallet as the sender (one on-chain <code className="font-mono text-small">Transfer</code> per payment), so an agent can pay a
           whole burst in a single transaction, all-or-nothing.
         </p>
       }
     >
       <DemoRow>
         <div>
-          <label htmlFor="batch-count" className="text-[15px] font-medium">Payments</label>
-          <Input id="batch-count" type="number" min="1" max="5" step="1" value={count} onChange={(e) => setCount(e.target.value)} className="mt-1.5 w-24 tabular-nums" />
+          <label htmlFor="batch-count" className="text-small font-medium">Payments</label>
+          <Input id="batch-count" type="number" min="1" max="5" step="1" value={count} onChange={(e) => setCount(e.target.value)} className="mt-2 w-24 tabular-nums" />
         </div>
         <DemoAmount label="Each" value={amount} onChange={setAmount} step="0.01" />
-        <Button type="button" variant="inverse" onClick={run} disabled={busy} className="min-h-12">
-          {busy ? 'Settling on Arc...' : 'Settle them together'}
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
+          {busy ? 'Paying on Arc...' : 'Pay them all'}
         </Button>
       </DemoRow>
 

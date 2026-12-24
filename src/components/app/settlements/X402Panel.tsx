@@ -150,17 +150,17 @@ export default function X402Panel() {
       }
     >
       <DemoRow>
-        <Button type="button" variant="inverse" onClick={call} disabled={busy} className="min-h-12 whitespace-normal">
+        <Button type="button" variant="inverse" onClick={call} disabled={busy} size="lg" className="max-w-full whitespace-normal">
           {label}
         </Button>
       </DemoRow>
       {/* Which wallet pays, always visible, with a way to change it. Arc is added to the
           wallet automatically, so there is no network to set up by hand. */}
-      <p className="mt-3 text-[15px] text-foreground/75">
+      <p className="mt-3 text-small text-foreground/75">
         {payer.wallet ? (
           <>
             Pays from <span className="font-medium text-foreground">{payer.wallet.name}</span> on {ARC.shortName}.{' '}
-            <button type="button" onClick={payer.change} disabled={busy} className="cursor-pointer font-medium text-accent underline underline-offset-4 disabled:opacity-50 dark:text-[#b79cff]">
+            <button type="button" onClick={payer.change} disabled={busy} className="cursor-pointer font-medium text-accent underline underline-offset-4 disabled:opacity-50">
               Change
             </button>
           </>
@@ -175,21 +175,21 @@ export default function X402Panel() {
       {req && phase !== 'done' && (
         <Notice role="status" title="The server asked for payment (HTTP 402)." className="mt-5">
           That is the rail working, not an error. Pay {priceUsdc} USDC on Arc to{' '}
-          <span className="font-mono text-[15px]">
+          <span className="font-mono text-small">
             {req.payTo.slice(0, 8)}...{req.payTo.slice(-4)}
           </span>{' '}
           and the call unlocks.
         </Notice>
       )}
 
-      {tx && phase === 'verifying' && <p role="status" className="mt-3 font-mono text-sm text-foreground/75">paid tx {tx.slice(0, 12)}..., verifying on Arc</p>}
+      {tx && phase === 'verifying' && <p role="status" className="mt-3 font-mono text-tiny text-foreground/75">paid tx {tx.slice(0, 12)}..., verifying on Arc</p>}
       {error && <DemoError>{error}</DemoError>}
 
       {resource && (
         <Notice tone="good" role="status" title="Paid, and answered." className="mt-5">
           <p>{resource.resource.title}</p>
           <p>Live Arc block: #{resource.resource.arcBlock ?? 'n/a'}</p>
-          <a href={resource.explorerUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-9 items-center gap-1.5 font-medium text-accent underline-offset-4 hover:underline dark:text-[#b79cff]">
+          <a href={resource.explorerUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-9 items-center gap-1.5 font-medium text-accent underline-offset-4 hover:underline">
             View the payment on the explorer <ExternalLink size={14} aria-hidden="true" />
           </a>
         </Notice>

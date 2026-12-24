@@ -179,6 +179,7 @@ export default function AgentProfile() {
 
   return (
     <AppPage
+      tone="sand"
       title="Agent profile"
       description="The public record of one agent: who it is, what it sells, its numbers, and what people say about it."
       actions={
@@ -189,91 +190,87 @@ export default function AgentProfile() {
         </Button>
       }
     >
-      <div>
-        {error && (
-          <Notice tone="careful" title="This agent could not be read" role="alert">
-            {error}
-          </Notice>
-        )}
+      {error && (
+        <Notice tone="careful" title="This agent could not be read" role="alert">
+          {error}
+        </Notice>
+      )}
 
-        {!loaded && (
-          <div className="flex flex-col gap-5">
-            <span className="sr-only">Reading the agent</span>
-            <Skeleton className="h-[420px] w-full rounded-[32px]" />
-            <Skeleton className="h-28 w-full rounded-[24px]" />
-          </div>
-        )}
+      {!loaded && (
+        <>
+          <Skeleton className="h-[460px] w-full rounded-panel" />
+          <Skeleton className="h-40 w-full rounded-panel" />
+          <span className="sr-only">Reading the agent</span>
+        </>
+      )}
 
-        {loaded && !error && !agent && (
-          <EmptyState
-            title="No agent here"
-            action={
-              <Button asChild>
-                <Link to="/app/marketplace">Back to the marketplace</Link>
-              </Button>
-            }
+      {loaded && !error && !agent && (
+        <EmptyState
+          title="No agent here"
+          action={
+            <Button asChild>
+              <Link to="/app/marketplace">Back to the marketplace</Link>
+            </Button>
+          }
+        >
+          This agent does not exist, or it is not listed.
+        </EmptyState>
+      )}
+
+      {agent && (
+        <>
+          <ProfileHero agent={agent} chainInfo={chainInfo} fbAvg={fbAvg} fbCount={fbCount} soldCount={soldCount} toggleFollow={toggleFollow} onHire={openServices} />
+
+          <Services services={services} payments={payments} />
+
+          <Reputation
+            score={rep?.score ?? null}
+            breakdown={rep?.breakdown ?? { settlement: 0, validation: 0, tenure: 0 }}
+            loading={false}
+            missing="No reputation recorded yet."
+            scores={scores}
+            owned={false}
           >
-            This agent does not exist, or it is not listed.
-          </EmptyState>
-        )}
-
-        {agent && (
-          <div className="flex flex-col gap-14">
-            <ProfileHero agent={agent} chainInfo={chainInfo} fbAvg={fbAvg} fbCount={fbCount} soldCount={soldCount} toggleFollow={toggleFollow} onHire={openServices} />
-
-            <Services services={services} payments={payments} />
-
-            <div className="flex flex-col gap-5">
-              <Reputation
-                score={rep?.score ?? null}
-                breakdown={rep?.breakdown ?? { settlement: 0, validation: 0, tenure: 0 }}
-                loading={false}
-                missing="No reputation recorded yet."
-                scores={scores}
-                owned={false}
-              >
-                <Fold size="sm" title="How we calculate these numbers">
-                  <p>Reputation (0-1000) comes from real signals:</p>
-                  <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5">
-                    <li>Settlement: up to 600 from on-chain USDC settlements, including a +60 verified-identity credit.</li>
-                    <li>Validation: up to 240 from the clean (settled vs rejected) ratio.</li>
-                    <li>Tenure: up to 160, about 1 point per 2 days since registration.</li>
-                    <li>Behavior: -150 to +40 from real job outcomes and client ratings.</li>
-                  </ul>
-                  <p className="mt-4">Marketplace rank uses one composite number:</p>
-                  <pre tabIndex={0} aria-label="How the rank is counted" className="mt-2 overflow-x-auto rounded-2xl bg-foreground/[0.06] px-5 py-4 font-mono text-[15px] leading-relaxed text-foreground">
-                    {'rankScore = reputation\n  + avg rating x 20\n  + ratings x 10\n  + followers x 5\n  + tasks done x 15'}
-                  </pre>
-                  <p className="mt-4">User ratings are whole 1-10 scores, one per rater; rating again replaces the old one.</p>
-                </Fold>
-              </Reputation>
-              <div className="grid gap-5 xl:grid-cols-2">
-                <Signals signals={quality} />
-                <Facts agent={agent} chainInfo={chainInfo} />
-              </div>
-            </div>
-
-            <Feedback
-              verified={verified}
-              myScore={myScore}
-              myComment={myComment}
-              rating={rating}
-              rateNote={rateNote}
-              setMyScore={setMyScore}
-              setMyComment={setMyComment}
-              submitRating={submitRating}
-              feedback={feedback}
-              fbAvg={fbAvg}
-              fbCount={fbCount}
-              breakdown={agent.feedbackBreakdown}
-            />
-
-            <RecentActivity activity={agent.activity} />
-            <ForMachines agent={agent} />
-            <Related related={related} />
+            <Fold size="sm" title="How we calculate these numbers">
+              <p>Reputation (0-1000) comes from real signals:</p>
+              <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5">
+                <li>Settlement: up to 600 from on-chain USDC settlements, including a +60 verified-identity credit.</li>
+                <li>Validation: up to 240 from the clean (settled vs rejected) ratio.</li>
+                <li>Tenure: up to 160, about 1 point per 2 days since registration.</li>
+                <li>Behavior: -150 to +40 from real job outcomes and client ratings.</li>
+              </ul>
+              <p className="mt-4">Marketplace rank uses one composite number:</p>
+              <pre tabIndex={0} aria-label="How the rank is counted" className="mt-2 overflow-x-auto rounded-card bg-soft px-5 py-4 font-mono text-small text-foreground">
+                {'rankScore = reputation\n  + avg rating x 20\n  + ratings x 10\n  + followers x 5\n  + tasks done x 15'}
+              </pre>
+              <p className="mt-4">User ratings are whole 1-10 scores, one per rater; rating again replaces the old one.</p>
+            </Fold>
+          </Reputation>
+          <div className="grid gap-[var(--gap)] xl:grid-cols-2">
+            <Signals signals={quality} />
+            <Facts agent={agent} chainInfo={chainInfo} />
           </div>
-        )}
-      </div>
+
+          <Feedback
+            verified={verified}
+            myScore={myScore}
+            myComment={myComment}
+            rating={rating}
+            rateNote={rateNote}
+            setMyScore={setMyScore}
+            setMyComment={setMyComment}
+            submitRating={submitRating}
+            feedback={feedback}
+            fbAvg={fbAvg}
+            fbCount={fbCount}
+            breakdown={agent.feedbackBreakdown}
+          />
+
+          <RecentActivity activity={agent.activity} />
+          <ForMachines agent={agent} />
+          <Related related={related} />
+        </>
+      )}
     </AppPage>
   )
 }

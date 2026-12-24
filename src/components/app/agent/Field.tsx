@@ -5,11 +5,11 @@ import { cn } from '../../../lib/utils'
 export function Field({ id, label, hint, children, className }: { id: string; label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="block text-base font-medium">
+      <label htmlFor={id} className="block text-body font-medium">
         {label}
       </label>
       <div className="mt-2">{children}</div>
-      {hint && <p className="mt-2 text-[15px] leading-snug text-foreground/75">{hint}</p>}
+      {hint && <p className="mt-2 text-small leading-snug text-foreground/75">{hint}</p>}
     </div>
   )
 }
@@ -23,8 +23,8 @@ export function Choice({ on, onClick, children, label, className }: { on: boolea
       aria-pressed={on}
       aria-label={label}
       className={cn(
-        'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-base transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-        on ? 'bg-ink font-medium text-cream dark:bg-foreground dark:text-background' : 'bg-foreground/[0.07] hover:bg-foreground/[0.13]',
+        'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-body transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+        on ? 'bg-foreground font-medium text-background' : 'bg-foreground/[0.07] hover:bg-foreground/[0.13]',
         className,
       )}
     >

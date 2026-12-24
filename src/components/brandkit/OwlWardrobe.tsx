@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Download, Eye } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
-import { Rail } from '../site/Rail'
+import { nth } from '../site/Band'
+import { RunRail } from '../site/Rail'
 import { OwlSwitch, type OwlPose } from '../site/Owl'
 
 /*
@@ -40,16 +41,16 @@ export default function OwlWardrobe() {
 
   return (
     <div>
-      <div className="grid items-end gap-x-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <div className="relative order-2 mx-auto w-full max-w-[560px] lg:order-1">
-          <div className="relative mx-auto w-[min(100%,460px)]">
+      <div className="grid-12 items-end !gap-y-0">
+        <div className="relative order-2 lg:order-1 lg:col-span-6">
+          <div className="relative mx-auto w-[min(100%,480px)] lg:ml-0">
             <span aria-hidden="true" className="absolute bottom-[-10%] left-1/2 aspect-square w-[92%] -translate-x-1/2 rounded-full bg-disc [clip-path:inset(0_0_10%_0)]" />
             <OwlSwitch pose={c.pose} poses={POSES} blink={false} className="-mb-[9px] w-full" />
             {c.closed && (
               <img
                 src={`/owl/${c.closed}-520.webp`}
                 srcSet={`/owl/${c.closed}-520.webp 520w, /owl/${c.closed}-1040.webp 1040w`}
-                sizes="460px"
+                sizes="480px"
                 alt=""
                 aria-hidden="true"
                 loading="lazy"
@@ -58,11 +59,11 @@ export default function OwlWardrobe() {
             )}
           </div>
         </div>
-        <div className="order-1 pb-8 lg:order-2 lg:pb-14" aria-live="polite">
-          <h3 className="text-[clamp(1.875rem,1.35rem+2.1vw,3rem)] font-semibold leading-[1.06] tracking-[-0.03em]">{c.name}</h3>
-          <p className="mt-3 max-w-[36ch] text-lg leading-snug text-foreground/80">{c.use}</p>
+        <div className="order-1 pb-8 lg:order-2 lg:col-span-6 lg:self-center lg:pb-0" aria-live="polite">
+          <h3 className="text-section font-semibold">{c.name}</h3>
+          <p className="mt-4 max-w-[32ch] text-lead text-foreground/80 lg:min-h-[3.1em]">{c.use}</p>
           <div className="mt-6 flex flex-wrap items-center gap-2">
-            <Button asChild variant="secondary">
+            <Button asChild>
               <a href={`/owl/${c.pose}-${wide ? 1120 : 1040}.webp`} download>
                 <Download size={16} aria-hidden="true" /> WebP, no background
               </a>
@@ -75,23 +76,21 @@ export default function OwlWardrobe() {
           </div>
         </div>
       </div>
-      <div className="rail-bleed relative">
-        <Rail height={22} />
-      </div>
-      <ul className="no-scrollbar -mx-5 mt-9 flex gap-1 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0 lg:grid-cols-8">
+      <RunRail height={24} className="rail-bleed" />
+      <ul className="mt-12 grid grid-cols-2 gap-3 sm:gap-[var(--gap)] lg:grid-cols-4">
         {CAST.map((p, i) => (
-          <li key={p.pose} className="shrink-0">
+          <li key={p.pose} className="rise" style={nth(i % 4)}>
             <button
               type="button"
               onClick={() => setAt(i)}
               aria-pressed={i === at}
               className={cn(
-                'group flex w-[128px] flex-col items-center gap-2 rounded-[22px] px-2 pb-3 pt-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:w-full',
-                i === at ? 'bg-foreground/[0.08] text-foreground' : 'text-foreground/75 hover:bg-foreground/[0.04]',
+                'flex h-full w-full cursor-pointer flex-col items-center gap-x-4 gap-y-2 rounded-card px-3 py-4 text-body font-medium transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:px-5 sm:text-left',
+                i === at ? 'tone tone-violet' : 'bg-card hover:bg-row',
               )}
             >
-              <span className="grid h-[92px] w-[92px] place-items-center rounded-full dark:bg-disc">
-                <img src={`/owl/${p.pose}-${p.pose === 'pointing' ? 280 : 260}.webp`} alt="" aria-hidden="true" loading="lazy" width={88} className="h-auto w-[84px]" />
+              <span className="grid h-[76px] w-[84px] shrink-0 place-items-center rounded-card bg-disc">
+                <img src={`/owl/${p.pose}-${p.pose === 'pointing' ? 280 : 260}.webp`} alt="" aria-hidden="true" loading="lazy" width={84} className="h-auto w-[80px]" />
               </span>
               {p.name}
             </button>

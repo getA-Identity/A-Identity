@@ -48,7 +48,7 @@ export function Chooser({
           <ChevronDown size={17} aria-hidden="true" className={cn('transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
         </Button>
         {action}
-        {aside && <p className="basis-full text-[15px] leading-snug text-foreground/75 xl:basis-0 xl:grow">{aside}</p>}
+        {aside && <p className="basis-full text-small leading-snug text-foreground/75 xl:basis-0 xl:grow">{aside}</p>}
       </div>
       <Panel ref={body} id={id} hidden={!open} className="mt-4">
         {children}
@@ -61,11 +61,11 @@ export function Chooser({
 export function VaultGroup({ name, money, children }: { name: string; money: ReactNode; children: ReactNode }) {
   return (
     <div className="mt-9 first-of-type:mt-0">
-      <h3 className="flex flex-wrap items-center gap-2.5 text-[19px] font-semibold tracking-[-0.018em]">
+      <h3 className="flex flex-wrap items-center gap-2.5 text-sub font-semibold">
         {name}
         {money}
       </h3>
-      <ul className="mt-2 divide-y divide-foreground/10">{children}</ul>
+      <ul className="mt-2 divide-y divide-border">{children}</ul>
     </div>
   )
 }
@@ -95,18 +95,18 @@ export function VaultRow({
         type="button"
         onClick={onPick}
         aria-current={active ? 'true' : undefined}
-        className="-mx-3 grid w-[calc(100%+24px)] grid-cols-[10px_minmax(0,1fr)] gap-x-4 rounded-2xl px-3 py-4 text-left transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="-mx-3 grid w-[calc(100%+24px)] grid-cols-[10px_minmax(0,1fr)] gap-x-4 rounded-card px-3 py-4 text-left transition-colors duration-150 hover:bg-foreground/[0.05] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span aria-hidden="true" className={cn('mt-[9px] h-2.5 w-2.5 rounded-full border-2', active ? 'border-accent bg-accent dark:border-[#a884ff] dark:bg-[#a884ff]' : 'border-foreground/35')} />
+        <span aria-hidden="true" className={cn('mt-[9px] h-2.5 w-2.5 rounded-full border-2', active ? 'border-accent bg-accent' : 'border-foreground/35')} />
         <span className="min-w-0">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-[17px] font-medium">{name}</span>
-            <span className="font-mono text-[14px] text-foreground/75">{address}</span>
+            <span className="text-body font-medium">{name}</span>
+            <span className="font-mono text-small text-foreground/75">{address}</span>
             {tag}
-            {active && <span className="text-[14px] font-medium text-foreground/75">On screen now</span>}
-            {aside && <span className="basis-full text-[15px] text-foreground/75 xl:ml-auto xl:basis-auto">{aside}</span>}
+            {active && <span className="text-small font-medium text-foreground/75">On screen now</span>}
+            {aside && <span className="basis-full text-small text-foreground/75 xl:ml-auto xl:basis-auto">{aside}</span>}
           </span>
-          {about && <span className="mt-1 block max-w-[78ch] text-[15px] leading-relaxed text-foreground/75">{about}</span>}
+          {about && <span className="mt-1 block max-w-[78ch] text-small text-foreground/75">{about}</span>}
         </span>
       </button>
     </li>

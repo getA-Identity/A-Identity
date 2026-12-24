@@ -51,7 +51,7 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
   const real = v.realMoney || stellarChainFor(v.network)?.testnet !== true
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <VaultReading
         frozen={v.frozen}
         text={h.text}
@@ -90,7 +90,7 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
         foot={
           <dl className="grid gap-x-8 gap-y-4 xl:grid-cols-2">
             <div>
-              <dt className="text-cream/75">Owner</dt>
+              <dt className="text-foreground/75">Owner</dt>
               <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Mono>{v.owner}</Mono>
                 <CopyButton text={v.owner} label="Copy" />
@@ -99,7 +99,7 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
               </dd>
             </div>
             <div>
-              <dt className="text-cream/75">Operator (the agent's key)</dt>
+              <dt className="text-foreground/75">Operator (the agent's key)</dt>
               <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Mono>{v.operator}</Mono>
                 <CopyButton text={v.operator} label="Copy" />
@@ -156,7 +156,7 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
               </span>
             </Field>
             <Field label="Network">
-              Stellar {networkWord(v.network)} <span className="text-foreground/70">({v.network})</span>
+              Stellar {networkWord(v.network)} <span className="text-foreground/75">({v.network})</span>
             </Field>
             <Field label="Token contract">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -187,7 +187,7 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
               </span>
             </Field>
           </Rows>
-          {v.note && <p className="mt-5 text-[15px] text-foreground/75">{v.note}</p>}
+          {v.note && <p className="mt-5 text-small text-foreground/75">{v.note}</p>}
         </Fold>
       </Folds>
     </div>

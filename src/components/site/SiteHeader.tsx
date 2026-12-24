@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion, useMotionValueEvent, useScroll, useTransform } from 'framer-motion'
 import { Lockup } from '../brand/Logo'
-import { useTheme } from '../ThemeProvider'
 import { Button } from '../ui/button'
+import MoodButton from './MoodButton'
 import SiteMenu from './SiteMenu'
 import StopsRow from './StopsRow'
 import { useBarStops } from './barStops'
@@ -64,7 +64,6 @@ function ReadRing({ onEnd }: { onEnd: (end: boolean) => void }) {
 }
 
 export default function SiteHeader() {
-  const { theme } = useTheme()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const [down, setDown] = useState(false)
@@ -116,7 +115,7 @@ export default function SiteHeader() {
   }, [open])
 
   return (
-    <header ref={bar} data-shape={open ? 'open' : down ? 'pill' : 'rest'} data-wide={pathname === '/' || undefined} className={cn('bar', theme === 'dark' && 'dark')}>
+    <header ref={bar} data-shape={open ? 'open' : down ? 'pill' : 'rest'} className="bar">
       <div aria-hidden="true" className="bar-scrim" onClick={() => setOpen(false)} />
       <div className="bar-box">
         <a href="#page" className="bar-skip">
@@ -124,7 +123,8 @@ export default function SiteHeader() {
         </a>
         <div className="bar-row">
           <Link to="/" aria-label={`${APP_NAME} home`} onClick={() => setOpen(false)} className="bar-logo -ml-1 flex min-h-11 shrink-0 items-center rounded-lg">
-            <Lockup height={40} eager alt="" className="max-w-none" />
+            <Lockup height={40} eager alt="" className="on-page max-w-none" />
+            <Lockup height={40} alt="" on="colour" className="on-stage max-w-none" />
           </Link>
 
           <BarLinks pathname={pathname} off={open} />
@@ -136,6 +136,7 @@ export default function SiteHeader() {
             <Button asChild variant="outline" className="min-h-10 px-[18px] max-md:hidden">
               <Link to="/contact">Talk to us</Link>
             </Button>
+            <MoodButton className="md:ml-1" />
             <button
               ref={trigger}
               type="button"
@@ -144,7 +145,7 @@ export default function SiteHeader() {
               aria-controls="site-menu"
               aria-label={open ? 'Close the menu' : 'Open the menu'}
               data-read-all={end || undefined}
-              className="bar-ring md:ml-1"
+              className="bar-ring"
             >
               <ReadRing onEnd={setEnd} />
               <span aria-hidden="true" className="bar-line" />

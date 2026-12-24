@@ -12,3 +12,10 @@ export function splitFirst(text: string): [string, string] {
 }
 
 export const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+
+/**
+ * "14d ago" as a number that stands alone on a block: the count large, the "ago" in the words
+ * under it. Anything else ("just now") stays as it is.
+ */
+export const since = (said: string, what: string): { value: string; label: string } =>
+  said.endsWith(' ago') ? { value: said.slice(0, -4), label: `since ${what}` } : { value: said, label: what }

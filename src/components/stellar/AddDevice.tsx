@@ -39,7 +39,7 @@ export default function AddDevice({ net, disabled, onAdded }: { net: PasskeyNetw
 
   return (
     <div className="grid gap-4">
-      <p className="max-w-[60ch] text-[16px] leading-relaxed text-foreground/80">
+      <p className="max-w-[60ch] text-body text-foreground/80">
         Creates a second passkey (on a phone, a security key or another password manager) and adds it to your smart account as
         its own rule, so either device can sign alone. Your current passkey approves the change. Two passkeys in the same
         synced password manager are one point of failure, not two, so pick a different one.
@@ -67,18 +67,18 @@ export default function AddDevice({ net, disabled, onAdded }: { net: PasskeyNetw
       </div>
       {result && (
         <div className="grid gap-3">
-          {result.ok && <p className="text-[15px] leading-relaxed text-ok">Added as rule {result.ruleId}. Either device can now sign for this account on its own.</p>}
+          {result.ok && <p className="text-small text-ok">Added as rule {result.ruleId}. Either device can now sign for this account on its own.</p>}
           {result.device && <DeviceSummary device={result.device} label={label.trim() || null} />}
           <TxResult net={net} write={result.write} what="The new rule" />
           {!result.ok && result.credentialId && (
-            <p className="text-[15px] leading-relaxed text-warn">
+            <p className="text-small text-warn">
               The new passkey exists on that device, but it is not a signer of this account. You can delete it from the device's
               passkey settings, or try again.
             </p>
           )}
         </div>
       )}
-      {error && <p className="text-[15px] leading-relaxed text-danger">{error}</p>}
+      {error && <p className="text-small text-danger">{error}</p>}
     </div>
   )
 }

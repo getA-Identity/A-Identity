@@ -108,8 +108,8 @@ export function feedbackMailto(draft: FeedbackDraft): string {
 
 /**
  * Pages where the corner button stays away. The deck is presented full screen, live, and the
- * button would sit on every slide.
+ * button would sit on every slide. The sign-in page has one thing to do.
  */
 export function hidesFeedbackWidget(pathname: string): boolean {
-  return pathname === '/deck'
+  return pathname === '/deck' || pathname === '/login'
 }

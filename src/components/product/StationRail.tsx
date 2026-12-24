@@ -34,10 +34,10 @@ export default function StationRail() {
 
   return (
     <div>
-      <div className="mx-auto max-w-[1240px] px-3 sm:px-6">
+      <div>
         <div className="stations" style={{ ['--at' as string]: at }}>
           {STATIONS.map((s, i) => (
-            <span key={s.id} aria-hidden="true" className="station-spot" style={{ left: `${i * 25}%` }}>
+            <span key={s.id} aria-hidden="true" className="station-spot" style={{ ['--n' as string]: i }}>
               <span className="station-back" />
             </span>
           ))}
@@ -61,12 +61,12 @@ export default function StationRail() {
                 aria-controls={`station-${s.id}-text`}
                 tabIndex={at === i ? 0 : -1}
                 onClick={() => setAt(i)}
-                className="station text-cream focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className={`station focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${at === i ? '' : 'station-off'}`}
               >
                 <span className="station-shaft">
-                  <span className="station-lid px-1.5 pt-3 text-center sm:px-5 sm:pt-5 sm:text-left lg:px-6 lg:pt-6">
-                    <span className="block truncate text-[13px] font-semibold leading-tight tracking-[-0.02em] sm:text-xl lg:text-2xl">{s.name}</span>
-                    <span aria-hidden="true" className="station-ask mt-3.5 hidden text-[17px] leading-snug text-cream/85 [text-wrap:balance] lg:block">{s.asks}</span>
+                  <span className="station-lid px-0.5 pt-3 max-sm:tracking-tight max-[359px]:px-0 max-[359px]:tracking-[-0.06em] text-center sm:px-5 sm:pt-5 sm:text-left lg:px-8 lg:pt-8">
+                    <span className="block truncate text-tiny font-semibold sm:text-sub lg:text-title">{s.name}</span>
+                    <span aria-hidden="true" className="station-ask mt-3 hidden text-body leading-snug text-current/85 [text-wrap:balance] lg:block">{s.asks}</span>
                   </span>
                 </span>
                 <span className="station-foot" />
@@ -79,9 +79,9 @@ export default function StationRail() {
           </div>
         </div>
       </div>
-      <Rail className="stations-rail" />
+      <Rail className="stations-rail rail-bleed" />
 
-      <div className="mx-auto grid max-w-[1224px] px-5 pt-14 sm:px-8 sm:pt-16">
+      <div className="grid pt-14 sm:pt-16">
         {STATIONS.map((s, i) => {
           const next = STATIONS[i + 1]
           return (
@@ -92,22 +92,22 @@ export default function StationRail() {
               aria-labelledby={`station-${s.id}`}
               className={`col-start-1 row-start-1 ${at === i ? '' : 'invisible'}`}
             >
-              <h2 className="mb-7 max-w-[24ch] text-[clamp(1.5rem,1.2rem+1.2vw,2rem)] font-semibold leading-[1.12] tracking-[-0.026em] lg:sr-only">{s.asks}</h2>
-              <dl className="grid gap-x-12 gap-y-7 md:grid-cols-3">
+              <h2 className="mb-7 max-w-[24ch] text-title font-semibold lg:sr-only">{s.asks}</h2>
+              <dl className="grid gap-x-[var(--gap)] gap-y-7 md:grid-cols-3">
                 {([['What happens', s.happens], ['What is kept', s.kept], ['What can stop it', s.stops]] as const).map(([k, v]) => (
                   <div key={k}>
-                    <dt className="text-[15px] font-medium text-foreground/70">{k}</dt>
-                    <dd className="mt-1.5 max-w-[38ch] text-[17px] leading-relaxed [text-wrap:pretty]">{v}</dd>
+                    <dt className="text-small font-medium text-foreground/75">{k}</dt>
+                    <dd className="mt-2 max-w-[36ch] text-body [text-wrap:pretty]">{v}</dd>
                   </div>
                 ))}
               </dl>
               <div className="mt-9">
                 {next ? (
-                  <Button variant="secondary" onClick={() => setAt(i + 1)}>
+                  <Button size="lg" onClick={() => setAt(i + 1)}>
                     Roll on to {next.name.toLowerCase()} <ArrowRight size={16} aria-hidden="true" />
                   </Button>
                 ) : (
-                  <Button asChild variant="secondary">
+                  <Button asChild size="lg">
                     <Link to="/explorer">
                       Try it on a real agent <ArrowRight size={16} aria-hidden="true" />
                     </Link>
@@ -115,17 +115,17 @@ export default function StationRail() {
                 )}
               </div>
               <Folds className="mt-10">
-                <Fold title={`The parts behind ${s.name.toLowerCase()}`} aside={s.standard} size="sm">
-                  <dl className="grid gap-x-10 gap-y-5 sm:grid-cols-3">
+                <Fold className="[&>div]:max-w-none [&>div]:pr-0" title={`The parts behind ${s.name.toLowerCase()}`} aside={s.standard} size="sm">
+                  <dl className="grid gap-x-[var(--gap)] gap-y-6 md:grid-cols-3">
                     {s.parts.map((p) => (
                       <div key={p.name}>
-                        <dt className="text-[17px] font-semibold leading-snug text-foreground">{p.name}</dt>
-                        <dd className="mt-1 text-[16px] leading-relaxed">{p.text}</dd>
-                        <dd className="mt-1 font-mono text-[13px] text-foreground/70">{p.meta}</dd>
+                        <dt className="text-body font-semibold text-foreground">{p.name}</dt>
+                        <dd className="mt-1 text-small">{p.text}</dd>
+                        <dd className="mt-1 font-mono text-tiny text-foreground/75">{p.meta}</dd>
                       </div>
                     ))}
                   </dl>
-                  <p className="mt-5 font-mono text-[13px] text-foreground/70">{s.ref}</p>
+                  <p className="mt-5 font-mono text-tiny text-foreground/75">{s.ref}</p>
                 </Fold>
               </Folds>
             </div>

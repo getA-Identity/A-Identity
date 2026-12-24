@@ -38,9 +38,9 @@ export const NAV_MAIN: readonly NavLink[] = [
 
 /** The large links of the menu, each with the half-sentence that says why to press it. */
 export const MENU_MAIN: readonly (NavLink & { desc: string })[] = [
-  { label: 'Check a payee', href: '/check', desc: 'Free, no account' },
+  { label: 'Check a receiver', href: '/check', desc: 'Free, no account' },
   { label: 'Questions', href: '/faq', desc: 'Short answers first' },
-  { label: 'Proof', href: '/proof', desc: 'Every claim, with its transaction' },
+  { label: 'Proof', href: '/proof', desc: 'Every payment, with its receipt' },
   { label: 'Blog', href: '/blog', desc: 'Notes from the build' },
   { label: 'Contact', href: '/contact', desc: 'Write, or book a call' },
 ]
@@ -52,10 +52,10 @@ export const MENU_MORE: readonly NavMenuGroup[] = [
   {
     label: 'Product',
     items: [
-      { label: 'Explorer', href: '/explorer' },
-      { label: 'For agents', href: '/intro' },
-      { label: 'Architecture', href: '/architecture' },
-      { label: 'Use cases', href: '/use-cases/know-your-agent' },
+      { label: 'Look up an agent', href: '/explorer' },
+      { label: 'Connect your agent', href: '/intro' },
+      { label: 'How it is built', href: '/architecture' },
+      { label: 'Stories', href: '/use-cases/know-your-agent' },
     ],
   },
   {
@@ -73,7 +73,7 @@ export const MENU_MORE: readonly NavMenuGroup[] = [
       { label: 'Docs', href: DOCS_URL, external: true },
       { label: 'Quickstart', href: `${DOCS_URL}/developers/quickstart`, external: true },
       { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, external: true },
-      { label: 'Agent manifest', href: `${DOCS_URL}/developers/agent-manifest`, external: true },
+      { label: 'For AI readers', href: `${DOCS_URL}/developers/agent-manifest`, external: true },
     ],
   },
   {
@@ -96,36 +96,34 @@ export type FooterColumn = { title: string; links: FooterLink[] }
  *
  * Trimmed deliberately. The footer used to repeat the entire top nav, eighteen links
  * over three columns, which is how a footer stops being read. What went: the docs
- * deep links a reader reaches from Docs itself (Reputation, Agent Manifest),
- * each of which is still one hover away in the navbar dropdowns. What stayed: every
- * page that only exists here, and the live-proof index, because an honest-status claim
- * that is hard to find is not much of a claim.
+ * deep links a reader reaches from Docs itself. What stayed: every page that only exists
+ * here, and the proof index, because an honest-status claim that is hard to find is not
+ * much of a claim.
  *
- * Protocol points into the docs site (external); Developers and Company are mostly
- * pages on this site.
+ * Every label says what you do there, in words a buyer knows. The names of the standards
+ * (ERC-8004, x402, MCP) are the docs' business.
  */
 export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   {
-    title: 'Protocol',
+    title: 'Product',
     links: [
-      { label: 'Verify (ERC-8004)', href: `${DOCS_URL}/protocols/erc-8004`, external: true },
-      { label: 'Pay (x402)', href: `${DOCS_URL}/protocols/x402`, external: true },
-      { label: 'Connect (MCP)', href: `${DOCS_URL}/protocols/mcp`, external: true },
+      { label: 'Check a receiver', href: '/check' },
+      { label: 'Look up an agent', href: '/explorer' },
+      // One link, not two. The footer used to carry a separate entry per proof surface,
+      // which meant the evidence for eight chains was reachable only if you already knew
+      // which two to click. /proof is the index over all of them, and it links onward to
+      // the surfaces that live elsewhere (the X Layer record, the Celo log).
+      { label: 'Proof', href: '/proof' },
+      { label: 'Questions', href: '/faq' },
     ],
   },
   {
     title: 'Developers',
     links: [
       { label: 'Docs', href: DOCS_URL, external: true },
+      { label: 'Connect your agent', href: '/intro' },
       { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, external: true },
-      { label: 'Trust Explorer', href: '/explorer' },
-      { label: 'Check', href: '/check' },
-      { label: 'For agents', href: '/intro' },
-      // One link, not two. The footer used to carry a separate entry per proof surface,
-      // which meant the evidence for eight chains was reachable only if you already knew
-      // which two to click. /proof is the index over all of them, and it links onward to
-      // the surfaces that live elsewhere (the X Layer record, the Celo log).
-      { label: 'Live proof', href: '/proof' },
+      { label: 'How it is built', href: '/architecture' },
     ],
   },
   {
@@ -134,7 +132,6 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Manifesto', href: '/manifesto' },
       { label: 'Roadmap', href: '/roadmap' },
       { label: 'Blog', href: '/blog' },
-      { label: 'FAQ', href: '/faq' },
       { label: 'Brand', href: '/brand' },
       { label: 'Contact', href: '/contact' },
       { label: 'Privacy and terms', href: '/privacy' },

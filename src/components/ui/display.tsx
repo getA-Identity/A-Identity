@@ -1,22 +1,37 @@
-import type { ElementType, ReactNode } from 'react'
+import { Fragment, type CSSProperties, type ElementType, type ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 
 /**
- * The heading scale: one family, real weights, three sizes with real distance between them.
- *
- * The sizes are fluid rather than breakpoint-stepped, so a heading is proportionate at every
- * width instead of snapping between two wrong sizes. Tracking tightens as size grows, which
- * is what large type needs and small type does not. The home page's headline has its own,
- * larger step because it is the only one that shares a screen with the scene.
+ * The heading scale: one family, real weights, and steps with real distance between them. The
+ * sizes, their line heights and their tracking are the site's type tokens (@theme in index.css);
+ * this file only says which heading takes which.
  */
 const SIZES = {
-  /** Once per page: the page's own title. */
-  display: 'text-[clamp(2.375rem,1.55rem+3.3vw,4rem)] leading-[1.02] tracking-[-0.035em]',
-  /** Opens a section. */
-  section: 'text-[clamp(1.875rem,1.35rem+2.1vw,3rem)] leading-[1.06] tracking-[-0.03em]',
-  /** Inside a section, above a group. */
-  sub: 'text-[clamp(1.25rem,1.14rem+0.5vw,1.625rem)] leading-[1.2] tracking-[-0.018em]',
+  /** The page's own title, once per page. */
+  display: 'text-display',
+  /** Opens a floor. */
+  section: 'text-section',
+  /** Names a block or a group. */
+  title: 'text-title',
+  /** Names a row or a small part. */
+  sub: 'text-sub',
 } as const
+
+/** A heading whose words stand up one after another when you reach it (site/Arrivals, frame.css). */
+export function Words({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(' ').map((w, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span>
+            <span style={{ '--w': i } as CSSProperties}>{w}</span>
+          </span>
+        </Fragment>
+      ))}
+    </>
+  )
+}
 
 export function DisplayHeading({
   children,
@@ -27,28 +42,21 @@ export function DisplayHeading({
 }: {
   children: ReactNode
   size?: keyof typeof SIZES
-  /** Defaults to h1 for display and h2 otherwise. Set it when the outline needs something else. */
+  /** Defaults to h1 for display and h2 for a floor, h3 below that. */
   as?: ElementType
   className?: string
   id?: string
 }) {
   const Tag = (as ?? (size === 'display' ? 'h1' : size === 'section' ? 'h2' : 'h3')) as ElementType
+  const rising = size === 'section' && typeof children === 'string'
   return (
-    <Tag
-      id={id}
-      className={cn('font-semibold text-foreground', SIZES[size], className)}
-      style={{ fontFamily: 'var(--font-heading)', textWrap: 'balance' }}
-    >
-      {children}
+    <Tag id={id} className={cn('font-semibold text-foreground [text-wrap:balance]', SIZES[size], rising && 'words', className)}>
+      {rising ? <Words text={children} /> : children}
     </Tag>
   )
 }
 
-/**
- * The small label above a heading. Carries the section's category, never a sentence: if it
- * needs a verb it belongs in the heading. Plain words in the accent colour; the old version
- * was a bordered capsule in capitals, which gave every section a second button-shaped thing.
- */
+/** The small line above a heading: its category, never a sentence. */
 export function Eyebrow({
   icon: Icon,
   children,
@@ -60,21 +68,14 @@ export function Eyebrow({
   className?: string
 }) {
   return (
-    <p className={cn('inline-flex w-fit items-center gap-2 text-[15px] font-medium text-accent dark:text-[#b79cff]', className)}>
+    <p className={cn('inline-flex w-fit items-center gap-2 text-small font-medium text-accent', className)}>
       {Icon && <Icon size={17} strokeWidth={2} aria-hidden="true" />}
       {children}
     </p>
   )
 }
 
-/**
- * The paragraph under a heading. Capped at a readable measure rather than the container
- * width, because a lede that runs the full page is a lede nobody finishes.
- */
+/** The paragraph under a heading. Capped at a readable measure rather than the frame's width. */
 export function Lede({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return (
-    <p className={cn('max-w-[52ch] text-[clamp(1.0625rem,1rem+0.35vw,1.25rem)] leading-[1.55] text-foreground/75 [text-wrap:pretty]', className)}>
-      {children}
-    </p>
-  )
+  return <p className={cn('max-w-[52ch] text-lead text-foreground/75 [text-wrap:pretty]', className)}>{children}</p>
 }

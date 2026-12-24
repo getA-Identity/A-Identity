@@ -13,7 +13,7 @@ const TONE = {
 export function Notice({ tone = 'plain', title, children, action, className, role }: { tone?: keyof typeof TONE; title?: ReactNode; children?: ReactNode; action?: ReactNode; className?: string; role?: 'status' | 'alert' }) {
   const { box, icon, Icon } = TONE[tone]
   return (
-    <div role={role} className={cn('flex gap-3.5 rounded-[20px] px-5 py-4 text-[16px] leading-relaxed', box, className)}>
+    <div role={role} className={cn('flex gap-3.5 rounded-card px-5 py-4 text-body leading-relaxed', box, className)}>
       <Icon size={20} aria-hidden="true" className={cn('mt-[3px] shrink-0', icon)} />
       <div className="min-w-0 flex-1">
         {title && <p className="font-semibold">{title}</p>}

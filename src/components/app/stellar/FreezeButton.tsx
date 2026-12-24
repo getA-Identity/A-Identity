@@ -56,7 +56,7 @@ export default function FreezeButton({
           )}
           {busy ? `${step ? STEP_LABEL[step] : 'Working'}...` : next ? 'Freeze the vault' : 'Unfreeze the vault'}
         </Button>
-        <p className="text-[15px] leading-relaxed text-foreground/75">
+        <p className="text-small text-foreground/75">
           {frozen
             ? 'Frozen on-chain: every agent payment reverts. Unfreezing lets the policy decide again.'
             : 'Freezing stops every agent payment on-chain, not just on our server. Your wallet prompt is the confirmation.'}

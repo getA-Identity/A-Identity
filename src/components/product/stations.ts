@@ -50,7 +50,7 @@ export const STATIONS: readonly Station[] = [
     name: 'Payment',
     asks: 'How does the money actually move?',
     happens: 'The seller answers a call with a price. The buyer signs, pays in stablecoins, and only then gets what it asked for.',
-    kept: 'What was asked, the price, and the transaction behind it.',
+    kept: 'Which tool was called, the price, and the transaction behind it.',
     stops: 'A price the buyer does not sign, or a payment that does not verify: the call is not served. A job in escrow can be disputed and refunded.',
     standard: 'x402',
     ref: 'x402 on Arc Mainnet: eip155:5042',

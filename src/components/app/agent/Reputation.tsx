@@ -35,7 +35,7 @@ function ScoreRail({ score }: { score: number | null }) {
   return (
     <div className="relative px-[22px]" aria-hidden="true">
       <div className="relative h-11">
-        <Rail height={14} className="absolute left-0 top-1/2 -translate-y-1/2 rounded-[4px]" />
+        <Rail height={14} className="absolute left-0 top-1/2 -translate-y-1/2 rounded" />
         {STOPS.map((l) => {
           const passed = score != null && score >= l.threshold
           return (
@@ -63,7 +63,7 @@ function ScoreRail({ score }: { score: number | null }) {
           </motion.div>
         )}
       </div>
-      <div className="relative mt-2 h-12 text-[15px] leading-snug">
+      <div className="relative mt-2 h-12 text-small leading-snug">
         {STOPS.map((l) => (
           <span key={l.threshold} className={cn('absolute -translate-x-1/2 text-center', score != null && score >= l.threshold ? 'text-foreground' : 'text-foreground/75')} style={{ left: `${l.threshold / 10}%` }}>
             <span className="block tabular-nums">{l.threshold}</span>
@@ -134,29 +134,29 @@ export default function Reputation({
   const projectedTop = next && roster && n > 0 ? Math.max(1, Math.ceil(((roster.filter((v) => v >= next.threshold).length + 1) / n) * 100)) : null
 
   return (
-    <Panel>
+    <Panel className="rise">
       <div data-tour="level">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <div>
-            <DisplayHeading size="sub" as="h2">
+            <DisplayHeading size="title" as="h2">
               Reputation
             </DisplayHeading>
             {loading ? (
               <Skeleton className="mt-3 h-12 w-36" />
             ) : (
               <p className="mt-3 flex items-baseline gap-2.5">
-                <span className="text-[clamp(2.75rem,2.2rem+2.2vw,4rem)] font-semibold leading-[0.95] tracking-[-0.045em] tabular-nums">{score ?? 'None'}</span>
-                {score != null && <span className="text-[17px] text-foreground/75">of 1000</span>}
+                <span className="text-figure font-semibold tabular-nums">{score ?? 'None'}</span>
+                {score != null && <span className="text-body text-foreground/75">of 1000</span>}
               </p>
             )}
           </div>
           {!loading && score != null && (
-            <p className="text-[17px] sm:text-right">
+            <p className="text-body sm:text-right">
               <span className="font-medium">
                 Level {levelIdx + 1}, {level.name}
               </span>
               {topPct != null && (
-                <span className="block text-[15px] text-foreground/75">
+                <span className="block text-small text-foreground/75">
                   Top {topPct}% of {n} live agents
                 </span>
               )}
@@ -166,11 +166,11 @@ export default function Reputation({
 
         <div className="mt-8">
           <ScoreRail score={loading ? null : score} />
-          {!loading && score == null && <p className="text-[15px] text-foreground/75">{missing}</p>}
+          {!loading && score == null && <p className="text-small text-foreground/75">{missing}</p>}
         </div>
 
         {owned && !loading && next && score != null && (
-          <p className="mt-4 max-w-[62ch] text-base leading-relaxed text-foreground/80">
+          <p className="mt-4 max-w-[62ch] text-body text-foreground/80">
             <b className="font-semibold text-foreground">{next.threshold - score} points</b> to level {levelIdx + 2}, {next.name}.
             {passCount > 0 && ` That run passes ${passCount} more agent${passCount === 1 ? '' : 's'}.`}
             {projectedTop != null && (topPct == null || projectedTop < topPct) && ` It puts this agent in the top ${projectedTop}%.`} Settle real payments and pass validations to climb.
@@ -179,22 +179,22 @@ export default function Reputation({
       </div>
 
       <div data-tour="scores" className="mt-9">
-        <h3 className="text-[17px] font-semibold">What the score is made of</h3>
+        <h3 className="text-sub font-semibold">What the score is made of</h3>
         <dl className="mt-4 grid gap-x-7 gap-y-6 sm:grid-cols-3 xl:gap-x-10">
           {PARTS.map(({ key, label, max, from }) => {
             const value = breakdown[key]
             return (
               <div key={key}>
                 <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-[17px] font-medium">{label}</dt>
-                  <dd className="text-[15px] tabular-nums text-foreground/75">
+                  <dt className="text-body font-medium">{label}</dt>
+                  <dd className="text-small tabular-nums text-foreground/75">
                     {loading ? <Skeleton className="h-5 w-20" /> : score == null ? 'None' : <><b className="font-semibold text-foreground">{value}</b> of {max}</>}
                   </dd>
                 </div>
-                <div aria-hidden="true" className="mt-2 h-2.5 overflow-hidden rounded-full bg-foreground/[0.09]">
-                  <div className="h-full rounded-full bg-ink dark:bg-[#8494a5]" style={{ width: loading || score == null ? 0 : `${Math.max(0, Math.min(100, (value / max) * 100))}%` }} />
+                <div aria-hidden="true" className="mt-2 h-2.5 overflow-hidden rounded-full bg-foreground/[0.1]">
+                  <div className="h-full rounded-full draw-line bg-foreground" style={{ width: loading || score == null ? 0 : `${Math.max(0, Math.min(100, (value / max) * 100))}%` }} />
                 </div>
-                <p className="mt-2 text-[15px] text-foreground/75">{from}</p>
+                <p className="mt-2 text-small text-foreground/75">{from}</p>
               </div>
             )
           })}
@@ -211,7 +211,7 @@ export default function Reputation({
                     {l.milestone}
                     {!loading && score != null && <span className="font-normal text-foreground/75">, {score >= l.threshold ? 'reached' : `${l.threshold - score} points away`}</span>}
                   </p>
-                  <p className="text-base">{l.info}</p>
+                  <p className="text-body">{l.info}</p>
                 </li>
               ))}
             </ul>

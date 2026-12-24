@@ -32,8 +32,9 @@ const GROUPS: Group[] = [
     items: [
       {
         q: `What is A-Identity?`,
-        a: `A-Identity is an identity and payment layer for AI agents. It gives every agent:`,
-        bullets: [`A verified identity`, `Clear permissions`, `A payment wallet`, `A record of its actions`],
+        a: `A-Identity looks at who gets the money just before your AI agent pays. It answers OK to pay, be careful, or don't pay, and gives the reason.`,
+        bullets: [`We never hold your money`, `The final decision is yours`, `Every paid check leaves a receipt`],
+        after: `Your agent can also have its own ID and its own spending limits here.`,
       },
       {
         q: `Why do agents need identity?`,
@@ -72,12 +73,13 @@ const GROUPS: Group[] = [
       },
       {
         q: `What decisions can the system return?`,
-        a: `There are three possible results:`,
+        a: `There are three answers:`,
         bullets: [
-          `Allow: the action is within the rules.`,
-          `Ask: a person must approve it.`,
-          `Block: the action is not allowed.`,
+          `OK to pay: we found nothing against it.`,
+          `Be careful: a person should look first.`,
+          `Don't pay: there is a clear reason to stop.`,
         ],
+        after: `If we cannot read enough, we say so. No answer is never an OK. Your own limits decide in the same three ways: the payment goes through, waits for a person, or is stopped.`,
       },
       {
         q: `When is human approval needed?`,

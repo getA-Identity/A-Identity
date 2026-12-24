@@ -1,18 +1,18 @@
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowUpRight, Github, Moon, Sun } from 'lucide-react'
+import { ArrowUpRight, Github } from 'lucide-react'
 import DiscordIcon from '../icons/DiscordIcon'
 import XIcon from '../icons/XIcon'
 import LinkedInIcon from '../icons/LinkedInIcon'
 import YouTubeIcon from '../icons/YouTubeIcon'
-import { useTheme } from '../ThemeProvider'
 import { Button } from '../ui/button'
+import MoodPicker from './MoodPicker'
 import { Coin } from './Rail'
 import { useGlide } from './useGlide'
 import { MENU_MAIN, MENU_MORE, SOCIALS, type NavLink } from '../../lib/brand'
 
 /**
  * What the bar holds when it is open: five pages with the reason to go there, everything else
- * the site has in four short lists, and the light. The bar around it (SiteHeader) opens and
+ * the site has in four short lists, and the five moods. The bar around it (SiteHeader) opens and
  * closes; this is only what is inside.
  */
 const SOCIAL = [
@@ -35,36 +35,6 @@ function Small({ link, onFollow }: { link: NavLink; onFollow: () => void }) {
     <Link to={link.href} onClick={onFollow} className={cls}>
       {link.label}
     </Link>
-  )
-}
-
-/** Light or dark, as two words you can read instead of one picture you have to guess. */
-function Light() {
-  const { theme, setTheme } = useTheme()
-  const { row, light, follow } = useGlide<HTMLDivElement>(theme)
-  return (
-    <div ref={row} role="group" aria-label="Colours" className="relative flex" {...follow}>
-      <span ref={light} aria-hidden="true" className="glide" />
-      {(
-        [
-          ['light', 'Light', Sun],
-          ['dark', 'Dark', Moon],
-        ] as const
-      ).map(([t, word, Icon]) => (
-        <button
-          key={t}
-          type="button"
-          data-glide
-          aria-pressed={theme === t}
-          aria-current={theme === t || undefined}
-          onClick={() => setTheme(t)}
-          className={`relative inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-[15px] transition-colors duration-150 hover:text-foreground ${theme === t ? 'text-foreground' : 'text-foreground/70'} ${ring}`}
-        >
-          <Icon size={16} aria-hidden="true" />
-          {word}
-        </button>
-      ))}
-    </div>
   )
 }
 
@@ -131,7 +101,7 @@ export default function SiteMenu({ onFollow }: { onFollow: () => void }) {
         <div aria-hidden="true" className="mx-3 mt-4 h-px bg-foreground/10" />
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-2">
           <span className="flex items-center">
-            <Light />
+            <MoodPicker className="-ml-0.5" />
             {/* Between a phone and a wide window the bar has no room for it. */}
             <Link to="/login" onClick={onFollow} className="bar-link max-md:hidden lg:hidden">
               Sign in

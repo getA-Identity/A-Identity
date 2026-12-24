@@ -1,8 +1,16 @@
-import { type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useInView, useReducedMotion } from 'framer-motion'
+import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ChainLogo from '../app/ChainLogo'
-import { Rail } from '../site/Rail'
+import { nth } from '../site/Band'
+import { Coin, Rail } from '../site/Rail'
+import { Button } from '../ui/button'
+import { driven } from '../../lib/motion'
+import { ago } from '../../lib/format'
 import { cn } from '../../lib/utils'
+import { type Newest } from './newest'
+import { OutLink, Toggle } from './parts'
 import { marksOf, onRuler, type Tower } from './sky'
 
 /**
@@ -12,6 +20,9 @@ import { marksOf, onRuler, type Tower } from './sky'
  * shows that each step up is ten times as many, a network with no payment lies flat instead of
  * disappearing, and one whose log gave no answer is an outlined empty place. The switch takes
  * our own payments away, and what is left standing is what other people paid.
+ *
+ * Press a block and it lights up, the token rolls over to it, and what is behind its height is
+ * said under it. The name of a network is a plain link to its page, in the saved page too.
  */
 const VIEWS = [
   { id: 'all', label: 'All payments' },
@@ -32,113 +43,187 @@ function whose(t: Tower): string {
 }
 
 function said(t: Tower): string {
-  const page = t.page ? '. Open its page.' : '.'
-  if (t.state !== 'ok') return `${t.name}: ${whose(t).toLowerCase()}${page}`
+  if (t.state !== 'ok') return `${t.name}: ${whose(t).toLowerCase()}. Show what is behind it.`
   const own = t.external === null ? '' : `, ${nf.format(t.count - t.external)} from our own wallets and ${nf.format(t.external)} from others`
   const cap = t.cappedAt ? `, the newest ${nf.format(t.cappedAt)} its log keeps` : ''
-  return `${t.name}: ${nf.format(t.count)} ${t.count === 1 ? 'payment' : 'payments'} settled${cap}${own}${page}`
+  return `${t.name}: ${nf.format(t.count)} ${t.count === 1 ? 'payment' : 'payments'} settled${cap}${own}. Show what is behind it.`
 }
 
-function Column({ tower: t, view, top, i }: { tower: Tower; view: SkyView; top: number; i: number }) {
+const big = 'block text-title font-semibold tabular-nums xl:text-section xl:leading-none'
+
+function Column({ tower: t, view, top, i, on, onPick }: { tower: Tower; view: SkyView; top: number; i: number; on: boolean; onPick: () => void }) {
   const n = view === 'all' ? t.count : t.external
   const state = t.state !== 'ok' ? t.state : n === null ? 'none' : n === 0 ? 'zero' : 'up'
-  const inner = (
-    <>
-      <span className="sky-shaft block">
+  const name = <span className="mt-3 block text-body font-semibold leading-tight">{t.name}</span>
+  return (
+    <li>
+      <button type="button" aria-pressed={on} aria-label={said(t)} onClick={onPick} className="group sky-shaft">
         {(state === 'wait' || state === 'none') && (
-          <span className={cn('sky-over grid h-[var(--sky-base)] place-items-center rounded-t-[22px] border-2 border-b-0 border-dashed border-foreground/35 px-2 text-center text-[15px] leading-tight text-foreground/75', state === 'wait' && 'motion-safe:animate-pulse')}>
-            {state === 'wait' ? 'Reading' : 'No answer'}
+          <span className={cn('sky-over block rounded-t-card border-2 border-b-0 border-dashed border-foreground/40 px-2 text-center text-small leading-tight', state === 'wait' && 'motion-safe:animate-pulse')}>{state === 'wait' ? 'Reading' : 'No answer'}</span>
+        )}
+        {state === 'zero' && (
+          <span className="sky-over block text-center">
+            <span className={big}>0</span>
           </span>
         )}
-        {state === 'zero' && <span className="sky-over pb-5 text-center text-[clamp(1.625rem,1.1rem+1.5vw,2.625rem)] font-semibold leading-none tracking-[-0.04em]">0</span>}
-        <span
-          data-state={state}
-          className="sky-block block bg-ink px-2 pt-5 text-center text-cream group-hover:bg-[#213549] dark:bg-block dark:group-hover:bg-[#24384b]"
-          style={{ ['--t' as string]: state === 'up' ? onRuler(n ?? 0, top) : 0, ['--i' as string]: i }}
-        >
+        <span data-state={state} className={cn('sky-block tone block px-2 pt-5 text-center', on ? 'tone-violet' : 'tone-ink group-hover:bg-row')} style={{ ...nth(i), ['--t' as string]: state === 'up' ? onRuler(n ?? 0, top) : 0 }}>
           {state === 'up' && (
             <>
-              <span className="block text-[clamp(1.625rem,1.1rem+1.5vw,2.625rem)] font-semibold leading-none tracking-[-0.045em]">
+              <span className={big}>
                 {t.partial && '> '}
                 {nf.format(n ?? 0)}
               </span>
-              <span className="mt-1.5 block text-[15px] leading-tight text-cream/80">{n === 1 ? 'payment' : 'payments'}</span>
+              <span className="mt-1.5 block text-small leading-tight opacity-85">{n === 1 ? 'payment' : 'payments'}</span>
             </>
           )}
         </span>
-      </span>
-      <span className="mt-9 flex flex-col items-center px-1 text-center">
-        <ChainLogo id={t.chain} size={44} />
-        <span className="mt-2.5 text-[17px] font-semibold leading-tight tracking-[-0.012em] underline decoration-transparent decoration-1 underline-offset-4 transition-colors duration-150 group-hover:decoration-current">{t.name}</span>
-        <span className="mt-1 text-[15px] leading-snug text-foreground/75">{whose(t)}</span>
-        {t.cappedAt && <span className="text-[15px] leading-snug text-foreground/75">newest {nf.format(t.cappedAt)} kept</span>}
-      </span>
-    </>
-  )
-  return (
-    <li>
-      {t.page ? (
-        <Link to={`/proof/${t.page}`} aria-label={said(t)} className="group block rounded-[22px] pb-3 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring">
-          {inner}
-        </Link>
-      ) : (
-        <div className="group block pb-3">{inner}</div>
-      )}
+      </button>
+      <div className="mt-10 px-1 text-center">
+        {t.page ? (
+          <Link to={`/proof/${t.page}`} className="group block rounded-card underline decoration-transparent decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-current focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+            <ChainLogo id={t.chain} size={44} className="mx-auto" />
+            {name}
+          </Link>
+        ) : (
+          <>
+            <ChainLogo id={t.chain} size={44} className="mx-auto" />
+            {name}
+          </>
+        )}
+        <span className="mt-1 block text-small leading-snug text-foreground/75">{whose(t)}</span>
+        {t.cappedAt && <span className="block text-small leading-snug text-foreground/75">newest {nf.format(t.cappedAt)} kept</span>}
+      </div>
     </li>
   )
 }
 
-export default function Skyline({ towers, view, onView, title, text }: { towers: readonly Tower[]; view: SkyView; onView: (view: SkyView) => void; title: ReactNode; text: ReactNode }) {
-  const top = Math.max(1, ...towers.map((t) => t.count))
+/** One number behind a height. What the log does not tell apart is said in words. */
+function Part({ value, children }: { value: string; children: ReactNode }) {
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-7">
-        <div>
+      <dt className="sr-only">{children}</dt>
+      <dd>
+        <span className="block text-title font-semibold tabular-nums sm:text-section sm:leading-none">{value}</span>
+        <span aria-hidden="true" className="mt-2.5 block text-small leading-snug opacity-85">
+          {children}
+        </span>
+      </dd>
+    </div>
+  )
+}
+
+/** What is behind the block that is lit. */
+function Behind({ tower: t, newest, who }: { tower: Tower; newest?: Newest; who: (n: Newest) => string }) {
+  const ok = t.state === 'ok'
+  const none = t.state === 'none' ? 'No answer' : '...'
+  const others = ok ? (t.external === null ? 'Not told apart' : nf.format(t.external)) : none
+  const own = ok ? (t.external === null ? 'Not told apart' : nf.format(t.count - t.external)) : none
+  return (
+    <div aria-live="polite" className="tone tone-violet mt-[var(--head)] rounded-panel p-6 sm:p-8">
+      <div key={t.chain} className="receipt grid gap-x-[var(--gap)] gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center">
+        <div className="flex items-center gap-4">
+          <ChainLogo id={t.chain} size={44} />
+          <div>
+            <p className="text-title font-semibold">{t.name}</p>
+            {(t.cappedAt || t.count === 0) && <p className="text-small opacity-85">{t.cappedAt ? `The newest ${nf.format(t.cappedAt)} rows its log keeps` : whose(t)}</p>}
+          </div>
+        </div>
+        <dl className="grid grid-cols-3 gap-x-4 lg:gap-x-[var(--gap)]">
+          <Part value={ok ? `${t.partial ? '> ' : ''}${nf.format(t.count)}` : none}>{t.count === 1 ? 'payment settled' : 'payments settled'}</Part>
+          <Part value={own}>from our own wallets</Part>
+          <Part value={others}>from other people</Part>
+        </dl>
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-border pt-6 lg:col-span-2">
+          <p className="text-body">
+            {newest ? (
+              <>
+                Newest: {newest.amount} for {newest.tool}, {ago(newest.ts)}, {who(newest).toLowerCase()}.{' '}
+                {newest.href && (
+                  <OutLink href={newest.href} mono={false}>
+                    Open the transaction
+                  </OutLink>
+                )}
+              </>
+            ) : t.state === 'none' ? (
+              'Its log gave no answer just now, which is not a zero. This page asks again every minute.'
+            ) : (
+              'Its newest payment loads live from the log.'
+            )}
+          </p>
+          {t.page && (
+            <Button asChild>
+              <Link to={`/proof/${t.page}`}>
+                Open the {t.name} page <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function Skyline({ towers, view, onView, title, text, newest, who }: { towers: readonly Tower[]; view: SkyView; onView: (view: SkyView) => void; title: ReactNode; text: ReactNode; newest: readonly Newest[]; who: (n: Newest) => string }) {
+  const top = Math.max(1, ...towers.map((t) => t.count))
+  const [picked, setPicked] = useState<Tower['chain'] | null>(null)
+  const at = Math.max(0, towers.findIndex((t) => t.chain === picked))
+  const lit = towers[at]
+
+  // The blocks come up from the rail one after another when the visitor reaches them. They go
+  // down only while they are out of sight, and never in the saved page.
+  const place = useRef<HTMLDivElement>(null)
+  const seen = useInView(place, { once: true, amount: 0.35 })
+  const reduced = useReducedMotion() ?? false
+  const [low, setLow] = useState(false)
+  useEffect(() => {
+    if (reduced || driven()) return
+    const r = place.current?.getBoundingClientRect()
+    if (r && r.top > window.innerHeight * 0.8) setLow(true)
+  }, [reduced])
+
+  return (
+    <div>
+      <div className="grid-12 items-end !gap-y-7">
+        <div className="lg:col-span-8">
           {title}
           {text}
         </div>
-        <div>
-          <div role="group" aria-label="Which payments the blocks show" className="inline-flex rounded-full bg-foreground/[0.07] p-1">
-            {VIEWS.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                aria-pressed={view === v.id}
-                onClick={() => onView(v.id)}
-                className={cn(
-                  'min-h-11 rounded-full px-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:px-5',
-                  view === v.id ? 'bg-foreground text-background' : 'text-foreground/80 hover:text-foreground',
-                )}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-          <p aria-live="polite" className="mt-3 text-[15px] leading-snug text-foreground/75 lg:text-right">
-            {view === 'all' ? 'The payments we made ourselves are in here too.' : 'Ours are taken away. A flat block is a real zero.'}
-          </p>
+        <div className="lg:col-span-4 lg:justify-self-end">
+          <Toggle label="Which payments the blocks show" value={view} options={VIEWS} onChange={onView} />
         </div>
       </div>
 
-      <div className="sky mt-8">
+      <div ref={place} data-low={(low && !seen) || undefined} className="sky mt-10" style={{ ['--n' as string]: towers.length, ['--at' as string]: at } as CSSProperties}>
         <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[var(--sky-h)]">
           {marksOf(top).map((n) => (
             <span key={n} className="sky-line" style={{ ['--at' as string]: onRuler(n, top) }}>
-              <span className="absolute bottom-1 right-0 hidden bg-background pl-2 sm:block text-sm text-foreground/75">{nf.format(n)}</span>
+              <span className="absolute bottom-1 right-0 hidden text-tiny text-foreground/75 sm:block">{nf.format(n)}</span>
             </span>
           ))}
         </div>
         <div className="sky-rail">
           <Rail height={20} />
         </div>
-        <ul aria-label="Settled payments by network" className="sky-row no-scrollbar -mx-5 px-5 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
-          {towers.map((t, i) => (
-            <Column key={t.chain} tower={t} view={view} top={top} i={i} />
-          ))}
-        </ul>
+        <div className="sky-row no-scrollbar">
+          <div className="sky-track">
+            <ul aria-label="Settled payments by network" className="sky-places">
+              {towers.map((t, i) => (
+                <Column key={t.chain} tower={t} view={view} top={top} i={i} on={i === at} onPick={() => setPicked(t.chain)} />
+              ))}
+            </ul>
+            <span aria-hidden="true" className="sky-token">
+              <span>
+                <Coin size={60} className="h-full w-full" />
+              </span>
+            </span>
+          </div>
+        </div>
       </div>
-      <p className="mt-6 max-w-[62ch] text-[15px] leading-relaxed text-foreground/75">
-        How the height works: each dashed line is ten times the one under it, and a single payment is the shortest block. Zero lies flat. A dashed outline means the log gave no answer, which is not a zero.
+
+      {lit && <Behind tower={lit} newest={newest.find((n) => n.chain === lit.chain)} who={who} />}
+
+      <p className="mt-6 max-w-[68ch] text-small text-foreground/80">
+        <span aria-live="polite">{view === 'all' ? 'The payments we made ourselves are in here too.' : 'Our own payments are taken away. A flat block is a real zero.'}</span> Each dashed line is ten times the one under it, and a single payment is the shortest block. Zero lies flat. A dashed outline means the log gave no answer, which is not a zero.
       </p>
     </div>
   )

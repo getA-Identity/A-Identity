@@ -42,8 +42,8 @@ export default function CirclePolicyPanel({ agentId }: { agentId?: string }) {
   if (!agentId || !plan || plan.error) return null
 
   return (
-    <Panel padding="none" className="px-5 sm:px-7">
-      <Fold title={<span className="text-[21px] font-semibold tracking-[-0.02em]">In a Circle wallet</span>} aside="Commands to copy" className="border-b-0">
+    <Panel padding="none" className="rise px-6 sm:px-8">
+      <Fold title={<span className="text-title font-semibold">In a Circle wallet</span>} aside="Commands to copy" className="border-b-0">
         <p>
           Circle's Agent Wallets enforce spend policy at the wallet layer too. These are the exact
           commands that reproduce the caps you already set, so one number is enforced in four
@@ -54,7 +54,7 @@ export default function CirclePolicyPanel({ agentId }: { agentId?: string }) {
         {(plan.notExpressible?.length ?? 0) > 0 && (
           <>
             <h4 className="mt-7 font-semibold text-foreground">What Circle's engine cannot express</h4>
-            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed marker:text-foreground/50">
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-small marker:text-foreground/50">
               {(plan.notExpressible ?? []).map((n) => (
                 <li key={n}>{n}</li>
               ))}
@@ -72,17 +72,17 @@ function Commands({ title, list }: { title: string; list: CliCommand[] }) {
   return (
     <>
       <h4 className="mt-7 font-semibold text-foreground">{title}</h4>
-      <ul className="mt-3 divide-y divide-white/15 rounded-[20px] bg-ink text-cream">
+      <ul className="mt-3 tone tone-ink divide-y divide-border rounded-card">
         {list.map((c) => (
           <li key={c.command} className="py-3 pl-5 pr-2">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[15px] leading-snug text-cream/85">
+              <span className="text-small leading-snug text-foreground/85">
                 {c.purpose}
-                {c.needsOtp && <span className="block text-sm text-[#fbbf24]">Needs your confirmation</span>}
+                {c.needsOtp && <span className="block text-tiny text-warn">Needs your confirmation</span>}
               </span>
-              <CopyButton value={c.command} what={c.purpose} className="shrink-0 text-cream/90 hover:bg-white/10 hover:text-cream" />
+              <CopyButton value={c.command} what={c.purpose} className="shrink-0" />
             </div>
-            <pre className="mt-1 whitespace-pre-wrap break-all pr-3 font-mono text-[14px] leading-relaxed text-cream/95">{c.command}</pre>
+            <pre className="mt-1 whitespace-pre-wrap break-all pr-3 font-mono text-small text-foreground/95">{c.command}</pre>
           </li>
         ))}
       </ul>

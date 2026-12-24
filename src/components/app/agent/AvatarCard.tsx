@@ -25,14 +25,17 @@ import { LOGO_PX, logoErrorText, resizeLogoToDataUrl } from './logo-image'
  */
 export default function AvatarCard({
   agentId,
+  name,
   category,
   logoUrl,
   verdict,
   onChanged,
 }: {
   agentId: string
+  /** For the letter the agent shows when it has no image. */
+  name?: string
   category?: string
-  /** The stored image, or null/undefined when the agent still wears the default. */
+  /** The stored image, or null/undefined when the agent still shows its letter. */
   logoUrl?: string | null
   /** The agent's KYA standing, so the preview carries the same owl the console does. */
   verdict?: OwlVerdict
@@ -85,17 +88,17 @@ export default function AvatarCard({
   }
 
   return (
-    <Panel className="flex flex-col">
-      <DisplayHeading size="sub" as="h2">
+    <Panel className="rise flex flex-col [--i:1]">
+      <DisplayHeading size="title" as="h2">
         Profile image
       </DisplayHeading>
-      <p className="mt-2 text-base leading-relaxed text-foreground/80">
-        Shown wherever this agent appears: your console, its public profile and Agent House. Its KYA mark always stays on top of it.
+      <p className="mt-2 text-body text-foreground/80">
+        Shown wherever this agent appears: your console, its public profile and the marketplace. Its KYA mark always stays on top of it.
       </p>
 
-      <div className="mt-5">
+      <div className="mt-6">
         <PictureDrop
-          preview={<AgentAvatar seed={agentId} category={category} size={84} verdict={verdict} src={logoUrl} />}
+          preview={<AgentAvatar seed={agentId} name={name} category={category} size={84} verdict={verdict} src={logoUrl} />}
           title={busy === 'save' ? 'Uploading...' : hasLogo ? 'Replace the image' : 'Upload an image'}
           help={`Press here or drop a file. Square works best; it is resized to ${LOGO_PX}px in your browser, so the original never leaves this machine.`}
           busy={busy !== null}
@@ -103,13 +106,13 @@ export default function AvatarCard({
         />
       </div>
 
-      <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-5 text-[15px]" aria-live="polite">
+      <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-5 text-small" aria-live="polite">
         {hasLogo ? (
           <Button type="button" variant="ghost" size="sm" onClick={() => send(null)} disabled={busy !== null} className="-ml-3">
             {busy === 'remove' ? 'Removing...' : 'Remove the image'}
           </Button>
         ) : (
-          !note && !error && <span className="text-foreground/75">No image uploaded. This agent wears the default one.</span>
+          !note && !error && <span className="text-foreground/75">No image uploaded. The first letter of its name is shown instead.</span>
         )}
         {error && <span className="font-medium text-danger">{error}</span>}
         {!error && note && (

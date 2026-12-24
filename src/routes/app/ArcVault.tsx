@@ -287,10 +287,11 @@ export default function ArcVault() {
 
   return (
     <AppPage
+      tone="violet"
       title="Arc vault"
       description="Read any spending vault on Arc live, with no wallet and no account. Or deploy one you own: A-Identity holds no key and signs nothing on this page."
     >
-      <div className="space-y-6 sm:space-y-8">
+      <div className="flex flex-col gap-6">
         <WalletBar wallet={wallet} target={deployMode && setup ? (arcChainFor(setup.network) ?? target) : target} lead={deployMode} />
 
         {setup && alert && !deployMode && (
@@ -312,7 +313,7 @@ export default function ArcVault() {
             {alert === 'unbounded' ? (
               <>
                 <span className="font-semibold">This browser has not seen an end date set for the agent key of the vault you deployed.</span>{' '}
-                <span className="break-all font-mono text-[15px]">{setupAt}</span>. Until one is set, its agent key has no time bound.
+                <span className="break-all font-mono text-small">{setupAt}</span>. Until one is set, its agent key has no time bound.
               </>
             ) : alert === 'untracked' ? (
               <>
@@ -384,7 +385,7 @@ export default function ArcVault() {
 
         {!deployMode && chain && contract && (
           <VaultBoundary key={key} what="This vault">
-          <section aria-label="Vault" className="space-y-5">
+          <section aria-label="Vault" className="mt-4 space-y-6">
             <VaultHead
               title={`Vault on ${networkName(chain)}`}
               tags={
@@ -422,7 +423,7 @@ export default function ArcVault() {
                       clearTx(chain.caip2, contract)
                       setTx(null)
                     }}
-                    className={`${LINK} min-h-11 text-[15px]`}
+                    className={`${LINK} min-h-11 text-small`}
                   >
                     Dismiss this receipt
                   </button>
@@ -448,7 +449,7 @@ export default function ArcVault() {
                   <button
                     type="button"
                     onClick={() => setDismissedFund(setupFundEnded.hash)}
-                    className={`${LINK} min-h-11 text-[15px]`}
+                    className={`${LINK} min-h-11 text-small`}
                   >
                     Dismiss this receipt
                   </button>
@@ -472,7 +473,7 @@ export default function ArcVault() {
                     are not shown because they may no longer be true.
                   </p>
                 )}
-                <p className="mt-2 break-words text-[15px]">What the network answered: {read.failure.reason}.</p>
+                <p className="mt-2 break-words text-small">What the network answered: {read.failure.reason}.</p>
               </Problem>
             )}
 
@@ -539,7 +540,7 @@ export default function ArcVault() {
                     <p className={BLOCK_ABOUT}>{FUND_RISK} Send only after its session key has an expiry.</p>
                     <div className="mt-5">
                       {setupFundInDoubt && setup ? (
-                        <div className="space-y-4 text-[16px] leading-relaxed">
+                        <div className="space-y-4 text-body">
                           <p role="alert">
                             {setup.fundIntent
                               ? 'Your wallet was asked to put USDC in this vault during its setup, and this page never heard back, so it may already be on its way.'
@@ -555,7 +556,7 @@ export default function ArcVault() {
                       ) : wallet.chainId !== chain.chainId ? (
                         <p className={SAY}>Your wallet is on another chain. Switch it to {networkName(chain)} in the strip above.</p>
                       ) : v.sessionKeyExpiry === 0n ? (
-                        <p className="text-[16px] font-medium text-danger">
+                        <p className="text-body font-medium text-danger">
                           Not offered: this vault's agent key has no time bound. Its owner should set an expiry first.
                         </p>
                       ) : (
@@ -606,8 +607,8 @@ export default function ArcVault() {
  */
 function DeployLinkRefused({ networkParam }: { networkParam: string }) {
   return (
-    <section aria-label="Choose a network" role="alert" className="rounded-[24px] bg-danger/10 p-5 text-[16px] leading-relaxed sm:p-7">
-      <div className="text-[19px] font-semibold tracking-[-0.018em]">"{networkParam}" is not an Arc network we know, so this page shows no deploy form for it.</div>
+    <section aria-label="Choose a network" role="alert" className="rounded-panel bg-danger/10 p-5 text-body sm:p-7">
+      <div className="text-sub font-semibold">"{networkParam}" is not an Arc network we know, so this page shows no deploy form for it.</div>
       <p className="mt-2 max-w-[70ch] text-foreground/80">
         The network is never guessed. Arc Mainnet uses real USDC and Arc testnet uses free test USDC, so you choose. Nothing has been sent.
       </p>
@@ -707,7 +708,7 @@ function OwnerSection({
     return (
       <>
         {ownerLine}
-        <div className="flex flex-wrap items-center gap-4 text-[16px] text-foreground/80">
+        <div className="flex flex-wrap items-center gap-4 text-body text-foreground/80">
           Your wallet is on chain {wallet.chainId}; this vault is on {networkName(chain)} (chain {chain.chainId}).
           <Button onClick={() => void wallet.switchTo(chain)} disabled={wallet.busy}>
             Switch to {networkName(chain)}

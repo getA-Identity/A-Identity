@@ -1,0 +1,193 @@
+/*
+ * The five moods: the same pages in five sets of our own colours (lib/moods.ts).
+ *
+ * frame.css defines six grounds with a meaning each: lilac is where you check, ink is where the
+ * records are, violet is where you act, sand is the company, cream and white are for reading. A
+ * mood does not change what a ground means, only what it is painted with. So a page is right in
+ * every mood as long as it stands on grounds and never names a colour itself.
+ *
+ *   cream    what frame.css says: lilac first floor, cream pages
+ *   violet   a violet first floor on lilac pages; the closing call goes one step deeper
+ *   sand     warm clay all through, violet only where you act
+ *   night    what frame.css says for `.dark`, with a navy first floor
+ *   plum     deep violet all through
+ *
+ * Ink stays ink in every mood: the pictures of the objects were lit on it. Green, amber and red
+ * only move so far that they can still be read on the ground under them.
+ */
+@layer components {
+  /* What an answer paints a whole stage with (site/Flood). */
+  :root { --flood-ok: #bfeed6; --flood-careful: #fddca8; --flood-stop: #fbc8c3; }
+  .dark { --flood-ok: #0d4633; --flood-careful: #5a3d0c; --flood-stop: #5c2022; }
+  .tone-violet, .tone-ink, [data-mood='violet'] .tone-lilac { --flood-ok: #0b6b4b; --flood-careful: #8a5206; --flood-stop: #a12626; }
+
+  /* ------------------------------------------------------------------------ violet --- */
+  [data-mood='violet'] .tone-cream {
+    --background: #f1ecfd; --secondary: #e4daf9; --row: #e4daf9; --soft: #ffffff; --border: rgba(66, 34, 140, 0.16);
+    --accent-text: #5f2fd0;
+  }
+  [data-mood='violet'] .tone-white {
+    --background: #fcfaff; --card: #f1ecfd; --secondary: #ece4fc; --row: #ece4fc; --soft: #f1ecfd; --border: rgba(66, 34, 140, 0.15);
+    --accent-text: #5f2fd0;
+  }
+  [data-mood='violet'] .tone-lilac {
+    --background: #7342e2; --foreground: #ffffff; --card: #6234cf; --card-foreground: #ffffff; --secondary: rgba(255, 255, 255, 0.16);
+    --border: rgba(255, 255, 255, 0.26); --ring: #ffffff; --accent-text: #ffffff;
+    --action: #ffffff; --action-hover: #e4dafb; --action-words: #192837; --row: #6234cf; --soft: #8358e8;
+    --ok-text: #c2f7dd; --warn-text: #ffe2a8; --danger-text: #ffd7d5; --color-text: #ffffff;
+  }
+  [data-mood='violet'] .tone-violet { --background: #4f2fa8; --card: #5e3dbb; --row: #5e3dbb; --soft: #6645c4; }
+  [data-mood='violet'] .tone-sand {
+    --background: #ddd0fa; --secondary: #cdbdf4; --row: #cdbdf4; --soft: #eee7fd; --border: rgba(66, 34, 140, 0.2);
+    --accent-text: #4f25b0; --ok-text: #045139; --warn-text: #773203; --danger-text: #951212;
+  }
+
+  /* -------------------------------------------------------------------------- sand --- */
+  [data-mood='sand'] .tone-cream {
+    --background: #f1eeeb; --secondary: #e4ded9; --row: #e6dfd9; --soft: #ffffff; --border: rgba(60, 45, 36, 0.15);
+  }
+  [data-mood='sand'] .tone-white {
+    --background: #fcfbf9; --card: #f1eeeb; --secondary: #efebe7; --row: #efebe7; --soft: #f1eeeb; --border: rgba(60, 45, 36, 0.14);
+  }
+  [data-mood='sand'] .tone-lilac {
+    --background: #d3c9c2; --secondary: #c2b6ad; --row: #c2b6ad; --soft: #e7e0db; --border: rgba(60, 45, 36, 0.22);
+    --accent-text: #4f25b0; --ok-text: #044a35; --warn-text: #6b2c03; --danger-text: #861010;
+  }
+  [data-mood='sand'] .tone-sand {
+    --background: #c4b8af; --secondary: #b3a59b; --row: #b3a59b; --soft: #dcd3cc; --border: rgba(60, 45, 36, 0.26);
+    --accent-text: #43209a; --ok-text: #033d2b; --warn-text: #5c2502; --danger-text: #740c0c;
+  }
+
+  /* ------------------------------------------------------------------------- night --- */
+  [data-mood='night'] .tone-lilac {
+    --background: #1f3a52; --foreground: #f1f5f9; --card: #2a4a66; --card-foreground: #f1f5f9; --secondary: #2f5270;
+    --border: rgba(214, 228, 242, 0.2); --ring: #cbb8ff; --accent-text: #cfbdff; --row: #2a4a66; --soft: #2a4a66;
+    --ok-text: #5ee6ab; --warn-text: #fcc94a; --danger-text: #ffb3b3; --color-text: #f1f5f9; --disc: #f2f2ee;
+  }
+
+  /* -------------------------------------------------------------------------- plum --- */
+  [data-mood='plum'] .tone-cream {
+    --background: #150f2e; --foreground: #efeaff; --card: #221945; --card-foreground: #efeaff; --secondary: #2d2258;
+    --border: rgba(228, 218, 251, 0.15); --ring: #b79cff; --accent-text: #c3adff; --row: #2d2258; --soft: #221945; --color-text: #efeaff;
+    --disc: #e4dafb;
+  }
+  [data-mood='plum'] .tone-white {
+    --background: #1d1642; --foreground: #efeaff; --card: #2a2059; --card-foreground: #efeaff; --secondary: #352a6b;
+    --border: rgba(228, 218, 251, 0.16); --ring: #b79cff; --accent-text: #c3adff; --row: #352a6b; --soft: #2a2059; --color-text: #efeaff;
+    --disc: #e4dafb;
+  }
+  [data-mood='plum'] .tone-lilac {
+    --background: #35246f; --foreground: #f5f1ff; --card: #453188; --card-foreground: #f5f1ff; --secondary: #4c3795;
+    --border: rgba(228, 218, 251, 0.22); --ring: #cbb8ff; --accent-text: #d5c6ff; --row: #453188; --soft: #453188;
+    --ok-text: #5ee6ab; --warn-text: #fcc94a; --danger-text: #ffb3b3; --color-text: #f5f1ff; --disc: #e4dafb;
+  }
+  [data-mood='plum'] .tone-sand {
+    --background: #2f2947; --foreground: #f0ecf6; --card: #3d365a; --card-foreground: #f0ecf6; --secondary: #474066;
+    --border: rgba(228, 218, 251, 0.18); --ring: #b79cff; --accent-text: #cdbcff; --row: #3d365a; --soft: #3d365a; --color-text: #f0ecf6;
+    --disc: #dcd5d0;
+  }
+
+  /* -------------------------------------------------------------------- the button ---
+     One press, one other mood. Its face is a small picture of the mood you get: the first floor,
+     the rail, and the page under it. */
+  .mood-face {
+    display: block;
+    width: 22px;
+    height: 22px;
+    flex: none;
+    border-radius: 50%;
+    background: linear-gradient(to bottom, var(--mood-stage) 0 54%, #bab1ac 54% 65%, var(--mood-paper) 65%);
+    box-shadow: 0 0 0 2px #f6f5f1, 0 0 0 3px rgba(25, 40, 55, 0.28), 0 2px 5px 2px rgba(25, 40, 55, 0.18);
+  }
+  .mood-btn {
+    position: relative;
+    display: grid;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 150ms;
+  }
+  .mood-btn::after { content: ''; position: absolute; inset: -2px; border-radius: 999px; }
+  .mood-btn:hover, .mood-pick:hover { background-color: color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .mood-btn:focus-visible, .mood-pick:focus-visible, .mood-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  .mood-row { display: flex; align-items: center; }
+  .mood-pick {
+    position: relative;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 150ms;
+  }
+  .mood-pick[aria-pressed='true']::before { content: ''; position: absolute; inset: 4px; border: 2px solid var(--accent-text); border-radius: 999px; }
+
+  /* The large form, on the brand page: five equal blocks, each one a page in small. */
+  .mood-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+  .mood-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 232px;
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--mood-paper);
+    color: var(--mood-words);
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 0 0 1px rgba(25, 40, 55, 0.12);
+  }
+  .mood-card > .mood-sky { position: relative; flex: 1; width: 100%; background: var(--mood-stage); }
+  .mood-card .mood-coin { position: absolute; bottom: -3px; left: 24px; width: 76px; height: 76px; }
+  .mood-card > .mood-rail { width: 100%; height: 14px; background: linear-gradient(to bottom, #e4e0dc 0 6%, #d7d1cd 6% 26%, #bab1ac 34% 88%, #8f8680); }
+  .mood-card > .mood-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 24px 20px; }
+  .mood-card[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--accent-text); }
+  @media (max-width: 639px) { .mood-card:last-child { grid-column: 1 / -1; } }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .mood-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .mood-card { grid-column: span 2; }
+    .mood-card:nth-child(n + 4) { grid-column: span 3; }
+  }
+  @media (min-width: 1024px) { .mood-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mood-turn { animation: mood-turn 780ms var(--ease-glide); }
+    .mood-btn:hover .mood-face { rotate: 24deg; }
+    .mood-face { transition: rotate 300ms var(--ease-enter); }
+    .mood-card .mood-coin { transition: translate 900ms var(--ease-glide), rotate 900ms var(--ease-glide); }
+    .mood-card[aria-pressed='true'] .mood-coin { translate: calc(100cqw - 124px) 0; rotate: 1turn; }
+    .mood-card { container-type: inline-size; }
+  }
+  @keyframes mood-turn { from { rotate: -1turn; } to { rotate: 0turn; } }
+}
+
+/* What is not on a ground of its own: the page itself, the bar, a dialog, the rail. These stand
+   outside the layer because index.css sets the same names there for the first mood. */
+html[data-mood='violet'] {
+  --background: #f1ecfd; --secondary: #e4daf9; --row: #e4daf9; --border: rgba(66, 34, 140, 0.16); --accent-text: #5f2fd0;
+}
+html[data-mood='sand'] {
+  --background: #f1eeeb; --secondary: #e4ded9; --row: #e6dfd9; --border: rgba(60, 45, 36, 0.15);
+  --rail-edge: #e6e0db; --rail-top: #c9bfb8; --rail-front: #a89c94; --rail-foot: #796e67;
+}
+html[data-mood='plum'] {
+  --background: #150f2e; --foreground: #efeaff; --card: #221945; --card-foreground: #efeaff; --secondary: #2d2258; --sheet: #221945;
+  --border: rgba(228, 218, 251, 0.15); --ring: #b79cff; --accent-text: #c3adff; --row: #2d2258; --soft: #221945; --color-text: #efeaff;
+  --disc: #e4dafb;
+  --rail-edge: #8a7fb5; --rail-top: #6b609a; --rail-front: #4f467a; --rail-foot: #2b244b; --rail-cast: rgba(0, 0, 0, 0.5);
+}
+
+/* The new colour opens from the button like the gate's window, over the whole page. What is in
+   it is the page itself, still running, so a film goes on and nothing jumps. */
+html[data-travel='mood']::view-transition { pointer-events: none; }
+html[data-travel='mood']::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+html[data-travel='mood']::view-transition-new(root) { animation: mood-open 900ms cubic-bezier(0.55, 0, 0.1, 1) both; mix-blend-mode: normal; }
+@keyframes mood-open {
+  from { clip-path: circle(0 at var(--mx, 50%) var(--my, 0)); }
+  to { clip-path: circle(var(--mr, 150vmax) at var(--mx, 50%) var(--my, 0)); }
+}

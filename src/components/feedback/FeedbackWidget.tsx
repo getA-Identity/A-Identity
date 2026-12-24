@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { CircleAlert, CircleCheck, Loader2, Mail, MessageSquare, X } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
-import { useTheme } from '../ThemeProvider'
 import { cn } from '../../lib/utils'
 import { DUR, EASE_ENTER } from '../../lib/motion'
 import { CONTACT } from '../../lib/brand'
@@ -24,9 +23,8 @@ import {
  * The feedback button in the bottom-right corner of every page, and the dialog it opens.
  *
  * Mounted once in App, inside the router (it reads the location to place itself) and
- * outside the routes, so the console gets it too. The dark theme is a scoped class, not a
- * class on <html>, so this applies the scope to its own root from the same preference the
- * pages read; otherwise a dialog over the dark console would render permanently light.
+ * outside the routes, so the console gets it too. It lies over every ground a page has, so it
+ * carries a thin light edge: without it the button would be gone on an ink floor.
  *
  * Status is honest end to end: "It reached our inbox" appears only when the server said
  * `delivered: true`, which it only says after the email provider accepted the message.
@@ -51,7 +49,6 @@ const fieldClass =
 
 export default function FeedbackWidget() {
   const { pathname } = useLocation()
-  const { theme } = useTheme()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<FeedbackDraft>(EMPTY)
   const [phase, setPhase] = useState<Phase>({ name: 'idle' })
@@ -161,7 +158,6 @@ export default function FeedbackWidget() {
   // Some parts of a page need their whole width; there the button steps aside. An open dialog
   // keeps it mounted, because the dialog hands focus back to it when it closes.
   const cornerShown = useCornerStack(pathname)
-  const dark = theme === 'dark' ? 'dark' : ''
   const titleId = `${uid}-title`
   const noteId = `${uid}-note`
 
@@ -174,7 +170,7 @@ export default function FeedbackWidget() {
           is z-[70] so it covers them in turn. Hidden in print, because /deck?print=1 is the PDF
           source. */}
       {(cornerShown || open) && (
-      <div className={cn(dark, 'print:hidden')}>
+      <div className="print:hidden">
         <Button
           ref={triggerRef}
           type="button"
@@ -183,7 +179,7 @@ export default function FeedbackWidget() {
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => setOpen(true)}
-          className="group fixed right-6 z-30 h-11 min-w-11 gap-0 px-[13px] shadow-lg"
+          className="group fixed right-6 z-30 h-11 min-w-11 gap-0 px-[13px] shadow-[0_0_0_1.5px_rgba(255,255,255,0.42),0_12px_26px_-8px_rgba(10,18,28,0.55)]"
           style={{ bottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
         >
           <MessageSquare size={18} className="shrink-0" aria-hidden="true" />
@@ -198,7 +194,7 @@ export default function FeedbackWidget() {
 
       <AnimatePresence>
         {open && (
-          <div className={cn(dark, 'fixed inset-0 z-[70] flex items-center justify-center p-3 text-foreground sm:p-4')}>
+          <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 text-foreground sm:p-4">
             <motion.div
               className="absolute inset-0 bg-ink/50 dark:bg-black/60"
               initial={{ opacity: 0 }}

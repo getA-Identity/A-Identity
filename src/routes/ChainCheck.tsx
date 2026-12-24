@@ -1,22 +1,23 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
-import CheckStage, { type StageToken } from '../components/check/CheckStage'
+import { AnswerFloor, AnswerRegion, Checked, Facts, NextStep, Reading, ReasonList } from '../components/check/AnswerPanel'
+import CheckStage from '../components/check/CheckStage'
+import Examples, { type Example } from '../components/check/Examples'
+import ForAgents from '../components/check/ForAgents'
+import Meanings, { type Meaning } from '../components/check/Meanings'
 import Networks from '../components/check/Networks'
-import { AnswerRegion, AnswerWords, Checked, Facts, NextStep, Reading, ReasonList } from '../components/check/AnswerPanel'
 import { sentence } from '../components/check/format'
-import { tokenIsIn, useKeepInView } from '../components/check/gateMotion'
+import { closeKeyboard, tokenIsIn, useAnswerFocus, useKeepInView } from '../components/check/gateMotion'
 import { GATE_OF, TONE_ICON, VERDICTS, type Tone, type Verdict } from '../components/check/tones'
 import { AddressField } from '../components/site/AddressField'
-import { CodeBlock } from '../components/site/CodeBlock'
+import { Band, Split } from '../components/site/Band'
 import { CopyButton } from '../components/site/CopyButton'
 import { Fold, Folds } from '../components/site/Fold'
 import { type GateState } from '../components/site/Gate'
 import { Button } from '../components/ui/button'
-import { DisplayHeading } from '../components/ui/display'
-import { SectionShell } from '../components/ui/section'
 import { apiFetch, readJson } from '../lib/api'
 import { isAlgorandQuery } from '../lib/check-query'
 import { ago, short } from '../lib/format'
@@ -33,8 +34,10 @@ import { cn } from '../lib/utils'
  * address. It used to be the Algorand check, so a link that only that check can read goes on
  * to /check/algorand with its query kept (lib/check-query.ts).
  *
- * The page is the gate: the field on the left sends a token along the rail into the gate on the
- * right, and the answer stands under it in words.
+ * The page is the gate: what goes into the field on the left rolls along the rail into the gate
+ * on the right. The gate, the colour of the stage and the floor under it give the answer; below
+ * that come real things to try, what the answers mean, the details, and the same check for an
+ * agent. All check pages have this order.
  *
  * The URL is the state (?q=), the first render never depends on it so it matches the
  * prerendered snapshot, and the check starts in an effect after.
@@ -76,17 +79,17 @@ type Outcome =
 
 type View = { s: 'idle' } | { s: 'loading'; q: string } | { s: 'done'; q: string; outcome: Outcome }
 
-type Example = { label: string; q: string }
-
 const OUR_LINK = 'https://a-identity.xyz/api/x402/tools/verify_agent'
+
+type Try = { label: string; q: string; shown?: string }
 
 /**
  * Per chain: its name, the settlement symbol the copy talks about, and real inputs to try. The
- * first ones stand on the rail as tokens, the rest are offered under "What you can paste". The
+ * first ones stand under the rail as tokens, the rest are offered under "What you can paste". The
  * real token's address is NOT here: it arrives from /api/<slug>/check/codes, which reads it
  * from the registry, so this page cannot drift from what the check calls real.
  */
-const PAGES: Record<PayCheckSlug, { name: string; symbol: string; tokens: readonly Example[]; more: readonly Example[]; problem: { title: string; text: ReactNode } }> = {
+const PAGES: Record<PayCheckSlug, { name: string; symbol: string; tokens: readonly Try[]; more: readonly Try[]; problem: { title: string; text: string } }> = {
   robinhood: {
     name: 'Robinhood Chain',
     symbol: 'USDG',
@@ -102,25 +105,21 @@ const PAGES: Record<PayCheckSlug, { name: string; symbol: string; tokens: readon
     ],
     problem: {
       title: '900 tokens said they were USDG.',
-      text: (
-        <>
-          That was the count on Robinhood Chain's public explorer on 2026-09-30: 900 tokens calling themselves USDG or Global Dollar. The biggest
-          showed 194,589 holders. A symbol is not an identity: an agent that pays by name can pay in the wrong dollar.
-        </>
-      ),
+      text: "That was the count on Robinhood Chain's public explorer on 2026-09-30, USDG or Global Dollar by name. The biggest showed 194,589 holders. An agent that pays by name can pay in the wrong dollar.",
     },
   },
   arbitrum: {
     name: 'Arbitrum One',
     symbol: 'USDC',
     tokens: [
-      { label: 'Agent #1259', q: '#1259' },
-      { label: 'Our x402 link', q: OUR_LINK },
+      // Together with the real token these three show the three answers (read 2026-12-24).
+      { label: 'An unused address', q: '0x53dbe4d2b0a5f7b0f0f0a1f5a6b0be1d0b3c0b0a' },
+      { label: 'A flagged agent', q: '#1259' },
     ],
-    more: [],
+    more: [{ label: 'Our x402 link', q: OUR_LINK }],
     problem: {
       title: 'Anyone can name a token USDC.',
-      text: <>An agent that pays by symbol can pay in the wrong dollar. Check the token, the signing domain and who gets paid first.</>,
+      text: 'An agent that pays by symbol can pay in the wrong dollar. Check the token, the signing domain and who gets paid first.',
     },
   },
 }
@@ -130,7 +129,15 @@ function isResult(x: unknown): x is Result {
   return !!r && typeof r.headline === 'string' && VERDICTS.includes(r.verdict as Verdict) && Array.isArray(r.reasons) && !!r.canonical
 }
 
-async function runCheck(slug: PayCheckSlug, q: string): Promise<Outcome> {
+/**
+ * An address means the same in any mix of capitals, but the check's registry read refuses one
+ * whose capitals do not match its checksum and then says the registry could not be read. In small
+ * letters it is read like any other, so it is asked that way; the field keeps what was typed.
+ */
+const asAsked = (q: string) => (/^0x[0-9a-f]{40}$/i.test(q) ? q.toLowerCase() : q)
+
+async function runCheck(slug: PayCheckSlug, typed: string): Promise<Outcome> {
+  const q = asAsked(typed)
   try {
     // No client retry: the server answers within its own 15 s deadline, and a retry would run
     // the whole check twice for one question. A failure shows Try again instead.
@@ -161,6 +168,16 @@ const NEXT: Record<Verdict, string> = {
   careful: 'Read the reasons and have a person decide. Ask the payee to confirm the address in a second way before any money moves.',
   dont_pay: 'Stop this payment. Ask the payee for the right address or link, and check that one here before you pay.',
   unknown: 'We could not read enough to answer. Wait a minute and check again. Until then this is unanswered, not safe.',
+}
+
+/** What to do next. It never says more than what was looked at: a real token says nothing about who is paid. */
+function nextOf(r: Result): string {
+  if (r.reasons.some((x) => x.code === 'CHALLENGE_OTHER_CHAIN')) return 'This link asks for payment on another network. Choose that network above and check it there.'
+  if (r.verdict === 'safe' && r.kind === 'token')
+    return 'This tells you the token is the real one. It does not tell you who gets the money. Now check the payee: paste their address, agent number or payment link.'
+  if (r.verdict === 'safe' && r.kind === 'agent')
+    return 'This tells you the agent is registered, not that it does good work. Compare the address and the amount with what you agreed. The decision is yours.'
+  return NEXT[r.verdict]
 }
 
 function unitsToAmount(raw: string | null, decimals = 6): string | null {
@@ -206,19 +223,24 @@ function headlineOf(r: Result): string | null {
 }
 
 /**
- * Reason codes this page does not print beside their sentence. Each one stays in the JSON answer and in
- * /api/<slug>/check/codes as it is, for the agents that match on it; on the page the sentence says it all.
+ * Reason codes this page does not print, not even in the list for agents. Each one stays in the JSON
+ * answer and in /api/<slug>/check/codes as it is; on the page the sentence says it all.
  */
 const UNPRINTED_CODES: ReadonlySet<string> = new Set(['KNOWN_COMPROMISED'])
 
-const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]'
+/** The one sentence of the check that is written for a machine, in words for a person. The server's own stands in the list for agents. */
+const PLAIN: Record<string, string> = { DOMAIN_PROVEN: 'A payment signed for this coin will be accepted by the real contract.' }
 
-function RealToken({ r }: { r: Result }) {
+const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
+
+/** The parts of an answer most people never need: the real token, and the codes an agent matches on. */
+function Details({ r }: { r: Result }) {
   const c = r.canonical
+  const codes = r.reasons.filter((x) => !UNPRINTED_CODES.has(x.code))
   return (
-    <Folds className="mt-10">
+    <Folds>
       <Fold size="sm" title={`The real ${c.symbol} on ${r.chain.name}`} aside={c.domainProven ? 'Proven live' : 'Not proven right now'}>
-        <p className="break-all font-mono text-[15px]">{c.address}</p>
+        <p className="break-all font-mono text-small">{c.address}</p>
         <p className="mt-2">
           {c.domainProven
             ? `Signing domain proven live: "${c.domainName}", version ${c.domainVersion}.`
@@ -237,6 +259,19 @@ function RealToken({ r }: { r: Result }) {
           <p className="mt-2">An Arbitrum chain, read from the chain itself: its ArbSys precompile answers chain id {r.arbitrum.arbChainId}.</p>
         )}
       </Fold>
+      {codes.length > 0 && (
+        <Fold size="sm" title="For agents" aside={codes.length === 1 ? '1 code' : `${codes.length} codes`}>
+          <p>The codes in this answer, as an agent gets them:</p>
+          <ul className="mt-3 space-y-3">
+            {codes.map((x, i) => (
+              <li key={i}>
+                <code className="break-all font-mono text-small text-foreground">{x.code}</code>
+                {PLAIN[x.code] && <span className="block text-small">{x.text}</span>}
+              </li>
+            ))}
+          </ul>
+        </Fold>
+      )}
     </Folds>
   )
 }
@@ -248,7 +283,12 @@ const TROUBLE: Record<Exclude<Outcome['kind'], 'ok'>, { gate: string; title: str
 }
 
 function errorText(o: Exclude<Outcome, { kind: 'ok' }>): string {
-  if (o.kind === 'bad_input') return o.message ?? 'Paste a token or wallet address, an agent id, or an x402 link.'
+  if (o.kind === 'bad_input') {
+    // The server's general sentence is written for agents. A person who has just mistyped gets the simple one.
+    if (!o.message || o.message.startsWith('Paste a token or wallet address'))
+      return 'An address starts with 0x and has 42 characters. You can also paste an agent number, like #0, or a payment link that starts with https.'
+    return o.message
+  }
   if (o.kind === 'rate_limited') return `Try again in ${o.retryAfterSeconds ? `${Math.ceil(o.retryAfterSeconds)} seconds` : 'a minute'}.`
   return 'We could not finish the check just now. Try again in a few seconds.'
 }
@@ -262,68 +302,89 @@ function gateOf(view: View): { state: GateState; words: string } {
   return { state: GATE_OF[v], words: SAID[v] }
 }
 
-function Answer({ slug, view, onRetry, onAgain }: { slug: PayCheckSlug; view: View; onRetry: (q: string) => void; onAgain: () => void }) {
+/** The one sentence a screen reader hears. */
+function saidOf(view: View): string {
+  if (view.s === 'idle') return ''
+  if (view.s === 'loading') return 'Checking.'
+  if (view.outcome.kind !== 'ok') return `${TROUBLE[view.outcome.kind].title} ${errorText(view.outcome)}`
+  const r = view.outcome.result
+  return `${SAID[r.verdict]}. ${headlineOf(r) ?? r.reasons[0]?.text ?? ''}`.trim()
+}
+
+function Answer({ slug, view, onRetry, onAgain }: { slug: PayCheckSlug; view: Exclude<View, { s: 'idle' }>; onRetry: (q: string) => void; onAgain: () => void }) {
   const { state } = gateOf(view)
-  if (view.s === 'idle') return <AnswerWords state="idle" />
   if (view.s === 'loading') {
     return (
-      <>
-        <AnswerWords state={state} title="Checking." >
-          Reading {PAGES[slug].name}, live.
-        </AnswerWords>
+      <AnswerFloor state={state} title="Checking." lead={`Reading ${PAGES[slug].name}, live.`}>
         <Reading />
-      </>
+      </AnswerFloor>
     )
   }
   if (view.outcome.kind !== 'ok') {
     const { kind } = view.outcome
     return (
-      <div className="pb-8">
-        <AnswerWords state={state} title={TROUBLE[kind].title}>
-          {errorText(view.outcome)}
-        </AnswerWords>
-        <Button type="button" className="mt-6" onClick={() => (kind === 'bad_input' ? onAgain() : onRetry(view.q))}>
-          {kind === 'bad_input' ? 'Paste something else' : 'Try again'}
-        </Button>
-      </div>
+      <AnswerFloor state={state} title={TROUBLE[kind].title}>
+        <NextStep
+          actions={
+            <Button type="button" onClick={() => (kind === 'bad_input' ? onAgain() : onRetry(view.q))}>
+              {kind === 'bad_input' ? 'Paste something else' : 'Try again'}
+            </Button>
+          }
+        >
+          <span className="[overflow-wrap:anywhere]">{errorText(view.outcome)}</span>
+        </NextStep>
+      </AnswerFloor>
     )
   }
   const r = view.outcome.result
   const what = r.address ?? r.agent?.caip ?? r.query
+  const elsewhere = r.reasons.some((x) => x.code === 'CHALLENGE_OTHER_CHAIN')
+  const askAgain = r.verdict === 'unknown' && !elsewhere
   return (
-    <div className="pb-8">
-      <div className="grid items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_372px]">
-        <div className="min-w-0">
-          <AnswerWords state={state} title={`${SAID[r.verdict]}.`}>
-            {headlineOf(r)}
-          </AnswerWords>
+    <AnswerFloor
+      state={state}
+      title={`${SAID[r.verdict]}.`}
+      lead={headlineOf(r)}
+      under={
+        <>
           {/* An agent id the registry does not have is held by nobody: the id stands alone. */}
           <Checked lead={leadOf(r)} value={what} shown={short(what, r.address ? 6 : 8)} explorerUrl={r.explorerUrl} />
-          <ReasonList className="mt-5" reasons={r.reasons.map((x) => ({ tone: x.tone, text: x.text, code: UNPRINTED_CODES.has(x.code) ? null : x.code }))} />
           <Facts items={factsOf(r)} />
-        </div>
-        <div className="lg:pt-9">
-          <NextStep
-            actions={
-              <>
-                <Button type="button" variant="secondary" onClick={onAgain}>
-                  Check another
-                </Button>
-                <CopyButton value={`${window.location.origin}/check/${slug}?q=${encodeURIComponent(view.q)}`} label="Copy the link" what="a link to this answer" />
-              </>
-            }
-          >
-            {NEXT[r.verdict]}
-          </NextStep>
-          <p className="mt-4 px-6 text-[15px] sm:px-7 text-foreground/75">
+          <p className="mt-4 text-small text-foreground/80">
             Read live from {r.chain.name}, {ago(r.checkedAt)}.
           </p>
-        </div>
-      </div>
-      <RealToken r={r} />
-    </div>
+        </>
+      }
+    >
+      <ReasonList reasons={r.reasons.map((x) => ({ tone: x.tone, text: PLAIN[x.code] ?? x.text }))} />
+      <NextStep
+        actions={
+          <>
+            {askAgain && (
+              <Button type="button" onClick={() => onRetry(view.q)}>
+                Check again
+              </Button>
+            )}
+            <Button type="button" variant={askAgain ? 'secondary' : 'default'} onClick={onAgain}>
+              {r.verdict === 'safe' && r.kind === 'token' ? 'Check the payee' : 'Check another'}
+            </Button>
+            <CopyButton value={`${window.location.origin}/check/${slug}?q=${encodeURIComponent(view.q)}`} label="Copy the link" what="a link to this answer" />
+          </>
+        }
+      >
+        {nextOf(r)}
+      </NextStep>
+      <Details r={r} />
+    </AnswerFloor>
   )
 }
+
+/** The three answers in short. The exact rules stand under "How we decide". */
+const MEANINGS = (sym: string): readonly Meaning[] => [
+  { answer: 'ok', label: SAID.safe, text: `The real ${sym}, or a registered agent. We see the coin and the registration here, not the payment history.` },
+  { answer: 'careful', label: SAID.careful, text: 'The payee is not a registered agent, the address was never used here, or it is another coin. A person should look.' },
+  { answer: 'stop', label: SAID.dont_pay, text: `A token that only calls itself ${sym}, a payment link that asks for the wrong one, or an agent number nobody has registered.` },
+]
 
 const RULES: { tone: Tone; label: string; text: (sym: string) => string }[] = [
   {
@@ -345,7 +406,8 @@ const RULES: { tone: Tone; label: string; text: (sym: string) => string }[] = [
   { tone: 'neutral', label: 'Could not verify', text: () => 'the chain or the registry could not be read, or the domain could not be proven. Never reported as safe.' },
 ]
 
-const curlFor = (slug: PayCheckSlug, q: string) => `curl -s 'https://a-identity.xyz/api/${slug}/check?q=${encodeURIComponent(q)}'`
+const curlFor = (slug: PayCheckSlug, q: string) => `curl -sG https://a-identity.xyz/api/${slug}/check \\
+  --data-urlencode 'q=${q}'`
 
 const FIELD = 'check-q'
 
@@ -377,8 +439,8 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
   const [about, setAbout] = useState<About | 'none' | null>(null)
   const [run, setRun] = useState(0)
   const seq = useRef(0)
-  const gateRef = useRef<HTMLDivElement>(null)
-  const answerRef = useRef<HTMLElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const answerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let live = true
@@ -431,8 +493,7 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
       return
     }
     setInput(q)
-    // Closes the phone keyboard, so the gate and the answer are not behind it.
-    document.getElementById(FIELD)?.blur()
+    closeKeyboard(FIELD)
     if (q === urlQ) void check(q)
     else
       setParams((prev) => {
@@ -454,11 +515,13 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
     window.scrollTo({ top: 0 })
   }
 
-  useKeepInView(view.s === 'idle' ? 'idle' : view.s === 'loading' ? 'running' : 'answered', gateRef, answerRef, run)
+  const busy = view.s === 'loading'
+  useKeepInView(view.s === 'idle' ? 'idle' : busy ? 'running' : 'answered', stageRef, answerRef, run)
+  useAnswerFocus(view.s === 'done', run)
 
   const real = about && about !== 'none' ? about.settlementToken : null
-  const realToken: StageToken[] = about === 'none' || (about && !real) ? [] : [{ label: `The real ${page.symbol}`, value: real?.address ?? null }]
-  const tokens: StageToken[] = [...realToken, ...page.tokens.map((t) => ({ label: t.label, value: t.q }))]
+  const realToken: Example[] = about === 'none' || (about && !real) ? [] : [{ label: `The real ${page.symbol}`, value: real?.address ?? null, shown: real ? short(real.address, 6) : undefined }]
+  const examples: Example[] = [...realToken, ...page.tokens.map((t) => ({ label: t.label, value: t.q, shown: short(t.q, 6) }))]
   const result = view.s === 'done' && view.outcome.kind === 'ok' ? view.outcome.result : null
   const gate = gateOf(view)
 
@@ -467,15 +530,10 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
       <main className="w-full flex-1">
         <CheckStage
           title={frontDoor ? 'Check who gets the money.' : `Is it the real ${page.symbol}?`}
-          lede={frontDoor ? 'Paste what your agent is about to pay. We read the chain and tell you what is there.' : `Paste what your agent is about to pay on ${page.name}. We read the chain and tell you what is there.`}
-          tokens={tokens}
-          active={view.s === 'idle' ? null : view.q}
-          onToken={submit}
-          disabled={view.s === 'loading'}
+          lede={`Paste what your agent is about to pay on ${page.name}. We read the network and tell you what we find.`}
           gate={gate.state}
           words={gate.words}
-          run={run}
-          gateRef={gateRef}
+          stageRef={stageRef}
         >
           <AddressField
             id={FIELD}
@@ -486,37 +544,58 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
             onChange={setInput}
             maxLength={500}
             onSubmit={onSubmit}
-            busy={view.s === 'loading'}
+            busy={busy}
             placeholder="0x..., #0 or https://..."
           />
           <Networks at={`/check/${slug}`} frontDoor={frontDoor} />
         </CheckStage>
 
-        <AnswerRegion regionRef={answerRef} busy={view.s === 'loading'}>
-          <Answer slug={slug} view={view} onRetry={(q) => void check(q)} onAgain={again} />
+        <AnswerRegion regionRef={answerRef} busy={busy} said={saidOf(view)}>
+          {view.s !== 'idle' && <Answer slug={slug} view={view} onRetry={(q) => void check(q)} onAgain={again} />}
         </AnswerRegion>
 
-        <SectionShell>
-          <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-            <div>
-              <DisplayHeading className="max-w-[14ch]">{page.problem.title}</DisplayHeading>
-              <p className="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-foreground/80">{page.problem.text}</p>
-            </div>
+        <Examples
+          examples={examples}
+          active={view.s === 'idle' ? null : view.q}
+          onPress={submit}
+          disabled={busy}
+          aside={
+            <>
+              Your network is not here?{' '}
+              <Link to="/contact" className={link}>
+                Send us the address
+              </Link>
+              .
+            </>
+          }
+        />
+
+        <Meanings
+          items={MEANINGS(page.symbol)}
+          lede={
+            <>
+              When we cannot read enough, we say <span className="font-medium text-foreground">Could not verify</span>. That is never an OK.
+            </>
+          }
+        />
+
+        <Band>
+          <Split title={page.problem.title} lede={page.problem.text}>
             <Folds>
               <Fold title="What you can paste">
                 <ul className="space-y-2.5">
                   <li>A token: the 0x address of the coin you are asked to pay in.</li>
                   <li>A wallet: the 0x address that gets the money.</li>
                   <li>
-                    An agent number: <code className="font-mono text-[15px]">#0</code>, or the long form{' '}
-                    <code className="font-mono text-[15px]">eip155:...:8004/0</code>.
+                    An agent number: <code className="font-mono text-small">#0</code>, or the long form{' '}
+                    <code className="font-mono text-small">eip155:...:8004/0</code>.
                   </li>
                   <li>An x402 link: the https address that asks your agent for money.</li>
                 </ul>
                 {page.more.length > 0 && (
-                  <div className="mt-5 flex flex-wrap gap-2">
+                  <div className="mt-6 flex flex-wrap gap-2">
                     {page.more.map((ex) => (
-                      <Button key={ex.q} type="button" variant="secondary" onClick={() => submit(ex.q)} disabled={view.s === 'loading'}>
+                      <Button key={ex.q} type="button" variant="secondary" aria-disabled={busy || undefined} onClick={() => !busy && submit(ex.q)}>
                         {`Try ${ex.label.replace(/^Our/, 'our')}`}
                       </Button>
                     ))}
@@ -528,8 +607,8 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
                   {RULES.map((r) => {
                     const t = TONE_ICON[r.tone]
                     return (
-                      <li key={r.label} className="flex gap-3.5 leading-normal">
-                        <t.Icon size={20} className={cn('mt-0.5 shrink-0', t.cls)} aria-hidden="true" />
+                      <li key={r.label} className="flex gap-3.5">
+                        <t.Icon size={20} className={cn('mt-1 shrink-0', t.cls)} aria-hidden="true" />
                         <span>
                           <span className="font-semibold text-foreground">{r.label}:</span> {r.text(page.symbol)}
                         </span>
@@ -537,20 +616,15 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
                     )
                   })}
                 </ul>
-                <p className="mt-5">
+                <p className="mt-6">
+                  Looks right is our OK for what this page can see: the coin and the registration. It does not read the payment history.
+                </p>
+              </Fold>
+              <Fold title="What we read">
+                <p>
                   Everything is read live from {page.name}: the token's own DOMAIN_SEPARATOR, the canonical ERC-8004 identity registry, and, for a link, the
                   402 challenge it serves. The real token's address comes from our chain registry, which records where its issuer documents it.
                 </p>
-              </Fold>
-              <Fold title="For agents" aside="Free, JSON">
-                <p>
-                  The same check is a free JSON call. Every reason carries a stable code, so an agent can refuse a payment on NOT_CANONICAL_TOKEN or
-                  DOMAIN_MISMATCH without reading prose.
-                </p>
-                <div className="mt-5 space-y-4">
-                  <CodeBlock title="Check before paying" note="GET, no key, JSON" code={curlFor(slug, result?.query ?? real?.address ?? '#0')} />
-                  <CodeBlock title="Every reason code" note="What each one means" code={`curl -s 'https://a-identity.xyz/api/${slug}/check/codes'`} />
-                </div>
               </Fold>
               <Fold title={`The receipts on ${page.name}`}>
                 <p>The transactions behind this chain are on one page.</p>
@@ -559,8 +633,20 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
                 </Link>
               </Fold>
             </Folds>
-          </div>
-        </SectionShell>
+          </Split>
+        </Band>
+
+        <ForAgents
+          title="The same check, for your agent."
+          lede="Free JSON, no key. Every answer comes with its reason."
+          object={frontDoor ? 'reason' : 'plug'}
+          commands={[
+            { title: 'Check before paying', note: 'GET, no key, JSON', code: curlFor(slug, result?.query ?? real?.address ?? '#0') },
+            { title: 'Every reason code', note: 'What each one means', code: `curl -s 'https://a-identity.xyz/api/${slug}/check/codes'` },
+          ]}
+        >
+          Every reason carries a stable code, so an agent can refuse a payment on NOT_CANONICAL_TOKEN or DOMAIN_MISMATCH without reading prose.
+        </ForAgents>
       </main>
       <SiteFooter call={{ title: 'Your agent can ask too.', text: 'The same check, as one free call before every payment.', to: '/intro', label: 'Set it up' }} />
     </ThemeScope>

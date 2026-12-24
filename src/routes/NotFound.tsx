@@ -8,7 +8,7 @@ import { Button } from '../components/ui/button'
 import { DisplayHeading, Lede } from '../components/ui/display'
 import { EASE_DRAW } from '../lib/motion'
 import { usePageMeta } from '../lib/head'
-import '../styles/entry.css'
+import '../styles/company.css'
 
 /**
  * 404: the rail stops here.
@@ -85,7 +85,7 @@ function LineEnd() {
           <path d="M0 2 H46 L0 30 Z" fill="var(--rail-top)" />
           <path d="M0 30 L46 2 V72 L0 100 Z" fill="var(--rail-foot)" />
         </svg>
-        <p aria-live="polite" className="absolute right-0 top-full pt-4 text-[15px] text-foreground/75 lg:pt-5">
+        <p aria-live="polite" className="absolute right-0 top-full pt-4 text-small text-foreground/80 lg:pt-5">
           {SAID[pushed === 0 ? 0 : ((pushed - 1) % (SAID.length - 1)) + 1]}
         </p>
       </div>
@@ -101,11 +101,11 @@ export default function NotFound() {
   usePageMeta({ title: 'Page not found | A-Identity', noindex: true })
 
   return (
-    <ThemeScope className="flex min-h-screen flex-col">
+    <ThemeScope className="tone tone-lilac flex min-h-screen flex-col">
       <main className="relative flex flex-1 flex-col overflow-x-clip lg:min-h-[640px]">
         <LineEnd />
-        <div className="relative mx-auto flex w-full max-w-[1400px] flex-1 lg:pointer-events-none lg:items-center lg:justify-end">
-          <div className="px-5 pb-28 pt-10 sm:px-8 lg:pointer-events-auto lg:w-[42%] lg:pb-32 lg:pl-0">
+        <div className="frame grid-12 relative flex-1 lg:pointer-events-none lg:items-center">
+          <div className="pb-28 pt-10 lg:pointer-events-auto lg:col-span-5 lg:col-start-8 lg:pb-32">
             <DisplayHeading size="display">There is no page here.</DisplayHeading>
             <Lede className="mt-5">The link is out of date or has a typo in it, so the rail stops. Nothing is broken.</Lede>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -115,10 +115,10 @@ export default function NotFound() {
               <Button asChild size="lg" variant="secondary">
                 <Link to="/check">Check an address</Link>
               </Button>
-              <Button asChild size="lg" variant="secondary">
-                <Link to="/faq">Read the questions</Link>
-              </Button>
             </div>
+            <Button asChild variant="link" className="mt-3 px-0">
+              <Link to="/faq">Read the questions</Link>
+            </Button>
           </div>
         </div>
       </main>

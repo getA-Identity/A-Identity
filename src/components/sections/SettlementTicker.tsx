@@ -26,7 +26,7 @@ function Rows({ rows }: { rows: readonly Settlement[] }) {
   return (
     <ul>
       {rows.map((s, i) => (
-        <li key={s.txHash + i} className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 border-b border-foreground/15 py-3 text-[15px]">
+        <li key={s.txHash + i} className="proof-row flex min-h-14 flex-wrap items-center justify-between gap-x-5 gap-y-1 py-3 text-small">
           <span className="text-foreground">
             {s.tool} <span className="ml-2 text-foreground/75 tabular-nums">${s.amountUsd.toFixed(3)}</span>
           </span>
@@ -62,7 +62,7 @@ export default function SettlementTicker({ total }: { /** The number of rows the
   }, [])
 
   return (
-    <Fold title="Every X Layer payment, row by row" aside={`${total} rows`} onToggle={(open) => open && !feed && state !== 'loading' && load()}>
+    <Fold className="[&>div]:max-w-none [&>div]:pr-0" title="Every X Layer payment, row by row" aside={`${total} rows`} onToggle={(open) => open && !feed && state !== 'loading' && load()}>
       <p>
         Real USD₮0 transfers on X Layer mainnet that paid for tool calls, newest first. The record is closed: nothing is added to it. All of them came from our own buyer wallet.
       </p>
@@ -84,13 +84,13 @@ export default function SettlementTicker({ total }: { /** The number of rows the
                 <Rows rows={feed.settlements.slice(10)} />
               </Fold>
             )}
-            <p className="mt-4 text-[15px]">
+            <p className="mt-4 text-small">
               {feed.total} settlements, ${feed.totalUsd.toFixed(3)} taken in total. Every row opens on OKLink.
             </p>
           </>
         )}
       </div>
-      <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
+      <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-small">
         <OutLink href={feed?.payToUrl ?? PROOF_PAGE} mono={false}>
           The receiving wallet
         </OutLink>

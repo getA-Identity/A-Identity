@@ -10,10 +10,10 @@ const TONE = {
   live: 'bg-ok/10 text-ok',
   careful: 'bg-warn/10 text-warn',
   stop: 'bg-danger/10 text-danger',
-  accent: 'bg-accent/10 text-accent dark:bg-[#a884ff]/15 dark:text-[#b79cff]',
-  onInk: 'bg-white/10 text-cream/90',
+  accent: 'bg-row text-accent',
+  onInk: 'bg-foreground/[0.12] text-foreground/90',
 } as const
 
 export function Tag({ tone = 'plain', children, className }: { tone?: keyof typeof TONE; children: ReactNode; className?: string }) {
-  return <span className={cn('inline-flex min-h-7 items-center rounded-full px-3 text-sm font-medium', TONE[tone], className)}>{children}</span>
+  return <span className={cn('inline-flex min-h-7 items-center rounded-full px-3 text-tiny font-medium', TONE[tone], className)}>{children}</span>
 }

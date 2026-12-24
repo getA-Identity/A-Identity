@@ -16,7 +16,7 @@ export default function OwnerMatch({ vault, address }: { vault: VaultRead; addre
   // wallet can be its owner, so asking the reader to connect one would send them nowhere.
   if (!address && vault.ownerKind === 'smart-account')
     return (
-      <div className="flex max-w-[75ch] items-start gap-3 text-[16px] leading-relaxed text-foreground">
+      <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
         <ShieldAlert size={20} className="mt-[3px] shrink-0 text-warn" aria-hidden="true" />
         <p>
           The owner is a passkey smart account, <Mono>{vault.owner}</Mono>, whose calls are signed by a device passkey rather than a
@@ -38,7 +38,7 @@ export default function OwnerMatch({ vault, address }: { vault: VaultRead; addre
 
   if (vault.ownerKind === 'smart-account')
     return (
-      <div className="flex max-w-[75ch] items-start gap-3 text-[16px] leading-relaxed text-foreground">
+      <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
         <ShieldAlert size={20} className="mt-[3px] shrink-0 text-warn" aria-hidden="true" />
         <p>
           Connected account <Mono>{address}</Mono> is NOT the owner. The owner is a passkey smart account,{' '}
@@ -53,7 +53,7 @@ export default function OwnerMatch({ vault, address }: { vault: VaultRead; addre
 
   if (address === vault.owner)
     return (
-      <div className="flex max-w-[75ch] items-start gap-3 text-[16px] leading-relaxed text-foreground">
+      <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
         <CheckCircle2 size={20} className="mt-[3px] shrink-0 text-ok" aria-hidden="true" />
         <p>
           Connected account <Mono>{address}</Mono> IS the owner of this vault.
@@ -62,7 +62,7 @@ export default function OwnerMatch({ vault, address }: { vault: VaultRead; addre
     )
 
   return (
-    <div className="flex max-w-[75ch] items-start gap-3 text-[16px] leading-relaxed text-foreground">
+    <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
       <ShieldAlert size={20} className="mt-[3px] shrink-0 text-danger" aria-hidden="true" />
       <p>
         Connected account <Mono>{address}</Mono> is NOT the owner (owner is <Mono>{vault.owner}</Mono>). Owner controls are hidden. To

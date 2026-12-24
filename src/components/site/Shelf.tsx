@@ -2,35 +2,57 @@ import { type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { ObjectPicture } from './ObjectPicture'
+import { StandingObject } from './ObjectPicture'
 import { type ObjectName } from './objects'
+import { Rolling } from './Rail'
 
 /**
  * A shelf: blocks standing on the rail, in place of a grid of floating cards.
  *
- * The blocks are aligned at their feet, so different heights read as a skyline and not as a
- * mistake. Every row of the grid stands on its own length of rail, and each rail runs to both
- * edges of the window. The section around it must clip sideways overflow (SectionShell and
- * PageStage do; elsewhere add overflow-x-clip).
+ * The blocks of one row are equally high and equally wide, so a row reads as one thing; what
+ * tells them apart is their colour and their picture. Every row stands on its own length of
+ * rail, and each rail runs to both edges of the window. The token of the page rolls along
+ * behind the blocks. A shelf at the foot of a floor goes into a Band with `stand`, so the rail
+ * is the line between this floor and the next.
  */
 const COLS = { 1: '', 2: 'md:grid-cols-2', 3: 'md:grid-cols-2 lg:grid-cols-3', 4: 'sm:grid-cols-2 lg:grid-cols-4' } as const
 
-export function Shelf({ children, cols = 3, className, label }: { children: ReactNode; cols?: keyof typeof COLS; className?: string; label?: string }) {
+export function Shelf({
+  children,
+  cols = 3,
+  className,
+  label,
+  from,
+  token = true,
+}: {
+  children: ReactNode
+  cols?: keyof typeof COLS
+  className?: string
+  label?: string
+  /** The side the token comes from. */
+  from?: 'left' | 'right'
+  token?: boolean
+}) {
   return (
-    <ul aria-label={label} className={cn('shelf', COLS[cols], className)}>
-      {children}
-    </ul>
+    <div className="relative">
+      {token && <Rolling from={from} className="rail-bleed absolute bottom-5 z-0" />}
+      <ul aria-label={label} className={cn('shelf', COLS[cols], className)}>
+        {children}
+      </ul>
+    </div>
   )
 }
 
-const TONE = {
-  ink: 'bg-ink text-cream',
-  card: 'bg-card text-foreground',
-  accent: 'bg-accent text-white',
-  sand: 'bg-sand text-ink',
+/** A block stands on a ground of its own, so whatever lies in it takes the right colours by itself. */
+export const BLOCK_TONE = {
+  ink: 'tone tone-ink',
+  card: 'bg-card text-card-foreground',
+  accent: 'tone tone-violet',
+  lilac: 'tone tone-lilac',
+  sand: 'tone tone-sand',
 } as const
 
-const HEIGHT = { auto: '', low: 'min-h-[260px]', mid: 'min-h-[330px]', tall: 'min-h-[400px]' } as const
+const HEIGHT = { auto: '', low: 'min-h-[240px]', mid: 'min-h-[320px]', tall: 'min-h-[420px]' } as const
 
 /** One block on a shelf. With `to` or `href` the whole block is the link. */
 export function Block({
@@ -46,7 +68,7 @@ export function Block({
   children,
   className,
 }: {
-  tone?: keyof typeof TONE
+  tone?: keyof typeof BLOCK_TONE
   height?: keyof typeof HEIGHT
   title?: ReactNode
   text?: ReactNode
@@ -61,27 +83,38 @@ export function Block({
   children?: ReactNode
   className?: string
 }) {
-  // A sand block keeps its pale ground in the dark theme, so its text cannot follow the theme.
-  const quiet = tone === 'ink' || tone === 'accent' ? 'opacity-80' : tone === 'sand' ? 'text-ink/80' : 'text-foreground/75'
+  const quiet = tone === 'card' ? 'text-card-foreground/75' : 'opacity-80'
   const inner = (
     <>
-      <div className="relative z-10 flex flex-1 flex-col px-7 pt-7 sm:px-8 sm:pt-8">
-        {above && <div className={cn('mb-3 text-[15px]', quiet)}>{above}</div>}
-        {title && <h3 className="max-w-[20ch] text-[clamp(1.375rem,1.2rem+0.6vw,1.75rem)] font-semibold leading-[1.12] tracking-[-0.024em]">{title}</h3>}
-        {text && <p className={cn('mt-3 max-w-[38ch] text-[17px] leading-snug', quiet)}>{text}</p>}
+      <div className="relative z-10 flex flex-1 flex-col px-6 pt-6 sm:px-8 sm:pt-8">
+        {above && <div className={cn('mb-3 text-small', quiet)}>{above}</div>}
+        {title && <h3 className="max-w-[20ch] text-title font-semibold">{title}</h3>}
+        {text && <p className={cn('mt-3 max-w-[38ch] text-body leading-snug', quiet)}>{text}</p>}
         {children && <div className="mt-5">{children}</div>}
         {!object && <div className="min-h-7 flex-1" />}
         {more && (
-          <span className={cn('inline-flex items-center gap-2 text-base font-medium', object ? 'mt-4' : 'pb-7 sm:pb-8')}>
+          <span className={cn('inline-flex items-center gap-2 text-base font-medium', object ? 'mt-4' : 'pb-6 sm:pb-8')}>
             {more}
             {href ? <ArrowUpRight size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" className="transition-transform duration-200 ease-[var(--ease-enter)] group-hover:translate-x-1 motion-reduce:transition-none" />}
           </span>
         )}
       </div>
-      {object && <ObjectPicture name={object} decorative sizes="(min-width: 1024px) 420px, 92vw" className="mx-[-13%] mb-[-9%] mt-[-6%] w-[126%] max-w-none" />}
+      {object && (
+        <span className="block-pic mt-auto block pt-8">
+          <StandingObject name={object} size={0.56} decorative sizes="(min-width: 1024px) 720px, 150vw" />
+        </span>
+      )}
     </>
   )
-  const cls = cn('group flex h-full w-full flex-col overflow-hidden rounded-t-[30px]', TONE[tone], HEIGHT[height], (to || href) && 'transition-[background-color] duration-150 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring', (to || href) && tone === 'ink' && 'hover:bg-[#213549]', className)
+  const link = Boolean(to || href)
+  const cls = cn(
+    'rise group flex h-full w-full flex-col overflow-hidden rounded-t-panel',
+    BLOCK_TONE[tone],
+    HEIGHT[height],
+    link && 'block-hit focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring',
+    link && 'hover:bg-row',
+    className,
+  )
   return (
     <li>
       {to ? (

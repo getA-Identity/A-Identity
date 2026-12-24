@@ -5,15 +5,15 @@ import { cn } from '../lib/utils'
 /**
  * An agent's picture, and what we know about the agent, in one small tile.
  *
- * An agent with a picture of its own shows that picture, with a small owl on its corner. The
- * owl's eyes carry the state (OwlMark), and it stays on top of every picture: a logo must never
- * hide a risk signal.
+ * An agent with a picture of its own shows that picture. One without shows the first letter of its
+ * name on a tinted ground: our owl is the one who checks, so it is never the face of the agent
+ * being checked. The small owl on the corner carries the state in its eyes (OwlMark) and stays on
+ * top of every picture, because a logo must never hide a risk signal.
  *
- * An agent without one wears our owl. From 56 px up that is the owl itself; below that the
- * picture turns to mush, so it is the drawn mark, and then the owl's own eyes carry the state
- * and no second owl is needed. The ground behind it has one of six fixed colours, none of them
- * green, amber or red, so two agents in a list can be told apart and a colour is never mistaken
- * for an answer. Who an agent is, is always written next to it as well.
+ * Where only an address is known there is no letter to show, and the owl stands in: the picture
+ * from 56 px up, the drawn mark below that, whose own eyes then carry the state. The ground has
+ * one of six fixed colours, none of them green, amber or red, so two agents in a list can be told
+ * apart and a colour is never mistaken for an answer.
  */
 const CATEGORIES: { match: RegExp; tint: number }[] = [
   { match: /trad|financ|defi|invest/i, tint: 1 },
@@ -34,6 +34,7 @@ const PICTURE_FROM = 56
 
 export default function AgentAvatar({
   seed,
+  name,
   category,
   size = 44,
   verdict,
@@ -42,6 +43,8 @@ export default function AgentAvatar({
 }: {
   /** Address or token id. Only used to pick a ground colour when there is no category. */
   seed: string
+  /** The agent's name, for the letter it shows when it has no picture. */
+  name?: string
   /** The agent's declared category. Free text, matched loosely. */
   category?: string
   size?: number
@@ -64,7 +67,8 @@ export default function AgentAvatar({
   }, [])
 
   const own = src && src !== failed ? src : null
-  const drawn = !own && size < PICTURE_FROM
+  const letter = name?.trim().match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase()
+  const drawn = !own && !letter && size < PICTURE_FROM
   const badge = Math.max(18, Math.round(size * 0.42))
 
   return (
@@ -87,7 +91,12 @@ export default function AgentAvatar({
           className="relative grid h-full w-full place-items-center overflow-hidden rounded-[28%]"
           style={{ background: `color-mix(in srgb, var(--cat-${tint}) 26%, #cfc8c5)` }}
         >
-          {drawn ? (
+          {letter ? (
+            // The ground is the same light tint in every theme, so the letter is ink in every theme.
+            <span className="font-semibold leading-none text-ink" style={{ fontSize: Math.round(size * 0.46) }}>
+              {letter}
+            </span>
+          ) : drawn ? (
             <OwlMark verdict={verdict ?? 'neutral'} size={Math.round(size * 0.8)} />
           ) : (
             <img
@@ -107,10 +116,12 @@ export default function AgentAvatar({
       {verdict && !drawn && (
         // The ring is the surface it lies on, so the owl reads as lifted off the picture.
         <span
-          className="absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full bg-sand ring-2 ring-card"
+          className="absolute -bottom-0.5 -right-0.5 block rounded-full ring-2 ring-card"
           style={{ width: badge, height: badge }}
         >
-          <OwlMark verdict={verdict} size={Math.round(badge * 0.8)} />
+          <span className="tone tone-sand grid h-full w-full place-items-center rounded-full">
+            <OwlMark verdict={verdict} size={Math.round(badge * 0.8)} />
+          </span>
         </span>
       )}
     </div>

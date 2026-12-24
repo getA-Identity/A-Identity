@@ -51,7 +51,7 @@ export default function OwnerControls({
         {session.signingIn ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <LogIn size={16} aria-hidden="true" />}
         {session.signingIn ? 'Waiting for your wallet...' : 'Sign in with this wallet'}
       </Button>
-      {session.error && <span className="text-[15px] font-medium text-danger">{session.error}</span>}
+      {session.error && <span className="text-small font-medium text-danger">{session.error}</span>}
     </span>
   )
 
@@ -84,7 +84,7 @@ export default function OwnerControls({
           A transaction is still pending. The controls come back once it lands or fails, so nothing is signed twice.
         </p>
       )}
-      <p className="max-w-[70ch] text-[16px] leading-relaxed text-foreground/80">
+      <p className="max-w-[70ch] text-body text-foreground/80">
         Each action is one transaction from your own wallet. The network fee is a small amount of XLM, and your wallet prompt shows it before you sign anything.
       </p>
       <ActionList>
@@ -205,7 +205,7 @@ function PolicyForm({
             className={INPUT}
           />
         </div>
-        <label className={`${TICK} min-h-12 items-center`}>
+        <label className={`${TICK} min-h-[52px] items-center`}>
           <input type="checkbox" checked={allowlist} onChange={(e) => setAllowlist(e.target.checked)} className={`${TICK_BOX} mt-0`} />
           Enforce the allowlist
         </label>
@@ -215,7 +215,7 @@ function PolicyForm({
             contract, so turning it on again brings the same payees back.
           </p>
         )}
-        <p className="max-w-[75ch] text-[15px] leading-relaxed text-foreground/75 xl:col-span-3">
+        <p className="max-w-[75ch] text-small text-foreground/75 xl:col-span-3">
           The day resets at 00:00 UTC. Around that reset up to twice the cap can go within seconds, so set it to half the most you would accept
           losing quickly. Lowering it does not undo what was already spent today, and the new cap applies again after 00:00 UTC. To stop the
           agent now, freeze the vault. A payment you send as the owner (owner_pay) counts toward the agent's day and can stop the agent until
@@ -226,11 +226,11 @@ function PolicyForm({
             {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
             {busy ? `${step ? STEP_LABEL[step] : 'Working'}...` : 'Set the policy'}
           </Button>
-          <span className="text-[15px] text-foreground/75">Your wallet prompt shows the call and the fee before anything is signed.</span>
+          <span className="text-small text-foreground/75">Your wallet prompt shows the call and the fee before anything is signed.</span>
         </div>
       </form>
       {invalid && (
-        <p role="alert" className="pb-3 text-[15px] font-medium text-danger">
+        <p role="alert" className="pb-3 text-small font-medium text-danger">
           {invalid}
         </p>
       )}

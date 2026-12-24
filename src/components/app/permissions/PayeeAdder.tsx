@@ -17,7 +17,7 @@ export default function PayeeAdder({ onAdd }: { onAdd: (v: string) => void }) {
   }
   return (
     <div className="mt-4">
-      <label htmlFor="payee-add" className="text-[15px] font-medium">Add a receiver</label>
+      <label htmlFor="payee-add" className="text-small font-medium">Add a receiver</label>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Input
           id="payee-add"
@@ -32,9 +32,9 @@ export default function PayeeAdder({ onAdd }: { onAdd: (v: string) => void }) {
           placeholder="0x address or agent://<id>"
           spellCheck={false}
           autoCapitalize="off"
-          className="min-w-0 flex-1 basis-[200px] font-mono text-[15px]"
+          className="min-w-0 flex-1 basis-[200px] font-mono text-small"
         />
-        <Button type="button" variant="secondary" onClick={add} disabled={!v.trim()} className="min-h-12">
+        <Button type="button" variant="secondary" onClick={add} size="lg" disabled={!v.trim()}>
           Add
         </Button>
       </div>

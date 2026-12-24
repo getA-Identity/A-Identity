@@ -11,9 +11,9 @@
  */
 @layer components {
   .bar {
-    --bar-in: 1160px;
+    --bar-in: var(--frame);
     --bar-h: 54px;
-    --bar-side: 20px;
+    --bar-side: var(--gutter);
     --bar-time: 520ms;
     --bar-ease: cubic-bezier(0.32, 0.72, 0, 1);
     position: fixed;
@@ -25,8 +25,6 @@
     pointer-events: none;
     color: var(--foreground);
   }
-  /* The home page runs wider than the others, and the bar stands on whichever edge is under it. */
-  .bar[data-wide] { --bar-in: 1336px; }
 
   .bar-box {
     position: relative;
@@ -52,7 +50,7 @@
     background-color: var(--card);
     box-shadow: 0 0 0 1px rgb(25 40 55 / 0.06), 0 18px 36px -16px rgb(25 40 55 / 0.28);
   }
-  .bar.dark:not([data-shape='rest']) .bar-box {
+  .dark .bar:not([data-shape='rest']) .bar-box {
     box-shadow: 0 0 0 1px rgb(231 233 236 / 0.1), 0 18px 36px -14px rgb(0 0 0 / 0.7);
   }
   .bar:not([data-shape='rest']) .bar-row { padding-inline: 14px 7px; }
@@ -188,7 +186,6 @@
   .menu-row:is(:hover, :focus-visible, [aria-current]) .coin-in { opacity: 1; translate: 0 0; rotate: 0deg; }
 
   @media (min-width: 640px) {
-    .bar { --bar-side: 32px; }
     .bar:not([data-shape='rest']) .bar-box { width: calc(100% - 32px); }
     .bar:not([data-shape='rest']) .bar-row { padding-inline: 20px 7px; }
   }
@@ -215,11 +212,6 @@
   }
 }
 
-/* The page starts under the row. The room is inside the page's own box, so a page that is one
-   window high stays one window high. Not in the layer above: it has to win over a page's own
-   padding utilities if it ever gets some. */
+/* The page's first floor runs up behind the row and keeps its words clear of it (.stage in
+   frame.css). */
 #page { outline: none; }
-#page > :first-child { padding-top: 67px; }
-@media print {
-  #page > :first-child { padding-top: 0; }
-}

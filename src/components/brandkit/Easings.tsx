@@ -3,6 +3,7 @@ import { animate, useReducedMotion } from 'framer-motion'
 import { Play } from 'lucide-react'
 import { EASE_DRAW, EASE_ENTER, EASE_GLIDE } from '../../lib/motion'
 import { Button } from '../ui/button'
+import { Panel } from '../ui/panel'
 import { Coin, Rail } from '../site/Rail'
 
 /** The three ways things move here, as three tokens that set off together. */
@@ -11,7 +12,7 @@ const LANES = [
   { name: 'Glide', use: 'Something travels the rail.', ease: EASE_GLIDE, value: '0.55, 0, 0.1, 1' },
   { name: 'Draw', use: 'Something rolls in and stops.', ease: EASE_DRAW, value: '0.05, 0.7, 0.1, 1' },
 ] as const
-const SIZE = 56
+const SIZE = 72
 
 export default function Easings() {
   const lanes = useRef<(HTMLDivElement | null)[]>([])
@@ -42,20 +43,20 @@ export default function Easings() {
   }
 
   return (
-    <div className="rounded-[32px] bg-card p-7 sm:p-10">
+    <Panel className="rise">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="max-w-[48ch] text-[17px] leading-snug text-foreground/80">Three curves for the whole site. A colour changes in 150 ms, a part moves in 240, a block stands up in 600.</p>
+        <p className="max-w-[48ch] text-body text-foreground/80">Three curves for the whole site. A colour changes in 150 ms, a part moves in 240, a block stands up in 600.</p>
         <Button type="button" onClick={go}>
           <Play size={16} aria-hidden="true" /> {there ? 'Send them back' : 'Send them off'}
         </Button>
       </div>
-      <ul className="mt-8 grid gap-7">
+      <ul className="mt-10 grid gap-10">
         {LANES.map((l, i) => (
-          <li key={l.name} className="grid items-end gap-x-8 gap-y-2 md:grid-cols-[200px_1fr]">
+          <li key={l.name} className="grid items-end gap-x-8 gap-y-3 md:grid-cols-[1fr_3fr]">
             <div>
-              <p className="text-xl font-semibold tracking-[-0.015em]">{l.name}</p>
-              <p className="text-[15px] text-foreground/75">{l.use}</p>
-              <p className="mt-0.5 font-mono text-[13px] text-foreground/70">{l.value}</p>
+              <p className="text-sub font-semibold">{l.name}</p>
+              <p className="text-small text-foreground/75">{l.use}</p>
+              <p className="mt-1 font-mono text-tiny text-foreground/75">{l.value}</p>
             </div>
             <div ref={(el) => { lanes.current[i] = el }}>
               <span ref={(el) => { coins.current[i] = el }} className="-mb-[2px] block" style={{ width: SIZE, height: SIZE }}>
@@ -63,11 +64,11 @@ export default function Easings() {
                   <Coin size={SIZE} className="h-full w-full" />
                 </span>
               </span>
-              <Rail height={12} />
+              <Rail height={16} />
             </div>
           </li>
         ))}
       </ul>
-    </div>
+    </Panel>
   )
 }

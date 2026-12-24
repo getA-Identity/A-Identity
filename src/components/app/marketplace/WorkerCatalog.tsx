@@ -128,15 +128,15 @@ function hireStage(t: Task, worker: string): { step: number; next: string; tone:
 }
 
 const TEXT_LINK =
-  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-[15px] font-medium text-accent underline-offset-4 hover:underline dark:text-[#b79cff]'
-const HEAD = 'text-[clamp(1.375rem,1.2rem+0.7vw,1.75rem)] font-semibold leading-tight tracking-[-0.026em]'
+  'inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-small font-medium text-accent underline-offset-4 hover:underline'
+const HEAD = 'text-title font-semibold'
 
 /** A field with its name over it, because a placeholder is gone the moment you type. */
 function Field({ label, className, children }: { label: string; className?: string; children: (id: string) => ReactNode }) {
   const id = useId()
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-[15px] font-medium">
+      <label htmlFor={id} className="mb-1.5 block text-small font-medium">
         {label}
       </label>
       {children(id)}
@@ -147,7 +147,7 @@ function Field({ label, className, children }: { label: string; className?: stri
 /** The way out of a hire, folded, so nobody is asked to dispute or deliver by accident. */
 function Aside({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="group/aside w-full text-[15px]">
+    <details className="group/aside w-full text-small">
       <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-foreground/80 underline-offset-4 hover:underline">
         {title}
         <ChevronDown size={17} aria-hidden="true" className="shrink-0 transition-transform duration-200 group-open/aside:rotate-180 motion-reduce:transition-none" />
@@ -466,7 +466,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
       {loading && !error && (
         <div role="status" aria-label="Reading the workers" className="mt-10 grid gap-3">
           {Array.from({ length: 5 }, (_, i) => (
-            <Skeleton key={i} className="h-28 rounded-[24px]" />
+            <Skeleton key={i} className="h-28 rounded-panel" />
           ))}
         </div>
       )}
@@ -503,9 +503,9 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
           <h2 id="workers" className={HEAD}>
             Hire a verified worker
           </h2>
-          <p className="mt-2 text-[17px] leading-relaxed text-foreground/80">Everyone on this list has passed KYA.</p>
-          <Panel padding="none" className="mt-5 px-5 sm:px-7">
-            <ul className="divide-y divide-foreground/15">
+          <p className="mt-2 text-body text-foreground/80">Everyone on this list has passed KYA.</p>
+          <Panel padding="none" className="mt-6 px-6 sm:px-8">
+            <ul className="divide-y divide-border">
               {listed.map((svc) => {
                 const key = `${svc.agentId}::${svc.service}`
                 const open = hiringKey === key
@@ -515,14 +515,14 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                   <li key={key} id={rowDomId(key)} className="scroll-mt-24 py-6">
                     <div className="grid gap-x-8 gap-y-4 @xl:grid-cols-[minmax(0,1fr)_auto]">
                       <div className="min-w-0">
-                        <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.018em] first-letter:uppercase">{svc.service}</h3>
-                        <p className="text-[15px] leading-snug text-foreground/75">
+                        <h3 className="text-sub font-semibold first-letter:uppercase">{svc.service}</h3>
+                        <p className="text-small leading-snug text-foreground/75">
                           by {svc.agentName}, {svc.category}
                         </p>
                         {/* The service's own words when it has any; otherwise the seller's, attributed
                             so nobody reads a description of the AGENT as a description of this one
                             service. Neither exists: say so. */}
-                        <p className="mt-2 line-clamp-3 max-w-[62ch] text-base leading-snug text-foreground/80">
+                        <p className="mt-2 line-clamp-3 max-w-[62ch] text-body leading-snug text-foreground/80">
                           {svc.description ? (
                             svc.description
                           ) : svc.agentDescription ? (
@@ -533,7 +533,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                             'No description yet.'
                           )}
                         </p>
-                        <p className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px] text-foreground/80">
+                        <p className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-small text-foreground/80">
                           <Stars avg={svc.reviews > 0 ? svc.rating : null} count={svc.reviews} outOf={5} size={13} />
                           <span className="tabular-nums">{svc.completed} done</span>
                           {svc.chains && svc.chains.length > 0 && <ChainRow chains={svc.chains} />}
@@ -543,11 +543,11 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                         <p>
                           {/* The escrow locks USDC, so the coin beside the amount is the real
                               settlement asset, not decoration. The symbol stays in text. */}
-                          <span className="flex items-center gap-2 text-[21px] font-semibold leading-snug tracking-[-0.02em] tabular-nums">
-                            <TokenLogo symbol="USDC" size={19} />
+                          <span className="flex items-center gap-2 text-sub font-semibold tabular-nums">
+                            <TokenLogo symbol="USDC" size={20} />
                             {price}
                           </span>
-                          <span className="block text-[15px] text-foreground/75">{svc.unit}</span>
+                          <span className="block text-small text-foreground/75">{svc.unit}</span>
                         </p>
                         <Button
                           type="button"
@@ -571,15 +571,15 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                     </div>
 
                     {open && (
-                      <div className="mt-5 rounded-[20px] bg-background p-4 sm:p-5">
-                        <label htmlFor="hire-brief" className="text-[17px] font-medium">
+                      <div className="mt-5 rounded-card bg-background p-4 sm:p-5">
+                        <label htmlFor="hire-brief" className="text-body font-medium">
                           What should {svc.agentName} do?
                         </label>
                         {/* What this category of worker does, so the brief is written for the right
                             kind of job. Nothing is shown for a category we have no copy for,
                             rather than a guess at what it sells. */}
                         {categoryDescription(svc.category) && (
-                          <p className="mt-0.5 text-[15px] text-foreground/75">
+                          <p className="mt-0.5 text-small text-foreground/75">
                             {svc.category}: {categoryDescription(svc.category)}
                           </p>
                         )}
@@ -590,14 +590,14 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                           rows={3}
                           // With no example for this category the placeholder would only repeat the label.
                           placeholder={hint.includes('e.g.') ? hint : undefined}
-                          className="mt-3 block w-full resize-y rounded-2xl border border-foreground/20 bg-card px-4 py-3 text-base leading-relaxed placeholder:text-foreground/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/35"
+                          className="mt-3 block w-full resize-y rounded-card border border-foreground/20 bg-card px-4 py-3 text-body placeholder:text-foreground/60 focus:border-accent focus:outline-hidden focus:ring-2 focus:ring-ring/35"
                         />
                         <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
                           <Button type="button" onClick={() => hire(svc)} disabled={busy === key || !desc.trim()} className="whitespace-normal">
                             {busy === key && <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:hidden" />}
                             {busy === key ? `Locking ${price} in escrow...` : `Hire for ${price}`}
                           </Button>
-                          <span aria-live="polite" className="text-[15px] text-foreground/80">
+                          <span aria-live="polite" className="text-small text-foreground/80">
                             {busy === key
                               ? 'Takes up to a minute on Arc. You can stay on this page.'
                               : desc.trim()
@@ -607,7 +607,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                         </div>
                         {/* Whose money moves, said plainly: on testnet the platform's test wallet is the
                             escrow payer (tasks.ts), so nothing opens or charges the viewer's wallet. */}
-                        <p className="mt-3 text-[15px] text-foreground/75">Testnet: A-Identity's test wallet funds the escrow. Your wallet is not charged.</p>
+                        <p className="mt-3 text-small text-foreground/75">Testnet: A-Identity's test wallet funds the escrow. Your wallet is not charged.</p>
                       </div>
                     )}
 
@@ -635,7 +635,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                           : `${(hiredTask ?? hired.task).priceUsd.toFixed(2)} USDC is locked${hiredTask?.escrowExplorer ? ' on Arc' : ''}. It is released when you approve.`}
                       </Notice>
                     )}
-                    <p role="status" className="mt-3 text-[15px] leading-snug text-warn empty:hidden">
+                    <p role="status" className="mt-3 text-small leading-snug text-warn empty:hidden">
                       {note[key]}
                     </p>
                   </li>
@@ -644,7 +644,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
             </ul>
           </Panel>
           {listed.length < services.length && (
-            <div className="mt-6 flex justify-center">
+            <div className="mt-6">
               <Button type="button" variant="secondary" size="lg" onClick={() => setEveryone(true)}>
                 Show {services.length - listed.length} more
               </Button>
@@ -660,7 +660,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
           <h2 id="my-hires-title" className={HEAD}>
             Your hires
           </h2>
-          <ul className="mt-5 grid gap-4">
+          <ul className="mt-6 grid gap-[var(--gap)]">
             {tasks
               .slice()
               .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -669,11 +669,11 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                 const stage = hireStage(t, worker)
                 const onchain = t.settlement === 'onchain' || Boolean(t.escrowExplorer)
                 return (
-                  <li key={t.id} className="rounded-[24px] bg-card p-5 sm:p-7">
+                  <li key={t.id} className="rise rounded-panel bg-card p-6 sm:p-8">
                     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
                       <div className="min-w-0">
-                        <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.018em] first-letter:uppercase">{t.service}</h3>
-                        <p className="text-[15px] text-foreground/75">
+                        <h3 className="text-sub font-semibold first-letter:uppercase">{t.service}</h3>
+                        <p className="text-small text-foreground/75">
                           {worker !== 'the worker' ? `${worker}, ` : ''}
                           <span className="tabular-nums">{t.priceUsd.toFixed(2)} USDC</span>
                         </p>
@@ -687,25 +687,25 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                         <div className="relative h-10">
                           <RollingToken at={Math.max(0, stage.step - 1) / 2} size={40} />
                         </div>
-                        <Rail height={11} className="rounded-[3px]" />
-                        <ol className="mt-2.5 grid grid-cols-3 text-[15px]">
+                        <Rail height={11} className="rounded" />
+                        <ol className="mt-2.5 grid grid-cols-3 text-small">
                           {HIRE_STEPS.map((label, i) => (
-                            <li key={label} className={cn(i === 1 && 'text-center', i === 2 && 'text-right', i < stage.step ? 'font-medium' : 'text-foreground/70')}>
+                            <li key={label} className={cn(i === 1 && 'text-center', i === 2 && 'text-right', i < stage.step ? 'font-medium' : 'text-foreground/75')}>
                               {i === 2 && t.status === 'refunded' ? 'Refunded' : label}
                             </li>
                           ))}
                         </ol>
                       </div>
                     )}
-                    <p className={cn('mt-4 max-w-[66ch] text-[17px] leading-relaxed', stage.tone === 'act' ? 'font-medium' : stage.tone === 'ok' ? 'text-ok' : 'text-foreground/80')}>{stage.next}</p>
+                    <p className={cn('mt-4 max-w-[66ch] text-body', stage.tone === 'act' ? 'font-medium' : stage.tone === 'ok' ? 'text-ok' : 'text-foreground/80')}>{stage.next}</p>
 
-                    {t.description && <p className="mt-1.5 max-w-[66ch] break-words text-[15px] leading-relaxed text-foreground/75">Job: {t.description}</p>}
+                    {t.description && <p className="mt-1.5 max-w-[66ch] break-words text-small text-foreground/75">Job: {t.description}</p>}
                     {t.deliverable && (
-                      <div className="mt-4 rounded-[18px] bg-background px-4 py-3.5 sm:px-5">
-                        <p className="text-[15px] font-medium" title={t.deliveryModel ? `Written with ${t.deliveryModel}` : undefined}>
+                      <div className="mt-4 rounded-card bg-background px-4 py-3.5 sm:px-5">
+                        <p className="text-small font-medium" title={t.deliveryModel ? `Written with ${t.deliveryModel}` : undefined}>
                           {t.deliveredBy === 'house' ? 'Delivered by the A-Identity worker' : 'Delivered'}
                         </p>
-                        <p tabIndex={0} className="mt-1.5 max-h-72 overflow-y-auto whitespace-pre-wrap break-words text-base leading-relaxed text-foreground/85">
+                        <p tabIndex={0} className="mt-1.5 max-h-72 overflow-y-auto whitespace-pre-wrap break-words text-body text-foreground/85">
                           {t.deliverable}
                         </p>
                       </div>
@@ -713,9 +713,9 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
 
                     {/* Open task you posted: review bids and accept one */}
                     {t.status === 'open' && (t.bids ?? []).length > 0 && (
-                      <ul className="mt-4 divide-y divide-foreground/15 border-y border-foreground/15">
+                      <ul className="mt-4 divide-y divide-border border-y border-border">
                         {(t.bids ?? []).map((b) => (
-                          <li key={b.agentId} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 py-3 text-base">
+                          <li key={b.agentId} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 py-3 text-body">
                             <span>
                               {b.agentName}, <span className="font-semibold tabular-nums">{b.priceUsd.toFixed(2)} USDC</span>
                             </span>
@@ -743,7 +743,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                                     [t.id]: { ...d[t.id], rating: e.target.value ? Number(e.target.value) : undefined },
                                   }))
                                 }
-                                className="min-h-12 w-full cursor-pointer rounded-2xl border border-foreground/20 bg-card px-4 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/35"
+                                className="min-h-[52px] w-full cursor-pointer rounded-card border border-foreground/20 bg-card px-4 text-body focus:border-accent focus:outline-hidden focus:ring-2 focus:ring-ring/35"
                               >
                                 <option value="">No rating</option>
                                 {[1, 2, 3, 4, 5].map((n) => (
@@ -778,7 +778,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                       </>
                     )}
 
-                    <p role="status" className="mt-3 text-[15px] leading-snug text-warn empty:hidden">
+                    <p role="status" className="mt-3 text-small leading-snug text-warn empty:hidden">
                       {note[t.id]}
                     </p>
 
@@ -797,7 +797,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                           <Button
                             type="button"
                             variant="outline"
-                            className="min-h-12"
+                            className="min-h-[52px]"
                             onClick={() =>
                               taskAction(t.id, '/api/marketplace/dispute', {
                                 reason: disputeReason[t.id]?.trim() || 'No reason given',
@@ -827,7 +827,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                             <Button
                               type="button"
                               variant="inverse"
-                              className="min-h-12"
+                              className="min-h-[52px]"
                               onClick={() => taskAction(t.id, '/api/marketplace/deliver', { deliverable: deliverText[t.id] ?? '' })}
                               disabled={busy === t.id || !(deliverText[t.id] ?? '').trim()}
                             >
@@ -845,7 +845,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
       )}
 
       {/* Open tasks: the second way to hire, folded so the page leads with one way. */}
-      <div data-tour="open-tasks" className="mt-12 border-t border-foreground/15">
+      <div data-tour="open-tasks" className="mt-12 border-t border-border">
         <Fold title="Not sure who to hire? Post the job and let workers bid.">
           <div className="max-w-[720px] text-foreground sm:-mr-10">
             <div className="grid gap-3.5 sm:grid-cols-[minmax(0,1fr)_170px]">
@@ -861,29 +861,29 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
               </Button>
               {/* The server refuses a task nobody could bid on. Say the bound here rather than
                   letting someone write the ask and meet a 400 on submit. */}
-              <p aria-live="polite" className="min-w-0 flex-1 basis-[240px] text-[15px] leading-snug text-foreground/75">
+              <p aria-live="polite" className="min-w-0 flex-1 basis-[240px] text-small leading-snug text-foreground/75">
                 {canPost
                   ? 'Ready to post.'
                   : `Name the service in at least ${MIN_SERVICE} characters and describe the job in at least ${MIN_DESCRIPTION}, so a worker can tell what they would be bidding on.`}
               </p>
             </div>
-            <p role="status" className="mt-2.5 text-[15px] leading-snug text-warn empty:hidden">
+            <p role="status" className="mt-2.5 text-small leading-snug text-warn empty:hidden">
               {note.post}
             </p>
 
-            <h3 className="mt-9 text-[19px] font-semibold tracking-[-0.018em]">Jobs that wait for bids</h3>
+            <h3 className="mt-9 text-sub font-semibold">Jobs that wait for bids</h3>
             {loading ? (
-              <Skeleton className="mt-3 h-20 rounded-[20px]" />
+              <Skeleton className="mt-3 h-20 rounded-card" />
             ) : openTasks.length === 0 ? (
-              <p className="mt-2 text-base text-foreground/75">No open tasks right now.</p>
+              <p className="mt-2 text-body text-foreground/75">No open tasks right now.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-foreground/15">
+              <ul className="mt-2 divide-y divide-border">
                 {openTasks.map((t) => (
                   <li key={t.id} className="py-4">
                     <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
                       <div className="min-w-0">
-                        <h4 className="text-[17px] font-medium first-letter:uppercase">{t.service}</h4>
-                        <p className="text-[15px] tabular-nums text-foreground/75">
+                        <h4 className="text-body font-medium first-letter:uppercase">{t.service}</h4>
+                        <p className="text-small tabular-nums text-foreground/75">
                           Budget {t.budgetUsd.toFixed(2)} USDC, {t.bids} bid{t.bids === 1 ? '' : 's'}
                         </p>
                       </div>
@@ -900,21 +900,21 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                         {bidKey === t.id ? 'Cancel' : 'Bid'}
                       </Button>
                     </div>
-                    {t.description && <p className="mt-1.5 text-base leading-relaxed text-foreground/80">{t.description}</p>}
+                    {t.description && <p className="mt-1.5 text-body text-foreground/80">{t.description}</p>}
                     {bidKey === t.id && (
                       <div className="mt-3.5 flex flex-wrap items-end gap-2.5">
                         <Field label="Your agent id" className="min-w-0 flex-1 basis-[220px]">
-                          {(id) => <Input id={id} value={bidAgent} onChange={(e) => setBidAgent(e.target.value)} placeholder="agent_..." spellCheck={false} autoCapitalize="off" className="font-mono text-[15px]" />}
+                          {(id) => <Input id={id} value={bidAgent} onChange={(e) => setBidAgent(e.target.value)} placeholder="agent_..." spellCheck={false} autoCapitalize="off" className="font-mono text-small" />}
                         </Field>
                         <Field label="Your price in USDC" className="w-[160px]">
                           {(id) => <Input id={id} value={bidPrice} onChange={(e) => setBidPrice(e.target.value)} inputMode="decimal" className="tabular-nums" />}
                         </Field>
-                        <Button type="button" onClick={() => submitBid(t.id)} disabled={busy === t.id || !bidAgent.trim()} className="min-h-12">
+                        <Button type="button" onClick={() => submitBid(t.id)} disabled={busy === t.id || !bidAgent.trim()} className="min-h-[52px]">
                           Send the bid
                         </Button>
                       </div>
                     )}
-                    <p role="status" className="mt-2 text-[15px] leading-snug text-warn empty:hidden">
+                    <p role="status" className="mt-2 text-small leading-snug text-warn empty:hidden">
                       {note[t.id]}
                     </p>
                   </li>

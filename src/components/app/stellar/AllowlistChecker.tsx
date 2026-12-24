@@ -67,14 +67,14 @@ export default function AllowlistChecker({ network, contract }: { network: strin
             className={INPUT_MONO}
           />
         </div>
-        <Button type="submit" variant="secondary" disabled={busy} className="min-h-12 shrink-0">
+        <Button type="submit" variant="secondary" disabled={busy} className="min-h-[52px] shrink-0">
           {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
           Check live
         </Button>
       </form>
 
       <div aria-live="polite">
-        {invalid && <p className="mt-3 text-[15px] font-medium text-danger">{invalid}</p>}
+        {invalid && <p className="mt-3 text-small font-medium text-danger">{invalid}</p>}
         {answer && (
           <div className="mt-3 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -88,7 +88,7 @@ export default function AllowlistChecker({ network, contract }: { network: strin
               <Mono>{answer.address}</Mono>
             </div>
             {answer.effective === 'not-enforced' && (
-              <p className="text-[15px] leading-relaxed text-foreground/75">
+              <p className="text-small text-foreground/75">
                 The address is {answer.allowed ? '' : 'not '}on the list, but the list is switched off, so it does not decide anything
                 right now. The daily cap and the auto-approve ceiling still apply.
               </p>
@@ -97,7 +97,7 @@ export default function AllowlistChecker({ network, contract }: { network: strin
           </div>
         )}
         {failure && (
-          <p className="mt-2 text-[15px] text-danger">
+          <p className="mt-2 text-small text-danger">
             <span className="font-semibold">
               Check failed at {localTime(failure.at)} ({READ_FAILURE_TITLE[failure.kind].toLowerCase()}):
             </span>{' '}
@@ -107,8 +107,8 @@ export default function AllowlistChecker({ network, contract }: { network: strin
       </div>
 
       <details className="group mt-3">
-        <summary className={`${LINK} inline-flex min-h-11 cursor-pointer list-none items-center text-[15px] [&::-webkit-details-marker]:hidden`}>Why a checker and not a list</summary>
-        <p className="text-[15px] leading-relaxed text-foreground/75">
+        <summary className={`${LINK} inline-flex min-h-11 cursor-pointer list-none items-center text-small [&::-webkit-details-marker]:hidden`}>Why a checker and not a list</summary>
+        <p className="text-small text-foreground/75">
           The contract has a view that answers yes or no for one address, and no view that enumerates the
           allowlist. Rebuilding a list from the contract's events would need its full history, and public RPC nodes keep roughly a week
           of events, so a list built here could miss older entries without saying so. An indexer that has followed the contract since

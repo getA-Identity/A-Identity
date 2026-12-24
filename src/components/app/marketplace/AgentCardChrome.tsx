@@ -32,7 +32,7 @@ export function ChainRow({ chains, max = 4, className }: { chains: string[]; /**
   const rest = known.length - head.length
   const label = known.length === 1 ? known[0].shortName : rest > 0 ? `+${rest} more chain${rest === 1 ? '' : 's'}` : `${known.length} chains`
   return (
-    <span className={cn('inline-flex items-center gap-2 text-[15px]', className)} title={`Networks: ${known.map((c) => c.name).join(', ')}`}>
+    <span className={cn('inline-flex items-center gap-2 text-small', className)} title={`Networks: ${known.map((c) => c.name).join(', ')}`}>
       <span className="flex items-center gap-1">
         {head.map((c) => (
           <ChainLogo key={c.id} id={c.id} size={20} className="ring-1 ring-foreground/10" />
@@ -51,11 +51,11 @@ export function TagRow({ tags, max = 3, className }: { tags: string[]; /** Pass 
   return (
     <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
       {head.map((t) => (
-        <span key={t} className="rounded-full bg-foreground/[0.07] px-3 py-1 text-sm text-foreground/80">
+        <span key={t} className="rounded-full bg-foreground/[0.07] px-3 py-1 text-small text-foreground/80">
           {t}
         </span>
       ))}
-      {rest > 0 && <span className="text-sm text-foreground/75">+{rest} more</span>}
+      {rest > 0 && <span className="text-small text-foreground/75">+{rest} more</span>}
     </div>
   )
 }

@@ -32,12 +32,12 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
     <section aria-label="Stellar wallet" className={signer || picking || error ? BLOCK : undefined}>
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
         <div className="min-w-0 max-w-[68ch] flex-1 basis-[320px]">
-          <h2 className={signer ? 'text-[19px] font-semibold tracking-[-0.018em]' : 'sr-only'}>
+          <h2 className={signer ? 'text-sub font-semibold' : 'sr-only'}>
             {signer ? `${signer.walletName || 'Stellar wallet'} connected` : 'Stellar wallet'}
           </h2>
           {signer ? (
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-foreground/75">
-              <span className="font-mono text-[14px]" title={signer.address}>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-foreground/75">
+              <span className="font-mono text-small" title={signer.address}>
                 {shortId(signer.address)}
               </span>
               <CopyButton text={signer.address} label="Copy address" />
@@ -63,7 +63,7 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
               </button>
             </div>
           ) : (
-            <p className="text-[15px] leading-relaxed text-foreground/75">
+            <p className="text-small text-foreground/75">
               {detect === 'checking'
                 ? 'Looking for Stellar wallets in this browser...'
                 : detect === 'none'
@@ -126,14 +126,14 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
         </ul>
       )}
       {picking && !signer && web.length > 0 && (
-        <p className="mt-4 max-w-[75ch] text-[15px] leading-relaxed text-foreground/75">
+        <p className="mt-4 max-w-[75ch] text-small text-foreground/75">
           A web wallet ({web.map((w) => w.name).join(', ')}) does not report which network it is on. Connecting one shows whether you
           own a vault; signing owner calls here needs a wallet that reports its network, such as Freighter.
         </p>
       )}
 
       {error && (
-        <p role="alert" className="mt-4 text-[15px] font-medium text-danger">
+        <p role="alert" className="mt-4 text-small font-medium text-danger">
           {error}
         </p>
       )}

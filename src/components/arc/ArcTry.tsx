@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useInView } from 'framer-motion'
 import { AddressField } from '../site/AddressField'
+import { nth } from '../site/Band'
+import { Flood, type Answer as FloodAnswer } from '../site/Flood'
 import { Gate, type GateState } from '../site/Gate'
 import { Rail } from '../site/Rail'
+import { DisplayHeading, Lede } from '../ui/display'
 import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
 import { readPayee, type AgentIdentity, type Reputation } from '../../lib/mcp-client'
 import { adverseRecordOf, emptyReadMessage, NO_VERDICT_NOTE, NOT_REACHED_NOTE, previewVerdict, UNKNOWN_PAYEE_NOTE, type RecordRead } from '../../lib/trust-preview'
@@ -13,7 +16,8 @@ import { adverseRecordOf, emptyReadMessage, NO_VERDICT_NOTE, NOT_REACHED_NOTE, p
  * It is the same two reads and the same verdict line as everywhere else (lib/mcp-client,
  * lib/trust-preview); this file only says the answer. The first example runs by itself when the
  * gate comes into view, so a visitor sees the product work without typing, and sees the token
- * roll in while it does. The gate says the answer, the four lines under the rail say why.
+ * roll in while it does. The gate says the answer, its colour fills the floor, and the four
+ * lines under the rail say why.
  */
 
 type Answer = { query: string; identity: AgentIdentity | null; reputation: Reputation | null; read: RecordRead; unreachable: boolean }
@@ -52,7 +56,7 @@ function whoIsIt({ identity }: Answer, verified: boolean): ReactNode {
     if (identity.partial) return `This wallet holds an ERC-8004 identity token on ${chain}. The public RPC cannot list which one; search by agent number for the full record.`
     return (
       <>
-        Token #{identity.tokenId} on {chain}, held by <span className="font-mono text-[0.94em]">{short(identity.owner)}</span>. Read live from the ERC-8004 registry.
+        Token #{identity.tokenId} on {chain}, held by <span className="font-mono">{short(identity.owner)}</span>. Read live from the ERC-8004 registry.
         {identity.ambiguity && ` ${identity.ambiguity.note}`}
       </>
     )
@@ -163,14 +167,18 @@ export default function ArcTry({ examples, footnote }: { examples: readonly { la
   const gate = loading ? { state: 'looking' as GateState } : answer ? gateFor(answer) : { state: 'idle' as GateState }
   const lines = answer && !loading && !nothing ? linesFor(answer) : WAITING
 
+  const flood: FloodAnswer | null = gate.state === 'ok' || gate.state === 'careful' || gate.state === 'stop' ? gate.state : null
+
   return (
     <div>
-      <div ref={stage} className="grid items-end gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="lg:pb-36">
-          <h2 className="text-[clamp(1.875rem,1.35rem+2.1vw,3rem)] font-semibold leading-[1.06] tracking-[-0.03em] [text-wrap:balance]">Ask about an agent.</h2>
-          <p className="mb-8 mt-4 max-w-[46ch] text-[clamp(1.0625rem,1rem+0.35vw,1.25rem)] leading-[1.55] text-foreground/75">
-            The first one is our own agent on Arc Mainnet. It is new, and we do not pretend to know more about it than that.
-          </p>
+      {/* As large as the floor this stands on: its frame is wider than us, its room is the band's. */}
+      <span aria-hidden="true" className="absolute left-1/2 z-0 w-screen -translate-x-1/2 [inset-block:calc(var(--band)*-1)]">
+        <Flood answer={flood} at={{ x: '80%', y: '52%' }} />
+      </span>
+      <div ref={stage} className="grid-12 relative z-[1] items-end">
+        <div className="self-center lg:col-span-7 lg:pb-10">
+          <DisplayHeading>Ask about an agent.</DisplayHeading>
+          <Lede className="mb-8 mt-4">The first one is our own agent on Arc Mainnet. It is new, and we do not pretend to know more about it than that.</Lede>
           <AddressField
             id="arc-check-query"
             label="Agent number, full agent id or owner address"
@@ -187,24 +195,25 @@ export default function ArcTry({ examples, footnote }: { examples: readonly { la
             }}
           />
         </div>
-        <Gate state={gate.state} words={gate.words} eager={false} className="gate-size mx-auto lg:mx-0" />
+        {/* Its picture has air on both sides; the block itself ends on the frame's right edge. */}
+        <Gate state={gate.state} words={gate.words} eager={false} className="gate-size mx-auto lg:col-span-5 lg:mr-[calc(-38*var(--u))] lg:justify-self-end" />
       </div>
       <Rail height={20} className="rail-bleed" />
 
-      <div aria-live="polite" aria-busy={loading} className="pt-10">
+      <div aria-live="polite" aria-busy={loading} className="relative z-[1] pt-12">
         {answer && !loading && (
-          <p className="mb-6 text-[15px] text-foreground/75">
+          <p className="mb-6 text-small text-foreground/75">
             Answer for <span className="break-hash font-mono text-foreground">{answer.query}</span>, read just now.
           </p>
         )}
         {nothing ? (
-          <p className="max-w-[60ch] text-[clamp(1.125rem,1.05rem+0.4vw,1.375rem)] leading-snug">{nothing}</p>
+          <p className="max-w-[60ch] text-sub">{nothing}</p>
         ) : (
-          <dl className="grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-            {lines.map((l) => (
-              <div key={l.name}>
-                <dt className="text-[17px] font-semibold tracking-[-0.012em]">{l.name}</dt>
-                <dd className="mt-1.5 text-[16px] leading-relaxed text-foreground/80">{l.says}</dd>
+          <dl className="grid gap-[var(--gap)] sm:grid-cols-2 lg:grid-cols-4">
+            {lines.map((l, i) => (
+              <div key={l.name} className="rise" style={nth(i)}>
+                <dt className="text-sub font-semibold">{l.name}</dt>
+                <dd className="mt-2 text-body text-foreground/80">{l.says}</dd>
               </div>
             ))}
           </dl>

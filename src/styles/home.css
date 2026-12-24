@@ -1,0 +1,178 @@
+/*
+ * The home page: the first screen with its gate, the panorama of one payment, and the film.
+ *
+ * Every left and right edge here is the frame's (frame.css). Where a part fills the window, its
+ * content still starts at the frame's edge: --edge is that distance, measured from the window.
+ */
+@layer components {
+  :root { --edge: max(var(--gutter), calc((100% - var(--frame)) / 2)); }
+
+  /* ---------------------------------------------------------------- the first screen ---
+     Four quarters. Three payments stand on the rail in the first three, the gate in the fourth,
+     and the words stand over the three. One length, --u, is one pixel of the picture the gate
+     was cut from, and everything on the rail is measured in it. */
+  .gate-scene {
+    --u: min(0.74px, calc((100vw - 40px) / 470));
+    --floor: 0px;
+    position: relative;
+    padding-top: calc(712 * var(--u) + 30px);
+  }
+  .hero { --hero-x: 50%; --hero-y: 64%; }
+  .gate-scene-rail { top: calc(692 * var(--u)); }
+  .gate-scene-origin { left: 50%; top: calc(692 * var(--u)); }
+  .gate-scene-tokens {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    max-width: 600px;
+    margin: 28px auto 0;
+    padding-inline: var(--gutter);
+  }
+  .gate-scene-coin { width: 68px; height: 68px; }
+  .gate-scene-label { padding-top: 12px; }
+  .gate-scene-control { justify-content: center; margin-top: 12px; padding-bottom: 28px; }
+
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .gate-scene-coin { width: 92px; height: 92px; }
+  }
+
+  @media (min-width: 1024px) {
+    .hero {
+      --tall: min(100svh, 1000px);
+      --floor: 128px;
+      --u: min(1px, calc((var(--tall) - var(--bar-room) - var(--floor) - 14px) / 726), calc(100vw / 1420));
+      --side: max(var(--gutter), calc(50% - var(--frame) / 2));
+      /* The middle of the gate's window: the answer's colour comes from there. */
+      --hero-x: calc(100% - var(--side) - 202 * var(--u));
+      --hero-y: calc(100% - var(--floor) - 112 * var(--u));
+      height: var(--tall);
+      min-height: 600px;
+    }
+    .gate-scene {
+      --floor: inherit;
+      --u: inherit;
+      position: absolute;
+      inset: 0;
+      padding: 0;
+    }
+    .gate-scene-rail { top: auto; bottom: var(--floor); }
+    .gate-scene-origin { left: auto; right: calc(var(--side) + 202 * var(--u)); width: 0; top: auto; bottom: calc(var(--floor) + 38 * var(--u)); }
+    .gate-scene-tokens {
+      position: absolute;
+      inset-inline: var(--side);
+      bottom: 0;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--gap);
+      max-width: none;
+      margin: 0;
+      padding: 0;
+    }
+    .gate-scene-coin { width: calc(160 * var(--u)); height: calc(160 * var(--u)); }
+    .gate-scene-token { padding-bottom: calc(32 * var(--u)); }
+    .gate-scene-label { height: var(--floor); padding-top: 24px; }
+    .gate-scene-control {
+      position: absolute;
+      right: var(--side);
+      bottom: calc(var(--floor) - 60px);
+      width: calc(404 * var(--u));
+      white-space: nowrap;
+      margin: 0;
+      padding: 0;
+    }
+  }
+
+  /* --------------------------------------------------------- one payment, six stops ---
+     An ink room with one rail running through it. The six objects stand on the rail; the token
+     rolls along it and brings the light with it. From 1024 px the room holds still while the
+     page is scrolled and the rail moves past, half a frame per stop, so two stops are always
+     whole and always on the grid. On a phone it is a row to swipe. With reduced motion it is
+     two plain rows of three. */
+  .story { --stop: min(84vw, 380px); position: relative; padding-block: var(--band) calc(var(--band) * 0.6); overflow-x: clip; }
+  .story-view { position: relative; }
+  .story-intro { padding-inline: var(--gutter); }
+  .story-row {
+    display: flex;
+    gap: 28px;
+    margin-top: 36px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    padding-inline: var(--gutter);
+  }
+  .story-stop { display: flex; flex: none; flex-direction: column; width: var(--stop); scroll-snap-align: start; }
+  .story-lit-words { position: relative; z-index: 1; }
+  .story-object { margin-top: auto; padding-top: 44px; }
+  .story-rail { position: relative; }
+  .story-token { position: absolute; bottom: calc(100% - 3px); left: var(--gutter); z-index: 2; display: block; width: 58px; height: 58px; }
+  .story-names { display: none; }
+
+  @media (min-width: 640px) {
+    .story { --stop: 440px; }
+    .story-token { width: 76px; height: 76px; }
+  }
+
+  @media (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+    .story {
+      --names: 104px;
+      --half: calc((min(100vw - 2 * var(--gutter), var(--frame)) - var(--gap)) / 2);
+      --step: calc(var(--half) + var(--gap));
+      height: calc(100svh + 5 * var(--step));
+      padding: 0;
+    }
+    .story-view { position: sticky; top: 0; height: 100svh; overflow: clip; }
+    .story-track {
+      position: absolute;
+      inset: 0 auto calc(var(--names) + 24px) 0;
+      display: flex;
+      gap: var(--gap);
+      padding-inline: max(var(--gutter), calc((100vw - var(--frame)) / 2));
+      padding-top: clamp(96px, 15svh, 148px);
+      will-change: transform;
+    }
+    .story-intro { flex: none; width: var(--half); padding: 0; }
+    .story-row { gap: var(--gap); margin: 0; padding: 0; overflow: visible; }
+    .story-stop { width: var(--half); }
+    .story-object { width: min(100%, 68svh); padding: 0; }
+    .story-lit { opacity: var(--light, 1); will-change: opacity; }
+    .story-lit-words { opacity: calc(0.56 + 0.44 * var(--light, 1)); }
+    .story-rail { position: absolute; inset-inline: 0; bottom: var(--names); }
+    .story-token { width: 104px; height: 104px; left: 0; will-change: transform; }
+    .story-names { position: absolute; inset: auto 0 0; display: block; height: var(--names); padding-top: 28px; }
+  }
+
+  @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+    .story { padding-bottom: 0; }
+    .story-view { max-width: calc(var(--frame) + 2 * var(--gutter)); margin-inline: auto; }
+    .story-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 72px var(--gap); overflow: visible; }
+    .story-stop { position: relative; width: auto; padding-bottom: 20px; }
+    .story-stop::after {
+      content: '';
+      position: absolute;
+      inset: auto -100vw 0;
+      z-index: 1;
+      height: 20px;
+      background: linear-gradient(to bottom, var(--rail-edge) 0%, var(--rail-top) 5%, var(--rail-top) 20%, var(--rail-front) 32%, var(--rail-front) 86%, var(--rail-foot) 100%);
+    }
+    .story-rail { display: none; }
+  }
+
+  /* ------------------------------------------------------------------------- the film ---
+     The film's studio wall is the ground of the floor. Its left side is empty wall, so the
+     words stand there; the machine runs out of the right side of the window. */
+  .try-band { background: linear-gradient(to bottom, #cabeb4 0%, #d1c9c1 28%, #c9c2b6 58%, #c4bcb4 84%, #c0bbb1 100%); }
+  @media (min-width: 1024px) {
+    /* The first disc of the film stands 60 px to the right of the field, at every width. */
+    .try-band {
+      --h: clamp(600px, 50vw, 820px);
+      --five: calc((100% - 2 * var(--edge) - 11 * var(--gap)) / 12 * 5 + 4 * var(--gap));
+      --from: calc(var(--edge) + var(--five) + 60px - 0.175 * var(--h));
+      min-height: var(--h);
+      display: grid;
+      align-items: center;
+    }
+    .try-band > .frame { grid-area: 1 / 1; }
+    .try-film-box { inset-block: 0; left: var(--from); right: min(0px, calc(100% - var(--from) - 1.46 * var(--h))); }
+    .try-film { height: 100%; object-fit: cover; object-position: 50% 62%; mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.35) 8%, #000 20%); }
+  }
+}

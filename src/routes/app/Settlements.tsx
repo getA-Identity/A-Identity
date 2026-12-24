@@ -8,16 +8,19 @@ import { fetchPlatformAgents } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { cn } from '../../lib/utils'
 import { type Chain, type ChainId } from '../../lib/chains'
+import { chainLabel, isUnconfirmed, receiptChain, settlementOpen, walletNetwork } from '../../lib/payment-words'
 import { useSelectedAgent } from '../../store/agent'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
 import ChainLogo from '../../components/app/ChainLogo'
-import PaymentRow, { chainLabel, receiptChain, settlementOpen, type Instruction, type Status } from '../../components/app/settlements/PaymentRow'
+import PaymentRow, { type Instruction, type Status } from '../../components/app/settlements/PaymentRow'
 import { paneId, tabId, TabRow } from '../../components/app/settlements/TabRow'
 import WaitingRail from '../../components/app/settlements/WaitingRail'
+import { nth } from '../../components/site/Band'
 import { EmptyState } from '../../components/site/EmptyState'
 import { Notice } from '../../components/site/Notice'
 import { Button } from '../../components/ui/button'
+import { DisplayHeading } from '../../components/ui/display'
 import { Input } from '../../components/ui/input'
 import { Panel } from '../../components/ui/panel'
 import { Skeleton } from '../../components/ui/skeleton'
@@ -264,10 +267,12 @@ export default function Settlements() {
     return [...seen.values()].sort((a, b) => b.count - a.count)
   }, [items])
 
-  // Two groups: what needs a person, oldest first because that is the order it was asked in,
+  // Groups: what needs a person, oldest first because that is the order it was asked in,
   // and everything that is over.
-  const pending = useMemo(() => items.filter((i) => i.status === 'pending_approval').sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [items])
-  const prepared = useMemo(() => items.filter((i) => i.status === 'approved' || i.status === 'auto_approved'), [items])
+  const pending = useMemo(() => items.filter((i) => i.status === 'pending_approval' && !isUnconfirmed(i)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [items])
+  const prepared = useMemo(() => items.filter((i) => (i.status === 'approved' || i.status === 'auto_approved') && !isUnconfirmed(i)), [items])
+  // Sent with no receipt yet. They wait for nobody, but they do need a look, so they come first.
+  const unconfirmed = useMemo(() => items.filter(isUnconfirmed), [items])
   const over = useMemo(() => items.filter((i) => i.status === 'executed_onchain' || i.status === 'executed_simulated' || i.status === 'rejected'), [items])
 
   /**
@@ -314,15 +319,16 @@ export default function Settlements() {
 
   return (
     <AppPage
+      tone="ink"
       title="Payments"
       description="Every payment goes through your limits before any money moves. Each one says what really happened to it."
       actions={<AgentSelect agents={agents} inline />}
     >
-      {error && <Notice tone="careful" role="alert" className="mb-6">{error}</Notice>}
+      {error && <Notice tone="careful" role="alert">{error}</Notice>}
 
       <TabRow tabs={TABS} active={tab} onSelect={setTab} label="Payments and demonstrations" name="pay" tour="tabs" />
 
-      <div id={paneId('pay', tab)} role="tabpanel" aria-labelledby={tabId('pay', tab)} className="mt-5">
+      <div id={paneId('pay', tab)} role="tabpanel" aria-labelledby={tabId('pay', tab)}>
         {tab === 'payments' && !loading && agents.length === 0 && !error && (
           <EmptyState
             title="No agent to pay with."
@@ -338,11 +344,11 @@ export default function Settlements() {
         )}
         {tab === 'payments' && agents.length > 0 && (
           <>
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-              <Panel data-tour="new-payment">
-                <h2 className="text-[21px] font-semibold tracking-[-0.02em]">Make a payment</h2>
-                <div className="mt-5">
-                  <label htmlFor="pay-payee" className="text-[15px] font-medium">Who gets it</label>
+            <div className="grid gap-4 sm:gap-6 xl:grid-cols-12">
+              <Panel data-tour="new-payment" className="xl:col-span-7">
+                <DisplayHeading size="title" as="h2">Make a payment</DisplayHeading>
+                <div className="mt-6">
+                  <label htmlFor="pay-payee" className="text-small font-medium">Who gets it</label>
                   <Input
                     id="pay-payee"
                     value={payee}
@@ -351,42 +357,46 @@ export default function Settlements() {
                     aria-describedby="pay-help"
                     spellCheck={false}
                     autoCapitalize="off"
-                    className="mt-1.5 font-mono text-[15px]"
+                    className="mt-2 font-mono text-small"
                   />
                 </div>
-                <div className="mt-4 flex items-end gap-2.5">
+                <div className="mt-5 flex items-end gap-3">
                   <div className="min-w-0 flex-1">
-                    <label htmlFor="pay-amount" className="text-[15px] font-medium">How much, in USDC</label>
-                    <div className="relative mt-1.5">
+                    <label htmlFor="pay-amount" className="text-small font-medium">How much, in USDC</label>
+                    <div className="relative mt-2">
                       <img src="/tokens/usdc.svg" alt="" aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2" />
                       <Input id="pay-amount" type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="pl-11 font-medium tabular-nums" />
                     </div>
                   </div>
-                  <Button type="button" onClick={createPayment} disabled={busy === 'create'} className="min-h-12 px-7">
+                  <Button type="button" size="lg" onClick={createPayment} disabled={busy === 'create'}>
                     {busy === 'create' ? 'Paying...' : 'Pay'}
                   </Button>
                 </div>
-                <p id="pay-help" className="mt-4 text-[15px] leading-snug text-foreground/75">
+                {/* Two lines of room in both states, so typing a receiver moves nothing. */}
+                <p id="pay-help" className="mt-5 min-h-[3em] text-small text-foreground/75">
                   {payee.trim()
-                    ? 'Inside your limits it settles right away, with real funds. Above them it stops and waits for you.'
-                    : 'Without a receiver this makes a practice entry for agent://provider, which settles nowhere.'}
+                    ? `Inside your limits it settles right away, in ${walletNetwork().usdc}. Above them it stops and waits for you. Keep amounts small, such as 0.01: a shared demo wallet may pay.`
+                    : 'Leave the first field empty to practise: the entry is written down, but no money moves.'}
                 </p>
               </Panel>
-              <WaitingRail waiting={pending.map((p) => ({ id: p.id, amount: p.amountUsd * p.count }))} prepared={prepared.length} loading={loading} />
+              <div className="xl:col-span-5">
+                <WaitingRail waiting={pending.map((p) => ({ id: p.id, amount: p.amountUsd * p.count }))} prepared={prepared.length} unconfirmed={unconfirmed.length} loading={loading} />
+              </div>
             </div>
 
             <div data-tour="queue">
-              {pending.length + prepared.length > 0 && (
+              {unconfirmed.length + pending.length + prepared.length > 0 && (
                 <List title="Needs you">
+                  {unconfirmed.map(row)}
                   {pending.map(row)}
                   {prepared.map(row)}
                 </List>
               )}
 
               {loading && (
-                <div aria-label="Loading the payments" className="mt-12 grid gap-3">
+                <div aria-label="Loading the payments" className="mt-10 grid gap-4">
                   {[0, 1, 2].map((i) => (
-                    <Skeleton key={i} className="h-24 rounded-[24px]" />
+                    <Skeleton key={i} className="h-24 rounded-panel" />
                   ))}
                 </div>
               )}
@@ -398,7 +408,7 @@ export default function Settlements() {
                   above={
                     rails.length > 0 && (
                       <>
-                        <div role="group" aria-label="Show payments by chain" className="mt-4 flex flex-wrap gap-2">
+                        <div role="group" aria-label="Show payments by chain" className="mt-6 flex flex-wrap gap-2">
                           <Choice on={chainScope === 'all'} onClick={() => setChainScope('all')} count={over.length}>All</Choice>
                           {rails.map(({ chain, count }) => (
                             <Choice key={chain.id} on={chainScope === chain.id} onClick={() => setChainScope(chain.id)} count={count}>
@@ -406,7 +416,7 @@ export default function Settlements() {
                             </Choice>
                           ))}
                         </div>
-                        <p className="mt-2.5 text-[15px] text-foreground/75">A chain counts only the payments that carry its receipt, so the numbers do not add up to all.</p>
+                        <p className="mt-3 text-small text-foreground/75">A chain counts only the payments that carry its receipt, so the numbers do not add up to all.</p>
                       </>
                     )
                   }
@@ -416,9 +426,9 @@ export default function Settlements() {
               )}
 
               {!loading && over.length > 0 && shownItems.length === 0 && (
-                <p className="mt-4 text-[17px]">
+                <p className="mt-4 text-body">
                   No payment here carries a receipt on that chain.{' '}
-                  <button type="button" onClick={() => setChainScope('all')} className="cursor-pointer font-medium text-accent underline underline-offset-4 dark:text-[#b79cff]">
+                  <button type="button" onClick={() => setChainScope('all')} className="cursor-pointer font-medium text-accent underline underline-offset-4">
                     Show all
                   </button>
                 </p>
@@ -435,17 +445,17 @@ export default function Settlements() {
 
         {tab !== 'payments' && (
           <>
-            <p className="max-w-[60ch] text-[17px] leading-relaxed text-foreground/80">{SAYS[tab]} These are demonstrations. Each one runs with test money on a test network, or says that it only prepared the call.</p>
+            <p className="max-w-[62ch] text-body text-foreground/80">{SAYS[tab]} These are demonstrations. Each one runs with test money on a test network, or says that it only prepared the call.</p>
             <Suspense
               fallback={
-                <div aria-label="Loading the demonstrations" className="mt-6 grid gap-5">
+                <div aria-label="Loading the demonstrations" className="mt-6 grid gap-6 xl:grid-cols-2">
                   {[0, 1].map((i) => (
-                    <Skeleton key={i} className="h-56 rounded-[24px]" />
+                    <Skeleton key={i} className="h-[380px] rounded-panel" />
                   ))}
                 </div>
               }
             >
-              <div className="mt-6 grid gap-5">
+              <div className="mt-6 grid gap-4 sm:gap-6 xl:grid-cols-2">
                 {tab === 'automation' && (
                   <>
                     <AutopilotPanel />
@@ -480,12 +490,12 @@ export default function Settlements() {
 /** One group of payments: its name, a line about it, and the rows on one block. */
 function List({ title, note, above, children }: { title: string; note?: string; above?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mt-12">
-      <h2 className="text-[21px] font-semibold tracking-[-0.02em]">{title}</h2>
-      {note && <p className="mt-1 text-[15px] text-foreground/75">{note}</p>}
+    <section className="console-part">
+      <DisplayHeading size="title" as="h2">{title}</DisplayHeading>
+      {note && <p className="mt-2 text-body text-foreground/75">{note}</p>}
       {above}
-      <Panel padding="none" className="mt-4 px-5 sm:px-7">
-        <ul className="divide-y divide-foreground/15">{children}</ul>
+      <Panel padding="none" className="rise mt-6 px-6 sm:px-8" style={nth(1)}>
+        <ul className="divide-y divide-border">{children}</ul>
       </Panel>
     </section>
   )
@@ -498,7 +508,7 @@ function Choice({ on, onClick, count, children }: { on: boolean; onClick: () => 
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+        'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-small font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
         on ? 'bg-foreground text-background' : 'bg-foreground/[0.07] text-foreground/85 hover:bg-foreground/[0.12]',
       )}
     >

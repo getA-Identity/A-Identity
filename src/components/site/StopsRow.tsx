@@ -29,7 +29,7 @@ export default function StopsRow({ stops, label, active, className }: { stops: r
               data-glide
               aria-current={active === s.id ? 'location' : undefined}
               className={cn(
-                'relative inline-flex min-h-[38px] items-center rounded-full px-3.5 text-[15px] transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                'relative inline-flex min-h-[38px] items-center rounded-full px-3.5 text-small transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                 active === s.id ? 'text-foreground' : 'text-foreground/70',
               )}
             >

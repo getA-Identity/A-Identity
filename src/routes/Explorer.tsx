@@ -7,17 +7,18 @@ import ThemeScope from '../components/ThemeScope'
 import TractionPanel from '../components/landing/TractionPanel'
 import VerifyStepper from '../components/landing/VerifyStepper'
 import { type OwlVerdict } from '../components/brand/OwlMark'
+import { AnswerFloor, AnswerRegion, Reading } from '../components/check/AnswerPanel'
+import CheckStage from '../components/check/CheckStage'
+import { tokenIsIn, useAnswerFocus } from '../components/check/gateMotion'
 import { answerOf } from '../components/product/answer'
 import { ScoreRail } from '../components/product/ScoreRail'
 import { AddressField } from '../components/site/AddressField'
+import { Band, BandHead, Split, nth } from '../components/site/Band'
 import { CopyButton } from '../components/site/CopyButton'
 import { Fold, Folds } from '../components/site/Fold'
-import { Gate } from '../components/site/Gate'
 import { Notice } from '../components/site/Notice'
-import PageStage from '../components/site/PageStage'
+import { RollingNumber } from '../components/site/RollingNumber'
 import { Tag } from '../components/site/Tag'
-import { DisplayHeading, Lede } from '../components/ui/display'
-import { SectionShell } from '../components/ui/section'
 import { APP_NAME } from '../lib/brand'
 import { CHAINS, CHAIN_BY_ID, type ChainId } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
@@ -27,23 +28,25 @@ import { readPayee, getLeaderboard, type AgentIdentity, type Reputation, type Fe
 import { adverseRecordOf, emptyReadMessage, NO_VERDICT_NOTE, previewVerdict, rosterVerdict, type RecordRead } from '../lib/trust-preview'
 import { cn } from '../lib/utils'
 import { track } from '../lib/analytics'
-import '../styles/product.css'
 
 /**
  * /explorer: look up any agent.
  *
- * The gate in the header is the answer: it looks while the two reads run and then says what
- * they came to. Under it stand the reasons, four live reads. A lookup starts by itself with the
- * agent in ?q=, or with one of ours, so the page is never an empty form. Below are the agents
- * with the highest score, each with its score as a length of rail, and the guardrail's own
- * numbers.
+ * It is the same room as the check pages. The gate on the stage is the answer: it looks while the
+ * two reads run and then says what they came to. Under it stand the reasons, four live reads, and
+ * then the score, as a length of rail. A lookup starts by itself with the agent in ?q=, or with
+ * one of ours, and says that it is an example, so the page is never an empty form. Below are the
+ * agents with the highest score and the guardrail's own numbers.
  */
+
+/** The agent the page opens with: Meridian on Arc testnet, one of our own. */
+const EXAMPLE = '849980'
 
 /** How many chains a lookup actually dials, counted from the generated registry rather
  *  than written down: the copy said "on Circle Arc" while five more chains were live. */
 const IDENTITY_CHAIN_COUNT = CHAINS.filter((c) => c.identityLive).length
 
-const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]'
+const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
 
 const markOf = (v: string | null): OwlVerdict => (v ? (v.toLowerCase() as OwlVerdict) : 'neutral')
 
@@ -99,7 +102,7 @@ function ScoreParts({ reputation: r }: { reputation: Reputation }) {
       {rows.map(
         (row) =>
           row && (
-            <div key={row[0]} className="flex items-baseline justify-between gap-4 border-b border-foreground/10 py-2.5">
+            <div key={row[0]} className="flex items-baseline justify-between gap-4 border-b border-border py-3">
               <dt>{row[0]}</dt>
               <dd className="font-semibold tabular-nums text-foreground">{row[1]}</dd>
             </div>
@@ -109,14 +112,8 @@ function ScoreParts({ reputation: r }: { reputation: Reputation }) {
   )
 }
 
-function Who({ identity, reputation, recordRead, query }: { identity: AgentIdentity | null; reputation: Reputation | null; recordRead: RecordRead; query: string }) {
-  // A resolved on-chain identity (ownerOf succeeded) IS the registration proof. Do NOT
-  // read `identity.valid` here: the backend deliberately pins it to false (a tokenURI
-  // self-claim is never trusted), so using it would wrongly read every resolved agent as unidentified.
-  const verified = Boolean(identity) || reputation?.onchain === 'registered'
-  const score = reputation?.score ?? 0
-  const verdict = previewVerdict({ score, kya: reputation?.kya, verified, sybil: reputation?.sybil?.level, read: recordRead, adverseRecord: adverseRecordOf(reputation) })
-  const unreadable = recordRead === 'unreadable'
+/** Who it is: under the verdict, on the left. */
+function Who({ identity, reputation, verdict, query, example }: { identity: AgentIdentity | null; reputation: Reputation | null; verdict: string | null; query: string; /** The page chose this one, not the visitor. */ example: boolean }) {
   const owner = identity?.owner
   // The chain the identity was actually READ on decides the label, the fallback name and
   // the explorer link. This used to be a two-way ternary that sent almost every agent
@@ -131,19 +128,20 @@ function Who({ identity, reputation, recordRead, query }: { identity: AgentIdent
   const sybil = reputation?.sybil
 
   return (
-    <div>
+    <div className="mt-6 border-t border-border pt-6">
       <div className="flex items-start gap-4">
         <AgentAvatar seed={owner || identity?.tokenId?.toString() || query} size={64} verdict={markOf(verdict)} />
         <div className="min-w-0">
-          <h2 className="break-hash text-[clamp(1.625rem,1.3rem+1.3vw,2.375rem)] font-semibold leading-[1.08] tracking-[-0.03em]">{name}</h2>
-          <p className="mt-1.5 text-[15px] text-foreground/75">
+          <h3 className="break-hash text-title font-semibold">{name}</h3>
+          <p className="mt-1 text-small text-foreground/80">
             {[identity && !identity.partial ? `Agent ${identity.tokenId}` : null, chainLabel].filter(Boolean).join(', ') || 'No identity on chain'}
           </p>
         </div>
       </div>
 
-      {(reputation?.kya === 'revoked' || reputation?.kya === 'verified' || sybil?.level === 'high' || sybil?.level === 'medium') && (
+      {(example || reputation?.kya === 'revoked' || reputation?.kya === 'verified' || sybil?.level === 'high' || sybil?.level === 'medium') && (
         <div className="mt-4 flex flex-wrap gap-2">
+          {example && <Tag tone="accent">An example: our own agent</Tag>}
           {reputation?.kya === 'revoked' && <Tag tone="stop">Wallet proof taken back</Tag>}
           {reputation?.kya === 'verified' && <Tag>Wallet proven</Tag>}
           {(sybil?.level === 'high' || sybil?.level === 'medium') && (
@@ -155,8 +153,8 @@ function Who({ identity, reputation, recordRead, query }: { identity: AgentIdent
       )}
 
       {owner && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-2 text-[15px]">
-          <span className="text-foreground/75">Owner</span>
+        <div className="mt-3 flex flex-wrap items-center gap-x-2 text-small">
+          <span className="text-foreground/80">Owner</span>
           {ownerUrl ? (
             <a href={ownerUrl} target="_blank" rel="noopener noreferrer" className={cn('inline-flex min-h-11 items-center gap-1.5 font-mono', link)}>
               {short(owner, 6)} <ArrowUpRight size={14} aria-hidden="true" />
@@ -168,57 +166,63 @@ function Who({ identity, reputation, recordRead, query }: { identity: AgentIdent
           <CopyButton value={owner} what="the owner's address" />
         </div>
       )}
-      {identity?.partial && <p className="mt-2 text-[15px] text-foreground/75">The identity is held on chain. Search by token number for the full record.</p>}
-
-      <div className="mt-8 rounded-[28px] bg-card p-6 sm:p-8">
-        <h3 className="text-[17px] font-medium">Score</h3>
-        {reputation ? (
-          <>
-            <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-              <span className="text-[clamp(3rem,2.2rem+3vw,4.5rem)] font-semibold leading-none tracking-[-0.045em] tabular-nums">{score}</span>
-              <span className="text-[17px] text-foreground/75">of 1000, {gradeOf(score).label.toLowerCase()} ({gradeOf(score).tier})</span>
-            </p>
-            <ScoreRail score={score} size="lg" className="mt-6" />
-            {!verdict && <p className="mt-6 text-[15px] leading-relaxed text-foreground/80">{NO_VERDICT_NOTE}</p>}
-          </>
-        ) : (
-          <p className="mt-2 text-[17px] leading-relaxed text-foreground/80">
-            {unreadable
-              ? 'The reputation could not be read just now, so this page gives no verdict. Try again in a few seconds, and do not pay on this.'
-              : 'No platform record, so we do not know how it has behaved. That does not mean it is bad, and it does not mean it is clean.'}
-          </p>
-        )}
-        {reputation?.onchainAttestation && (
-          <div className="mt-6 text-[15px] leading-relaxed text-foreground/75">
-            <AnchorLine attestation={reputation.onchainAttestation} />
-          </div>
-        )}
-      </div>
+      {identity?.partial && <p className="mt-2 text-small text-foreground/80">The identity is held on chain. Search by token number for the full record.</p>}
     </div>
   )
 }
 
-/** The shape of an answer, while the first one is on its way. */
-function Waiting() {
-  const bar = 'animate-pulse rounded-lg bg-foreground/[0.08] motion-reduce:animate-none'
+/** The score on a floor of its own: a record, so it stands on ink. */
+function ScoreFloor({ reputation, verdict, recordRead }: { reputation: Reputation | null; verdict: string | null; recordRead: RecordRead }) {
+  const score = reputation?.score ?? 0
   return (
-    <div aria-hidden="true" className="grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <div>
-        <div className="flex gap-4">
-          <div className={cn('h-16 w-16', bar)} />
-          <div className="flex-1 space-y-3 pt-1"><div className={cn('h-8 w-3/5', bar)} /><div className={cn('h-4 w-2/5', bar)} /></div>
-        </div>
-        <div className="mt-8 h-[240px] rounded-[28px] bg-card" />
-      </div>
-      <div className="border-t border-foreground/15">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex gap-4 border-b border-foreground/15 py-5">
-            <div className={cn('h-10 w-10 shrink-0 rounded-full', bar)} />
-            <div className="flex-1 space-y-3 pt-2"><div className={cn('h-5 w-2/5', bar)} /><div className={cn('h-4 w-4/5', bar)} /></div>
-          </div>
-        ))}
-      </div>
-    </div>
+    <Band tone="ink">
+      <Split
+        title={reputation ? 'How it has behaved.' : 'No score.'}
+        lede={
+          reputation
+            ? 'A score from 0 to 1000. The token stands where this agent is now.'
+            : undefined
+        }
+      >
+        {reputation ? (
+          <>
+            <p className="flex flex-wrap items-baseline gap-x-4">
+              <span className="text-figure font-semibold tabular-nums">
+                <RollingNumber key={score} value={score} />
+              </span>
+              <span className="text-lead text-foreground/80">
+                of 1000, {gradeOf(score).label.toLowerCase()} ({gradeOf(score).tier})
+              </span>
+            </p>
+            <ScoreRail score={score} size="lg" className="mt-8" />
+            {!verdict && <p className="mt-8 max-w-[68ch] text-body text-foreground/80">{NO_VERDICT_NOTE}</p>}
+            {reputation.onchainAttestation && (
+              <div className="mt-8 max-w-[68ch] text-body text-foreground/80">
+                <AnchorLine attestation={reputation.onchainAttestation} />
+              </div>
+            )}
+            <Folds className="mt-10">
+              <Fold title="What the score is made of">
+                <ScoreParts reputation={reputation} />
+                <p className="mt-6">
+                  The same record always gives the same score, and{' '}
+                  <a href="https://a-identity-asp.onrender.com/methodology" target="_blank" rel="noopener noreferrer" className={link}>
+                    you can work it out yourself
+                  </a>
+                  .
+                </p>
+              </Fold>
+            </Folds>
+          </>
+        ) : (
+          <p className="max-w-[62ch] text-lead text-foreground/85">
+            {recordRead === 'unreadable'
+              ? 'The reputation could not be read just now, so this page gives no verdict. Try again in a few seconds, and do not pay on this.'
+              : 'No platform record, so we do not know how it has behaved. That does not mean it is bad, and it does not mean it is clean.'}
+          </p>
+        )}
+      </Split>
+    </Band>
   )
 }
 
@@ -229,22 +233,22 @@ function BoardRow({ a, place, active, onPick }: { a: FeedAgent; place: number; a
   // pressing the row runs the full read.
   const answer = v ? answerOf(v, 'record') : null
   return (
-    <li className="border-b border-foreground/15">
+    <li className="rise border-b border-border" style={nth(place - 1)}>
       <button
         type="button"
         onClick={() => onPick(a.onchainAgentId || a.id)}
         aria-current={active ? 'true' : undefined}
         className={cn(
-          '-mx-3 grid w-[calc(100%+24px)] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 rounded-lg px-3 py-4 text-left transition-colors duration-150 hover:bg-foreground/[0.04] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid-cols-[28px_minmax(0,300px)_minmax(0,1fr)_64px_150px] lg:mx-0 lg:w-full lg:px-2',
-          active && 'bg-foreground/[0.05]',
+          'group -mx-3 grid min-h-[84px] w-[calc(100%+24px)] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 rounded-card px-3 py-4 text-left transition-colors duration-200 hover:bg-row focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:mx-0 sm:w-full sm:px-4 lg:grid-cols-[28px_minmax(0,300px)_minmax(0,1fr)_64px_150px] lg:py-0',
+          active && 'bg-row',
         )}
       >
-        <span className="hidden text-[15px] tabular-nums text-foreground/70 lg:block">{place}</span>
+        <span className="hidden text-small tabular-nums text-foreground/75 lg:block">{place}</span>
         <span className="flex min-w-0 items-center gap-3.5">
           <AgentAvatar seed={a.onchainAgentId || a.id} size={44} verdict={markOf(v)} />
           <span className="min-w-0">
-            <span className="block truncate text-[17px] font-semibold leading-snug">{a.name}</span>
-            <span className="block truncate text-[15px] text-foreground/70">
+            <span className="block truncate text-sub font-semibold">{a.name}</span>
+            <span className="block truncate text-small text-foreground/80">
               {a.category}
               {a.onchainAgentId ? `, ${a.onchainAgentId}` : ''}
             </span>
@@ -253,14 +257,14 @@ function BoardRow({ a, place, active, onPick }: { a: FeedAgent; place: number; a
         <span className="col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:row-start-auto lg:pl-3">
           <ScoreRail score={s} />
         </span>
-        <span className="text-right text-xl font-semibold tabular-nums tracking-[-0.02em]">
+        <span className="text-right text-sub font-semibold tabular-nums">
           <span className="sr-only">Score </span>
           {s}
         </span>
-        <span className="col-span-2 row-start-3 text-[15px] lg:col-span-1 lg:row-start-auto lg:pl-3">
-          <span className={cn('font-medium', answer ? answer.tone : 'text-foreground/70')}>{answer ? answer.words : 'Open to check'}</span>
+        <span className="col-span-2 row-start-3 text-small lg:col-span-1 lg:row-start-auto lg:pl-3">
+          <span className={cn('font-medium', answer ? answer.tone : 'text-foreground/80')}>{answer ? answer.words : 'Open to check'}</span>
           {/* Shown only for agents whose owner published their badge; the rest say nothing here. */}
-          {a.guardrails?.published && <span className="block text-foreground/70">Limits: {a.guardrails.label ?? a.guardrails.level}</span>}
+          {a.guardrails?.published && <span className="block text-foreground/80">Limits: {a.guardrails.label ?? a.guardrails.level}</span>}
         </span>
       </button>
     </li>
@@ -276,7 +280,7 @@ export default function Explorer() {
   })
 
   const [sp] = useSearchParams()
-  const initialQ = sp.get('q') || '849980'
+  const initialQ = sp.get('q') || EXAMPLE
   const [query, setQuery] = useState(initialQ)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -286,7 +290,6 @@ export default function Explorer() {
   const [shown, setShown] = useState('')
   const [board, setBoard] = useState<FeedAgent[]>([])
   const [boardLoading, setBoardLoading] = useState(true)
-  const topRef = useRef<HTMLElement>(null)
   /** The newest lookup. A slower, older one must not put its answer over it. */
   const turn = useRef(0)
 
@@ -296,8 +299,11 @@ export default function Explorer() {
     const mine = ++turn.current
     setLoading(true)
     setError(null)
-    if (scroll) topRef.current?.scrollIntoView({ block: 'start' })
+    if (scroll) window.scrollTo({ top: 0 })
+    const startedAt = performance.now()
     const { identity: id, reputation: rep, read } = await readPayee(q)
+    // The gate decides when the token is in its window, and the colour of the stage goes with it.
+    await tokenIsIn(startedAt)
     if (mine !== turn.current) return
     setIdentity(id)
     setReputation(rep)
@@ -339,6 +345,9 @@ export default function Explorer() {
   })
   const answer = answerOf(verdict, recordRead)
   const gate = loading ? 'looking' : shown ? answer.state : 'idle'
+  /** True while the page still shows the agent it chose itself. */
+  const example = !sp.get('q') && query === EXAMPLE
+  useAnswerFocus(!loading && shown !== '', turn.current)
   const activeKey = reputation?.name ? shown : null
   const pick = (q: string) => {
     setQuery(q)
@@ -348,19 +357,19 @@ export default function Explorer() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <main ref={topRef} className="scroll-mt-20">
-        <PageStage
+      <main>
+        <CheckStage
           title="Look up any agent."
           lede={`Who it is, how it has behaved, and whether to pay it. Read live on ${IDENTITY_CHAIN_COUNT} chains.`}
-          coin={false}
-          prop={{ node: <Gate state={gate} words={gate === 'looking' || gate === 'idle' ? undefined : answer.words} className="explorer-gate mr-2 sm:mr-6 lg:mt-8" /> }}
+          gate={gate}
+          words={gate === 'looking' || gate === 'idle' ? undefined : answer.words}
         >
           <AddressField
             id="explorer-q"
             action="/explorer"
             label="Agent number or owner address"
             placeholder="849980 or 0x..."
-            hint="Free, no account."
+            hint={example ? 'An example to start with: our own agent, read live. Free, no account.' : 'Free, no account.'}
             value={query}
             onChange={setQuery}
             onSubmit={onSubmit}
@@ -368,25 +377,24 @@ export default function Explorer() {
             busy={loading}
             busyLabel="Reading"
           />
-        </PageStage>
+        </CheckStage>
 
-        <SectionShell size="tight" className="pt-14 sm:pt-16">
-          <p aria-live="polite" className="sr-only">
-            {loading ? 'Reading.' : shown ? `${shown}: ${answer.words}.` : ''}
-          </p>
-          {error && !loading ? (
-            <Notice tone="careful" className="max-w-[680px]" title="Nothing to show for this one">
-              {error}
-            </Notice>
-          ) : !shown || (loading && !identity && !reputation) ? (
-            <Waiting />
+        <AnswerRegion busy={loading} said={loading ? 'Reading.' : shown ? `${shown}: ${answer.words}.` : ''}>
+          {loading || !shown ? (
+            <AnswerFloor state="looking" title="Reading." lead="Its identity on chain and our record of it.">
+              <Reading />
+            </AnswerFloor>
+          ) : error ? (
+            <AnswerFloor state="error" title="Nothing to show for this one.">
+              <Notice tone="careful">{error}</Notice>
+            </AnswerFloor>
           ) : (
-            <div aria-busy={loading} className={cn('transition-opacity duration-150', loading && 'opacity-45')}>
+            <AnswerFloor state={answer.state} title={`${answer.words}.`} under={<Who identity={identity} reputation={reputation} verdict={verdict} query={shown} example={example && shown === EXAMPLE} />}>
               {/* A bare token id that exists on more than one chain does not identify
                   one agent, so say that instead of letting the first chain's result read
                   as the answer. Each candidate is a one-click, unambiguous lookup. */}
               {identity?.ambiguity && (
-                <Notice tone="careful" title="This number is not unique" className="mb-12">
+                <Notice tone="careful" title="This number is not unique">
                   <p>{identity.ambiguity.note}</p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     {identity.ambiguity.matches.map((m) => (
@@ -394,35 +402,21 @@ export default function Explorer() {
                         key={m.caip}
                         type="button"
                         onClick={() => pick(m.caip)}
-                        className="inline-flex min-h-11 flex-wrap items-center gap-x-3 rounded-[22px] bg-card px-4 py-2 text-left text-[15px] text-foreground transition-colors duration-150 hover:bg-foreground/[0.08] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex min-h-11 flex-wrap items-center gap-x-3 rounded-full bg-background px-5 py-2 text-left text-small text-foreground transition-colors duration-200 hover:bg-row focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span className="font-medium">{CHAIN_BY_ID[m.chain as ChainId]?.name ?? m.chain}</span>
-                        <span className="break-hash font-mono text-[13px] text-foreground/75">{short(m.owner)}</span>
+                        <span className="break-hash font-mono text-tiny text-foreground/80">{short(m.owner)}</span>
                       </button>
                     ))}
                   </div>
                 </Notice>
               )}
-              <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-                <Who identity={identity} reputation={reputation} recordRead={recordRead} query={shown} />
-                <div className="min-w-0">
-                  <h3 className="mb-4 text-[clamp(1.25rem,1.14rem+0.5vw,1.625rem)] font-semibold leading-tight tracking-[-0.018em]">Why: four live reads</h3>
-                  <VerifyStepper identity={identity} reputation={reputation} recordRead={recordRead} query={shown} />
-                </div>
+              <div>
+                <h3 className="mb-6 text-title font-semibold">Why: four live reads</h3>
+                {/* The list sets its own sizes; here they are the ones of this page. */}
+                <VerifyStepper identity={identity} reputation={reputation} recordRead={recordRead} query={shown} className="[&_h4]:text-sub [&_b]:!text-[length:inherit]" />
               </div>
-              <Folds className="mt-12">
-                {reputation && (
-                  <Fold title="What the score is made of" size="sm">
-                    <ScoreParts reputation={reputation} />
-                    <p className="mt-5">
-                      The same record always gives the same score, and{' '}
-                      <a href="https://a-identity-asp.onrender.com/methodology" target="_blank" rel="noopener noreferrer" className={link}>
-                        you can work it out yourself
-                      </a>
-                      .
-                    </p>
-                  </Fold>
-                )}
+              <Folds>
                 <Fold title="Does the amount matter?" size="sm">
                   It does, and this page does not ask for one. The paid check on{' '}
                   <Link to="/check" className={link}>
@@ -431,34 +425,35 @@ export default function Explorer() {
                   takes your amount into account.
                 </Fold>
               </Folds>
-            </div>
+            </AnswerFloor>
           )}
-        </SectionShell>
+        </AnswerRegion>
+
+        {shown && !error && <ScoreFloor reputation={reputation} verdict={verdict} recordRead={recordRead} />}
 
         {(boardLoading || board.length > 0) && (
-          <SectionShell>
-            <DisplayHeading>Highest scores.</DisplayHeading>
-            <Lede className="mt-4">The further the rail reaches, the more real history an agent has with us. Press one to look it up.</Lede>
+          <Band tone="white">
+            <BandHead title="Highest scores." lede="The further the rail reaches, the more real history an agent has with us. Press one to look it up." />
             {board.length === 0 ? (
-              <ul aria-hidden="true" className="mt-10 border-t border-foreground/15">
+              <ul aria-hidden="true" className="border-t border-border">
                 {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <li key={i} className="flex items-center gap-4 border-b border-foreground/15 py-4">
-                    <span className="h-11 w-11 animate-pulse rounded-xl bg-foreground/[0.08] motion-reduce:animate-none" />
-                    <span className="h-5 w-40 animate-pulse rounded-lg bg-foreground/[0.08] motion-reduce:animate-none" />
+                  <li key={i} className="flex min-h-[84px] items-center gap-4 border-b border-border">
+                    <span className="h-11 w-11 animate-pulse rounded-full bg-foreground/[0.08] motion-reduce:animate-none" />
+                    <span className="h-5 w-40 animate-pulse rounded-full bg-foreground/[0.08] motion-reduce:animate-none" />
                   </li>
                 ))}
               </ul>
             ) : (
               <>
-                <ol className="mt-10 border-t border-foreground/15">{board.slice(0, 6).map(row)}</ol>
+                <ol className="border-t border-border">{board.slice(0, 6).map(row)}</ol>
                 {board.length > 6 && (
-                  <Fold title={`${board.length - 6} more`} size="sm" className="border-b-0 [&>div]:max-w-none [&>div]:pr-0">
-                    <ol start={7} className="border-t border-foreground/15 text-foreground">{board.slice(6).map((a, i) => row(a, i + 6))}</ol>
+                  <Fold title={`${board.length - 6} more`} className="border-b-0 [&>div]:max-w-none [&>div]:pr-0">
+                    <ol start={7} className="border-t border-border text-foreground">{board.slice(6).map((a, i) => row(a, i + 6))}</ol>
                   </Fold>
                 )}
               </>
             )}
-          </SectionShell>
+          </Band>
         )}
 
         {/* Totals of the guardrail. Renders nothing until the backend answers. */}

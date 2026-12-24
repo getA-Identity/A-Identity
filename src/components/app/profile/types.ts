@@ -33,7 +33,7 @@ export type MarketAgent = {
   priceFromUsd?: number | null
   /** Real completed sales: tasks whose escrow actually released. */
   soldCount?: number
-  feedbackBreakdown?: { positive: number; neutral: number; negative: number }
+  feedbackBreakdown?: { positive: number; neutral: number; negative: number; positivePct?: number | null }
   positivePct?: number | null
   /** A live callable endpoint is registered, nothing more. */
   online?: boolean

@@ -59,17 +59,17 @@ export default function CctpPanel() {
     >
       <DemoRow>
         <DemoAmount label="Amount, at least 1" value={amount} onChange={setAmount} min="1" step="0.5" />
-        <Button type="button" variant="inverse" onClick={run} disabled={busy} className="min-h-12">
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
           {busy ? 'Burning and minting...' : 'Move it to Base Sepolia'}
         </Button>
       </DemoRow>
-      <p className="mt-2.5 text-[15px] text-foreground/75">The least is 1 USDC, because of the CCTPv2 fee.</p>
+      <p className="mt-2.5 text-small text-foreground/75">The least is 1 USDC, because of the CCTPv2 fee.</p>
 
       {error && <DemoError>{error}</DemoError>}
       {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
       {result && result.executed && (
         <>
-          <p className="mt-6 text-[15px] text-foreground/80">
+          <p className="mt-6 text-small text-foreground/80">
             {result.route}, {result.amountUsd} USDC. State: {result.state}.
           </p>
           <DemoLines>

@@ -104,7 +104,7 @@ export default function AgentRing() {
   return (
     <Fold title="The agents we registered and hold" aside={`${OUR_AGENTS.length} agents`}>
       <p>One public identity on each of these networks, all in a wallet a person holds. Two more that we registered are held by an address we have retired, so they are not ours: the Base and Arbitrum One pages show them as former agents.</p>
-      <div className="mt-4 border-t border-foreground/15">
+      <div className="mt-4 border-t border-border">
         {OUR_AGENTS.map((a) => {
           const chain = CHAIN_BY_ID[a.chain]
           const link = (kind: 'address' | 'tx', value: string, words = short(value)) =>
@@ -115,7 +115,7 @@ export default function AgentRing() {
               size="sm"
               title={
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <ChainLogo id={a.chain} size={30} />
+                  <ChainLogo id={a.chain} size={28} />
                   {chain.shortName} #{a.tokenId}
                   {chain.testnet && <Tag tone="careful">testnet</Tag>}
                 </span>

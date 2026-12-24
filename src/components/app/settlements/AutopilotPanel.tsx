@@ -120,12 +120,12 @@ export default function AutopilotPanel() {
       <DemoRow>
         <DemoAmount label="Budget" value={budget} onChange={setBudget} step="0.005" />
         <DemoAmount label="Each payment" value={amount} onChange={setAmount} step="0.001" />
-        <Button type="button" variant="inverse" onClick={run} disabled={busy} className="min-h-12">
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
           {busy ? 'The agent is paying...' : 'Let it run'}
         </Button>
       </DemoRow>
 
-      {busy && <p role="status" className="mt-4 text-[15px] text-foreground/80">The agent is paying on its own on Arc. The payments settle together, without gas.</p>}
+      {busy && <p role="status" className="mt-4 text-small text-foreground/80">The agent is paying on its own on Arc. The payments settle together, without gas.</p>}
       {error && <DemoError>{error}</DemoError>}
       {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
 
@@ -137,14 +137,14 @@ export default function AutopilotPanel() {
               size={52}
               beside={
                 <span className="block leading-tight">
-                  <span className="block text-[17px] font-semibold tabular-nums">{spent.toFixed(3)}</span>
-                  <span className="block text-sm text-foreground/75">spent</span>
+                  <span className="block text-body font-semibold tabular-nums">{spent.toFixed(3)}</span>
+                  <span className="block text-tiny text-foreground/75">spent</span>
                 </span>
               }
             />
           </div>
           <Rail height={14} className="rounded-[3px]" />
-          <p className="mt-3 flex flex-wrap justify-between gap-x-6 gap-y-1 text-[15px] text-foreground/80">
+          <p className="mt-3 flex flex-wrap justify-between gap-x-6 gap-y-1 text-small text-foreground/80">
             <span>
               {revealing
                 ? `Paying ${short(executed.service)}, ${revealed} of ${executed.payments.length}`

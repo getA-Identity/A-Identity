@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion'
 import ScrollToTop from './components/layout/ScrollToTop'
 import PageViews from './components/layout/PageViews'
 import FeedbackWidget from './components/feedback/FeedbackWidget'
+import Arrivals from './components/site/Arrivals'
 import SiteFrame from './components/site/SiteFrame'
 import { initAnalytics } from './lib/analytics'
 import { lazyPage } from './lib/lazyPage'
@@ -205,6 +206,7 @@ export default function App() {
     <BrowserRouter>
       <ScrollToTop />
       <PageViews />
+      <Arrivals />
       {/* One switch honors prefers-reduced-motion for EVERY framer-driven animation
           (transforms and layout stop, opacity still fades), instead of each component
           opting in by hand: before this, Hero, QuickStart

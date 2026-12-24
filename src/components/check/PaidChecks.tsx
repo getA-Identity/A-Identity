@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react'
+import { Band, BandHead } from '../site/Band'
 import { Block, Shelf } from '../site/Shelf'
 import { Button } from '../ui/button'
-import { DisplayHeading, Lede } from '../ui/display'
 import { Input } from '../ui/input'
-import { SectionShell } from '../ui/section'
 import { apiFetch } from '../../lib/api'
 import { formatUsd, toolPath, type PaidTool, type Poster } from '../../lib/algorand/x402pay'
 import { paymentIsOut, purchase, type PayStep, type Stop } from '../../lib/algorand/purchase'
@@ -66,8 +65,7 @@ const posterFor =
   (body, headers) =>
     apiFetch(toolPath(tool), { method: 'POST', body, headers, timeoutMs: 120_000 })
 
-type Look = { tone: 'ink' | 'card' | 'sand'; height: 'low' | 'mid' | 'tall' }
-type Service = { tool: PaidTool; question: string; detail: string } & Look
+type Service = { tool: PaidTool; question: string; detail: string; tone: 'ink' | 'card' }
 
 /**
  * Ids that resolve live, for anyone who does not have one to hand, and all of them ours.
@@ -81,11 +79,11 @@ const EXAMPLE_AGENT = '#0'
 const EXAMPLE_AGENTS = ['#0', 'eip155:42220:8004/9759', '849980']
 
 const SERVICES: Service[] = [
-  { tool: 'verify_agent', question: 'Is this AI agent who it says it is?', detail: 'Whether its ID is real and its owner has been verified.', tone: 'card', height: 'low' },
-  { tool: 'reputation_score', question: 'How has this AI agent behaved?', detail: 'A score out of 1000, based on its track record.', tone: 'ink', height: 'tall' },
-  { tool: 'risk_check', question: 'Should I pay this AI agent?', detail: 'A clear yes, careful or no, with the reasons.', tone: 'sand', height: 'mid' },
-  { tool: 'agent_passport', question: 'Everything about this AI agent, in one answer', detail: 'Its ID, owner check, score and a yes or no, together.', tone: 'ink', height: 'mid' },
-  { tool: 'agent_batch_audit', question: 'Check a whole list of AI agents', detail: 'A verdict for each agent on your list.', tone: 'card', height: 'tall' },
+  { tool: 'verify_agent', question: 'Is this AI agent who it says it is?', detail: 'Whether its ID is real and its owner has been verified.', tone: 'card' },
+  { tool: 'reputation_score', question: 'How has this AI agent behaved?', detail: 'A score out of 1000, based on its track record.', tone: 'ink' },
+  { tool: 'risk_check', question: 'Should I pay this AI agent?', detail: 'A clear yes, careful or no, with the reasons.', tone: 'card' },
+  { tool: 'agent_passport', question: 'Everything about this AI agent, in one answer', detail: 'Its ID, owner check, score and a yes or no, together.', tone: 'ink' },
+  { tool: 'agent_batch_audit', question: 'Check a whole list of AI agents', detail: 'A verdict for each agent on your list.', tone: 'card' },
 ]
 
 function priceLabel(tool: PaidTool, p: Prices): string {
@@ -124,20 +122,15 @@ export default function PaidChecks({
   const prices = price.s === 'ok' ? price.prices : null
 
   return (
-    <SectionShell>
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-        <div>
-          <DisplayHeading id="paid-checks-title" className="max-w-[20ch]">
-            Paying an AI agent? <span className="inline-block">Ask more.</span>
-          </DisplayHeading>
-          <Lede className="mt-4">
-            These checks are paid, in USDC on Algorand from your own wallet. Network fees are covered. If an answer cannot be produced, nothing is charged.
-          </Lede>
-        </div>
-        <WalletBar />
-      </div>
+    <Band tone="lilac" stand>
+      <BandHead
+        id="paid-checks-title"
+        title="Paying an AI agent? Ask more."
+        lede="These checks are paid, in USDC on Algorand from your own wallet. Network fees are covered. If an answer cannot be produced, nothing is charged."
+        aside={<WalletBar />}
+      />
       {price.s === 'failed' && (
-        <p role="status" className="mt-6 flex flex-wrap items-center gap-x-3 text-[17px] text-foreground/80">
+        <p role="status" className="mb-8 flex flex-wrap items-center gap-x-3 text-body text-foreground/80">
           Prices could not be loaded just now.
           <Button type="button" variant="secondary" onClick={() => void load()}>
             Try again
@@ -145,54 +138,46 @@ export default function PaidChecks({
         </p>
       )}
       {price.s === 'off' && (
-        <p role="status" className="mt-6 text-[17px] text-foreground/80">
+        <p role="status" className="mb-8 text-body text-foreground/80">
           Paid checks are not available right now.
         </p>
       )}
-      <Shelf label="Paid checks" className="mt-12">
+      <Shelf label="Paid checks" from="right">
         {SERVICES.map((s) => (
           <ServiceRow key={s.tool} service={s} prices={prices} pricesLoading={price.s === 'loading'} boxValue={boxValue} checked={checked} reportAddress={reportAddress} />
         ))}
         {/* The sixth paid thing is bought with the answer above, because it is about that address. */}
         <Block
-          tone="sand"
-          height="low"
+          tone="card"
+          height="mid"
           className="max-md:min-h-0"
-          above={<Price text={prices ? formatUsd(prices.pay_check) : null} loading={price.s === 'loading'} onSand />}
+          above={<Price text={prices ? formatUsd(prices.pay_check) : null} loading={price.s === 'loading'} />}
           title="Who pays this address?"
-          text={<span className="text-ink/80">The detailed report about one address. Check the address first, then buy it with the answer.</span>}
+          text="The detailed report. Check the address first, then buy it with the answer."
         >
-          <Button type="button" className={QUIET.sand} onClick={onCheckFirst}>
+          <Button type="button" variant="secondary" onClick={onCheckFirst}>
             Check an address
           </Button>
         </Block>
       </Shelf>
-    </SectionShell>
+    </Band>
   )
 }
 
-/** The second button of a block, in the block's own colours: violet is kept for the one that pays. */
-const QUIET = {
-  ink: 'bg-white/12 text-cream hover:bg-white/20',
-  card: 'bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.12]',
-  sand: 'bg-ink/10 text-ink hover:bg-ink/15',
-} as const
-
-/** The sand block stays pale in the dark theme, so its words are ink there too. */
-function Price({ text, loading, onSand }: { text: string | null; loading: boolean; onSand?: boolean }) {
+function Price({ text, loading }: { text: string | null; loading: boolean }) {
   if (text) {
     const [sum, ...unit] = text.split(' ')
     return (
-      <span className={cn('block text-[clamp(2rem,1.6rem+1.2vw,2.75rem)] font-semibold leading-none tracking-[-0.04em] tabular-nums', onSand && 'text-ink')}>
+      <span className="block pb-4 text-figure font-semibold tabular-nums text-foreground">
         {sum}
-        {unit.length > 0 && <span className="ml-2 text-[17px] font-medium tracking-normal">{unit.join(' ')}</span>}
+        {unit.length > 0 && <span className="ml-2 text-body font-medium tracking-normal">{unit.join(' ')}</span>}
       </span>
     )
   }
   return loading ? (
-    <span aria-label="Reading the price" className={cn('block h-9 w-20 animate-pulse rounded-lg bg-current opacity-20 motion-reduce:animate-none', onSand && 'text-ink')} />
+    <span aria-label="Reading the price" className="mb-4 block h-16 w-24 animate-pulse rounded-card bg-current opacity-20 motion-reduce:animate-none" />
   ) : (
-    <span className={cn('block text-[17px]', onSand && 'text-ink')}>No price right now</span>
+    <span className="block pb-4 text-body">No price right now</span>
   )
 }
 
@@ -200,7 +185,7 @@ function Price({ text, loading, onSand }: { text: string | null; loading: boolea
 
 type RowPay = { s: 'idle' } | PayStep | { s: 'stopped'; stop: Stop }
 
-const fieldHint = 'mt-2 text-[15px] leading-snug'
+const fieldHint = 'mt-2 text-small'
 const hintText = (problem: string | null, fallback: string) => (
   <p className={cn(fieldHint, problem ? 'font-medium text-danger' : 'text-foreground/75')}>{problem ?? fallback}</p>
 )
@@ -386,15 +371,15 @@ function ServiceRow({
   return (
     <Block
       tone={tone}
-      height={service.height}
+      height="mid"
       className="max-md:min-h-0"
-      above={<Price text={prices ? priceLabel(tool, prices) : null} loading={pricesLoading} onSand={tone === 'sand'} />}
+      above={<Price text={prices ? priceLabel(tool, prices) : null} loading={pricesLoading} />}
       title={service.question}
       text={service.detail}
     >
       <Button
         type="button"
-        className={QUIET[tone]}
+        variant="secondary"
         aria-expanded={open}
         aria-controls={`${id}-body`}
         aria-label={`${open ? 'Close' : 'Buy'}: ${service.question}`}
@@ -405,20 +390,20 @@ function ServiceRow({
       </Button>
 
       {open && (
-        <div id={`${id}-body`} className="mt-6 border-t border-foreground/15 pt-6">
+        <div id={`${id}-body`} className="mt-6 border-t border-border pt-6">
           <form onSubmit={onSubmit}>
             {tool === 'pay_check' &&
               (box ? (
-                <p className="break-words text-[15px] leading-relaxed text-foreground/80 [overflow-wrap:anywhere]">
+                <p className="break-words text-small text-foreground/80 [overflow-wrap:anywhere]">
                   About <span className="font-mono font-semibold text-foreground" title={box}>{/^[A-Z2-7]{58}$/.test(box) ? short(box, 4) : box}</span>, from the box above.
                   {problem && <span className="mt-1 block font-semibold text-danger">{problem}</span>}
                 </p>
               ) : (
                 <>
-                  <label htmlFor={`${id}-address`} className="block text-[15px] font-medium text-foreground">
+                  <label htmlFor={`${id}-address`} className="block text-small font-medium text-foreground">
                     Algorand address or service link
                   </label>
-                  <Input id={`${id}-address`} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address or service link" maxLength={512} className="mt-2 h-12 font-mono text-base" {...inputProps} />
+                  <Input id={`${id}-address`} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address or service link" maxLength={512} className="mt-2 font-mono text-base" {...inputProps} />
                   {hintText(problem, 'Paste the address you are about to pay.')}
                 </>
               ))}
@@ -426,24 +411,24 @@ function ServiceRow({
             {(tool === 'verify_agent' || tool === 'reputation_score' || tool === 'risk_check' || tool === 'agent_passport') && (
               <>
                 <div className="flex items-baseline justify-between gap-3">
-                  <label htmlFor={`${id}-agent`} className="block text-[15px] font-medium text-foreground">
+                  <label htmlFor={`${id}-agent`} className="block text-small font-medium text-foreground">
                     The agent&apos;s ID
                   </label>
-                  <button type="button" onClick={() => setAgentId(EXAMPLE_AGENT)} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-[15px] font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]">
+                  <button type="button" onClick={() => setAgentId(EXAMPLE_AGENT)} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-small font-medium text-accent underline underline-offset-4 hover:no-underline">
                     Try an example
                   </button>
                 </div>
-                <Input id={`${id}-agent`} value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="#0" maxLength={200} className="mt-2 h-12 font-mono text-base" {...inputProps} />
+                <Input id={`${id}-agent`} value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="#0" maxLength={200} className="mt-2 font-mono text-base" {...inputProps} />
                 {hintText(problem, "You will find it on the agent's page. It looks like #0.")}
               </>
             )}
 
             {tool === 'risk_check' && (
               <div className="mt-3">
-                <label htmlFor={`${id}-deal`} className="block text-[15px] font-medium text-foreground">
+                <label htmlFor={`${id}-deal`} className="block text-small font-medium text-foreground">
                   How much are you about to pay it, in dollars? <span className="font-normal text-foreground/75">(optional)</span>
                 </label>
-                <Input id={`${id}-deal`} value={deal} onChange={(e) => setDeal(e.target.value)} placeholder="25" inputMode="decimal" maxLength={16} className="mt-2 h-12 font-mono text-base" {...inputProps} />
+                <Input id={`${id}-deal`} value={deal} onChange={(e) => setDeal(e.target.value)} placeholder="25" inputMode="decimal" maxLength={16} className="mt-2 font-mono text-base" {...inputProps} />
                 {hintText(dealProblem, 'Bigger payments get a stricter answer.')}
               </div>
             )}
@@ -451,10 +436,10 @@ function ServiceRow({
             {tool === 'agent_batch_audit' && (
               <>
                 <div className="flex items-baseline justify-between gap-3">
-                  <label htmlFor={`${id}-ids`} className="block text-[15px] font-medium text-foreground">
+                  <label htmlFor={`${id}-ids`} className="block text-small font-medium text-foreground">
                     The agents&apos; IDs
                   </label>
-                  <button type="button" onClick={() => setIds(EXAMPLE_AGENTS.join('\n'))} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-[15px] font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]">
+                  <button type="button" onClick={() => setIds(EXAMPLE_AGENTS.join('\n'))} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-small font-medium text-accent underline underline-offset-4 hover:no-underline">
                     Try an example
                   </button>
                 </div>
@@ -464,12 +449,12 @@ function ServiceRow({
                   onChange={(e) => setIds(e.target.value)}
                   placeholder={'#0\n#1'}
                   rows={4}
-                  className="mt-2 flex w-full resize-y rounded-2xl border border-foreground/25 bg-background px-3.5 py-2.5 font-mono text-base text-foreground placeholder:text-foreground/60 focus:outline-hidden focus:ring-2 focus:ring-ring"
+                  className="mt-2 flex w-full resize-y rounded-card border border-foreground/25 bg-background px-3.5 py-2.5 font-mono text-base text-foreground placeholder:text-foreground/60 focus:outline-hidden focus:ring-2 focus:ring-ring"
                   {...inputProps}
                 />
                 {hintText(problem, `One per line, or separated by commas. Up to ${prices?.batch.maxAgents ?? 50}.`)}
                 {prices && batchCount > 0 && !problem && (
-                  <p className="mt-2 text-[15px] font-medium tabular-nums text-foreground/85">
+                  <p className="mt-2 text-small font-medium tabular-nums text-foreground/85">
                     {plural(batchCount, 'agent', 'agents')} at {formatUsd(prices.batch.perAgentUsd)} each: {formatUsd(batchUsd(prices.batch.perAgentUsd, batchCount))}
                   </p>
                 )}
@@ -521,12 +506,12 @@ function RawToggle({ raw }: { raw: unknown }) {
         type="button"
         onClick={() => setShown((v) => !v)}
         aria-expanded={shown}
-        className="inline-flex min-h-11 items-center text-[15px] font-medium text-foreground/80 underline underline-offset-4 hover:text-foreground"
+        className="inline-flex min-h-11 items-center text-small font-medium text-foreground/80 underline underline-offset-4 hover:text-foreground"
       >
         {shown ? 'Hide raw answer' : 'Show raw answer'}
       </button>
       {shown && (
-        <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-2xl bg-ink p-4 font-mono text-[13px] leading-relaxed text-cream/90">
+        <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-card tone tone-ink p-4 font-mono text-tiny text-foreground/90">
           {JSON.stringify(raw, null, 2)}
         </pre>
       )}
@@ -550,7 +535,7 @@ function AnswerCard({ saved, reportAbove }: { saved: SavedAnswer; reportAbove: s
     const addr = answer.report.address
     if (addr && addr === reportAbove) {
       return (
-        <div className="rounded-[20px] bg-background px-5 py-4 text-[15px] text-foreground/80">
+        <div className="rounded-card bg-background px-5 py-4 text-small text-foreground/80">
           <p>Your report for this address is shown above, under the check.</p>
           <div className="mt-1.5">
             <PaidLine saved={saved} />
@@ -572,14 +557,14 @@ function AnswerCard({ saved, reportAbove }: { saved: SavedAnswer; reportAbove: s
   }
 
   return (
-    <div className="overflow-hidden rounded-[20px] bg-background">
+    <div className="overflow-hidden rounded-card bg-background">
       <div className="px-5 pb-2 pt-5">
-        <p className="break-words text-[15px] text-foreground/75 [overflow-wrap:anywhere]">
+        <p className="break-words text-small text-foreground/75 [overflow-wrap:anywhere]">
           Answer for <span className="font-mono text-foreground">{saved.label}</span>
         </p>
-        {answer ? <AnswerBody answer={answer} /> : <p className="mt-2 text-[15px] text-foreground/80">This answer could not be shown here. The raw answer is below.</p>}
+        {answer ? <AnswerBody answer={answer} /> : <p className="mt-2 text-small text-foreground/80">This answer could not be shown here. The raw answer is below.</p>}
       </div>
-      <div className="px-5 pb-3 pt-2 text-[15px] text-foreground/80">
+      <div className="px-5 pb-3 pt-2 text-small text-foreground/80">
         <PaidLine saved={saved} />
         <div className="mt-2">
           <RawToggle raw={saved.raw} />
@@ -600,20 +585,20 @@ function Verdict({ d }: { d: Decision }) {
   const look = DECISION[d]
   return (
     <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-      <span className={cn('text-[clamp(1.75rem,1.4rem+1.2vw,2.25rem)] font-semibold leading-tight tracking-[-0.03em]', look.text)}>{look.plain}</span>
-      <code className="font-mono text-[13px] text-foreground/75">{d}</code>
+      <span className={cn('text-title font-semibold', look.text)}>{look.plain}</span>
+      <code className="font-mono text-tiny text-foreground/75">{d}</code>
     </p>
   )
 }
 
 function Reasons({ reasons, d }: { reasons: string[]; d: Decision }) {
-  if (reasons.length === 0) return d === 'ALLOW' ? <p className="mt-3 text-[15px] text-foreground/80">No warning signs found.</p> : null
+  if (reasons.length === 0) return d === 'ALLOW' ? <p className="mt-3 text-small text-foreground/80">No warning signs found.</p> : null
   const look = DECISION[d]
   const Icon = d === 'ALLOW' ? Info : look.Icon
   return (
-    <ul className="mt-3 divide-y divide-foreground/15">
+    <ul className="mt-3 divide-y divide-border">
       {reasons.map((r, i) => (
-        <li key={i} className="flex gap-3 py-2.5 text-[15px] leading-snug text-foreground/90">
+        <li key={i} className="flex gap-3 py-2.5 text-small text-foreground/90">
           <Icon size={18} className={cn('mt-px shrink-0', d === 'ALLOW' ? 'text-foreground/70' : look.text)} aria-hidden="true" />
           <span className="min-w-0 [overflow-wrap:anywhere]">{r}</span>
         </li>
@@ -626,7 +611,7 @@ function Chips({ items }: { items: { text: string; tone?: string }[] }) {
   return (
     <ul className="mt-3 flex flex-wrap gap-2">
       {items.map((c) => (
-        <li key={c.text} className={cn('rounded-full bg-foreground/[0.07] px-3 py-1 text-sm font-medium text-foreground/85', c.tone)}>
+        <li key={c.text} className={cn('rounded-full bg-foreground/[0.07] px-3 py-1 text-small font-medium text-foreground/85', c.tone)}>
           {c.text}
         </li>
       ))}
@@ -641,10 +626,10 @@ function Score({ score }: { score: number }) {
   return (
     <>
       <p className="mt-2 flex items-baseline gap-1.5">
-        <span className="text-[2.75rem] font-semibold leading-none tracking-[-0.04em] tabular-nums text-foreground">
+        <span className="text-figure font-semibold tabular-nums text-foreground">
           {score}
         </span>
-        <span className="text-[15px] text-foreground/75">out of 1000</span>
+        <span className="text-small text-foreground/75">out of 1000</span>
       </p>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-foreground/[0.12]" aria-hidden="true">
         <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(0, Math.min(100, score / 10))}%` }} />
@@ -660,11 +645,11 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
       const Icon = verified ? CheckCircle2 : XCircle
       return (
         <>
-          <p className={cn('mt-2 flex items-center gap-2 text-[clamp(1.75rem,1.4rem+1.2vw,2.25rem)] font-semibold leading-tight tracking-[-0.03em]', verified ? 'text-ok' : 'text-danger')}>
+          <p className={cn('mt-2 flex items-center gap-2 text-title font-semibold', verified ? 'text-ok' : 'text-danger')}>
             <Icon size={26} className="shrink-0" aria-hidden="true" />
             {verified ? 'Verified' : 'Not verified'}
           </p>
-          <p className="mt-1.5 text-[15px] text-foreground/80">
+          <p className="mt-1.5 text-small text-foreground/80">
             {verified ? 'Its on-chain identity (ERC-8004) was found.' : 'No on-chain identity (ERC-8004) was found for it.'}
           </p>
           <Chips
@@ -681,9 +666,9 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
       const parts = breakdown.map((b) => `${BREAKDOWN.find((x) => x.key === b.key)?.label ?? b.key} ${b.value}`)
       return (
         <>
-          {name && <p className="mt-1 text-[17px] font-semibold text-foreground">{name}</p>}
+          {name && <p className="mt-1 text-body font-semibold text-foreground">{name}</p>}
           <Score score={score} />
-          {parts.length > 0 && <p className="mt-3 text-[15px] leading-snug text-foreground/80">From {parts.join(', ')}.</p>}
+          {parts.length > 0 && <p className="mt-3 text-small text-foreground/80">From {parts.join(', ')}.</p>}
         </>
       )
     }
@@ -692,7 +677,7 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
       return (
         <>
           <Verdict d={decision} />
-          {amountUsd !== null && <p className="mt-2 text-[15px] text-foreground/75">For a {formatUsd(amountUsd)} deal.</p>}
+          {amountUsd !== null && <p className="mt-2 text-small text-foreground/75">For a {formatUsd(amountUsd)} deal.</p>}
           <Reasons reasons={reasons} d={decision} />
         </>
       )
@@ -701,7 +686,7 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
       const { decision, reasons, score, kyaStatus, verified, name } = answer.a
       return (
         <>
-          {name && <p className="mt-1 text-[17px] font-semibold text-foreground">{name}</p>}
+          {name && <p className="mt-1 text-body font-semibold text-foreground">{name}</p>}
           <Verdict d={decision} />
           <Chips
             items={[
@@ -720,15 +705,15 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
         <>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {(['ALLOW', 'WARN', 'DENY'] as Decision[]).map((d) => (
-              <div key={d} className="rounded-2xl bg-card px-3 py-3">
-                <p className={cn('text-[1.75rem] font-semibold leading-none tabular-nums', DECISION[d].text)}>{summary[d]}</p>
-                <p className="mt-1.5 text-[13px] leading-tight text-foreground/80">{DECISION[d].plain}</p>
+              <div key={d} className="rounded-card bg-card px-3 py-3">
+                <p className={cn('text-title font-semibold tabular-nums', DECISION[d].text)}>{summary[d]}</p>
+                <p className="mt-1.5 text-tiny text-foreground/80">{DECISION[d].plain}</p>
               </div>
             ))}
           </div>
-          <ul className="mt-3 divide-y divide-foreground/15">
+          <ul className="mt-3 divide-y divide-border">
             {results.map((r) => (
-              <li key={r.agentId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <li key={r.agentId} className="flex items-center justify-between gap-3 py-2.5 text-small">
                 <span className="min-w-0 truncate font-mono text-foreground/85" title={r.agentId}>
                   {r.agentId}
                 </span>

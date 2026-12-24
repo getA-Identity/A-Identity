@@ -28,14 +28,14 @@ export default function TxResult({
   if (write.outcome === 'settled') {
     return (
       <div className="grid gap-3">
-        <p className="text-[15px] text-foreground/80">
+        <p className="text-small text-foreground/80">
           {what} settled{write.ledger ? ` in ledger ${write.ledger}` : ''}.
         </p>
         <FullHash hash={write.txHash} url={write.explorerUrl} />
         <FeePayer net={net} hash={write.txHash} named={feePayer} />
         {decode && (
           <details className="group">
-            <summary className="flex min-h-11 w-fit cursor-pointer items-center rounded-md text-[15px] font-medium text-accent underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-[#b79cff]">What your passkey signed, decoded</summary>
+            <summary className="flex min-h-11 w-fit cursor-pointer items-center rounded-md text-small font-medium text-accent underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">What your passkey signed, decoded</summary>
             <div className="mt-2">
               <DecodedAuth net={net} hash={write.txHash} />
             </div>
@@ -45,21 +45,21 @@ export default function TxResult({
     )
   }
   if (write.outcome === 'prepared') {
-    return <p className="text-[15px] leading-relaxed text-warn">The fee sponsor is not configured on this deployment for this network, so nothing was submitted. {write.reason}</p>
+    return <p className="text-small text-warn">The fee sponsor is not configured on this deployment for this network, so nothing was submitted. {write.reason}</p>
   }
   if (write.outcome === 'refused') {
-    return <p className="text-[15px] leading-relaxed text-warn">{write.reason}</p>
+    return <p className="text-small text-warn">{write.reason}</p>
   }
   if (write.outcome === 'pending') {
     return (
-      <p className="text-[15px] leading-relaxed text-warn">
+      <p className="text-small text-warn">
         {what} was submitted and is not confirmed yet: {write.reason} Check the link before trying again.{' '}
         <TxLink hash={write.txHash} url={txUrl(net, write.txHash)} />
       </p>
     )
   }
   return (
-    <p className="text-[15px] leading-relaxed text-danger">
+    <p className="text-small text-danger">
       {write.reason}
       {write.txHash ? (
         <>

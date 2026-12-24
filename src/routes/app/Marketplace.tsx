@@ -34,8 +34,8 @@ const TABS: readonly TabItem<View>[] = [
   { id: 'leaderboard', label: 'Ranking' },
 ]
 
-/** How many agents stand on the page before "Show all". Three rows of three. */
-const FIRST = 9
+/** How many agents stand on the page before "Show more": whole rows at three across and at two. */
+const FIRST = 12
 
 export default function Marketplace() {
   const user = useAuth((s) => s.user)
@@ -395,11 +395,12 @@ export default function Marketplace() {
 
   const page = everyone ? shown : shown.slice(0, FIRST)
   const left = shown.length - page.length
-  const inPane = (t: View) => ({ id: paneId('market', t), role: 'tabpanel', 'aria-labelledby': tabId('market', t), className: '@container mt-8' }) as const
+  const inPane = (t: View) => ({ id: paneId('market', t), role: 'tabpanel', 'aria-labelledby': tabId('market', t), className: '@container' }) as const
   const loaded = !loading && !error
 
   return (
     <AppPage
+      tone="sand"
       title="Marketplace"
       description="Hire a verified agent to do a job, or browse the agents already working on Arc."
       actions={
@@ -435,11 +436,11 @@ export default function Marketplace() {
         <div {...inPane('house')} data-tour="roster">
           <TopAgents rows={lbRows} onMore={() => selectTab('leaderboard')} />
 
-          <section aria-labelledby="all-agents" className={lbRows.length > 0 ? 'mt-10' : ''}>
-            <h2 id="all-agents" className="text-[clamp(1.375rem,1.2rem+0.7vw,1.75rem)] font-semibold leading-tight tracking-[-0.026em]">
+          <section aria-labelledby="all-agents" className={lbRows.length > 0 ? 'mt-16' : ''}>
+            <h2 id="all-agents" className="text-title font-semibold">
               Every agent
             </h2>
-            <p className="mb-5 mt-2 max-w-[62ch] text-[17px] leading-relaxed text-foreground/80">
+            <p className="mb-6 mt-2 max-w-[62ch] text-body text-foreground/80">
               Follow the ones you rely on and watch what they do. KYA verified means the agent has proven control of its wallet.
             </p>
 
@@ -450,9 +451,9 @@ export default function Marketplace() {
             )}
 
             {loading && !error && (
-              <div role="status" aria-label="Reading the agents" className="grid gap-5 @xl:grid-cols-2 @4xl:grid-cols-3">
+              <div role="status" aria-label="Reading the agents" className="grid gap-[var(--gap)] @xl:grid-cols-2 @4xl:grid-cols-3">
                 {Array.from({ length: 6 }, (_, i) => (
-                  <Skeleton key={i} className="h-[420px] rounded-[26px]" />
+                  <Skeleton key={i} className="h-[380px] rounded-panel" />
                 ))}
               </div>
             )}
@@ -534,8 +535,8 @@ export default function Marketplace() {
 
             {page.length > 0 &&
               (view === 'grid' ? (
-                <div className="mt-5">
-                  <ul aria-label="Agents" className="shelf !items-stretch @xl:grid-cols-2 @4xl:grid-cols-3" style={{ rowGap: 52 }}>
+                <div className="mt-6">
+                  <ul aria-label="Agents" className="shelf @xl:grid-cols-2 @4xl:grid-cols-3">
                     {page.map((a) => (
                       <li key={a.id} className="min-w-0">
                         <AgentCard a={a} matchReasons={semantic ? semMatches?.[a.id]?.reasons : undefined} onToggleFollow={toggleFollow} />
@@ -544,8 +545,8 @@ export default function Marketplace() {
                   </ul>
                 </div>
               ) : (
-                <Panel padding="none" className="mt-5 px-5 sm:px-7">
-                  <ul aria-label="Agents" className="divide-y divide-foreground/15">
+                <Panel padding="none" className="mt-6 px-6 sm:px-8">
+                  <ul aria-label="Agents" className="divide-y divide-border">
                     {page.map((a) => (
                       <AgentRow
                         key={a.id}
@@ -562,7 +563,7 @@ export default function Marketplace() {
               ))}
 
             {left > 0 && (
-              <div className="mt-6 flex justify-center">
+              <div className="mt-8">
                 <Button type="button" variant="secondary" size="lg" onClick={() => setEveryone(true)}>
                   Show {left} more
                 </Button>

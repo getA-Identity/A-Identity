@@ -91,9 +91,9 @@ export default function AppKitPanel() {
         caps ? (
           <>
             <p>Read from App Kit's own chain table when this page loads, so it says what the library says.</p>
-            <ul className="mt-3 divide-y divide-foreground/15 border-y border-foreground/15">
+            <ul className="mt-3 divide-y divide-border border-y border-border">
               {caps.capabilities.map((c) => (
-                <li key={c.name} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2.5 text-[15px]">
+                <li key={c.name} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2.5 text-small">
                   <span className="min-w-[9rem] font-medium">{c.name}</span>
                   <span className={c.supported ? 'text-ok' : 'text-foreground/75'}>{c.supported ? 'Supported' : 'Not supported'}</span>
                   {c.note && <span className="w-full text-foreground/75">{c.note}</span>}
@@ -101,7 +101,7 @@ export default function AppKitPanel() {
               ))}
             </ul>
             {caps.tokens?.eurc && (
-              <p className="mt-3 break-all font-mono text-sm">
+              <p className="mt-3 break-all font-mono text-tiny">
                 USDC {caps.tokens.usdc?.slice(0, 10)}..., EURC {caps.tokens.eurc.slice(0, 10)}..., chain {caps.chainId}
               </p>
             )}
@@ -113,7 +113,7 @@ export default function AppKitPanel() {
     >
       <DemoRow>
         <DemoAmount label="Amount" value={amount} onChange={setAmount} min="0.01" step="0.5" />
-        <Button type="button" variant="inverse" onClick={run} disabled={busy} className="min-h-12">
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
           {busy ? 'Swapping...' : 'Swap it for EURC'}
         </Button>
       </DemoRow>

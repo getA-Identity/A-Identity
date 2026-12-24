@@ -8,7 +8,7 @@ import { Choice } from '../Field'
 export default function CapabilitiesStep({ caps, toggleCap }: { caps: string[]; toggleCap: (c: string) => void }) {
   return (
     <div role="group" aria-label="What it is allowed to do">
-      <p className="text-base">What it is allowed to do. Pick at least one: each becomes a service this agent can be hired for.</p>
+      <p className="text-body">What it is allowed to do. Pick at least one: each becomes a service this agent can be hired for.</p>
       <div className="mt-4 flex flex-wrap gap-2.5">
         {CAPABILITIES.map((c) => (
           <Choice key={c} on={caps.includes(c)} onClick={() => toggleCap(c)}>

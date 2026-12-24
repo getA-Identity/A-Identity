@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion'
+import { Band, Split } from '../site/Band'
 import { Button } from '../ui/button'
 
 /**
@@ -178,70 +179,68 @@ export default function LandingFaq() {
   const [open, setOpen] = useState('')
 
   return (
-    <section id="faq" className="relative w-full bg-background px-5 pb-8 pt-20 text-foreground sm:px-8 sm:pt-32">
-      <div className="mx-auto grid max-w-[1336px] gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.35fr)]">
-        <div className="self-start lg:sticky lg:top-28">
-          <h2 className="max-w-[12ch] text-[clamp(2.125rem,1.2rem+3.1vw,4rem)] font-semibold leading-[1.02] tracking-[-0.036em]">Questions worth asking first.</h2>
-          <Button asChild variant="secondary" size="lg" className="mt-7">
+    <Band id="faq" tone="cream">
+      <Split
+        title="Questions worth asking first."
+        aside={
+          <Button asChild variant="secondary" size="lg">
             <Link to="/faq">
               Read all {TOTAL_FAQ_COUNT} questions <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </Button>
-        </div>
-
-        <div>
-          {/* Which question someone opens is the most useful thing this page can
-              tell us: it names the objection that is actually stopping them.
-              The question text is fixed copy, so there is nothing personal in it. */}
-          <Accordion
-            type="single"
-            collapsible
-            value={open}
-            className="border-b border-foreground/15"
-            onValueChange={(v) => {
-              setOpen(v)
-              // Closing the open item reports v as '', and Number('') is 0, which used to
-              // log a phantom open of the first question every time somebody closed one.
-              if (!v) return
-              const idx = Number(v.replace('q', ''))
-              if (Number.isInteger(idx) && LANDING_FAQ[idx]) track('faq_opened', { question: LANDING_FAQ[idx].q })
-            }}
-          >
-            {LANDING_FAQ.map((item, i) => (
-              <AccordionItem key={item.q} value={`q${i}`} className="border-t border-foreground/15">
-                <AccordionTrigger
-                  hideChevron
-                  className="w-full cursor-pointer justify-between gap-6 rounded-xl py-6 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:py-7"
+        }
+      >
+        {/* Which question someone opens is the most useful thing this page can
+            tell us: it names the objection that is actually stopping them.
+            The question text is fixed copy, so there is nothing personal in it. */}
+        <Accordion
+          type="single"
+          collapsible
+          value={open}
+          className="border-b border-border"
+          onValueChange={(v) => {
+            setOpen(v)
+            // Closing the open item reports v as '', and Number('') is 0, which used to
+            // log a phantom open of the first question every time somebody closed one.
+            if (!v) return
+            const idx = Number(v.replace('q', ''))
+            if (Number.isInteger(idx) && LANDING_FAQ[idx]) track('faq_opened', { question: LANDING_FAQ[idx].q })
+          }}
+        >
+          {LANDING_FAQ.map((item, i) => (
+            <AccordionItem key={item.q} value={`q${i}`} className="rise border-t border-border">
+              <AccordionTrigger
+                hideChevron
+                className="w-full cursor-pointer justify-between gap-6 rounded-xl min-h-[84px] py-5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="text-sub font-medium">{item.q}</span>
+                <span
+                  aria-hidden="true"
+                  className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-row transition-colors duration-200 group-hover:bg-accent group-hover:text-white group-data-[state=open]:bg-accent group-data-[state=open]:text-white"
                 >
-                  <span className="text-[clamp(1.1875rem,1.05rem+0.6vw,1.5rem)] font-medium leading-snug tracking-[-0.018em]">{item.q}</span>
-                  <span
-                    aria-hidden="true"
-                    className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-foreground/[0.07] transition-colors duration-150 group-hover:bg-foreground/[0.13] group-data-[state=open]:bg-accent group-data-[state=open]:text-white"
-                  >
-                    <span className="absolute h-[2px] w-3.5 rounded-full bg-current" />
-                    <span className="absolute h-3.5 w-[2px] rounded-full bg-current transition-transform duration-300 ease-[var(--ease-enter)] group-data-[state=open]:rotate-90 motion-reduce:transition-none" />
-                  </span>
-                </AccordionTrigger>
-                {/* forceMount keeps the answer in the DOM for agents/SEO even while
-                    collapsed, so the open/close motion is a grid-rows tween (0fr -> 1fr)
-                    rather than Radix's unmount animation, which forceMount defeats. */}
-                <AccordionContent
-                  forceMount
-                  plain
-                  /* `.faq-answer` carries the transition (see index.css): Radix rewrites
-                     this node's inline transition-duration, so the declaration has to
-                     win with !important from a stylesheet. */
-                  className="faq-answer grid data-[state=closed]:grid-rows-[0fr] data-[state=open]:grid-rows-[1fr]"
-                >
-                  <div className="overflow-hidden" inert={open !== `q${i}`}>
-                    <p className="max-w-[64ch] pb-8 pr-4 text-[17px] leading-[1.65] text-foreground/80 sm:pr-16">{item.a}</p>
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
-        </div>
-      </div>
-    </section>
+                  <span className="absolute h-[2px] w-3.5 rounded-full bg-current" />
+                  <span className="absolute h-3.5 w-[2px] rounded-full bg-current transition-transform duration-300 ease-[var(--ease-enter)] group-data-[state=open]:rotate-90 motion-reduce:transition-none" />
+                </span>
+              </AccordionTrigger>
+              {/* forceMount keeps the answer in the DOM for agents/SEO even while
+                  collapsed, so the open/close motion is a grid-rows tween (0fr -> 1fr)
+                  rather than Radix's unmount animation, which forceMount defeats. */}
+              <AccordionContent
+                forceMount
+                plain
+                /* `.faq-answer` carries the transition (see index.css): Radix rewrites
+                   this node's inline transition-duration, so the declaration has to
+                   win with !important from a stylesheet. */
+                className="faq-answer grid data-[state=closed]:grid-rows-[0fr] data-[state=open]:grid-rows-[1fr]"
+              >
+                <div className="overflow-hidden" inert={open !== `q${i}`}>
+                  <p className="max-w-[66ch] pb-8 pr-4 text-body text-foreground/80">{item.a}</p>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </Split>
+    </Band>
   )
 }

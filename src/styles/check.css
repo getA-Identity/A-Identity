@@ -1,45 +1,18 @@
-/* The check pages (/check, /check/*, /celo-payment). In the components layer, so a utility on an
-   element still wins. */
+/* The check pages (/check and /check/*). In the components layer, so a utility on an element
+   still wins. The stage, the gate and the floors are the site's own (frame.css); what is here is
+   the height they share in a low window and the example tokens under the rail. */
 @layer components {
-/* The stage: the field on the left, the gate on the right, one rail under both. --u is one pixel
-   of the picture the gate was cut from (see .gate in index.css). On a wide screen it follows the
-   height of the window as well, so the first words of the answer fit under the rail. */
-.check-stage { --u: min(0.62px, calc((100vw - 40px) / 480)); }
-@media (min-width: 640px) { .check-stage { --u: 0.68px; } }
-@media (min-width: 1024px) {
-  .check-stage { --u: max(0.6px, min(0.8px, calc((100svh - 236px) / 724), calc(100vw / 1480))); }
-}
+/* In a low window two lines of title, the field and the networks need more than the stage's own
+   height. All check pages take what the tallest needs, so the rail does not move between them. */
+@media (min-width: 1024px) { .check-room .stage-in { min-height: max(var(--stage-h), 506px); } }
 
-/* The examples. On a phone they are small pills under the field. From 1024 px they stand on the
-   rail as tokens of the same size as the one in the gate, each under its name, and the last place
-   in the row is free: what you type yourself lands there. */
-.check-tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.check-token {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 16px 0 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  transition: background-color 150ms;
+/* A token leaves its card in the direction of the gate, and comes back the same way. */
+.check-token-coin { position: relative; transition: translate 420ms var(--ease-enter), rotate 420ms var(--ease-enter), opacity 200ms; }
+.check-token-gone { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .check-token-gone { translate: 0 -40px; }
 }
-.check-token:hover { background: color-mix(in srgb, var(--foreground) 13%, transparent); }
-.check-token-coin { position: relative; display: block; width: 28px; height: 28px; }
-.check-token-spot { display: none; }
-@media (min-width: 1024px) {
-  .check-tokens { flex-wrap: nowrap; align-items: end; gap: calc(34 * var(--u)); }
-  .check-token {
-    flex-direction: column-reverse;
-    align-items: center;
-    gap: 12px;
-    width: calc(160 * var(--u));
-    padding: 0;
-    border-radius: 20px;
-    background: none;
-  }
-  .check-token:hover { background: none; }
-  .check-token-coin { width: calc(160 * var(--u)); height: calc(160 * var(--u)); margin-bottom: calc(-6 * var(--u)); }
-  .check-token-spot { display: block; width: calc(160 * var(--u)); height: calc(160 * var(--u)); margin-bottom: calc(-6 * var(--u)); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .check-token:hover:not([aria-disabled]) .check-token-coin { translate: 6px 0; rotate: 40deg; }
 }
 }

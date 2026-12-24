@@ -3,12 +3,10 @@ import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
 import { Fold, Folds } from '../components/site/Fold'
-import { SectionShell } from '../components/ui/section'
-import { DisplayHeading } from '../components/ui/display'
-import { Road, type RoadStop } from '../components/roadmap/Road'
-import { RoadSkyline } from '../components/roadmap/RoadSkyline'
+import { Band, BandHead, Split } from '../components/site/Band'
+import { Skyline } from '../components/company/Skyline'
+import { Filters, Items, Months, Stretch } from '../components/company/RoadList'
 import { ChainList, EvidenceLink } from '../components/roadmap/RoadItem'
-import { RoadmapFilters } from '../components/roadmap/RoadmapFilters'
 import { CHAIN_STATUS_LABEL, CHAIN_STATUS_ORDER, type StatusFilter, type TrackFilter } from '../components/roadmap/roadmap-ui'
 import { CHAINS } from '../lib/chains'
 import {
@@ -25,7 +23,7 @@ import {
   type RoadmapTrackId,
 } from '../lib/roadmap'
 import { usePageMeta } from '../lib/head'
-import '../styles/reading.css'
+import '../styles/company.css'
 
 /**
  * /roadmap: what shipped, with the day and the evidence; what is underway; the program
@@ -35,22 +33,17 @@ import '../styles/reading.css'
  */
 const ROADMAP_MD: { label: string; href: string } = { label: 'ROADMAP.md on GitHub', href: `${ROADMAP_REPO}/blob/main/ROADMAP.md` }
 
-/** What lies ahead, the furthest first, so that the road runs down to today. */
+/** What lies ahead of the work in hand, the nearest first, each further from certain. */
 const AHEAD: readonly { status: RoadmapStatus; heading: string; lede: string }[] = [
-  {
-    status: 'later',
-    heading: 'Later',
-    lede: 'Direction, not schedule. Known and wanted, not dated. An item moves closer to today when the work ahead of it lands, not when a calendar says so.',
-  },
   {
     status: 'next',
     heading: 'Next',
     lede: 'What follows, in order. Ordered and undated: the sequence is the commitment, a date would be a guess dressed as one.',
   },
   {
-    status: 'committed',
-    heading: 'Committed',
-    lede: 'The dates we owe. Program milestones with the due dates in the agreement. These are the only dates on this page for work that is not marked shipped, and the progress against them is read from the settlement logs and published on the Arc proof page rather than promised here.',
+    status: 'later',
+    heading: 'Later',
+    lede: 'Direction, not schedule. Known and wanted, not dated. An item moves closer to today when the work ahead of it lands, not when a calendar says so.',
   },
 ]
 
@@ -79,39 +72,37 @@ export default function Roadmap() {
   const of = (s: RoadmapStatus) => inTrack.filter((i) => i.status === s)
   const nothing = (s: RoadmapStatus) => `Nothing ${track === 'all' ? '' : `in ${trackMeta(track).label} `}here${s === 'shipped' ? ' yet' : ''}. Pick another part of the product, or show everything.`
 
-  const ahead: RoadStop[] = AHEAD.filter((s) => shows(s.status)).map((s) => ({
-    ...s,
-    id: s.status,
-    items: of(s.status),
-    extra:
-      s.status === 'committed' ? (
-        <div className="mt-2 flex flex-wrap gap-x-6">
-          <EvidenceLink link={{ label: 'Live progress on the Arc proof page', href: '/proof/arc' }} />
-          <EvidenceLink link={{ label: 'The computed report', href: '/api/arc/season' }} />
-        </div>
-      ) : undefined,
-  }))
+  const ahead = AHEAD.filter((s) => shows(s.status))
 
   const pick = (s: StatusFilter) => {
     setStatus(s)
-    list.current?.scrollIntoView({ block: 'start' })
+    // The answer is under the blocks. The page only moves when it is out of sight.
+    const top = list.current?.getBoundingClientRect().top ?? 0
+    if (top > window.innerHeight * 0.7) list.current?.scrollIntoView({ block: 'center' })
   }
 
   return (
     <ThemeScope className="min-h-screen">
       <main>
         <PageStage
-          title="Shipped with receipts. The rest in order."
+          tone="sand"
+          title={
+            <>
+              <span className="block">Shipped with receipts.</span> <span className="block">The rest in order.</span>
+            </>
+          }
           lede="Every shipped item carries the day it landed and a place to check it. Nothing further out gets a date it might not keep."
-        >
-          <div className="-mb-12 sm:-mb-16">
-            <RoadSkyline counts={statusCounts} status={status} onPick={pick} />
-          </div>
-        </PageStage>
+          prop={{ object: 'record' }}
+        />
 
-        <SectionShell size="tight" className="overflow-visible overflow-x-clip pt-4 sm:pt-8">
+        <Band tone="white" stand>
+          <BandHead title="Done, now and next." lede="Press a block to see only that part." className="!mb-0" />
+          <Skyline counts={statusCounts} status={status} onPick={pick} />
+        </Band>
+
+        <Band tone="cream">
           <div ref={list} className="scroll-mt-24">
-            <RoadmapFilters
+            <Filters
               status={status}
               track={track}
               onTrack={setTrack}
@@ -122,48 +113,59 @@ export default function Roadmap() {
               trackCounts={trackCounts}
               total={ROADMAP_ITEMS.length}
               visible={visible}
-            />
-          </div>
-
-          <div className="mt-10 sm:mt-12">
-            <Road
-              ahead={ahead}
-              now={{
-                lede: shows('in-progress') ? (
-                  <>
-                    Underway now. Work in flight, with what is already done inside it stated as done. No completion dates, on purpose. Last updated <time dateTime={ROADMAP_UPDATED}>{ROADMAP_UPDATED}</time>.
-                  </>
-                ) : (
-                  <>
-                    Last updated <time dateTime={ROADMAP_UPDATED}>{ROADMAP_UPDATED}</time>.
-                  </>
-                ),
-                items: shows('in-progress') ? of('in-progress') : null,
-                empty: nothing('in-progress'),
-              }}
-              shipped={
-                shows('shipped')
-                  ? {
-                      status: 'shipped',
-                      id: 'shipped',
-                      heading: 'Shipped',
-                      lede: 'Landed, dated, and checkable. Newest first. Every item names the day it landed and a place to check it: a proof page, a live API answer, a docs page or a file in the repository.',
-                      items: of('shipped'),
-                    }
-                  : null
+              updated={
+                <>
+                  Last updated <time dateTime={ROADMAP_UPDATED}>{ROADMAP_UPDATED}</time>.
+                </>
               }
-              track={nothing}
-              open={track !== 'all'}
             />
           </div>
-        </SectionShell>
-
-        <SectionShell>
-          <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
-            <div>
-              <DisplayHeading>How this list works.</DisplayHeading>
-              <p className="mt-4 max-w-[34ch] text-[17px] leading-relaxed text-foreground/75">One data file makes this page and the document on GitHub.</p>
+          {(shows('in-progress') || shows('committed')) && (
+            <div className="mt-[var(--head)] grid gap-y-20">
+              {shows('in-progress') && (
+                <Stretch id="now" heading="Today" lede="Underway now. Work in flight, with what is already done inside it stated as done. No completion dates, on purpose.">
+                  <Items items={of('in-progress')} empty={nothing('in-progress')} />
+                </Stretch>
+              )}
+              {shows('committed') && (
+                <Stretch
+                  id="committed"
+                  heading="Committed"
+                  lede="The dates we owe. Program milestones with the due dates in the agreement. These are the only dates on this page for work that is not marked shipped, and the progress against them is read from the settlement logs and published on the Arc proof page rather than promised here."
+                >
+                  <Items items={of('committed')} empty={nothing('committed')} />
+                  <div className="mt-4 flex flex-wrap gap-x-6">
+                    <EvidenceLink link={{ label: 'Live progress on the Arc proof page', href: '/proof/arc' }} />
+                    <EvidenceLink link={{ label: 'The computed report', href: '/api/arc/season' }} />
+                  </div>
+                </Stretch>
+              )}
             </div>
+          )}
+        </Band>
+
+        {ahead.length > 0 && (
+          <Band tone="sand">
+            <div className="grid gap-y-20">
+              {ahead.map((s) => (
+                <Stretch key={s.status} id={s.status} heading={s.heading} lede={s.lede}>
+                  <Items outline items={of(s.status)} empty={nothing(s.status)} />
+                </Stretch>
+              ))}
+            </div>
+          </Band>
+        )}
+
+        {shows('shipped') && (
+          <Band tone="ink">
+            <Stretch id="shipped" heading="Shipped" lede="Landed, dated, and checkable. Newest first. Every item names the day it landed and a place to check it: a proof page, a live API answer, a docs page or a file in the repository.">
+              <Months items={of('shipped')} open={track !== 'all'} empty={nothing('shipped')} />
+            </Stretch>
+          </Band>
+        )}
+
+        <Band tone="white">
+          <Split title="How this list works." lede="One data file makes this page and the document on GitHub.">
             <Folds>
               <Fold id="influence" title="How to move something up this list" open>
                 <p>
@@ -196,8 +198,8 @@ export default function Roadmap() {
               </Fold>
               <Chains />
             </Folds>
-          </div>
-        </SectionShell>
+          </Split>
+        </Band>
       </main>
       <SiteFooter call={{ title: 'Tell us what is missing.', to: '/contact', label: 'Talk to us', second: { href: `${ROADMAP_REPO}/issues`, label: 'Open a GitHub issue', external: true } }} />
     </ThemeScope>

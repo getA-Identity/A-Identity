@@ -55,8 +55,16 @@ export function AddressField({
   className?: string
 }) {
   return (
-    <form action={action} method="get" onSubmit={onSubmit} className={cn('w-full max-w-[560px]', className)}>
-      <label htmlFor={id} className="text-[15px] font-medium">
+    <form
+      action={action}
+      method="get"
+      onSubmit={(e) => {
+        // The button stays reachable while a check runs, so the press is stopped here.
+        if (busy) e.preventDefault()
+        else onSubmit(e)
+      }}
+      className={cn('w-full max-w-[560px]', className)}>
+      <label htmlFor={id} className="text-small font-medium">
         {label}
       </label>
       <div className="mt-2 flex items-center gap-1.5 rounded-full bg-white p-1.5 text-ink shadow-[0_1px_0_rgba(25,40,55,0.12),0_14px_34px_-14px_rgba(25,40,55,0.4)] focus-within:ring-[3px] focus-within:ring-accent dark:focus-within:ring-[#a884ff]">
@@ -77,7 +85,7 @@ export function AddressField({
           aria-describedby={hint ? `${id}-hint` : undefined}
           className="min-w-0 flex-1 bg-transparent py-2.5 pl-4 pr-1 font-mono text-base text-ink outline-hidden placeholder:text-ink/60"
         />
-        <Button type="submit" disabled={busy || disabled} className="shrink-0 disabled:opacity-100">
+        <Button type="submit" disabled={disabled} aria-disabled={busy || undefined} className="shrink-0 disabled:opacity-100 aria-disabled:opacity-100">
           {busy ? (
             <>
               <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white motion-reduce:animate-none" />
@@ -89,20 +97,20 @@ export function AddressField({
         </Button>
       </div>
       {hint && (
-        <p id={`${id}-hint`} className="mt-3 text-[15px] leading-snug opacity-75">
+        <p id={`${id}-hint`} className="mt-3 text-small leading-snug opacity-80">
           {hint}
         </p>
       )}
       {examples && examples.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-[15px] opacity-75">Try</span>
+          <span className="text-small opacity-80">Try</span>
           {examples.map((x) => (
             <button
               key={x.value}
               type="button"
               disabled={disabled}
               onClick={() => (onExample ? onExample(x.value) : onChange(x.value))}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground/[0.07] pl-2 pr-4 text-[15px] font-medium transition-colors duration-150 hover:bg-foreground/[0.13] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground/[0.07] pl-2 pr-4 text-small font-medium transition-colors duration-200 hover:bg-accent hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <img src="/scene/coin-128.webp" alt="" aria-hidden="true" width={28} height={28} className="h-7 w-7 rounded-full" />
               {x.label}

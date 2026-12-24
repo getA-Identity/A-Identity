@@ -39,7 +39,7 @@ function untilLabel(expiryUnix?: number): string {
   return h > 0 ? `~${h}h ${m}m left` : `~${m}m left`
 }
 
-const LINK = 'font-medium text-accent underline underline-offset-4 dark:text-[#b79cff]'
+const LINK = 'font-medium text-accent underline underline-offset-4'
 
 /** How long the agent's key still works, in words. Shared with the Arc side of the vault panel. */
 export function KeyState({ active, expired, left }: { active: boolean; expired: boolean; left: string }) {
@@ -134,27 +134,27 @@ export default function StellarVaultPanel({
     <div className="mt-6 grid gap-6">
       {receipt && <TxReceipt receipt={receipt} onUpdate={setReceipt} onSettled={() => void onDone()} />}
       {held && (
-        <p role="status" className="text-[15px] text-warn">
+        <p role="status" className="text-small text-warn">
           A transaction is still pending. The controls come back once it lands or fails, so nothing is signed twice.
         </p>
       )}
 
-      <div className="border-t border-foreground/15 pt-6">
+      <div className="border-t border-border pt-6">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <h4 className="text-[17px] font-medium">Freeze it</h4>
-          <Link to={fullPanel} className={`inline-flex min-h-9 items-center gap-1.5 text-[15px] ${LINK}`}>
+          <h4 className="text-body font-medium">Freeze it</h4>
+          <Link to={fullPanel} className={`inline-flex min-h-9 items-center gap-1.5 text-small ${LINK}`}>
             Open the live vault panel <ExternalLink size={14} aria-hidden="true" />
           </Link>
         </div>
-        <p className="mb-4 mt-1 max-w-[68ch] text-[15px] leading-relaxed text-foreground/75">
+        <p className="mb-4 mt-1 max-w-[68ch] text-small text-foreground/75">
           You sign with your wallet; the server never holds your key. It prepares each call and broadcasts what your wallet signs.
         </p>
         <FreezeButton network={network} contract={contract} owner={owner} frozen={frozen} onReceipt={onReceipt} held={held} />
       </div>
 
       {/* Withdraw: the owner takes USDC back out of the vault, after a review screen. */}
-      <div className="border-t border-foreground/15 pt-6">
-        <h4 className="mb-3 text-[17px] font-medium">Withdraw {live?.tokenSymbol || 'USDC'}</h4>
+      <div className="border-t border-border pt-6">
+        <h4 className="mb-3 text-body font-medium">Withdraw {live?.tokenSymbol || 'USDC'}</h4>
         {live ? (
           <WithdrawFlow
             network={network}
@@ -167,7 +167,7 @@ export default function StellarVaultPanel({
             held={held}
           />
         ) : liveFailed ? (
-          <p className="max-w-[68ch] text-[15px] leading-relaxed text-foreground/75">
+          <p className="max-w-[68ch] text-small text-foreground/75">
             The live balance could not be read just now, so the withdrawal form is not shown with a guessed one.{' '}
             <button type="button" onClick={() => void readLive()} className={`cursor-pointer ${LINK}`}>
               Read again
@@ -179,33 +179,33 @@ export default function StellarVaultPanel({
             .
           </p>
         ) : (
-          <p className="text-[15px] text-foreground/75">Reading the live balance...</p>
+          <p className="text-small text-foreground/75">Reading the live balance...</p>
         )}
       </div>
 
       {/* Session key: a deadline on the operator's authority to spend. */}
-      <div className="border-t border-foreground/15 pt-6">
+      <div className="border-t border-border pt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-[17px] font-medium">How long the agent may use it</h4>
+          <h4 className="text-body font-medium">How long the agent may use it</h4>
           <KeyState active={keyActive} expired={!!sessionKeyExpired} left={untilLabel(sessionKeyExpiry)} />
         </div>
-        <div className="mt-4 flex flex-wrap items-end gap-2.5">
+        <div className="mt-4 flex flex-wrap items-end gap-3">
           <div>
-            <label className="text-[15px] font-medium" htmlFor="stellar-vault-hours">
+            <label className="text-small font-medium" htmlFor="stellar-vault-hours">
               Hours from now
             </label>
-            <Input id="stellar-vault-hours" type="number" min="0" step="1" value={hours} onChange={(e) => setHours(e.target.value)} className="mt-1.5 w-28 tabular-nums" />
+            <Input id="stellar-vault-hours" type="number" min="0" step="1" value={hours} onChange={(e) => setHours(e.target.value)} className="mt-2 w-28 tabular-nums" />
           </div>
-          <Button type="button" variant="inverse" onClick={() => grantKey(false)} disabled={keyRun.busy !== null || held} className="min-h-12">
+          <Button type="button" variant="inverse" onClick={() => grantKey(false)} disabled={keyRun.busy !== null || held} size="lg">
             {keyLabel(keyActive ? 'Extend the key' : 'Set the end time')}
           </Button>
           {keyActive && (
-            <Button type="button" variant="outline" onClick={() => grantKey(true)} disabled={keyRun.busy !== null || held} className="min-h-12">
+            <Button type="button" variant="outline" onClick={() => grantKey(true)} disabled={keyRun.busy !== null || held} size="lg">
               Revoke now
             </Button>
           )}
         </div>
-        <p className="mt-4 max-w-[68ch] text-[15px] leading-relaxed text-foreground/75">
+        <p className="mt-4 max-w-[68ch] text-small text-foreground/75">
           Give the agent's spend authority a deadline. When it passes, the vault reverts the agent's payments until you extend it. A new date turns the current key back on, even after Revoke, because the date belongs to the vault and not to one key. If the key may have leaked, freeze the vault and keep it frozen: this page cannot replace the key, that takes a set_operator call signed by the owner key.
         </p>
         {keyRun.failure && (

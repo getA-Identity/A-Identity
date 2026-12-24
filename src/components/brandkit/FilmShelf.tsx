@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { Film, type FilmName } from '../site/Film'
+import { nth } from '../site/Band'
 import { cn } from '../../lib/utils'
 
 /*
@@ -42,10 +43,12 @@ const FILMS: readonly Card[] = [
   },
 ]
 
+const LINK = 'inline-flex min-h-11 items-center rounded-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
+
 function Links({ name }: { name: FilmName }) {
-  const cls = 'inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-[#b79cff]'
+  const cls = LINK
   return (
-    <p className="mt-2 flex flex-wrap gap-x-5 text-[15px]">
+    <p className="mt-2 flex flex-wrap gap-x-5 text-small">
       <a href={`/film/${name}.mp4`} download className={cls}>
         MP4
       </a>
@@ -63,29 +66,29 @@ function Links({ name }: { name: FilmName }) {
 function Gif() {
   const [on, setOn] = useState(false)
   return (
-    <figure className="flex flex-col overflow-hidden rounded-[32px] bg-card">
-      <div className="relative aspect-square bg-[#f2f2ee]">
+    <figure className="rise flex flex-col overflow-hidden rounded-panel bg-card" style={nth(1)}>
+      <div className="specimen-light relative aspect-[4/3] overflow-hidden">
         <img
           src={on ? '/owl/owl-blink.gif' : '/owl/neutral-1040.webp'}
           alt="The owl closes and opens its eyes"
           loading="lazy"
           decoding="async"
-          className={cn('h-full w-full', on ? 'object-cover' : 'object-contain p-[9%]')}
+          className={cn('h-full w-full', on ? 'object-cover object-[50%_60%]' : 'object-contain p-[6%] pt-[8%]')}
         />
         <button
           type="button"
           onClick={() => setOn((v) => !v)}
           aria-label={on ? 'Stop the picture' : 'Play the picture'}
-          className="absolute bottom-4 right-4 grid h-11 w-11 place-items-center rounded-full bg-ink/[0.07] text-ink transition-colors hover:bg-ink/[0.14] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent"
+          className="absolute bottom-4 right-4 grid h-11 w-11 place-items-center rounded-full cursor-pointer bg-current/[0.08] transition-colors hover:bg-current/[0.15] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-current"
         >
           {on ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" className="translate-x-px" />}
         </button>
       </div>
-      <figcaption className="flex flex-1 flex-col p-7 sm:p-8">
-        <h3 className="text-2xl font-semibold tracking-[-0.02em]">The blink, as a GIF</h3>
-        <p className="mt-2 max-w-[44ch] text-[17px] leading-snug text-foreground/75">For chats, forums and mails that take no film. Nine pictures, a little over two seconds, 720 KB.</p>
-        <p className="mt-auto pt-3 text-[15px]">
-          <a href="/owl/owl-blink.gif" download className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline dark:text-[#b79cff]">
+      <figcaption className="flex flex-1 flex-col p-6 sm:p-8">
+        <h3 className="text-title font-semibold">The blink, as a GIF</h3>
+        <p className="mt-2 max-w-[44ch] text-body text-foreground/75">For chats, forums and mails that take no film. Nine pictures, a little over two seconds, 720 KB.</p>
+        <p className="mt-auto pt-3 text-small">
+          <a href="/owl/owl-blink.gif" download className={LINK}>
             GIF
           </a>
         </p>
@@ -96,25 +99,25 @@ function Gif() {
 
 export default function FilmShelf() {
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid gap-[var(--gap)] lg:grid-cols-2">
       {FILMS.map((f) => (
         <figure
           key={f.name}
           className={cn(
-            'flex flex-col overflow-hidden rounded-[32px] bg-card',
+            'rise flex flex-col overflow-hidden rounded-panel bg-card',
             f.shape !== 'half' && 'lg:col-span-2',
-            f.shape === 'side' && 'lg:grid lg:grid-cols-[1.85fr_1fr]',
+            f.shape === 'side' && 'lg:grid lg:grid-cols-12 lg:gap-x-[var(--gap)]',
           )}
         >
-          <Film name={f.name} label={f.label} className={cn('bg-[#f2f2ee]', f.shape === 'half' ? 'aspect-square' : 'aspect-video')} videoClassName="object-cover" />
-          <figcaption className={cn('flex flex-1 flex-col p-7 sm:p-8', f.shape === 'wide' && 'lg:grid lg:grid-cols-2 lg:gap-x-12')}>
+          <Film name={f.name} label={f.label} className={cn('specimen-light overflow-hidden', f.shape === 'half' ? 'aspect-[4/3]' : 'aspect-video', f.shape === 'side' && 'lg:col-span-8')} videoClassName={cn('object-cover', f.shape === 'half' && 'object-[50%_56%]')} />
+          <figcaption className={cn('flex flex-1 flex-col p-6 sm:p-8', f.shape === 'wide' && 'lg:grid lg:grid-cols-2 lg:gap-x-[var(--gap)]', f.shape === 'side' && 'lg:col-span-4 lg:pl-2')}>
             <div>
-              <h3 className="text-2xl font-semibold tracking-[-0.02em]">{f.title}</h3>
-              <p className="mt-2 max-w-[48ch] text-[17px] leading-snug text-foreground/75">{f.text}</p>
-              <p className="mt-3 text-[15px] text-foreground/70">{f.size}, no sound</p>
+              <h3 className="text-title font-semibold">{f.title}</h3>
+              <p className="mt-2 max-w-[48ch] text-body text-foreground/75">{f.text}</p>
+              <p className="mt-3 text-small text-foreground/75">{f.size}, no sound</p>
             </div>
             <div className={cn(f.shape !== 'wide' && 'mt-auto', 'pt-4 lg:pt-0')}>
-              <p className="max-w-[52ch] text-[15px] leading-normal text-foreground/75">
+              <p className="max-w-[52ch] text-small text-foreground/75">
                 <span className="font-medium text-foreground">Good to know: </span>
                 {f.note}
               </p>

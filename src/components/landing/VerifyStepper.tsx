@@ -58,19 +58,19 @@ const OUTCOME: Record<Outcome, { cls: string; Icon: typeof Check; said: string }
 function Read({ outcome, title, standard, children }: { outcome: Outcome; title: string; standard: string; children: ReactNode }) {
   const { cls, Icon, said } = OUTCOME[outcome]
   return (
-    <li className="grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 border-b border-foreground/15 py-5">
+    <li className="rise grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 border-b border-border py-5">
       <span aria-hidden="true" className={cn('grid h-10 w-10 place-items-center rounded-full', cls)}>
         <Icon size={19} strokeWidth={2.4} />
       </span>
       <div className="min-w-0 pt-1.5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h4 className="text-[19px] font-semibold leading-snug tracking-[-0.015em]">
+          <h4 className="text-sub font-semibold">
             <span className="sr-only">{said}</span>
             {title}
           </h4>
-          <span className="text-[15px] text-foreground/70">{standard}</span>
+          <span className="text-small text-foreground/70">{standard}</span>
         </div>
-        <div className="mt-1.5 text-[17px] leading-relaxed text-foreground/80">{children}</div>
+        <div className="mt-1.5 text-body text-foreground/80">{children}</div>
       </div>
     </li>
   )
@@ -103,12 +103,12 @@ export default function VerifyStepper({ identity, reputation, recordRead, query,
   const chainName = chain?.name ?? identity?.chain ?? 'chain'
 
   return (
-    <ol aria-label={`Four live reads about ${query}`} className={cn('border-t border-foreground/15', className)}>
+    <ol aria-label={`Four live reads about ${query}`} className={cn('border-t border-border', className)}>
       <Read outcome={verified ? 'pass' : 'caution'} title="Is it registered?" standard="ERC-8004">
         {verified && identity?.partial ? (
           <>Yes, on {chainName}: this wallet <b className={strong}>holds an ERC-8004 identity token</b>. The public RPC cannot list the token number, so search by agent number for the full record.</>
         ) : verified && identity ? (
-          <>Yes. The registry on {chainName} has token <b className={cn('font-mono text-[16px]', strong)}>#{identity.tokenId}</b>, owned by <b className={cn('font-mono text-[16px]', strong)}>{identity.owner.slice(0, 6)}...{identity.owner.slice(-4)}</b>.</>
+          <>Yes. The registry on {chainName} has token <b className={cn('font-mono text-small', strong)}>#{identity.tokenId}</b>, owned by <b className={cn('font-mono text-small', strong)}>{identity.owner.slice(0, 6)}...{identity.owner.slice(-4)}</b>.</>
         ) : verified ? (
           <>Registered on the platform with a verified on-chain anchor.</>
         ) : (

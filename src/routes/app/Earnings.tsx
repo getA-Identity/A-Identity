@@ -19,6 +19,7 @@ import { Coin, Rail } from '../../components/site/Rail'
 import { Button } from '../../components/ui/button'
 import { DisplayHeading } from '../../components/ui/display'
 import { EASE_GLIDE } from '../../lib/motion'
+import { Panel } from '../../components/ui/panel'
 import { Skeleton } from '../../components/ui/skeleton'
 
 /**
@@ -163,10 +164,10 @@ export default function Earnings() {
   const hasWallet = Boolean(agent?.walletAddress)
   /** A figure in words when there is no number: still reading is a bar, silence says so. */
   const money = (v: number | null, read: boolean) =>
-    v != null ? v.toFixed(2) : !read ? null : <span className="text-[22px] tracking-[-0.02em]">{hasWallet ? 'No answer' : 'No wallet yet'}</span>
+    v != null ? v.toFixed(2) : !read ? null : <span className="text-title">{hasWallet ? 'No answer' : 'No wallet yet'}</span>
   const figures: Figure[] = [
     {
-      value: jobsRead ? (jobs ? earnedUsd.toFixed(2) : <span className="text-[22px] tracking-[-0.02em]">No answer</span>) : null,
+      value: jobsRead ? (jobs ? earnedUsd.toFixed(2) : <span className="text-title">No answer</span>) : null,
       label: 'Earned, in USDC',
       note: jobs ? `${released.length} completed job${released.length === 1 ? '' : 's'}` : 'From released jobs',
     },
@@ -180,115 +181,117 @@ export default function Earnings() {
 
   return (
     <AppPage
+      tone="ink"
       title="Earnings"
       description="What your agent has earned as a marketplace worker, its live USDC balance on Arc, and a one-click move to Base Sepolia via Circle Gateway."
+      actions={
+        agents.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <AgentSelect agents={agents} inline />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={async () => {
+                if (!agentId) return
+                await loadEarnings(agentId, agent?.walletAddress ?? null)
+                setJustRefreshed(true)
+                setTimeout(() => setJustRefreshed(false), 1600)
+              }}
+            >
+              {justRefreshed ? <Check size={17} aria-hidden="true" /> : <RefreshCw size={17} aria-hidden="true" />}
+              <span aria-live="polite" className="max-sm:sr-only">{justRefreshed ? 'Up to date' : 'Refresh'}</span>
+            </Button>
+          </div>
+        ) : undefined
+      }
     >
-      <div>
-        {error && (
-          <Notice tone="careful" title="Your agents could not be read" role="alert">
-            {error}
-          </Notice>
-        )}
+      {error && (
+        <Notice tone="careful" title="Your agents could not be read" role="alert">
+          {error}
+        </Notice>
+      )}
 
-        {!loaded && !error && <Figures size="sm" className={PHONE_SHELF} label="Reading the earnings" items={['Earned, in USDC', 'Wallet balance', 'Gateway balance'].map((label) => ({ value: null, label }))} />}
+      {!loaded && !error && <Figures size="sm" className={PHONE_SHELF} label="Reading the earnings" items={['Earned, in USDC', 'Wallet balance', 'Gateway balance'].map((label) => ({ value: null, label }))} />}
 
-        {loaded && !error && agents.length === 0 && (
-          <EmptyState
-            title="No agents yet"
-            action={
-              <Button asChild>
-                <Link to="/app/agent-id">Register an agent</Link>
-              </Button>
-            }
-          >
-            Register an agent and list it on the marketplace to start earning.
-          </EmptyState>
-        )}
+      {loaded && !error && agents.length === 0 && (
+        <EmptyState
+          title="No agents yet"
+          action={
+            <Button asChild>
+              <Link to="/app/agent-id">Register an agent</Link>
+            </Button>
+          }
+        >
+          Register an agent and list it on the marketplace to start earning.
+        </EmptyState>
+      )}
 
-        {agents.length > 0 && (
-          <>
-            <div className="mb-6 flex flex-wrap items-center gap-2">
-              <AgentSelect agents={agents} inline />
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={async () => {
-                  if (!agentId) return
-                  await loadEarnings(agentId, agent?.walletAddress ?? null)
-                  setJustRefreshed(true)
-                  setTimeout(() => setJustRefreshed(false), 1600)
-                }}
-              >
-                {justRefreshed ? <Check size={17} aria-hidden="true" /> : <RefreshCw size={17} aria-hidden="true" />}
-                <span aria-live="polite" className="max-sm:sr-only">{justRefreshed ? 'Up to date' : 'Refresh'}</span>
-              </Button>
-            </div>
+      {agents.length > 0 && (
+        <>
+          <div data-tour="stats">
+            <Figures size="sm" className={PHONE_SHELF} label="Earnings" items={figures} />
+          </div>
 
-            <div data-tour="stats">
-              <Figures size="sm" className={PHONE_SHELF} label="Earnings" items={figures} />
-            </div>
-
-            <section data-tour="redeem" className="mt-14 grid items-center gap-x-12 gap-y-7 rounded-[28px] bg-card p-6 sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-              <div className="min-w-0">
-                <DisplayHeading size="sub" as="h2">
-                  Move it to another chain
-                </DisplayHeading>
-                <p className="mt-2 text-base leading-relaxed text-foreground/80">Circle Gateway moves USDC from Arc to Base Sepolia. One press moves 0.10 USDC.</p>
-                <Button type="button" onClick={redeem} disabled={redeeming} className="mt-5">
-                  {redeeming ? 'Moving...' : 'Move 0.10 USDC via Gateway'}
-                </Button>
-                {redeemNote && (
-                  <p role="status" className="mt-4 text-base text-foreground/80">
-                    {redeemNote}
-                  </p>
-                )}
-              </div>
-              <Route at={moved ? 'there' : redeeming ? 'going' : 'here'} />
-            </section>
-
-            <section data-tour="jobs" className="mt-14">
-              <DisplayHeading size="sub" as="h2">
-                Completed jobs
+          <Panel data-tour="redeem" tone="violet" className="rise mt-10 grid items-center gap-x-[var(--gap)] gap-y-8 lg:grid-cols-2">
+            <div className="min-w-0">
+              <DisplayHeading size="title" as="h2">
+                Move it to another chain
               </DisplayHeading>
-              {!jobsRead ? (
-                <ul className="mt-4 border-t border-foreground/15" aria-label="Reading the jobs">
-                  {[0, 1, 2].map((i) => (
-                    <li key={i} className="flex items-center justify-between gap-6 border-b border-foreground/15 py-4">
-                      <Skeleton className="h-6 w-44" />
-                      <Skeleton className="h-6 w-24" />
+              <p className="mt-2 text-body text-foreground/80">Circle Gateway moves USDC from Arc to Base Sepolia. One press moves 0.10 USDC.</p>
+              <Button type="button" size="lg" onClick={redeem} disabled={redeeming} className="mt-6">
+                {redeeming ? 'Moving...' : 'Move 0.10 USDC via Gateway'}
+              </Button>
+              {redeemNote && (
+                <p role="status" className="mt-4 text-body text-foreground/80">
+                  {redeemNote}
+                </p>
+              )}
+            </div>
+            <Route at={moved ? 'there' : redeeming ? 'going' : 'here'} />
+          </Panel>
+
+          <Panel data-tour="jobs" className="rise">
+            <DisplayHeading size="title" as="h2">
+              Completed jobs
+            </DisplayHeading>
+            {!jobsRead ? (
+              <ul className="mt-4 border-t border-border" aria-label="Reading the jobs">
+                {[0, 1, 2].map((i) => (
+                  <li key={i} className="flex items-center justify-between gap-6 border-b border-border py-4">
+                    <Skeleton className="h-6 w-44" />
+                    <Skeleton className="h-6 w-24" />
+                  </li>
+                ))}
+              </ul>
+            ) : !jobs ? (
+              <p className="mt-4 text-body text-foreground/75">The job list did not load. Press Refresh to try again.</p>
+            ) : released.length === 0 ? (
+              <p className="mt-4 max-w-[60ch] text-body text-foreground/75">No completed jobs yet. Once a client releases the escrow on a delivered task, it shows up here.</p>
+            ) : (
+              <ul className="mt-6 border-t border-border">
+                {released
+                  .slice()
+                  .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+                  .map((j) => (
+                    <li key={j.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-border py-4 last:border-b-0 last:pb-0">
+                      <span className="text-body font-medium leading-snug">{j.service}</span>
+                      <span className="text-right text-body font-semibold tabular-nums">+{j.priceUsd.toFixed(2)} USDC</span>
+                      <span className="text-small text-foreground/75">
+                        {new Date(j.updatedAt).toLocaleDateString()}
+                        {j.settlement === 'onchain' ? ', on-chain' : j.settlement === 'simulated' ? ', simulated' : ''}
+                      </span>
+                      {j.escrowExplorer && (
+                        <TextLink href={j.escrowExplorer} className="justify-self-end">
+                          Arc explorer
+                        </TextLink>
+                      )}
                     </li>
                   ))}
-                </ul>
-              ) : !jobs ? (
-                <p className="mt-4 text-[17px] text-foreground/75">The job list did not load. Press Refresh to try again.</p>
-              ) : released.length === 0 ? (
-                <p className="mt-4 max-w-[60ch] text-[17px] leading-relaxed text-foreground/75">No completed jobs yet. Once a client releases the escrow on a delivered task, it shows up here.</p>
-              ) : (
-                <ul className="mt-4 border-t border-foreground/15">
-                  {released
-                    .slice()
-                    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-                    .map((j) => (
-                      <li key={j.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-foreground/15 py-3.5">
-                        <span className="text-[17px] font-medium leading-snug">{j.service}</span>
-                        <span className="text-right text-[17px] font-semibold tabular-nums">+{j.priceUsd.toFixed(2)} USDC</span>
-                        <span className="text-[15px] text-foreground/75">
-                          {new Date(j.updatedAt).toLocaleDateString()}
-                          {j.settlement === 'onchain' ? ', on-chain' : j.settlement === 'simulated' ? ', simulated' : ''}
-                        </span>
-                        {j.escrowExplorer && (
-                          <TextLink href={j.escrowExplorer} className="justify-self-end">
-                            Arc explorer
-                          </TextLink>
-                        )}
-                      </li>
-                    ))}
-                </ul>
-              )}
-            </section>
-          </>
-        )}
-      </div>
+              </ul>
+            )}
+          </Panel>
+        </>
+      )}
     </AppPage>
   )
 }
@@ -298,7 +301,7 @@ function Route({ at }: { at: 'here' | 'going' | 'there' }) {
   const reduced = useReducedMotion() ?? false
   const x = { here: 0, going: 50, there: 100 }[at]
   return (
-    <div className="mx-auto w-full max-w-[460px]" aria-hidden="true">
+    <div className="mx-auto w-full max-w-[480px] lg:mr-0" aria-hidden="true">
       <div className="relative mx-[34px] h-[68px]">
         <motion.div
           className="absolute inset-0 z-[1]"
@@ -311,13 +314,13 @@ function Route({ at }: { at: 'here' | 'going' | 'there' }) {
           </motion.span>
         </motion.div>
       </div>
-      <Rail height={14} className="rounded-[4px]" />
-      <div className="mt-4 flex justify-between text-base font-medium">
+      <Rail height={14} className="rounded" />
+      <div className="mt-4 flex justify-between text-body font-medium">
         <span className="inline-flex items-center gap-2.5">
-          <ChainLogo id="arc" size={30} /> Circle Arc
+          <ChainLogo id="arc" size={28} /> Circle Arc
         </span>
         <span className="inline-flex items-center gap-2.5">
-          Base Sepolia <ChainLogo id="base" size={30} />
+          Base Sepolia <ChainLogo id="base" size={28} />
         </span>
       </div>
     </div>

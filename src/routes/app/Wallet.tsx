@@ -7,16 +7,23 @@ import { authHeaders } from '../../store/auth'
 import { fetchPlatformAgents, subscribePlatformAgents } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { short } from '../../lib/format'
-import { paymentWord } from '../../lib/payment-words'
+import { cn } from '../../lib/utils'
+import { paymentWord, walletNetwork, type OpenMarks } from '../../lib/payment-words'
 import { CircleWalletPanel } from '../../components/app/WalletPanels'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
+import Freshness from '../../components/app/Freshness'
 import TextLink from '../../components/app/TextLink'
 import { CopyButton } from '../../components/site/CopyButton'
 import { EmptyState } from '../../components/site/EmptyState'
 import { Notice } from '../../components/site/Notice'
+import { Rail } from '../../components/site/Rail'
+import { RollingNumber } from '../../components/site/RollingNumber'
+import { Tag } from '../../components/site/Tag'
+import { RollingToken } from '../../components/app/settlements/RollingToken'
 import { Button } from '../../components/ui/button'
 import { DisplayHeading } from '../../components/ui/display'
+import { Panel } from '../../components/ui/panel'
 import { Skeleton } from '../../components/ui/skeleton'
 import { useSelectedAgent } from '../../store/agent'
 import { CHAIN_BY_ID } from '../../lib/chains'
@@ -24,10 +31,10 @@ import { CHAIN_BY_ID } from '../../lib/chains'
 const FAUCET = 'https://faucet.circle.com'
 
 type Agent = { id: string; name: string; walletAddress: string | null }
-type Balance = { address: string; balance: string | null; symbol: string; source: string }
+type Balance = { address: string; balance: string | null; symbol: string; source: string; chain?: string }
 type AssetBalances = { usdcUsd: number; eurcUsd: number }
 type Gateway = { available: number; pending: number }
-type Instruction = {
+type Instruction = OpenMarks & {
   id: string
   amountUsd: number
   count: number
@@ -79,6 +86,8 @@ export default function Wallet() {
   // Whether each read has come back, so a silent source reads "No answer" and not a loading bar
   // that never ends.
   const [balanceRead, setBalanceRead] = useState(false)
+  /** Wall-clock ms of the last answer, so the figure can say how old it is. */
+  const [readAt, setReadAt] = useState<number | null>(null)
   const [gwRead, setGwRead] = useState(false)
   const [assetsRead, setAssetsRead] = useState(false)
 
@@ -134,7 +143,10 @@ export default function Wallet() {
       try {
         const r = await apiFetch(`/api/wallet-balance?address=${a.walletAddress}`)
         const b = await readJson<Balance>(r)
-        if (isActive()) setBalance(b)
+        if (isActive()) {
+          setBalance(b)
+          setReadAt(b.balance != null ? Date.now() : null)
+        }
       } catch {
         if (isActive()) setBalance(null)
       } finally {
@@ -204,8 +216,9 @@ export default function Wallet() {
   // without one from Gateway it is the Arc wallet alone, and says so.
   const total = bal == null ? null : bal + (gw?.available ?? 0)
   const reading = loadingBal || !balanceRead
+  const net = walletNetwork(balance?.chain)
   const parts: { label: string; value: number | null; busy: boolean; note?: string }[] = [
-    { label: 'On Circle Arc', value: bal, busy: reading },
+    { label: `On ${net.name}`, value: bal, busy: reading },
     {
       label: 'In Circle Gateway',
       value: gw?.available ?? null,
@@ -215,42 +228,46 @@ export default function Wallet() {
   ]
 
   return (
-    <AppPage title="Wallet" description="Your agent's Arc wallet. The balance is read live from Arc testnet, and you set what it may spend in Limits.">
-      <div className="flex flex-col gap-5">
-        {error && (
-          <Notice tone="careful" title="The wallet could not be read" role="alert">
-            {error}
-          </Notice>
-        )}
+    <AppPage
+      tone="sand"
+      title="Wallet"
+      description={`Your agent's Arc wallet. The balance is read live from ${net.name}, and you set what it may spend in Limits.`}
+      actions={<AgentSelect agents={agents} inline />}
+    >
+      {error && (
+        <Notice tone="careful" title="The wallet could not be read" role="alert">
+          {error}
+        </Notice>
+      )}
 
-        {!loaded && !agent && <Skeleton className="h-[320px] w-full rounded-[32px]" />}
+      {!loaded && !agent && <Skeleton className="h-[480px] w-full rounded-panel" />}
 
-        {loaded && agents.length === 0 && !error && (
-          <EmptyState
-            title="No agent yet, so no wallet"
-            action={
-              <Button asChild>
-                <Link to="/app/agent-id">Register an agent</Link>
-              </Button>
-            }
-          >
-            Register one in Agent ID to get a wallet.
-          </EmptyState>
-        )}
+      {loaded && agents.length === 0 && !error && (
+        <EmptyState
+          title="No agent yet, so no wallet"
+          action={
+            <Button asChild>
+              <Link to="/app/agent-id">Register an agent</Link>
+            </Button>
+          }
+        >
+          Register one in Agent ID to get a wallet.
+        </EmptyState>
+      )}
 
-        {agent && (
-          <>
-            <AgentSelect agents={agents} inline className="mb-1" />
-
-            {/* The money: one figure, and under it the two places it was read from. */}
-            <section data-tour="balance" aria-labelledby="balance-title" className="rounded-[32px] bg-ink">
-              <div className="dark p-6 text-cream sm:p-9 lg:p-11">
+      {agent && (
+        <>
+          <div className={cn('grid grid-cols-1 gap-4 sm:gap-6', agent.walletAddress && 'xl:grid-cols-12')}>
+            {/* The money: one figure, and under it the two places it was read from. The token rolls
+                in along the rail when the answer comes, and again each time it is read. */}
+            <Panel tone="ink" padding="none" data-tour="balance" role="region" aria-labelledby="balance-title" className="flex flex-col overflow-hidden xl:col-span-8">
+              <div className="px-6 pt-6 sm:px-8 sm:pt-8">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 id="balance-title" className="text-[17px] font-medium text-cream/85">
+                  <h2 id="balance-title" className="text-title font-semibold">
                     What {agent.name} has
                   </h2>
                   {agent.walletAddress && (
-                    <Button type="button" variant="ghost" onClick={() => refresh(agent)} disabled={loadingBal} className="-my-2 -mr-3 text-cream hover:bg-cream/10">
+                    <Button type="button" variant="secondary" onClick={() => refresh(agent)} disabled={loadingBal}>
                       <RefreshCw size={17} aria-hidden="true" className={loadingBal ? 'animate-spin motion-reduce:animate-none' : ''} /> Refresh
                     </Button>
                   )}
@@ -258,158 +275,184 @@ export default function Wallet() {
 
                 {agent.walletAddress ? (
                   <>
-                    <div aria-live="polite" className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <div aria-live="polite" className="mt-8 flex min-h-16 flex-wrap items-center gap-x-5 gap-y-2">
                       {reading ? (
                         <>
                           <span className="sr-only">Reading the balance</span>
-                          <Skeleton className="h-[clamp(3rem,2rem+5vw,6rem)] w-[min(80%,360px)]" />
+                          <Skeleton className="h-16 w-[min(80%,300px)] rounded-card" />
                         </>
                       ) : total == null ? (
-                        <span className="text-[clamp(2rem,1.5rem+2.4vw,3.25rem)] font-semibold leading-none tracking-[-0.04em]">No answer</span>
+                        <span className="text-section font-semibold">No answer</span>
                       ) : (
                         <>
-                          <span className="text-[clamp(3.25rem,2rem+6vw,6.5rem)] font-semibold leading-[0.9] tracking-[-0.05em] tabular-nums">{total.toFixed(2)}</span>
-                          <span className="inline-flex items-center gap-2 text-[22px] font-medium text-cream/85">
-                            <TokenIcon symbol="USDC" size={26} /> USDC
+                          <span className="text-figure font-semibold tabular-nums">
+                            <RollingNumber value={total.toFixed(2)} />
                           </span>
+                          <span className="inline-flex items-center gap-2 text-sub font-medium">
+                            <TokenIcon symbol="USDC" size={28} /> USDC
+                          </span>
+                          {net.test && <Tag tone="onInk">Test money</Tag>}
                         </>
                       )}
                     </div>
-                    {!reading && total == null && <p className="mt-3 text-base text-cream/80">Arc did not answer, so there is no number to show. Press Refresh to ask again.</p>}
-                    {!reading && total != null && gwRead && !gw && <p className="mt-3 text-base text-cream/80">Gateway did not answer, so this is the Arc wallet alone.</p>}
+                    {!reading && total == null && <p className="mt-3 text-body text-foreground/80">Arc did not answer, so there is no number to show. Press Refresh to ask again.</p>}
+                    {!reading && total != null && gwRead && !gw && <p className="mt-3 text-body text-foreground/80">Gateway did not answer, so this is the Arc wallet alone.</p>}
 
-                    <dl className="mt-8 grid max-w-[620px] gap-x-10 border-t border-cream/20 pt-4 sm:grid-cols-2">
+                    <dl className="mt-8 grid gap-x-6 border-t border-border sm:grid-cols-2">
                       {parts.map((x) => (
-                        <div key={x.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 py-1.5">
-                          <dt className="text-base text-cream/85">{x.label}</dt>
-                          <dd className="text-[17px] font-semibold tabular-nums">{x.busy ? <Skeleton className="h-6 w-16" /> : x.value == null ? 'No answer' : x.value.toFixed(2)}</dd>
-                          {x.note && <dd className="col-span-2 text-[15px] text-cream/75">{x.note}</dd>}
+                        <div key={x.label} className="grid content-start gap-y-1 border-b border-border py-4 last:border-b-0 sm:border-b-0">
+                          <dt className="text-small text-foreground/80">{x.label}</dt>
+                          <dd className="text-sub font-semibold tabular-nums">{x.busy ? <Skeleton className="h-6 w-16" /> : x.value == null ? 'No answer' : x.value.toFixed(2)}</dd>
+                          {x.note && <dd className="text-small text-foreground/80">{x.note}</dd>}
                         </div>
                       ))}
                     </dl>
 
                     {bal === 0 && (
-                      <div className="mt-6 flex flex-wrap items-center gap-3">
-                        <Button type="button" onClick={sendStarter} disabled={starterBusy}>
+                      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <Button type="button" size="lg" onClick={sendStarter} disabled={starterBusy}>
                           {starterBusy ? 'Sending...' : 'Send test USDC'}
                         </Button>
-                        <TextLink href={FAUCET} className="min-h-11 text-cream">
+                        <TextLink href={FAUCET} className="min-h-11">
                           Or use faucet.circle.com
                         </TextLink>
                       </div>
                     )}
                     {starterNote && (
-                      <p role="status" className="mt-3 text-base text-cream/90">
+                      <p role="status" className="mt-3 text-body text-foreground/90">
                         {starterNote}
                       </p>
                     )}
-
-                    <div data-tour="address" className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-cream/20 pt-4">
-                      <span className="font-mono text-[15px]" title={agent.walletAddress}>
-                        {short(agent.walletAddress)}
-                      </span>
-                      <CopyButton value={agent.walletAddress} label="Copy address" className="-ml-2 text-cream/90 hover:bg-cream/10 hover:text-cream" />
-                      <TextLink href={`${CHAIN_BY_ID.arc.explorer}/address/${agent.walletAddress}`} className="min-h-11 text-cream">
-                        View on the Arc explorer
-                      </TextLink>
-                      <TextLink href={FAUCET} className="min-h-11 text-cream">
-                        Fund with testnet USDC
-                      </TextLink>
-                    </div>
                   </>
                 ) : (
-                  <p className="mt-4 max-w-[46ch] text-[clamp(1.25rem,1.14rem+0.7vw,1.75rem)] font-medium leading-snug">This agent has no wallet yet. Create a hosted one below: there is no key to save.</p>
+                  <p className="mt-4 max-w-[46ch] pb-8 text-lead">This agent has no wallet yet. Create a hosted one below: there is no key to save.</p>
                 )}
               </div>
-            </section>
-
-            {!agent.walletAddress && (
-              <div data-tour="panels">
-                <CircleWalletPanel agentId={agentId} first />
-              </div>
-            )}
-
-            <div className="grid items-start gap-x-12 gap-y-10 pt-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,19rem)]">
-              <section data-tour="payments" className="min-w-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <DisplayHeading size="sub" as="h2">
-                    Recent payments
-                  </DisplayHeading>
-                  <TextLink to="/app/settlements">All payments</TextLink>
+              {agent.walletAddress && (
+                <div className="mt-auto pt-8">
+                  <div className="relative mx-6 h-[132px] sm:mx-8">
+                    <RollingToken
+                      at={reading ? 0 : 1}
+                      size={132}
+                      className="-mb-1"
+                      beside={!reading && readAt != null ? <Freshness at={readAt} prefix="Read" className="text-small text-foreground/80" /> : undefined}
+                    />
+                  </div>
+                  <Rail height={16} className="relative z-[1]" />
+                  <div className="h-7" />
                 </div>
-                {!txsLoaded && txs.length === 0 ? (
-                  <ul className="mt-4 border-t border-foreground/15" aria-label="Reading the payments">
-                    {[0, 1, 2].map((i) => (
-                      <li key={i} className="flex items-center justify-between gap-6 border-b border-foreground/15 py-4">
-                        <Skeleton className="h-6 w-44" />
-                        <Skeleton className="h-6 w-20" />
-                      </li>
-                    ))}
-                  </ul>
-                ) : txs.length > 0 ? (
-                  <ul className="mt-4 border-t border-foreground/15">
-                    {txs.map((tx) => {
-                      const sum = tx.amountUsd * tx.count
-                      const settled = tx.status === 'executed_onchain'
-                      return (
-                        <li key={tx.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-foreground/15 py-3.5">
-                          <span className="truncate font-mono text-[15px]" title={tx.payee}>
-                            {short(tx.payee)}
-                          </span>
-                          <span className="text-right text-[17px] font-semibold tabular-nums">
-                            -{sum < 0.01 ? sum.toFixed(4) : sum.toFixed(2)} <span className="font-normal text-foreground/75">USDC</span>
-                          </span>
-                          <span className="text-[15px] leading-snug text-foreground/75">{tx.policyNote}</span>
-                          {settled && tx.explorerUrl ? (
-                            <TextLink href={tx.explorerUrl} className="justify-self-end">
-                              Settled
-                            </TextLink>
-                          ) : (
-                            <span className="text-right text-[15px] text-foreground/80">{paymentWord(tx.status)}</span>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                ) : (
-                  <p className="mt-4 text-[17px] text-foreground/75">No payments yet. Make one in Payments.</p>
-                )}
-                <p className="mt-4 max-w-[64ch] text-[15px] leading-relaxed text-foreground/75">
-                  Payments run through the policy engine first. Above your limits, they pause for approval; nothing moves real USDC without it.
-                </p>
-              </section>
-
-              <section data-tour="tokens">
-                <DisplayHeading size="sub" as="h2">
-                  Tokens
-                </DisplayHeading>
-                <dl className="mt-4 border-t border-foreground/15">
-                  {(['USDC', 'EURC'] as const).map((t) => {
-                    const v = assets ? { USDC: assets.usdcUsd, EURC: assets.eurcUsd }[t] : null
-                    return (
-                      <div key={t} className="flex min-h-[60px] items-center justify-between gap-4 border-b border-foreground/15 py-3">
-                        <dt className="flex items-center gap-3 text-[17px] font-medium">
-                          <TokenIcon symbol={t} size={30} /> {t}
-                        </dt>
-                        <dd className="text-[17px] font-semibold tabular-nums">
-                          {agent.walletAddress && v == null ? assetsRead ? <span className="font-normal text-foreground/75">No answer</span> : <Skeleton className="h-6 w-16" /> : `$${(v ?? 0).toFixed(2)}`}
-                        </dd>
-                      </div>
-                    )
-                  })}
-                </dl>
-                <p className="mt-3 text-[15px] text-foreground/75">Read live from Arc.</p>
-              </section>
-            </div>
+              )}
+            </Panel>
 
             {agent.walletAddress && (
-              <div data-tour="panels" className="mt-6">
-                <CircleWalletPanel agentId={agentId} />
+              <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6 xl:col-span-4 xl:grid-rows-[auto_1fr]">
+                <Panel data-tour="tokens" role="region" aria-labelledby="tokens-title">
+                  <DisplayHeading size="title" as="h2" id="tokens-title">
+                    Tokens
+                  </DisplayHeading>
+                  <dl className="mt-5 border-t border-border">
+                    {(['USDC', 'EURC'] as const).map((t) => {
+                      const v = assets ? { USDC: assets.usdcUsd, EURC: assets.eurcUsd }[t] : null
+                      return (
+                        <div key={t} className="flex min-h-[60px] items-center justify-between gap-4 border-b border-border py-3">
+                          <dt className="flex items-center gap-3 text-body font-medium">
+                            <TokenIcon symbol={t} size={28} /> {t}
+                          </dt>
+                          <dd className="text-body font-semibold tabular-nums">{v == null ? assetsRead ? <span className="font-normal text-foreground/75">No answer</span> : <Skeleton className="h-6 w-16" /> : `$${v.toFixed(2)}`}</dd>
+                        </div>
+                      )
+                    })}
+                  </dl>
+                  <p className="mt-4 text-small text-foreground/75">
+                    Read live from {net.name}.{net.test && ' Test tokens have no value in money.'}
+                  </p>
+                </Panel>
+                <Panel data-tour="address" role="region" aria-labelledby="address-title" className="flex flex-col">
+                  <DisplayHeading size="title" as="h2" id="address-title">
+                    Address
+                  </DisplayHeading>
+                  <div className="mt-4 flex items-center justify-between gap-3 rounded-card bg-foreground/[0.06] py-1 pl-4 pr-1">
+                    <span className="truncate font-mono text-small" title={agent.walletAddress}>
+                      {short(agent.walletAddress)}
+                    </span>
+                    <CopyButton value={agent.walletAddress} what="the wallet address" />
+                  </div>
+                  <div className="mt-auto flex flex-col items-start pt-4">
+                    <TextLink href={`${CHAIN_BY_ID.arc.explorer}/address/${agent.walletAddress}`} className="min-h-11">
+                      View on the Arc explorer
+                    </TextLink>
+                    <TextLink href={FAUCET} className="min-h-11">
+                      Fund with testnet USDC
+                    </TextLink>
+                  </div>
+                </Panel>
               </div>
             )}
-          </>
-        )}
-      </div>
+          </div>
+
+          {!agent.walletAddress && (
+            <div data-tour="panels">
+              <CircleWalletPanel agentId={agentId} />
+            </div>
+          )}
+
+          <Panel data-tour="payments" role="region" aria-labelledby="recent-title" className="rise">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <DisplayHeading size="title" as="h2" id="recent-title">
+                Recent payments
+              </DisplayHeading>
+              <TextLink to="/app/settlements">All payments</TextLink>
+            </div>
+            {!txsLoaded && txs.length === 0 ? (
+              <ul className="console-list mt-6" aria-label="Reading the payments">
+                {[0, 1, 2].map((i) => (
+                  <li key={i}>
+                    <span className="flex items-center justify-between gap-6">
+                      <Skeleton className="h-6 w-44" />
+                      <Skeleton className="h-6 w-20" />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : txs.length > 0 ? (
+              <ul className="console-list mt-6">
+                {txs.map((tx) => {
+                  const sum = tx.amountUsd * tx.count
+                  const settled = tx.status === 'executed_onchain'
+                  // Who, why, what became of it, how much. Two lines on a phone, one from there on.
+                  return (
+                    <li key={tx.id} className="grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 xl:grid-cols-[10rem_minmax(0,1fr)_10rem_9rem]">
+                      <span className="truncate font-mono text-small font-medium" title={tx.payee}>
+                        {short(tx.payee)}
+                      </span>
+                      <span className="text-right text-body font-semibold tabular-nums xl:order-last">
+                        -{sum < 0.01 ? sum.toFixed(4) : sum.toFixed(2)} <span className="text-small font-normal text-foreground/75">USDC</span>
+                      </span>
+                      <span className="text-small leading-snug text-foreground/75">{tx.policyNote}</span>
+                      {settled && tx.explorerUrl ? (
+                        <TextLink href={tx.explorerUrl} className="justify-self-end xl:justify-self-start">
+                          Settled
+                        </TextLink>
+                      ) : (
+                        <span className="flex min-h-9 items-center justify-end text-right text-small text-foreground/80 xl:justify-start xl:text-left">{paymentWord(tx)}</span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="mt-4 text-body text-foreground/80">No payments yet. Make one in Payments.</p>
+            )}
+            <p className="mt-6 max-w-[72ch] text-small text-foreground/75">Every payment passes your limits first. Above them it waits for your yes, and nothing over a limit is sent without it.</p>
+          </Panel>
+
+          {agent.walletAddress && (
+            <div data-tour="panels">
+              <CircleWalletPanel agentId={agentId} />
+            </div>
+          )}
+        </>
+      )}
     </AppPage>
   )
 }

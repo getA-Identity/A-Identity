@@ -8,10 +8,14 @@ import {
   TransactionReceiptNotFoundError,
   type Hex,
 } from 'viem'
+import '../styles/proof.css'
+import { Toggle } from '../components/proof/parts'
+import { since } from '../components/proof/words'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
 import { EmptyState } from '../components/site/EmptyState'
+import { Band, BandHead, Split, nth } from '../components/site/Band'
 import { Figures } from '../components/site/Figures'
 import { Fold, Folds } from '../components/site/Fold'
 import { Gate, type GateState } from '../components/site/Gate'
@@ -19,8 +23,6 @@ import { Notice } from '../components/site/Notice'
 import { Coin } from '../components/site/Rail'
 import { Tag } from '../components/site/Tag'
 import { Button } from '../components/ui/button'
-import { DisplayHeading } from '../components/ui/display'
-import { SectionShell } from '../components/ui/section'
 import { apiFetch } from '../lib/api'
 import { CHAIN_BY_ID, CHAIN_RPC_URLS, CHAIN_USDC } from '../lib/chains'
 import { ago, short } from '../lib/format'
@@ -164,7 +166,7 @@ async function checkOnChain(
   }
 }
 
-const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]'
+const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring'
 
 function ExplorerLink({ path, children, label }: { path: string; children: ReactNode; label: string }) {
   return (
@@ -172,11 +174,11 @@ function ExplorerLink({ path, children, label }: { path: string; children: React
       href={`${EXPLORER}/${path}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="-my-3 inline-flex items-center gap-1 py-3 font-mono text-[15px] underline decoration-foreground/35 underline-offset-4 hover:decoration-foreground"
+      className="-my-3 inline-flex items-center gap-1 py-3 font-mono text-small underline decoration-foreground/35 underline-offset-4 hover:decoration-foreground focus-visible:outline-hidden focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="sr-only">{label}: </span>
       {children}
-      <ArrowUpRight size={14} className="shrink-0" aria-hidden="true" />
+      <ArrowUpRight size={16} className="shrink-0" aria-hidden="true" />
     </a>
   )
 }
@@ -187,10 +189,14 @@ function Who({ internal, retired }: { internal?: boolean; retired: boolean }) {
   return internal ? <Tag>Ours</Tag> : <Tag tone="live">Outside</Tag>
 }
 
-/** What the chain said about one payment: on the gate, and in words beside the row. */
+/**
+ * What the chain said about one payment: on the gate, and in words beside the row. A payment that
+ * is on the chain leaves the gate at rest. The green owl means "you can pay this one" everywhere
+ * else, and here somebody has already paid.
+ */
 const CHAIN: Record<ChainCheck, { gate: GateState; words: string; line: string; cls?: string; Icon?: typeof Clock }> = {
   checking: { gate: 'looking', words: 'Reading the chain', line: 'Reading the chain' },
-  confirmed: { gate: 'ok', words: 'On the chain', line: 'On the chain', cls: 'font-medium text-ok', Icon: ShieldCheck },
+  confirmed: { gate: 'idle', words: 'On the chain', line: 'On the chain', cls: 'font-medium text-ok', Icon: ShieldCheck },
   mined: { gate: 'looking', words: 'Reading the chain', line: 'Mined, reading the receipt again', Icon: Clock },
   waiting: { gate: 'unknown', words: 'Waiting for the block', line: 'Waiting for the block', cls: 'text-warn', Icon: Clock },
   unreachable: { gate: 'error', words: 'Chain not reached', line: 'Chain not reached, asking again', Icon: Clock },
@@ -201,7 +207,7 @@ const CHAIN: Record<ChainCheck, { gate: GateState; words: string; line: string; 
 function ChainMark({ state = 'checking' }: { state?: ChainCheck }) {
   const c = CHAIN[state]
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-[15px]', c.cls ?? 'text-foreground/75')}>
+    <span className={cn('inline-flex items-center gap-1.5 text-small', c.cls ?? 'text-foreground/75')}>
       {state === 'checking' ? <Loader2 size={15} className="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : c.Icon ? <c.Icon size={16} className="shrink-0" aria-hidden="true" /> : null}
       {c.line}
     </span>
@@ -384,109 +390,113 @@ export default function CeloPayment() {
   return (
     <ThemeScope surface="background" className="min-h-screen w-full">
 
-      <main>
+      <main className="proof-page">
         <PageStage
+          tone="lilac"
           title="Payments on Celo, live."
           lede="Every paid check on Celo shows up here within seconds of settling. The gate reads each outside payment back from the chain."
           prop={{ node: <Gate key={lastOutside ? rowKey(lastOutside) : 'none'} className="gate-size" state={gate.state} words={gate.words} /> }}
           coin={false}
         >
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[17px] lg:mb-40">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body">
             <span role="status" className="inline-flex items-center gap-2.5 font-medium">
               {status}
             </span>
-            <span className="text-[15px] text-foreground/75">{secondsAgo === null ? (failure ? 'The log did not answer.' : 'Loading the log.') : `Read ${secondsAgo}s ago, again every 10 seconds.`}</span>
+            <span className="text-small text-foreground/80">{secondsAgo === null ? (failure ? 'The log did not answer.' : 'Loading the log.') : `Read ${secondsAgo}s ago, again every 10 seconds.`}</span>
           </p>
         </PageStage>
 
-        <section aria-label="Newest outside payment" className="w-full overflow-x-clip px-5 sm:px-8">
-          <div className="mx-auto max-w-[1160px]">
-            <p className="sr-only" role="status" aria-live="polite">
-              {newOutside > 0 ? `${newOutside} new outside payment${newOutside === 1 ? '' : 's'} since you opened this page` : ''}
-            </p>
-            {failure && !proof && (
-              <Notice
-                tone="careful"
-                title="No answer from the log."
-                className="mt-4"
-                action={
-                  <Button type="button" variant="secondary" onClick={() => void load()}>
-                    Try again
-                  </Button>
-                }
-              >
-                {failure === 'missing' ? 'The backend is up, but its Celo log is not available right now.' : BACKEND_UNREACHABLE}
-              </Notice>
-            )}
-            {lastOutside && (
-              <div className="pt-2">
-                <h2 className="text-[17px] text-foreground/80">
+        <Band tone="ink" stand label="Newest outside payment">
+          <p className="sr-only" role="status" aria-live="polite">
+            {newOutside > 0 ? `${newOutside} new outside payment${newOutside === 1 ? '' : 's'} since you opened this page` : ''}
+          </p>
+          {failure && !proof && (
+            <Notice
+              tone="careful"
+              title="No answer from the log."
+              className="mb-[var(--head)]"
+              action={
+                <Button type="button" variant="secondary" onClick={() => void load()}>
+                  Try again
+                </Button>
+              }
+            >
+              {failure === 'missing' ? 'The backend is up, but its Celo log is not available right now.' : BACKEND_UNREACHABLE}
+            </Notice>
+          )}
+          {lastOutside && (
+            <div className="grid-12 mb-[var(--head)] items-end !gap-y-8">
+              <div className="lg:col-span-8">
+                <h2 className="flex flex-wrap items-center gap-3 text-body text-foreground/80">
                   The newest outside payment
-                  {newOutside > 0 && <Tag tone="accent" className="ml-3">{`${newOutside} new since you opened this page`}</Tag>}
+                  {newOutside > 0 && <Tag tone="accent">{`${newOutside} new since you opened this page`}</Tag>}
                 </h2>
-                <p className="mt-2 text-[clamp(2.375rem,1.6rem+3vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.036em]">
+                <p className="mt-3 text-figure font-semibold">
                   {usd(lastOutside.amountUsd)} in USDC, <span className="inline-block">{agoOf(lastOutside.ts)}</span>
                 </p>
-                <p className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[17px]">
-                  {lastOutside.payer && (
-                    <span>
-                      From <ExplorerLink path={`address/${lastOutside.payer}`} label="Payer">{short(lastOutside.payer)}</ExplorerLink>
-                    </span>
-                  )}
-                  {lastOutside.tx && (
-                    <span>
-                      Transaction <ExplorerLink path={`tx/${lastOutside.tx}`} label="Transaction">{short(lastOutside.tx, 6)}</ExplorerLink>
-                    </span>
-                  )}
-                  {lastOutside.tx && <ChainMark state={latestState} />}
-                </p>
               </div>
-            )}
-            <Figures
-              size="sm"
-              label="Payments on Celo in numbers"
-              className="mt-14"
-              items={[
-                { value: outsideCount === null ? (failure ? 'No answer' : null) : outsideCount.toLocaleString('en-US'), label: 'outside payments', tone: 'ink' },
-                { value: proof ? outsideWallets.toLocaleString('en-US') : failure ? 'No answer' : null, label: 'outside wallets', note: 'in the latest 50' },
-                {
-                  value: proof ? (lastOutside ? agoOf(lastOutside.ts) : hiddenOutside ? 'Older' : 'None yet') : failure ? 'No answer' : null,
-                  label: 'last outside payment',
-                  note: hiddenOutside ? 'before the latest 50' : undefined,
-                },
-                { value: proof ? proof.totalSettlements.toLocaleString('en-US') : failure ? 'No answer' : null, label: 'payments on the log', note: 'ours included' },
-              ]}
-            />
-          </div>
-        </section>
-
-        <SectionShell>
-          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-            <DisplayHeading>{onlyOutside ? 'Outside payments.' : 'The latest 50.'}</DisplayHeading>
-            <div role="group" aria-label="Which payments to show" className="inline-flex rounded-full bg-foreground/[0.07] p-1">
-              {[
-                { on: true, label: 'Outside only' },
-                { on: false, label: 'All, latest 50' },
-              ].map((o) => (
-                <button
-                  key={o.label}
-                  type="button"
-                  onClick={() => setOnlyOutside(o.on)}
-                  aria-pressed={onlyOutside === o.on}
-                  className={cn(
-                    'min-h-11 rounded-full px-4 text-[15px] font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                    onlyOutside === o.on ? 'bg-foreground text-background' : 'text-foreground/80 hover:text-foreground',
-                  )}
-                >
-                  {o.label}
-                </button>
-              ))}
+              <dl className="grid gap-3 text-body lg:col-span-4">
+                {lastOutside.payer && (
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-foreground/80">From</dt>
+                    <dd>
+                      <ExplorerLink path={`address/${lastOutside.payer}`} label="Payer">{short(lastOutside.payer)}</ExplorerLink>
+                    </dd>
+                  </div>
+                )}
+                {lastOutside.tx && (
+                  <>
+                    <div className="flex items-center justify-between gap-4">
+                      <dt className="text-foreground/80">Transaction</dt>
+                      <dd>
+                        <ExplorerLink path={`tx/${lastOutside.tx}`} label="Transaction">{short(lastOutside.tx, 6)}</ExplorerLink>
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <dt className="text-foreground/80">The chain says</dt>
+                      <dd>
+                        <ChainMark state={latestState} />
+                      </dd>
+                    </div>
+                  </>
+                )}
+              </dl>
             </div>
-          </div>
+          )}
+          <Figures
+            size="sm"
+            label="Payments on Celo in numbers"
+            items={[
+              { value: outsideCount === null ? (failure ? 'No answer' : null) : outsideCount.toLocaleString('en-US'), label: 'outside payments', note: proof && proof.externalSettlements === undefined ? 'in the latest 50' : 'in the log we keep', tone: 'accent' },
+              { value: proof ? outsideWallets.toLocaleString('en-US') : failure ? 'No answer' : null, label: 'outside wallets', note: 'in the latest 50' },
+              {
+                ...(lastOutside ? since(agoOf(lastOutside.ts), 'the last outside payment') : { value: proof ? (hiddenOutside ? 'Older' : 'None yet') : failure ? 'No answer' : null, label: 'last outside payment' }),
+                note: hiddenOutside ? 'before the latest 50' : undefined,
+              },
+              { value: proof ? proof.totalSettlements.toLocaleString('en-US') : failure ? 'No answer' : null, label: 'payments on the log', note: 'ours included' },
+            ]}
+          />
+        </Band>
+
+        <Band tone="white">
+          <BandHead
+            title={onlyOutside ? 'Outside payments.' : 'The latest 50.'}
+            aside={
+              <Toggle
+                label="Which payments to show"
+                value={onlyOutside ? 'outside' : 'all'}
+                options={[
+                  { id: 'outside', label: 'Outside only' },
+                  { id: 'all', label: 'All, latest 50' },
+                ]}
+                onChange={(id) => setOnlyOutside(id === 'outside')}
+              />
+            }
+          />
 
           {!proof ? (
             failure ? null : (
-              <div aria-hidden="true" className="mt-10 space-y-6">
+              <div aria-hidden="true" className="space-y-6">
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="h-6 animate-pulse rounded-full bg-foreground/[0.09] motion-reduce:animate-none" />
                 ))}
@@ -494,7 +504,6 @@ export default function CeloPayment() {
             )
           ) : shown.length === 0 ? (
             <EmptyState
-              className="mt-12"
               pose={onlyOutside && !hiddenOutside ? 'thinking' : 'resting'}
               title={onlyOutside ? (hiddenOutside ? 'None among the latest 50.' : 'No outside payment yet.') : 'Nothing has settled on Celo yet.'}
             >
@@ -513,19 +522,19 @@ export default function CeloPayment() {
               ) : null}
             </EmptyState>
           ) : (
-            <ul className="mt-8 divide-y divide-foreground/15 border-y border-foreground/15">
-              {shown.map((r) => {
+            <ul className="border-t border-border">
+              {shown.map((r, i) => {
                 const key = rowKey(r)
                 const isRetired = !!r.payer && retired.has(r.payer.toLowerCase())
                 const outside = !r.internal && !isRetired
                 return (
-                  <li key={key} className="grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 gap-y-2 py-5 lg:grid-cols-[40px_1.15fr_1fr_1.15fr_1.35fr] lg:items-center lg:gap-x-6 lg:py-4">
+                  <li key={key} className="proof-row rise grid grid-cols-[44px_minmax(0,1fr)] gap-x-4 gap-y-2 py-5 lg:min-h-[88px] lg:grid-cols-[44px_1.15fr_1fr_1.15fr_1.35fr] lg:items-center lg:gap-x-6 lg:py-3" style={nth(Math.min(i, 5))}>
                     {outside ? (
-                      <Coin size={40} className="h-10 w-10 max-lg:row-span-4" />
+                      <Coin size={44} className="h-11 w-11 max-lg:row-span-4" />
                     ) : (
-                      <span aria-hidden="true" className="block h-10 w-10 rounded-full border-2 border-dashed border-foreground/25 max-lg:row-span-4" />
+                      <span aria-hidden="true" className="block h-11 w-11 rounded-full border-2 border-dashed border-foreground/30 max-lg:row-span-4" />
                     )}
-                    <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
                       <Who internal={r.internal} retired={isRetired} />
                       {arrived.has(key) && <Tag tone="accent">New</Tag>}
                       {r.payer ? (
@@ -533,16 +542,16 @@ export default function CeloPayment() {
                           {short(r.payer)}
                         </ExplorerLink>
                       ) : (
-                        <span className="text-[15px] text-foreground/75">Payer not recorded</span>
+                        <span className="text-small text-foreground/75">Payer not recorded</span>
                       )}
                     </div>
                     <div>
-                      <span className="block text-[17px] font-medium tabular-nums">{usd(r.amountUsd)} USDC</span>
-                      <span className="block font-mono text-sm text-foreground/75">{r.tool}</span>
+                      <span className="block text-body font-medium tabular-nums">{usd(r.amountUsd)} USDC</span>
+                      <span className="block font-mono text-small text-foreground/75">{r.tool}</span>
                     </div>
                     <div>
-                      <span className="block text-[17px]">{agoOf(r.ts)}</span>
-                      <span className="block text-sm tabular-nums text-foreground/75">{utcOf(r.ts)}</span>
+                      <span className="block text-body">{agoOf(r.ts)}</span>
+                      <span className="block text-small tabular-nums text-foreground/75">{utcOf(r.ts)}</span>
                     </div>
                     <div className="flex flex-col items-start gap-1 lg:items-end">
                       {r.tx ? (
@@ -550,7 +559,7 @@ export default function CeloPayment() {
                           {short(r.tx, 6)}
                         </ExplorerLink>
                       ) : (
-                        <span className="text-[15px] text-foreground/75">No transaction hash</span>
+                        <span className="text-small text-foreground/75">No transaction hash</span>
                       )}
                       {!r.internal && r.tx ? <ChainMark state={checks[r.tx.toLowerCase()]} /> : null}
                     </div>
@@ -560,7 +569,11 @@ export default function CeloPayment() {
             </ul>
           )}
 
-          <Folds className="mt-14">
+        </Band>
+
+        <Band>
+          <Split title="How to read it.">
+          <Folds>
             <Fold title="What outside, ours and retired mean">
               <p>
                 Ours means a wallet the log lists as ours. Retired means an address A-Identity retired. Neither counts as outside; outside means any other
@@ -579,7 +592,8 @@ export default function CeloPayment() {
               </p>
             </Fold>
           </Folds>
-        </SectionShell>
+          </Split>
+        </Band>
       </main>
 
       <SiteFooter call={{ title: 'Send one through.', text: 'Make a paid check on Celo and watch it arrive here.', to: '/check/celo', label: 'Buy a check' }} />

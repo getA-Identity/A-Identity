@@ -70,7 +70,7 @@ export default function NanopayPanel() {
     >
       <DemoRow>
         <DemoAmount label="Amount" value={amount} onChange={setAmount} step="0.001" />
-        <Button type="button" variant="inverse" onClick={run} disabled={busy} className="min-h-12">
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
           {busy ? 'Signing and settling...' : 'Pay it without gas'}
         </Button>
       </DemoRow>
@@ -79,7 +79,7 @@ export default function NanopayPanel() {
       {result && result.executed === false && (
         <DemoPrepared>
           No signer is configured on the server: {result.reason}
-          {result.verifyingContract && <span className="mt-1 block break-all font-mono text-sm">GatewayWalletBatched: {result.verifyingContract}</span>}
+          {result.verifyingContract && <span className="mt-1 block break-all font-mono text-tiny">GatewayWalletBatched: {result.verifyingContract}</span>}
         </DemoPrepared>
       )}
       {result && result.executed && (

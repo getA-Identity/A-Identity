@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '../ui/button'
+import { nth } from '../site/Band'
 import { CHAINS } from '../../lib/chains'
 import { cn } from '../../lib/utils'
 
@@ -8,16 +9,19 @@ import { cn } from '../../lib/utils'
  * The logo and its files.
  *
  * The gradient mark is the logo. The one-colour cuts exist for places that cannot carry a
- * gradient; the file for each colour is rendered by scripts/gen-brand-logos.mjs, so the preview
- * and the download are the same file. A new live chain gets its cut by running that script
- * again, not by editing this page.
+ * gradient; the file for each colour is rendered by scripts/gen-brand-logos.mjs. A new live chain
+ * gets its cut by running that script again, not by editing this page.
+ *
+ * A download is the full PNG. What is drawn here is a small copy of the same file where there is
+ * one, because the large ones weigh up to 360 KB each. Every tile keeps the ground its file was
+ * made for in every theme: a logo for a light place cannot be judged on a dark one.
  */
 const FORMS = [
-  { name: 'Horizontal', on: 'light', img: '/brand/lockup-horizontal-full-ink.png', cls: 'max-h-16', w: 1812, h: 480 },
-  { name: 'Horizontal, for dark', on: 'dark', img: '/brand/lockup-horizontal-full-cream.png', cls: 'max-h-16', w: 1812, h: 480 },
-  { name: 'Mark', on: 'light', img: '/logo/mark-1024.png', cls: 'max-h-28', w: 1024, h: 1024 },
-  { name: 'Stacked', on: 'light', img: '/brand/lockup-vertical-full-ink.png', cls: 'max-h-36', w: 1000, h: 1000 },
-  { name: 'Stacked, for dark', on: 'dark', img: '/brand/lockup-vertical-full-cream.png', cls: 'max-h-36', w: 1000, h: 1000 },
+  { name: 'Horizontal', on: 'light', file: '/brand/lockup-horizontal-full-ink.png', show: '/brand/lockup-horizontal-full-ink-604.webp', cls: 'max-h-20', w: 604, h: 160 },
+  { name: 'Horizontal, for dark', on: 'dark', file: '/brand/lockup-horizontal-full-cream.png', show: '/brand/lockup-horizontal-full-cream-604.webp', cls: 'max-h-20', w: 604, h: 160 },
+  { name: 'Mark', on: 'light', file: '/logo/mark-1024.png', show: '/logo/mark-128.webp', cls: 'max-h-28', w: 128, h: 128 },
+  { name: 'Stacked', on: 'light', file: '/brand/lockup-vertical-full-ink.png', show: '/brand/lockup-vertical-full-ink.png', cls: 'max-h-36', w: 1000, h: 1000 },
+  { name: 'Stacked, for dark', on: 'dark', file: '/brand/lockup-vertical-full-cream.png', show: '/brand/lockup-vertical-full-cream.png', cls: 'max-h-36', w: 1000, h: 1000 },
 ] as const
 
 const TINTS: readonly { key: string; name: string; hex: string }[] = [
@@ -36,39 +40,40 @@ const isLight = (hex: string) => {
 export default function LogoDesk() {
   const [tint, setTint] = useState(TINTS[0])
   return (
-    <div className="grid gap-5 lg:grid-cols-6">
+    <div className="grid gap-[var(--gap)] lg:grid-cols-6">
       {FORMS.map((f, i) => (
         <a
           key={f.name}
-          href={f.img}
+          href={f.file}
           download
+          style={nth(i < 2 ? i : i - 2)}
           className={cn(
-            'group flex min-h-[230px] flex-col rounded-[32px] p-6 transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring',
-            i < 2 ? 'lg:col-span-3 lg:min-h-[290px]' : 'lg:col-span-2',
-            f.on === 'dark' ? 'bg-ink text-cream hover:bg-[#213549]' : 'bg-white text-ink ring-1 ring-ink/10 hover:bg-[#fbfbf9]',
+            'rise block-hit group flex min-h-[210px] sm:min-h-[260px] flex-col rounded-panel p-6 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:p-8',
+            i < 2 ? 'lg:col-span-3 lg:min-h-[320px]' : 'lg:col-span-2',
+            f.on === 'dark' ? 'specimen-dark' : 'specimen-light',
           )}
         >
           <span className="grid flex-1 place-items-center px-4">
-            <img src={f.img} alt={`A-Identity logo, ${f.name.toLowerCase()}`} loading="lazy" decoding="async" width={f.w} height={f.h} className={cn('h-auto w-auto max-w-full', f.cls)} />
+            <img src={f.show} alt={`A-Identity logo, ${f.name.toLowerCase()}`} loading="lazy" decoding="async" width={f.w} height={f.h} className={cn('block-pic h-auto w-auto max-w-full', f.cls)} />
           </span>
-          <span className="flex items-center justify-between text-base font-medium">
+          <span className="flex items-center justify-between gap-4 text-body font-medium">
             {f.name}
-            <span className={cn('inline-flex items-center gap-2 text-[15px]', f.on === 'dark' ? 'text-cream/85' : 'text-ink/80')}>
-              PNG <Download size={16} aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 text-small">
+              PNG <Download size={16} aria-hidden="true" className="transition-[translate] duration-200 group-hover:translate-y-[3px] motion-reduce:transition-none" />
             </span>
           </span>
         </a>
       ))}
-      <div className={cn('flex flex-col rounded-[32px] p-6 transition-colors duration-200 sm:p-8 lg:col-span-6', isLight(tint.hex) ? 'bg-ink text-cream' : 'bg-white text-ink ring-1 ring-ink/10')}>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
-          <h3 className="text-2xl font-semibold tracking-[-0.02em]">In one colour</h3>
-          <p className="max-w-[56ch] text-base opacity-80">For print, engraving and places that cannot carry the gradient. Next to a network, use the cut in that network&apos;s colour.</p>
+      <div className={cn('rise flex flex-col rounded-panel p-6 transition-colors duration-300 sm:p-8 lg:col-span-6', isLight(tint.hex) ? 'specimen-dark' : 'specimen-light')}>
+        <div className="grid gap-x-[var(--gap)] gap-y-2 lg:grid-cols-2">
+          <h3 className="text-title font-semibold">In one colour</h3>
+          <p className="max-w-[56ch] text-small opacity-80">For print, engraving and places that cannot carry the gradient. Next to a network, use the cut in that network&apos;s colour.</p>
         </div>
-        <div className="grid place-items-center py-12">
-          <img src={`/brand/lockup-horizontal-${tint.key}.png`} alt={`A-Identity logo in ${tint.name}`} width={1812} height={480} loading="lazy" decoding="async" className="h-auto max-h-20 w-auto max-w-full" />
+        <div className="grid min-h-[200px] place-items-center py-10">
+          <img key={tint.key} src={`/brand/lockup-horizontal-${tint.key}.png`} alt={`A-Identity logo in ${tint.name}`} width={1812} height={480} loading="lazy" decoding="async" className="h-auto max-h-24 w-auto max-w-full" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-5">
-          <ul className="flex flex-wrap gap-1">
+          <ul className="-ml-2 flex flex-wrap gap-1">
             {TINTS.map((t) => (
               <li key={t.key}>
                 <button
@@ -77,19 +82,19 @@ export default function LogoDesk() {
                   aria-pressed={t.key === tint.key}
                   aria-label={t.name}
                   title={t.name}
-                  className="grid h-11 w-11 place-items-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#a884ff]"
+                  className="grid h-11 w-11 cursor-pointer place-items-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-current"
                 >
-                  <span className={cn('block h-7 w-7 rounded-full ring-1 ring-current/25', t.key === tint.key && 'outline-2 outline-offset-[3px] outline-current')} style={{ backgroundColor: t.hex }} />
+                  <span className={cn('block h-7 w-7 rounded-full ring-1 ring-current/25 transition-[scale] duration-200 hover:scale-110 motion-reduce:transition-none', t.key === tint.key && 'outline-2 outline-offset-[3px] outline-current')} style={{ backgroundColor: t.hex }} />
                 </button>
               </li>
             ))}
           </ul>
-          <p className="flex flex-wrap items-center gap-x-5 text-[15px] font-medium">
+          <p className="flex flex-wrap items-center gap-x-5 text-small font-medium">
             <span className="opacity-80">
-              {tint.name} <span className="font-mono text-sm">{tint.hex}</span>
+              {tint.name} <span className="font-mono text-tiny">{tint.hex}</span>
             </span>
             {(['mark', 'lockup-horizontal', 'lockup-vertical'] as const).map((k) => (
-              <a key={k} href={`/brand/${k}-${tint.key}.png`} download className="inline-flex min-h-11 items-center underline underline-offset-4 hover:no-underline">
+              <a key={k} href={`/brand/${k}-${tint.key}.png`} download className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-current">
                 {k === 'mark' ? 'Mark' : k === 'lockup-horizontal' ? 'Horizontal' : 'Stacked'}
               </a>
             ))}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
-import { Pause, Play, RotateCcw } from 'lucide-react'
 import { EASE_ENTER, EASE_GLIDE, driven } from '../../lib/motion'
 import { cn } from '../../lib/utils'
+import { type Answer } from './Flood'
 import { OwlSwitch, type OwlPose } from './Owl'
 import { Coin, Rail } from './Rail'
 import { RingPictures, type RingTone } from './Ring'
@@ -19,18 +19,17 @@ import { RingPictures, type RingTone } from './Ring'
  * and their reasons are printed under the tokens from the first paint, so nobody has to press
  * or wait to read them, and the saved page, a crawler and a screen reader get all of it.
  *
- * It plays through once by itself when it is well on screen, then rests. While it plays there is
- * a pause button, and pressing a token takes over at any moment. For a visitor who asked for
- * less motion nothing rolls: the answer simply changes.
+ * It goes round by itself while it is on screen, with a rest after the third answer. Pressing a
+ * token takes over at any moment, and some seconds later the round goes on. For a visitor who
+ * asked for less motion nothing moves by itself: the answer simply changes when a token is pressed.
  *
  * Everything is placed in "plate units", the pixels of the picture the parts were cut from, and
  * scaled by one CSS length, --u, which the page around it sets.
  */
-type Answer = 'ok' | 'careful' | 'stop'
 type Phase = 'rest' | 'roll' | 'look' | 'answer'
 
 const EXAMPLES: readonly { answer: Answer; title: string; reason: string; text: string; lit: string }[] = [
-  { answer: 'ok', title: 'OK to pay', reason: 'Many wallets have paid it for over a year.', text: 'text-ok', lit: 'text-[#4ade9f]' },
+  { answer: 'ok', title: 'OK to pay', reason: 'Paid by many wallets for over a year.', text: 'text-ok', lit: 'text-[#4ade9f]' },
   { answer: 'careful', title: 'Be careful', reason: 'Only 3 days old. A person should look.', text: 'text-warn', lit: 'text-[#fbbf24]' },
   { answer: 'stop', title: "Don't pay", reason: 'This address is flagged.', text: 'text-danger', lit: 'text-[#ff8f8f]' },
 ]
@@ -42,8 +41,10 @@ const u = (n: number) => `calc(${n} * var(--u))`
 const LOOK = 1
 const READ = 2.3
 const LEAD_IN_MS = 1000
+/** The quiet between two rounds, and after an answer the visitor asked for. */
+const REST = 5
 
-export default function GateScene({ className }: { className?: string }) {
+export default function GateScene({ className, onAnswer }: { className?: string; /** Told which answer the gate is giving, and null when it gives none. */ onAnswer?: (answer: Answer | null) => void }) {
   const stage = useRef<HTMLDivElement>(null)
   const origin = useRef<HTMLSpanElement>(null)
   const spots = useRef<(HTMLSpanElement | null)[]>([])
@@ -54,7 +55,8 @@ export default function GateScene({ className }: { className?: string }) {
   const [phase, setPhase] = useState<Phase>('rest')
   const [active, setActive] = useState<number | null>(null)
   const [away, setAway] = useState<number | null>(null)
-  const [mode, setMode] = useState<'idle' | 'playing' | 'paused' | 'done'>('idle')
+  /** round: it goes by itself. hand: the visitor pressed a token. */
+  const [mode, setMode] = useState<'idle' | 'round' | 'hand'>('idle')
 
   const x = useMotionValue(-4000)
   const radius = useRef(60)
@@ -98,10 +100,12 @@ export default function GateScene({ className }: { className?: string }) {
       const e = EXAMPLES[i]
       setActive(i)
       if (still) {
+        // Nothing rolls: the token is in the window and the answer is there.
         x.set(0)
         setAway(i)
         setPhase('answer')
-        return true
+        await wait(READ)
+        return mine()
       }
       setPhase('roll')
       setAway(i)
@@ -137,26 +141,30 @@ export default function GateScene({ className }: { className?: string }) {
     x.set(-4000)
   }, [x])
 
-  const playAll = useCallback(async () => {
-    setMode('playing')
-    for (let i = 0; i < EXAMPLES.length; i++) if (!(await check(i, false))) return
-    setMode('done')
-    rest()
-  }, [check, rest])
+  const goRound = useCallback(async () => {
+    setMode('round')
+    for (;;) {
+      for (let i = 0; i < EXAMPLES.length; i++) if (!(await check(i, false))) return
+      rest()
+      const id = run.current
+      await wait(REST)
+      if (id !== run.current) return
+    }
+  }, [check, rest, wait])
 
-  // By itself once, a moment after it is well on screen.
+  // By itself, a moment after it is well on screen.
   useEffect(() => {
     if (mode !== 'idle' || !seen || reduced || driven()) return
-    const id = window.setTimeout(() => void playAll(), LEAD_IN_MS)
+    const id = window.setTimeout(() => void goRound(), LEAD_IN_MS)
     return () => window.clearTimeout(id)
-  }, [mode, seen, reduced, playAll])
+  }, [mode, seen, reduced, goRound])
 
   // It holds while nobody can see it: scrolled away, or the tab is behind another.
   useEffect(() => {
     const settle = () => {
       const m = moving.current
       if (!m) return
-      if (mode === 'paused' || !near || document.visibilityState !== 'visible') m.pause()
+      if (!near || document.visibilityState !== 'visible') m.pause()
       else m.play()
     }
     settle()
@@ -172,23 +180,22 @@ export default function GateScene({ className }: { className?: string }) {
     [],
   )
 
-  const press = (i: number) => {
-    setMode('done')
-    void check(i, reduced)
+  const press = async (i: number) => {
+    setMode('hand')
+    if (!(await check(i, reduced)) || reduced) return
+    rest()
+    const id = run.current
+    await wait(REST)
+    if (id === run.current) void goRound()
   }
 
   const now = active === null ? null : EXAMPLES[active]
   const answered = phase === 'answer' && now
+  const given = answered ? now.answer : null
+  useEffect(() => onAnswer?.(given), [given, onAnswer])
   const pose: OwlPose = answered ? now.answer : phase === 'rest' ? 'neutral' : 'down'
   const tone: RingTone = answered ? now.answer : 'violet'
   const words = answered ? now.title : phase === 'look' ? 'Checking' : phase === 'roll' ? 'Who gets it?' : 'Press a token'
-
-  const control =
-    mode === 'playing'
-      ? { label: 'Pause', Icon: Pause, act: () => setMode('paused') }
-      : mode === 'paused'
-        ? { label: 'Play', Icon: Play, act: () => setMode('playing') }
-        : { label: mode === 'done' ? 'Replay' : 'Play', Icon: mode === 'done' ? RotateCcw : Play, act: () => void playAll() }
 
   return (
     <div ref={stage} role="group" aria-label="Example: three payments, each checked before it is sent" className={cn('gate-scene', className)}>
@@ -251,7 +258,7 @@ export default function GateScene({ className }: { className?: string }) {
           </span>
         </span>
         <span className="sr-only" role="status">
-          {answered && mode === 'done' ? `${now.title}. ${now.reason}` : ''}
+          {answered && mode === 'hand' ? `${now.title}. ${now.reason}` : ''}
         </span>
       </div>
 
@@ -259,9 +266,9 @@ export default function GateScene({ className }: { className?: string }) {
       <ol className="gate-scene-tokens">
         {EXAMPLES.map((e, i) => (
           <li key={e.answer}>
-            <button type="button" onClick={() => press(i)} aria-pressed={active === i} className="group block w-full rounded-[20px] text-left focus-visible:outline-hidden">
+            <button type="button" onClick={() => void press(i)} aria-pressed={active === i} className="group block w-full rounded-[20px] text-left focus-visible:outline-hidden">
               <span className="gate-scene-token relative block">
-                <span ref={(el) => { spots.current[i] = el }} className="gate-scene-coin relative block">
+                <span ref={(el) => { spots.current[i] = el }} className="gate-scene-coin relative block rounded-full group-focus-visible:ring-4 group-focus-visible:ring-ring">
                   <span className="absolute bottom-[-3%] left-[14%] h-[7%] w-[72%] rounded-[50%] bg-black/30 blur-[5px] transition-opacity duration-200" style={{ opacity: away === i ? 0 : 1 }} />
                   <span
                     className={cn(
@@ -270,7 +277,7 @@ export default function GateScene({ className }: { className?: string }) {
                     )}
                   />
                   <span
-                    className="absolute inset-0 rounded-full transition-[opacity,rotate,translate] duration-300 ease-[var(--ease-enter)] group-hover:[rotate:14deg] group-hover:[translate:5%_0] group-focus-visible:ring-4 group-focus-visible:ring-ring motion-reduce:transition-none"
+                    className="absolute inset-0 rounded-full transition-[opacity,rotate,translate] duration-300 ease-[var(--ease-enter)] group-hover:[rotate:14deg] group-hover:[translate:5%_0] motion-reduce:transition-none"
                     style={{ opacity: away === i ? 0 : 1 }}
                   >
                     <Coin eager className="h-full w-full" />
@@ -278,8 +285,8 @@ export default function GateScene({ className }: { className?: string }) {
                 </span>
               </span>
               <span className="gate-scene-label block">
-                <span className={cn('block text-[17px] font-semibold leading-tight', e.text)}>{e.title}</span>
-                <span className="mt-1 block max-w-[21ch] text-sm leading-snug text-foreground/75">{e.reason}</span>
+                <span className={cn('block text-sub font-semibold leading-tight', e.text)}>{e.title}</span>
+                <span className="mt-1.5 block max-w-[30ch] text-small leading-snug text-foreground/80">{e.reason}</span>
                 <span className="sr-only">Play this example.</span>
               </span>
             </button>
@@ -287,18 +294,7 @@ export default function GateScene({ className }: { className?: string }) {
         ))}
       </ol>
 
-      <div className="gate-scene-control flex items-center gap-1 text-sm text-foreground/70">
-        <span>Example, made-up data</span>
-        <button
-          type="button"
-          onClick={control.act}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 font-medium text-foreground/85 transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <control.Icon size={14} aria-hidden="true" />
-          {control.label}
-          <span className="sr-only"> the example</span>
-        </button>
-      </div>
+      <p className="gate-scene-control flex items-center text-small text-foreground/75">Example, made-up data</p>
     </div>
   )
 }

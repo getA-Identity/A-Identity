@@ -3,13 +3,55 @@
  * ladder of /intro. Everything sits in the components layer so a utility class still wins.
  */
 @layer components {
-/* The floor under the plug is a little lighter than plain ink; its near edge melts into the block. */
-.plug-picture { mask-image: linear-gradient(to bottom, transparent, #000 22%); }
-@media (min-width: 1024px) { .plug-picture { mask-image: linear-gradient(to right, transparent, #000 26%), linear-gradient(to bottom, transparent, #000 16%); mask-composite: intersect; } }
+/* ----------------------------------------------------------------- the line to copy ---
+   The block with the command keeps one height for all four tools, and never grows past its stage. */
+@media (min-width: 1024px) { .connect-block { height: min(500px, calc(var(--stage-h) - 12px)); } }
+
+/* ------------------------------------------------------------- a floor with the gate on it ---
+   The gate is as tall as on a stage and its block ends on the right edge of the frame. On ink
+   the answers are the deep ones, whatever the theme, so the light words stay readable. */
+.gate-floor .gate { --u: 0.5px; }
+@media (min-width: 640px) { .gate-floor .gate { --u: 0.6px; } }
+@media (min-width: 1024px) { .gate-floor .gate { --u: 0.72px; margin-right: calc(-38 * var(--u)); } }
+.gate-floor-night .flood-ok { background: #0d4633; }
+.gate-floor-night .flood-careful { background: #5a3d0c; }
+.gate-floor-night .flood-stop { background: #5c2022; }
+.gate-floor-night { --disc: transparent; }
+/* What is picked on ink is lit: a pale violet block with ink words, in every theme. */
+.lit { background-color: color-mix(in srgb, var(--accent-text) 30%, white); color: var(--background); }
+.story-beat { transition: background-color 260ms, color 260ms; }
+.story-beat-off { background-color: color-mix(in srgb, var(--foreground) 9%, transparent); }
+.story-beat-off:hover { background-color: color-mix(in srgb, var(--foreground) 16%, transparent); }
+
+/* Six more stories: words over, picture at the foot, all equally high. */
+.story-block { min-height: 176px; }
+@media (max-width: 767px) { .story-block > div:first-child { padding-bottom: 24px; } }
+@media (min-width: 768px) { .story-block { min-height: 440px; } }
+.face { margin-bottom: -4%; }
+.bg-disc-face { background: #f2f2ee; box-shadow: none; }
+
+/* -------------------------------------------------------------------- the five steps --- */
+.ladder { --n: 5; --step-gap: 6px; --coin: 40px; --low: 84px; --climb: 190px; padding-top: calc(var(--coin) + 8px); }
+@media (min-width: 640px) { .ladder { --step-gap: var(--gap); --coin: 64px; --low: 120px; --climb: 260px; } }
+@media (min-width: 1024px) { .ladder { --coin: 84px; --low: 128px; --climb: 340px; } }
+.ladder-row { grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: var(--step-gap); }
+.ladder-step { height: calc(var(--low) + var(--t) * var(--climb)); transition: background-color 260ms, color 260ms; }
+.ladder-step-off { background-color: var(--card); }
+.ladder-step-off:hover { background-color: color-mix(in srgb, var(--foreground) 18%, var(--background)); }
+.ladder-token {
+  position: absolute; left: 0; bottom: 19px; z-index: 2; display: grid; justify-items: center; pointer-events: none;
+  width: calc((100% - 4 * var(--step-gap)) / 5); height: var(--coin);
+  translate: calc(var(--at) * (100% + var(--step-gap))) calc(-1 * (var(--low) + var(--t) * var(--climb)));
+}
+.ladder-token > img { width: var(--coin); height: var(--coin); rotate: calc(var(--at) * 260deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .ladder-token { transition: translate 900ms var(--ease-glide); }
+  .ladder-token > img { transition: rotate 900ms var(--ease-glide); }
+}
 
 /* ----------------------------------------------------------- four stations, one token ---
-   Four ink blocks stand in front of the rail and hang a little below its top edge, like the
-   gate does. Each has a round hole, and the token rolls behind them: that is why it is seen
+   Four blocks stand in front of the rail and hang a little below its top edge, like the gate
+   does. They stand on quarters of the frame. The picked one is lit (.lit). Each has a round hole, and the token rolls behind them: that is why it is seen
    through a window at a station and in the open between two. --d is the token, --cap is what
    shows of a block that is not picked, --rise is how far the picked one comes up. */
 .stations {
@@ -20,44 +62,48 @@
   /* The ring's picture ends flat, on the foot of the block, as it does on the gate. */
   --hang: calc(var(--d) * 0.276);
   --hole: calc(var(--d) * 0.6);
+  --gap-s: 6px;
+  --quarter: calc((100% - 3 * var(--gap-s)) / 4);
   position: relative;
   padding-top: calc(var(--rise) + var(--cap) + var(--d) / 2 + var(--hole));
 }
-@media (min-width: 640px) { .stations { --d: 72px; --cap: 64px; --turn: 260deg; } }
-@media (min-width: 1024px) { .stations { --d: 98px; --cap: 84px; --rise: 112px; --turn: 340deg; } }
-@media (min-width: 1024px) and (max-height: 760px) { .stations { --d: 84px; --cap: 76px; --rise: 106px; --turn: 395deg; } }
+@media (min-width: 640px) { .stations { --d: 72px; --cap: 64px; --turn: 260deg; --gap-s: var(--gap); } }
+@media (min-width: 1024px) { .stations { --d: 112px; --cap: 100px; --rise: 124px; --turn: 340deg; } }
+@media (min-width: 1024px) and (max-height: 760px) { .stations { --d: 92px; --cap: 92px; --rise: 116px; --turn: 395deg; } }
 
 .stations-rail { --rail-h: calc(var(--d) * 0.24); }
-.stations-lane, .station-spot { position: absolute; bottom: 0; width: 25%; pointer-events: none; }
-.stations-lane { left: 0; z-index: 2; display: grid; justify-items: center; translate: calc(var(--at) * 100%) 0; }
+.stations-lane, .station-spot { position: absolute; bottom: 0; width: var(--quarter); pointer-events: none; }
+.stations-lane { left: 0; z-index: 2; display: grid; justify-items: center; translate: calc(var(--at) * (100% + var(--gap-s))) 0; }
 .stations-token { display: block; width: var(--d); height: var(--d); rotate: calc(var(--at) * var(--turn)); margin-bottom: -1px; }
 .stations-token-shadow { position: absolute; bottom: -3%; width: calc(var(--d) * 0.72); height: calc(var(--d) * 0.08); border-radius: 50%; background: rgba(0, 0, 0, 0.35); filter: blur(4px); }
 
-.station-row { position: absolute; inset: 0 0 auto; bottom: calc(var(--hang) * -1); z-index: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.station { position: relative; margin-inline: 3px; border-radius: 16px 16px 6px 6px; text-align: left; cursor: pointer; }
-@media (min-width: 640px) { .station { margin-inline: 8px; border-radius: 28px 28px 12px 12px; } }
+.station-row { position: absolute; inset: 0 0 auto; bottom: calc(var(--hang) * -1); z-index: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gap-s); }
+.stations .station { position: relative; background: none; --fill: var(--background); border-radius: 16px 16px 6px 6px; text-align: left; cursor: pointer; }
+@media (min-width: 640px) { .stations .station { border-radius: 28px 28px 12px 12px; } }
+.stations .station[aria-selected='true'] { --fill: color-mix(in srgb, var(--accent-text) 30%, white); color: var(--background); }
+.stations .station-off { --fill: var(--card); }
+.stations .station-off:hover { --fill: color-mix(in srgb, var(--foreground) 16%, var(--background)); }
 /* The part with the hole. It never moves, so the token always meets the window. */
 .station-foot {
   position: absolute;
   inset: auto 0 0;
   height: calc(var(--hang) + var(--d) / 2 + var(--hole) + 4px);
-  background: var(--color-ink);
+  background: var(--fill);
   border-radius: 0 0 8px 8px;
   mask-image: radial-gradient(circle calc(var(--hole) - 1px) at 50% calc(100% - var(--hang) - var(--d) / 2), transparent 98%, #000 100%);
 }
 /* The part that comes up. Its wrapper cuts it off above the hole, so it never shows in there. */
 .station-shaft { position: absolute; inset: 0 0 auto; bottom: calc(var(--hang) + var(--d) / 2 + var(--hole)); overflow: hidden; border-radius: 16px 16px 0 0; }
-.station-lid { position: absolute; inset: 0; background: var(--color-ink); border-radius: inherit; translate: 0 var(--rise); }
+.station-lid { position: absolute; inset: 0; background: var(--fill); border-radius: inherit; translate: 0 var(--rise); }
 @media (min-width: 640px) { .station-shaft { border-radius: 28px 28px 0 0; } }
 .station[aria-selected='true'] .station-lid { translate: 0 0; }
 .station:hover:not([aria-selected='true']) .station-lid { translate: 0 calc(var(--rise) - 6px); }
 .station-ask { opacity: 0; }
 .station[aria-selected='true'] .station-ask { opacity: 1; }
-.dark .station-foot, .dark .station-lid { background: var(--block); }
 
 .station-back { position: absolute; left: 50%; bottom: calc(var(--hang) + var(--d) / 2 - var(--hole)); width: calc(var(--hole) * 2); height: calc(var(--hole) * 2); margin-left: calc(var(--hole) * -1); border-radius: 50%; }
 .station-spot .station-back { bottom: calc(var(--d) / 2 - var(--hole)); background: #0f1a26; }
-.station-spot { z-index: 1; height: 0; }
+.station-spot { z-index: 1; height: 0; left: calc(var(--n) * (var(--quarter) + var(--gap-s))); }
 .station-glass { background: linear-gradient(to bottom, rgba(15, 26, 38, 0.5), transparent 46%); box-shadow: inset 0 0 0 1px rgba(242, 242, 238, 0.12); }
 .station-ring { position: absolute; left: 50%; bottom: calc(var(--hang) - var(--d) * 0.321); width: calc(var(--d) * 1.6425); height: calc(var(--d) * 1.6425); margin-left: calc(var(--d) * -0.82125); opacity: 0; }
 .station[aria-selected='true'] .station-ring { opacity: 1; }
@@ -65,11 +111,13 @@
 @media (prefers-reduced-motion: no-preference) {
   .stations-lane { transition: translate 1s var(--ease-glide); }
   .stations-token { transition: rotate 1s var(--ease-glide); }
-  .station-lid { transition: translate 600ms var(--ease-enter); }
+  .station-lid { transition: translate 600ms var(--ease-enter), background-color 260ms; }
+  .station-foot { transition: background-color 260ms; }
   .station-ask, .station-ring { transition: opacity 240ms var(--ease-enter); }
   /* The window lights up when the token gets there, not when it leaves. */
   .station[aria-selected='true'] .station-ring { transition-delay: 620ms; }
   .station[aria-selected='true'] .station-lid { transition-delay: 260ms; }
+  .station[aria-selected='true'] .station-foot { transition-delay: 260ms; }
 }
 
 /* -------------------------------------------------------------- a score, as a length of rail ---
@@ -81,12 +129,9 @@
 .score-rail-laid { position: absolute; left: 0; bottom: 0; width: calc(var(--to) * 1%); height: var(--bar); border-radius: 2px; background: linear-gradient(to bottom, var(--rail-edge) 0%, var(--rail-top) 8%, var(--rail-top) 24%, var(--rail-front) 38%, var(--rail-front) 84%, var(--rail-foot) 100%); }
 .score-rail-coin { position: absolute; bottom: calc(var(--bar) - 1px); left: calc(var(--to) * 1%); width: var(--coin); height: var(--coin); margin-left: calc(var(--coin) / -2); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.22)); }
 
-/* ------------------------------------------------------------------ the two smaller gates --- */
+/* --------------------------------------------------------------- the gate of the explorer --- */
 .explorer-gate { --u: 0.46px; }
 @media (min-width: 640px) { .explorer-gate { --u: 0.54px; } }
 @media (min-width: 1024px) { .explorer-gate { --u: 0.59px; } }
 @media (min-width: 1024px) and (max-height: 760px) { .explorer-gate { --u: 0.52px; } }
-.story-gate { --u: 0.5px; }
-@media (min-width: 640px) { .story-gate { --u: 0.6px; } }
-@media (min-width: 1024px) { .story-gate { --u: min(0.68px, calc((100svh - 300px) / 760)); } }
 }

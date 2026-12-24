@@ -17,12 +17,12 @@ import { useAuth } from '../../store/auth'
  * while a wallet or a link is being waited for, and it opens when the session exists.
  */
 const linkClass =
-  'rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-[#b79cff]'
+  'rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
 
 /** The one-time link is on its way, and the rest happens in the person's own inbox. */
 export function CheckInbox({ email, onOther }: { email: string; onOther: () => void }) {
   return (
-    <div role="status" className="rounded-[20px] bg-foreground/[0.06] p-5 text-[17px] leading-relaxed">
+    <div role="status" className="rounded-card bg-row p-5 text-body">
       <p className="font-semibold">Check your inbox</p>
       <p className="mt-1 text-foreground/80 [overflow-wrap:anywhere]">We sent a one-time sign-in link to {email}. Open it to finish.</p>
       <button type="button" onClick={onOther} className={`${linkClass} mt-2 min-h-11`}>
@@ -136,28 +136,28 @@ export default function AuthScreen() {
       floor={
         <p>
           What we keep about an account is on the{' '}
-          <Link to="/privacy" className="underline underline-offset-4 hover:text-foreground">
+          <Link to="/privacy" className="rounded-sm underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             privacy page
           </Link>
           .
         </p>
       }
     >
-      <h1 className="text-[clamp(1.875rem,1.6rem+1vw,2.375rem)] font-semibold leading-[1.06] tracking-[-0.03em]">Sign in or get started</h1>
-      <p className="mt-3 text-[17px] leading-snug text-foreground/75">New here or coming back, it is the same step.</p>
+      <h1 className="text-section font-semibold [text-wrap:balance]">Sign in or get started</h1>
+      <p className="mt-3 text-body text-foreground/75">New here or coming back, it is the same step.</p>
 
       <Button type="button" size="lg" onClick={() => setWalletOpen(true)} className="mt-7 w-full">
         <Wallet size={19} aria-hidden="true" />
         Sign in with your wallet
       </Button>
-      <p className="mt-3 text-[15px] leading-snug text-foreground/75">You sign one message to prove the wallet is yours. No payment, no fee, no password.</p>
+      <p className="mt-3 text-small leading-snug text-foreground/75">You sign one message to prove the wallet is yours. No payment, no fee, no password.</p>
 
-      <div className="mt-7 border-t border-foreground/15 pt-6">
+      <div className="mt-6 border-t border-border pt-5">
         {magicSent ? (
           <CheckInbox email={email} onOther={() => setMagicSent(false)} />
         ) : (
           <form onSubmit={onMagic}>
-            <label htmlFor="sign-in-email" className="text-[17px] font-medium">
+            <label htmlFor="sign-in-email" className="text-body font-medium">
               Or get a link by email
             </label>
             <Input
@@ -168,10 +168,10 @@ export default function AuthScreen() {
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={magicError ? true : undefined}
               aria-describedby={magicError ? 'sign-in-error' : 'sign-in-note'}
-              className="mt-2.5 bg-background dark:bg-background/60"
+              className="mt-2.5"
             />
             {magicError && (
-              <p id="sign-in-error" role="alert" className="mt-2 flex items-start gap-2 text-[15px] font-medium leading-snug text-danger">
+              <p id="sign-in-error" role="alert" className="mt-2 flex items-start gap-2 text-small font-medium leading-snug text-danger">
                 <CircleAlert size={17} aria-hidden="true" className="mt-px shrink-0" />
                 {magicError}
               </p>
@@ -179,14 +179,14 @@ export default function AuthScreen() {
             <Button type="submit" size="lg" variant="inverse" disabled={magicBusy} aria-busy={magicBusy} className="mt-3 w-full">
               {magicBusy ? 'Sending' : 'Email me a sign-in link'}
             </Button>
-            <p id="sign-in-note" className="mt-3 text-[15px] leading-snug text-foreground/75">
+            <p id="sign-in-note" className="mt-3 text-small leading-snug text-foreground/75">
               The link works once. Opening it signs you in.
             </p>
           </form>
         )}
       </div>
 
-      <p className="mt-6 border-t border-foreground/15 pt-4 text-[15px] text-foreground/75">
+      <p className="mt-5 border-t border-border pt-3 text-small text-foreground/75">
         Just looking?{' '}
         <button type="button" onClick={onGuest} className={`${linkClass} min-h-11`}>
           Continue as guest

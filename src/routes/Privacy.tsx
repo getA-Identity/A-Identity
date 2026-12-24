@@ -1,24 +1,27 @@
-import type { ReactNode } from 'react'
+import { type ReactNode } from 'react'
+import { Mail } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
 import StopsNav from '../components/site/StopsNav'
-import { ObjectPicture } from '../components/site/ObjectPicture'
-import { DisplayHeading } from '../components/ui/display'
+import { Band, Split, type Tone } from '../components/site/Band'
+import { Button } from '../components/ui/button'
 import { useHashScroll } from '../hooks/useHashScroll'
 import { CONTACT } from '../lib/brand'
 import { usePageMeta } from '../lib/head'
+import '../styles/reading.css'
 
 /**
  * /privacy: what we keep about a visitor, who else sees it, and the terms, on one short page.
- * /terms leads to its second half. A calm page on purpose: one picture at the top, then text.
+ * /terms leads to its last floor. A calm page on purpose and without a picture: every one of our
+ * pictures says something, and none of them says "this is what we keep".
  *
  * Every sentence states what the code does today. So a change to what we send, store or show
  * (lib/analytics.ts, the sign-in, the checks, the forms, a new company behind the site) changes
  * the sentence here too, and the date with it.
  */
 
-const UPDATED = '20 December 2026'
+const UPDATED = '24 December 2026'
 
 type Row = { label: string; text: ReactNode }
 type Group = { id: string; title: string; rows: readonly Row[] }
@@ -35,7 +38,7 @@ const PRIVACY: readonly Group[] = [
       },
       {
         label: 'Your browser',
-        text: 'Your browser keeps a few things on your own device, such as light or dark mode, the email or wallet address you signed in with, the wallet you used last and your place in a setup. Answers you paid for on a check page stay until you close the tab.',
+        text: 'Your browser keeps a few things on your own device, such as the colour theme you chose, the email or wallet address you signed in with, the wallet you used last and your place in a setup. Answers you paid for on a check page stay until you close the tab.',
       },
       {
         label: 'IP address',
@@ -91,7 +94,7 @@ const PRIVACY: readonly Group[] = [
     rows: [
       {
         label: 'Other companies',
-        text: 'Vercel serves the site, Render runs our server, Neon holds the database, Cloudflare runs our domain and passes incoming mail to our mailboxes at Google and Zoho, Resend sends our email, WorkOS signs in AI apps that use our tools, and Google Analytics counts visits. Jobs you give our worker agents go to an AI model company, and some paid checks go through a payment service. Some pages load a video, a 3D viewer or a booking calendar from other companies, or talk to public network nodes and your wallet.',
+        text: 'Vercel serves the site, Render runs our server, Neon holds the database, Cloudflare runs our domain and passes incoming mail to our mailboxes at Google and Zoho, Resend sends our email, WorkOS signs in AI apps that use our tools, and Google Analytics counts visits. Jobs you give our worker agents go to an AI model company, and some paid checks go through a payment service. Some pages load a video or a booking calendar from other companies, or talk to public network nodes and your wallet.',
       },
     ],
   },
@@ -106,7 +109,7 @@ const PRIVACY: readonly Group[] = [
             To ask what we have about you, or to have it deleted, write to{' '}
             <a
               href={`mailto:${CONTACT.hello}`}
-              className="whitespace-nowrap font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]"
+              className="whitespace-nowrap font-medium text-accent underline underline-offset-4 hover:no-underline"
             >
               {CONTACT.hello}
             </a>
@@ -139,22 +142,26 @@ const STOPS = [
   { id: 'terms', label: 'Terms' },
 ] as const
 
-/** A row whose label only repeats its heading does not say it twice. */
-function Part({ id, title, rows, as = 'h3' }: Group & { as?: 'h2' | 'h3' }) {
+/** White and cream in turn; asking us for something stands on the ground where things are asked. */
+const TONE: Record<string, Tone> = { visit: 'cream', account: 'white', checks: 'cream', messages: 'white', companies: 'cream', delete: 'lilac', terms: 'cream' }
+
+/** One floor. A row whose label only repeats its heading does not say it twice. */
+function Part({ id, title, rows, children }: Group & { children?: ReactNode }) {
+  const list = rows.length > 1
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="grid gap-x-16 gap-y-6 border-t border-foreground/15 py-10 sm:py-14 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-      <DisplayHeading as={as} size={as === 'h2' ? 'section' : 'sub'} id={`${id}-title`} className="max-w-[16ch] lg:sticky lg:top-[152px] lg:self-start">
-        {title}
-      </DisplayHeading>
-      <dl className="max-w-[640px] space-y-8">
-        {rows.map((row) => (
-          <div key={row.label}>
-            <dt className={rows.length > 1 ? 'text-[19px] font-medium leading-snug tracking-[-0.012em]' : 'sr-only'}>{row.label}</dt>
-            <dd className={`text-[17px] leading-[1.68] text-foreground/80 sm:text-lg sm:leading-[1.68] ${rows.length > 1 ? 'mt-1.5' : ''}`}>{row.text}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <Band id={id} tone={TONE[id]}>
+      <Split title={title}>
+        <dl className={list ? 'border-t border-border' : undefined}>
+          {rows.map((row) => (
+            <div key={row.label} className={list ? 'rise border-b border-border py-8' : undefined}>
+              <dt className={list ? 'text-sub font-medium' : 'sr-only'}>{row.label}</dt>
+              <dd className={list ? 'mt-3 max-w-[68ch] text-body text-foreground/80' : 'rise max-w-[60ch] text-lead text-foreground/85'}>{row.text}</dd>
+            </div>
+          ))}
+        </dl>
+        {children}
+      </Split>
+    </Band>
   )
 }
 
@@ -172,26 +179,24 @@ export default function Privacy() {
   return (
     <ThemeScope className="min-h-screen">
       <main>
-        <PageStage title="Privacy and terms" lede="What we keep about you, who else sees it, and what to expect from us." prop={{
-            node: (
-              <div className="w-[min(100%,300px)] overflow-hidden rounded-t-[28px] bg-ink sm:w-[360px] sm:rounded-t-[36px] lg:w-[400px]">
-                <ObjectPicture name="safe" eager sizes="440px" className="-mb-[6%] scale-[1.1]" />
-              </div>
-            ),
-          }}>
-          <p className="text-base text-foreground/75">Last updated {UPDATED}</p>
+        <PageStage tone="sand" title="Privacy and terms" lede="What we keep about you, who else sees it, and what to expect from us.">
+          <p id="privacy" className="text-small text-foreground/80">Last updated {UPDATED}</p>
         </PageStage>
         <StopsNav stops={STOPS} />
 
-        <div className="mx-auto max-w-[1224px] px-5 pb-10 pt-14 sm:px-8 sm:pt-20">
-          <div id="privacy">
-            <DisplayHeading className="mb-10">Privacy</DisplayHeading>
-            {PRIVACY.map((g) => (
-              <Part key={g.id} {...g} />
-            ))}
-          </div>
-          <Part id="terms" title="Terms" rows={TERMS} as="h2" />
-        </div>
+        {PRIVACY.map((g) => (
+          <Part key={g.id} {...g}>
+            {g.id === 'delete' && (
+              <Button asChild size="lg" className="mt-8">
+                <a href={`mailto:${CONTACT.hello}`}>
+                  <Mail size={18} aria-hidden="true" />
+                  Write to us
+                </a>
+              </Button>
+            )}
+          </Part>
+        ))}
+        <Part id="terms" title="Terms" rows={TERMS} />
       </main>
       <SiteFooter owl={false} />
     </ThemeScope>

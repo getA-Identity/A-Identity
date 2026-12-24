@@ -117,27 +117,27 @@ export default function WithdrawFlow({
     return (
       <div className="space-y-3">
         <div className={WELL}>
-          <h4 className="text-[19px] font-semibold tracking-[-0.018em]">Review the withdrawal</h4>
-          <dl className="mt-5 grid gap-5 text-[16px] sm:grid-cols-2">
+          <h4 className="text-sub font-semibold">Review the withdrawal</h4>
+          <dl className="mt-5 grid gap-5 text-body sm:grid-cols-2">
             <div>
-              <dt className="text-[15px] text-foreground/75">Amount</dt>
-              <dd className="mt-0.5 text-[24px] font-semibold tracking-[-0.025em] tabular-nums text-foreground">
+              <dt className="text-small text-foreground/75">Amount</dt>
+              <dd className="mt-0.5 text-title font-semibold tabular-nums text-foreground">
                 {amount.trim()} {sym}
               </dd>
             </div>
             <div>
-              <dt className="text-[15px] text-foreground/75">Network fee (paid by your account)</dt>
+              <dt className="text-small text-foreground/75">Network fee (paid by your account)</dt>
               <dd className="mt-0.5 text-foreground">{prepared.feeXlm ? `${prepared.feeXlm} XLM` : 'Shown in your wallet prompt'}</dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-[15px] text-foreground/75">To</dt>
+              <dt className="text-small text-foreground/75">To</dt>
               <dd className="mt-0.5">
                 <Mono>{dest}</Mono>
-                {dest === owner && <span className="ml-2 text-[15px] text-foreground/75">(your owner account)</span>}
+                {dest === owner && <span className="ml-2 text-small text-foreground/75">(your owner account)</span>}
               </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-[15px] text-foreground/75">From vault, on Stellar {networkWord(network)}</dt>
+              <dt className="text-small text-foreground/75">From vault, on Stellar {networkWord(network)}</dt>
               <dd className="mt-0.5">
                 <Mono>{contract}</Mono>
               </dd>
@@ -149,7 +149,7 @@ export default function WithdrawFlow({
               is higher than usual. Nothing the vault holds was lost.
             </p>
           )}
-          {prepared.summary && <p className="mt-4 text-[15px] text-foreground/75">Prepared call: {prepared.summary}</p>}
+          {prepared.summary && <p className="mt-4 text-small text-foreground/75">Prepared call: {prepared.summary}</p>}
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <Button
               onClick={confirm}
@@ -193,10 +193,11 @@ export default function WithdrawFlow({
               className={INPUT}
             />
             <Button
+              type="button"
               onClick={() => balance && setAmount(balance.display)}
               disabled={!balance}
               variant="secondary"
-              className="min-h-12"
+              className="min-h-[52px]"
             >
               Max
             </Button>
@@ -226,12 +227,12 @@ export default function WithdrawFlow({
           {working ? stepLabel : 'Review'}
         </Button>
       </form>
-      <p className="text-[15px] leading-relaxed text-foreground/75">
+      <p className="text-small text-foreground/75">
         Review prepares the exact call and checks that the destination can hold {sym}. Nothing is signed until you confirm on the next
         screen.
       </p>
       {invalid && (
-        <p role="alert" className="text-[15px] font-medium text-danger">
+        <p role="alert" className="text-small font-medium text-danger">
           {invalid}
         </p>
       )}

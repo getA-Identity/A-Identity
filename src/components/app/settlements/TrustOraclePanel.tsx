@@ -83,11 +83,11 @@ export default function TrustOraclePanel() {
     >
       <DemoRow>
         <div className="w-full max-w-[220px]">
-          <label htmlFor="oracle-agent" className="text-[15px] font-medium">Which agent</label>
-          <Input id="oracle-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="#849980 or 0x..." spellCheck={false} autoCapitalize="off" className="mt-1.5 font-mono text-[15px]" />
+          <label htmlFor="oracle-agent" className="text-small font-medium">Which agent</label>
+          <Input id="oracle-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="#849980 or 0x..." spellCheck={false} autoCapitalize="off" className="mt-2 font-mono text-small" />
         </div>
         <DemoAmount label="About to pay" value={amount} onChange={setAmount} step="1" />
-        <Button type="button" variant="inverse" onClick={run} disabled={busy} className="min-h-12">
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
           {busy ? 'Paying and checking...' : 'Buy a check, 0.005 USDC'}
         </Button>
       </DemoRow>
@@ -103,9 +103,9 @@ export default function TrustOraclePanel() {
           </DemoLines>
           <Notice tone={SAID[decision].tone} title={SAID[decision].word} className="mt-4">
             <p>
-              Agent <span className="font-mono text-[15px]">{result.riskCheck.agentId}</span>, risk {result.riskCheck.risk}. {SAID[decision].next}
+              Agent <span className="font-mono text-small">{result.riskCheck.agentId}</span>, risk {result.riskCheck.risk}. {SAID[decision].next}
             </p>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px] leading-snug">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-small leading-snug">
               {result.riskCheck.reasons.map((r, i) => (
                 <li key={i}>{r}</li>
               ))}

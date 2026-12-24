@@ -21,7 +21,7 @@ import { CopyButton } from '../site/CopyButton'
 import { Fold, Folds } from '../site/Fold'
 import { Notice } from '../site/Notice'
 import { Button } from '../ui/button'
-import { Chip, OutLink, Stop, linkClass } from './parts'
+import { Chip, OutLink, Stop, Waiting, linkClass } from './parts'
 
 export type Sow2Status = 'live' | 'pending' | 'not-delivered'
 
@@ -121,13 +121,17 @@ export default function StellarSow2Evidence({
               ? `The SoW 2 evidence. The sprint started ${sow2.sprintStart}. Each deliverable says whether it is live, with its date, or what will appear here when it is.`
               : 'Each SoW 2 deliverable, dated, with the accounts we publish and what the evidence does not prove.'}
           </p>
-          <Button asChild variant="secondary" className="mt-6">
-            <Link to="/app/vault/stellar">Open the live vault panel</Link>
-          </Button>
         </>
       }
+      aside={
+        <Button asChild variant="secondary">
+          <Link to="/app/vault/stellar">Open the live vault panel</Link>
+        </Button>
+      }
     >
-      {!sow2 && state === 'loading' && <p className="border-y border-foreground/15 py-6 text-[17px] text-foreground/75">The evidence loads live from GET /api/proof/stellar.</p>}
+      {/* The older address of this section. It was sent out in a report, so it still leads here. */}
+      <span id="sow2-evidence" className="block scroll-mt-40" />
+      {!sow2 && state === 'loading' && <Waiting>The evidence loads live from GET /api/proof/stellar.</Waiting>}
       {!sow2 && state !== 'loading' && (
         <Notice
           action={
@@ -155,7 +159,7 @@ export default function StellarSow2Evidence({
                   <span className="block [text-wrap:pretty]">
                     {d.id}. {d.title}
                   </span>
-                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[15px] font-normal tracking-normal text-foreground/75">
+                  <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small font-normal text-foreground/75">
                     <Chip tone={STATUS_TONE[d.status]}>{STATUS_LABEL[d.status]}</Chip>
                     {d.date ?? 'not yet'}
                   </span>
@@ -173,9 +177,9 @@ export default function StellarSow2Evidence({
                 </ul>
               )}
               {(d.artifactsLinked ?? []).length > 0 && (
-                <ul className="mt-5 border-t border-foreground/15 text-[15px]">
+                <ul className="mt-5 border-t border-border text-small">
                   {(d.artifactsLinked ?? []).map((a) => (
-                    <li key={a.txHash} className="border-b border-foreground/15 py-3.5 leading-snug last:border-0">
+                    <li key={a.txHash} className="border-b border-border py-3.5 leading-snug last:border-0">
                       <span className="block text-foreground">{a.label}</span>
                       <span className="mt-1 block">
                         {a.date && `${a.date} `}
@@ -197,11 +201,11 @@ export default function StellarSow2Evidence({
             {accounts.length === 0 ? (
               <p className="mt-3">The backend published no accounts with this answer.</p>
             ) : (
-              <ul className="mt-4 border-t border-foreground/15 text-[15px]">
+              <ul className="mt-4 border-t border-border text-small">
                 {accounts.map((a) => (
-                  <li key={`${a.network}-${a.address}`} className="border-b border-foreground/15 py-5 last:border-0">
+                  <li key={`${a.network}-${a.address}`} className="border-b border-border py-5 last:border-0">
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <span className="text-[17px] font-medium text-foreground">{a.role}</span>
+                      <span className="text-body font-medium text-foreground">{a.role}</span>
                       <CustodyChip custody={a.custody} />
                     </span>
                     <span className="mt-1 block">

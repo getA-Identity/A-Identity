@@ -1,0 +1,276 @@
+/*
+ * The order of the site: one frame, one grid, six grounds, one set of distances.
+ *
+ * Every page, the bar and the footer stand in the same frame: 1176 px wide, twelve columns of
+ * 76 px with 24 px between them, so a new column starts every 100 px. What starts on a page
+ * starts on a column: the left edge, the right edge and the second column are in the same place
+ * on every page. The room beside the frame is wide on purpose: 132 px at a 1440 px window.
+ *
+ *   .frame     the frame: the page's left and right edge
+ *   .grid-12   the twelve columns, from 1024 px (one column below that)
+ *   .band      one floor of a page: the same room above and below, on one ground
+ *   .tone-*    the ground a floor stands on. It sets every colour inside it, so a button, a line
+ *              or a card is right on any ground without knowing which one it is on
+ *   .stage     the first floor of a page: the same height everywhere, so the rail never jumps
+ */
+@layer components {
+  :root {
+    --frame: 1176px;
+    --gutter: 24px;
+    --gap: 16px;
+    --band: 72px;
+    --head: 32px;
+    --bar-room: 67px;
+    --stage-h: 0px;
+  }
+  @media (min-width: 640px) { :root { --gutter: 40px; --gap: 20px; --band: 88px; --head: 40px; } }
+  @media (min-width: 1024px) {
+    :root {
+      --gutter: 64px;
+      --gap: 24px;
+      --band: 120px;
+      --head: 56px;
+      --stage-h: clamp(460px, calc(100svh - 280px), 540px);
+    }
+  }
+  @media (min-width: 1200px) { :root { --gutter: 72px; } }
+
+  .frame { box-sizing: border-box; width: 100%; max-width: calc(var(--frame) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+  .grid-12 { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--gap); row-gap: 40px; }
+  @media (min-width: 1024px) {
+    .grid-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    /* The heading of a Split stays in view beside its list, clear of the bar and of the stops. */
+    .split-stay { position: sticky; top: 104px; }
+    #page:has(.stops-nav) .split-stay { top: 136px; }
+  }
+
+  /* ---------------------------------------------------------------- the grounds ---
+     Cream and white carry the reading. Lilac is where you check, ink is where the records are,
+     violet is where you build and where you act, sand is the company. */
+  .tone { background-color: var(--background); color: var(--foreground); }
+  .tone-cream {
+    --background: #f2f2ee; --foreground: #192837; --card: #ffffff; --card-foreground: #192837; --secondary: #e9e8e2;
+    --border: rgba(25, 40, 55, 0.12); --ring: #7342e2; --accent-text: #6535d6;
+    --action: #7342e2; --action-hover: #4f2fa8; --action-words: #ffffff; --row: #e9e3f8; --soft: #ffffff;
+    --ok-text: #046b4c; --warn-text: #984105; --danger-text: #b01b1b; --color-text: #192837; --disc: transparent;
+  }
+  .tone-white {
+    --background: #ffffff; --foreground: #192837; --card: #f2f2ee; --card-foreground: #192837; --secondary: #f2f2ee;
+    --border: rgba(25, 40, 55, 0.12); --ring: #7342e2; --accent-text: #6535d6;
+    --action: #7342e2; --action-hover: #4f2fa8; --action-words: #ffffff; --row: #f1ecfd; --soft: #f2f2ee;
+    --ok-text: #046b4c; --warn-text: #984105; --danger-text: #b01b1b; --color-text: #192837; --disc: transparent;
+  }
+  .tone-lilac {
+    --background: #e4dafb; --foreground: #192837; --card: #ffffff; --card-foreground: #192837; --secondary: #d6c8f7;
+    --border: rgba(66, 34, 140, 0.18); --ring: #7342e2; --accent-text: #5529b8;
+    --action: #7342e2; --action-hover: #4f2fa8; --action-words: #ffffff; --row: #d6c8f7; --soft: #f1ebfd;
+    --ok-text: #045c41; --warn-text: #863803; --danger-text: #a31515; --color-text: #192837; --disc: transparent;
+  }
+  .tone-sand {
+    --background: #dcd5d0; --foreground: #192837; --card: #ffffff; --card-foreground: #192837; --secondary: #cbc2bc;
+    --border: rgba(25, 40, 55, 0.17); --ring: #7342e2; --accent-text: #5529b8;
+    --action: #7342e2; --action-hover: #4f2fa8; --action-words: #ffffff; --row: #cbc2bc; --soft: #ece8e5;
+    --ok-text: #04573d; --warn-text: #7a3303; --danger-text: #991212; --color-text: #192837; --disc: transparent;
+  }
+  .tone-violet {
+    --background: #7342e2; --foreground: #ffffff; --card: #6234cf; --card-foreground: #ffffff; --secondary: rgba(255, 255, 255, 0.16);
+    --border: rgba(255, 255, 255, 0.26); --ring: #ffffff; --accent-text: #ffffff;
+    --action: #ffffff; --action-hover: #e4dafb; --action-words: #192837; --row: #6234cf; --soft: #8358e8;
+    --ok-text: #c2f7dd; --warn-text: #ffe2a8; --danger-text: #ffd7d5; --color-text: #ffffff; --disc: transparent;
+  }
+  .tone-ink {
+    --background: #192837; --foreground: #f2f2ee; --card: #223649; --card-foreground: #f2f2ee; --secondary: rgba(242, 242, 238, 0.12);
+    --border: rgba(242, 242, 238, 0.16); --ring: #a884ff; --accent-text: #b79cff;
+    --action: #7342e2; --action-hover: #8a5cf0; --action-words: #ffffff; --row: #223649; --soft: #223649;
+    --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
+    --ok-text: #4ade9f; --warn-text: #fbbf24; --danger-text: #ff9a9a; --color-text: #f2f2ee; --disc: transparent;
+  }
+  .dark .tone-cream {
+    --background: #0e161e; --foreground: #e7e9ec; --card: #182430; --card-foreground: #e7e9ec; --secondary: #22303c;
+    --border: rgba(231, 233, 236, 0.14); --ring: #a884ff; --accent-text: #b79cff;
+    --action-hover: #8a5cf0; --row: #1f1b3d; --soft: #182430;
+    --ok-text: #34d399; --warn-text: #fbbf24; --danger-text: #f87171; --color-text: #e7e9ec; --disc: #f2f2ee;
+  }
+  .dark .tone-white {
+    --background: #15202b; --foreground: #e7e9ec; --card: #1f2c39; --card-foreground: #e7e9ec; --secondary: #263543;
+    --border: rgba(231, 233, 236, 0.14); --ring: #a884ff; --accent-text: #b79cff;
+    --action-hover: #8a5cf0; --row: #26224a; --soft: #1f2c39;
+    --ok-text: #34d399; --warn-text: #fbbf24; --danger-text: #f87171; --color-text: #e7e9ec; --disc: #f2f2ee;
+  }
+  .dark .tone-lilac {
+    --background: #241b4b; --foreground: #f0ebff; --card: #312662; --card-foreground: #f0ebff; --secondary: #3b2e75;
+    --border: rgba(228, 218, 251, 0.2); --ring: #b79cff; --accent-text: #c6b1ff;
+    --action-hover: #8a5cf0; --row: #312662; --soft: #312662;
+    --ok-text: #4ade9f; --warn-text: #fbbf24; --danger-text: #ff9a9a; --color-text: #f0ebff; --disc: #e4dafb;
+  }
+  .dark .tone-sand {
+    --background: #2a2f35; --foreground: #eeeae7; --card: #363c43; --card-foreground: #eeeae7; --secondary: #41474f;
+    --border: rgba(238, 234, 231, 0.17); --ring: #b79cff; --accent-text: #c6b1ff;
+    --action-hover: #8a5cf0; --row: #363c43; --soft: #363c43;
+    --ok-text: #4ade9f; --warn-text: #fbbf24; --danger-text: #ff9a9a; --color-text: #eeeae7; --disc: #dcd5d0;
+  }
+  .dark .tone-violet { --background: #5f35c4; --card: #7046d4; --row: #7046d4; --soft: #7046d4; --disc: transparent; }
+  .dark .tone-ink { --background: #1b2b3b; --card: #26394c; --row: #26394c; --soft: #26394c; --disc: #f2f2ee; }
+
+  /* ---------------------------------------------------------------- the floors ---
+     Two floors on the same ground share one distance instead of adding theirs up. */
+  .band { position: relative; width: 100%; overflow-x: clip; padding-block: var(--band); }
+  .band-tight { padding-block: calc(var(--band) * 0.62); }
+  .band-flush { padding-block: 0; }
+  .band.tone-cream + .band.tone-cream, .band.tone-white + .band.tone-white, .band.tone-lilac + .band.tone-lilac,
+  .band.tone-ink + .band.tone-ink, .band.tone-sand + .band.tone-sand, .band.tone-violet + .band.tone-violet { padding-top: 0; }
+  .stops-nav + .band { padding-top: calc(var(--band) * 0.62); }
+  .band-head { margin-bottom: var(--head); }
+  /* A floor that ends in a row of blocks lets them stand on the rail at its foot. */
+  .band-stand { padding-bottom: 0; }
+
+  /* ----------------------------------------------------------------- the stage ---
+     Words on columns 1 to 7, one thing on columns 8 to 12, both standing over the rail. The
+     height does not depend on the words, so from page to page the rail stays where it is. */
+  /* It lies over the next floor, so the shadow under its rail falls on that floor. */
+  .stage { position: relative; z-index: 1; isolation: isolate; width: 100%; overflow-x: clip; padding-top: var(--bar-room); }
+  /* What stands on the stage stands in front of the rail: the gate reaches down over it. */
+  .stage-in { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--gap); }
+  .stage-words { position: relative; z-index: 1; padding-block: 32px 28px; }
+  .stage-prop { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; }
+  /* The bird ends on the right edge of the frame: its canvas has air on both sides, and a little
+     under the feet. All owls are drawn at one size, whatever their pose. */
+  .stage-owl { width: 250px; margin-right: -43px; margin-bottom: -5px; }
+  .stage-owl-wide { width: 269px; margin-right: -11px; }
+  /* A block that stands on the stage with an object in it, where the ground is not ink. */
+  .stage-box { width: 100%; max-width: 420px; padding: 32px 24px 0; overflow: hidden; border-radius: 28px 28px 0 0; background: #192837; }
+  .dark .stage-box { background: #1b2b3b; }
+  @media (min-width: 640px) {
+    .stage-words { padding-block: 48px 36px; }
+    .stage-owl { width: 320px; margin-right: -55px; margin-bottom: -6px; }
+    .stage-owl-wide { width: 345px; margin-right: -14px; }
+  }
+  @media (min-width: 1024px) {
+    .stage-in { grid-template-columns: repeat(12, minmax(0, 1fr)); min-height: var(--stage-h); }
+    .stage-words { grid-column: 1 / span 7; align-self: center; padding-block: 28px 44px; }
+    .stage-words-wide { grid-column: 1 / -1; }
+    .stage-prop { grid-column: 8 / -1; align-self: end; }
+    .stage-owl { width: calc(var(--stage-h) * 0.98); margin-right: calc(var(--stage-h) * -0.168); margin-bottom: calc(var(--stage-h) * -0.0185); }
+    .stage-owl-wide { width: calc(var(--stage-h) * 1.055); margin-right: calc(var(--stage-h) * -0.04); }
+    .stage-box { max-width: none; padding-top: 56px; }
+  }
+
+  /* The answer fills the room: its colour spreads from the gate's window and draws back again.
+     The words and the owl say the same thing, so nobody has to read the colour. */
+  .flood { position: absolute; inset: 0; z-index: 0; overflow: clip; pointer-events: none; }
+  .flood > i {
+    position: absolute; inset: 0; opacity: 0;
+    clip-path: circle(0 at var(--fx, 80%) var(--fy, 78%));
+    transition: opacity 500ms, clip-path 0s 500ms;
+  }
+  .flood > i[data-on] { opacity: 1; clip-path: circle(150% at var(--fx, 80%) var(--fy, 78%)); transition: opacity 0s, clip-path 900ms var(--ease-enter); }
+  .flood-ok { background: var(--flood-ok); }
+  .flood-careful { background: var(--flood-careful); }
+  .flood-stop { background: var(--flood-stop); }
+  @media (prefers-reduced-motion: reduce) {
+    .flood > i, .flood > i[data-on] { clip-path: none; transition: opacity 200ms; }
+  }
+
+  /* --------------------------------------------------------------- the marble run ---
+     One token goes through the whole page. On the first rail it rolls in and waits; read on and
+     it leaves to the right, comes back on the next rail from that side, and so on down the page.
+     It is driven by the visitor's own scrolling and by nothing else, off the main thread. Where
+     the browser has no scroll timelines the rail is simply a rail. */
+  .run { position: relative; z-index: 0; }
+  .run-token { position: absolute; bottom: calc(100% - 3px); left: 0; display: none; width: 64px; height: 64px; pointer-events: none; }
+  .run-token > img { width: 100%; height: 100%; }
+  @media (min-width: 1024px) { .run-token { width: 84px; height: 84px; } }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .run { view-timeline: --run block; }
+      .run-token { display: block; animation: run-right linear both; animation-timeline: --run; animation-range: cover 8% cover 92%; }
+      .run-token > img { animation: run-turn linear both; animation-timeline: --run; animation-range: cover 8% cover 92%; }
+      .run-left > .run-token { animation-direction: reverse; }
+      .run-left > .run-token > img { animation-direction: reverse; }
+      .stage-coin-out { animation: stage-coin-out linear both; animation-timeline: scroll(root); animation-range: 40px 640px; }
+      .stage-coin-out > * { animation: stage-coin-turn linear both; animation-timeline: scroll(root); animation-range: 40px 640px; }
+    }
+  }
+  @keyframes run-right { from { translate: -110px 0; } to { translate: calc(100vw + 30px) 0; } }
+  @keyframes run-turn { from { rotate: 0deg; } to { rotate: 2100deg; } }
+  @media (max-width: 1023px) { @keyframes run-turn { from { rotate: 0deg; } to { rotate: 900deg; } } }
+  @keyframes stage-coin-out { from { translate: 0 0; } to { translate: 110vw 0; } }
+  @keyframes stage-coin-turn { from { rotate: 0deg; } to { rotate: 1500deg; } }
+
+  /* ------------------------------------------------------------ things that arrive ---
+     A block comes up from the rail, the words of a heading stand up one after another, a line
+     draws itself from the left: once each, in full, when you reach them. site/Arrivals.tsx says
+     when (data-wait before, data-in from then on). A picture inside a block moves a little slower
+     than the block while the page is read. Without any of it everything is simply there. */
+  .words > span { display: inline-block; padding-block: 0.12em 0.16em; margin-block: -0.12em -0.16em; vertical-align: bottom; }
+  .words > span > span { display: inline-block; }
+  @media (prefers-reduced-motion: no-preference) {
+    .rise[data-wait] { opacity: 0; }
+    .rise[data-in] { animation: rise 760ms var(--ease-enter) backwards; animation-delay: calc(var(--i, 0) * 80ms); }
+    .words:is([data-wait], [data-in]) > span { overflow: clip; overflow-clip-margin: 0.02em; }
+    .words[data-wait] > span > span { translate: 0 118%; }
+    .words[data-in] > span > span { animation: word-up 720ms var(--ease-enter) backwards; animation-delay: calc(var(--w, 0) * 46ms); }
+    .draw-line { transform-origin: 0 50%; }
+    .draw-line[data-wait] { scale: 0 1; }
+    .draw-line[data-in] { animation: draw-line 1100ms var(--ease-draw) backwards; animation-delay: calc(var(--i, 0) * 80ms); }
+  }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .drift { animation: drift linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+    }
+  }
+  @keyframes rise { from { opacity: 0; translate: 0 56px; } }
+  @keyframes drift { from { translate: 0 5%; } to { translate: 0 -3%; } }
+  @keyframes word-up { from { translate: 0 118%; } }
+  @keyframes draw-line { from { scale: 0 1; } }
+
+  /* The first screen arrives by itself, once, as the page opens: the words stand up, the thing
+     on the rail comes up behind it. */
+  @media (prefers-reduced-motion: no-preference) {
+    .stage-words > * { animation: stage-word 700ms var(--ease-enter) backwards; animation-delay: calc(var(--n, 0) * 70ms); }
+    .stage-words > :nth-child(2) { --n: 1; }
+    .stage-words > :nth-child(3) { --n: 2; }
+    .stage-words > :nth-child(4) { --n: 3; }
+    .stage-rise { animation: stage-rise 900ms var(--ease-enter) 80ms backwards; }
+  }
+  @keyframes stage-word { from { opacity: 0; translate: 0 26px; } to { opacity: 1; translate: 0 0; } }
+  @keyframes stage-rise { from { translate: 0 30%; } to { translate: 0 0; } }
+
+  /* ----------------------------------------------------------------- the blocks --- */
+  .block-hit { transition: translate 420ms var(--ease-enter), background-color 200ms; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .block-hit:hover { translate: 0 -10px; }
+    .block-hit .block-pic { transition: scale 700ms var(--ease-enter); }
+    .block-hit:hover .block-pic { scale: 1.05; }
+  }
+
+  /* Digits that roll to their value the first time they are seen. */
+  .digit { display: inline-flex; align-items: flex-start; height: 1em; overflow: clip; overflow-clip-margin: 0.08em; line-height: 1; vertical-align: baseline; }
+  .digit > span { display: block; transition: translate 1.1s var(--ease-draw); transition-delay: calc(var(--d, 0) * 60ms); }
+  .digit > span > b { display: block; height: 1em; font-weight: inherit; }
+}
+
+/* A page without a stage of its own keeps clear of the bar here. */
+#page:not(:has(.stage)) > :first-child { padding-top: 67px; }
+
+/* On a dark stage the bar at rest is written in the stage's own light words. */
+html:is(:has(.stage.tone-ink, .stage.tone-violet), [data-mood='violet']:has(.stage.tone-lilac)) .bar[data-shape='rest'] {
+  --foreground: #ffffff; --ring: #ffffff;
+  .bar-ring-read { stroke: #ffffff; }
+  .bar-logo .on-page { display: none; }
+  .bar-logo .on-stage { display: block; }
+}
+.bar-logo .on-stage { display: none; }
+
+@layer components {
+  /* The pupils of the resting owl. The box is the part of the picture the two eyes lie in. */
+  .owl-eyes { position: absolute; left: 33.846%; top: 23.617%; width: 34.808%; height: 13.191%; pointer-events: none; }
+  .owl-pupil { position: absolute; height: auto; translate: calc(var(--ex, 0) * var(--rx)) calc(var(--ey, 0) * var(--ry)); transition: translate 260ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+
+  .btn { transition: background-color 180ms, border-color 180ms, color 180ms, scale 160ms var(--ease-enter); }
+  .btn > svg:last-child:not(:first-child) { transition: translate 220ms var(--ease-enter); }
+  @media (prefers-reduced-motion: no-preference) {
+    .btn:active { scale: 0.975; }
+    .btn:hover > svg:last-child:not(:first-child) { translate: 3px 0; }
+  }
+}

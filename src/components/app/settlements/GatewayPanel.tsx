@@ -65,7 +65,7 @@ export default function GatewayPanel() {
     >
       <DemoRow>
         <DemoAmount label="Amount" value={amount} onChange={setAmount} step="0.01" />
-        <Button type="button" variant="inverse" onClick={run} disabled={busy} className="min-h-12">
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
           {busy ? 'Moving from Arc to Base...' : 'Send it to Base Sepolia'}
         </Button>
       </DemoRow>

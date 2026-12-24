@@ -37,19 +37,21 @@ function Lane({ name, text, price, share, failed }: { name: string; text: string
   const far = share > 0.5
   return (
     <div>
-      <h3 className="text-[clamp(1.25rem,1.14rem+0.5vw,1.625rem)] font-semibold leading-[1.2] tracking-[-0.018em]">{name}</h3>
-      <p className="mt-2 max-w-[60ch] text-[17px] leading-relaxed text-foreground/75">{text}</p>
+      <div className="grid-12 !gap-y-3">
+        <h3 className="text-title font-semibold [text-wrap:balance] lg:col-span-4">{name}</h3>
+        <p className="text-body text-foreground/75 lg:col-span-8">{text}</p>
+      </div>
       <div ref={track} className="pay-lane relative mt-6 h-[104px] sm:h-[122px]">
         <div className="pay-lane-train absolute inset-0" style={{ ['--share' as string]: share }}>
-          <span aria-hidden="true" className="rail absolute bottom-0 left-[-200vw] right-0 rounded-r-[4px] [--rail-h:18px]" />
-          <span ref={coin} aria-hidden="true" className="pay-lane-coin absolute bottom-[15px] right-0 block h-[72px] w-[72px] sm:h-[92px] sm:w-[92px]">
+          <span aria-hidden="true" className="rail absolute bottom-0 left-[-200vw] right-0 w-auto [--rail-h:20px]" />
+          <span ref={coin} aria-hidden="true" className="pay-lane-coin absolute bottom-[17px] right-0 block h-[72px] w-[72px] sm:h-[92px] sm:w-[92px]">
             <Coin size={92} className="h-full w-full" />
           </span>
-          <p className={cn('absolute bottom-[34px] whitespace-nowrap text-[clamp(2rem,1.4rem+2vw,3.25rem)] font-semibold leading-none tracking-[-0.035em] tabular-nums sm:bottom-[42px]', far ? 'right-[88px] sm:right-[116px]' : 'left-[calc(100%+18px)] sm:left-[calc(100%+24px)]')}>
+          <p className={cn('absolute bottom-[34px] whitespace-nowrap text-figure font-semibold tabular-nums sm:bottom-[38px]', far ? 'right-[88px] sm:right-[116px]' : 'left-[calc(100%+18px)] sm:left-[calc(100%+24px)]')}>
             {price !== null ? (
               money(price)
             ) : failed ? (
-              <span className="text-[17px] font-medium tracking-normal text-foreground/75">Price not read</span>
+              <span className="text-title text-foreground/75">Price not read</span>
             ) : (
               <span aria-label="Reading the price" className="block h-[0.8em] w-[3ch] animate-pulse rounded-lg bg-current opacity-15 motion-reduce:animate-none" />
             )}
@@ -70,12 +72,12 @@ export default function PayRails({ gatewayPrices, directFee, failed }: { gateway
   return (
     <div>
       <fieldset>
-        <legend className="text-[17px] font-medium">What does your agent want to know?</legend>
+        <legend className="text-body font-medium">What does your agent want to know?</legend>
         <div className="mt-3 flex flex-wrap gap-2">
           {QUESTIONS.map((q) => (
             <label key={q.tool} className="cursor-pointer">
               <input type="radio" name="arc-question" value={q.tool} checked={tool === q.tool} onChange={() => setTool(q.tool)} className="peer sr-only" />
-              <span className="inline-flex min-h-11 items-center rounded-full bg-foreground/[0.07] px-5 text-[16px] font-medium transition-colors duration-150 hover:bg-foreground/[0.12] peer-checked:bg-foreground peer-checked:text-background peer-checked:hover:bg-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
+              <span className="inline-flex min-h-11 items-center rounded-full bg-foreground/[0.07] px-5 text-small font-medium transition-colors duration-150 hover:bg-foreground/[0.12] peer-checked:bg-foreground peer-checked:text-background peer-checked:hover:bg-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background">
                 {q.ask}
               </span>
             </label>
@@ -83,7 +85,7 @@ export default function PayRails({ gatewayPrices, directFee, failed }: { gateway
         </div>
       </fieldset>
 
-      <div className="mt-12 grid gap-14">
+      <div className="mt-[var(--head)] grid gap-14">
         <Lane
           name="From a Circle Gateway balance"
           text="Your agent signs against its Circle Gateway balance. Circle credits the call at once and settles on Arc in a batch. The price is the tool price, nothing added, and nobody on either side needs gas."
@@ -99,12 +101,12 @@ export default function PayRails({ gatewayPrices, directFee, failed }: { gateway
           failed={failed.gateway || failed.direct}
         />
       </div>
-      <p className="mt-8 text-[15px] text-foreground/75">The longer the rail, the higher the price. Both are paid in USDC, and both prices are live, read from the rails themselves.</p>
+      <p className="mt-10 text-small text-foreground/75">The longer the rail, the higher the price. Both are paid in USDC, and both prices are live, read from the rails themselves.</p>
 
       <Fold title="Every price, and the name of each tool" size="sm" className="mt-8 border-t">
-        <table className="w-full text-left text-[16px] text-foreground">
+        <table className="w-full text-left text-body text-foreground">
           <thead>
-            <tr className="text-[15px] text-foreground/75">
+            <tr className="text-small text-foreground/75">
               <th scope="col" className="py-2 pr-4 font-medium">Question</th>
               <th scope="col" className="py-2 pr-4 text-right font-medium">Gateway</th>
               <th scope="col" className="py-2 text-right font-medium">Direct</th>
@@ -114,10 +116,10 @@ export default function PayRails({ gatewayPrices, directFee, failed }: { gateway
             {QUESTIONS.map((q) => {
               const g = gatewayPrices?.[q.tool]
               return (
-                <tr key={q.tool} className="border-t border-foreground/15 align-top">
+                <tr key={q.tool} className="border-t border-border align-top">
                   <th scope="row" className="py-3 pr-4 font-medium leading-snug">
                     {q.ask}
-                    <span className="block font-mono text-sm font-normal text-foreground/75">{q.tool}</span>
+                    <span className="block font-mono text-small font-normal text-foreground/75">{q.tool}</span>
                   </th>
                   <td className="py-3 pr-4 text-right font-semibold tabular-nums">{g != null ? money(g) : failed.gateway ? 'not read' : '...'}</td>
                   <td className="py-3 text-right tabular-nums">{g != null && directFee !== null ? money(g + directFee) : failed.gateway || failed.direct ? 'not read' : '...'}</td>
