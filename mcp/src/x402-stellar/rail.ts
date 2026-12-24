@@ -989,6 +989,11 @@ const KNOWN_INTERNAL_PAYERS = [
   // own mainnet journey, and is the buyer of our own paywall kit proof on mainnet. Whatever
   // it pays for, the payer is us.
   'GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S',
+  // The throwaway testnet buyer of the stock-client interop job
+  // (.github/workflows/stellar-x402-interop.yml), created on 2026-12-24 with 1 test USDC.
+  // Its seed lives only in that job's Actions secret. It pays our own testnet route once a
+  // week with the stock @x402 packages: our test, not an outside payer.
+  'GDWUX4SULLEJ4NM4SKWLZTGPA2LPQGHBEPHDT6J32ZEKEGCFG3MZEC4C',
 ]
 
 /**
