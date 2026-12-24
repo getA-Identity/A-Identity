@@ -45,6 +45,7 @@ const CeloPayment = lazyPage(() => import('./routes/CeloPayment'))
 const Arc = lazyPage(() => import('./routes/Arc'))
 const Stellar = lazyPage(() => import('./routes/Stellar'))
 const ProofIndex = lazyPage(() => import('./routes/ProofIndex'))
+const Status = lazyPage(() => import('./routes/Status'))
 const Architecture = lazyPage(() => import('./routes/Architecture'))
 const BrandKit = lazyPage(() => import('./routes/BrandKit'))
 const Deck = lazyPage(() => import('./routes/Deck'))
@@ -134,6 +135,8 @@ const ROUTES = (
       <Route path="/celo-proof" element={<CeloProof />} />
       <Route path="/proof" element={<ProofIndex />} />
       <Route path="/proof/:rail" element={<ChainProof />} />
+      {/* What answers right now, asked while the page is open. */}
+      <Route path="/status" element={<Status />} />
       {/* Arc Mainnet: the featured network, live since the day it opened. */}
       <Route path="/arc" element={<Arc />} />
       {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}
