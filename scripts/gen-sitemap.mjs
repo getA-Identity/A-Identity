@@ -72,6 +72,7 @@ const STATIC = [
   ['/explorer', 'weekly', '0.6'],
   ['/arc', 'weekly', '0.9'],
   ['/stellar', 'weekly', '0.8'],
+  ['/stellar/readiness', 'weekly', '0.6'],
   ['/check', 'weekly', '0.8'],
   ['/check/robinhood', 'weekly', '0.8'],
   ['/check/arbitrum', 'weekly', '0.7'],
@@ -80,6 +81,9 @@ const STATIC = [
   ['/login', 'yearly', '0.5'],
   ['/brand', 'monthly', '0.4'],
   ['/privacy', 'yearly', '0.3'],
+  ['/terms', 'yearly', '0.3'],
+  ['/tr/privacy', 'yearly', '0.3'],
+  ['/tr/terms', 'yearly', '0.3'],
   ['/intro', 'monthly', '0.7'],
   ['/celo-proof', 'weekly', '0.6'],
   // The index over every rail, and the only proof link the footer carries. Ranked above
@@ -87,6 +91,7 @@ const STATIC = [
   ['/proof', 'weekly', '0.8'],
   ['/proof/arc', 'weekly', '0.6'],
   ['/proof/stellar', 'weekly', '0.6'],
+  ['/status', 'daily', '0.5'],
   ['/proof/algorand', 'weekly', '0.6'],
   ['/proof/base', 'weekly', '0.6'],
   ['/proof/robinhood', 'weekly', '0.7'],
@@ -114,15 +119,19 @@ function urlEntry(loc, { changefreq, priority, alternates }) {
 
 const entries = []
 
+// Static pages that exist in English and in Turkish, by their English address. The Turkish one
+// is the same address under /tr. Each version lists both, itself included, like the posts below.
+const TWO_LANGUAGES = ['/blog', '/privacy', '/terms']
+
 for (const [path, changefreq, priority] of STATIC) {
-  const alternates =
-    path === '/blog' || path === '/tr/blog'
-      ? [
-          { hreflang: 'en', href: `${BASE}/blog` },
-          { hreflang: 'tr', href: `${BASE}/tr/blog` },
-          { hreflang: 'x-default', href: `${BASE}/blog` },
-        ]
-      : undefined
+  const en = TWO_LANGUAGES.find((p) => path === p || path === `/tr${p}`)
+  const alternates = en
+    ? [
+        { hreflang: 'en', href: `${BASE}${en}` },
+        { hreflang: 'tr', href: `${BASE}/tr${en}` },
+        { hreflang: 'x-default', href: `${BASE}${en}` },
+      ]
+    : undefined
   entries.push(urlEntry(`${BASE}${path}`, { changefreq, priority, alternates }))
 }
 

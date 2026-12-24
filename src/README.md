@@ -39,6 +39,8 @@ All of these stand inside [`SiteFrame`](components/site/SiteFrame.tsx), which mo
 | `/check/celo` | [`routes/CeloCheck.tsx`](routes/CeloCheck.tsx) | The paid check on Celo mainnet: the visitor's own wallet signs one x402 payment |
 | `/check/algorand` | [`routes/Check.tsx`](routes/Check.tsx) | The Algorand check and its paid checks |
 | `/stellar` | [`routes/Stellar.tsx`](routes/Stellar.tsx) | The passkey vault, run by the visitor. `?network=testnet` picks the test side |
+| `/stellar/readiness` | [`routes/StellarReadiness.tsx`](routes/StellarReadiness.tsx) | The list of what stands between the Stellar vault and real money, item by item. Static: the rows and their status are in `lib/stellar-readiness.ts`, the page's own words in `lib/stellar-readiness-words.ts`. A link to one row opens the fold around it |
+| `/status` | [`routes/Status.tsx`](routes/Status.tsx) | What answers right now, asked live when the page opens. The reads are in `lib/status.ts`, the words in `lib/status-words.ts` |
 | `/proof`, `/proof/:rail` | [`routes/ProofIndex.tsx`](routes/ProofIndex.tsx), [`routes/ChainProof.tsx`](routes/ChainProof.tsx) | The index over every rail; the artifact ledger of one rail (mints, deploys, addresses) |
 | `/celo-proof`, `/celo-payment` | [`routes/CeloProof.tsx`](routes/CeloProof.tsx), [`routes/CeloPayment.tsx`](routes/CeloPayment.tsx) | The Celo x402 settlement log; Celo payments. The second is not in the sitemap, so not prerendered |
 | `/faq` | [`routes/Faq.tsx`](routes/Faq.tsx) | All of `lib/faq.ts` plus the home page's questions. Every question has its own address (`/faq#what-does-it-cost`) |
@@ -98,7 +100,8 @@ The other folders:
 - `check/`: the check pages. `CheckStage` is the first screen they share. `network/`: `Plainly`, the limits of a
   network page, on `/arc` and `/stellar`.
 - `product/`: parts of `/architecture`, `/explorer`, `/intro` and the use cases.
-- `proof/` and `stats/`: the proof pages. `blog/`: the list and the posts.
+- `proof/` and `stats/`: the proof pages, and the lines of `/stellar/readiness`. `status/`: the lines of `/status`.
+  `legal/`: the page the four legal addresses share. `blog/`: the list and the posts.
 - `company/`: the roadmap's skyline and lists, the people, and `Named`, which marks a network's own name.
 - `sections/`: [`SiteFooter`](components/sections/SiteFooter.tsx) (the closing call of a page and the footer),
   `LandingFaq`, `QuickStart` (on `/intro`), `VerifyPayFlow` (on `/architecture`), `LiveProof` with `SettlementTicker`
@@ -266,11 +269,12 @@ one folder each for `algorand/`, `arc/`, `celo/` and `stellar/` (wallets, paymen
 `store/` is three zustand stores: [`auth.ts`](store/auth.ts) (the real credential is an HttpOnly cookie; a Bearer copy
 lives in memory for this tab only and is never persisted), [`agent.ts`](store/agent.ts) (the selected agent, in memory
 only) and [`wallets.ts`](store/wallets.ts) (connected wallet addresses, never a key). `hooks/` holds `useFocusTrap`,
-`useHashScroll`, `useMcp` and `useScreenTransition`.
+`useHashOpen` (a link to a line inside a closed fold opens the fold), `useHashScroll`, `useMcp` and
+`useScreenTransition`.
 
 ## Tests that read this folder
 
-- `npm test` at the root runs the `*.test.ts` files under `src/` (now four, all in `lib/`) with Node's own test
+- `npm test` at the root runs the `*.test.ts` files under `src/` (twelve: eleven in `lib/` and `styles/page-styles.test.ts`) with Node's own test
   runner. There is no compile step, so what they import must run under Node's type stripping.
 - `cd mcp && npm test` builds the backend and runs its suite. Several of its tests read the source text of this folder
   or import modules from `lib/`: `mcp/src/frontend-*.test.ts`, `arc-season.test.ts`, `settlement-networks.test.ts`,

@@ -103,6 +103,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://a-identity.xyz/stellar/readiness</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://a-identity.xyz/check</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -139,6 +144,33 @@
   </url>
   <url>
     <loc>https://a-identity.xyz/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://a-identity.xyz/privacy"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://a-identity.xyz/tr/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://a-identity.xyz/privacy"/>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://a-identity.xyz/terms</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://a-identity.xyz/terms"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://a-identity.xyz/tr/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://a-identity.xyz/terms"/>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://a-identity.xyz/tr/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://a-identity.xyz/privacy"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://a-identity.xyz/tr/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://a-identity.xyz/privacy"/>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://a-identity.xyz/tr/terms</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://a-identity.xyz/terms"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://a-identity.xyz/tr/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://a-identity.xyz/terms"/>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
@@ -166,6 +198,11 @@
     <loc>https://a-identity.xyz/proof/stellar</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://a-identity.xyz/status</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
     <loc>https://a-identity.xyz/proof/algorand</loc>

@@ -8,6 +8,9 @@
  * A service that does not offer the read yet answers 404, and the block says exactly that
  * instead of drawing an empty list, which would read as "no receipts". A read that failed says
  * that it failed. The first render is "one moment" for everybody.
+ *
+ * The block has no heading of its own: the floor it stands on says what it is, with
+ * RECEIPT_WORDS.title and RECEIPT_WORDS.text, like every other floor of a proof page.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Notice } from '../site/Notice'
@@ -76,12 +79,7 @@ export default function StellarSellerReceipts({ className = '' }: { className?: 
 
   return (
     <div className={className}>
-      <h2 className="text-sub font-semibold">{W.title}</h2>
-      <p className="mt-1.5 max-w-[68ch] text-body leading-relaxed text-foreground/75">{W.text}</p>
-
-      <div className="mt-6">
-        <ReceiptFilter draft={draft} onDraft={setDraft} onShow={show} network={network} onNetwork={pickNetwork} sellers={sellers} filtered={payTo !== ''} busy={state.phase === 'loading'} />
-      </div>
+      <ReceiptFilter draft={draft} onDraft={setDraft} onShow={show} network={network} onNetwork={pickNetwork} sellers={sellers} filtered={payTo !== ''} busy={state.phase === 'loading'} />
 
       <div className="mt-8" aria-live="polite">
         {state.phase === 'loading' && <Waiting>{W.waiting}</Waiting>}
@@ -107,7 +105,10 @@ export default function StellarSellerReceipts({ className = '' }: { className?: 
             {data.accounting && <ReceiptSums accounting={data.accounting} />}
 
             {rows.length === 0 ? (
-              <Waiting>{data.filter.payTo ? W.noneFor : W.none}</Waiting>
+              // The same room under the sums as the list below gets.
+              <div className="mt-8">
+                <Waiting>{data.filter.payTo ? W.noneFor : W.none}</Waiting>
+              </div>
             ) : (
               <ul className="mt-8 border-t border-border">
                 {rows.map((r, i) => (

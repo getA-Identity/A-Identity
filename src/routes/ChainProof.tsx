@@ -25,6 +25,7 @@ import { ago } from '../lib/format'
 import { CHAINS } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
 import { SOW3_BLOCK } from '../lib/stellar-readiness-words'
+import { RECEIPT_WORDS } from '../lib/stellar/receipts'
 import { isList, isNum, isObj, isStr, maybe, readShape, useSteadyRead } from '../lib/shape'
 import { cn } from '../lib/utils'
 import { ownRailSplit, sumPaidChecks, type ByNetwork } from '../lib/paidChecks'
@@ -845,9 +846,9 @@ export default function ChainProof() {
         {/* Settled payments for each receiving account, with the ones we only passed on kept apart. The block
             reads its own list and says so when that list gives no answer. */}
         {rail === 'stellar' && !failure && (
-          <Band id="receipts" tone="white">
+          <Stop id="receipts" tone="white" title={RECEIPT_WORDS.title} text={<p>{RECEIPT_WORDS.text}</p>}>
             <StellarSellerReceipts />
-          </Band>
+          </Stop>
         )}
 
         <Stop id="check" tone="lilac" title="Check any of it yourself." text={<p>You do not have to take our word for it.</p>}>

@@ -92,7 +92,7 @@ export function isReceiptsAnswer(v: unknown): boolean {
 }
 
 export const RECEIPT_WORDS = {
-  title: 'Receipts for a seller',
+  title: 'Receipts for a seller.',
   text: 'The payments on Stellar that arrived, by the account that received them. A payment is listed once we have seen it arrive ourselves, whoever sent it on.',
   field: 'The account you are paid at',
   hint: 'Paste it to see what arrived for it. Leave it empty to see every account.',

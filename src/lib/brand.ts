@@ -132,6 +132,8 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       // which two to click. /proof is the index over all of them, and it links onward to
       // the surfaces that live elsewhere (the X Layer record, the Celo log).
       { label: 'Proof', href: '/proof' },
+      // What answers right now, asked live when the page opens. It only exists here.
+      { label: 'Status', href: '/status' },
       { label: 'Questions', href: '/faq' },
     ],
   },
@@ -142,6 +144,9 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Connect your agent', href: '/intro' },
       { label: 'Our package', href: `${DOCS_URL}/developers/sdk`, external: true },
       { label: 'How it is built', href: '/architecture' },
+      // The list of what stands between the Stellar vault and real money, item by item. A
+      // reviewer's page, so it stands with the developers' links and not in the menu.
+      { label: 'Stellar readiness', href: '/stellar/readiness' },
     ],
   },
   {
@@ -154,6 +159,8 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Contact', href: '/contact' },
       SEND_FEEDBACK,
       { label: 'Privacy and terms', href: '/privacy' },
+      // The full terms have a page of their own; /privacy carries the short version and leads there.
+      { label: 'Terms', href: '/terms' },
     ],
   },
 ]
