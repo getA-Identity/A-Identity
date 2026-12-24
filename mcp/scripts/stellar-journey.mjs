@@ -231,7 +231,10 @@ const i128 = (n) => nativeToScVal(BigInt(n), { type: 'i128' })
 const addr = (a) => new Address(a).toScVal()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const iso = (unix) => (unix ? new Date(Number(unix) * 1000).toISOString() : null)
-const INCLUSION_FEE = '1000' // stroops per operation offered for inclusion; the resource fee is added by simulation
+// Stroops offered for inclusion; the resource fee is added by simulation. Mainnet prices its
+// contract lane by demand: on 2026-12-24 a call that offered 100 was never included, so a
+// real-money run offers 0.01 XLM at most. A refusal has to be included to fail on the ledger.
+const INCLUSION_FEE = PUBNET ? '100000' : '1000'
 
 // ── read-only facts every mode needs ─────────────────────────────────────────────────
 

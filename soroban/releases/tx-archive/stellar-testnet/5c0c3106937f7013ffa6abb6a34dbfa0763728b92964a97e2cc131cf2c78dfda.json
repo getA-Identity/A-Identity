@@ -1,0 +1,63 @@
+{
+  "hash": "5c0c3106937f7013ffa6abb6a34dbfa0763728b92964a97e2cc131cf2c78dfda",
+  "chainId": "stellar-testnet",
+  "network": "stellar:testnet",
+  "ledger": 6420930,
+  "createdAt": "2026-12-24T16:05:09.000Z",
+  "status": "success",
+  "resultCode": {
+    "tx": "txSuccess",
+    "inner": null,
+    "operations": [
+      "extendFootprintTtlSuccess"
+    ],
+    "contractError": null
+  },
+  "sourceAccount": "GC2QG3MGAO5TYQGHMBHDXSEOP4FDATQM7GAETTWOD3GE52EQVEG3PCRV",
+  "feeAccount": "GC2QG3MGAO5TYQGHMBHDXSEOP4FDATQM7GAETTWOD3GE52EQVEG3PCRV",
+  "feeChargedStroops": "1114",
+  "envelopeXdr": "AAAAAgAAAAC1A22GA7s8QMdgTjvIjn8KME4M+YBJzs4ezE7okKkNtwAAF0EAYfmQAAAAAgAAAAAAAAAAAAAAAQAAAAAAAAAZAAAAAAAj52gAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFt0AAAABkKkNtwAAAEA+keGEbR0N+6+M9MFR1ZHp9mK2oCWz7VJ7tc+6+fq6KkxRDsDsOE42ZRkk2jy9FoIF5OEgb3twi1V1oXzC96gJ",
+  "resultXdr": "AAAAAAAABFoAAAAAAAAAAQAAAAAAAAAZAAAAAAAAAAA=",
+  "resultMetaXdr": "AAAABAAAAAAAAAACAAAAAwBh+cIAAAAAAAAAALUDbYYDuzxAx2BOO8iOfwowTgz5gEnOzh7MTuiQqQ23AAAAF0gDJ5YAYfmQAAAAAQAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAMAAAAAAGH5kQAAAABrLUHAAAAAAAAAAAEAYfnCAAAAAAAAAAC1A22GA7s8QMdgTjvIjn8KME4M+YBJzs4ezE7okKkNtwAAABdIAyeWAGH5kAAAAAIAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABh+cIAAAAAay1CtQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAAAAAAAAAAAAP2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAABAAAAAAAAAAIAAAAPAAAAA2ZlZQAAAAASAAAAAAAAAAC1A22GA7s8QMdgTjvIjn8KME4M+YBJzs4ezE7okKkNtwAAAAoAAAAAAAAAAAAAAAAAABdBAAAAAgAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAABAAAAAAAAAAIAAAAPAAAAA2ZlZQAAAAASAAAAAAAAAAC1A22GA7s8QMdgTjvIjn8KME4M+YBJzs4ezE7okKkNtwAAAAr//////////////////+0ZAAAAAA==",
+  "metaFrom": "rpc",
+  "metaNote": null,
+  "feeMetaXdr": "AAAAAgAAAAMAYfmRAAAAAAAAAAC1A22GA7s8QMdgTjvIjn8KME4M+YBJzs4ezE7okKkNtwAAABdIAz7XAGH5kAAAAAEAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABh+ZEAAAAAay1BwAAAAAAAAAABAGH5wgAAAAAAAAAAtQNthgO7PEDHYE47yI5/CjBODPmASc7OHsxO6JCpDbcAAAAXSAMnlgBh+ZAAAAABAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAwAAAAAAYfmRAAAAAGstQcAAAAAA",
+  "feeMetaFrom": "horizon",
+  "fetchedFrom": "rpc",
+  "explorer": "https://stellar.expert/explorer/testnet/tx/5c0c3106937f7013ffa6abb6a34dbfa0763728b92964a97e2cc131cf2c78dfda",
+  "archivedAt": "2026-12-24T16:54:59.657Z",
+  "caption": "txHash in soroban/releases/stellar-testnet-v0.1.3-2026-12-24.json",
+  "deliverable": null,
+  "citedIn": [
+    "soroban/releases/stellar-testnet-v0.1.3-2026-12-24.json"
+  ],
+  "decoded": {
+    "hash": "5c0c3106937f7013ffa6abb6a34dbfa0763728b92964a97e2cc131cf2c78dfda",
+    "innerHash": null,
+    "status": "success",
+    "resultCode": {
+      "tx": "txSuccess",
+      "inner": null,
+      "operations": [
+        "extendFootprintTtlSuccess"
+      ],
+      "contractError": null
+    },
+    "sourceAccount": "GC2QG3MGAO5TYQGHMBHDXSEOP4FDATQM7GAETTWOD3GE52EQVEG3PCRV",
+    "feeAccount": "GC2QG3MGAO5TYQGHMBHDXSEOP4FDATQM7GAETTWOD3GE52EQVEG3PCRV",
+    "feeBump": false,
+    "feeChargedStroops": "1114",
+    "operations": [
+      {
+        "type": "extendFootprintTtl",
+        "source": null,
+        "contract": null,
+        "function": null,
+        "args": null
+      }
+    ],
+    "auth": [],
+    "summary": "One extendFootprintTtl operation. Fee 0.0001114 XLM paid by GC2QG3...PCRV. It succeeded.",
+    "caveats": []
+  }
+}

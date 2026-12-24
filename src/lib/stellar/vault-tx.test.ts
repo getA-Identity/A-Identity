@@ -8,11 +8,14 @@ import assert from 'node:assert/strict'
 import { Keypair, scValToNative } from '@stellar/stellar-sdk'
 import { STELLAR_VAULT_BUILDS, type StellarVaultBuild } from './vault-builds.generated.ts'
 import {
+  BASE_FEE_STROOPS,
+  REAL_MONEY_INCLUSION_STROOPS,
   RETIRED_VAULT_VERSIONS,
   TX_TIMEOUT_SECONDS,
   buildDeployTx,
   buildOwnerCallTx,
   contractErrorIn,
+  inclusionFeeFor,
   limitProblem,
   ownerCallArgs,
   parseUnits,
@@ -111,9 +114,18 @@ test('the same deployer and salt give a different vault address on each network'
   assert.notEqual(vaultContractId(testnet.networkPassphrase, OWNER, SALT), vaultContractId(testnet.networkPassphrase, AGENT, SALT))
 })
 
-test('mainnet today: no current build is recorded, so no deploy is planned and the reason is the one sentence', () => {
-  const r = planDeploy({ build: pubnet, owner: OWNER, operator: AGENT, dailyCap: '1', perPayment: '0.25' })
-  assert.equal(pubnet.newVaultWasmHash, null, 'pubnet gained a new-vault build: update this test and the readiness page together')
+test('mainnet today: the attested v0.1.3 build is recorded, so a dust deploy is planned from it, and a network without a build stays closed', () => {
+  // The build a new mainnet vault gets is the one the registry records last. Update this test
+  // and the readiness page together when that changes.
+  assert.equal(pubnet.newVaultVersion, 'v0.1.3')
+  assert.equal(pubnet.newVaultWasmHash, '554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf')
+  assert.equal(pubnet.newVaultClosedReason, null)
+  const p = plan(pubnet)
+  assert.equal(p.realMoney, true)
+  assert.equal(p.version, 'v0.1.3')
+  // The same row with no build recorded offers nothing, and says why in the one sentence.
+  const closedRow: StellarVaultBuild = { ...pubnet, newVaultWasmHash: null, newVaultVersion: null, newVaultClosedReason: 'New vaults on mainnet open when the current contract version is uploaded there.' }
+  const r = planDeploy({ build: closedRow, owner: OWNER, operator: AGENT, dailyCap: '1', perPayment: '0.25' })
   assert.deepEqual(r, { ok: false, code: 'closed', reason: 'New vaults on mainnet open when the current contract version is uploaded there.' })
 })
 
@@ -157,6 +169,29 @@ test('mainnet, once a current build is recorded: the dust policy passes and anyt
   assert.equal(limitProblem(testnet, 0n, 0n), null)
   // Limits with no token to read them against refuse, they do not pass.
   assert.match(limitProblem({ ...open, token: null }, 1n, 1n) ?? '', /cannot be read/)
+})
+
+test('a real-money envelope offers the mainnet ceiling for inclusion, and a testnet one the base fee', () => {
+  assert.equal(inclusionFeeFor(pubnet.networkPassphrase), REAL_MONEY_INCLUSION_STROOPS)
+  assert.equal(inclusionFeeFor(testnet.networkPassphrase), BASE_FEE_STROOPS)
+  assert.ok(BigInt(REAL_MONEY_INCLUSION_STROOPS) > BigInt(BASE_FEE_STROOPS), 'the mainnet offer is above the base fee a ledger passed over')
+  assert.ok(BigInt(REAL_MONEY_INCLUSION_STROOPS) <= 1_000_000n, 'and it stays a small fraction of one XLM')
+
+  // The deploy: one operation, so the envelope fee before simulation is the offer itself.
+  const onMainnet = buildDeployTx(plan(pubnetOpened()), { accountId: OWNER, sequence: '1' }, SALT).tx
+  const onTestnet = buildDeployTx(plan(testnet), { accountId: OWNER, sequence: '1' }, SALT).tx
+  assert.equal(onMainnet.fee, REAL_MONEY_INCLUSION_STROOPS)
+  assert.equal(onTestnet.fee, BASE_FEE_STROOPS)
+
+  // Every owner call takes the same offer, freeze and withdraw included.
+  for (const call of [
+    { method: 'set_frozen', frozen: true },
+    { method: 'withdraw', to: OWNER, amountRaw: 5n },
+  ] as const) {
+    const source = { accountId: OWNER, sequence: '1' }
+    assert.equal(buildOwnerCallTx({ networkPassphrase: pubnet.networkPassphrase, contract: VAULT, source, call }).fee, REAL_MONEY_INCLUSION_STROOPS)
+    assert.equal(buildOwnerCallTx({ networkPassphrase: testnet.networkPassphrase, contract: VAULT, source, call }).fee, BASE_FEE_STROOPS)
+  }
 })
 
 test('what a person can get wrong in the form is refused before anything is built', () => {

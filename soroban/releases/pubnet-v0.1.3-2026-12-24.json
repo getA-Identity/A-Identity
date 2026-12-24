@@ -1,0 +1,88 @@
+{
+  "note": "The code upload for AgentSpendPolicy v0.1.3 on Stellar pubnet (mainnet). The bytes are the ones built and attested on GitHub at tag soroban-v0.1.3 and rehearsed on testnet first (stellar-testnet-v0.1.3-2026-12-24.json). An upload creates no vault: it puts the code on the ledger, so that an owner's own wallet can create a vault from it and pay for that itself.",
+  "version": "v0.1.3",
+  "versionNote": "v0.1.3 names these bytes, not a source change: the crate manifest still says 0.1.1 and the contract source is the one v0.1.2 was built from. The wasm is new because it was built on a GitHub-hosted Linux runner and carries SEP-55 metadata naming this repository, so the code entry is new and needs its own name.",
+  "network": "stellar:pubnet",
+  "chainId": "stellar",
+  "passphrase": "Public Global Stellar Network ; September 2015",
+  "release": {
+    "tag": "soroban-v0.1.3",
+    "commit": "109f94f74b2b145cb3bdc109b680624adee37fc3",
+    "releaseUrl": "https://github.com/getA-Identity/A-Identity/releases/tag/soroban-v0.1.3",
+    "workflowRun": "https://github.com/getA-Identity/A-Identity/actions/runs/51619228848",
+    "buildReceipt": "agent_spend_policy_soroban-v0.1.3.receipt.json (an asset of the release)"
+  },
+  "source": {
+    "crate": "agent-spend-policy 0.1.1",
+    "sourceChange": "none since v0.1.1",
+    "sdkPin": "soroban-sdk =30.0.0"
+  },
+  "build": {
+    "command": "stellar contract build --locked --package agent-spend-policy --meta source_repo=github:getA-Identity/A-Identity",
+    "stellarCli": "30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)",
+    "rustc": "1.96.0 (ac68faa20 2026-05-25)",
+    "target": "wasm32v1-none",
+    "host": "GitHub-hosted runner, ubuntu-latest (image ubuntu26, 20261214.36.1)",
+    "contractMeta": {
+      "rsver": "1.96.0",
+      "rssdkver": "30.0.0#414dd7dd95e6798db7d23899f94187017e41077d",
+      "cliver": "30.0.1#f2a7b74175c34585f3b30a1abf42a2d41cbcc390",
+      "source_repo": "github:getA-Identity/A-Identity"
+    },
+    "withoutMetadata": "The same source built on the same runner without --meta hashes cf2958ea72c83726052feb26d813be3655b1e329f3f6d00664178f37c7aedea5, the literal the drift gate in .github/workflows/soroban.yml holds. It differs from the released hash only because the metadata is part of the bytes."
+  },
+  "wasm": {
+    "sha256": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf",
+    "bytes": 11471
+  },
+  "attestation": {
+    "url": "https://github.com/getA-Identity/A-Identity/attestations/86420298",
+    "verify": "gh attestation verify agent_spend_policy_soroban-v0.1.3.wasm --repo getA-Identity/A-Identity",
+    "verifiedOn": "2026-12-24",
+    "verified": "The command exited 0 on the downloaded release asset. The statement names the file's sha256 554219a7..., the workflow .github/workflows/soroban-release.yml at refs/tags/soroban-v0.1.3, and the source commit 109f94f74b2b145cb3bdc109b680624adee37fc3."
+  },
+  "uploadTx": {
+    "txHash": "8992235104728683284aeff9acce96816ce83771e8359a3c3cb76e1f7c72cffd",
+    "ledger": 66168190,
+    "closedAt": "2026-12-24T17:12:58Z",
+    "feeChargedStroops": "129344769",
+    "source": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+    "command": "stellar contract upload --wasm agent_spend_policy_soroban-v0.1.3.wasm --source-account <operator identity> --network mainnet",
+    "inclusionFeeCeilingStroops": "100000",
+    "firstAttempt": "A first submission of the same upload (transaction hash 6a9899d8ea23c5bd315d93a216be03767b972a014a88fffa7e16889cd13dd9fa) carried the default inclusion fee of 100 stroops, was not included by the network and never landed: the RPC and Horizon both answered that they do not know it, the account sequence did not move and no fee was charged. It used the same sequence number as the transaction above, so it can no longer land."
+  },
+  "readBack": {
+    "command": "stellar contract fetch --wasm-hash 554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf --network mainnet",
+    "sha256": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf",
+    "equalsReleaseAsset": true,
+    "how": "The bytes read from the ledger were compared with the downloaded release asset by cmp, byte for byte."
+  },
+  "rehearsal": {
+    "where": "Stellar testnet, before this upload, on these same bytes",
+    "record": "soroban/releases/stellar-testnet-v0.1.3-2026-12-24.json",
+    "report": "reports/stellar-journey/rehearsals/testnet-2026-12-24-attested-v0.1.3.md",
+    "verdict": "PASS"
+  },
+  "rent": {
+    "liveUntilLedgerAfterUpload": 68241789,
+    "readAtLedger": 66168190,
+    "note": "Read straight after the upload the code entry was live until ledger 68241789, about 120 days at five seconds a ledger. A vault created from this code extends its own instance on use (storage.rs, LONG_TTL_EXTEND). The weekly archival countdown (.github/workflows/stellar-ops.yml) is the watch for it."
+  },
+  "cost": {
+    "feeChargedStroops": "129344769",
+    "feeChargedXlm": "12.9344769",
+    "simulatedBeforeXlm": "14.8747815 (simulated earlier the same day, before the upload; the ledger charged less)",
+    "paidBy": "the operator account, from XLM the founder sent to it for this upload on 2026-12-24"
+  },
+  "approval": "The founder approved this upload in writing on 2026-12-24, before it was sent. The contract source was not changed for it.",
+  "explorer": {
+    "notified": "The release workflow's last step posted the build to stellar.expert and got HTTP 200 with {\"ok\":1}.",
+    "shown": "What stellar.expert shows for this code on pubnet is recorded on the Mainnet Readiness Checklist, not here."
+  },
+  "notes": [
+    "GDLAJM25... is our operator account. An upload is permissionless and gives the payer no power over the code or over any vault created from it.",
+    "From this record on, the chain registry names 554219a7... as pubnet's vault code for new vaults. The first pubnet vault keeps v0.1.0 (155eb31c...), the code it was deployed with.",
+    "Not audited on this build. The audit under soroban/audit/ was run on the source; the unit tests ran in the release workflow before the build.",
+    "No vault was created by this record, and no USDC moved."
+  ]
+}

@@ -9,7 +9,6 @@ import assert from 'node:assert/strict'
 import { Keypair, scValToNative } from '@stellar/stellar-sdk'
 import { STELLAR_VAULT_BUILDS, type StellarVaultBuild } from './vault-builds.generated.ts'
 import {
-  BASE_FEE_STROOPS,
   REAL_MONEY_DEPOSIT_CEILING,
   TOKEN_ERROR_NAMES,
   TX_TIMEOUT_SECONDS,
@@ -19,6 +18,7 @@ import {
   depositCeiling,
   depositCeilingSentence,
   depositFieldProblem,
+  inclusionFeeFor,
   planDeposit,
   tokenRefusalReason,
   type DepositInput,
@@ -71,7 +71,7 @@ test('a deposit is one transfer on the network USDC contract: from the sender, t
     assert.equal(tx.source, OWNER, 'the sender is the transaction source and so the fee payer')
     assert.equal(tx.networkPassphrase, build.networkPassphrase)
     assert.equal(tx.sequence, '42')
-    assert.equal(tx.fee, BASE_FEE_STROOPS)
+    assert.equal(tx.fee, inclusionFeeFor(build.networkPassphrase), 'the base fee on testnet, the mainnet ceiling on real money')
     assert.equal(tx.operations.length, 1, 'one operation and nothing riding along')
     assert.equal(tx.signatures.length, 0, 'the builder never signs')
     const maxTime = Number(tx.timeBounds?.maxTime)

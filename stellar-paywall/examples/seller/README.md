@@ -4,9 +4,10 @@ A minimal Express app with one paid route, `GET /weather`, behind
 `@a-identity/stellar-paywall`. The same code runs on Stellar testnet and on mainnet; the
 environment decides.
 
-Status: run end to end on **testnet** on 2026-12-24 (transaction in the
-[package README](../../README.md#evidence)). It has not been run on mainnet, and it is not
-deployed anywhere: this directory is the source, you run it.
+Status: run end to end on **testnet** on 2026-12-24, with OpenZeppelin Channels and with
+the A-Identity facilitator (transactions in the
+[package README](../../README.md#evidence)). As of 2026-12-24 it has not been run on
+mainnet, and it is not deployed anywhere: this directory is the source, you run it.
 
 ## What you need
 
@@ -19,7 +20,8 @@ deployed anywhere: this directory is the source, you run it.
 
 ## Testnet, step by step
 
-1. Build the package (until it is on npm, the example installs it from this repository):
+1. Build the package (the example installs it from this repository, so it runs the source
+   you are reading):
 
    ```bash
    git clone https://github.com/getA-Identity/A-Identity.git
@@ -78,8 +80,52 @@ FACILITATOR_API_KEY=<a key from https://channels.openzeppelin.com/gen>
 ```
 
 Set `STELLAR_RPC_URL` to a mainnet Soroban RPC provider as well, so a settlement that was
-broadcast and not confirmed in time can be read on retry. The test buyer (`npm run pay`)
-refuses to run on mainnet; pay with a real x402 client.
+broadcast and not confirmed in time can be read on retry.
+
+### With the A-Identity facilitator
+
+`FACILITATOR=a-identity` needs no API key. Its `/settle` is limited to receiving accounts
+on its allowlist, so `PAY_TO` must be an account A-Identity settles for. For any other
+account every payment ends as `503 facilitator_refused` and nothing is charged.
+
+```bash
+STELLAR_NETWORK=stellar:pubnet
+PAY_TO=<a mainnet account the A-Identity facilitator settles for>
+FACILITATOR=a-identity
+STELLAR_RPC_URL=<a mainnet Soroban RPC provider URL>
+```
+
+### Paying it once on mainnet
+
+The test buyer (`pay.mjs`) pays on mainnet only behind explicit guards, because the key in
+`BUYER_SECRET` then signs for real USDC. Give the key to that one command from your own
+shell; do not write a real key into `.env`.
+
+```bash
+STELLAR_NETWORK=stellar:pubnet \
+STELLAR_RPC_URL=<a mainnet Soroban RPC provider URL> \
+EXPECT_PAY_TO=<the account you mean to pay> \
+MAX_PRICE_USD=0.01 \
+BUYER_SECRET=<from your own shell> \
+node pay.mjs http://localhost:4021/weather --i-understand-real-money
+```
+
+- Without `--i-understand-real-money` it stops with "Nothing was paid."
+- It first sends one request without a payment and reads the price. It stops unless the
+  402 offers exactly one payment in USDC on `stellar:pubnet` to `EXPECT_PAY_TO`, at or
+  under `MAX_PRICE_USD` (default 0.05; a value above 1 is refused).
+- `STELLAR_RPC_URL` is required: the stock x402 client has no default Soroban RPC on
+  mainnet.
+- It prints what it is about to pay, then holds the stock client to that one offer.
+- If the seller answers that the payment is broadcast and not confirmed yet, it repeats
+  the same request with the same payment. Do not start it a second time for the same
+  purchase: a new run signs a new payment.
+- The paying account needs a USDC trustline and the USDC. The network fee is paid by the
+  facilitator.
+
+The same checks can be tried with test money first: on testnet, set `EXPECT_PAY_TO` (and,
+if you like, `MAX_PRICE_USD`) and run `npm run pay`. That path was run on 2026-12-24; the
+mainnet path has not been run as of that date.
 
 ## If something is missing
 

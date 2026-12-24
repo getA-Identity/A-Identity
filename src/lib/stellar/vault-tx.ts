@@ -23,6 +23,7 @@ import {
   Address,
   Contract,
   Keypair,
+  Networks,
   Operation,
   StrKey,
   TransactionBuilder,
@@ -42,6 +43,18 @@ export const RETIRED_VAULT_VERSIONS: readonly string[] = ['v0.1.0']
 /** The classic base fee offered per operation, in stroops. The resource fee the simulation
  *  quotes is added on top by the assembly step, and the total is what the wallet shows. */
 export const BASE_FEE_STROOPS = '100'
+
+/** What a real-money envelope offers for inclusion, in stroops (0.01 XLM). Mainnet prices its
+ *  contract lane by demand, and the base fee above is under what a ledger takes most of the
+ *  time: on 2026-12-24 a code upload that offered 100 was never included, and the same call
+ *  offering this much landed at once. It is the most the ledger may take for inclusion, and
+ *  it sits inside the total the review and the wallet show. */
+export const REAL_MONEY_INCLUSION_STROOPS = '100000'
+
+/** The inclusion offer for a network: the ceiling above on mainnet, the base fee elsewhere. */
+export function inclusionFeeFor(networkPassphrase: string): string {
+  return networkPassphrase === Networks.PUBLIC ? REAL_MONEY_INCLUSION_STROOPS : BASE_FEE_STROOPS
+}
 
 /** How long a prepared envelope stays valid, so a review screen cannot be signed a day later. */
 export const TX_TIMEOUT_SECONDS = 300
@@ -271,7 +284,7 @@ export function buildDeployTx(plan: DeployPlan, source: SourceAccount, salt: Uin
     salt,
   })
   const tx = new TransactionBuilder(new Account(source.accountId, source.sequence), {
-    fee: BASE_FEE_STROOPS,
+    fee: inclusionFeeFor(plan.networkPassphrase),
     networkPassphrase: plan.networkPassphrase,
   })
     .addOperation(op)
@@ -316,7 +329,7 @@ export function buildOwnerCallTx(input: { networkPassphrase: string; contract: s
   if (!isContractId(input.contract)) throw new Error('The vault must be a contract id (C...).')
   if (!isAccountId(input.source.accountId)) throw new Error('The source must be the owner account (G...).')
   return new TransactionBuilder(new Account(input.source.accountId, input.source.sequence), {
-    fee: BASE_FEE_STROOPS,
+    fee: inclusionFeeFor(input.networkPassphrase),
     networkPassphrase: input.networkPassphrase,
   })
     .addOperation(new Contract(input.contract).call(input.call.method, ...ownerCallArgs(input.call)))
@@ -730,7 +743,7 @@ export function buildDepositTx(plan: DepositPlan, source: SourceAccount): Transa
     if (max === null || plan.amountRaw > max) throw new Error(`On mainnet this page adds at most ${REAL_MONEY_DEPOSIT_CEILING} ${plan.token.symbol} in one deposit.`)
   }
   return new TransactionBuilder(new Account(source.accountId, source.sequence), {
-    fee: BASE_FEE_STROOPS,
+    fee: inclusionFeeFor(plan.networkPassphrase),
     networkPassphrase: plan.networkPassphrase,
   })
     .addOperation(new Contract(plan.token.address).call('transfer', ...depositArgs(plan)))
