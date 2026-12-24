@@ -66,16 +66,24 @@ const DOCS = 'https://a-identity.mintlify.site'
 const BACKEND = 'https://a-identity-backend.onrender.com'
 const REPO = 'https://github.com/getA-Identity/A-Identity'
 const EXPLORER = CHAIN_BY_ID.stellar.explorer ?? ''
+const TESTNET_EXPLORER = CHAIN_BY_ID['stellar-testnet'].explorer ?? ''
 
 const repoFile = (path: string) => `${REPO}/blob/main/${path}`
 const repoDir = (path: string) => `${REPO}/tree/main/${path}`
-const workflowRuns = (file: string) => `${REPO}/actions/workflows/${file}`
 const mainnetTx = (hash: string) => `${EXPLORER}/tx/${hash}`
 const mainnetAccount = (id: string) => `${EXPLORER}/account/${id}`
+/** A testnet transaction is never kind 'tx': that kind is kept for mainnet hashes. */
+const testnetTx = (hash: string) => `${TESTNET_EXPLORER}/tx/${hash}`
+const workflowRun = (id: string) => `${REPO}/actions/runs/${id}`
+const issue = (n: number) => `${REPO}/issues/${n}`
 
-/** Our two mainnet accounts, as published on /proof/stellar. */
+/**
+ * The three mainnet accounts our stellar.toml names. They are three different accounts: the
+ * vault owner, the vault operator, and the x402 fee payer that sends the sale transactions.
+ */
 const OWNER_ACCOUNT = 'GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5'
 const OPERATOR_ACCOUNT = 'GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S'
+const FEE_PAYER_ACCOUNT = 'GAFVDEN6BC52WWPRPINOVENMXW3FU4LCSVVVA5C67RLPG4GAK6BE4SXY'
 
 const JOURNEY_DIR: ReadinessEvidence = {
   label: 'Journey reports',
@@ -143,33 +151,39 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         status: 'in-progress',
         evidence: [
           {
-            label: 'Stellar ops workflow',
-            href: repoFile('.github/workflows/stellar-ops.yml'),
-            kind: 'file',
-            caption: 'The weekly workflow on main; its "Vault archival countdown" step runs with a 45-day warning.',
+            label: 'Weekly job, run of 2026-12-24',
+            href: workflowRun('51635301796'),
+            kind: 'run',
+            caption: 'The first run of the weekly job on main. It ended red, and its two error notes name the checks: an entry within 45 days of archival, and a calendar row under its threshold. The log needs a sign-in.',
           },
           {
-            label: 'Stellar alerts workflow',
-            href: repoFile('.github/workflows/stellar-alerts.yml'),
-            kind: 'file',
-            caption: 'The new alerts workflow of this release.',
+            label: 'What the watch read on 2026-12-24',
+            href: `${DOCS}/chains/stellar-operations#what-the-watch-read-on-2026-12-24`,
+            kind: 'page',
+            caption: 'The read as a table: every entry the journey depends on with its live-until ledger, and the one entry inside the 45-day window marked.',
           },
         ],
-        note: 'The weekly countdown for the vault already runs on main. Missing: a linked workflow run whose output names every entry the journey depends on (instance, code, balance entry) with its days left.',
+        note: 'The watch is on main since 2026-12-24: the weekly workflow reads every entry the journey depends on and fails when one is under 45 days from archival. Its first run that day ended red on two checks, the rent watch and the calendar; the allowlist and balance checks were green. Missing: the output of that run published as a file, because GitHub shows run logs only to signed-in readers and the run page shows only the two error notes. The Ed25519 verifier, a third-party entry our passkey path depends on, was 38 days from archival on 2026-12-24 and is not extended yet. The alert reaches us as a job-failure mail from GitHub; there is no pager. A smart account is read only when it owns a published vault.',
       },
       {
         id: 'rent-policy',
         title: 'Written extension policy for smart accounts',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
-            label: 'Stellar operations page',
-            href: `${DOCS}/chains/stellar-operations`,
+            label: 'Rent policy, Stellar operations page',
+            href: `${DOCS}/chains/stellar-operations#rent-policy`,
             kind: 'page',
-            caption: 'The operations page in the docs, where the extension policy is written.',
+            caption: 'The written policy: who extends, when, with which command, what it cost, and under "Smart accounts" whose each entry is and who pays to extend it.',
+          },
+          {
+            label: 'Source of the page',
+            href: repoFile('docs/chains/stellar-operations.mdx'),
+            kind: 'file',
+            caption: 'The same page in the repository, section "Rent policy".',
           },
         ],
-        note: 'Missing: the page live in the docs with the policy on it.',
+        note: 'The policy is written; it has not been used on a smart-account entry yet. The page itself lists the Ed25519 verifier instance and code as inside the 45-day window and not extended on 2026-12-24. No user smart account exists on mainnet, and the watch reads a smart account only when it owns a published vault.',
       },
     ],
   },
@@ -230,7 +244,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'The record of the testnet upload: the bytes read back from the ledger equal the release asset byte for byte.',
           },
         ],
-        note: 'Testnet, test money. It shows the attested bytes behave as the journey needs; it says nothing about mainnet, which has its own row.',
+        note: 'Testnet, test money, throwaway keys, run by script and not in a browser wallet. The report opens with a line saying the run counts for nothing in the success metric: that line is about the mainnet journey, which has its own rows; this row asks for exactly this testnet rehearsal before the mainnet upload. The refusal is a FAILED transaction with DailyCapExceeded, which is the expected result. Step 3 could not use the Stellar payee check (the backend of that hour answered 404), so only the on-ledger allowlist was checked.',
       },
       {
         id: 'release-upload',
@@ -263,21 +277,27 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         title: 'stellar.expert shows the code as verified',
         status: 'open',
         evidence: [],
-        note: 'Follows the attested build and the mainnet upload; there is nothing to verify before both exist.',
+        note: 'The attested code is on mainnet since 2026-12-24 (ledger 66168190), but no vault runs it yet, and stellar.expert shows verification on the page of a contract. Missing: one mainnet vault created from 554219a7, then its stellar.expert page naming this repository and the commit it was built from. The release workflow told stellar.expert about the build; whether stellar.expert accepts a build from a workflow other than its own is not known. If it does not, the fallback is a rebuild with its reusable workflow, which means new bytes, a new rehearsal and a new upload.',
       },
       {
         id: 'release-sdk-decision',
         title: 'Dated decision on the Soroban SDK and CLI versions',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
-            label: 'Stellar operations page',
-            href: `${DOCS}/chains/stellar-operations`,
+            label: 'Decision of 2026-12-24: SDK, CLI and build path',
+            href: repoFile('soroban/releases/sdk-cli-decision-2026-12-24.md'),
+            kind: 'file',
+            caption: 'The dated decision: soroban-sdk 30.0.0 and Stellar CLI 30.0.1 for protocol 30, with the reasons and what was left out.',
+          },
+          {
+            label: 'Release soroban-v0.1.3',
+            href: `${REPO}/releases/tag/soroban-v0.1.3`,
             kind: 'page',
-            caption: 'The operations page in the docs, where the version decision is written with its date.',
+            caption: 'The release built with the decided versions: its text names soroban-sdk =30.0.0 and stellar 30.0.1.',
           },
         ],
-        note: 'Missing: the decision written down with its date. What exists on main is the build record of the testnet upload of 2026-12-11 (soroban-sdk 30.0.0, stellar CLI 30.0.1), which is a fact about one build, not a decision.',
+        note: 'The grant text names protocol 29; the decision is made for protocol 30, which both networks run. The file was written before the build ran, so its status lines still say the workflow has not run and the tag is proposed. Nothing newer than SDK 30.0.0 was evaluated, and CLI 30.1.0 was left out on purpose.',
       },
     ],
   },
@@ -290,9 +310,17 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'current-version-deploys',
         title: 'New mainnet vaults deploy the current version only',
-        status: 'open',
-        evidence: [],
-        note: 'Follows the mainnet upload in item 2: until the current code is on mainnet there is nothing to deploy from.',
+        status: 'in-progress',
+        evidence: [
+          {
+            label: 'Passkey status, mainnet',
+            href: `${BACKEND}/api/stellar/passkey/status?network=stellar:pubnet`,
+            kind: 'endpoint',
+            caption: 'The live status answer; "vault.wasmHash" names the code our server creates a new mainnet vault from.',
+          },
+          JOURNEY_DIR,
+        ],
+        note: 'The rule is in place and no vault shows it yet. The v0.1.3 code (554219a7...) has been on mainnet since 2026-12-24, and our vault page, our server and our journey script create a new mainnet vault from it only; the page and the journey script refuse v0.1.0. Missing: the first mainnet vault created from v0.1.3, with its transaction (item 4). The first vault keeps v0.1.0, the code it was deployed with. The rule binds our own tools, not the ledger: anyone can create a contract from any uploaded code. Our operations deploy script does not refuse an older build yet.',
       },
     ],
   },
@@ -334,16 +362,34 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'passkey-account-code',
         title: "Rebased on OpenZeppelin's v0.8.0 account code, rehearsed on testnet first",
-        status: 'open',
+        status: 'done',
         evidence: [
           {
             label: 'Passkey status, mainnet',
             href: `${BACKEND}/api/stellar/passkey/status?network=stellar:pubnet`,
             kind: 'endpoint',
-            caption: 'The live status answer; "smartAccount.wasmHash" names the account code the mainnet path uses.',
+            caption: 'The live status answer: "smartAccount.wasmHash" reads c514d35e..., and under "readiness.steps" the step "Account code current" is true with the ledger it was read at.',
+          },
+          {
+            label: 'Testnet rehearsal record, 2026-12-24',
+            href: repoFile('soroban/releases/testnet-passkey-rehearsal-v080-2026-12-24.json'),
+            kind: 'file',
+            caption: 'The receipt of the testnet rehearsal on account code c514d35e: eleven successful steps with their hashes, among them the account deploy, a freeze and a withdrawal authorized through the account.',
+          },
+          {
+            label: 'Account code upload on mainnet, 2026-10-25',
+            href: mainnetTx('d6c71a90b3104649bf7e1811224ef84100310afc5109c012a5944e426bc99f00'),
+            kind: 'tx',
+            caption: 'A successful mainnet transaction by the account of the smart-account-kit maintainers with one "upload contract wasm" operation, ledger 65131905: the v0.8.0 account code. Not our transaction.',
+          },
+          {
+            label: 'Rehearsal freeze on testnet',
+            href: testnetTx('5f46385832e343eb07b04f91477a0057c690bfe562a502bbfe4ac28101cad76f'),
+            kind: 'page',
+            caption: 'Testnet, ledger 6420564: set_frozen(true) on the rehearsal vault, authorized through a smart account on the v0.8.0 code. Signed by a software key, not a device.',
           },
         ],
-        note: 'Read on 2026-12-24: the endpoint names account code 1b5f4534 for mainnet, the v0.7.0 line, not the v0.8.0 code c514d35e the plan names. No result is recorded here yet.',
+        note: 'The rehearsal signed with software P-256 keys, not a device passkey, over direct RPC with our testnet operator paying the fees, not through the hosted relay, and its vault ran v0.1.2 code. No account of ours exists on mainnet from this code yet. The code is the build the smart-account-kit maintainers made of OpenZeppelin tag v0.8.0, third party: it carries the fix for advisory GHSA-jpg9-m7w4-c7wc, and the audit OpenZeppelin published covers v0.7.0, not these bytes. Read on 2026-12-24: the code entry on mainnet was live until ledger 68054447. A testnet reset removes the explorer page of the rehearsal freeze; its envelope is kept in the transaction archive.',
       },
       {
         id: 'passkey-readiness',
@@ -354,10 +400,10 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             label: 'Passkey status, mainnet',
             href: `${BACKEND}/api/stellar/passkey/status?network=stellar:pubnet`,
             kind: 'endpoint',
-            caption: 'The live status answer; the row is done when "readiness" reads relay true, operator true, allSteps true.',
+            caption: 'The live status answer; the row is done when "readiness.everyStepReady" reads true: relay key, operator key, account code current, verifier reachable and budget store persistent, each with its own sentence under "readiness.steps".',
           },
         ],
-        note: 'Read on 2026-12-24: relay false, operator false, allSteps false. The endpoint is live and says so itself; two keys (the relay key and the operator key) are not set on the server, so every step answers prepared and submits nothing.',
+        note: 'Read on 2026-12-24 at 17:31 UTC: 3 of 5 steps ready. Account code current, verifier reachable and budget store persistent read true; relay key and operator key read false, so everyStepReady is false. Two host settings are missing on the server, the relay key X402_STELLAR_PUBNET_OZ_KEY and the operator key STELLAR_PUBNET_SIGNER_SECRET, so every mainnet step answers prepared and submits nothing. The endpoint is live and says so itself, step by step.',
       },
       {
         id: 'passkey-mainnet-run',
@@ -369,9 +415,22 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'passkey-relay-budgets',
         title: 'Relay budgets that survive a restart',
-        status: 'open',
-        evidence: [],
-        note: 'The status endpoint shows the relay budgets and where they are enforced; a result showing that they keep their count across a restart is not linked here yet.',
+        status: 'in-progress',
+        evidence: [
+          {
+            label: 'Passkey status, mainnet',
+            href: `${BACKEND}/api/stellar/passkey/status?network=stellar:pubnet`,
+            kind: 'endpoint',
+            caption: 'The live status answer; under "readiness.steps" the step "Budget store persistent" is true and says the counters are kept in Postgres, read at start and written after every change.',
+          },
+          {
+            label: 'The restart test',
+            href: repoFile('mcp/src/stellar-passkey-budgets.test.ts'),
+            kind: 'file',
+            caption: 'The test "RESTART: what one process counted, the next one starts from". It is source code and support only, not an observed restart.',
+          },
+        ],
+        note: 'Since the release of 2026-12-24 the budgets are written to the database of the server after every change and read back at start, and the status endpoint reads Budget store persistent true (read on 2026-12-24 at 17:31 UTC). A test in the repository shows a second set of budgets starting from the counts of the first, with an in-memory stand-in for the database. Not shown yet: a recorded read of the live counters before and after a real restart; every live counter read 0 that day, on both networks. Limits: one server instance; a charge is written just after it is made, so a process killed in between loses that one charge.',
       },
     ],
   },
@@ -387,10 +446,10 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         status: 'in-progress',
         evidence: [
           {
-            label: 'Stellar custody page',
+            label: 'Stellar custody record',
             href: `${DOCS}/chains/stellar-custody`,
             kind: 'page',
-            caption: 'The custody record in the docs.',
+            caption: 'The custody record: role, weight and thresholds per signer as read from the ledger on 2026-12-24, public keys only. The device class column is not filled in yet.',
           },
           {
             label: 'Owner account',
@@ -399,7 +458,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'The owner account on mainnet; its signers and thresholds show three signers of weight 1 and a threshold of 2.',
           },
         ],
-        note: 'The 2-of-3 setting is on the ledger today (read from Horizon on 2026-12-24). Missing: the written record live in the docs.',
+        note: 'The record is live in the docs: role, weight and thresholds per signer, read from the ledger on 2026-12-24 (three signers of weight 1, every threshold 2). Missing: the device class of each key, which only the key holder can state. The line of the record on where the operator key is kept is also unconfirmed: our status endpoint reports that key is not set on the host.',
       },
       {
         id: 'keys-cosigned',
@@ -411,16 +470,22 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'keys-rotation-runbook',
         title: 'Operator and fee-payer rotation runbook',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
-            label: 'Stellar runbooks page',
-            href: `${DOCS}/chains/stellar-runbooks`,
+            label: 'Rotation runbook (Runbook 3)',
+            href: `${DOCS}/chains/stellar-runbooks#runbook-3-rotating-the-operator-and-the-fee-payer`,
             kind: 'page',
-            caption: 'The runbooks in the docs; the rotation runbook is one of them.',
+            caption: 'Runbook 3: the numbered steps to replace the vault operator (the owner calls set_operator) and the fee payer (new account, hosting setting, status check, one paid call), and what is written down for every rotation.',
+          },
+          {
+            label: 'Rotation guidance in SECURITY.md',
+            href: `${repoFile('SECURITY.md')}#rotation-guidance`,
+            kind: 'file',
+            caption: 'The older, shorter guidance for server keys: sweep, set the new key in hosting, redeploy, confirm a settlement. It does not cover replacing a vault operator.',
           },
         ],
-        note: 'Missing: the page live in the docs.',
+        note: 'The runbook is written, and its commands were checked against the contract source and stellar CLI 30.0.1. It has not been carried out yet on any network: its own table of recorded rotations is empty, which is the next row. Its operator steps assume the operator key is a hosting setting; today our status endpoint reports that key is not set on the host.',
       },
       {
         id: 'keys-rotation-recorded',
@@ -435,19 +500,25 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         status: 'in-progress',
         evidence: [
           {
-            label: 'Stellar operations page',
-            href: `${DOCS}/chains/stellar-operations`,
+            label: 'Stellar operations page, the calendar',
+            href: `${DOCS}/chains/stellar-operations#the-key-and-balance-calendar`,
             kind: 'page',
-            caption: 'The operations page in the docs, with the calendar of key expiries, fee-payer balances and top-ups.',
+            caption: 'The calendar: agent key expiries, fee payer XLM, vault USDC and rent dates, with the alert thresholds and the values read on 2026-12-24.',
           },
           {
-            label: 'Stellar alerts workflow',
-            href: repoFile('.github/workflows/stellar-alerts.yml'),
-            kind: 'file',
-            caption: 'The workflow that raises the alerts.',
+            label: 'Weekly job, run of 2026-12-24',
+            href: workflowRun('51635301796'),
+            kind: 'run',
+            caption: 'The first run of the weekly job with the calendar step. It ended red, and one of its two error notes is the calendar check: a row under its threshold or unreadable. The table needs a sign-in.',
+          },
+          {
+            label: 'Test alert issue',
+            href: issue(133),
+            kind: 'page',
+            caption: 'The issue the alert job opened for the test alert, labeled stellar-alert and test: the same path a real alert takes.',
           },
         ],
-        note: 'Missing: the calendar live in the docs and one workflow run linked here.',
+        note: 'The calendar and its thresholds are live in the docs, and both jobs are on the default branch since 2026-12-24. The weekly job ran once with the calendar step that day and ended red, and one test alert is recorded. Missing: the calendar table of that run published as a file, because GitHub shows a run summary only to signed-in readers, and the figures on the docs page read again after the mainnet upload of that day. No vault has an agent key expiry set on chain, so there is no key date on the calendar today, and top-ups have no dates: they follow the balance thresholds. Alerts reach people through GitHub only; there is no pager.',
       },
     ],
   },
@@ -460,30 +531,60 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'monitoring-alerts',
         title: 'Alerts on set_frozen, withdraw, set_policy, large payments and low fee-payer XLM',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
-            label: 'Stellar alerts workflow',
-            href: repoFile('.github/workflows/stellar-alerts.yml'),
-            kind: 'file',
-            caption: 'The workflow that watches the vault and the fee payer.',
+            label: 'Alert run of 2026-12-24',
+            href: workflowRun('51634596633'),
+            kind: 'run',
+            caption: 'The first run of the alert job on main: it read both networks and opened five alerts. It is red on purpose; a red run is a run that raised an alert.',
+          },
+          {
+            label: 'Alert: set_frozen',
+            href: issue(129),
+            kind: 'page',
+            caption: 'The issue the job opened for a set_frozen call on a testnet rehearsal vault, with its transaction, ledger and time.',
+          },
+          {
+            label: 'Alert: withdraw',
+            href: issue(131),
+            kind: 'page',
+            caption: 'The issue the job opened for a withdraw call on the same vault, with its transaction.',
+          },
+          {
+            label: 'Alert: set_policy',
+            href: issue(128),
+            kind: 'page',
+            caption: 'The issue the job opened for a set_policy call on the same vault, with its transaction.',
+          },
+          {
+            label: 'What is watched and the thresholds',
+            href: `${DOCS}/chains/stellar-operations#what-is-monitored`,
+            kind: 'page',
+            caption: 'The table of checks: what is watched, by which job, and when each goes red, with the thresholds below it.',
           },
         ],
-        note: 'Missing: the workflow on main and running on its schedule.',
+        note: 'The alerts raised so far are real set_frozen, withdraw and set_policy events on a testnet rehearsal vault. The mainnet vault emitted no event in the seven days the network keeps, and no large-payment or low fee-payer alert has fired for real. The schedule asks for a run every 30 minutes; GitHub has been starting the scheduled jobs of this repository four to eight hours apart (read 2026-12-24), so an alert can arrive hours late. Nothing is lost in between, because the job resumes from the last ledger it read. Alerts are GitHub issues, seen by whoever watches the repository, and a failed-run email that GitHub sends to one account. There is no pager, and only published vaults are watched.',
       },
       {
         id: 'monitoring-test-alert',
         title: 'One test alert recorded',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
-            label: 'Runs of the alerts workflow',
-            href: workflowRuns('stellar-alerts.yml'),
+            label: 'The test alert issue',
+            href: issue(133),
+            kind: 'page',
+            caption: 'One issue titled "TEST alert, not a real event", labeled stellar-alert and test, opened by the alert job through the same code as a real alert.',
+          },
+          {
+            label: 'The run that raised it',
+            href: workflowRun('51634994369'),
             kind: 'run',
-            caption: 'The list of runs of the alerts workflow.',
+            caption: 'The manual run of 2026-12-24 with test_alert set; it ends red on purpose, which is what sends the failed-run email.',
           },
         ],
-        note: 'Missing: one run that raised a test alert, linked here by itself.',
+        note: 'The test shows the path from the job to a labeled issue and a red run. The failed-run email is the second channel; GitHub sends it to one account and it cannot be shown by a public link. The log of the run needs a GitHub sign-in; the run page and the issue do not. A test alert is not a real event.',
       },
       {
         id: 'monitoring-status',
@@ -494,10 +595,10 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             label: 'Status page',
             href: `${SITE}/status`,
             kind: 'page',
-            caption: 'The public status view on the site.',
+            caption: 'Read live when the page opens, each value with its read time: backend reachable, commit and running since, and per payment rail reachable, selling and last settlement.',
           },
         ],
-        note: 'Missing: the page live on the site, reading the service state on every load.',
+        note: 'The status page is live and reads the service each time it is opened. Missing: uptime monitoring. The only outside checks are two GitHub scheduled jobs that start four to eight hours apart (read 2026-12-24), so no uptime is measured and a short outage between two runs is not recorded. Done when a monitor that checks at a fixed short interval publishes its history at a public link.',
       },
       {
         id: 'hosting-paid',
@@ -509,10 +610,10 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             href: `${BACKEND}/health`,
             kind: 'endpoint',
             caption:
-              'Answers at once with status "ok" and "startedAt", the time the running process started. On 2026-12-24 it read 2026-12-23T18:09:48Z.',
+              'Answers at once with status "ok", the commit it runs and "startedAt", the time the running process started. Every release restarts the process, so startedAt is the time of the latest release.',
           },
         ],
-        note: 'On a paid plan since 2026-12-15, later than the first sprint week the SOW named. The link is uptime evidence, not an invoice: it shows the process has run without a restart since that time, and it does not show the plan.',
+        note: 'On a paid plan since 2026-12-15, later than the first sprint week the SOW named. The link is uptime evidence, not an invoice: it shows that the backend answers at once, which commit it runs and when the running process started. It does not show the plan. Every release restarts the process, so a recent start time there is a release, not a sleep. This row is about the backend at the link.',
       },
     ],
   },
@@ -528,13 +629,19 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         status: 'in-progress',
         evidence: [
           {
-            label: 'Stellar operations page',
-            href: `${DOCS}/chains/stellar-operations`,
+            label: 'Broadcast paths and the risk acceptance',
+            href: `${DOCS}/chains/stellar-operations#broadcast-paths`,
             kind: 'page',
-            caption: 'The operations page in the docs, with the broadcast paths and the decision.',
+            caption: 'The two broadcasters and, in the warning box, the risk acceptance dated 2026-12-24: the second path is not tested end to end on mainnet, and why that is accepted for now.',
+          },
+          {
+            label: 'Which broadcaster runs now',
+            href: `${BACKEND}/api/x402/stellar/status`,
+            kind: 'endpoint',
+            caption: 'Live: under networks, each network shows broadcaster self and the fee payer account that sends its transactions.',
           },
         ],
-        note: 'Missing: either the test result of the second path or the dated risk acceptance, live in the docs.',
+        note: 'A written risk acceptance dated 2026-12-24 is live in the docs: the second broadcaster (OpenZeppelin Channels) has unit tests only and has settled no mainnet sale, and there is no failover inside one sale. Missing: the risk acceptance does not yet cover the single RPC host that every transaction is sent through, and one reason it gives, that the fee payer balance is watched every 30 minutes, is not what the schedule delivers. This is a written acceptance, not a test.',
       },
     ],
   },
@@ -547,16 +654,28 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'runbooks-incident',
         title: 'Incident and key compromise runbooks, including a freeze that does not need our website',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
-            label: 'Stellar runbooks page',
+            label: 'Stellar runbooks',
             href: `${DOCS}/chains/stellar-runbooks`,
             kind: 'page',
-            caption: 'The runbooks in the docs.',
+            caption: 'Four runbooks: incident with freeze first (command line, Stellar Lab or 2-of-3 co-signing, none of which uses our site or backend), key compromise, key rotation, rent.',
+          },
+          {
+            label: 'The runbooks as a file on main',
+            href: repoFile('docs/chains/stellar-runbooks.mdx'),
+            kind: 'file',
+            caption: 'The source of the runbooks page.',
+          },
+          {
+            label: 'The freeze the runbook uses as its example',
+            href: mainnetTx('c003e3fed6d39d820da51ea281b6d17fc910961bee88163ef8fb6fa084e059cf'),
+            kind: 'tx',
+            caption: 'Successful on 2026-08-24: one call to set_frozen on the mainnet vault from the owner account.',
           },
         ],
-        note: 'Missing: the page live in the docs.',
+        note: 'The runbooks are written, and their commands were checked against the contract source and the stellar command line tool on 2026-12-24; they were not each run on mainnet that day. The examples are the freeze of 2026-08-24 and the two-signature unfreeze of 2026-08-25. A freeze through Stellar Lab has not been recorded, and the table of recorded rotations is empty.',
       },
     ],
   },
@@ -581,10 +700,16 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             label: 'Operator account',
             href: mainnetAccount(OPERATOR_ACCOUNT),
             kind: 'page',
-            caption: 'The operator and fee-payer account on mainnet; the row is done when its home domain reads a-identity.xyz.',
+            caption: 'The vault operator account on mainnet; the row is done when its home domain reads a-identity.xyz.',
+          },
+          {
+            label: 'Fee payer account',
+            href: mainnetAccount(FEE_PAYER_ACCOUNT),
+            kind: 'page',
+            caption: 'The x402 fee payer account on mainnet, a different account from the operator; the row is done when its home domain reads a-identity.xyz.',
           },
         ],
-        note: 'Read from Horizon on 2026-12-24: neither account has a home domain. Needs one mainnet transaction per account, the owner one signed by two of its three signers.',
+        note: 'Read from Horizon on 2026-12-24: none of the three accounts in our stellar.toml (owner, operator, x402 fee payer) has a home domain. Needs one set_options transaction per account on mainnet; the owner one needs two of its three signers. A fourth mainnet account of ours, the identity key GD6YPJKG... kept for the Stellar-8004 registration, is not in stellar.toml and has no home domain either; it needs the same transaction.',
       },
       {
         id: 'identity-8004',
@@ -602,10 +727,10 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             label: 'Broken list',
             href: repoFile('reports/stellar-journey/broken-list.md'),
             kind: 'file',
-            caption: 'Everything found broken, confusing or stale in the review, each with its fix or its removal.',
+            caption: 'Everything found broken, confusing or stale in the review of 2026-12-24, each row with its fix link and its status.',
           },
         ],
-        note: 'Missing: the list on main with a fix or removal link on every row about public copy.',
+        note: 'The list is on main and the link opens. Missing: fixes for the rows about public copy that are still open on it (B-08 who paid on /proof/stellar, B-09 the rent extensions and the sale count on /proof/stellar, B-15 the hosting plan in render.yaml, B-23 one price source, B-29 the two counts of open findings); a status pass over the list itself, which still describes main before this release and shows B-11, B-12 and B-14 as in progress although those pages are live; and the caveat on /proof/stellar that says no Soroban identity registry exists.',
       },
     ],
   },
@@ -618,63 +743,82 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'legal-en',
         title: 'Terms and privacy in English, with the risk disclosure',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
             label: 'Terms',
             href: `${SITE}/terms`,
             kind: 'page',
-            caption: 'The terms page; the risk disclosure says the contract is unaudited, the owner is permanent and Circle can freeze USDC.',
+            caption: 'The terms page. The risk disclosure at the top says the vault contract has had no third-party audit, a vault owner can never be changed and Circle can freeze USDC.',
           },
           {
             label: 'Privacy',
             href: `${SITE}/privacy`,
             kind: 'page',
-            caption: 'The privacy page.',
+            caption: 'The privacy page: what we keep, who else sees it and how to have it deleted.',
           },
         ],
-        note: 'The privacy page is live. Missing: the terms page live as its own page, with the three risk lines on it.',
+        note: 'Written by the team. Each page says at the top that the team wrote it and that it is not legal advice. No lawyer has reviewed the pages; the pages do not say that in words. Still open, and marked as open on the pages: the legal name of the company (both pages), which law and courts apply (terms), a postal address and the legal ground for each transfer of data abroad (privacy).',
       },
       {
         id: 'legal-tr',
         title: 'Terms and privacy in Turkish, with the KVKK data notice',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
             label: 'Terms, Turkish',
             href: `${SITE}/tr/terms`,
             kind: 'page',
-            caption: 'The Turkish terms page, with the same risk disclosure.',
+            caption: 'The Turkish terms page, with the same risk disclosure at the top.',
           },
           {
             label: 'Privacy, Turkish',
             href: `${SITE}/tr/privacy`,
             kind: 'page',
-            caption: 'The Turkish privacy page, with the KVKK data notice.',
+            caption: 'The Turkish privacy page.',
+          },
+          {
+            label: 'KVKK data notice, Turkish',
+            href: `${SITE}/tr/privacy#kvkk`,
+            kind: 'page',
+            caption: 'The data notice under Turkish law no. 6698, on the Turkish privacy page.',
           },
         ],
-        note: 'Missing: both pages live on the site.',
+        note: 'Written by the team, with no review by a lawyer; each page says at the top that it is not legal advice. The KVKK notice is published but not complete, and says so: it does not yet name the legal entity of the data controller or a postal address, and it does not say which article 9 condition covers each transfer abroad. The Turkish terms page leaves the same items open as the English one: the legal name, and which law and courts apply.',
       },
       {
         id: 'legal-pilot-consent',
         title: 'Pilot consent in both languages',
-        status: 'open',
-        evidence: [],
-        note: 'No page or section is linked here yet. If the consent text is published inside the terms pages, this row links that section.',
+        status: 'done',
+        evidence: [
+          {
+            label: 'Pilot consent',
+            href: `${SITE}/terms#pilot-consent`,
+            kind: 'page',
+            caption: 'The pilot consent section of the terms page: seven rows on what a participant agrees to.',
+          },
+          {
+            label: 'Pilot consent, Turkish',
+            href: `${SITE}/tr/terms#pilot-consent`,
+            kind: 'page',
+            caption: 'The same section on the Turkish terms page.',
+          },
+        ],
+        note: 'The consent is a section of the terms pages, not a page of its own, and taking part counts as agreeing: nothing records the consent of a participant. The mainnet gate on /stellar links the terms page; the wallet vault page does not.',
       },
       {
         id: 'legal-regulatory-position',
         title: 'Regulatory position page',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
             label: 'Regulatory position',
             href: `${DOCS}/chains/stellar-regulatory-position`,
             kind: 'page',
-            caption: 'The position in the docs: owner keys are user-held, the server never holds owner funds, no fiat, not an anchor.',
+            caption: 'The position in the docs: owner keys are user-held, the server never holds an owner key and cannot withdraw, no fiat, not an anchor, and what Circle can do to USDC.',
           },
         ],
-        note: 'Missing: the page live in the docs. It states our own position and is not legal advice.',
+        note: 'Our own statement, dated 2026-12-24, for Stellar only. It is not legal advice and no lawyer or regulator has reviewed it. It also says what the server can hold: a limited agent key that the owner can freeze or replace.',
       },
     ],
   },
@@ -687,22 +831,40 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'assurance-tests',
         title: 'Mutation testing, coverage and a longer fuzz run on the current version',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
-            label: 'Audit package',
-            href: repoDir('soroban/audit/package'),
+            label: 'Assurance results, 2026-12-24',
+            href: repoFile('soroban/audit/package/results.md'),
             kind: 'file',
-            caption: 'The audit-ready package, where the results for the current version are kept.',
+            caption: 'The summary table: 107 tests pass, 99.70% line coverage, 137 mutants with none missed, 41,496 fuzz executions, each with its date and exact command.',
           },
           {
-            label: 'Earlier tool output',
-            href: repoDir('audit/tool-output'),
+            label: 'Mutation run, raw output',
+            href: repoFile('soroban/audit/2026-12-24/cargo-mutants.txt'),
             kind: 'file',
-            caption: 'The archived tool output of the internal review; those runs were measured on v0.1.0.',
+            caption: 'The last line of the tool: 137 mutants tested, 125 caught, 11 unviable, 1 timeout. The results file says how the one timeout was re-run alone and caught.',
+          },
+          {
+            label: 'Coverage, raw output',
+            href: repoFile('soroban/audit/2026-12-24/cargo-llvm-cov.txt'),
+            kind: 'file',
+            caption: 'The TOTAL row: 99.82% regions, 98.18% functions, 99.70% lines.',
+          },
+          {
+            label: 'Fuzz run, raw output',
+            href: repoFile('soroban/audit/2026-12-24/cargo-fuzz.txt'),
+            kind: 'file',
+            caption: 'Three attempts, all kept: the second crashed at start-up (SIGSEGV) before it ran any input; the third ends with: Done 41496 runs in 241 second(s).',
+          },
+          {
+            label: 'Contract checks on main',
+            href: workflowRun('51631717340'),
+            kind: 'run',
+            caption: 'The Soroban workflow on merge commit 1b5a0c4, green on a Linux runner: unit tests, clippy, the wasm drift gate and the negative controls.',
           },
         ],
-        note: 'The numbers on main were measured on v0.1.0 in August 2026. Missing: the same runs on the current version, with their output in the package.',
+        note: 'Measured on 2026-12-24 on the source (crate 0.1.1, soroban-sdk 30.0.0, commit 1339c9c) that the attested v0.1.3 build was made from, on one macOS arm64 machine. The results file names the hash of the build that machine made itself (6bb24241...), not the attested release (554219a7...). Coverage, mutation and fuzz were not run on Linux and are not CI gates. One mutant timed out in the full run and was caught when re-run alone. The fuzz run was time-boxed to four minutes: 41,496 executions, about twice the August run and still shallow, with no seed corpus committed. An earlier attempt on an older nightly toolchain crashed at start-up (SIGSEGV) before it ran any input; its cause was not traced further. None of this is an audit.',
       },
       {
         id: 'assurance-static-analysis',
@@ -710,13 +872,31 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         status: 'in-progress',
         evidence: [
           {
-            label: 'Audit package',
-            href: repoDir('soroban/audit/package'),
+            label: 'Why neither Soroban analyzer ran',
+            href: `${repoFile('soroban/audit/package/results.md')}#7-coinfabrik-scout-could-not-run`,
             kind: 'file',
-            caption: 'The audit-ready package, where the tool output and the answer to each finding are kept.',
+            caption: 'Sections 7 to 9: the stated reason for each tool, and the answer to each finding of the tools that did run.',
+          },
+          {
+            label: 'CoinFabrik Scout, raw output',
+            href: repoFile('soroban/audit/2026-12-24/scout-audit.txt'),
+            kind: 'file',
+            caption: 'Two attempts with Scout 0.3.16: Failed to build detector library, then Failed to build detector-helper, exit 1 both times. No detector ran.',
+          },
+          {
+            label: 'OpenZeppelin Soroban scanner, raw output',
+            href: repoFile('soroban/audit/2026-12-24/openzeppelin-soroban-scanner.txt'),
+            kind: 'file',
+            caption: 'The scanner builds, then panics with Invalid UTF-8 sequence before it reads the contract, exit 101.',
+          },
+          {
+            label: 'Clippy security lint set, raw output',
+            href: repoFile('soroban/audit/2026-12-24/clippy-security-lints.txt'),
+            kind: 'file',
+            caption: 'The 4 unwrap() errors at storage.rs lines 144, 152, 160 and 168, answered in the results file as finding A6-03.',
           },
         ],
-        note: 'Missing: the output of CoinFabrik Scout and the OpenZeppelin Soroban detectors in the package, or the stated reason a tool cannot run.',
+        note: 'Missing: a run of the current CoinFabrik Scout. The run of 2026-12-24 used Scout 0.3.16, which could not build its own driver, so no detector ran; the tool itself reported that 0.3.19 exists, and that version was not tried. The OpenZeppelin scanner was built from its latest upstream commit and panics in its own bundled code before it reads the contract; that stated reason is in the package. So no Soroban-aware analyzer has produced a finding yet. What did run: clippy, cargo audit, cargo deny and cargo geiger, on one macOS arm64 machine. The 4 unwrap() findings are answered (A6-03, accepted), not fixed.',
       },
       {
         id: 'assurance-findings',
@@ -724,13 +904,19 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         status: 'in-progress',
         evidence: [
           {
-            label: 'Remediation log',
-            href: repoFile('audit/REMEDIATION_LOG.md'),
+            label: 'Remediation log, 2026-12-24',
+            href: repoFile('soroban/audit/package/remediation-log.md'),
             kind: 'file',
-            caption: 'The log of every internal finding and its status; the row is done when its summary line counts no open finding.',
+            caption: 'The count table: 28 fixed, 14 accepted and 20 open on 2026-12-24, plus one new finding; section 3 names what closes each open one.',
+          },
+          {
+            label: 'Design decisions',
+            href: repoFile('audit/DESIGN-DECISIONS.md'),
+            kind: 'file',
+            caption: 'Where the maintainer records each decision with its reason and date; A4-01 and A7-01 are in it and still open.',
           },
         ],
-        note: 'Read on 2026-12-24: the summary line of the log on main still counts open findings. Missing: each of them fixed or accepted, with its date.',
+        note: 'Read on 2026-12-24: of 62 internal findings, 28 are fixed, 14 accepted and 20 open, and one new finding was added the same day. None of the open ones is High or Critical; 2 are Medium. Missing: a dated decision by the maintainer for the 9 that need only a decision, wording and test fixes in the contract crate for 8, and 4 small fixes outside the contract, one of them a recorded redeploy rehearsal on testnet. The older register audit/REMEDIATION_LOG.md still counts 25 open; the log in the audit package is the current count.',
       },
     ],
   },
@@ -743,16 +929,46 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'audit-package-contents',
         title: 'Scope, STRIDE threat model with a data-flow diagram, invariants, test results, known limits',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
-            label: 'Audit package',
-            href: repoDir('soroban/audit/package'),
+            label: 'Scope',
+            href: repoFile('soroban/audit/package/README.md'),
             kind: 'file',
-            caption: 'The package directory, one file per part.',
+            caption: 'One contract, the exact commit and files in scope, the build command, the wasm hashes up to v0.1.2, and what is out of scope.',
+          },
+          {
+            label: 'Threat model',
+            href: repoFile('soroban/audit/package/threat-model.md'),
+            kind: 'file',
+            caption: 'Assets, actors, a data-flow diagram with trust boundaries, then STRIDE per actor and per entrypoint.',
+          },
+          {
+            label: 'Invariants',
+            href: repoFile('soroban/audit/package/invariants.md'),
+            kind: 'file',
+            caption: 'The 22 invariants the contract must hold, mapped by name to the tests that hold them; two (INV-12, INV-21) have no committed test.',
+          },
+          {
+            label: 'Test results',
+            href: repoFile('soroban/audit/package/results.md'),
+            kind: 'file',
+            caption: 'Tests, coverage, mutation, fuzz and static analysis: numbers, dates and exact commands, with what is still missing.',
+          },
+          {
+            label: 'Known limits',
+            href: repoFile('soroban/audit/package/known-limits.md'),
+            kind: 'file',
+            caption: 'Eleven limits stated up front: no external audit, no upgrade, a permanent owner, Circle can freeze the USDC, and more.',
+          },
+          {
+            label: 'Remediation log',
+            href: repoFile('soroban/audit/package/remediation-log.md'),
+            kind: 'file',
+            caption: 'Every internal finding with its status on 2026-12-24: 28 fixed, 14 accepted, 20 open.',
           },
         ],
-        note: 'Missing: the directory on main with every part in it. A package is preparation for an audit and is not an audit.',
+        note: 'A package is preparation for an audit and is not an audit: no auditor has seen it, and it was not checked against the intake list of the Audit Bank. It describes the source at commit 1339c9c. Its hash table stops at v0.1.2 and its text still says the source under review is on testnet only: the attested v0.1.3 build of the same source (554219a7...) was uploaded to mainnet on 2026-12-24, after the package was written, and is recorded in the release record of item 2, not in the package. Two of the 22 invariants (INV-12, INV-21) have no committed test. 20 internal findings are still open (item 12), and all numbers come from one macOS arm64 machine.',
       },
     ],
   },
@@ -768,13 +984,19 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         status: 'in-progress',
         evidence: [
           {
+            label: 'Archive index',
+            href: repoFile('soroban/releases/tx-archive/INDEX.md'),
+            kind: 'file',
+            caption: 'The table of mainnet transactions kept: hash, ledger, close time, status, what each file stores and where it came from.',
+          },
+          {
             label: 'Mainnet archive',
             href: repoDir('soroban/releases/tx-archive/stellar'),
             kind: 'file',
-            caption: 'One JSON file per mainnet transaction we cite, named by its hash.',
+            caption: 'One JSON file per mainnet transaction we cite, named by its hash, with the raw envelope and result.',
           },
         ],
-        note: 'Read on 2026-12-24: the archive on main holds 20 mainnet transactions, and the three rent extensions of item 1 are not among them. Missing: those three and every mainnet hash a report of this release cites.',
+        note: 'Read on 2026-12-24: the archive holds 26 mainnet transactions, among them the three rent extensions of item 1 and the upload of the v0.1.3 code. Missing: the file for 546bfa8d... (an x402 sale of 2026-08-28, ledger 64155975), which the proof record cites in short form and the live settlement log lists. Three of the 26 files hold the envelope and result without the result meta; the index says which. A mainnet transaction made after this date is covered only once its own file is added.',
       },
       {
         id: 'archive-testnet',
@@ -782,13 +1004,19 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         status: 'in-progress',
         evidence: [
           {
+            label: 'Archive index',
+            href: repoFile('soroban/releases/tx-archive/INDEX.md'),
+            kind: 'file',
+            caption: 'The dated notes record the check of 2026-12-24 and that the announced reset did not happen; the table lists every testnet transaction kept.',
+          },
+          {
             label: 'Testnet archive',
             href: repoDir('soroban/releases/tx-archive/stellar-testnet'),
             kind: 'file',
-            caption: 'One JSON file per testnet transaction we cite, named by its hash.',
+            caption: 'One JSON file per testnet transaction we cite, named by its hash, with the raw envelope, result and result meta.',
           },
         ],
-        note: 'The archive is on main. Missing: a recorded check that every testnet hash we cite from before the reset announced for 2026-12-16 is in it.',
+        note: 'The archive holds 98 testnet transactions, and the index records the check of 2026-12-24 and that the reset announced for 2026-12-16 had not happened. Missing: files for the testnet transactions that the rehearsal reports of this release (reports/stellar-journey/rehearsals) and the paywall kit README cite, about 42; the recorded check does not read those files. They have to be archived within about a week of their ledgers, while the result meta is still served. Testnet transactions are test money and count toward no mainnet result.',
       },
     ],
   },
@@ -802,8 +1030,21 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
         id: 'external-audit-plan',
         title: 'Third-party audit of the vault contract',
         status: 'open',
-        evidence: [],
-        note: "Open, with its plan: apply for an SCF Build Award, then take the audit-ready package of item 13 through SDF's Audit Bank, which is available only to SCF-funded projects. Until then the contract is unaudited, and mainnet limits stay small.",
+        evidence: [
+          {
+            label: 'The plan, in the audit package',
+            href: `${repoFile('soroban/audit/package/known-limits.md')}#1-no-external-audit`,
+            kind: 'file',
+            caption: 'Section 1: the contract has had an internal review only, and the planned path is an SCF Build Award application and then the Audit Bank of SDF.',
+          },
+          {
+            label: 'What the auditor will receive',
+            href: repoFile('soroban/audit/package/README.md'),
+            kind: 'file',
+            caption: 'The audit-ready package of item 13; its first lines say it is not an audit and claims none.',
+          },
+        ],
+        note: "Open, with its plan: apply for an SCF Build Award, then take the audit-ready package of item 13 through SDF's Audit Bank, which is available only to SCF-funded projects. The application has not been submitted yet and no round or date is set. Until then the contract is unaudited, and the limits of our own mainnet vault stay small: vault CB5LYXFK... had a 1 USDC daily cap and a 0.25 USDC ceiling per payment when read on 2026-12-24.",
       },
     ],
   },
