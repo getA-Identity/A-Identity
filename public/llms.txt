@@ -123,7 +123,8 @@ Checks a payee before your agent pays and throws on DENY or WARN. Zero runtime d
 
 For sellers on Stellar: `@a-identity/stellar-paywall` 0.1.0, an open-source x402 paywall kit for an
 HTTP API paid per call in USDC (source: https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall).
-Built in the repository; publishing to npm is pending, so installing it by that name does not work yet.
+Published on npm on 2026-12-24 (https://www.npmjs.com/package/@a-identity/stellar-paywall/v/0.1.0);
+install it with `npm install @a-identity/stellar-paywall express`.
 
 ## Docs
 

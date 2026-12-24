@@ -104,7 +104,12 @@ export default function Status() {
     ask()
   }
 
+  // One read when the page opens and one each time the reader asks. The build stores a copy of
+  // this page for readers without scripts. That copy is taken with no backend behind it, so a
+  // read made there fails and would be stored as "read failed": the stored copy makes no read
+  // and keeps every line on "reading" (scripts/prerender.mjs sets the flag).
   useEffect(() => {
+    if ((window as unknown as { __A_IDENTITY_SNAPSHOT__?: boolean }).__A_IDENTITY_SNAPSHOT__ === true) return
     ask()
     return () => {
       turn.current += 1

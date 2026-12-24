@@ -4,14 +4,28 @@ The dated public record of the reference journey on Stellar: one owner, one vaul
 paid call, one refusal, one freeze, one withdrawal. Each report says what was reviewed,
 what ran, and what was found broken.
 
+> Note of 2026-12-24, late evening: after the fourth release of that day a redesigned
+> frontend replaced the pages of a-identity.xyz. The review of cycle 1 and the rows of the
+> broken list describe the pages that were live until then; the captures listed in section 7
+> of the cycle report show them. The evidence pages keep their addresses (/proof/stellar,
+> /stellar/readiness, /status, the legal pages, the vault page). The redesigned pages have
+> not been through a review cycle of their own.
+
 ## What is here
 
 | File | What it is | State on 2026-12-24 |
 | --- | --- | --- |
-| [2026-12-24-cycle-1.md](./2026-12-24-cycle-1.md) | Cycle 1: the review of every route, remote MCP tool, payment rail and price against the journey, and the step table. | Review done. Mainnet run NOT RUN YET: 0 of 7 steps have a mainnet transaction. |
-| [broken-list.md](./broken-list.md) | Everything found broken, confusing or unused, each with its fix, its removal, or `open`. | 29 rows found, 8 fixed or removed since the baseline, 10 older findings read again. |
+| [2026-12-24-cycle-1.md](./2026-12-24-cycle-1.md) | Cycle 1: the review of every route, remote MCP tool, payment rail and price against the journey, and the step table with the mainnet hashes. | Review done. Mainnet run 1 happened on 2026-12-24 and did not pass: 3 of 7 steps have complete mainnet transaction evidence (2, 4, 5), step 6 is half evidenced, step 7 was not run. A second mainnet run had not been made when this file was last updated (2026-12-24, 19:15 UTC). |
+| [broken-list.md](./broken-list.md) | Everything found broken, confusing or unused, each with its fix, its removal, or `open`. | 35 rows found on 2026-12-24 (29 in the review, 5 in and around run 1, 1 in the check of the update): 16 fixed, 6 fixed in one half, 1 by design, 12 open. 8 more fixed or removed since the baseline, 10 older findings read again. |
 | [pivot-decision-record.md](./pivot-decision-record.md) | What changed, what was removed, and which evidence drove it. | Draft for the founders' sign-off. |
+| [mainnet-runs/pubnet-2026-12-24-wallet-owner-run1.md](./mainnet-runs/pubnet-2026-12-24-wallet-owner-run1.md), with [the JSON beside it](./mainnet-runs/pubnet-2026-12-24-wallet-owner-run1.json) | Mainnet run 1, as the journey script wrote it: the owner signed in a browser wallet on the live site, the script signed the agent steps and read the owner's steps back from the ledger. Real USDC, at dust amounts. | Verdict FAIL at step 6b: the agent's payment after the freeze was rejected before any ledger took it, because of a fault in our script. Kept unedited. One line of it is wrong, see B-34 in the broken list. |
 | [rehearsals/testnet-2026-12-24.md](./rehearsals/testnet-2026-12-24.md) | The same steps with test money. | Does not count for the success metric. |
+| [rehearsals/testnet-2026-12-24-hardened-script.md](./rehearsals/testnet-2026-12-24-hardened-script.md), with [the JSON beside it](./rehearsals/testnet-2026-12-24-hardened-script.json) | The journey script after run 1, run on testnet in the mode where the script signs the owner steps too, with throwaway keys. A second run of the same kind is in [rehearsals/testnet-2026-12-24-hardened-script-2.md](./rehearsals/testnet-2026-12-24-hardened-script-2.md), with [its JSON](./rehearsals/testnet-2026-12-24-hardened-script-2.json). | Verdict PASS, all seven steps, both times. They ran with the retry of B-31 in the broken list. They do not run the corrected line of step 6b (B-30), which sits only in the wallet owner mode, so they are not a test of that fix. Rehearsals: they count for nothing in the success metric. |
+| [rehearsals/testnet-2026-12-24-wallet-owner-191145.md](./rehearsals/testnet-2026-12-24-wallet-owner-191145.md), with [the JSON beside it](./rehearsals/testnet-2026-12-24-wallet-owner-191145.json) | The rehearsal of 2026-12-24 at 19:11 UTC in wallet owner mode, the mode that runs the corrected line of step 6b: the fixed script was the agent, and a throwaway testnet key played the owner from outside the script (no browser wallet was used, although the file carries that mode's fixed wording). | Verdict PASS. Step 6b, the payment held from before the freeze, was refused on the ledger with `Frozen`: [cfa55384...](https://stellar.expert/explorer/testnet/tx/cfa55384ad2bdbb6bc17399f295f725a346253baf4c1c49b5045c1653d099277) (testnet). A rehearsal in test money: it counts for nothing toward the mainnet journey. |
+
+The folder `rehearsals/` also holds the other testnet records of 2026-12-24; none of them
+counts for the metric. The folder `mainnet-runs/` holds one pair of files per mainnet run,
+named for its day and its run number.
 
 ## The reference journey
 
@@ -27,7 +41,9 @@ what ran, and what was found broken.
 
 - **Mainnet only counts.** A step is "pass" only with a Stellar mainnet transaction hash that
   opens on stellar.expert. A testnet transaction, a simulation, or a "pass" without a hash
-  counts as nothing. Until an owner signs on mainnet, the row says NOT RUN YET.
+  counts as nothing. A step that was not run says NOT RUN, and a step whose transaction
+  never reached a ledger says so and carries no link. A step that is a read by nature (the
+  wallet connection, the payee check) has no hash, and its row says that too.
 - **A refusal is a failed transaction on purpose.** The red badge on stellar.expert, with
   the vault's typed error, is the evidence. Each such link carries a one-line caption.
 - **Nothing found is left out.** An item without a fix stays in the broken list as `open`.
@@ -35,6 +51,8 @@ what ran, and what was found broken.
   cycle 1 review ran on 2026-12-24, and the file is named for the day it ran.
 - **`in progress` is not `fixed`.** A row is flipped only after the fix is on `main` and its
   result was checked.
+- **A failed run stays.** The report of a run that did not pass is kept as the script wrote
+  it, next to the later ones.
 
 ## How to check a report
 

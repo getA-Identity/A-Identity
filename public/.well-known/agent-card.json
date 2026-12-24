@@ -260,7 +260,7 @@
       "name": "stellar-paywall",
       "endpoint": "https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall",
       "version": "0.1.0",
-      "description": "@a-identity/stellar-paywall, an open-source x402 paywall kit for selling an HTTP API per call in USDC on Stellar. Version 0.1.0 is built in the repository; publishing to npm is pending, so installing it by that name does not work yet. Guide: https://a-identity.mintlify.site/chains/stellar-paywall."
+      "description": "@a-identity/stellar-paywall, an open-source x402 paywall kit for selling an HTTP API per call in USDC on Stellar. Version 0.1.0 was published on npm on 2026-12-24 (https://www.npmjs.com/package/@a-identity/stellar-paywall/v/0.1.0); install it with npm install @a-identity/stellar-paywall express. Guide: https://a-identity.mintlify.site/chains/stellar-paywall."
     },
     {
       "name": "stellar-readiness",

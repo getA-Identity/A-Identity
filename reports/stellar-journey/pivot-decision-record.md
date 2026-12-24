@@ -55,20 +55,29 @@ From the SOW 2 interviews and site numbers, as quoted in the SOW's problem state
 
 From the repository and the live services:
 
-- Every recorded mainnet sale on our Stellar rail was paid by our own buyer account;
-  external payers on Stellar mainnet read 0 on 2026-12-24 (`GET /api/x402/stellar/proof`).
+- Every recorded mainnet sale on our Stellar rail was paid by us: two by our own buyer
+  account and one, the purchase of mainnet run 1 on 2026-12-24, from the run 1 vault, which
+  is ours. No payer outside the team has paid on Stellar mainnet
+  (`GET /api/x402/stellar/proof`; read at 18:17 UTC on 2026-12-24 that answer counted the
+  run 1 vault as external, which is wrong: see [the broken list](./broken-list.md), row
+  B-08).
 - The parts removed on 2026-12-23 were on no customer's path that the repository records:
   the NEAR entry was a hackathon submission, and the X Layer listing had been closed
   since 2026-09-26.
 
 ## What this record does not show
 
-- **No evidence from a mainnet journey run.** The SOW planned the pivot on what customers
-  used in cycle 1. Cycle 1 has not run on mainnet, so this record rests on the SOW 2
-  interviews, the site numbers and the repository, and not on new customer use.
-- **The counts did not all go down.** On 2026-12-24 the site declares 55 route paths (12 of
-  them redirects) and the remote MCP server 23 tools. The cut is in the menus and the
-  removed code. See [the broken list](./broken-list.md), rows B-24 to B-26.
+- **No evidence from customer use in a mainnet journey run.** The SOW planned the pivot on
+  what customers used in cycle 1. Cycle 1 has run on mainnet once, after the changes this
+  record lists: run 1 on 2026-12-24, a team run, with verdict FAIL (see
+  [the cycle 1 report](./2026-12-24-cycle-1.md), section 1). No customer has run the
+  journey, so this record rests on the SOW 2 interviews, the site numbers and the
+  repository, and not on new customer use.
+- **The counts did not all go down.** At the review of 2026-12-24 the site declared 55
+  route paths (12 of them redirects); after the fixes of this cycle the count is 59 (11 of
+  them redirects), see section 3 of [the cycle 1 report](./2026-12-24-cycle-1.md). The
+  remote MCP server exposes 23 tools. The cut is in the menus and the removed code. See
+  [the broken list](./broken-list.md), rows B-24 to B-26.
 - **The price model.** One price model is to be shown everywhere; that decision is dated
   30.12.2026 and is not in this draft.
 

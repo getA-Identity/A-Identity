@@ -1,0 +1,89 @@
+{
+  "hash": "546bfa8d1d20ce2e4b80b9cd61f40cee0788cbbb0630e26f776309fe092570e0",
+  "chainId": "stellar",
+  "network": "stellar:pubnet",
+  "ledger": 64155975,
+  "createdAt": "2026-08-28T00:47:50.000Z",
+  "status": "success",
+  "resultCode": {
+    "tx": "txSuccess",
+    "inner": null,
+    "operations": [
+      "invokeHostFunctionSuccess"
+    ],
+    "contractError": null
+  },
+  "sourceAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+  "feeAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+  "feeChargedStroops": "23479",
+  "envelopeXdr": "AAAAAgAAAADWBLNdxCM0ZdXL6kZoyfL0jjp5NjZwWvs5mPr+TNwy5gAAhPMD0iPkAAAABwAAAAEAAAAAAAAAAAAAAABqkNtoAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABre/OWa7lKWj3YGHUlMJSW3Vln6QpamX0me8p5WR35JYAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAAAAAAAD2DtxagDleyjG7Iy9ucZBJgLeDaTtWYCFqG+Mgk85wUAAAASAAAAAAAAAAAiL7ihDAWU9btYkfPOeE6Yx4wFG0yDygzPyPT0gLQT2AAAAAoAAAAAAAAAAAAAAAAAACcQAAAAAQAAAAEAAAAAAAAAAA9g7cWoA5XsoxuyMvbnGQSYC3g2k7VmAhahvjIJPOcFUVTbccFDdwAD0vGpAAAAEAAAAAEAAAABAAAAEQAAAAEAAAACAAAADwAAAApwdWJsaWNfa2V5AAAAAAANAAAAIA9g7cWoA5XsoxuyMvbnGQSYC3g2k7VmAhahvjIJPOcFAAAADwAAAAlzaWduYXR1cmUAAAAAAAANAAAAQNey2lPOBz7j6RWZPnLmUfBmRrWIRoL6r8u8Hf4C/p3KVlXDcPGqfJU+BhgZlJf7PLIRyjgyf/Bl/4bCI/6btQMAAAAAAAAAAa3vzlmu5Slo92Bh1JTCUlt1ZZ+kKWpl9JnvKeVkd+SWAAAACHRyYW5zZmVyAAAAAwAAABIAAAAAAAAAAA9g7cWoA5XsoxuyMvbnGQSYC3g2k7VmAhahvjIJPOcFAAAAEgAAAAAAAAAAIi+4oQwFlPW7WJHzznhOmMeMBRtMg8oMz8j09IC0E9gAAAAKAAAAAAAAAAAAAAAAAAAnEAAAAAAAAAABAAAAAAAAAAIAAAAAAAAAAA9g7cWoA5XsoxuyMvbnGQSYC3g2k7VmAhahvjIJPOcFAAAABgAAAAGt785ZruUpaPdgYdSUwlJbdWWfpClqZfSZ7ynlZHfklgAAABQAAAABAAAAAwAAAAEAAAAAD2DtxagDleyjG7Iy9ucZBJgLeDaTtWYCFqG+Mgk85wUAAAABVVNEQwAAAAA7mRE4Dv6Yi6CokA6xz+RPNm99vpRr7QdyQPf2JN8VxQAAAAEAAAAAIi+4oQwFlPW7WJHzznhOmMeMBRtMg8oMz8j09IC0E9gAAAABVVNEQwAAAAA7mRE4Dv6Yi6CokA6xz+RPNm99vpRr7QdyQPf2JN8VxQAAAAYAAAAAAAAAAA9g7cWoA5XsoxuyMvbnGQSYC3g2k7VmAhahvjIJPOcFAAAAFVFU23HBQ3cAAAAAAAAL1jAAAAF4AAABNAAAAAAAAINjAAAAAUzcMuYAAABAePTg1lxTCO7sHEC+ew3axXXpLs0gvYKRZG3OSIj3tfki7cmUt+hy5dKY0cEFYeaDCr/bKAAhXLO1iUIdXQHbAA==",
+  "resultXdr": "AAAAAAAAW7cAAAAAAAAAAQAAAAAAAAAYAAAAAGNP1elL4aeR724+VJqCTfA8KReWDSpDJS76YiwoStF/AAAAAA==",
+  "resultMetaXdr": null,
+  "metaFrom": null,
+  "metaNote": "Horizon does not serve result meta, and Soroban RPC no longer holds this transaction (it keeps about a week).",
+  "feeMetaXdr": "AAAAAgAAAAMD0u7qAAAAAAAAAADWBLNdxCM0ZdXL6kZoyfL0jjp5NjZwWvs5mPr+TNwy5gAAAAAA4xCdA9Ij5AAAAAYAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAAPS7uoAAAAAapDNPAAAAAAAAAABA9LxRwAAAAAAAAAA1gSzXcQjNGXVy+pGaMny9I46eTY2cFr7OZj6/kzcMuYAAAAAAOKM1gPSI+QAAAAGAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAwAAAAAD0u7qAAAAAGqQzTwAAAAA",
+  "feeMetaFrom": "horizon",
+  "fetchedFrom": "horizon",
+  "explorer": "https://stellar.expert/explorer/public/tx/546bfa8d1d20ce2e4b80b9cd61f40cee0788cbbb0630e26f776309fe092570e0",
+  "archivedAt": "2026-12-24T18:16:55.518Z",
+  "caption": "Second x402 sale on Stellar mainnet, settled by the production deployment on 2026-08-28 (0.001 USDC, internal: our own buyer)",
+  "deliverable": null,
+  "decoded": {
+    "hash": "546bfa8d1d20ce2e4b80b9cd61f40cee0788cbbb0630e26f776309fe092570e0",
+    "innerHash": null,
+    "status": "success",
+    "resultCode": {
+      "tx": "txSuccess",
+      "inner": null,
+      "operations": [
+        "invokeHostFunctionSuccess"
+      ],
+      "contractError": null
+    },
+    "sourceAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+    "feeAccount": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+    "feeBump": false,
+    "feeChargedStroops": "23479",
+    "operations": [
+      {
+        "type": "invokeHostFunction",
+        "source": null,
+        "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+        "function": "transfer",
+        "args": [
+          "GAHWB3OFVABZL3FDDOZDF5XHDECJQC3YG2J3KZQCC2Q34MQJHTTQK45W",
+          "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+          "10000"
+        ]
+      }
+    ],
+    "auth": [
+      {
+        "credential": "address",
+        "address": "GAHWB3OFVABZL3FDDOZDF5XHDECJQC3YG2J3KZQCC2Q34MQJHTTQK45W",
+        "nonce": "5860550296736069376",
+        "signatureExpirationLedger": 64156073,
+        "rootInvocation": {
+          "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+          "function": "transfer",
+          "subInvocations": 0
+        },
+        "contextRuleIds": null,
+        "signers": [
+          {
+            "kind": "account-ed25519",
+            "verifier": null,
+            "publicKeyHex": "0f60edc5a80395eca31bb232f6e71904980b783693b5660216a1be32093ce705",
+            "credentialIdHex": null,
+            "address": "GAHWB3OFVABZL3FDDOZDF5XHDECJQC3YG2J3KZQCC2Q34MQJHTTQK45W",
+            "signatureLength": 64,
+            "webauthn": null
+          }
+        ],
+        "authDigestHex": "39631ad56f51a0ed192f81f9fd76d9f92f50cd03f5fe846ea4a6dc4f55c57169"
+      }
+    ],
+    "summary": "Called transfer on CCW67T...MI75. Authorized by address GAHWB3...K45W with the account key GAHWB3...K45W. Fee 0.0023479 XLM paid by GDLAJM...NO4S. It succeeded.",
+    "caveats": []
+  }
+}

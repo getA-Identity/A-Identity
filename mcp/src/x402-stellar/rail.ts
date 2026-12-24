@@ -994,6 +994,21 @@ const KNOWN_INTERNAL_PAYERS = [
   // Its seed lives only in that job's Actions secret. It pays our own testnet route once a
   // week with the stock @x402 packages: our test, not an outside payer.
   'GDWUX4SULLEJ4NM4SKWLZTGPA2LPQGHBEPHDT6J32ZEKEGCFG3MZEC4C',
+  // The founder's own vault of the mainnet journey (2026-12-24), created from the live site
+  // with a browser wallet. A vault pays as a contract, so the payer of the check it paid for
+  // and redeemed (76fc2da9...) is this C... address. Without this entry the proof endpoint
+  // would count our own journey payment as an outside payer, which it is not.
+  'CCDUKAAC7UEBVW7YH6IUBFKBPAVKRHQAUADHKSJQNNDSJ655LLKKTIIQ',
+  // The testnet vaults of the two rehearsals that proved the hardened journey script the
+  // same evening (reports/stellar-journey/rehearsals/testnet-2026-12-24-hardened-script.md
+  // and the run after the caption fix). Throwaway keys of our own, one settlement each.
+  'CDU7BAMZEHOAGHDAPRXKPPURWVPC4HARSZS4JEYUN4TRHF2FDSPMJ2GG',
+  'CBEFUUCYFK4F5EBM5KUT6ERFFH72JT7TSO72I5XFTGV6BNAAB2ZJRRHO',
+  // The testnet vault of the wallet owner rehearsal of 2026-12-24 at 19:11 UTC
+  // (reports/stellar-journey/rehearsals/testnet-2026-12-24-wallet-owner-191145.md): the
+  // journey script in wallet owner mode as the agent, and a throwaway testnet key of our own
+  // playing the owner from outside the script. One settlement, in test money.
+  'CDH2IOLNSOFFDA25RTCFMEADBJKFEZIXAGTHBZMBXZDENJ7S5HGOX2XD',
 ]
 
 /**

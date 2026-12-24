@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "A-Identity",
-  "description": "Trust oracle for AI agents: verify an agent's on-chain identity, KYA status, 0-1000 reputation and ALLOW / WARN / DENY risk verdict before paying it, one agent or fifty at a time, and check any Algorand address before you pay it, sold per call over x402. On Stellar, GET /api/stellar/payee-check answers ALLOW, WARN or DENY on a G or C address before you pay it, and @a-identity/stellar-paywall 0.1.0 (built, npm publishing pending) is the open-source kit for selling an API the same way.",
+  "description": "Trust oracle for AI agents: verify an agent's on-chain identity, KYA status, 0-1000 reputation and ALLOW / WARN / DENY risk verdict before paying it, one agent or fifty at a time, and check any Algorand address before you pay it, sold per call over x402. On Stellar, GET /api/stellar/payee-check answers ALLOW, WARN or DENY on a G or C address before you pay it, and @a-identity/stellar-paywall 0.1.0 (on npm since 2026-12-24) is the open-source kit for selling an API the same way.",
   "url": "https://a-identity.xyz",
   "website": "https://a-identity.xyz",
   "documentation": "https://a-identity.mintlify.site",

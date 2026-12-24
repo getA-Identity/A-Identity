@@ -1,0 +1,31 @@
+{
+  "note": "The record of one AgentSpendPolicy vault on Stellar pubnet (mainnet): the vault of run 1 of the reference journey, created on 2026-12-24 by its owner, the founder, with a browser wallet on the live vault page. Written by hand from ledger reads. mcp/scripts/stellar-deploy-vault.mjs did not create this vault and did not write this file, so the fields that script takes from its own run (the salt, the deployer, the fees charged) are left out. The record is here so that the vault counts as a published vault: the alert job, the weekly rent watch and the calendar read every vault a record in this directory names.",
+  "version": "v0.1.3",
+  "network": "stellar:pubnet",
+  "chainId": "stellar",
+  "passphrase": "Public Global Stellar Network ; September 2015",
+  "wasm": {
+    "sha256": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf"
+  },
+  "uploadTx": null,
+  "createTx": {
+    "txHash": "fd93f7e375e3b06135df872f45bfb9d1ac45432b3f82a5c715af6624a6035778",
+    "ledger": 66168634,
+    "closedAt": "2026-12-24T17:49:59Z"
+  },
+  "contractId": "CCDUKAAC7UEBVW7YH6IUBFKBPAVKRHQAUADHKSJQNNDSJ655LLKKTIIQ",
+  "ledger": 66168634,
+  "owner": "GCX3NHMIXQPY2NEWS2HQB2I6CIEWDIEM65LZJ4OOYHRPLKAKGXWVGLAW",
+  "ownerKind": "account",
+  "operator": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+  "tokenSymbol": "USDC",
+  "dailyCap": "100000",
+  "autoApproveMax": "100000",
+  "notes": [
+    "The owner GCX3NHMI... is the founder's browser wallet account. The operator GDLAJM25... is our pubnet operator account, which holds the agent key of this vault.",
+    "uploadTx is null because creating this vault uploaded nothing: the v0.1.3 code was already on the ledger, and its upload is recorded in pubnet-v0.1.3-2026-12-24.json.",
+    "dailyCap and autoApproveMax are the limits in force after the owner's set_policy call of the same day: 0.01 USDC a day and 0.01 USDC per payment, with the allowlist on. The owner deposited 0.05 USDC that day. Amounts are token base units at 7 decimals.",
+    "Mainnet, real USDC at dust amounts. Run 1 of the journey ended with verdict FAIL at step 6b (reports/stellar-journey/mainnet-runs/pubnet-2026-12-24-wallet-owner-run1.md). Read on Horizon on 2026-12-24 at 19:15 UTC, the vault was frozen and held 0.049 USDC, which is the owner's.",
+    "This record was added after the vault's set_policy call and its freeze of 2026-12-24, so the alert job raised no alert for those two calls when they happened. It watches the vault from its first run after this record is on the default branch."
+  ]
+}
