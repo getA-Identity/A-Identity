@@ -167,11 +167,14 @@ export function createBudgetPersistence(deps: BudgetPersistenceDeps): BudgetPers
 
     status() {
       const persistent = backend === 'postgres' && hydrated && lastWriteOk !== false
+      // The note is printed on a public page, so it says that a read or a write failed and
+      // never repeats the driver's own words (a database host, user or name can be in
+      // them). Those are in `lastError`, which no view publishes, and in the server log.
       const note = !hydrated
-        ? `The stored counters have not been read${lastError ? ` (${lastError})` : ' yet'}, so the budgets count from this process's start and a restart would reset them.`
+        ? `The stored counters have not been read${lastError ? ' (the last read of the store failed; the reason is in the server log)' : ' yet'}, so the budgets count from this process's start and a restart would reset them.`
         : backend === 'postgres'
           ? lastWriteOk === false
-            ? `The counters were read from Postgres at start, and the last write failed (${lastError ?? 'no reason given'}), so a restart now would lose what was counted since.`
+            ? 'The counters were read from Postgres at start, and the last write failed (the reason is in the server log), so a restart now would lose what was counted since.'
             : 'The counters are kept in Postgres (table passkey_budgets), read at start and written after every change, so a restart does not reset them. One instance: two would overwrite each other.'
           : 'The counters are kept in a local file because DATABASE_URL is unset. That survives a process restart on the same disk and is lost on a redeploy to a fresh one, so it is not reported as persistent.'
       return { backend, hydrated, hydratedAt, lastWriteOk, lastWriteAt, lastError, persistent, note }

@@ -113,6 +113,8 @@ export type PasskeyRouteDeps = {
   /** How long to wait before each further attempt at a live read the relay decides on. Tests
    *  pass [] for one attempt, or zeros to count the attempts without waiting. */
   relayReadRetryWaitsMs?: number[]
+  /** How long one readiness read of the status endpoint may take. Tests pass a few milliseconds. */
+  readinessReadTimeoutMs?: number
 }
 
 /**
@@ -144,6 +146,31 @@ type ReadinessReads = {
   verifier: NonNullable<Parameters<typeof passkeyStatusView>[1]['verifier']>
 }
 const readinessReads = new Map<string, ReadinessReads>()
+
+/**
+ * How long one readiness read may take before it is reported as not answered. The RPC
+ * handle carries no timeout of its own, and the status endpoint is what the page waits for
+ * before it enables anything, on testnet as well: without this bound an RPC host that
+ * accepts a connection and never answers would hold every page load open with it.
+ */
+const READINESS_READ_TIMEOUT_MS = 8_000
+
+/** The promise's own answer, or a rejection once `ms` have passed without one. */
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`no answer within ${ms} ms`)), ms)
+    p.then(
+      (v) => {
+        clearTimeout(t)
+        resolve(v)
+      },
+      (e) => {
+        clearTimeout(t)
+        reject(e)
+      },
+    )
+  })
+}
 
 /** How long we wait for the relayer. Testnet retries inside Channels can take minutes. */
 const RELAYER_TIMEOUT_MS = 150_000
@@ -275,12 +302,21 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
     if (deps.accounts) reads = undefined
     if (sa && mayRead && (!reads || Date.now() - reads.at > READINESS_READ_TTL_MS)) {
       const reader = accountsFor(chain)
-      const why = (e: unknown) => (e instanceof Error ? e.message : String(e))
+      // One line and bounded in length: this text is printed on a public page.
+      const why = (e: unknown) => oneLine(e)
+      const bound = deps.readinessReadTimeoutMs ?? READINESS_READ_TIMEOUT_MS
+      // Started inside a promise chain, so a reader that throws before it returns a promise
+      // is a failed read like any other and never a 500.
+      const read = <T>(fn: () => Promise<T>) =>
+        within(Promise.resolve().then(fn), bound).then(
+          (value) => ({ ok: true as const, value }),
+          (e) => ({ ok: false as const, reason: why(e) }),
+        )
       const [accountCode, verifier] = await Promise.all([
-        reader.readWasm
-          ? reader.readWasm(sa.wasmHash, env).then((value) => ({ ok: true as const, value }), (e) => ({ ok: false as const, reason: why(e) }))
+        typeof reader.readWasm === 'function'
+          ? read(() => (reader.readWasm as NonNullable<SmartAccountReader['readWasm']>).call(reader, sa.wasmHash, env))
           : Promise.resolve({ ok: false as const, reason: 'this reader cannot read a code entry by hash' }),
-        reader.readCode(sa.webauthnVerifier, env).then((value) => ({ ok: true as const, value }), (e) => ({ ok: false as const, reason: why(e) })),
+        read(() => reader.readCode(sa.webauthnVerifier, env)),
       ])
       reads = { at: Date.now(), accountCode, verifier }
       // Only a full answer is reused; a failed read is asked again on the next request.
