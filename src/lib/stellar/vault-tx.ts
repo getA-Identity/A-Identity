@@ -518,3 +518,266 @@ export async function wasmIsLive(input: { rpcUrls: readonly string[]; wasmHash: 
     return { live: Boolean(entry) && (liveUntilLedger === null || liveUntilLedger >= got.latestLedger), liveUntilLedger, latestLedger: got.latestLedger }
   })
 }
+
+// -- adding money: one transfer of the network's USDC into a vault, signed by the sender --
+
+/**
+ * The most one deposit made from this page may carry on a real-money network, in token
+ * units. A test network has no ceiling. It is a limit of this page and not of the ledger:
+ * the token contract lets any account send any amount to a vault.
+ */
+export const REAL_MONEY_DEPOSIT_CEILING = '1'
+
+/** The ceiling for one deposit on a network, in token units, or null where there is none. */
+export function depositCeiling(build: StellarVaultBuild): string | null {
+  return build.realMoney ? REAL_MONEY_DEPOSIT_CEILING : null
+}
+
+/**
+ * What the ledger says an account holds of a token. An account with no trustline is a real
+ * answer with its own state: it is not a failed read, and it is not shown as a number.
+ */
+export type TokenBalance = { state: 'read'; raw: bigint } | { state: 'no_trustline' }
+
+export type DepositRefusalCode =
+  | 'no_token'
+  | 'bad_vault'
+  | 'bad_depositor'
+  | 'bad_amount'
+  | 'zero_amount'
+  | 'over_ceiling'
+  | 'wallet_network_unknown'
+  | 'wrong_network'
+  | 'balance_unread'
+  | 'no_trustline'
+  | 'insufficient_balance'
+
+export type DepositInput = {
+  /** The row of the generated build table for the network the vault is on. */
+  build: StellarVaultBuild
+  /** The vault contract the money goes to. */
+  vault: string
+  /** The connected account: the sender, the transaction source and the fee payer. */
+  depositor: string
+  /** The vault's owner, when it is known. It refuses nothing; it only tells a stranger apart. */
+  owner?: string | null
+  /** Token units as typed, e.g. "0.05". */
+  amount: string
+  /** The network the wallet reported (CAIP-2, or whatever it named); null when it reported none. */
+  walletNetwork: string | null
+  /** The sender's balance as read from the ledger; null when that read failed. */
+  balance: TokenBalance | null
+}
+
+export type DepositPlan = {
+  network: string
+  networkPassphrase: string
+  realMoney: boolean
+  token: { symbol: string; address: string; decimals: number }
+  vault: string
+  depositor: string
+  amountRaw: bigint
+  /** The amount as the decimal a person reads. */
+  amount: string
+  /** False when the vault's owner is known and is someone else; null when it is not known. */
+  depositorIsOwner: boolean | null
+}
+
+export type DepositRefusal = { ok: false; code: DepositRefusalCode; reason: string }
+
+export type DepositPlanResult = { ok: true; plan: DepositPlan } | DepositRefusal
+
+type DepositToken = { symbol: string; address: string; decimals: number }
+
+/** The one sentence that states the real-money ceiling, for the form and the refusal alike. */
+export function depositCeilingSentence(build: StellarVaultBuild): string | null {
+  const ceiling = depositCeiling(build)
+  return ceiling === null ? null : `On mainnet this page adds at most ${ceiling} ${build.token?.symbol ?? 'USDC'} in one deposit.`
+}
+
+/** The amount in base units, or why it cannot be sent: not a plain decimal, not above zero, above the ceiling. */
+function depositAmount(build: StellarVaultBuild, token: DepositToken, text: string): { ok: true; raw: bigint } | DepositRefusal {
+  const typed = text.trim()
+  const raw = parseUnits(typed, token.decimals)
+  if (raw === null) {
+    if (/^-\d+(\.\d+)?$/.test(typed)) return { ok: false, code: 'zero_amount', reason: 'The amount must be above zero.' }
+    return { ok: false, code: 'bad_amount', reason: `Enter the amount as a plain number with at most ${token.decimals} decimal places, for example 0.05.` }
+  }
+  if (raw <= 0n) return { ok: false, code: 'zero_amount', reason: 'The amount must be above zero.' }
+  const ceiling = depositCeiling(build)
+  if (ceiling !== null) {
+    const max = parseUnits(ceiling, token.decimals)
+    if (max === null) return { ok: false, code: 'over_ceiling', reason: 'The deposit limit recorded for this network cannot be read, so nothing was built.' }
+    if (raw > max) return { ok: false, code: 'over_ceiling', reason: depositCeilingSentence(build) ?? 'That is above what this page adds in one deposit.' }
+  }
+  return { ok: true, raw }
+}
+
+/** Why what the sender holds does not cover the amount, or null when it does. An unread balance never covers anything. */
+function depositBalanceProblem(token: DepositToken, balance: TokenBalance | null, amountRaw: bigint): DepositRefusal | null {
+  if (balance === null)
+    return { ok: false, code: 'balance_unread', reason: `The ${token.symbol} balance of the sending account could not be read from the ledger, so nothing was built. Read it again first.` }
+  if (balance.state === 'no_trustline')
+    return { ok: false, code: 'no_trustline', reason: `The sending account has no ${token.symbol} trustline on this network, so it holds no ${token.symbol} to add.` }
+  if (balance.raw < amountRaw)
+    return {
+      ok: false,
+      code: 'insufficient_balance',
+      reason: `The sending account holds ${formatUnits(balance.raw, token.decimals)} ${token.symbol}, which is less than the ${formatUnits(amountRaw, token.decimals)} ${token.symbol} entered.`,
+    }
+  return null
+}
+
+/**
+ * What is wrong with the amount in the field, for a form to say while a person types: the
+ * same amount and balance checks the plan runs, and nothing about the wallet. Pass
+ * `balance: undefined` while the balance has not been read yet; the balance is then not
+ * judged here, and the plan still refuses a deposit whose balance it cannot read.
+ */
+export function depositFieldProblem(input: { build: StellarVaultBuild; amount: string; balance: TokenBalance | null | undefined }): DepositRefusal | null {
+  const { build } = input
+  if (!build.token || !isContractId(build.token.address)) return { ok: false, code: 'no_token', reason: 'No USDC contract is recorded for this network, so nothing can be added here.' }
+  const amount = depositAmount(build, build.token, input.amount)
+  if (!amount.ok) return amount
+  return input.balance === undefined ? null : depositBalanceProblem(build.token, input.balance, amount.raw)
+}
+
+/**
+ * Everything that must hold before a deposit is built, checked in the order a person can fix
+ * it: the amount first, then the wallet, then what the sender holds. Anyone may add money to
+ * a vault, so the sender is never required to be the owner. A balance that could not be read
+ * refuses the deposit: an unread balance is not a zero and not a yes.
+ */
+export function planDeposit(input: DepositInput): DepositPlanResult {
+  const { build } = input
+  const refuse = (code: DepositRefusalCode, reason: string): DepositPlanResult => ({ ok: false, code, reason })
+
+  if (!build.token || !isContractId(build.token.address)) return refuse('no_token', 'No USDC contract is recorded for this network, so nothing can be added here.')
+  const token = build.token
+  const vault = input.vault.trim()
+  if (!isContractId(vault)) return refuse('bad_vault', 'The vault must be a contract id (C...).')
+  const depositor = input.depositor.trim()
+  if (!isAccountId(depositor)) return refuse('bad_depositor', 'The sending account must be a Stellar account (G...).')
+
+  const amount = depositAmount(build, token, input.amount)
+  if (!amount.ok) return amount
+  const amountRaw = amount.raw
+
+  if (input.walletNetwork === null) return refuse('wallet_network_unknown', 'The wallet does not report which network it is on, so nothing was built.')
+  if (input.walletNetwork !== build.caip2)
+    return refuse('wrong_network', `The wallet is not on this vault's network (Stellar ${build.realMoney ? 'mainnet' : 'testnet'}). Switch the wallet's network, then try again.`)
+
+  const short = depositBalanceProblem(token, input.balance, amountRaw)
+  if (short) return short
+
+  const owner = input.owner?.trim() || null
+  return {
+    ok: true,
+    plan: {
+      network: build.caip2,
+      networkPassphrase: build.networkPassphrase,
+      realMoney: build.realMoney,
+      token,
+      vault,
+      depositor,
+      amountRaw,
+      amount: formatUnits(amountRaw, token.decimals),
+      depositorIsOwner: owner === null ? null : owner === depositor,
+    },
+  }
+}
+
+/** The token's transfer arguments, in its own order: from, to, amount. */
+export function depositArgs(plan: DepositPlan): xdr.ScVal[] {
+  return [addr(plan.depositor), addr(plan.vault), i128(plan.amountRaw)]
+}
+
+/**
+ * The unsimulated deposit: one call of transfer(from, to, amount) on the network's USDC
+ * contract, with the sender as the transaction source. The source is the `from` address, so
+ * the sender's signature on the envelope is the authorization the token asks for. A source
+ * that is not the plan's sender is refused, and so is an amount above the real-money ceiling
+ * even when the plan object was built by hand.
+ */
+export function buildDepositTx(plan: DepositPlan, source: SourceAccount): Transaction {
+  if (source.accountId !== plan.depositor) throw new Error('The deposit must be sourced by the sending account itself.')
+  if (!isContractId(plan.vault)) throw new Error('The vault must be a contract id (C...).')
+  if (plan.amountRaw <= 0n) throw new Error('The amount must be above zero.')
+  if (plan.realMoney) {
+    const max = parseUnits(REAL_MONEY_DEPOSIT_CEILING, plan.token.decimals)
+    if (max === null || plan.amountRaw > max) throw new Error(`On mainnet this page adds at most ${REAL_MONEY_DEPOSIT_CEILING} ${plan.token.symbol} in one deposit.`)
+  }
+  return new TransactionBuilder(new Account(source.accountId, source.sequence), {
+    fee: BASE_FEE_STROOPS,
+    networkPassphrase: plan.networkPassphrase,
+  })
+    .addOperation(new Contract(plan.token.address).call('transfer', ...depositArgs(plan)))
+    .setTimeout(TX_TIMEOUT_SECONDS)
+    .build()
+}
+
+/**
+ * The token contract's own typed errors a transfer can meet, by number. They are the Stellar
+ * Asset Contract's numbers, not the vault's: 10 there is a balance too low, while 10 in
+ * VAULT_ERROR_NAMES is something else. Both were read back from testnet on 2026-12-24.
+ */
+export const TOKEN_ERROR_NAMES: Record<number, string> = {
+  10: 'BalanceError',
+  13: 'TrustlineMissingError',
+}
+
+/** One sentence for a transfer the token contract refused in simulation. */
+export function tokenRefusalReason(errorCode: number, symbol: string): string {
+  if (errorCode === 10) return `The ${symbol} contract refused this transfer in simulation: the sending account does not hold that much ${symbol}. Nothing was signed.`
+  if (errorCode === 13) return `The ${symbol} contract refused this transfer in simulation: the sending account has no ${symbol} trustline. Nothing was signed.`
+  return `The ${symbol} contract refused this transfer in simulation (token error ${errorCode}). Nothing was signed.`
+}
+
+/**
+ * prepareVaultTx for a deposit: load the sender's account, simulate the transfer, assemble
+ * the envelope the wallet will be shown. A typed refusal here comes from the TOKEN contract,
+ * so it is named from the token's errors and never from the vault's table.
+ */
+export async function prepareDepositTx(input: { rpcUrls: readonly string[]; plan: DepositPlan }): Promise<PreparedDirectTx> {
+  const { plan } = input
+  try {
+    return await prepareVaultTx({
+      rpcUrls: input.rpcUrls,
+      networkPassphrase: plan.networkPassphrase,
+      source: plan.depositor,
+      build: (source) => buildDepositTx(plan, source),
+    })
+  } catch (e) {
+    if (e instanceof DirectTxError && e.code === 'refused' && typeof e.errorCode === 'number')
+      throw new DirectTxError('refused', tokenRefusalReason(e.errorCode, plan.token.symbol), {
+        errorCode: e.errorCode,
+        errorName: TOKEN_ERROR_NAMES[e.errorCode] ?? `token error ${e.errorCode}`,
+      })
+    throw e
+  }
+}
+
+/**
+ * An account's balance of a token, read from the ledger by simulating the token's balance()
+ * view. The Stellar Asset Contract answers its error 13 for an account with no trustline,
+ * which is returned as that state. Anything else that is not a number is thrown, so a read
+ * that failed is never shown as zero.
+ */
+export async function readTokenBalance(input: { rpcUrls: readonly string[]; networkPassphrase: string; token: string; account: string }): Promise<TokenBalance> {
+  return withRpc(input.rpcUrls, async (server) => {
+    const tx = new TransactionBuilder(new Account(READ_SOURCE, '0'), { fee: BASE_FEE_STROOPS, networkPassphrase: input.networkPassphrase })
+      .addOperation(new Contract(input.token).call('balance', addr(input.account)))
+      .setTimeout(30)
+      .build()
+    const sim = await server.simulateTransaction(tx)
+    if (rpc.Api.isSimulationError(sim)) {
+      if (contractErrorIn(sim.error)?.errorCode === 13) return { state: 'no_trustline' }
+      throw new DirectTxError('refused', 'The token contract did not answer balance().')
+    }
+    const retval = (sim as rpc.Api.SimulateTransactionSuccessResponse).result?.retval
+    if (!retval) throw new DirectTxError('refused', 'The token contract returned nothing for balance().')
+    const value: unknown = scValToNative(retval)
+    if (typeof value !== 'bigint' || value < 0n) throw new DirectTxError('refused', 'The token contract returned something that is not a balance.')
+    return { state: 'read', raw: value }
+  })
+}

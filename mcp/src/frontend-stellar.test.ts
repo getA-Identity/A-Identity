@@ -211,7 +211,7 @@ test('no mainnet signature without the ticked disclosure: the signing code check
   assert.match(preflight, /if \(isRealMoney\(input\.network\) && !mainnetAcknowledged\(\)\)\s+throw new OwnerActionError\(\{\s+code: 'mainnet_ack_needed'/)
   assert.ok(preflight.indexOf("code: 'mainnet_ack_needed'") < preflight.lastIndexOf('return signer'), 'the acknowledgement is checked after the signer is returned')
   // Every path that asks the wallet for a transaction signature runs the preflight first.
-  for (const fn of ['export async function prepareOwnerAction(', 'export async function signAndSubmit(', 'export async function prepareDeployVault(', 'export async function signAndSubmitDeploy(']) {
+  for (const fn of ['export async function prepareOwnerAction(', 'export async function signAndSubmit(', 'export async function prepareDeployVault(', 'export async function signAndSubmitDeploy(', 'export async function prepareDepositVault(', 'export async function signAndSubmitDeposit(']) {
     const body = vault.slice(vault.indexOf(fn))
     assert.ok(body.startsWith(fn), `${fn} moved; find it again`)
     const sign = body.indexOf('signWithWallet(')

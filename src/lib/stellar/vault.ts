@@ -754,3 +754,131 @@ export const STEP_LABEL: Record<OwnerActionStep, string> = {
   signing: 'Waiting for your wallet',
   submitting: 'Submitting',
 }
+
+// -- adding USDC to a vault: always direct, the connected account is sender, source and fee payer --
+
+export type DepositVaultInput = {
+  /** CAIP-2 of the vault's network. */
+  network: string
+  /** The vault contract the money goes to. */
+  contract: string
+  /** The vault's owner as the page read it. A deposit does not need the sender to be the owner. */
+  owner?: string | null
+  /** The connected wallet's account: the sender, the transaction source and the fee payer. */
+  depositor: string
+  /** Token units as typed. */
+  amount: string
+}
+
+/** A simulated, unsigned deposit, with what the review restates before the wallet prompt. */
+export type PreparedDeposit = {
+  input: DepositVaultInput
+  direct: PreparedDirectTx
+  feeXlm: string
+  /** The amount as the decimal a person reads. */
+  amount: string
+  tokenSymbol: string
+  tokenAddress: string
+  /** False when the vault's owner is known and is not the sender; null when it is not known. */
+  depositorIsOwner: boolean | null
+}
+
+/**
+ * The preflight is written for owner actions, so its sentence for "another account is
+ * connected" speaks of the vault's owner. A deposit has a sender, not an owner: say that.
+ */
+function depositPreflightFailure(e: unknown, input: DepositVaultInput): OwnerActionError {
+  const f = failureOf(e)
+  if (f.code !== 'not_owner') return new OwnerActionError(f)
+  return new OwnerActionError({
+    code: 'bad_request',
+    message: `This deposit was built for ${shortAddress(input.depositor)} and the wallet connected here is now ${shortAddress(f.connected ?? '')}. Nothing was signed. Start the deposit again.`,
+    targetNetwork: input.network,
+  })
+}
+
+/**
+ * A deposit that stopped. The failure notice words 'refused' for the vault contract, and a
+ * transfer is refused by the token contract, whose sentence prepareDepositTx already wrote.
+ */
+function depositFailure(e: unknown, network: string): VaultFailure {
+  const f = directFailure(e, network)
+  return f.code === 'refused' ? { code: 'bad_request', message: f.message, targetNetwork: network } : f
+}
+
+/**
+ * Build and simulate the one transfer that adds USDC to a vault. Every refusal the plan can
+ * give (an amount that does not parse or is not above zero, one above the mainnet ceiling, a
+ * wallet on another network, a balance that could not be read or is too low) stops here,
+ * before the wallet is asked for anything. The wallet checks, the real-money acknowledgement
+ * among them, are the same preflight every other signing path runs.
+ */
+export async function prepareDepositVault(input: DepositVaultInput, onStep?: (step: OwnerActionStep) => void): Promise<PreparedDeposit> {
+  const build = vaultBuildFor(input.network)
+  if (!build) throw new OwnerActionError({ code: 'bad_request', message: 'That is not a Stellar network this console knows.' })
+  await walletPreflight({ network: input.network, source: input.depositor }).catch((e: unknown) => {
+    throw depositPreflightFailure(e, input)
+  })
+  onStep?.('preparing')
+  try {
+    const tx = await loadVaultTx()
+    const rpcUrls = rpcUrlsFor(build)
+    // The sender's balance, asked of the ledger now. A read that fails stays a failure: the
+    // plan refuses it, and it is never passed on as zero.
+    let balance: Awaited<ReturnType<typeof tx.readTokenBalance>> | null = null
+    if (build.token) {
+      try {
+        balance = await tx.readTokenBalance({ rpcUrls, networkPassphrase: build.networkPassphrase, token: build.token.address, account: input.depositor })
+      } catch {
+        balance = null
+      }
+    }
+    const reading = await readWalletNetwork()
+    const planned = tx.planDeposit({
+      build,
+      vault: input.contract,
+      depositor: input.depositor,
+      owner: input.owner,
+      amount: input.amount,
+      walletNetwork: reading.reported ? (reading.network ?? reading.passphrase ?? 'unknown') : null,
+      balance,
+    })
+    if (!planned.ok)
+      throw new OwnerActionError({
+        code: planned.code === 'wrong_network' || planned.code === 'wallet_network_unknown' ? planned.code : 'bad_request',
+        message: planned.reason,
+        targetNetwork: input.network,
+      })
+    const direct = await tx.prepareDepositTx({ rpcUrls, plan: planned.plan })
+    return {
+      input,
+      direct,
+      feeXlm: direct.feeXlm,
+      amount: planned.plan.amount,
+      tokenSymbol: planned.plan.token.symbol,
+      tokenAddress: planned.plan.token.address,
+      depositorIsOwner: planned.plan.depositorIsOwner,
+    }
+  } catch (e) {
+    throw new OwnerActionError(depositFailure(e, input.network))
+  }
+}
+
+/** The wallet signs the deposit it was shown; a public RPC takes it; the ledger answers. */
+export async function signAndSubmitDeposit(prepared: PreparedDeposit, onStep?: (step: OwnerActionStep) => void): Promise<OwnerActionResult> {
+  const { input } = prepared
+  const signer = await walletPreflight({ network: input.network, source: input.depositor }).catch((e: unknown) => {
+    throw depositPreflightFailure(e, input)
+  })
+  onStep?.('signing')
+  const signed = await signWithWallet(signer, prepared.direct.xdr, prepared.direct.networkPassphrase)
+  onStep?.('submitting')
+  const summary = `${prepared.amount} ${prepared.tokenSymbol} sent from ${shortAddress(input.depositor)} to vault ${input.contract} with the token's own transfer, straight to a public Stellar RPC (${rpcHost(prepared.direct.rpcUrl)})`
+  return submitDirect(prepared.direct, signed, input.network, summary)
+}
+
+/** Whether a prepared deposit's time bound has passed or is about to. */
+export function depositExpired(p: PreparedDeposit, marginMs = 15_000): boolean {
+  const t = Date.parse(p.direct.validUntil)
+  return Number.isFinite(t) && t - marginMs <= Date.now()
+}
