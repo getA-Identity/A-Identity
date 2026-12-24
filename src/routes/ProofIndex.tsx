@@ -12,7 +12,6 @@ import SiteFooter from '../components/sections/SiteFooter'
 import { Fold, Folds } from '../components/site/Fold'
 import { Notice } from '../components/site/Notice'
 import PageStage from '../components/site/PageStage'
-import SiteHeader from '../components/site/SiteHeader'
 import { LogTile, LogsReadLine } from '../components/stats/LogTile'
 import { NetworkSplitTable } from '../components/stats/NetworkSplitTable'
 import ThemeScope from '../components/ThemeScope'
@@ -337,7 +336,6 @@ export default function ProofIndex() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage title="Real payments, with receipts." lede="How many payments have settled on each network, whose they were, and where to open the transactions." prop={{ object: 'record' }}>
           <dl className="grid max-w-[560px] grid-cols-3 gap-x-5 sm:gap-x-8">

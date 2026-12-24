@@ -11,7 +11,9 @@ export default function ScrollToTop() {
 
   useEffect(() => {
     if (hash) return
-    window.scrollTo(0, 0)
+    // At once: the page's smooth scrolling is for links inside a page. A new page that arrives
+    // half-way down and glides up to its own title reads as a mistake.
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [pathname, hash])
 
   return null

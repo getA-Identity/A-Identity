@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, Languages, Link2 } from 'lucide-react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
@@ -108,7 +107,6 @@ function Article({ post, lang }: { post: Post; lang: Lang }) {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main lang={lang}>
         <PageStage
           above={

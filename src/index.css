@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './styles/bar.css';
 
 /*
  * Self-hosted webfonts: one family for words, its mono sister for data.

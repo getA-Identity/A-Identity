@@ -1,4 +1,3 @@
-import SiteHeader from '../components/site/SiteHeader'
 import Hero from '../components/landing/Hero'
 import ChainRow from '../components/landing/ChainRow'
 import RailStory from '../components/landing/RailStory'
@@ -19,7 +18,6 @@ import { MEETING_URL } from '../lib/brand'
 export default function Landing() {
   return (
     <ThemeScope className="w-full">
-      <SiteHeader />
       <main>
         <Hero />
         <ChainRow />

@@ -1,23 +1,19 @@
-import { useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowUpRight, Github, X } from 'lucide-react'
+import { ArrowUpRight, Github, Moon, Sun } from 'lucide-react'
 import DiscordIcon from '../icons/DiscordIcon'
 import XIcon from '../icons/XIcon'
 import LinkedInIcon from '../icons/LinkedInIcon'
 import YouTubeIcon from '../icons/YouTubeIcon'
-import { Lockup } from '../brand/Logo'
-import ThemeToggle from '../ThemeToggle'
+import { useTheme } from '../ThemeProvider'
 import { Button } from '../ui/button'
 import { Coin } from './Rail'
-import { Owl } from './Owl'
+import { useGlide } from './useGlide'
 import { MENU_MAIN, MENU_MORE, SOCIALS, type NavLink } from '../../lib/brand'
 
 /**
- * The menu: one full sheet of ink, the same on a phone and on a desktop.
- *
- * It is the browser's own modal dialog, so the keyboard stays inside it, Escape closes it and
- * the page behind it cannot be reached, without any code of ours for that. A token rolls up to
- * the link under the pointer or the focus: the same token that marks your place in the page.
+ * What the bar holds when it is open: five pages with the reason to go there, everything else
+ * the site has in four short lists, and the light. The bar around it (SiteHeader) opens and
+ * closes; this is only what is inside.
  */
 const SOCIAL = [
   { href: SOCIALS.x, label: 'A-Identity on X', Icon: XIcon },
@@ -27,139 +23,136 @@ const SOCIAL = [
   { href: SOCIALS.github, label: 'A-Identity on GitHub', Icon: Github },
 ]
 
-function Small({ link, onNavigate }: { link: NavLink; onNavigate: () => void }) {
-  const cls = 'inline-flex min-h-11 items-center gap-1.5 rounded-md text-[15px] text-cream/80 lg:min-h-10 transition-colors hover:text-cream focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#a884ff]'
+const ring = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+
+function Small({ link, onFollow }: { link: NavLink; onFollow: () => void }) {
+  const cls = `inline-flex min-h-10 items-center gap-1 rounded-md pr-2 text-[15px] text-foreground/75 transition-colors duration-150 hover:text-foreground md:min-h-[34px] ${ring}`
   return link.external ? (
     <a href={link.href} target="_blank" rel="noopener noreferrer" className={cls}>
-      {link.label} <ArrowUpRight size={14} aria-hidden="true" className="text-cream/45" />
+      {link.label} <ArrowUpRight size={14} aria-hidden="true" className="text-foreground/45" />
     </a>
   ) : (
-    <Link to={link.href} onClick={onNavigate} className={cls}>
+    <Link to={link.href} onClick={onFollow} className={cls}>
       {link.label}
     </Link>
   )
 }
 
-export default function SiteMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const close = useRef<HTMLButtonElement>(null)
-  const { pathname } = useLocation()
+/** Light or dark, as two words you can read instead of one picture you have to guess. */
+function Light() {
+  const { theme, setTheme } = useTheme()
+  const { row, light, follow } = useGlide<HTMLDivElement>(theme)
+  return (
+    <div ref={row} role="group" aria-label="Colours" className="relative flex" {...follow}>
+      <span ref={light} aria-hidden="true" className="glide" />
+      {(
+        [
+          ['light', 'Light', Sun],
+          ['dark', 'Dark', Moon],
+        ] as const
+      ).map(([t, word, Icon]) => (
+        <button
+          key={t}
+          type="button"
+          data-glide
+          aria-pressed={theme === t}
+          aria-current={theme === t || undefined}
+          onClick={() => setTheme(t)}
+          className={`relative inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-[15px] transition-colors duration-150 hover:text-foreground ${theme === t ? 'text-foreground' : 'text-foreground/70'} ${ring}`}
+        >
+          <Icon size={16} aria-hidden="true" />
+          {word}
+        </button>
+      ))}
+    </div>
+  )
+}
 
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) {
-      d.showModal()
-      close.current?.focus()
-      document.documentElement.style.overflow = 'hidden'
-    } else if (!open && d.open) d.close()
-    return () => {
-      document.documentElement.style.overflow = ''
-    }
-  }, [open])
+export default function SiteMenu({ onFollow }: { onFollow: () => void }) {
+  const { pathname } = useLocation()
+  const { row, light, follow } = useGlide<HTMLUListElement>(pathname)
 
   return (
-    <dialog
-      ref={ref}
-      aria-label="Site menu"
-      onClose={onClose}
-      className="site-menu m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto overscroll-contain bg-[#192837] p-0 text-cream"
-    >
-      {open && (
-        <div className="relative flex min-h-full flex-col">
-          <div className="mx-auto flex h-16 w-full max-w-[1400px] shrink-0 items-center justify-between px-5 sm:px-8">
-            <Lockup height={40} on="dark" className="-ml-1" />
-            <div className="flex items-center gap-1.5">
-              <ThemeToggle className="text-cream hover:bg-white/10 hover:text-cream" />
-              <button
-                ref={close}
-                type="button"
-                onClick={onClose}
-                className="inline-flex min-h-11 items-center gap-2.5 rounded-full pl-4 pr-1.5 text-[15px] font-medium transition-colors hover:bg-white/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#a884ff]"
-              >
-                Close
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-white/10">
-                  <X size={17} aria-hidden="true" />
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div className="mx-auto grid w-full max-w-[1400px] flex-1 content-center gap-x-16 gap-y-12 px-5 pb-10 pt-6 sm:px-8 lg:grid-cols-[1.15fr_1fr]">
-            <nav aria-label="Pages">
-              <ul>
-                {MENU_MAIN.map((l, i) => (
-                  <li key={l.label} className="site-menu-item" style={{ animationDelay: `${60 + i * 45}ms` }}>
-                    <Link
-                      to={l.href}
-                      onClick={onClose}
-                      aria-current={pathname === l.href ? 'page' : undefined}
-                      className="group flex items-center rounded-xl py-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#a884ff] sm:py-2.5"
-                    >
-                      <span className="relative w-0 overflow-visible transition-[width] duration-300 ease-[var(--ease-enter)] group-hover:w-[3.75rem] group-focus-visible:w-[3.75rem] group-aria-[current=page]:w-[3.75rem] motion-reduce:transition-none">
-                        <Coin
-                          size={40}
-                          className="absolute -top-5 left-0 h-10 w-10 max-w-none opacity-0 transition-[opacity,rotate,translate] duration-300 ease-[var(--ease-enter)] [rotate:-200deg] [translate:-28px_0] group-hover:opacity-100 group-hover:[rotate:0deg] group-hover:[translate:0_0] group-focus-visible:opacity-100 group-focus-visible:[rotate:0deg] group-focus-visible:[translate:0_0] group-aria-[current=page]:opacity-100 group-aria-[current=page]:[rotate:0deg] group-aria-[current=page]:[translate:0_0]"
-                        />
-                      </span>
-                      <span className="flex flex-wrap items-baseline gap-x-4">
-                        <span className="text-[clamp(1.9rem,1.2rem+3vw,3.5rem)] font-semibold leading-[1.12] tracking-[-0.03em]">{l.label}</span>
-                        <span className="text-[15px] text-cream/70">{l.desc}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-
-            <div className="grid grid-cols-2 content-start gap-x-8 gap-y-8 sm:grid-cols-4 lg:grid-cols-2 lg:pt-3">
-              {MENU_MORE.map((g) => (
-                <div key={g.label}>
-                  <h2 className="text-sm font-medium text-cream/65">{g.label}</h2>
-                  <ul className="mt-1.5">
-                    {g.items.map((l) => (
-                      <li key={l.label}>
-                        <Small link={l} onNavigate={onClose} />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="relative shrink-0">
-            <div className="mx-auto flex w-full max-w-[1400px] items-end justify-between gap-6 px-5 sm:px-8">
-              <div className="flex flex-wrap items-center gap-3 pb-6">
-                <Button asChild>
-                  <Link to="/login" onClick={onClose}>
-                    Sign in
+    <div className="bar-menu no-scrollbar">
+      <div className="bar-menu-in px-2 pb-2 pt-1.5">
+        <div className="grid gap-x-6 md:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-x-8">
+          <nav aria-label="Pages">
+            <ul ref={row} className="relative" {...follow}>
+              <span ref={light} aria-hidden="true" className="glide !rounded-[18px]" />
+              {MENU_MAIN.map((l) => (
+                <li key={l.label}>
+                  <Link
+                    to={l.href}
+                    data-glide
+                    onClick={onFollow}
+                    aria-current={pathname === l.href ? 'page' : undefined}
+                    className={`menu-row relative flex min-h-[60px] items-center justify-between gap-4 rounded-[18px] px-3 py-2 md:min-h-[70px] lg:pr-4 ${ring}`}
+                  >
+                    <span>
+                      <span className="block text-[22px] font-semibold leading-tight tracking-[-0.025em] md:text-[25px]">{l.label}</span>
+                      <span className="mt-0.5 block text-[15px] leading-snug text-foreground/70">{l.desc}</span>
+                    </span>
+                    <Coin size={34} className="coin-in h-[34px] w-[34px] shrink-0" />
                   </Link>
-                </Button>
-                <span className="flex items-center gap-1">
-                  {SOCIAL.map(({ href, label, Icon }) => (
-                    <a
-                      key={label}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={label}
-                      className="grid h-11 w-11 place-items-center rounded-full text-cream/70 transition-colors hover:bg-white/10 hover:text-cream focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#a884ff]"
-                    >
-                      <Icon size={18} />
-                    </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="mt-3 grid grid-cols-2 gap-2 px-1 md:hidden">
+            <Button asChild>
+              <Link to="/contact" onClick={onFollow}>
+                Talk to us
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to="/login" onClick={onFollow}>
+                Sign in
+              </Link>
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 content-start gap-x-6 gap-y-5 px-3 pb-2 pt-6 md:gap-x-3 md:gap-y-6 md:pt-4 lg:gap-x-6">
+            {MENU_MORE.map((g) => (
+              <div key={g.label}>
+                <h2 className="text-sm font-medium text-foreground/65">{g.label}</h2>
+                <ul className="mt-1">
+                  {g.items.map((l) => (
+                    <li key={l.label}>
+                      <Small link={l} onFollow={onFollow} />
+                    </li>
                   ))}
-                </span>
+                </ul>
               </div>
-              <span className="relative hidden h-[150px] w-[190px] shrink-0 overflow-hidden sm:block">
-                <span className="absolute left-1/2 top-[6px] h-[190px] w-[190px] -translate-x-1/2 rounded-full bg-cream" />
-                <Owl pose="neutral" width={158} decorative className="absolute bottom-[-3px] left-1/2 -translate-x-1/2" />
-              </span>
-            </div>
-            <div aria-hidden="true" className="rail [--rail-cast:transparent] [--rail-h:14px]" />
+            ))}
           </div>
         </div>
-      )}
-    </dialog>
+
+        <div aria-hidden="true" className="mx-3 mt-4 h-px bg-foreground/10" />
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-2">
+          <span className="flex items-center">
+            <Light />
+            {/* Between a phone and a wide window the bar has no room for it. */}
+            <Link to="/login" onClick={onFollow} className="bar-link max-md:hidden lg:hidden">
+              Sign in
+            </Link>
+          </span>
+          <span className="flex items-center">
+            {SOCIAL.map(({ href, label, Icon }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={label}
+                className={`grid h-11 w-10 place-items-center rounded-full text-foreground/65 transition-colors duration-150 hover:text-foreground ${ring}`}
+              >
+                <Icon size={17} />
+              </a>
+            ))}
+          </span>
+        </div>
+      </div>
+    </div>
   )
 }

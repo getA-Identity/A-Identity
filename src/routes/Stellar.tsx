@@ -8,7 +8,6 @@ import { Notice } from '../components/site/Notice'
 import { ObjectPicture } from '../components/site/ObjectPicture'
 import PageStage from '../components/site/PageStage'
 import { RailSteps, type RailStep } from '../components/site/RailSteps'
-import SiteHeader from '../components/site/SiteHeader'
 import ThemeScope from '../components/ThemeScope'
 import { DisplayHeading, Lede } from '../components/ui/display'
 import { SectionShell } from '../components/ui/section'
@@ -224,7 +223,6 @@ export default function Stellar() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         {/* Keyed by network: switching remounts everything, so no state crosses networks. */}
         <StellarDemo key={net} net={net} onSwitch={switchTo} />

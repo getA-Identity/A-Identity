@@ -1,4 +1,3 @@
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import VerifyPayFlow from '../components/sections/VerifyPayFlow'
@@ -53,7 +52,6 @@ export default function Architecture() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <section className="relative w-full overflow-x-clip bg-background pb-16 sm:pb-24">
           <div className="mx-auto max-w-[1224px] px-5 pb-6 pt-12 sm:px-8 sm:pt-16 lg:pb-9">

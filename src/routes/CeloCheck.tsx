@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import CheckStage from '../components/check/CheckStage'
@@ -598,7 +597,6 @@ export default function CeloCheck() {
 
   return (
     <ThemeScope surface="background" className="flex min-h-screen w-full flex-col">
-      <SiteHeader />
       <main className="w-full flex-1">
         <CheckStage
           title="Should you pay this agent?"

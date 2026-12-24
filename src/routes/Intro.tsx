@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import { ConnectBlock, FirstAsks } from '../components/sections/QuickStart'
@@ -112,7 +111,6 @@ export default function Intro() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage title="Connect your agent in one line." lede="Then, before it pays anyone, it asks us who gets the money.">
           {/* The block stands on the stage's rail, so it takes back the room under the words. */}

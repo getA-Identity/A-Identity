@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
@@ -100,7 +99,6 @@ export default function Roadmap() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage
           title="Shipped with receipts. The rest in order."

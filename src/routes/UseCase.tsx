@@ -1,6 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import StoryGate, { type StoryEnd } from '../components/product/StoryGate'
@@ -73,7 +72,6 @@ export default function UseCase() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage title={uc.title} lede={uc.teaser} prop={{ object: 'agent' }} />
 

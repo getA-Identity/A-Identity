@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import AgentAvatar from '../components/AgentAvatar'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import TractionPanel from '../components/landing/TractionPanel'
@@ -349,7 +348,6 @@ export default function Explorer() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main ref={topRef} className="scroll-mt-20">
         <PageStage
           title="Look up any agent."

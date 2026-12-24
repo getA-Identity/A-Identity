@@ -8,7 +8,6 @@ import SiteFooter from '../components/sections/SiteFooter'
 import { Fold, Folds } from '../components/site/Fold'
 import { Notice } from '../components/site/Notice'
 import PageStage from '../components/site/PageStage'
-import SiteHeader from '../components/site/SiteHeader'
 import StopsNav, { type PageStop } from '../components/site/StopsNav'
 import ThemeScope from '../components/ThemeScope'
 import { Button } from '../components/ui/button'
@@ -234,7 +233,6 @@ export default function CeloProof() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage
           title="Celo payments, one by one."

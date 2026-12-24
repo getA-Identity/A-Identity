@@ -11,7 +11,6 @@ import { Notice } from '../components/site/Notice'
 import PageStage from '../components/site/PageStage'
 import { Ring } from '../components/site/Ring'
 import { Block, Shelf } from '../components/site/Shelf'
-import SiteHeader from '../components/site/SiteHeader'
 import ThemeScope from '../components/ThemeScope'
 import { Button } from '../components/ui/button'
 import { DisplayHeading, Lede } from '../components/ui/display'
@@ -277,7 +276,6 @@ export default function Arc() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage
           above={

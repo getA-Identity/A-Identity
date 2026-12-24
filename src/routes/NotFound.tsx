@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
-import SiteHeader from '../components/site/SiteHeader'
 import ThemeScope from '../components/ThemeScope'
 import { OwlOnDisc, OwlSwitch } from '../components/site/Owl'
 import { Coin, Rail } from '../components/site/Rail'
@@ -103,7 +102,6 @@ export default function NotFound() {
 
   return (
     <ThemeScope className="flex min-h-screen flex-col">
-      <SiteHeader />
       <main className="relative flex flex-1 flex-col overflow-x-clip lg:min-h-[640px]">
         <LineEnd />
         <div className="relative mx-auto flex w-full max-w-[1400px] flex-1 lg:pointer-events-none lg:items-center lg:justify-end">

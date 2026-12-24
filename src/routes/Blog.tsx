@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Languages } from 'lucide-react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
@@ -114,7 +113,6 @@ export default function Blog() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main lang={lang}>
         <PageStage title={L.blogTitle} lede={L.blogIntro} coin={false} prop={posts[0] ? { node: <Newest post={posts[0]} lang={lang} label={W.newest} /> } : null}>
           <Button asChild variant="secondary">

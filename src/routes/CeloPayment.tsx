@@ -8,7 +8,6 @@ import {
   TransactionReceiptNotFoundError,
   type Hex,
 } from 'viem'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
@@ -384,7 +383,6 @@ export default function CeloPayment() {
 
   return (
     <ThemeScope surface="background" className="min-h-screen w-full">
-      <SiteHeader />
 
       <main>
         <PageStage

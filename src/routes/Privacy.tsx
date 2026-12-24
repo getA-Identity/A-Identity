@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
@@ -172,7 +171,6 @@ export default function Privacy() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage title="Privacy and terms" lede="What we keep about you, who else sees it, and what to expect from us." prop={{
             node: (

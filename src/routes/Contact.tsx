@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, CircleAlert } from 'lucide-react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import PageStage from '../components/site/PageStage'
 import { LivingOwl } from '../components/site/LivingOwl'
@@ -305,7 +304,6 @@ export default function Contact() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage
           title="Talk to a human."

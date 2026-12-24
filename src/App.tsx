@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion'
 import ScrollToTop from './components/layout/ScrollToTop'
 import PageViews from './components/layout/PageViews'
 import FeedbackWidget from './components/feedback/FeedbackWidget'
+import SiteFrame from './components/site/SiteFrame'
 import { initAnalytics } from './lib/analytics'
 import { lazyPage } from './lib/lazyPage'
 import { registerWebMcpTools } from './lib/webmcp'
@@ -71,61 +72,66 @@ const NearVault = lazyPage(() => import('./routes/app/NearVault'))
 /** Every address of the site. Outside the component, so main.tsx can ask which page it is on. */
 const ROUTES = (
   <>
-    <Route path="/" element={<Landing />} />
+    {/* Every public page stands in one frame, which holds the bar. */}
+    <Route element={<SiteFrame />}>
+      <Route path="/" element={<Landing />} />
+      <Route path="/manifesto" element={<Manifesto />} />
+      {/* The roadmap page and the GitHub ROADMAP.md render the same data (lib/roadmap.ts). */}
+      <Route path="/roadmap" element={<Roadmap />} />
+      <Route path="/intro" element={<Intro />} />
+      {/* The brand kit is the brand page. There were two of them for a while: a thin
+          press page on the public URL and the real kit hidden at /brand-kit, which is
+          the wrong way round. One page, one indexable URL, and the old path redirects
+          so anything already pointing at it still lands. */}
+      <Route path="/brand" element={<BrandKit />} />
+      <Route path="/brand-kit" element={<Navigate to="/brand" replace />} />
+      <Route path="/contact" element={<Contact />} />
+      <Route path="/faq" element={<Faq />} />
+      <Route path="/privacy" element={<Privacy />} />
+      {/* Addresses people type by hand or still have from an older link, each one hop from the
+          page that answers it. vercel.json redirects them as well, before the app loads, and
+          lib/short-addresses.test.ts holds the two lists to each other. */}
+      <Route path="/start" element={<Navigate to="/contact" replace />} />
+      <Route path="/connect" element={<Navigate to="/contact" replace />} />
+      <Route path="/feedback" element={<Navigate to="/contact?topic=feedback" replace />} />
+      <Route path="/company" element={<Navigate to="/contact" replace />} />
+      <Route path="/signup" element={<Navigate to="/login" replace />} />
+      <Route path="/stats" element={<Navigate to="/proof" replace />} />
+      <Route path="/algorand" element={<Navigate to="/check/algorand" replace />} />
+      <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
+      <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
+      <Route path="/blog" element={<Blog />} />
+      <Route path="/blog/instant-finality-algorand-agents" element={<Navigate to="/blog/x402-on-algorand-gasless-agent-payments" replace />} />
+      <Route path="/blog/:slug" element={<BlogPost />} />
+      {/* Turkish lives under a locale prefix rather than a query string or a
+          cookie, so each translation has its own crawlable, linkable URL. */}
+      <Route path="/tr/blog" element={<Blog />} />
+      <Route path="/tr/blog/:slug" element={<BlogPost />} />
+      <Route path="/use-cases/idle-usdc-parked-in-usyc" element={<Navigate to="/check" replace />} />
+      <Route path="/use-cases/:slug" element={<UseCase />} />
+      <Route path="/explorer" element={<Explorer />} />
+      <Route path="/celo-proof" element={<CeloProof />} />
+      <Route path="/proof" element={<ProofIndex />} />
+      <Route path="/proof/:rail" element={<ChainProof />} />
+      {/* Arc Mainnet: the featured network, live since the day it opened. */}
+      <Route path="/arc" element={<Arc />} />
+      {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}
+      <Route path="/check" element={<ChainCheck slug="arbitrum" frontDoor />} />
+      <Route path="/check/robinhood" element={<ChainCheck slug="robinhood" />} />
+      <Route path="/check/arbitrum" element={<ChainCheck slug="arbitrum" />} />
+      {/* The paid check on Celo mainnet: the visitor's own EVM wallet signs one x402 payment. */}
+      <Route path="/check/celo" element={<CeloCheck />} />
+      {/* The Algorand check. It was /check once, so links of that kind arrive here from there. */}
+      <Route path="/check/algorand" element={<Check />} />
+      <Route path="/celo-payment" element={<CeloPayment />} />
+      {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
+      <Route path="/stellar" element={<Stellar />} />
+      <Route path="/architecture" element={<Architecture />} />
+      {/* Was a silent redirect home, which made a dead link look like a working one. */}
+      <Route path="*" element={<NotFound />} />
+    </Route>
     <Route path="/login" element={<Login />} />
     <Route path="/auth/callback" element={<AuthCallback />} />
-    <Route path="/manifesto" element={<Manifesto />} />
-    {/* The roadmap page and the GitHub ROADMAP.md render the same data (lib/roadmap.ts). */}
-    <Route path="/roadmap" element={<Roadmap />} />
-    <Route path="/intro" element={<Intro />} />
-    {/* The brand kit is the brand page. There were two of them for a while: a thin
-        press page on the public URL and the real kit hidden at /brand-kit, which is
-        the wrong way round. One page, one indexable URL, and the old path redirects
-        so anything already pointing at it still lands. */}
-    <Route path="/brand" element={<BrandKit />} />
-    <Route path="/brand-kit" element={<Navigate to="/brand" replace />} />
-    <Route path="/contact" element={<Contact />} />
-    <Route path="/faq" element={<Faq />} />
-    <Route path="/privacy" element={<Privacy />} />
-    {/* Addresses people type by hand or still have from an older link, each one hop from the
-        page that answers it. vercel.json redirects them as well, before the app loads, and
-        lib/short-addresses.test.ts holds the two lists to each other. */}
-    <Route path="/start" element={<Navigate to="/contact" replace />} />
-    <Route path="/connect" element={<Navigate to="/contact" replace />} />
-    <Route path="/feedback" element={<Navigate to="/contact?topic=feedback" replace />} />
-    <Route path="/company" element={<Navigate to="/contact" replace />} />
-    <Route path="/signup" element={<Navigate to="/login" replace />} />
-    <Route path="/stats" element={<Navigate to="/proof" replace />} />
-    <Route path="/algorand" element={<Navigate to="/check/algorand" replace />} />
-    <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
-    <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
-    <Route path="/blog" element={<Blog />} />
-    <Route path="/blog/instant-finality-algorand-agents" element={<Navigate to="/blog/x402-on-algorand-gasless-agent-payments" replace />} />
-    <Route path="/blog/:slug" element={<BlogPost />} />
-    {/* Turkish lives under a locale prefix rather than a query string or a
-        cookie, so each translation has its own crawlable, linkable URL. */}
-    <Route path="/tr/blog" element={<Blog />} />
-    <Route path="/tr/blog/:slug" element={<BlogPost />} />
-    <Route path="/use-cases/idle-usdc-parked-in-usyc" element={<Navigate to="/check" replace />} />
-    <Route path="/use-cases/:slug" element={<UseCase />} />
-    <Route path="/explorer" element={<Explorer />} />
-    <Route path="/celo-proof" element={<CeloProof />} />
-    <Route path="/proof" element={<ProofIndex />} />
-    <Route path="/proof/:rail" element={<ChainProof />} />
-    {/* Arc Mainnet: the featured network, live since the day it opened. */}
-    <Route path="/arc" element={<Arc />} />
-    {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}
-    <Route path="/check" element={<ChainCheck slug="arbitrum" frontDoor />} />
-    <Route path="/check/robinhood" element={<ChainCheck slug="robinhood" />} />
-    <Route path="/check/arbitrum" element={<ChainCheck slug="arbitrum" />} />
-    {/* The paid check on Celo mainnet: the visitor's own EVM wallet signs one x402 payment. */}
-    <Route path="/check/celo" element={<CeloCheck />} />
-    {/* The Algorand check. It was /check once, so links of that kind arrive here from there. */}
-    <Route path="/check/algorand" element={<Check />} />
-    <Route path="/celo-payment" element={<CeloPayment />} />
-    {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
-    <Route path="/stellar" element={<Stellar />} />
-    <Route path="/architecture" element={<Architecture />} />
     {/* The pitch deck. Unlinked and noindex; /deck?print=1 is the PDF source. */}
     <Route path="/deck" element={<Deck />} />
 
@@ -162,8 +168,6 @@ const ROUTES = (
       </Route>
     </Route>
 
-    {/* Was a silent redirect home, which made a dead link look like a working one. */}
-    <Route path="*" element={<NotFound />} />
   </>
 )
 

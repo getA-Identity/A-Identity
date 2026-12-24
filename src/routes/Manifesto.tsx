@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
@@ -53,7 +52,6 @@ export default function Manifesto() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage
           title="How should autonomous agents earn the right to act?"

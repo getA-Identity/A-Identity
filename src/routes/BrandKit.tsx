@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { Check, Download, X } from 'lucide-react'
-import SiteHeader from '../components/site/SiteHeader'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
@@ -85,7 +84,6 @@ export default function BrandKit() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage
           title="The brand, ready to use."

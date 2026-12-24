@@ -13,7 +13,6 @@ import { EmptyState } from '../components/site/EmptyState'
 import { Fold, Folds } from '../components/site/Fold'
 import { Notice } from '../components/site/Notice'
 import PageStage from '../components/site/PageStage'
-import SiteHeader from '../components/site/SiteHeader'
 import StopsNav, { type PageStop } from '../components/site/StopsNav'
 import ThemeScope from '../components/ThemeScope'
 import { Button } from '../components/ui/button'
@@ -577,7 +576,6 @@ export default function ChainProof() {
   if (failure === 'missing' && !proof) {
     return (
       <ThemeScope className="min-h-screen">
-        <SiteHeader />
         <main>
           <SectionShell size="lg">
             <h1 className="sr-only">No proof page here</h1>
@@ -600,7 +598,6 @@ export default function ChainProof() {
 
   return (
     <ThemeScope className="min-h-screen">
-      <SiteHeader />
       <main>
         <PageStage
           title={`What we did on ${name}.`}
