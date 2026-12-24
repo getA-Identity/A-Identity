@@ -10,7 +10,7 @@ import { Figures } from '../site/Figures'
 const STATS = [
   { n: 120, k: '120', v: 'payments of our own', sub: 'A closed record from an earlier network, X Layer' },
   { n: null, k: '#0', v: 'the first number on a public list', sub: 'Our agent on Robinhood Chain, with real money' },
-  { n: 2853, k: '2853', v: 'tests, all green', sub: 'On our own code' },
+  { n: 2949, k: '2949', v: 'tests, all green', sub: 'On our own code' },
 ] as const
 
 /**

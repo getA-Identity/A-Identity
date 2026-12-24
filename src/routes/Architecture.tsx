@@ -41,7 +41,7 @@ const CALL = `POST /tools/risk_check  { "agentId": "0x..." }
 // otherwise about.
 const STATS = [
   { k: '120', v: 'payments of our own', mono: 'a closed record from an earlier network, X Layer' },
-  { k: '2853', v: 'automatic tests', mono: 'all passed' },
+  { k: '2949', v: 'automatic tests', mono: 'all passed' },
   { k: '7', v: 'kinds of checks', mono: 'six are paid, one is free' },
   { k: '8', v: 'lists of agents, read live', mono: 'public, three of them on test networks' },
 ]

@@ -135,9 +135,13 @@ again the same day and both run **protocol 30**
   and has not been repeated on this one.
 - **Testnet only, from 2026-12-11.** The new build was uploaded to testnet as `v0.1.2`
   (sha256 `6bb24241...`, the macOS arm64 build; tx `9e3185b3...`, ledger 6184011) and its
-  rent extended to ledger 8774854 (tx `c7eaecdf...`), and the registry now names it, so
-  passkey vaults deployed on testnet from that day run it. The receipt is
-  `releases/stellar-testnet-v0.1.2-2026-12-11.json`. Pubnet still has only `v0.1.0`:
+  rent extended to ledger 8774854 (tx `c7eaecdf...`), and the registry named it until
+  2026-12-24, so passkey vaults deployed on testnet between those days run it. The receipt is
+  `releases/stellar-testnet-v0.1.2-2026-12-11.json`. Since 2026-12-24 the registry names
+  `v0.1.3` for new testnet vaults: the same source, built and attested on GitHub at tag
+  `soroban-v0.1.3` (sha256 `554219a7...`, 11,471 bytes with its SEP-55 metadata; tx
+  `b8640c44...`, ledger 6420881). Its receipt is
+  `releases/stellar-testnet-v0.1.3-2026-12-24.json`. Pubnet still has only `v0.1.0`:
   no code was uploaded there.
 
 Target is `wasm32v1-none`. Some documentation still says `wasm32-unknown-unknown`; that is
@@ -216,6 +220,60 @@ says the new name.
 phrase `N unit tests` across five repo documents and counts `test()` declarations under
 `mcp/src/**/*.test.ts`. Writing "N unit tests" about this suite in any of those files would
 make the two disagree permanently. Say "contract tests" and keep the number here.
+
+## Releases
+
+A release is a wasm with a name, a hash and a record of where it came from. Until December
+2026 every vault wasm was built on the maintainer's Mac and a reader had our word for the
+link between the bytes on the ledger and this source. From the next release on, the build
+is done by GitHub and signed by GitHub:
+
+- **`.github/workflows/soroban-release.yml`** runs on a `soroban-v*` tag. It runs the tests,
+  builds with the pinned toolchain (`rust-toolchain.toml`) and the pinned Stellar CLI, adds
+  the SEP-55 metadata `source_repo=github:getA-Identity/A-Identity`, creates a GitHub build
+  provenance attestation for the wasm, and publishes a GitHub release holding the wasm and a
+  JSON receipt. It uploads nothing to any network.
+- **`releases/RELEASE-RUNBOOK.md`** is the rest: verify the attestation, upload the same
+  bytes to testnet and rehearse, upload to mainnet, write the receipt, add the hash to the
+  chain registry, check the explorer.
+- **`releases/sdk-cli-decision-2026-12-24.md`** says which SDK and CLI the release uses and
+  why, and why the workflow is hand-written and not stellar-expert's reusable one.
+
+Status on 2026-12-24: the workflow is written and has not run. There is no attested build
+yet and nothing on any network came from it. This paragraph is replaced by the first
+release's receipt, not edited into a claim before then.
+
+### Two builds of one source, two hashes, both correct
+
+There are two workflows that build this contract, and they do not produce the same file.
+Do not "fix" either to match the other.
+
+| Build | Command | Where | sha256 | Bytes |
+|---|---|---|---|---|
+| Drift gate | `stellar contract build` | `soroban.yml`, every push, Linux x86_64 | `cf2958ea...` (the `LINUX_X64` literal) | 11,414 |
+| Release | `stellar contract build --meta source_repo=...` | `soroban-release.yml`, on a tag, Linux x86_64 | `554219a7...` at tag `soroban-v0.1.3` (2026-12-24), which is testnet v0.1.3 | 11,471 |
+| testnet v0.1.2 | `stellar contract build` | the maintainer's Mac, 2026-12-11 | `6bb24241...` | 11,414 |
+| The release command, locally | `stellar contract build --meta source_repo=...` | the same Mac, 2026-12-24, never uploaded | `bcc669bc...` | 11,471 |
+
+The metadata is not a label beside the wasm. It is written into the wasm's `contractmetav0`
+section, next to the Rust, SDK and CLI versions (`stellar contract info meta --wasm <file>`
+prints all four), so it is part of the bytes and part of the hash. The last two rows show it
+on one machine with nothing else changed: the same source, toolchain and CLI give
+`6bb24241...` without the metadata, which reproduces the testnet v0.1.2 hash exactly, and
+`bcc669bc...` with it, 57 bytes longer.
+
+So the drift gate and the release measure different things, on purpose:
+
+- The gate's literal answers "did a change to the source, the lockfile or the toolchain move
+  the artifact?". It stays the hash of the plain build, and it moves only for those reasons.
+- The release hash answers "which bytes did GitHub build and sign for this tag?". It is the
+  hash that goes to the ledger, into the upload receipt and into the chain registry.
+
+The release workflow also builds the plain form, compares it with the gate's literal and
+writes both into its receipt (`withoutMetadata`), so every release records whether its
+runner reproduces the gated build before the metadata is added. Host differences are a third,
+separate effect: the same command gives different bytes on macOS arm64 and on Linux x86_64,
+which is why a local build is never uploaded in place of the attested file.
 
 ## The vaults archive on a date, and it is checkable
 
@@ -381,9 +439,12 @@ needed.
 ## Testnet reset plan
 
 **The date.** Stellar resets testnet two to four times a year, at 17:00 UTC, announced at least
-two weeks ahead. The next scheduled reset is **2026-12-16**, per
-developers.stellar.org/docs/networks, read on 2026-10-01. Re-read that page before relying on
-the date; it is the source, this paragraph is a copy.
+two weeks ahead. A reset was scheduled for **2026-12-16**, per
+developers.stellar.org/docs/networks, read on 2026-10-01. It did not happen on that date:
+checked on 2026-12-24, testnet was at about ledger 6.42 million with its sequence unbroken,
+and state from before that date still read (the `v0.1.2` code entry, the December vaults and
+entries written at ledger 4974910). We do not know the next date. Re-read that page before
+relying on any date; it is the source, this paragraph is a copy.
 
 **What a reset deletes.** Every ledger entry, every transaction and all history. For us that
 is:

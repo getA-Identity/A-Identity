@@ -595,6 +595,27 @@ test('X402_STELLAR_INTERNAL_PAYERS adds accounts, and drops anything that is not
   assert.equal(p.internalSettlements, 1)
 })
 
+test('a vault of ours that pays is labeled internal, by the list and by the variable', async () => {
+  // A vault pays as a contract, so the payer of its payment is a C... id. Our two journey
+  // rehearsals of 2026-12-24 were counted as outside payers until the list named them, and
+  // the variable dropped every contract id because it accepted accounts only.
+  const REHEARSAL_VAULT = 'CDLGKUASAAIP7HQBVWRL5Z4M6C32FTRGJFDLRY2DVM5HJUIDZY6BMA2T'
+  const ANOTHER_VAULT = 'CBNJ2VKWVCYVEGWK4MKPICQ54BMSC6MGTV3Q6Y2T6DPVS7GXSATCF2R3'
+  const listed = await stellarRailProof(stellarRailStatus({}), { load: async () => [proofRow({ payer: REHEARSAL_VAULT, network: 'stellar:testnet' })], env: {} })
+  assert.equal(listed.internalSettlements, 1)
+  assert.equal(listed.externalSettlements, 0)
+  const UNLISTED = StrKey.encodeContract(Buffer.alloc(32, 7))
+  const before = await stellarRailProof(stellarRailStatus({}), { load: async () => [proofRow({ payer: UNLISTED })], env: {} })
+  assert.equal(before.externalSettlements, 1, 'a contract nobody named is not ours')
+  const env = { X402_STELLAR_INTERNAL_PAYERS: `${UNLISTED}, CNOTACONTRACT` }
+  const payers = stellarInternalPayers(env)
+  assert.ok(payers.includes(UNLISTED))
+  assert.ok(payers.includes(ANOTHER_VAULT))
+  assert.equal(payers.includes('CNOTACONTRACT'), false)
+  const after = await stellarRailProof(stellarRailStatus(env), { load: async () => [proofRow({ payer: UNLISTED })], env })
+  assert.equal(after.internalSettlements, 1)
+})
+
 test('the configured payee and fee payer are derived, never written down', async () => {
   // They are deployment state. Hardcoding them would mean a redeploy onto a new payee
   // silently stops labeling its own traffic, which is exactly the failure the hardcoded

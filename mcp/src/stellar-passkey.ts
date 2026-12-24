@@ -40,6 +40,7 @@
  * calls the adapter, forwards to the relayer, and picks a status code.
  */
 import type { RelayAuth, RelayInspection, RelaySigner } from './chains/stellar/relay-shape.js'
+import { SUPERSEDED_ACCOUNT_WASM, type WasmEntryRead } from './chains/stellar/smart-account.js'
 import { isAccountId, isContractId } from './chains/stellar/strkey.js'
 import type { ChainDescriptor } from './chains/types.js'
 import { OWNER_ACTIONS, isOwnerAction, ownerKindOf, toRawUnits, type OwnerAction } from './stellar-vault.js'
@@ -1081,7 +1082,22 @@ export type RelayBudget = {
   settle(input: { windowResetAt: number; refundStroops: bigint; measured: boolean }, now?: number): void
   /** What the status endpoint publishes. Reads; never opens a window. */
   snapshot(now?: number): RelayBudgetSnapshot
+  /** The counters as plain JSON, for the store that carries them across a restart. */
+  exportState(): RelayBudgetState
+  /** Take counters a store kept. A window that already ended is dropped; a live one is added to what this process has counted since. */
+  importState(state: unknown, now?: number): void
+  /** Called after every change to a counter, so a store can write it down. */
+  onChange(fn: () => void): void
 }
+
+/** The relay budget's counters as they are stored. Stroops are a decimal string, since JSON has no bigint. */
+export type RelayBudgetState = {
+  win: { used: number; resetAt: number }
+  day: { reservedStroops: string; forwarded: number; reported: number; resetAt: number }
+}
+
+const count = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null)
+const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
 
 const PER_IP_WHERE = 'mcp/src/rate-budget.ts (bucket passkey-relay), applied per client IP by mcp/src/http.ts'
 const GLOBAL_WHERE = 'mcp/src/http/stellar-passkey-routes.ts, charged before the body is read'
@@ -1104,8 +1120,40 @@ export function createRelayBudget(limits: PasskeyRelayLimits = PASSKEY_RELAY_LIM
     if (day.resetAt <= now) day = { reserved: 0n, forwarded: 0, reported: 0, resetAt: now + limits.fee.windowMs }
   }
   const secondsTo = (at: number, now: number) => Math.max(1, Math.ceil((at - now) / 1000))
+  const listeners: (() => void)[] = []
+  const changed = () => {
+    for (const fn of listeners) fn()
+  }
 
   return {
+    onChange(fn) {
+      listeners.push(fn)
+    },
+
+    exportState() {
+      return { win: { ...win }, day: { reservedStroops: day.reserved.toString(), forwarded: day.forwarded, reported: day.reported, resetAt: day.resetAt } }
+    },
+
+    importState(state, now = Date.now()) {
+      const s = rec(state)
+      const w = rec(s?.win)
+      const d = rec(s?.day)
+      // Added to, never replaced: whatever this process forwarded before the store answered
+      // was paid for too. A stored window that already ended is nobody's count any more.
+      const wUsed = count(w?.used)
+      const wReset = count(w?.resetAt)
+      if (wUsed !== null && wReset !== null && wReset > now) {
+        win = { used: wUsed + (win.resetAt > now ? win.used : 0), resetAt: wReset }
+      }
+      const dReset = count(d?.resetAt)
+      const dForwarded = count(d?.forwarded)
+      const dReported = count(d?.reported)
+      if (dReset !== null && dForwarded !== null && dReported !== null && dReset > now && typeof d?.reservedStroops === 'string' && /^\d{1,30}$/.test(d.reservedStroops)) {
+        const live = day.resetAt > now ? day : { reserved: 0n, forwarded: 0, reported: 0, resetAt: 0 }
+        day = { reserved: BigInt(d.reservedStroops) + live.reserved, forwarded: dForwarded + live.forwarded, reported: dReported + live.reported, resetAt: dReset }
+      }
+    },
+
     admit(now = Date.now()) {
       rollWindow(now)
       if (win.used >= limits.global.max) {
@@ -1122,6 +1170,7 @@ export function createRelayBudget(limits: PasskeyRelayLimits = PASSKEY_RELAY_LIM
         }
       }
       win.used += 1
+      changed()
       return { ok: true, used: win.used, max: limits.global.max, resetAt: win.resetAt }
     },
 
@@ -1144,6 +1193,7 @@ export function createRelayBudget(limits: PasskeyRelayLimits = PASSKEY_RELAY_LIM
       }
       day.reserved += reservedStroops
       day.forwarded += 1
+      changed()
       return { ok: true, reservedStroops, windowResetAt: day.resetAt }
     },
 
@@ -1154,6 +1204,7 @@ export function createRelayBudget(limits: PasskeyRelayLimits = PASSKEY_RELAY_LIM
       if (day.resetAt !== input.windowResetAt) return
       if (input.measured) day.reported += 1
       if (input.refundStroops > 0n) day.reserved = day.reserved > input.refundStroops ? day.reserved - input.refundStroops : 0n
+      if (input.measured || input.refundStroops > 0n) changed()
     },
 
     snapshot(now = Date.now()) {
@@ -1231,7 +1282,15 @@ export interface SeedBudget {
   /** Hand the reserve back when the seed did not happen after all. */
   refund(network: string, usd: number, now?: number): void
   snapshot(network: string, caps: PasskeyCaps, now?: number): SeedSnapshot
+  /** The counters as plain JSON, per network, for the store that carries them across a restart. */
+  exportState(): SeedBudgetState
+  /** Take counters a store kept: an ended day is dropped, a live one is added to this process's own. */
+  importState(state: unknown, now?: number): void
+  onChange(fn: () => void): void
 }
+
+/** Micro-USD spent and seeds paid per network, as stored. */
+export type SeedBudgetState = Record<string, { spent: number; paid: number; resetAt: number }>
 
 const MICRO = 1_000_000
 const micro = (usd: number) => Math.max(0, Math.round(usd * MICRO))
@@ -1248,7 +1307,36 @@ export function createSeedBudget(windowMs = 86_400_000): SeedBudget {
     }
     return d
   }
+  const listeners: (() => void)[] = []
+  const changed = () => {
+    for (const fn of listeners) fn()
+  }
   return {
+    onChange(fn) {
+      listeners.push(fn)
+    },
+
+    exportState() {
+      const out: SeedBudgetState = {}
+      for (const [network, d] of days) out[network] = { ...d }
+      return out
+    },
+
+    importState(state, now = Date.now()) {
+      const s = rec(state)
+      if (!s) return
+      for (const [network, v] of Object.entries(s)) {
+        const d = rec(v)
+        const spent = count(d?.spent)
+        const paid = count(d?.paid)
+        const resetAt = count(d?.resetAt)
+        if (spent === null || paid === null || resetAt === null || resetAt <= now) continue
+        const mine = days.get(network)
+        const live = mine && mine.resetAt > now ? mine : { spent: 0, paid: 0 }
+        days.set(network, { spent: spent + live.spent, paid: paid + live.paid, resetAt })
+      }
+    },
+
     charge(network, usd, caps, now = Date.now()) {
       const d = roll(network, now)
       const budget = micro(caps.seedDailyTotalUsd)
@@ -1276,6 +1364,7 @@ export function createSeedBudget(windowMs = 86_400_000): SeedBudget {
       }
       d.spent += want
       d.paid += 1
+      changed()
       return { ok: true, chargedUsd: usd, spentUsd: d.spent / MICRO, budgetUsd: caps.seedDailyTotalUsd, resetAt: d.resetAt }
     },
 
@@ -1288,6 +1377,7 @@ export function createSeedBudget(windowMs = 86_400_000): SeedBudget {
       if (back === 0) return
       d.spent = Math.max(0, d.spent - back)
       d.paid = Math.max(0, d.paid - 1)
+      changed()
     },
 
     snapshot(network, caps, now = Date.now()) {
@@ -1352,7 +1442,15 @@ export interface DeployBudget {
   /** Hand the count back when nothing was submitted after all, so nothing was paid. */
   refund(network: string, owner: string, now?: number): void
   snapshot(network: string, caps: PasskeyCaps, now?: number): DeploySnapshot
+  /** The counters as plain JSON, per network, for the store that carries them across a restart. */
+  exportState(): DeployBudgetState
+  /** Take counters a store kept: an ended day is dropped, a live one is merged with this process's own. */
+  importState(state: unknown, now?: number): void
+  onChange(fn: () => void): void
 }
+
+/** Deploys counted and the owners served per network, as stored. Owners are public contract ids. */
+export type DeployBudgetState = Record<string, { used: number; owners: string[]; resetAt: number }>
 
 /** Factory rather than a singleton so a test never inherits another test's day. */
 export function createDeployBudget(windowMs = 86_400_000): DeployBudget {
@@ -1366,7 +1464,38 @@ export function createDeployBudget(windowMs = 86_400_000): DeployBudget {
     }
     return d
   }
+  const listeners: (() => void)[] = []
+  const changed = () => {
+    for (const fn of listeners) fn()
+  }
   return {
+    onChange(fn) {
+      listeners.push(fn)
+    },
+
+    exportState() {
+      const out: DeployBudgetState = {}
+      for (const [network, d] of days) out[network] = { used: d.used, owners: [...d.owners], resetAt: d.resetAt }
+      return out
+    },
+
+    importState(state, now = Date.now()) {
+      const s = rec(state)
+      if (!s) return
+      for (const [network, v] of Object.entries(s)) {
+        const d = rec(v)
+        const used = count(d?.used)
+        const resetAt = count(d?.resetAt)
+        if (used === null || resetAt === null || resetAt <= now || !Array.isArray(d?.owners)) continue
+        const stored = (d.owners as unknown[]).filter((o): o is string => typeof o === 'string')
+        const mine = days.get(network)
+        const live = mine && mine.resetAt > now ? mine : { used: 0, owners: new Set<string>() }
+        const owners = new Set<string>([...stored, ...live.owners])
+        // One per owner is the rule, so the count can never be below the owners served.
+        days.set(network, { used: Math.max(used + live.used, owners.size), owners, resetAt })
+      }
+    },
+
     charge(network, owner, caps, now = Date.now()) {
       const d = roll(network, now)
       const retryAfterSeconds = Math.max(1, Math.ceil((d.resetAt - now) / 1000))
@@ -1396,6 +1525,7 @@ export function createDeployBudget(windowMs = 86_400_000): DeployBudget {
       }
       d.used += 1
       d.owners.add(owner)
+      changed()
       return { ok: true, used: d.used, max: caps.deployDailyMax, resetAt: d.resetAt }
     },
 
@@ -1405,6 +1535,7 @@ export function createDeployBudget(windowMs = 86_400_000): DeployBudget {
       if (!d || d.resetAt <= now) return
       if (!d.owners.delete(owner)) return
       d.used = Math.max(0, d.used - 1)
+      changed()
     },
 
     snapshot(network, caps, now = Date.now()) {
@@ -1672,6 +1803,101 @@ export const UNBOUND_PAYEE_REASONS = [
   'Nothing is written on chain: a payee nobody has allowed stays refused by the vault until the owner allows it, and one the owner already allowed stays allowed',
 ]
 
+// ── readiness, step by step ──────────────────────────────────────────────────────
+
+/** A live read made for the readiness view: its answer, why it failed, or null when it was not made. */
+export type ReadinessProbe<T> = { ok: true; value: T } | { ok: false; reason: string } | null
+
+export type ReadinessStepId = 'relayKey' | 'operatorKey' | 'accountCodeCurrent' | 'verifierReachable' | 'budgetStorePersistent'
+export type ReadinessStep = { id: ReadinessStepId; label: string; ready: boolean; note: string }
+
+/** What the budget store says about itself, as much of it as the readiness view repeats. */
+export type BudgetStoreView = { backend: string | null; hydrated: boolean; persistent: boolean; note: string }
+
+/**
+ * Every step the passkey path needs on one network, each true or false with its reason.
+ *
+ * Two are configuration (the relayer key and the operator key), two are live reads of the
+ * ledger (the account code and the WebAuthn verifier) and one is the budget store. A read
+ * that was not made or did not answer is false, never assumed: this list is what a reviewer
+ * reads "ready" from, so nothing in it is ready by default.
+ */
+export function passkeyReadinessSteps(
+  chain: ChainDescriptor,
+  cfg: {
+    keyVar: string
+    keyConfigured: boolean
+    operator: string | null
+    accountCode?: ReadinessProbe<WasmEntryRead>
+    verifier?: ReadinessProbe<{ found: boolean; executable: string | null; wasmHash: string | null; archived: boolean; ledger: number }>
+    budgetStore?: BudgetStoreView | null
+  },
+): ReadinessStep[] {
+  const sa = chain.contracts.smartAccount
+  const signerVar = chain.signerEnvVar ?? 'the chain signer'
+  const steps: ReadinessStep[] = []
+
+  steps.push({
+    id: 'relayKey',
+    label: 'Relay key',
+    ready: cfg.keyConfigured,
+    note: cfg.keyConfigured
+      ? `${cfg.keyVar} is set, so the relay forwards allowlisted requests to the relayer, which pays their network fees.`
+      : `${cfg.keyVar} is unset, so the relay answers prepared: it validates and forwards nothing.`,
+  })
+  steps.push({
+    id: 'operatorKey',
+    label: 'Operator key',
+    ready: Boolean(cfg.operator),
+    note: cfg.operator
+      ? `${signerVar} is set: the operator account ${cfg.operator} deploys and seeds vaults and signs pay().`
+      : `${signerVar} is unset, so the vault deploy and the agent payment answer prepared and submit nothing.`,
+  })
+
+  const hash = sa?.wasmHash.toLowerCase()
+  const superseded = hash ? SUPERSEDED_ACCOUNT_WASM[hash] : undefined
+  const code = cfg.accountCode
+  let codeReady = false
+  let codeNote: string
+  if (!hash) codeNote = `${chain.caip2} records no smart-account code, so no passkey account can be created on it.`
+  else if (superseded) codeNote = `The registry names account wasm ${hash}, which is superseded: ${superseded}.`
+  else if (!code) codeNote = `The registry names account wasm ${hash}; its code entry was not read for this answer, so it is not reported as ready.`
+  else if (!code.ok) codeNote = `The code entry for account wasm ${hash} could not be read on ${chain.caip2}: ${code.reason}`
+  else if (!code.value.found) codeNote = `No code entry exists on ${chain.caip2} for account wasm ${hash} (read at ledger ${code.value.ledger}), so no account can be instantiated from it.`
+  else if (code.value.archived) codeNote = `The code entry for account wasm ${hash} has lapsed on ${chain.caip2} (read at ledger ${code.value.ledger}) and needs a restore.`
+  else {
+    codeReady = true
+    codeNote =
+      `Account wasm ${hash} is the current one in the registry, is not one of the superseded builds, and its code entry is live on ${chain.caip2} ` +
+      `(read at ledger ${code.value.ledger}${code.value.liveUntilLedger !== null ? `, live until ledger ${code.value.liveUntilLedger}` : ''}). Third-party code by OpenZeppelin.`
+  }
+  steps.push({ id: 'accountCodeCurrent', label: 'Account code current', ready: codeReady, note: codeNote })
+
+  const v = cfg.verifier
+  let verifierReady = false
+  let verifierNote: string
+  if (!sa) verifierNote = `${chain.caip2} records no WebAuthn verifier.`
+  else if (!v) verifierNote = `The WebAuthn verifier ${sa.webauthnVerifier} was not read for this answer, so it is not reported as reachable.`
+  else if (!v.ok) verifierNote = `The WebAuthn verifier ${sa.webauthnVerifier} could not be read on ${chain.caip2}: ${v.reason}`
+  else if (!v.value.found) verifierNote = `Nothing is deployed at the WebAuthn verifier ${sa.webauthnVerifier} on ${chain.caip2} (read at ledger ${v.value.ledger}).`
+  else if (v.value.executable !== 'wasm' || !v.value.wasmHash) verifierNote = `The WebAuthn verifier ${sa.webauthnVerifier} does not run a wasm contract this server can decode.`
+  else if (v.value.archived) verifierNote = `The instance of the WebAuthn verifier ${sa.webauthnVerifier} has lapsed on ${chain.caip2} (read at ledger ${v.value.ledger}) and needs a restore.`
+  else {
+    verifierReady = true
+    verifierNote = `The WebAuthn verifier ${sa.webauthnVerifier} is deployed and live on ${chain.caip2}, running wasm ${v.value.wasmHash} (read at ledger ${v.value.ledger}).`
+  }
+  steps.push({ id: 'verifierReachable', label: 'Verifier reachable', ready: verifierReady, note: verifierNote })
+
+  const store = cfg.budgetStore
+  steps.push({
+    id: 'budgetStorePersistent',
+    label: 'Budget store persistent',
+    ready: Boolean(store?.persistent),
+    note: store ? store.note : 'This answer was built without the budget store, so the budgets are not reported as surviving a restart.',
+  })
+  return steps
+}
+
 // ── the status view ──────────────────────────────────────────────────────────────
 
 export function passkeyStatusView(
@@ -1691,11 +1917,20 @@ export function passkeyStatusView(
     deployLimits: DeploySnapshot
     /** Every network this deployment serves, so a page can offer exactly those. */
     servedNetworks: string[]
+    /** The live read of the account code entry, when the caller made one. */
+    accountCode?: ReadinessProbe<WasmEntryRead>
+    /** The live read of the WebAuthn verifier's instance, when the caller made one. */
+    verifier?: ReadinessProbe<{ found: boolean; executable: string | null; wasmHash: string | null; archived: boolean; ledger: number }>
+    /** What the budget store says about itself, when the caller has one. */
+    budgetStore?: BudgetStoreView | null
   },
 ): Record<string, unknown> {
   const sa = chain.contracts.smartAccount
   const caps = passkeyCaps(chain)
   const realMoney = chain.caip2 === 'stellar:pubnet'
+  const steps = passkeyReadinessSteps(chain, cfg)
+  const stepReady = (id: ReadinessStepId) => steps.find((s) => s.id === id)?.ready === true
+  const notReady = steps.filter((s) => !s.ready)
   const missing = [!cfg.keyConfigured ? cfg.keyVar : null, !cfg.operator ? (chain.signerEnvVar ?? 'the chain signer') : null].filter(Boolean)
   return {
     release: PASSKEY_RELEASE.name,
@@ -1718,6 +1953,27 @@ export function passkeyStatusView(
         missing.length === 0
           ? 'Every step executes: the relay forwards to the relayer and the operator key deploys, seeds and pays.'
           : `Steps that need ${missing.join(' and ')} answer prepared: validated, and nothing submitted.`,
+      // The same question asked of everything the path rests on, not only the two keys:
+      // `allSteps` above keeps its meaning (both keys are set), and `everyStepReady` is true
+      // only when the account code, the verifier and the budget store were also read and are
+      // in order. Each step carries its own sentence.
+      accountCodeCurrent: stepReady('accountCodeCurrent'),
+      verifierReachable: stepReady('verifierReachable'),
+      budgetStorePersistent: stepReady('budgetStorePersistent'),
+      everyStepReady: notReady.length === 0,
+      summary:
+        notReady.length === 0
+          ? `Every step ready on ${chain.caip2}: ${steps.map((s) => s.label.toLowerCase()).join(', ')}.`
+          : `Not ready on ${chain.caip2}: ${notReady.map((s) => s.label.toLowerCase()).join(', ')}. ${steps.length - notReady.length} of ${steps.length} steps are ready.`,
+      steps,
+      // Named here as well as per transaction, because a reader of this one URL should not
+      // have to guess who pays: the relayer does, for every passkey-signed transaction, and
+      // which of its accounts paid is read off the ledger per hash.
+      feePayer: {
+        passkeyTransactions: `${PASSKEY_RELEASE.relayerName}: the relayer fee-bumps every passkey-signed transaction from its own account, and each answer names that account, read from the ledger.`,
+        vaultDeployAndAgentPay: cfg.operator ? `the operator account ${cfg.operator}` : `the operator account, once ${chain.signerEnvVar ?? 'the chain signer'} is set`,
+        perTransaction: 'GET /api/stellar/passkey/fee-payer?hash=&network=',
+      },
     },
     defaultNetwork: PASSKEY_RELEASE.defaultNetwork,
     relayer: {

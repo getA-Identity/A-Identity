@@ -288,12 +288,14 @@ type SmartAccountConfig = { wasmHash: string; webauthnVerifier: string; ed25519V
  *
  * Since 0.11.0 the kit reads a wallet's wasm hash before every signature and refuses to
  * create a wallet on, or sign for, code whose digest scheme it cannot name. Its own table
- * covers OpenZeppelin's canonical deployments, pubnet's 1b5f4534... among them. The testnet
- * account is our own build of OpenZeppelin/stellar-contracts tag v0.7.2 (smartAccount.wasmHash
- * of stellar-testnet in mcp/src/chains/registry.ts), which that table cannot contain, so it
- * is named here. The tag predates the AuthDigestPreimage change (stellar-contracts #868): a
- * signer commits to sha256(signature_payload ++ context_rule_ids), which is what kit 0.8.0
- * signed for every wallet, the ones this page created on that build included.
+ * covers OpenZeppelin's canonical deployments: the v0.8.0 account code c514d35e... that both
+ * networks instantiate since 2026-12-24 (smartAccount.wasmHash in mcp/src/chains/registry.ts,
+ * scheme 'preimage-v1') and the earlier 1b5f4534... The one named here is our own build of
+ * OpenZeppelin/stellar-contracts tag v0.7.2, which testnet instantiated until that date and
+ * which the kit's table cannot contain. The tag predates the AuthDigestPreimage change
+ * (stellar-contracts #868): a signer commits to sha256(signature_payload ++
+ * context_rule_ids), which is what kit 0.8.0 signed for every wallet on that build. It stays
+ * listed so the scheme of that build is on record; the backend no longer serves wallets on it.
  *
  * Keyed by hash on purpose. A build this table does not name stays refused by the kit, with
  * the kit's own error, instead of being signed for under a scheme we guessed.

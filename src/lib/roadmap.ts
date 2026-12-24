@@ -266,7 +266,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     plain: { title: 'An owner stopped a vault from their own device', text: 'The owner used a fingerprint, face or device code, and paid no network fee. Test money, on Stellar. The account still has one device only: adding a second one did not go through.' },
     title: 'Stellar SoW 2, D3: an owner action signed by a device passkey',
     summary:
-      'A passkey created in the browser is the one signer of a smart account, under our verifier instance of OpenZeppelin\'s audited v0.7.2 code, and that account owns the vault. The owner froze it with the passkey and paid no fee.',
+      'A passkey created in the browser became the one signer of a smart account, under our verifier instance of OpenZeppelin\'s audited v0.7.2 code, and that account owns the vault. The owner froze it with the passkey and paid no fee. Since 2026-12-24 a new passkey account runs OpenZeppelin\'s v0.8.0 account code instead, which is outside that audit\'s scope.',
     status: 'shipped',
     track: 'spending-limits',
     date: '2026-10-04',

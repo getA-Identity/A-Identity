@@ -438,6 +438,108 @@
         }
       }
     },
+    "/api/stellar/payee-check": {
+      "servers": [
+        {
+          "url": "https://a-identity-backend.onrender.com",
+          "description": "Stellar payee check (Horizon and Soroban RPC reads)"
+        }
+      ],
+      "get": {
+        "tags": [
+          "discovery"
+        ],
+        "summary": "Check a Stellar payee before paying it: ALLOW, WARN or DENY with reasons",
+        "description": "A verdict on a Stellar account (G address) or contract (C address) from public ledger data read through Horizon and Soroban RPC. It is not one of the ERC-8004 trust tools above and takes no agent id. The answer names the reasons, the facts and rules behind them, the network, the time of the check, and where each value was read. Also served at https://a-identity.xyz/api/stellar/payee-check.",
+        "x-network": "stellar:pubnet, stellar:testnet",
+        "parameters": [
+          {
+            "name": "account",
+            "in": "query",
+            "required": true,
+            "description": "The Stellar payee: a G address (account) or a C address (contract).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "network",
+            "in": "query",
+            "required": true,
+            "description": "Which Stellar network to read.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stellar:pubnet",
+                "stellar:testnet"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The verdict with its reasons and the reads behind it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "verdict",
+                    "reasons",
+                    "facts",
+                    "rules",
+                    "network",
+                    "checkedAt",
+                    "source",
+                    "reads"
+                  ],
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "ALLOW",
+                        "WARN",
+                        "DENY"
+                      ]
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "description": "Why the verdict is what it is."
+                    },
+                    "facts": {
+                      "type": "object",
+                      "description": "What was read about the payee."
+                    },
+                    "rules": {
+                      "type": "array",
+                      "description": "The rules the facts were held to."
+                    },
+                    "network": {
+                      "type": "string",
+                      "enum": [
+                        "stellar:pubnet",
+                        "stellar:testnet"
+                      ]
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "description": "When the check ran."
+                    },
+                    "source": {
+                      "description": "Where the answer was read from."
+                    },
+                    "reads": {
+                      "type": "object",
+                      "description": "Each read behind the answer, and whether it answered."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/stats": {
       "get": {
         "tags": [

@@ -18,6 +18,10 @@
 #
 # The accounts below are pubnet. Our testnet accounts are deliberately absent: a
 # stellar.toml is resolved from a domain and this domain is production.
+#
+# Organization fields this file leaves out on purpose: ORG_PHYSICAL_ADDRESS and the
+# PRINCIPALS table. The company's legal name and address are not decided yet, and a
+# guessed one here would be read by a wallet as fact.
 
 VERSION="2.7.0"
 NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015"
@@ -35,6 +39,13 @@ NETWORK_PASSPHRASE="Public Global Stellar Network ; September 2015"
 # The vault they operate is a Soroban contract rather than an account, so it cannot
 # appear in this list: CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP.
 # It holds USDC in contract storage and therefore carries no trustline.
+#
+# home_domain, stated as read and not as intended: on 2026-12-24 Horizon answered with
+# no home_domain on any of the three accounts below. So today this file names the
+# accounts, and the accounts do not yet point back at this domain. The link becomes
+# two-way only when each account sets home_domain to a-identity.xyz with a set_options
+# transaction (the owner account needs two of its three signers for it). Read it again
+# at https://horizon.stellar.org/accounts/<account> before relying on either direction.
 ACCOUNTS=[
 "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
 "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
@@ -46,7 +57,8 @@ ORG_NAME="A-Identity"
 ORG_DBA="A-Identity"
 ORG_URL="https://a-identity.xyz"
 ORG_LOGO="https://a-identity.xyz/logo/mark-1024.png"
-ORG_DESCRIPTION="A passport and a bounded wallet for AI agents. An agent gets a verifiable on-chain identity, and a Soroban spend policy that enforces a daily cap, a per-payment ceiling, a payee allowlist and a freeze switch on the ledger rather than in application code. Paid APIs settle over x402 in USDC on both Stellar networks, and Circle CCTP moves that USDC between Stellar and EVM chains."
+ORG_DESCRIPTION="A passport and a bounded wallet for AI agents. An agent gets a verifiable on-chain identity, and a Soroban spend policy that enforces a daily cap, a per-payment ceiling, a payee allowlist and a freeze switch on the ledger rather than in application code. Paid APIs settle over x402 in USDC on both Stellar networks. Circle CCTP between Stellar and EVM chains is proven on testnet only. The vault contract has had no third-party audit."
 ORG_GITHUB="getA-Identity"
+ORG_TWITTER="ai_dentity"
 ORG_OFFICIAL_EMAIL="agents@a-identity.xyz"
 ORG_SUPPORT_EMAIL="agents@a-identity.xyz"

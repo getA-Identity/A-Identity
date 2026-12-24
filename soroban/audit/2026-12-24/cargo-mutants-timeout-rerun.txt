@@ -1,0 +1,8 @@
+# re-run of the one mutant that hit the 20 s auto timeout in the full run, alone, with a 300 s timeout
+# cargo mutants -p agent-spend-policy -F 'replace get_spent_on_day -> i128 with -1' --timeout 300 --colors never -o <scratch>/mutants-one
+# run 2026-12-24T15:31:04Z, cargo-mutants 27.1.0
+
+Found 1 mutant to test
+ok       Unmutated baseline in 93s build + 6s test
+1 mutant tested in 2m: 1 caught
+MUTANT_ONE_DONE exit=0 at 2026-12-24T15:32:56Z

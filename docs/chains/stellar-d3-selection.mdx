@@ -1,11 +1,32 @@
 ---
 title: "Passkey account selection record"
-description: "Why the Stellar passkey owner is an OpenZeppelin smart account built by us from the audited v0.7.2 release line: the four-part bar, each candidate against it, the sources read, and the risk that remains."
+description: "The 2026-10-01 record of why the SOW 2 passkey owner on Stellar was an OpenZeppelin smart account built by us from the audited v0.7.2 release line: the four-part bar, each candidate against it, the sources read, the risk that remains, and what the page instantiates since 2026-12-24."
 ---
 
 This is the written selection record for the passkey owner of a Stellar spend vault. It is
 dated **2026-10-01** and it records one decision: which smart-account contract may own an
 `AgentSpendPolicy` vault on behalf of a person who holds a passkey and no seed phrase.
+
+<Note>
+  **Update, 2026-12-24: what the page instantiates today.** This record stands as written
+  for the SOW 2 run. A new passkey account is no longer an instance of the build selected
+  below. Since 2026-12-24, on testnet and on pubnet, it is an instance of the
+  `smart-account-kit` maintainers' build of OpenZeppelin's tag `v0.8.0`, account wasm
+  `c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1`, under that kit's own
+  verifier instances (WebAuthn `CC7EKIHQ...` on testnet, `CB7HENHJ...` on pubnet). That code
+  carries the fix for advisory GHSA-jpg9-m7w4-c7wc, which our `v0.7.2` build predates. It is
+  also outside the scope of the audit this record rests on: OpenZeppelin's published audit is
+  of `v0.7.0`, and the kit says its deployed `v0.8.0` artifacts are later source revisions.
+  So part 1 of the bar describes the SOW 2 owner, not the account a new owner gets today:
+  for that account we claim the advisory fix and no audit of its bytes. Our own verifier
+  instances `CABPDJH4...` and `CCKPFIAA...` had lapsed on testnet when read that day; the
+  SOW 2 transactions signed under them are on the ledger and still decode. The one run on
+  the new code so far is a software-key rehearsal on testnet from that day
+  (`testnet-passkey-rehearsal-v080-2026-12-24.json` in `soroban/releases`), which is not
+  evidence of a device passkey. The source for every id here is the chain registry,
+  [`mcp/src/chains/registry.ts`](https://github.com/getA-Identity/A-Identity/blob/main/mcp/src/chains/registry.ts),
+  which records how each was read back from the ledger.
+</Note>
 
 <Note>
   **The timing, stated plainly.** The plan called for a short spike in week 1 with a written
@@ -86,9 +107,9 @@ The caveats, none of which we can make go away:
   scope lists `packages/` only. The same is true of the WebAuthn verifier crate, which
   wraps the audited `verifiers/webauthn.rs`.
 
-**The decision that answers the second caveat.** We do not use the kit's published wasm
-for the vault owner on testnet. We **build the account and the WebAuthn verifier
-ourselves** from the tag
+**The decision that answers the second caveat.** For the SOW 2 run we did not use the kit's
+published wasm for the vault owner on testnet. We **built the account and the WebAuthn
+verifier ourselves** from the tag
 [`v0.7.2`](https://github.com/OpenZeppelin/stellar-contracts/tree/v0.7.2/packages/accounts).
 We did not have to upload them: when we went to, the account and both verifier code
 entries were already on testnet with exactly our build hashes, uploaded by someone else, so
@@ -108,9 +129,10 @@ for the hashes, see the build receipt in that directory. The third caveat stays:
 example wrapper is still outside the file list, and it is small enough to read in full,
 which we did (see part 4).
 
-On pubnet the passkey page still uses OpenZeppelin's published deployment, account wasm
-`1b5f4534...785a` and WebAuthn verifier `CB7HENHJ...`, and labels it as theirs. Only the
-testnet passkey owner is built by us.
+On pubnet the passkey page at that time used OpenZeppelin's published deployment, account
+wasm `1b5f4534...785a` and WebAuthn verifier `CB7HENHJ...`, labelled as theirs; only the
+testnet passkey owner was built by us. Both changed on 2026-12-24: see the update at the top
+of this page.
 
 **Part 2, the SDK: maintained, and immature.** `smart-account-kit` is published under the
 `stellar` GitHub organisation. npm lists 14 releases from 2026-03-03 (0.2.10) to
@@ -210,6 +232,10 @@ verifier instance we deployed. The browser drives it through `smart-account-kit`
 when this record was written, 0.11.0 since 2026-12-07), and
 OpenZeppelin Channels pays the network fee through our relay; the page names the account
 that paid.
+
+Since 2026-12-24 this decision describes the SOW 2 owner only. A new owner gets the
+`v0.8.0` account code named in the update at the top of this page, which is outside the
+audit this decision rests on.
 
 On **2026-10-03** this build carried its first transactions: the whole owner path ran once
 through our relay and deploy route, with software P-256 keys standing in for a device

@@ -47,6 +47,7 @@ import { handleArcRoutes } from './http/arc-routes.js'
 import { handleArcSeasonRoutes } from './http/arc-season-routes.js'
 import { handleStellarVaultRoutes } from './http/stellar-vault-routes.js'
 import { handleStellarEvidenceRoutes } from './http/stellar-evidence-routes.js'
+import { handleStellarPayeeRoutes } from './http/stellar-payee-routes.js'
 import { handleStellarPasskeyRoutes } from './http/stellar-passkey-routes.js'
 import { handleAgentRoutes } from './http/agent-routes.js'
 import { handleGuardrailRoutes } from './http/guardrail-routes.js'
@@ -287,6 +288,8 @@ export async function handleRequest(req: http.IncomingMessage, res: http.ServerR
     if (await handleStellarVaultRoutes(ctx)) return
     // One public GET, /api/stellar/tx/:hash: a transaction decoded into what it proves.
     if (await handleStellarEvidenceRoutes(ctx)) return
+    // One public GET, /api/stellar/payee-check: ALLOW, WARN or DENY for a Stellar payee, from live reads.
+    if (await handleStellarPayeeRoutes(ctx)) return
     // The passkey demo: its own prefix under /api/stellar/, no overlap with the vault pair.
     if (await handleStellarPasskeyRoutes(ctx)) return
     if (await handleAgentRoutes(ctx)) return
@@ -498,6 +501,7 @@ async function boot(): Promise<void> {
     console.error(`  POST /api/stellar/vault/prepare  build an owner call unsigned (verified session, owner-gated)`)
     console.error(`  POST /api/stellar/vault/submit   broadcast the envelope the owner signed (we never sign it)`)
     console.error(`  GET  /api/stellar/tx/:hash?network=  one transaction decoded: fee payer, call, result, auth signers (public, read-only)`)
+    console.error(`  GET  /api/stellar/payee-check?account=&network=  a Stellar payee checked before paying: ALLOW, WARN or DENY with reasons (public, read-only)`)
     console.error(`  GET  /api/stellar/passkey/status?network=   what the passkey demo is configured with per network (pubnet or testnet, never a secret)`)
     console.error(`  POST /api/stellar/passkey/relay?network=    fee-sponsor a smart-account deploy, a passkey-signed owner call on a demo vault, or a device add, via OZ Channels (allowlisted XDR)`)
     console.error(`  POST /api/stellar/passkey/vault/deploy   deploy a vault owned by a verified one-passkey smart account, operator = this server (per-network caps)`)
