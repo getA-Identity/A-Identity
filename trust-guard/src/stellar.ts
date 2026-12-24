@@ -32,8 +32,9 @@
  *
  * What comes back is the seller's response and a receipt. The amount, asset, payee, payer and
  * network in the receipt are what was signed here. The transaction hash is the seller's
- * report: this package does not read the ledger to confirm it, so look it up on the explorer
- * link before treating a payment as settled in your own books.
+ * report: this package does not read the ledger to confirm it, so the receipt says `reported`,
+ * never settled. Look the hash up on the explorer link before treating a payment as settled in
+ * your own books.
  *
  * The package never holds, reads or stores a key. `signer` is a Keypair the caller built, or a
  * public key with a sign callback, so the key can live in a wallet, an HSM or another process.
@@ -70,12 +71,15 @@ export type StellarPaymentCode =
   | 'RPC_UNAVAILABLE'
   | 'SIGNER_REFUSED'
   | 'PAYMENT_REFUSED'
+  | 'PAYMENT_UNKNOWN'
   | 'SELLER_ERROR'
 
 /**
  * Thrown when a Stellar payment cannot be made safely, or the seller refused it. When
  * `validUntilLedger` is set, an authorization WAS signed and sent: the seller can still redeem
  * it until that ledger, so do not sign a second one for the same purchase before then.
+ * PAYMENT_UNKNOWN is the case with no answer at all: the paid request failed on the way, so
+ * the seller may or may not hold the authorization.
  */
 export class StellarPaymentError extends Error {
   readonly code: StellarPaymentCode
@@ -209,13 +213,14 @@ export interface StellarQuote {
 
 export interface StellarReceipt {
   /**
-   * settled: the seller served the call and reported a transaction hash.
+   * reported: the seller served the call and reported a transaction hash. The hash is the
+   * seller's word: it is not read back from the ledger here, so this is not proof of settlement.
    * unconfirmed: the seller broadcast the payment and could not confirm it in time (HTTP 202).
    * unreported: the seller served the call and named no transaction hash.
    * In the last two the signed authorization may still be redeemed until `validUntilLedger`,
    * so do not pay again before then without looking at the payer account.
    */
-  status: 'settled' | 'unconfirmed' | 'unreported'
+  status: 'reported' | 'unconfirmed' | 'unreported'
   /** The transaction hash as the seller reported it. Not read back from the ledger here. */
   transaction: string | null
   /** Where to look the transaction up. Null when no hash was reported. */
@@ -318,7 +323,9 @@ export async function checkStellarPayee(account: string, network: StellarNetwork
   if (check.network !== undefined && check.network !== network) {
     throw new UnusableVerdictError('CONTEXT_MISMATCH', `the payee check is about ${String(check.network)}, not ${network}`, { verdict: data })
   }
-  const about = (check as { account?: unknown }).account
+  // The hosted check names the account it read in facts.account; a top-level account is read too.
+  const facts = check.facts as { account?: unknown } | null | undefined
+  const about = (check as { account?: unknown }).account ?? (facts && typeof facts === 'object' ? facts.account : undefined)
   if (about !== undefined && about !== account) {
     throw new UnusableVerdictError('CONTEXT_MISMATCH', `the payee check is about ${String(about)}, not ${account}`, { verdict: data })
   }
@@ -547,9 +554,20 @@ export async function payStellar(opts: StellarPayOptions): Promise<StellarPayRes
   }
 
   // 4. The same request again, with the payment.
-  const paid = await request({ 'PAYMENT-SIGNATURE': textToBase64(JSON.stringify(payment)) })
+  // From here on a signed authorization has left this process, so every failure says so: a
+  // bare network error would read as "nothing happened" and invite a second signature.
+  let paid: Response
+  try {
+    paid = await request({ 'PAYMENT-SIGNATURE': textToBase64(JSON.stringify(payment)) })
+  } catch (e) {
+    throw new StellarPaymentError(
+      'PAYMENT_UNKNOWN',
+      `the paid request got no answer (${e instanceof Error ? e.message : String(e)}). An authorization for ${quote.amountUnits} base units to ${quote.payTo} was signed and may have reached the seller: it stays redeemable until ledger ${validUntilLedger}, so look at the payer account before paying again.`,
+      { validUntilLedger },
+    )
+  }
   if (paid.status !== 202 && !paid.ok) {
-    const data = await readJson(paid)
+    const data = await readJson(paid).catch(() => null)
     const said = data && typeof data === 'object' ? ((data as { reason?: unknown; error?: unknown }).reason ?? (data as { error?: unknown }).error) : undefined
     const why = typeof said === 'string' && said ? said : `HTTP ${paid.status}`
     throw new StellarPaymentError(
@@ -559,9 +577,10 @@ export async function payStellar(opts: StellarPayOptions): Promise<StellarPayRes
     )
   }
 
-  const transaction = settlementHash(paid, await readJson(paid.clone()))
+  // A body that cannot be read reports no hash. It must not lose the receipt of a served call.
+  const transaction = settlementHash(paid, await readJson(paid.clone()).catch(() => null))
   const receipt: StellarReceipt = {
-    status: paid.status === 202 ? 'unconfirmed' : transaction ? 'settled' : 'unreported',
+    status: paid.status === 202 ? 'unconfirmed' : transaction ? 'reported' : 'unreported',
     transaction,
     explorerUrl: transaction ? `${known.explorer}/tx/${transaction}` : null,
     network,

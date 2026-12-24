@@ -62,7 +62,9 @@ function world(o: {
     if (url.startsWith(CHECK_BASE)) {
       calls.push({ kind: 'check', url, init })
       if (o.checkStatus && o.checkStatus !== 200) return json(o.checkStatus, { error: 'not found' })
-      return json(200, { verdict: o.verdict === undefined ? 'ALLOW' : o.verdict, reasons: ['test reason'], facts: {}, rules: [], network: NETWORK, checkedAt: '2026-12-24T00:00:00Z', source: 'test', reads: {} })
+      // Shaped like the hosted answer, which names the account it read in facts.account.
+      const account = new URL(url).searchParams.get('account')
+      return json(200, { verdict: o.verdict === undefined ? 'ALLOW' : o.verdict, reasons: ['test reason'], facts: { kind: 'account', account }, rules: [], network: NETWORK, checkedAt: '2026-12-24T00:00:00Z', source: 'test', reads: {} })
     }
     if (url === RPC) {
       calls.push({ kind: 'rpc', url, init })
@@ -129,7 +131,7 @@ test('pays after an ALLOW: checks the payee before signing and returns a receipt
   assert.equal(out.paid, true)
   assert.equal(out.check?.verdict, 'ALLOW')
   assert.deepEqual(out.receipt, {
-    status: 'settled',
+    status: 'reported',
     transaction: TX_HASH,
     explorerUrl: `${STELLAR_NETWORKS[NETWORK].explorer}/tx/${TX_HASH}`,
     network: NETWORK,
@@ -228,7 +230,7 @@ test('WARN stops by default and pays only when the caller says so', async () => 
   const allowed = world({ verdict: 'WARN' })
   const out = await payStellar(options(allowed, { denyOn: ['DENY'] }))
   assert.equal(out.check?.verdict, 'WARN')
-  assert.equal(out.receipt?.status, 'settled')
+  assert.equal(out.receipt?.status, 'reported')
 })
 
 test('a check that does not answer, or answers no verdict, pays nothing', async () => {
@@ -247,6 +249,19 @@ test('a check that does not answer, or answers no verdict, pays nothing', async 
 test('a check about another network is not used', async () => {
   const fetchImpl = async () => json(200, { verdict: 'ALLOW', reasons: [], network: 'stellar:pubnet' })
   await assert.rejects(checkStellarPayee(payTo, NETWORK, { baseUrl: CHECK_BASE, fetch: fetchImpl }), (e: unknown) => e instanceof UnusableVerdictError && e.code === 'CONTEXT_MISMATCH')
+})
+
+test('a check about another account is not used, and pays nothing', async () => {
+  const other = Keypair.random().publicKey()
+  const hosted = async () => json(200, { verdict: 'ALLOW', reasons: [], network: NETWORK, facts: { kind: 'account', account: other } })
+  await assert.rejects(checkStellarPayee(payTo, NETWORK, { baseUrl: CHECK_BASE, fetch: hosted }), (e: unknown) => e instanceof UnusableVerdictError && e.code === 'CONTEXT_MISMATCH')
+  const topLevel = async () => json(200, { verdict: 'ALLOW', reasons: [], account: other })
+  await assert.rejects(guardStellarPayee(payTo, NETWORK, { baseUrl: CHECK_BASE, fetch: topLevel }), (e: unknown) => e instanceof UnusableVerdictError && e.code === 'CONTEXT_MISMATCH')
+
+  const w = world()
+  const fetchImpl = async (url: string, init?: RequestInit) => (url.startsWith(CHECK_BASE) ? hosted() : w.fetchImpl(url, init))
+  await assert.rejects(payStellar(options(w, { fetch: fetchImpl })), UnusableVerdictError)
+  assert.deepEqual(w.kinds(), ['seller'])
 })
 
 test('the check base URL must be https, or http on this machine', async () => {
@@ -358,8 +373,43 @@ test('a 202 is reported as unconfirmed, and a 200 with no hash as unreported', a
 
   const bodyOnly = world({ paid: () => json(200, { settlement: { transaction: TX_HASH.toUpperCase() } }) })
   const c = await payStellar(options(bodyOnly))
-  assert.equal(c.receipt?.status, 'settled')
+  assert.equal(c.receipt?.status, 'reported')
   assert.equal(c.receipt?.transaction, TX_HASH)
+})
+
+test('a paid request that gets no answer says an authorization is out there', async () => {
+  const w = world({
+    paid: () => {
+      throw new TypeError('fetch failed')
+    },
+  })
+  await assert.rejects(payStellar(options(w)), (e: unknown) => {
+    assert.ok(e instanceof StellarPaymentError)
+    assert.equal(e.code, 'PAYMENT_UNKNOWN')
+    assert.equal(e.validUntilLedger, LEDGER + 100)
+    assert.equal(e.status, undefined)
+    assert.match(e.message, /fetch failed/)
+    assert.match(e.message, /may have reached the seller/)
+    return true
+  })
+  assert.deepEqual(w.kinds(), ['seller', 'check', 'rpc', 'paid'])
+})
+
+test('a served call whose body cannot be read still returns its receipt', async () => {
+  const broken = () =>
+    new Response(
+      new ReadableStream({
+        start(c) {
+          c.error(new Error('connection reset'))
+        },
+      }),
+      { status: 200 },
+    )
+  const w = world({ paid: broken })
+  const out = await payStellar(options(w))
+  assert.equal(out.paid, true)
+  assert.equal(out.receipt?.status, 'unreported')
+  assert.equal(out.receipt?.validUntilLedger, LEDGER + 100)
 })
 
 test('a refused payment says the authorization is still out there', async () => {
@@ -391,7 +441,7 @@ test('the challenge is also read from the PAYMENT-REQUIRED header', async () => 
   const header = Buffer.from(JSON.stringify({ x402Version: 2, accepts: [accept()] })).toString('base64')
   const w = world({ first: () => new Response('', { status: 402, headers: { 'PAYMENT-REQUIRED': header } }) })
   const out = await payStellar(options(w))
-  assert.equal(out.receipt?.status, 'settled')
+  assert.equal(out.receipt?.status, 'reported')
 })
 
 test('an unreadable ledger means nothing is signed', async () => {

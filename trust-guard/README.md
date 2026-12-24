@@ -373,10 +373,13 @@ A signature that does not match `publicKey` is refused before anything is sent. 
 `payer`, `network` and `validUntilLedger` are what was signed in your process. `receipt.transaction` is
 the hash the seller reported in its `PAYMENT-RESPONSE` header or its body: this package does not read
 the ledger to confirm it, so open `receipt.explorerUrl` before you book the payment as settled.
-`receipt.status` is `settled` when a hash was reported, `unconfirmed` on HTTP 202 (the seller broadcast
-and could not confirm in time), and `unreported` when the call was served with no hash. In the last two,
-and whenever `StellarPaymentError` carries `validUntilLedger`, an authorization was sent and stays
-redeemable until that ledger: do not sign a second one for the same purchase before then.
+`receipt.status` is `reported` when the seller named a hash (its word, not a ledger read, which is why
+the status never says settled), `unconfirmed` on HTTP 202 (the seller broadcast and could not confirm
+in time), and `unreported` when the call was served with no hash. In the last two, and whenever
+`StellarPaymentError` carries `validUntilLedger`, an authorization was sent and stays redeemable until
+that ledger: do not sign a second one for the same purchase before then. That includes
+`PAYMENT_UNKNOWN`, thrown when the paid request itself got no answer, so the seller may or may not hold
+the authorization.
 
 Refusals before signing throw `StellarPaymentError` with a `code` (`NO_STELLAR_OFFER`, `WRONG_ASSET`,
 `BAD_AMOUNT`, `BAD_PAYEE`, `PAYEE_MISMATCH`, `WRONG_PASSPHRASE`, `RPC_UNAVAILABLE`, `SIGNER_REFUSED`), or
