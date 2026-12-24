@@ -115,7 +115,11 @@ function lastSettled(proof: RailProof): { ts: string; network?: string } | null 
 }
 
 const clock = (ms: number) => `${new Date(ms).toISOString().slice(11, 19)} UTC`
-const stamp = (iso: string) => `${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC`
+/** A time the backend reported. One that does not parse is shown as sent, never thrown on. */
+const stamp = (iso: string) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? iso : `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+}
 
 function Chip({ tone, children }: { tone: 'ok' | 'warn' | 'danger' | 'muted'; children: React.ReactNode }) {
   const cls =
@@ -224,7 +228,7 @@ function RailRow({ rail, reads }: { rail: (typeof RAILS)[number]; reads: RailRea
               </span>
             </span>
           ) : (
-            <span className="text-foreground/60">no settled row in the log</span>
+            <span className="text-foreground/60">no settled row among the recent rows the log publishes</span>
           )}
         </Cell>
       </div>
@@ -427,7 +431,8 @@ export default function Status() {
             <h2 className="text-lg font-bold tracking-tight text-foreground">Payment rails</h2>
             <p className="mt-1 max-w-[85ch] text-sm leading-relaxed text-foreground/55">
               Reachable means the rail's own status endpoint answered. Selling means an unpaid request to its paywall
-              drew HTTP 402 with a price: the request carries no payment, so it pays nothing. The last settlement is the
+              drew HTTP 402, the status of a payment challenge. This page reads that status only, not the price in the
+              answer, and the request carries no payment, so it pays nothing. The last settlement is the
               newest settled row among the recent rows its log publishes.
             </p>
             <div className="mt-3 grid gap-px overflow-hidden rounded-2xl border border-border bg-border">

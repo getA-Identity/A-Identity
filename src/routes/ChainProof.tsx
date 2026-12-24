@@ -187,6 +187,9 @@ type OwnRailSettlement = {
   explorerUrl?: string
   /** True when we paid ourselves. Absent on an older backend, which reads as not internal. */
   internal?: boolean
+  /** Only the Stellar log publishes it: 'facilitated' is a payment our facilitator moved to
+   *  another seller's payTo, which is not a sale of ours and is not in the log's totals. */
+  kind?: string
 }
 type OwnRailProof = {
   configured: boolean
@@ -364,6 +367,9 @@ function fromOwnRail(p: OwnRailProof, source: string, basis: string, explorer: s
     // A log without an outcome field records settled payments only; one with it also keeps
     // reverted and ambiguous rows, which are not payments.
     .filter((s) => (s.outcome ?? 'settled') === 'settled')
+    // The count and the dollars above are our own sales. A facilitated payment is in neither,
+    // so it is not listed among them either: the seller receipts block lists it, labeled.
+    .filter((s) => s.kind !== 'facilitated')
     .map((s) => ({
       key: s.tx ?? s.ts,
       tool: s.tool,
