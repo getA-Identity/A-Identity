@@ -44,13 +44,13 @@ All of these stand inside [`SiteFrame`](components/site/SiteFrame.tsx), which mo
 | `/faq` | [`routes/Faq.tsx`](routes/Faq.tsx) | All of `lib/faq.ts` plus the home page's questions. Every question has its own address (`/faq#what-does-it-cost`) |
 | `/blog`, `/blog/:slug`, `/tr/blog`, `/tr/blog/:slug` | [`routes/Blog.tsx`](routes/Blog.tsx), [`routes/BlogPost.tsx`](routes/BlogPost.tsx) | Content from `lib/blog.ts`. Each translation has its own crawlable URL |
 | `/roadmap` | [`routes/Roadmap.tsx`](routes/Roadmap.tsx) | Data from `lib/roadmap.ts`, which also generates the root `ROADMAP.md` |
-| `/privacy` | [`routes/Privacy.tsx`](routes/Privacy.tsx) | Privacy and terms. It says what the code does, so a change to what we send or store changes it too |
+| `/privacy`, `/terms`, `/tr/privacy`, `/tr/terms` | [`routes/Privacy.tsx`](routes/Privacy.tsx), [`routes/Terms.tsx`](routes/Terms.tsx) | The legal pages, in English and Turkish. Privacy says what the code does, so a change to what we send or store changes it too. The words are in `lib/legal/`, the page they share in `components/legal/` |
 
 The other public pages have the name of their address: `/how-it-works`, `/explorer` (look up an agent), `/arc`,
 `/architecture`, `/intro` (connect an agent), `/manifesto`, `/contact`, `/use-cases/:slug` (`routes/UseCase.tsx`) and
 `/brand` (`routes/BrandKit.tsx`). An unknown address gets `routes/NotFound.tsx`, not a silent redirect home.
 
-Short and old addresses (`/start`, `/pricing`, `/terms` and others) are `<Navigate>` routes in `App.tsx` and redirects
+Short and old addresses (`/start`, `/pricing`, `/stats` and others) are `<Navigate>` routes in `App.tsx` and redirects
 in `vercel.json`. `lib/short-addresses.test.ts` holds the two lists to each other.
 
 Three pages stand outside the frame and have no bar: `/login` ([`routes/Login.tsx`](routes/Login.tsx)),
@@ -217,6 +217,9 @@ Edit the copy here rather than in a component, so the same words cannot drift be
 - [`brand.ts`](lib/brand.ts): the app name, the links of the bar, the menu and the footer, the contact addresses,
   `DOCS_URL`.
 - [`faq.ts`](lib/faq.ts): the questions of `/faq`. The home page's own are in `LandingFaq`.
+- [`legal/`](lib/legal/): the privacy page and the terms, English and Turkish in one object each, with the
+  addresses and the date of the four pages in [`pages.ts`](lib/legal/pages.ts). Legal words: a new look does not
+  change them.
 - [`blog.ts`](lib/blog.ts): the posts, English and Turkish in one object, with
   [`blog-strings.ts`](lib/blog-strings.ts) for the words around them.
 - [`usecases.ts`](lib/usecases.ts), [`roadmap.ts`](lib/roadmap.ts), [`memberships.ts`](lib/memberships.ts) (also
