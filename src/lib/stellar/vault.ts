@@ -526,8 +526,9 @@ export type PreparedOwnerAction = {
 }
 
 /**
- * Step one: check the wallet, then have the backend build and simulate the exact call. When
- * the backend does not answer at all, the same call is built here and simulated on a public
+ * Step one: check the wallet, then build and simulate the exact call. On a real-money network
+ * the call is always built here, in the browser. On testnet the backend builds it, and when
+ * the backend does not answer at all the same call is built here and simulated on a public
  * RPC instead, so an owner is never locked out of a freeze by our server being down.
  */
 export async function prepareOwnerAction(input: OwnerActionInput): Promise<PreparedOwnerAction> {
@@ -535,6 +536,12 @@ export async function prepareOwnerAction(input: OwnerActionInput): Promise<Prepa
   input.onStep?.('preparing')
   await assertPolicyWithinLimits(input)
   if (input.transport === 'direct') return prepareOwnerActionDirect(input)
+  // On a real-money network the owner signs only what this browser built: the call is made
+  // here from the owner's own inputs, the ledger is asked who the owner is, and the envelope
+  // is simulated on a public RPC. Our backend is not in the signing path there at all, so a
+  // wrong or compromised server cannot hand the wallet a different call. On testnet the
+  // backend builds first, as before.
+  if (isRealMoney(input.network)) return prepareOwnerActionDirect(input)
   let pres: Response
   try {
     pres = await apiFetch('/api/stellar/vault/prepare', {

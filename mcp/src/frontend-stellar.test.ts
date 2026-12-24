@@ -235,6 +235,10 @@ test('a policy set from the console on mainnet stays inside the coded limits, on
   assert.ok(limits > 0, 'prepareOwnerAction no longer checks the mainnet limits')
   assert.ok(limits < prepare.indexOf("if (input.transport === 'direct')") && limits < prepare.indexOf("apiFetch('/api/stellar/vault/prepare'"), 'the limits are checked after a transport was already chosen')
   assert.match(vault, /if \(input\.action !== 'set_policy' \|\| !isRealMoney\(input\.network\)\) return/)
+  // On real money the owner signs what the browser built, never an envelope from our backend.
+  const browserBuilt = prepare.indexOf('if (isRealMoney(input.network)) return prepareOwnerActionDirect(input)')
+  assert.ok(browserBuilt > limits, 'a mainnet owner call is no longer built in the browser')
+  assert.ok(browserBuilt < prepare.indexOf("apiFetch('/api/stellar/vault/prepare'"), 'the backend is asked to build a mainnet owner call before the browser path is taken')
 })
 
 test('the vault page opens mainnet controls only for the owner the ledger names, and keeps the first mainnet vault view-only', () => {
