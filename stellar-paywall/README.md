@@ -205,10 +205,10 @@ that throws, times out or answers without a verdict answers `503 trust_hook_fail
 
 `payeeCheckHook({ baseUrl? })` is a ready-made hook that asks A-Identity's Stellar account
 check: `GET <baseUrl>/api/stellar/payee-check?account=<payer>&network=<network>`, expecting
-`{ verdict, reasons }`. Status on 2026-12-24: that endpoint answered 404 on the live
-backend, so with this helper every paid request refuses with `503 trust_hook_failed` until
-the endpoint is deployed. That is the fail-closed rule doing its job; do not turn the
-helper on before the endpoint answers.
+`{ verdict, reasons }`. The endpoint is served by the A-Identity backend from the release
+that carries this kit. Against a backend that does not serve it, every paid request refuses
+with `503 trust_hook_failed`. That is the fail-closed rule doing its job; turn the helper
+on only after the endpoint answers for your `baseUrl`.
 
 ## Receipt
 

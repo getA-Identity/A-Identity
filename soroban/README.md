@@ -135,9 +135,13 @@ again the same day and both run **protocol 30**
   and has not been repeated on this one.
 - **Testnet only, from 2026-12-11.** The new build was uploaded to testnet as `v0.1.2`
   (sha256 `6bb24241...`, the macOS arm64 build; tx `9e3185b3...`, ledger 6184011) and its
-  rent extended to ledger 8774854 (tx `c7eaecdf...`), and the registry now names it, so
-  passkey vaults deployed on testnet from that day run it. The receipt is
-  `releases/stellar-testnet-v0.1.2-2026-12-11.json`. Pubnet still has only `v0.1.0`:
+  rent extended to ledger 8774854 (tx `c7eaecdf...`), and the registry named it until
+  2026-12-24, so passkey vaults deployed on testnet between those days run it. The receipt is
+  `releases/stellar-testnet-v0.1.2-2026-12-11.json`. Since 2026-12-24 the registry names
+  `v0.1.3` for new testnet vaults: the same source, built and attested on GitHub at tag
+  `soroban-v0.1.3` (sha256 `554219a7...`, 11,471 bytes with its SEP-55 metadata; tx
+  `b8640c44...`, ledger 6420881). Its receipt is
+  `releases/stellar-testnet-v0.1.3-2026-12-24.json`. Pubnet still has only `v0.1.0`:
   no code was uploaded there.
 
 Target is `wasm32v1-none`. Some documentation still says `wasm32-unknown-unknown`; that is
@@ -247,7 +251,7 @@ Do not "fix" either to match the other.
 | Build | Command | Where | sha256 | Bytes |
 |---|---|---|---|---|
 | Drift gate | `stellar contract build` | `soroban.yml`, every push, Linux x86_64 | `cf2958ea...` (the `LINUX_X64` literal) | 11,414 |
-| Release | `stellar contract build --meta source_repo=...` | `soroban-release.yml`, on a tag, Linux x86_64 | known only once the workflow has run | larger by the metadata |
+| Release | `stellar contract build --meta source_repo=...` | `soroban-release.yml`, on a tag, Linux x86_64 | `554219a7...` at tag `soroban-v0.1.3` (2026-12-24), which is testnet v0.1.3 | 11,471 |
 | testnet v0.1.2 | `stellar contract build` | the maintainer's Mac, 2026-12-11 | `6bb24241...` | 11,414 |
 | The release command, locally | `stellar contract build --meta source_repo=...` | the same Mac, 2026-12-24, never uploaded | `bcc669bc...` | 11,471 |
 
@@ -435,9 +439,12 @@ needed.
 ## Testnet reset plan
 
 **The date.** Stellar resets testnet two to four times a year, at 17:00 UTC, announced at least
-two weeks ahead. The next scheduled reset is **2026-12-16**, per
-developers.stellar.org/docs/networks, read on 2026-10-01. Re-read that page before relying on
-the date; it is the source, this paragraph is a copy.
+two weeks ahead. A reset was scheduled for **2026-12-16**, per
+developers.stellar.org/docs/networks, read on 2026-10-01. It did not happen on that date:
+checked on 2026-12-24, testnet was at about ledger 6.42 million with its sequence unbroken,
+and state from before that date still read (the `v0.1.2` code entry, the December vaults and
+entries written at ledger 4974910). We do not know the next date. Re-read that page before
+relying on any date; it is the source, this paragraph is a copy.
 
 **What a reset deletes.** Every ledger entry, every transaction and all history. For us that
 is:

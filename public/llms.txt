@@ -61,7 +61,9 @@ can still DENY on its limits.
   deadline, the overlap between the fee-payer and operator roles, and allowlist drift.
   A public vault panel at https://a-identity.xyz/app/vault/stellar reads any of our
   Stellar vaults live, with the time each value was read, and needs no wallet and no
-  sign-in; owner controls appear only to the connected owner, and never on pubnet.
+  sign-in; owner controls appear only to the connected owner: on pubnet only when the
+  vault's owner, read from the ledger, is the connected account, and never for the first
+  pubnet vault, whose owner is a 2-of-3 multisig.
 - A second Stellar testnet vault, CBGTXWFBYAOZBR6EN3UK4PTLUAY6BRV2C36D3DPOTE5JSOLQXANS6J6U,
   is owned by an OpenZeppelin smart account with a WebAuthn signer rather than a key.
   It is a REHEARSAL from 2026-09-19: every owner signature in it came from a software
@@ -69,7 +71,7 @@ can still DENY on its limits.
   The device-passkey run (SOW 2 D3) is separate and done on testnet: on 2026-10-04 a
   person created a passkey in a browser at https://a-identity.xyz/stellar?network=testnet,
   and it is the one signer of the OpenZeppelin smart account
-  CBII2K5RHXA7QTBXXUG6O3EMR25NOVOL73KMVGWKWGH7PHO7QXDTHMUD (an account and verifier we build
+  CBII2K5RHXA7QTBXXUG6O3EMR25NOVOL73KMVGWKWGH7PHO7QXDTHMUD (an account and verifier we built
   from OpenZeppelin's stellar-contracts release line, tag v0.7.2; OpenZeppelin Security audited
   the library packages, not the deployable wrapper crate, and our vault is not audited), which
   owns the vault
@@ -77,6 +79,11 @@ can still DENY on its limits.
   vault with the passkey (tx 2d4cb917c415c68b2c9eb14079d6634f9b9f65432c7558a6e5d152231f2d6fe6,
   a WebAuthn signature on rule 0, fee paid by OpenZeppelin Channels); decoded at
   https://a-identity.xyz/api/stellar/tx/2d4cb917c415c68b2c9eb14079d6634f9b9f65432c7558a6e5d152231f2d6fe6?network=stellar:testnet.
+  Since 2026-12-24 a NEW passkey account, on testnet and on pubnet, is an instance of the
+  smart-account-kit maintainers' build of OpenZeppelin's v0.8.0 account code (wasm
+  c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1): it carries the fix for
+  advisory GHSA-jpg9-m7w4-c7wc and is outside the scope of OpenZeppelin's published v0.7.0
+  audit, so we claim the fix and no audit of those bytes.
   Why that account: https://a-identity.mintlify.site/chains/stellar-d3-selection.
   What losing the passkey means: https://a-identity.mintlify.site/chains/stellar-passkey-recovery.
 - Public policy counters currently read zero, because no live agent has produced a
@@ -92,6 +99,7 @@ can still DENY on its limits.
 - [Guardrail status](https://a-identity-backend.onrender.com/api/guardrail-status): answers 503 when the engine is not enforcing.
 - [X Layer settlement proof](https://a-identity-asp.onrender.com/proof.json): the closed record of those 120 settlements, with transaction hashes.
 - [Stellar payee check](https://a-identity.xyz/api/stellar/payee-check): pass ?account= a G or C address and &network=stellar:pubnet or stellar:testnet. Answers ALLOW, WARN or DENY with reasons, the facts and rules behind them, and when and from where they were read (Horizon and Soroban RPC).
+- [Stellar seller receipts](https://a-identity.xyz/api/x402/stellar/receipts): the settled payments of the Stellar x402 rail, newest first, as a seller reads them. Optional ?payTo= a G or C address (compared exactly), &network=stellar:pubnet or stellar:testnet, &limit= 1 to 200 (default 50) and &cursor= the nextCursor of the previous page. Each receipt says whether it was our own sale or a payment that went through our facilitator to another payTo, and carries the label the seller's kit reported about itself, if any. Only settled rows are listed, and an unreadable log answers 503, never an empty list.
 - [Every proof rail](https://a-identity.xyz/api/proof/rails): the rails we publish, each with its own ledger at https://a-identity.xyz/api/proof/<rail> and a human page at https://a-identity.xyz/proof/<rail>. Each rail's settlement log counts on its own: /api/facilitator/proof, /api/x402/gateway/proof, /api/x402/stellar/proof, /api/x402/algorand/proof and /api/celo/proof.
 
 ## SDK

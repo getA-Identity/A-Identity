@@ -210,9 +210,9 @@ settlement. Once the hook is on, its failures refuse: a hook that throws or time
 answers `503 trust_hook_failed`.
 
 The kit also exports `payeeCheckHook()`, a ready-made hook that asks our Stellar account
-check at `GET /api/stellar/payee-check`. On 2026-12-24 that endpoint was planned and
-answered 404 on the live backend, so the helper refuses every paid request until the
-endpoint is deployed. Turn it on only after the endpoint answers.
+check at `GET /api/stellar/payee-check`. The endpoint is served by the A-Identity backend
+from the release that carries this page. Against a backend that does not serve it, the
+helper refuses every paid request, so turn it on only after the endpoint answers.
 
 ## The receipt
 
