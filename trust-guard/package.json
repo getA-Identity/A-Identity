@@ -95,5 +95,8 @@
     "algosdk": "^3.7.0",
     "typescript": "^5.9.3",
     "viem": "^2.57.14"
+  },
+  "overrides": {
+    "axios": "^1.22.0"
   }
 }
