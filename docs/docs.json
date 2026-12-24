@@ -76,6 +76,9 @@
               "chains/stellar-d3-selection",
               "chains/stellar-passkey-recovery",
               "chains/stellar-paywall",
+              "chains/stellar-runbooks",
+              "chains/stellar-custody",
+              "chains/stellar-regulatory-position",
               "chains/gateway",
               "chains/cctp"
             ]
