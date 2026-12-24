@@ -13,6 +13,37 @@
   @media (min-width: 640px) { .owl-window { width: 330px; margin-bottom: -15px; } }
   @media (min-width: 1024px) { .owl-window { width: calc(var(--stage-h) * 0.9); margin-right: calc(var(--stage-h) * -0.012); margin-bottom: calc(var(--stage-h) * -0.0415); } }
 
+  /* ------------------------------------------------------------------- the people ---
+     Five equal cards at every width. On a phone the picture stands beside the words, from 768 px
+     over them: three cards and two under their middle, and from 1280 px all five in one row. The
+     addresses stand on one line, whatever the names and the roles above them need. */
+  .people { display: grid; grid-auto-rows: 1fr; gap: var(--gap); }
+  .person { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; column-gap: 18px; height: 100%; padding: 16px 20px 16px 16px; }
+  .person-face { position: relative; display: block; aspect-ratio: 1; }
+  .person-face > span { position: absolute; inset: 5%; overflow: hidden; border-radius: 50%; background: #e0d8f2; }
+  .person-face img { width: 100%; height: 100%; object-fit: cover; }
+  .person-face svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
+  .person-face circle { fill: none; stroke: var(--ring); stroke-width: 2; }
+  .person-mail { display: block; margin-top: 8px; }
+  @media (max-width: 359px) { .person { grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px; padding: 14px; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .person[data-in] circle { animation: person-ring 1000ms var(--ease-draw) backwards; animation-delay: calc(var(--i, 0) * 80ms + 260ms); }
+  }
+  @keyframes person-ring { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 0; } }
+  @media (min-width: 768px) {
+    .people { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .people > li { grid-column: span 2; }
+    .people > li:nth-child(4) { grid-column: 2 / span 2; }
+    .person { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: stretch; row-gap: 16px; padding: 20px 20px 24px; }
+    .person-face { width: min(176px, 100%); }
+    .person-words { display: flex; flex-direction: column; }
+    .person-mail { margin-top: auto; padding-top: 20px; }
+  }
+  @media (min-width: 1280px) {
+    .people { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .people > li, .people > li:nth-child(4) { grid-column: auto; }
+  }
+
   /* ------------------------------------------------------------------- specimens ---
      A logo file is made for a light or for a dark place and has to be shown on one, whatever the
      theme of the page is. The same goes for the pictures that carry their own backdrop. */

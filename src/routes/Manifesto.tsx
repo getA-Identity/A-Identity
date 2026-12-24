@@ -2,8 +2,8 @@ import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
 import StopsNav from '../components/site/StopsNav'
-import { Band, BandHead, nth } from '../components/site/Band'
-import { PEOPLE } from '../components/company/people'
+import { Band, BandHead } from '../components/site/Band'
+import { Portraits } from '../components/company/Portraits'
 import { ForDevelopers } from '../components/manifesto/ForDevelopers'
 import { PillarsDiagram } from '../components/manifesto/PillarsDiagram'
 import { Principles } from '../components/manifesto/Principles'
@@ -52,23 +52,7 @@ export default function Manifesto() {
             title="We check who gets the money."
             lede="Software now buys things and pays for work on its own. Before it pays, we look up the receiver and tell you what we found. You decide what happens next."
           />
-          <ul className="grid gap-[var(--gap)] md:grid-cols-3">
-            {PEOPLE.map((p, i) => (
-              <li key={p.address}>
-                <a
-                  href={`mailto:${p.address}`}
-                  style={nth(i)}
-                  className="rise block-hit group flex h-full min-h-[176px] flex-col justify-between gap-6 rounded-panel bg-card p-6 text-card-foreground hover:bg-row focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:p-8"
-                >
-                  <span>
-                    <span className="block text-title font-semibold">{p.name}</span>
-                    <span className="mt-1 block text-body text-card-foreground/75">{p.role}</span>
-                  </span>
-                  <span className="break-hash text-body font-medium underline decoration-current/40 underline-offset-4 group-hover:decoration-current">{p.address}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+          <Portraits />
         </Band>
 
         <PillarsDiagram

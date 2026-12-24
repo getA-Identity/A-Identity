@@ -5,7 +5,7 @@ import SiteFooter from '../components/sections/SiteFooter'
 import PageStage from '../components/site/PageStage'
 import { Band, BandHead, Split, nth } from '../components/site/Band'
 import OwlWindow from '../components/brandkit/OwlWindow'
-import { PEOPLE } from '../components/company/people'
+import { WRITE_TO } from '../components/company/people'
 import { OwlOnDisc, OwlSwitch, type OwlPose } from '../components/site/Owl'
 import { Coin, Rail } from '../components/site/Rail'
 import { RingPictures } from '../components/site/Ring'
@@ -424,7 +424,7 @@ export default function Contact() {
         <Band tone="violet">
           <BandHead title="Or skip the form." lede="Write to one of us, or pick a time and talk." />
           <ul className="grid gap-[var(--gap)] sm:grid-cols-2 lg:grid-cols-4">
-            {PEOPLE.map((p, i) => (
+            {WRITE_TO.map((p, i) => (
               <li key={p.address}>
                 <a href={`mailto:${p.address}`} style={nth(i)} className={cn(tile, 'bg-card text-card-foreground')}>
                   <span>
