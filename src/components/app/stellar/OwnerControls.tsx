@@ -14,6 +14,11 @@
  * Each action is prepared by the backend, signed by the wallet as a whole transaction whose
  * source is the owner account (so the owner pays the fee and no separate auth entry exists),
  * and submitted by the backend. The backend can build and broadcast; it cannot sign.
+ *
+ * On a real-money network none of the backend part applies. Every owner call is built in
+ * this browser and sent straight to a public RPC (vault.ts), so the controls wait for no
+ * session with our backend and are all shown without one: an owner can freeze, withdraw and
+ * change the policy with our server switched off.
  */
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Loader2, LogIn } from 'lucide-react'
@@ -52,6 +57,10 @@ export default function OwnerControls({
   pending?: boolean
 }) {
   const session = useOwnerSession(signer.address, signer)
+  // Real money: nothing below asks our backend to prepare or submit, so a session is not
+  // what stands between the owner and a withdrawal. On testnet the backend builds the calls
+  // and only does that for a signed-in session.
+  const needsSession = !vault.realMoney
   const sym = vault.tokenSymbol || 'USDC'
   const addMoney = (
     <Action title={`Add ${sym}`} about={DEPOSIT.about(sym)}>
@@ -69,10 +78,10 @@ export default function OwnerControls({
     </span>
   )
 
-  if (session.cover === 'checking')
+  if (needsSession && session.cover === 'checking')
     return <p className={SAY}>Checking whether you are signed in with this wallet...</p>
 
-  if (session.cover !== 'covered')
+  if (needsSession && session.cover !== 'covered')
     return (
       <div className="space-y-4">
         <FailureNotice

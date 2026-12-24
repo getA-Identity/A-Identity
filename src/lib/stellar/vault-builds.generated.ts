@@ -28,14 +28,19 @@ export const STELLAR_VAULT_BUILDS: readonly StellarVaultBuild[] = [
     "caip2": "stellar:pubnet",
     "realMoney": true,
     "networkPassphrase": "Public Global Stellar Network ; September 2015",
-    "newVaultWasmHash": null,
-    "newVaultVersion": null,
-    "newVaultClosedReason": "New vaults on mainnet open when the current contract version is uploaded there.",
+    "newVaultWasmHash": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf",
+    "newVaultVersion": "v0.1.3",
+    "newVaultClosedReason": null,
     "knownBuilds": [
       {
         "hash": "155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239",
         "version": "v0.1.0",
         "retiredForNewVaults": true
+      },
+      {
+        "hash": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf",
+        "version": "v0.1.3",
+        "retiredForNewVaults": false
       }
     ],
     "token": {

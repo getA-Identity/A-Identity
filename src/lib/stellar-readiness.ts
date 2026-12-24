@@ -183,8 +183,26 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'release-attested',
         title: 'Built by a public workflow from a tag, with a build attestation and SEP-55 source metadata',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
+          {
+            label: 'Release soroban-v0.1.3',
+            href: `${REPO}/releases/tag/soroban-v0.1.3`,
+            kind: 'file',
+            caption: 'The release page: the wasm built from the tag soroban-v0.1.3 and its build receipt, with the sha256 554219a7...',
+          },
+          {
+            label: 'Build attestation',
+            href: `${REPO}/attestations/86420298`,
+            kind: 'run',
+            caption: 'The GitHub attestation naming the wasm sha256, the release workflow and the tag it was built from.',
+          },
+          {
+            label: 'Workflow run of 2026-12-24',
+            href: `${REPO}/actions/runs/51619228848`,
+            kind: 'run',
+            caption: 'The public run of the release workflow on the tag: contract tests, build, attestation, release.',
+          },
           {
             label: 'Release workflow',
             href: repoFile('.github/workflows/soroban-release.yml'),
@@ -192,35 +210,53 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'The workflow that builds the contract from a tag and attests the build.',
           },
         ],
-        note: 'Missing: one run of the workflow on a release tag, and the link to the attestation it produces.',
+        note: 'The attestation shows which workflow and tag produced these bytes; it is not an audit of the source. The SEP-55 metadata inside the wasm names this repository as the source.',
       },
       {
         id: 'release-rehearsal',
         title: 'The same bytes rehearsed on testnet: settle, typed refusal, freeze, withdraw',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
-            label: 'Testnet rehearsal of 2026-12-24',
-            href: repoFile('reports/stellar-journey/rehearsals/testnet-2026-12-24.md'),
+            label: 'Rehearsal of the attested bytes, 2026-12-24',
+            href: repoFile('reports/stellar-journey/rehearsals/testnet-2026-12-24-attested-v0.1.3.md'),
             kind: 'file',
-            caption: 'The rehearsal report, with a testnet transaction link for each step.',
+            caption: 'The rehearsal report with verdict PASS and a testnet transaction link for each step: settle, a refusal over the cap, freeze, a refusal while frozen, unfreeze, withdraw.',
+          },
+          {
+            label: 'Testnet upload record',
+            href: repoFile('soroban/releases/stellar-testnet-v0.1.3-2026-12-24.json'),
+            kind: 'file',
+            caption: 'The record of the testnet upload: the bytes read back from the ledger equal the release asset byte for byte.',
           },
         ],
-        note: 'Testnet only. The bytes rehearsed so far come from a local build (the receipt of 2026-12-11 on main is a code upload of a macOS build), not from the attested workflow; the row is done when the attested bytes are the ones rehearsed.',
+        note: 'Testnet, test money. It shows the attested bytes behave as the journey needs; it says nothing about mainnet, which has its own row.',
       },
       {
         id: 'release-upload',
         title: 'Mainnet upload, with a receipt and the hash in our chain registry',
-        status: 'open',
+        status: 'done',
         evidence: [
           {
-            label: 'Release records',
-            href: repoDir('soroban/releases'),
+            label: 'Mainnet upload of 2026-12-24',
+            href: mainnetTx('8992235104728683284aeff9acce96816ce83771e8359a3c3cb76e1f7c72cffd'),
+            kind: 'tx',
+            caption: 'A successful mainnet transaction from our operator account that uploads the contract code with the hash 554219a7...',
+          },
+          {
+            label: 'Upload receipt',
+            href: repoFile('soroban/releases/pubnet-v0.1.3-2026-12-24.json'),
             kind: 'file',
-            caption: 'The directory of release receipts; the mainnet upload receipt will be a file here.',
+            caption: 'The receipt: transaction, ledger 66168190, the fee charged, and the read-back that found the same bytes as the release asset.',
+          },
+          {
+            label: 'Chain registry',
+            href: repoFile('mcp/src/chains/registry.ts'),
+            kind: 'file',
+            caption: 'The registry on main: the Stellar mainnet entry names 554219a7... as the code a new vault is created from.',
           },
         ],
-        note: 'No current-version vault code is on mainnet. The only vault code of ours there is v0.1.0 (wasm 155eb31c). Needs an upload transaction signed by a key holder.',
+        note: 'An upload puts the code on the ledger and creates no vault. A first submission with the default inclusion fee was not included and charged nothing; the receipt records it. The code entry was live until ledger 68241789 when read after the upload, about 120 days.',
       },
       {
         id: 'release-verified',

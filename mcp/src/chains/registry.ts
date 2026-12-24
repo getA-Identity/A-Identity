@@ -287,15 +287,25 @@ export const CHAINS: ChainDescriptor[] = [
       // same target. Its deploy pair and the payments made under its policy are recorded
       // in soroban/releases/pubnet-v0.1.0.json.
       spendVault: 'CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP',
-      // The code entry behind it, live on pubnet until ledger 66177015 (read 2026-09-15).
-      // A new per-agent vault instantiates against this hash for about 0.1 XLM instead of
-      // re-uploading the 11,625-byte wasm for about 12 XLM.
-      spendVaultWasmHash: '155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239',
+      // The code a NEW vault is created from, since 2026-12-24: v0.1.3, the build made and
+      // attested on GitHub by .github/workflows/soroban-release.yml at tag soroban-v0.1.3
+      // (commit 109f94f7), with SEP-55 metadata naming this repository, sha256 554219a7...,
+      // 11,471 bytes. The same bytes were rehearsed on testnet first. Uploaded to pubnet in tx
+      // 8992235104728683284aeff9acce96816ce83771e8359a3c3cb76e1f7c72cffd (ledger 66168190) by the
+      // operator account, and read back byte for byte; the code entry was live until ledger
+      // 68241789 when read that day (soroban/releases/pubnet-v0.1.3-2026-12-24.json).
+      // The first vault above keeps v0.1.0 (155eb31c...), the code it was deployed with; that
+      // code entry was live until ledger 66177015 when read on 2026-09-15 and has been
+      // extended since (soroban/releases/tx-archive/).
+      spendVaultWasmHash: '554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf',
       // Every AgentSpendPolicy build we published for pubnet. The owner-call gate accepts a
       // vault outside the registry slots only when its live executable is one of these AND
-      // its live owner is the caller's own wallet. v0.1.1 is appended by ops when its
-      // release receipt lands, not before.
-      knownVaultWasmHashes: [{ hash: '155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239', version: 'v0.1.0' }],
+      // its live owner is the caller's own wallet. The LAST entry is the build a new vault
+      // gets. An entry is appended when its release receipt lands, not before.
+      knownVaultWasmHashes: [
+        { hash: '155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239', version: 'v0.1.0' },
+        { hash: '554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf', version: 'v0.1.3' },
+      ],
       // walletOwnedVault (SOW 2 D2) and devicePasskeyVault (SOW 2 D3) are deliberately
       // absent: both are testnet deliverables, and a slot is filled only after a deploy
       // receipt exists under soroban/releases/.

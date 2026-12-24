@@ -17,6 +17,7 @@ import {
   isFacilitatorClient,
   type ResolvedConfig,
 } from './config.js'
+import { KIT_ID } from './version.js'
 
 /** A facilitator answer that is not a plain yes or no, carried with its HTTP status. */
 export class FacilitatorHttpError extends Error {
@@ -49,6 +50,10 @@ function text(v: unknown): string {
  * It reads `paymentPayload.transaction` and `paymentRequirements.maxAmountRequired`; the
  * stock packages send `paymentPayload.payload.transaction` and `paymentRequirements.amount`.
  * The body below carries both, so it keeps working when the endpoint learns the newer shape.
+ *
+ * Every call names this package and its version in the x-a-identity-kit header. The
+ * facilitator keeps it as a label on the settlement record, so the public receipt can say
+ * which released kit a payment went through. It is self-reported and decides nothing.
  */
 export class AIdentityFacilitatorClient implements FacilitatorClient {
   readonly url: string
@@ -81,7 +86,7 @@ export class AIdentityFacilitatorClient implements FacilitatorClient {
   private async post(path: string, body: string): Promise<{ status: number; data: Record<string, unknown> }> {
     const res = await this.doFetch(`${this.url}/${path}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      headers: { 'content-type': 'application/json', accept: 'application/json', 'x-a-identity-kit': KIT_ID },
       body,
       signal: AbortSignal.timeout(this.timeoutMs),
     })
