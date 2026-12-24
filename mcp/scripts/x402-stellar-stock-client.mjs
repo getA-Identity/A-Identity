@@ -23,6 +23,9 @@
  * PREPARED OR EXECUTED. Without X402_STOCK_BUYER_SECRET this is a labeled no-op: it fetches
  * the 402, decodes it with the stock code, runs the checks the stock client would run before
  * signing, prints what it would sign, and exits 0. Nothing is signed and nothing moves.
+ * That exit 0 says nothing was paid, not that the route is payable: when those checks find a
+ * reason the stock client could not pay, the no-op says so and, on GitHub Actions, the run
+ * carries a warning annotation.
  *
  * Usage:
  *   node scripts/x402-stellar-stock-client.mjs --url http://localhost:3399/api/x402/stellar/tools/verify_agent
@@ -163,9 +166,13 @@ try {
   problems.push(`the stock client cannot read the challenge: ${e instanceof Error ? e.message : e}`)
 }
 
-if (offer) {
+// "Would sign" only when the stock client would: an entry it refuses is one it signs nothing
+// for, so that entry is printed as what was offered and the preflight line says why not.
+if (offer && !problems.length) {
   say(`  would sign: transfer of ${offer.amount} base units of ${offer.asset} to ${offer.payTo}, as a Soroban authorization entry`)
   say(`  would send: PAYMENT-SIGNATURE, x402 v2, payload.transaction; fee paid by the seller (areFeesSponsored: ${String(offer.extra?.areFeesSponsored)})`)
+} else if (offer) {
+  say(`  offered: transfer of ${offer.amount} base units of ${offer.asset} to ${offer.payTo} (areFeesSponsored: ${String(offer.extra?.areFeesSponsored)}); the stock client would NOT sign it`)
 }
 for (const p of problems) say(`  preflight: ${p}`)
 if (!problems.length) say('  preflight: the stock client accepts this challenge')
@@ -174,7 +181,17 @@ const secret = process.env.X402_STOCK_BUYER_SECRET?.trim()
 if (!secret) {
   say('')
   say('NO-OP: X402_STOCK_BUYER_SECRET is not set. Nothing was signed, nothing was sent, nothing moved.')
-  say('       The lines above are what the stock client would do, not a payment.')
+  if (problems.length) {
+    // Exit 0 here means "nothing was paid", not "this route is payable". A green check on a
+    // scheduled run must not hide the difference, so the run carries a warning annotation.
+    say('       The preflight found a reason the stock client could NOT pay this route. This run')
+    say('       exits 0 because it paid nothing, not because the route is payable.')
+    if (process.env.GITHUB_ACTIONS) {
+      console.log(`::warning title=Stock x402 client cannot pay this route::${problems.join('; ').replace(/[\r\n]+/g, ' ')}`)
+    }
+  } else {
+    say('       The lines above are what the stock client would do, not a payment.')
+  }
   finish(0)
 }
 

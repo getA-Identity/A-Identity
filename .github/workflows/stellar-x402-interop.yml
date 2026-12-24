@@ -20,6 +20,8 @@ name: Stellar x402 interop
 #     naming a testnet transaction;
 #   - without it, the script still fetches the 402 and decodes it with the stock code,
 #     prints what it would sign, labels itself NO-OP and exits 0. Nothing is signed.
+#     A green no-op is not a statement that the route is payable: when the stock code
+#     refuses the challenge, the run still passes and carries a warning annotation.
 #
 # Testnet only by construction: the script registers the stock client for stellar:testnet
 # and nothing else, so it has no scheme for any other entry of the challenge.
