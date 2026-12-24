@@ -13,16 +13,26 @@ payment protocol is theirs. This package adds what a seller needs around it:
 - an optional trust hook: a verdict on the payer before serving
 - a receipt that names this package and its version
 
-**Status of version 0.1.0**, written on 2026-12-24 when it was prepared for release. This file
-ships inside the npm package, and the copy in a published version stays as written here.
+**Status of version 0.1.0**, written on 2026-12-24, the day it was published. This file also
+ships inside the npm package, and the copy inside the published 0.1.0 was written before
+publication and stays as it was: the copy in the repository is the current one.
 
+- npm: version 0.1.0 was published on 2026-12-24 (17:49:50 UTC):
+  https://www.npmjs.com/package/@a-identity/stellar-paywall/v/0.1.0. The registry record,
+  https://registry.npmjs.org/@a-identity/stellar-paywall/0.1.0, names the tarball and gives
+  its sha1, `36aa132b30165ebec4c7150140dcfc216b8b065d`. The sha256 of that tarball is
+  `3282db577c4e75dbdf797c738eddf3039782decab56f80db9819a3d5884b873f`. It was published by
+  hand with a one-time password, so it carries no npm provenance statement.
 - Source: the `stellar-paywall` directory of https://github.com/getA-Identity/A-Identity. The
-  release tag of this version is `stellar-paywall-v0.1.0`.
+  release of this version is tagged `stellar-paywall-v0.1.0`, and the registry tarball is
+  attached to it, with the same sha256 shown beside it:
+  https://github.com/getA-Identity/A-Identity/releases/tag/stellar-paywall-v0.1.0
 - Verified for this version: its unit tests, and end to end payments on Stellar **testnet**
   through this package, recorded under [Evidence](#evidence).
-- Stellar **mainnet**: the package accepts `stellar:pubnet`. When this version was prepared,
-  no mainnet payment had been taken through it. Mainnet evidence, once it exists, is listed
-  at https://a-identity.xyz/proof/stellar and in the repository, not in this file.
+- Stellar **mainnet**: the package accepts `stellar:pubnet`.
+  The first mainnet paid call through the released kit is not recorded yet.
+  Mainnet evidence, once it exists, is listed at https://a-identity.xyz/proof/stellar and in
+  the repository.
 
 ## Install
 
@@ -30,8 +40,8 @@ ships inside the npm package, and the copy in a published version stays as writt
 npm install @a-identity/stellar-paywall express
 ```
 
-If the npm registry does not serve the version you want, or you want a commit that is not
-released, build it from the repository:
+For contributors, or for a commit that is not released, build it from a checkout of the
+repository instead:
 
 ```bash
 git clone https://github.com/getA-Identity/A-Identity.git

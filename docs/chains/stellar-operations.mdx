@@ -11,9 +11,12 @@ the thing it watches, so no job on this page holds a signer or a secret.
 <Note>
   **Status, stated plainly (2026-12-24).** The rent watch, the calendar and the alert job
   are built and were run against both networks on 2026-12-24; the numbers on this page are
-  those reads. The scheduled alert job starts when this page's commit reaches the default
-  branch. The recorded test alert is **pending**: it is the first manual run of the alert
-  workflow with `test_alert` set, and its run and issue are linked here once it exists.
+  those reads. Both jobs are on the default branch since 2026-12-24. The first run of the
+  alert job, started by hand that day, opened five alerts for real owner calls on a testnet
+  rehearsal vault ([run](https://github.com/getA-Identity/A-Identity/actions/runs/51634596633)).
+  The recorded test alert is [issue 133](https://github.com/getA-Identity/A-Identity/issues/133),
+  raised by [this run](https://github.com/getA-Identity/A-Identity/actions/runs/51634994369)
+  with `test_alert` set. Both runs are red on purpose: red is what an alert looks like.
 </Note>
 
 ## What is monitored
@@ -81,15 +84,20 @@ ever off for longer than that, it raises the unread range as an alert of its own
 **The test alert.** Start the workflow "Stellar alerts" by hand with `test_alert` set. It
 opens one issue titled "[stellar-alert] TEST alert, not a real event", labeled
 `stellar-alert` and `test`, through the same code as a real alert, and the run ends red so
-the email goes out too. Recorded test alert: pending, see the note at the top of this page.
+the email goes out too. Recorded test alert:
+[issue 133](https://github.com/getA-Identity/A-Identity/issues/133), from
+[the run of 2026-12-24](https://github.com/getA-Identity/A-Identity/actions/runs/51634994369).
 
-Limits, so nobody assumes more than there is. The event names for `set_frozen`,
-`set_policy`, the operator and the agent key expiry (`frozen_set`, `policy_updated`,
-`operator_set`, `session_key_expiry_set`) follow the contract's event definitions and were
-not seen in a live event while this was built, because no published vault emitted one in
-the seven days RPC keeps; `paid` and `withdrawn` appear under those names in the
-contract's test snapshots, and the token's `transfer` was read live. The job runs on GitHub's schedule, which can start late. Alerts
-reach people through GitHub only; there is no pager.
+Limits, so nobody assumes more than there is. `frozen_set`, `policy_updated` and
+`withdrawn` were read from the ledger on 2026-12-24, from a testnet rehearsal vault, and
+each raised an alert. `operator_set` and `session_key_expiry_set` follow the contract's
+event definitions and have not been seen in a live event yet, and the token's `transfer`
+was read live. The schedule asks for a run every 30 minutes, but GitHub starts scheduled
+jobs late: on this repository they have started four to eight hours apart (read
+2026-12-24), so an alert can arrive hours late. Nothing is lost in between, because the job
+resumes from the last ledger it read. Alerts reach people through GitHub only: an issue,
+seen by whoever watches the repository, and a failed-run email that GitHub sends to one
+account. There is no pager.
 
 ## Rent policy
 

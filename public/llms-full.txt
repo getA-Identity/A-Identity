@@ -554,8 +554,12 @@ Live today:
   For sellers, `@a-identity/stellar-paywall` 0.1.0 is an open-source x402 paywall kit for an
   HTTP API paid per call in USDC on Stellar (source:
   https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall, guide:
-  https://a-identity.mintlify.site/chains/stellar-paywall). It is built in the repository and
-  its npm publishing is pending, so installing it by that name does not work yet. A payee
+  https://a-identity.mintlify.site/chains/stellar-paywall). It was published on npm on
+  2026-12-24 (https://www.npmjs.com/package/@a-identity/stellar-paywall/v/0.1.0, release
+  https://github.com/getA-Identity/A-Identity/releases/tag/stellar-paywall-v0.1.0); install it
+  with `npm install @a-identity/stellar-paywall express`.
+  The first mainnet paid call through the released kit is not recorded yet.
+  A payee
   check answers before a payment:
   `GET https://a-identity.xyz/api/stellar/payee-check?account=<G or C address>&network=stellar:pubnet`
   (or `stellar:testnet`) returns `verdict` (ALLOW, WARN or DENY), `reasons`, `facts`, `rules`,
@@ -774,7 +778,8 @@ from published methods or verifiable on a public chain.
 | Stellar vault panel | https://a-identity.xyz/app/vault/stellar |
 | Passkey selection record | https://a-identity.mintlify.site/chains/stellar-d3-selection |
 | Passkey recovery | https://a-identity.mintlify.site/chains/stellar-passkey-recovery |
-| Stellar paywall kit (0.1.0, npm publishing pending) | https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall |
+| Stellar paywall kit (0.1.0, on npm since 2026-12-24) | https://www.npmjs.com/package/@a-identity/stellar-paywall/v/0.1.0 |
+| Stellar paywall kit source | https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall |
 | Stellar paywall guide | https://a-identity.mintlify.site/chains/stellar-paywall |
 | Stellar payee check | https://a-identity.xyz/api/stellar/payee-check (pass ?account= and &network=) |
 | Stellar seller receipts | https://a-identity.xyz/api/x402/stellar/receipts (optional ?payTo=, &network=, &limit= 1 to 200, &cursor=; settled payments only, newest first) |
