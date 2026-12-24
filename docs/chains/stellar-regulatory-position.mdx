@@ -1,0 +1,148 @@
+---
+title: "Regulatory position on Stellar"
+description: "A plain statement, written by us, of what A-Identity does and does not hold or operate on Stellar: who controls the keys and the funds, no fiat, not an anchor, and what Circle can do to USDC."
+---
+
+<Warning>
+  This page is written by the A-Identity team. It is **not legal advice** and no lawyer or
+  regulator has reviewed or approved it. It describes how the software works today, so that
+  a reader can form their own view or take it to their own adviser. It is dated
+  **2026-12-24** and it covers Stellar only.
+</Warning>
+
+Each statement below names where it can be checked. Statements we could not check
+ourselves are marked as such or left out.
+
+## The position in one paragraph
+
+A-Identity publishes a spending-limit contract (a "vault") and sells trust checks for a
+small fee in USDC. On Stellar, the person who creates a vault is its owner and holds its
+owner key. Our server never holds an owner key and cannot withdraw from a vault. We do not
+exchange money for tokens or tokens for money, and we are not a Stellar anchor. The vaults
+are not audited by a third party.
+
+## Who controls what
+
+| Statement | Where to check it |
+| --- | --- |
+| The vault is a contract that its owner controls. Only the owner can withdraw, change the limits, freeze, unfreeze and replace the agent's key. | The owner-only functions in [`lib.rs`](https://github.com/getA-Identity/A-Identity/blob/main/soroban/contracts/agent-spend-policy/src/lib.rs): each one begins by requiring the owner's authorization. |
+| The owner is permanent. There is no owner transfer and no upgrade function, so neither we nor anyone else can take a vault over or change its code. | The same file has no such function. The consequence for a lost key is on the [passkey recovery page](/chains/stellar-passkey-recovery). |
+| Owner keys are held by the user. Our server prepares an owner transaction and the owner's own wallet or passkey signs it. | [`stellar-vault-routes.ts`](https://github.com/getA-Identity/A-Identity/blob/main/mcp/src/http/stellar-vault-routes.ts): a "prepare" step and a "submit" step, with the signature made in the user's wallet in between. |
+| The owner can act without us. Freeze, unfreeze and withdraw work from the command line or Stellar Lab with our website and backend switched off. | The [runbooks](/chains/stellar-runbooks). |
+| The owner and the agent's key can never be the same address. | The constructor and `set_operator` refuse it (`OwnerIsOperator`). |
+
+### What our server does hold: a limited agent key
+
+This is the part to read closely. For a vault that uses our hosted agent, our server holds
+the **operator** key, the agent's key. That key can do one thing: ask the vault to pay, and
+the vault itself refuses any payment outside the owner's limits (a daily cap, a ceiling per
+payment, an optional list of allowed payees, an optional expiry, and the freeze). The
+operator key cannot withdraw, cannot change the limits and cannot unfreeze. The owner can
+freeze or replace it at any time, without us.
+
+So the exact statement is: **the server never holds owner authority or the power to
+withdraw; it can hold a spending permission that the owner set, that the contract
+enforces, and that the owner can end.** We state it this way on purpose. Whether such a
+bounded permission matters under a particular country's rules is a question for that
+reader's own adviser.
+
+### Our own accounts
+
+Three mainnet accounts are ours and are published in our
+[`stellar.toml`](https://a-identity.xyz/.well-known/stellar.toml): the account that owns our
+own demonstration vault and receives our own sales, the operator account, and the account
+that pays network fees. Their keys and thresholds are in the
+[custody record](/chains/stellar-custody). The money in them is ours, not customers'.
+
+## Payments
+
+- **A paid check is paid from the buyer straight to the seller's account.** The buyer signs
+  a USDC transfer whose destination is the seller's receiving account, and the Stellar
+  network moves it in one step. In our own payment route the server refuses any signed
+  transfer whose destination is not the published receiving account, and counts a sale only
+  after the transfer is read back from the ledger
+  ([`settle.ts`](https://github.com/getA-Identity/A-Identity/blob/main/mcp/src/x402-stellar/settle.ts)).
+  There is no pooled account and no balance kept with us on a buyer's behalf.
+- **We pay the network fee for the buyer.** Our fee-payer account submits the transaction
+  and pays a fraction of a cent in XLM. That account holds XLM only and has no authority
+  over the buyer's funds beyond submitting the exact transfer the buyer signed.
+- **The paywall kit never takes custody.** The seller kit, `@a-identity/stellar-paywall`,
+  is built on the same rule: the payment goes from the payer to the seller's own account,
+  and a seller using the kit never sends funds through an account of ours. That is the
+  kit's design rule as stated by us; its own page,
+  [Stellar paywall](/chains/stellar-paywall), and its source are where to check it.
+
+## What we do not do
+
+- **No fiat.** We operate no on-ramp and no off-ramp. We do not accept bank transfers or
+  cards for tokens, and we do not pay out tokens as bank money. Everything the Stellar
+  product touches is USDC or XLM that is already on the public network.
+- **Not an anchor.** We do not issue an asset on Stellar and we run none of the anchor
+  services (no deposit or withdrawal server, no customer identity server, no quote
+  server). Our published `stellar.toml` lists our accounts and our organisation details
+  and declares no such service.
+- **No identity checks on people.** On Stellar we do not collect identity documents. A
+  "KYA" record in our product is a statement about an AI agent and the wallet that
+  controls it, not a check of a person, and it cannot be anchored on Stellar at all; the
+  [Stellar page](/chains/stellar) says so under "Identity on Stellar".
+- **No investment product.** A vault pays no return and we do not lend, pool or invest
+  what is in it.
+
+## USDC and Circle
+
+USDC on Stellar is issued by Circle, not by us. The issuing account
+`GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN` names `circle.com` as its home
+domain and, read from the public ledger on 2026-12-24, has the "authorization revocable"
+setting switched on. In plain words: **Circle can freeze USDC held by any account or
+contract, including a vault.** If that happens, the owner cannot withdraw until Circle
+lifts it, and we cannot help. The "clawback" setting was off on the same read. Circle's
+own terms govern USDC, and we have no agreement with Circle that changes this for our
+users.
+
+## Which answers are rules and which are judgement
+
+- **The vault's limits are rules on the ledger.** A payment is allowed or refused by the
+  contract's code, in a fixed order, with a numbered reason. Nobody at A-Identity decides a
+  single payment.
+- **`risk_check` and `reputation_score` are deterministic.** The same inputs give the same
+  answer, and no language model takes part in the verdict. The rules are in the public
+  source
+  ([`risk.ts`](https://github.com/getA-Identity/A-Identity/blob/main/mcp/src/asp/risk.ts)).
+- **A verdict is information, not a guarantee.** ALLOW, WARN and DENY describe what public
+  records show about an address at the moment of the check. WARN means unknown, not clean.
+  A check does not move or block money by itself; the buyer's own software decides what to
+  do with it.
+- The Stellar payee check (`/api/stellar/payee-check`) is described on the
+  [Stellar paywall page](/chains/stellar-paywall). This page makes no claim about its rules.
+
+## Data
+
+What we keep about a visitor, who else sees it, and how to ask for deletion is on
+[a-identity.xyz/privacy](https://a-identity.xyz/privacy). Two points matter most here:
+
+- A payment on Stellar is public and permanent. Anyone can see the paying and receiving
+  addresses and the amount, and nobody can delete it, us included.
+- For a paid check we also record which check it was, the amount, the paying address and
+  the transaction, and we list recent ones on our public proof pages.
+
+## Risks a user should know
+
+- **Unaudited.** No third-party audit of the Stellar contract has been done. What has been
+  done instead, and its limits, is in
+  [`soroban/README.md`](https://github.com/getA-Identity/A-Identity/blob/main/soroban/README.md).
+- **The owner is permanent.** Lose the owner key, or every device holding the passkey, and
+  the funds in that vault cannot be recovered by anyone.
+- **Circle can freeze USDC**, as above.
+- **Small amounts.** Our own mainnet vault is capped at 1 USDC a day on purpose. Nothing on
+  this page is evidence of how the system behaves with large sums.
+
+## Limits of this page
+
+- It describes the Stellar product only. The product also runs on other networks, with
+  different contracts and payment methods that this page does not cover.
+- It describes the software as it is on the date above. If the software changes, this page
+  must change with it.
+- It does not say which licences or registrations, if any, apply to us or to a user in any
+  country. That needs independent legal advice, which we have not taken for this page.
+
+Questions: `agents@a-identity.xyz`. Security reports: `security@a-identity.xyz`.
