@@ -1,0 +1,130 @@
+---
+title: "Stellar key custody record"
+description: "Which public keys hold which role around our Stellar mainnet vault, with the signers, weights and thresholds as the ledger reports them. No secrets appear on this page."
+---
+
+This is the custody record for the keys around our Stellar mainnet spend vault
+`CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP`. It lists public keys only. No
+secret key, seed phrase or file location appears here, and none ever should.
+
+Everything in the tables was read from the public ledger on **2026-12-24** (Horizon, the
+vault contract's own read functions, and our backend's public status endpoint). Anyone can
+repeat every read with the commands at the end of the page. Where a fact is not known to
+the author of this page, the cell says so instead of guessing.
+
+## The three roles
+
+| Role | What it can do | Who holds it on mainnet |
+| --- | --- | --- |
+| Owner | Withdraw the whole balance, change the limits, freeze and unfreeze, replace the operator. Permanent: the contract has no owner transfer. | `GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5`, a 2-of-3 account |
+| Operator (agent key) | Pay inside the limits, and nothing else. | `GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S` |
+| Fee payer | Submit paid requests and pay their network fee. No authority over the vault. | `GAFVDEN6BC52WWPRPINOVENMXW3FU4LCSVVVA5C67RLPG4GAK6BE4SXY` |
+
+The owner account is also the account that receives our own Stellar sales on mainnet (the
+`payTo` our status endpoint reports).
+
+## Owner account: signers as the ledger reports them
+
+Account `GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5`, read 2026-12-24.
+
+| Signer (public key) | Type | Weight | Role | Device class |
+| --- | --- | --- | --- | --- |
+| `GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5` | ed25519 | 1 | Owner signer 1 of 3 (the account's own master key) | to be recorded by the founder |
+| `GCLZKYSSBHOSGVL5WHFHPYIPPDQ3ZWEQVL3ZOD2Z7GTIKM5ND5K3DIFS` | ed25519 | 1 | Owner signer 2 of 3 | to be recorded by the founder |
+| `GDZQN2S2JCSI6FTF7BZ2PW7DHTJAY6CSTIC57T7SK3NY2MIBPQGDD75Q` | ed25519 | 1 | Owner signer 3 of 3 | to be recorded by the founder |
+
+| Threshold | Value | Meaning |
+| --- | --- | --- |
+| Low | 2 | Two signers are needed even for the lightest account operations. |
+| Medium | 2 | Two signers are needed for every vault owner call and every payment from the account. |
+| High | 2 | Two signers are needed to add or remove a signer or change these thresholds. |
+
+- Each signer has weight 1, so any two of the three can act and no single one can.
+- The account was last changed at ledger 64155317 (2026-08-27). It holds 2.9966381 XLM and
+  0.9530000 USDC. Of the XLM, 2.5 is the network's minimum reserve for this account (two
+  extra signers and one trustline), which leaves about 0.49 XLM for fees.
+- The account has no home domain set.
+
+**What is known about where the signer keys are kept.** The last written statement is in
+our [SECURITY.md](https://github.com/getA-Identity/A-Identity/blob/main/SECURITY.md), dated
+2026-09-15: all three signer keys were then in one local keystore on the maintainer's
+machine, which means the 2-of-3 rule did not yet protect against someone reaching that
+machine. Whether that has changed since is not known to the author of this page. The
+"Device class" column is therefore left for the founder to fill in (for example: hardware
+wallet, laptop keystore, phone wallet, offline paper), one row per signer, with the date.
+
+## Operator and fee-payer accounts
+
+Read 2026-12-24. Both are ordinary single-key accounts: the account's own key with weight
+1, and all three thresholds at 0, which on Stellar means that one key is enough.
+
+| Role | Account (public key) | Signers | Thresholds (low / medium / high) | Balance | Where the secret is used | Device class |
+| --- | --- | --- | --- | --- | --- | --- |
+| Operator of the mainnet vault | `GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S` | itself, weight 1 | 0 / 0 / 0 | 23.4874563 XLM | Backend hosting setting `STELLAR_PUBNET_SIGNER_SECRET`, per SECURITY.md | to be recorded by the founder |
+| Mainnet fee payer | `GAFVDEN6BC52WWPRPINOVENMXW3FU4LCSVVVA5C67RLPG4GAK6BE4SXY` | itself, weight 1 | 0 / 0 / 0 | 2.9976521 XLM | Backend hosting setting `X402_STELLAR_PUBNET_FEE_PAYER`, named by the live status endpoint | to be recorded by the founder |
+
+- The operator address was read from the vault itself (`operator`), and matches the
+  [mainnet release receipt](https://github.com/getA-Identity/A-Identity/blob/main/soroban/releases/pubnet-v0.1.0.json).
+- The fee payer address was read from
+  `https://a-identity-backend.onrender.com/api/x402/stellar/status`. It has been a separate
+  account from the operator since 2026-09-15. The fee payer holds XLM only.
+- Both of these keys sit on a server and sign without a person. That is why neither has any
+  owner power: the most the operator can spend is the vault's daily cap (1 USDC per day on
+  this vault), and the fee payer can only spend its own XLM.
+- On testnet one account, `GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6`, is
+  still both the fee payer and a vault operator. That is test money and is reported as a
+  warning by `mcp/scripts/stellar-key-roles.mjs`.
+
+## The vault's own state on the same day
+
+Read from the contract on 2026-12-24: `frozen` false, `daily_cap` 1 USDC, `balance`
+0.04 USDC, `allowlist_enabled` false, `session_key_expiry` 0 (no time limit on the
+operator).
+
+## Co-signed transaction off the main machine
+
+**Status: not recorded yet.**
+
+What does exist: three transactions from the owner account carry two signatures, which
+shows that the 2-of-3 rule is enforced and that two signers can operate the vault. The
+first is the unfreeze of 2026-08-25,
+[816edb35...](https://stellar.expert/explorer/public/tx/816edb35bcfede93ee72c46d77f90c78f9f33d6123502a07035ae1ce5290691b).
+By the SECURITY.md statement above, the signer keys were on one machine at that time, so
+these do not show a signature made on a second machine.
+
+What is still to be done, by the founder, because it needs the signer keys:
+
+1. Move at least one signer key to a second device that the main machine cannot reach, and
+   fill in the "Device class" column above.
+2. Build a harmless owner call on the main machine. `set_frozen --frozen false` on a vault
+   that is already unfrozen changes nothing and cannot move money.
+3. Sign once on the main machine, carry the file to the second device, sign there, and
+   submit. The exact commands are in the
+   [runbooks, "The 2-of-3 owner"](/chains/stellar-runbooks).
+4. Record it in the table below: date, transaction hash, which two signers signed, and the
+   device class of each.
+
+| Date (UTC) | Transaction | Signers that signed | Signed on |
+| --- | --- | --- | --- |
+| none recorded yet | | | |
+
+## Repeat the reads yourself
+
+```bash
+# Signers, weights and thresholds of the owner account
+curl -s https://horizon.stellar.org/accounts/GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5
+
+# The vault's owner and operator, read from the contract (no key needed, nothing is sent)
+stellar contract invoke --id CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP \
+  --source-account GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5 \
+  --network mainnet --send no -- operator
+
+# Which account pays fees on each network
+curl -s https://a-identity-backend.onrender.com/api/x402/stellar/status
+```
+
+## Related pages
+
+- [Runbooks](/chains/stellar-runbooks): freeze, key compromise, rotation.
+- [Passkey recovery](/chains/stellar-passkey-recovery): custody when the owner is a passkey.
+- [Regulatory position](/chains/stellar-regulatory-position): what we hold and what we do not.
