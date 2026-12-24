@@ -217,6 +217,60 @@ phrase `N unit tests` across five repo documents and counts `test()` declaration
 `mcp/src/**/*.test.ts`. Writing "N unit tests" about this suite in any of those files would
 make the two disagree permanently. Say "contract tests" and keep the number here.
 
+## Releases
+
+A release is a wasm with a name, a hash and a record of where it came from. Until December
+2026 every vault wasm was built on the maintainer's Mac and a reader had our word for the
+link between the bytes on the ledger and this source. From the next release on, the build
+is done by GitHub and signed by GitHub:
+
+- **`.github/workflows/soroban-release.yml`** runs on a `soroban-v*` tag. It runs the tests,
+  builds with the pinned toolchain (`rust-toolchain.toml`) and the pinned Stellar CLI, adds
+  the SEP-55 metadata `source_repo=github:getA-Identity/A-Identity`, creates a GitHub build
+  provenance attestation for the wasm, and publishes a GitHub release holding the wasm and a
+  JSON receipt. It uploads nothing to any network.
+- **`releases/RELEASE-RUNBOOK.md`** is the rest: verify the attestation, upload the same
+  bytes to testnet and rehearse, upload to mainnet, write the receipt, add the hash to the
+  chain registry, check the explorer.
+- **`releases/sdk-cli-decision-2026-12-24.md`** says which SDK and CLI the release uses and
+  why, and why the workflow is hand-written and not stellar-expert's reusable one.
+
+Status on 2026-12-24: the workflow is written and has not run. There is no attested build
+yet and nothing on any network came from it. This paragraph is replaced by the first
+release's receipt, not edited into a claim before then.
+
+### Two builds of one source, two hashes, both correct
+
+There are two workflows that build this contract, and they do not produce the same file.
+Do not "fix" either to match the other.
+
+| Build | Command | Where | sha256 | Bytes |
+|---|---|---|---|---|
+| Drift gate | `stellar contract build` | `soroban.yml`, every push, Linux x86_64 | `cf2958ea...` (the `LINUX_X64` literal) | 11,414 |
+| Release | `stellar contract build --meta source_repo=...` | `soroban-release.yml`, on a tag, Linux x86_64 | known only once the workflow has run | larger by the metadata |
+| testnet v0.1.2 | `stellar contract build` | the maintainer's Mac, 2026-12-11 | `6bb24241...` | 11,414 |
+| The release command, locally | `stellar contract build --meta source_repo=...` | the same Mac, 2026-12-24, never uploaded | `bcc669bc...` | 11,471 |
+
+The metadata is not a label beside the wasm. It is written into the wasm's `contractmetav0`
+section, next to the Rust, SDK and CLI versions (`stellar contract info meta --wasm <file>`
+prints all four), so it is part of the bytes and part of the hash. The last two rows show it
+on one machine with nothing else changed: the same source, toolchain and CLI give
+`6bb24241...` without the metadata, which reproduces the testnet v0.1.2 hash exactly, and
+`bcc669bc...` with it, 57 bytes longer.
+
+So the drift gate and the release measure different things, on purpose:
+
+- The gate's literal answers "did a change to the source, the lockfile or the toolchain move
+  the artifact?". It stays the hash of the plain build, and it moves only for those reasons.
+- The release hash answers "which bytes did GitHub build and sign for this tag?". It is the
+  hash that goes to the ledger, into the upload receipt and into the chain registry.
+
+The release workflow also builds the plain form, compares it with the gate's literal and
+writes both into its receipt (`withoutMetadata`), so every release records whether its
+runner reproduces the gated build before the metadata is added. Host differences are a third,
+separate effect: the same command gives different bytes on macOS arm64 and on Linux x86_64,
+which is why a local build is never uploaded in place of the attested file.
+
 ## The vaults archive on a date, and it is checkable
 
 Audit finding A2-04. A contract's instance entry carries every field this vault reads on
