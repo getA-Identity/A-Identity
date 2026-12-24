@@ -57,11 +57,6 @@
       "permanent": false
     },
     {
-      "source": "/terms",
-      "destination": "/privacy#terms",
-      "permanent": false
-    },
-    {
       "source": "/mascot",
       "destination": "/brand",
       "permanent": true

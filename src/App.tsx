@@ -32,6 +32,7 @@ const Intro = lazyPage(() => import('./routes/Intro'))
 const Contact = lazyPage(() => import('./routes/Contact'))
 const Faq = lazyPage(() => import('./routes/Faq'))
 const Privacy = lazyPage(() => import('./routes/Privacy'))
+const Terms = lazyPage(() => import('./routes/Terms'))
 const Blog = lazyPage(() => import('./routes/Blog'))
 const BlogPost = lazyPage(() => import('./routes/BlogPost'))
 const UseCase = lazyPage(() => import('./routes/UseCase'))
@@ -111,6 +112,11 @@ const ROUTES = (
       <Route path="/contact" element={<Contact />} />
       <Route path="/faq" element={<Faq />} />
       <Route path="/privacy" element={<Privacy />} />
+      {/* The terms are a page of their own, and both legal pages have a Turkish version under /tr,
+          like the blog, so each has an address that can be linked and crawled. */}
+      <Route path="/terms" element={<Terms />} />
+      <Route path="/tr/privacy" element={<Privacy lang="tr" />} />
+      <Route path="/tr/terms" element={<Terms lang="tr" />} />
       {/* Addresses people type by hand or still have from an older link, each one hop from the
           page that answers it. vercel.json redirects them as well, before the app loads, and
           lib/short-addresses.test.ts holds the two lists to each other. */}
@@ -122,7 +128,6 @@ const ROUTES = (
       <Route path="/stats" element={<Navigate to="/proof" replace />} />
       <Route path="/algorand" element={<Navigate to="/check/algorand" replace />} />
       <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
-      <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
       <Route path="/blog" element={<Blog />} />
       <Route path="/blog/instant-finality-algorand-agents" element={<Navigate to="/blog/x402-on-algorand-gasless-agent-payments" replace />} />
       <Route path="/blog/:slug" element={<BlogPost />} />
