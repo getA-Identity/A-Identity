@@ -153,7 +153,13 @@ function missingIdentity(f: PayeeFacts): string {
   else if (f.toml.status === 'not_found') parts.push(`${f.homeDomain} serves no stellar.toml`)
   else if (f.toml.status === 'refused') parts.push(`its home_domain was not read (${f.toml.detail ?? 'refused'})`)
   else if (f.toml.status === 'unreadable') parts.push(`the stellar.toml at ${f.homeDomain} could not be read`)
-  parts.push(f.payments ? 'nobody else has paid it in the history Horizon keeps' : 'its payment history was not read')
+  parts.push(
+    !f.payments
+      ? 'its payment history was not read'
+      : f.payments.capped
+        ? `nobody else paid it in the first ${f.payments.operationsScanned} payment operations read (the scan stops there)`
+        : 'nobody else has paid it in the history Horizon keeps',
+  )
   return parts.join(', and ')
 }
 
@@ -244,7 +250,9 @@ export const PAYEE_RULES: readonly PayeeRule[] = [
     when: `The account is younger than ${PAYEE_THRESHOLDS.minAccountAgeDays} days.`,
     test: ({ facts }) => isLiveAccount(facts) && facts.ageDays !== null && facts.ageDays < PAYEE_THRESHOLDS.minAccountAgeDays,
     reason: ({ facts }) =>
-      `This account is ${facts.ageDays} day${facts.ageDays === 1 ? '' : 's'} old, younger than the ${PAYEE_THRESHOLDS.minAccountAgeDays} days this check asks for.`,
+      facts.ageIsLowerBound
+        ? `This account could only be shown to be at least ${facts.ageDays} day${facts.ageDays === 1 ? '' : 's'} old, short of the ${PAYEE_THRESHOLDS.minAccountAgeDays} days this check asks for.`
+        : `This account is ${facts.ageDays} day${facts.ageDays === 1 ? '' : 's'} old, younger than the ${PAYEE_THRESHOLDS.minAccountAgeDays} days this check asks for.`,
   },
   {
     id: 'no_identity_evidence',
@@ -302,8 +310,9 @@ const HOST_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/
  *
  * A home_domain is up to 32 bytes of anything the account owner chose to write. Only a plain
  * public DNS name passes: no scheme, port, path, userinfo, brackets or whitespace, at least two
- * labels, and a last label that has a letter in it, because a URL parser reads an all-numeric
- * or hex last label as an IPv4 address (127.1, 0x7f.1, 2130706433). The names a private
+ * labels, and a last label that is not a number, because a URL parser reads a last label of
+ * digits, or of 0x and hex digits, as an IPv4 address (127.1, 1.2.3.0x4, 2130706433). A last
+ * label of hex letters alone is a name, not a number (de, ca, be, ee, cc). The names a private
  * network answers to are refused by name; what a public-looking name RESOLVES to is checked
  * later, inside the connection's own lookup.
  */
@@ -315,7 +324,7 @@ export function tomlUrlFor(homeDomain: string): { url: string } | { refused: str
   const labels = host.split('.')
   if (labels.length < 2 || !labels.every((l) => HOST_LABEL.test(l))) return { refused: 'the home_domain is not a public domain name' }
   const tld = labels[labels.length - 1] as string
-  if (!/[a-z]/.test(tld) || /^0x/.test(tld) || /^[0-9a-f]+$/.test(tld)) return { refused: 'the home_domain reads as an IP address' }
+  if (!/[a-z]/.test(tld) || /^0x/.test(tld)) return { refused: 'the home_domain reads as an IP address' }
   if (['localhost', 'local', 'internal', 'lan', 'home', 'corp', 'intranet', 'onion', 'arpa', 'test', 'invalid', 'example'].includes(tld)) {
     return { refused: 'the home_domain points at a private network' }
   }
@@ -380,9 +389,11 @@ function hostOf(url: string): string {
   try {
     return new URL(url).host
   } catch {
-    return url
+    // Never the raw text: an RPC url can come from the environment and carry a key.
+    return UNPARSEABLE_HOST
   }
 }
+const UNPARSEABLE_HOST = 'unparseable-url'
 
 /** The Circle USDC of this network, from the registry: classic issuer and SAC contract. */
 export function circleUsdc(chain: ChainDescriptor): { issuer: string | null; contract: string | null } {
@@ -629,7 +640,9 @@ async function readContract(
       reads.rpc = { status: 'ok', host: hostOf(url), detail: null }
       return
     } catch (e) {
-      errors.push(`${hostOf(url)}: ${e instanceof Error ? e.message : String(e)}`)
+      const host = hostOf(url)
+      // A url that does not parse makes fetch quote it in its message; say only that much.
+      errors.push(`${host}: ${host === UNPARSEABLE_HOST ? 'not a url' : e instanceof Error ? e.message : String(e)}`)
     }
   }
   reads.rpc = { status: 'failed', host: urls[0] ? hostOf(urls[0]) : null, detail: errors.join('; ') }

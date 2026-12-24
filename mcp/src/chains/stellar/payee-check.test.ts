@@ -273,6 +273,17 @@ test('age lower bounds: the earliest retained operation, then the ledger the seq
   assert.ok(w.calls.some((c) => c.endsWith(`/ledgers/${seqLedger}`)))
 })
 
+test('a lower-bound age below the threshold is WARN, and the reason does not state it as the account age', async () => {
+  const id = key()
+  const w = world(established(id, { firstOp: { status: 200, body: page([]) }, ledger: { status: 200, body: { closed_at: daysAgo(3) } } }, { sequence: String((64103392n << 32n) + 7n) }))
+  const r = await checkStellarPayee(pubnet, id, w.deps)
+  assert.equal(r.verdict, 'WARN')
+  assert.deepEqual(firedOf(r), ['account_too_young'])
+  assert.equal(r.facts.ageIsLowerBound, true)
+  assert.match(r.reasons[0] as string, /at least 3 days old/)
+  assert.doesNotMatch(r.reasons[0] as string, /is 3 days old/)
+})
+
 test('WARN no_identity_evidence: no home_domain and nobody else has paid it, even though USDC could be sent', async () => {
   const id = key()
   // The account's own funding and its own outbound and self payments are not inbound history.
@@ -351,6 +362,16 @@ test('WARN read_failed: every RPC host failing for a contract is WARN with reads
   }
 })
 
+test('an RPC url from the environment that does not parse is never echoed in the answer', async () => {
+  const w = world({ rpc: { status: 502 } })
+  const override = 'rpc.example.org/v1/SECRET-KEY-123 not a url'
+  const r = await checkStellarPayee(pubnet, VAULT_ID, { ...w.deps, env: { [pubnet.rpcEnvVar as string]: override } as NodeJS.ProcessEnv })
+  assert.equal(r.verdict, 'WARN')
+  assert.equal(r.reads.rpc.status, 'failed')
+  assert.ok(w.calls.some((c) => c.includes('SECRET-KEY-123')), 'the override was tried')
+  assert.ok(!JSON.stringify(r).includes('SECRET-KEY-123'))
+})
+
 test('WARN read_failed: a toml that cannot be fetched caps an established payee at WARN', async () => {
   const id = key()
   for (const toml of [{ refused: 'That link resolves to a private network, so it is not read.' }, { status: 500, body: '' }, { status: 302, body: '' }, new Error('boom')] as World['toml'][]) {
@@ -422,6 +443,19 @@ test('the payment scan follows the cursor, stops at the page cap, and says the c
   assert.match(r.reasons[0] as string, /at least 400 payments/)
 })
 
+test('a capped scan that found no inbound payment says how far it read, not that nobody ever paid', async () => {
+  const id = key()
+  const out = (base: number) => Array.from({ length: PAYEE_THRESHOLDS.paymentPageLimit }, (_, i) => ({ type: 'payment', from: id, to: key(), created_at: daysAgo(100), paging_token: String(base + i) }))
+  const w = world(established(id, { payments: [{ status: 200, body: page(out(1000)) }, { status: 200, body: page(out(2000)) }, { status: 200, body: page([paid(id, key(), 10)]) }] }))
+  const r = await checkStellarPayee(pubnet, id, w.deps)
+  assert.equal(r.verdict, 'WARN')
+  assert.deepEqual(firedOf(r), ['no_identity_evidence'])
+  assert.equal(r.facts.payments?.capped, true)
+  assert.equal(r.facts.payments?.received, 0)
+  assert.match(r.reasons[0] as string, /in the first 400 payment operations read/)
+  assert.doesNotMatch(r.reasons[0] as string, /in the history Horizon keeps/)
+})
+
 test('inboundOf: classic payments, path payments, merges and Soroban transfers to the account count; everything else does not', () => {
   const id = key()
   const from = key()
@@ -456,6 +490,10 @@ test('tomlListsAccount reads the top-level ACCOUNTS array and ignores comments a
 test('SSRF: a home_domain is fetched only when it is a plain public DNS name, always https on the default port', () => {
   assert.deepEqual(tomlUrlFor('circle.com'), { url: 'https://circle.com/.well-known/stellar.toml' })
   assert.deepEqual(tomlUrlFor('Pay.Seller.Example.ORG'), { url: 'https://pay.seller.example.org/.well-known/stellar.toml' })
+  // A last label of hex letters alone is a country or a word, not a number: these are public names.
+  for (const good of ['anchor.de', 'seller.ca', 'pay.be', 'shop.ee', 'x.cc', 'bank.ae', 'coffee.cafe', 'xn--mnchen-3ya.de']) {
+    assert.deepEqual(tomlUrlFor(good), { url: `https://${good}/.well-known/stellar.toml` }, good)
+  }
   for (const bad of [
     '', ' ', 'localhost', 'localhost.', 'intranet', 'metadata',
     '127.0.0.1', '10.0.0.5', '169.254.169.254', '192.168.1.1', '0.0.0.0', '127.1', '2130706433', '0x7f.0.0.1', '0x7f000001', '017700000001', '1.2.3.0x4',
