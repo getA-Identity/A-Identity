@@ -1,0 +1,9 @@
+# on-chain code reads (read-only), run 2026-12-24T15:23:51Z, stellar 30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)
+$ stellar contract fetch --wasm-hash 6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8 --rpc-url https://soroban-testnet.stellar.org --network-passphrase "Test SDF Network ; September 2015" --out-file testnet-v012.wasm
+exit=0
+6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8  testnet-v012.wasm
+$ stellar contract fetch --id CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP --rpc-url https://mainnet.sorobanrpc.com --network-passphrase "Public Global Stellar Network ; September 2015" --out-file pubnet-vault.wasm
+exit=0
+155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239  pubnet-vault.wasm
+$ curl -s https://horizon-testnet.stellar.org/ | grep history_latest_ledger
+  "history_latest_ledger": 6420434,

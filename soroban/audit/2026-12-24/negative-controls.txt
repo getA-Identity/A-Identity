@@ -1,0 +1,16 @@
+# node audit/run-negative-controls.mjs
+# run in a second temporary copy of soroban/ at git 1339c9c584fb2fd4d86406c8feb903d2005f887a, crate 0.1.1, soroban-sdk =30.0.0, rustc 1.96.0 (ac68faa20 2026-05-25)
+# 2026-12-24T15:34:11Z
+
+baseline: green
+operator-require-auth: caught
+owner-require-auth: caught
+negative-amount-guard: caught
+checked-add: caught
+self-payee-guard: caught
+day-bucket-ttl-extension: caught
+
+restoring test snapshots: done
+
+All 6 negative controls were caught.
+NEGATIVE_CONTROLS exit=0

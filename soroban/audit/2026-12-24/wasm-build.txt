@@ -1,0 +1,38 @@
+# stellar contract build   (run in a temporary copy of soroban/, git 1339c9c584fb2fd4d86406c8feb903d2005f887a)
+# run 2026-12-24T15:21:13Z on Darwin/arm64, rustc 1.96.0 (ac68faa20 2026-05-25), stellar 30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)
+
+ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/agent-spend-policy/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release
+    Finished `release` profile [optimized] target(s) in 2m 23s
+ℹ️  Build Summary:
+    Wasm File: target/wasm32v1-none/release/agent_spend_policy.wasm (11414 bytes optimized (original size was 13320 bytes))
+    Wasm Hash: 6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8
+    Wasm Size: 11414 bytes optimized (original size was 13320 bytes)
+    Exported Functions: 22 found
+      • __constructor
+      • allowlist_enabled
+      • auto_approve_max
+      • balance
+      • daily_cap
+      • decimals
+      • frozen
+      • is_allowed
+      • operator
+      • owner
+      • owner_pay
+      • pay
+      • session_key_expiry
+      • set_allowed
+      • set_frozen
+      • set_operator
+      • set_policy
+      • set_session_key_expiry
+      • spent_today
+      • today
+      • token
+      • withdraw
+✅ Build Complete
+
+BUILD exit=0
+$ shasum -a 256 target/wasm32v1-none/release/agent_spend_policy.wasm; wc -c
+6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8  target/wasm32v1-none/release/agent_spend_policy.wasm
+   11414
