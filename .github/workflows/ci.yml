@@ -67,6 +67,10 @@ jobs:
       - name: trust-guard's own tests
         run: npm test --prefix trust-guard
 
+      # The Stellar paywall kit is its own package with its own lockfile; nothing else installs or tests it.
+      - name: stellar-paywall's own tests
+        run: npm ci --prefix stellar-paywall && npm test --prefix stellar-paywall
+
       - name: Full E2E flow (start backend, drive the whole product, tear down)
         run: |
           node mcp/dist/http.js &

@@ -71,6 +71,7 @@ const STATIC = [
   ['/explorer', 'weekly', '0.6'],
   ['/arc', 'weekly', '0.9'],
   ['/stellar', 'weekly', '0.8'],
+  ['/stellar/readiness', 'weekly', '0.6'],
   ['/check', 'weekly', '0.8'],
   ['/check/robinhood', 'weekly', '0.8'],
   ['/check/arbitrum', 'weekly', '0.7'],

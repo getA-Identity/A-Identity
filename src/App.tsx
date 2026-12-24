@@ -40,6 +40,7 @@ const CeloCheck = lazy(() => import('./routes/CeloCheck'))
 const CeloPayment = lazy(() => import('./routes/CeloPayment'))
 const Arc = lazy(() => import('./routes/Arc'))
 const Stellar = lazy(() => import('./routes/Stellar'))
+const StellarReadiness = lazy(() => import('./routes/StellarReadiness'))
 const ProofIndex = lazy(() => import('./routes/ProofIndex'))
 const Architecture = lazy(() => import('./routes/Architecture'))
 const BrandKit = lazy(() => import('./routes/BrandKit'))
@@ -164,6 +165,8 @@ export default function App() {
         <Route path="/celo-payment" element={<CeloPayment />} />
         {/* Stellar: the passkey vault demo, run end to end on testnet by the visitor. */}
         <Route path="/stellar" element={<Stellar />} />
+        {/* The Mainnet Readiness Checklist of the Stellar work: every item with a link to its result. */}
+        <Route path="/stellar/readiness" element={<StellarReadiness />} />
         <Route path="/architecture" element={<Architecture />} />
         {/* The pitch deck. Unlinked and noindex; /deck?print=1 is the PDF source. */}
         <Route path="/deck" element={<Deck />} />
