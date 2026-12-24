@@ -8,11 +8,14 @@ import assert from 'node:assert/strict'
 import { Keypair, scValToNative } from '@stellar/stellar-sdk'
 import { STELLAR_VAULT_BUILDS, type StellarVaultBuild } from './vault-builds.generated.ts'
 import {
+  BASE_FEE_STROOPS,
+  REAL_MONEY_INCLUSION_STROOPS,
   RETIRED_VAULT_VERSIONS,
   TX_TIMEOUT_SECONDS,
   buildDeployTx,
   buildOwnerCallTx,
   contractErrorIn,
+  inclusionFeeFor,
   limitProblem,
   ownerCallArgs,
   parseUnits,
@@ -166,6 +169,29 @@ test('mainnet, once a current build is recorded: the dust policy passes and anyt
   assert.equal(limitProblem(testnet, 0n, 0n), null)
   // Limits with no token to read them against refuse, they do not pass.
   assert.match(limitProblem({ ...open, token: null }, 1n, 1n) ?? '', /cannot be read/)
+})
+
+test('a real-money envelope offers the mainnet ceiling for inclusion, and a testnet one the base fee', () => {
+  assert.equal(inclusionFeeFor(pubnet.networkPassphrase), REAL_MONEY_INCLUSION_STROOPS)
+  assert.equal(inclusionFeeFor(testnet.networkPassphrase), BASE_FEE_STROOPS)
+  assert.ok(BigInt(REAL_MONEY_INCLUSION_STROOPS) > BigInt(BASE_FEE_STROOPS), 'the mainnet offer is above the base fee a ledger passed over')
+  assert.ok(BigInt(REAL_MONEY_INCLUSION_STROOPS) <= 1_000_000n, 'and it stays a small fraction of one XLM')
+
+  // The deploy: one operation, so the envelope fee before simulation is the offer itself.
+  const onMainnet = buildDeployTx(plan(pubnetOpened()), { accountId: OWNER, sequence: '1' }, SALT).tx
+  const onTestnet = buildDeployTx(plan(testnet), { accountId: OWNER, sequence: '1' }, SALT).tx
+  assert.equal(onMainnet.fee, REAL_MONEY_INCLUSION_STROOPS)
+  assert.equal(onTestnet.fee, BASE_FEE_STROOPS)
+
+  // Every owner call takes the same offer, freeze and withdraw included.
+  for (const call of [
+    { method: 'set_frozen', frozen: true },
+    { method: 'withdraw', to: OWNER, amountRaw: 5n },
+  ] as const) {
+    const source = { accountId: OWNER, sequence: '1' }
+    assert.equal(buildOwnerCallTx({ networkPassphrase: pubnet.networkPassphrase, contract: VAULT, source, call }).fee, REAL_MONEY_INCLUSION_STROOPS)
+    assert.equal(buildOwnerCallTx({ networkPassphrase: testnet.networkPassphrase, contract: VAULT, source, call }).fee, BASE_FEE_STROOPS)
+  }
 })
 
 test('what a person can get wrong in the form is refused before anything is built', () => {
