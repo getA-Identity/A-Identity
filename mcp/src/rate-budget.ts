@@ -34,6 +34,10 @@ export function rateBudget(method: string, pathname: string): { bucket: string; 
   // Horizon read and possibly an indexer read; found answers are cached for the process, so
   // the bucket only bounds people walking through hashes nobody has asked for yet.
   if (method === 'GET' && /^\/api\/stellar\/tx\/[^/]+$/.test(pathname)) return { bucket: 'stellar-tx-read', max: 30, windowMs: 60_000 }
+  // The free Stellar payee check: each uncached question is up to five Horizon reads or one RPC
+  // read, plus one screened GET of the payee's own stellar.toml. The 60 s per-question cache
+  // absorbs a shared link; the bucket bounds someone walking through addresses.
+  if (method === 'GET' && pathname === '/api/stellar/payee-check') return { bucket: 'stellar-payee-check', max: 30, windowMs: 60_000 }
   // The passkey page's two public reads: one demo vault, and who paid a transaction's fee.
   // Both are RPC reads with no session in front of them.
   if (method === 'GET' && (pathname === '/api/stellar/passkey/vault' || pathname === '/api/stellar/passkey/fee-payer'))
