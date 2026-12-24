@@ -940,6 +940,7 @@ test('every statement in storage.ts that writes a jsonb table carries jsonbText 
     'arc_admitted_vaults.data',
     'celo_settlements.data',
     'gateway_settlements.data',
+    'passkey_budgets.data',
     'stellar_settlements.data',
     'vtp_flows.data',
     'x402_settlements.data',

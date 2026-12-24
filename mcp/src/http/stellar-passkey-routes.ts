@@ -42,6 +42,8 @@ import { createSmartAccountReader, type ContractCode, type FeePayerRead, type Sm
 import { riskCheck as liveRiskCheck } from '../asp/tools.js'
 import { listPlatformAgents, subjectsLinkedToWallet } from '../platform.js'
 import { ozApiKey, ozKeyVar, ozRelayerUrl } from '../x402-stellar/rail.js'
+import { createBudgetPersistence, type BudgetPersistence } from '../stellar-passkey-budgets.js'
+import { loadPasskeyBudgets, savePasskeyBudgets } from '../storage.js'
 import {
   passkeyCaps,
   PASSKEY_RELEASE,
@@ -103,12 +105,45 @@ export type PasskeyRouteDeps = {
   /** The shared per-network count of vault deploys the operator account pays for. A test
    *  hands in its own, for the same reason it hands in its own seed budget. */
   deployBudget?: DeployBudget
+  /** The store that carries the three budgets across a restart. A test that wants one hands
+   *  it in; production (no deps at all) uses the one over the process-wide budgets. */
+  budgetStore?: BudgetPersistence
   /** How long to wait before each attempt to read a relayed transaction's fee payer. Tests pass []. */
   feePayerWaitsMs?: number[]
   /** How long to wait before each further attempt at a live read the relay decides on. Tests
    *  pass [] for one attempt, or zeros to count the attempts without waiting. */
   relayReadRetryWaitsMs?: number[]
 }
+
+/**
+ * The process-wide budgets, tied to the storage layer. Made on first use rather than at
+ * import, so a test that imports this module and injects its own budgets never opens a
+ * database or writes a file.
+ */
+let sharedBudgetStore: BudgetPersistence | null = null
+function processBudgetStore(): BudgetPersistence {
+  sharedBudgetStore ??= createBudgetPersistence({
+    relay: sharedRelayBudget,
+    seed: sharedSeedBudget,
+    deploy: sharedDeployBudget,
+    load: () => loadPasskeyBudgets(),
+    save: (data) => savePasskeyBudgets(data),
+  })
+  return sharedBudgetStore
+}
+
+/**
+ * How long the two ledger reads behind the readiness view are reused. The status endpoint is
+ * read by every page load, and neither answer (is the account code live, is the verifier
+ * deployed) changes from one minute to the next.
+ */
+const READINESS_READ_TTL_MS = 60_000
+type ReadinessReads = {
+  at: number
+  accountCode: NonNullable<Parameters<typeof passkeyStatusView>[1]['accountCode']>
+  verifier: NonNullable<Parameters<typeof passkeyStatusView>[1]['verifier']>
+}
+const readinessReads = new Map<string, ReadinessReads>()
 
 /** How long we wait for the relayer. Testnet retries inside Channels can take minutes. */
 const RELAYER_TIMEOUT_MS = 150_000
@@ -190,6 +225,12 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
   const budget = deps.relayBudget ?? sharedRelayBudget
   const seeds = deps.seedBudget ?? sharedSeedBudget
   const deploys = deps.deployBudget ?? sharedDeployBudget
+  // Production passes no deps and gets the stored budgets. A test's own budgets are never
+  // tied to the process store: it hands in a store when that is what it is testing.
+  const store = deps.budgetStore ?? (Object.keys(deps).length === 0 ? processBudgetStore() : null)
+  // Before anything is counted or published: the stored day is read once, and a store that
+  // does not answer is reported by the status view rather than stopping the request.
+  if (store) await store.ready()
 
   const refuseChain = (gate: { status: number; code: string; reason: string }, keyed: 'ok' | 'success') => {
     sendJson(res, gate.status, {
@@ -224,10 +265,34 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
     const gate = chainOf(undefined)
     if (!gate.ok) return refuseChain(gate, 'ok')
     const chain = gate.chain
+    // The two ledger reads the readiness view rests on. Read live, kept for a minute, and
+    // a failure is carried into the view as a failure: it never turns into "ready".
+    const sa = chain.contracts.smartAccount
+    let reads = readinessReads.get(chain.caip2)
+    // Read when this is production (no deps) or when a test hands in its own reader; a test
+    // that injects other things and no reader must not reach a public RPC from here.
+    const mayRead = Object.keys(deps).length === 0 || Boolean(deps.accounts)
+    if (deps.accounts) reads = undefined
+    if (sa && mayRead && (!reads || Date.now() - reads.at > READINESS_READ_TTL_MS)) {
+      const reader = accountsFor(chain)
+      const why = (e: unknown) => (e instanceof Error ? e.message : String(e))
+      const [accountCode, verifier] = await Promise.all([
+        reader.readWasm
+          ? reader.readWasm(sa.wasmHash, env).then((value) => ({ ok: true as const, value }), (e) => ({ ok: false as const, reason: why(e) }))
+          : Promise.resolve({ ok: false as const, reason: 'this reader cannot read a code entry by hash' }),
+        reader.readCode(sa.webauthnVerifier, env).then((value) => ({ ok: true as const, value }), (e) => ({ ok: false as const, reason: why(e) })),
+      ])
+      reads = { at: Date.now(), accountCode, verifier }
+      // Only a full answer is reused; a failed read is asked again on the next request.
+      if (!deps.accounts && accountCode.ok && verifier.ok) readinessReads.set(chain.caip2, reads)
+    }
     sendJson(
       res,
       200,
       passkeyStatusView(chain, {
+        accountCode: mayRead ? (reads?.accountCode ?? null) : null,
+        verifier: mayRead ? (reads?.verifier ?? null) : null,
+        budgetStore: store ? store.status() : null,
         keyVar: ozKeyVar(chain),
         keyConfigured: Boolean(ozApiKey(chain, env)),
         relayerUrl: ozRelayerUrl(chain, env),
