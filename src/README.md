@@ -83,7 +83,9 @@ before you draw something new.
 - **The rail.** `Rail` and its token `Coin`; `RailSteps` for steps in a real order; `Shelf` and `Figures` for blocks
   and numbers that stand on it.
 - **The gate.** `Gate`, its window `Ring`, `Flood` (the colour of an answer over the stage) and `Owl` (one pose per
-  state). `GateScene` is the playing gate of the home page; its data is made up, and it says so.
+  state). `GateScene` is the playing gate of the home page; its data is made up, and it says so. The colour is a
+  field on a light ground and a light on a dark one, where a field of amber would be brown. It comes out of the
+  element marked `data-window` on the same ground, which is measured, so a gate can stand anywhere.
 - **Content.** `AddressField` (an address, an agent number or a payment link), `AgentCards` (the agents we hold),
   `Fold` (a line that opens, on the browser's own `<details>`), `Film`, `ObjectPicture`, `Tag`, `Notice`,
   `EmptyState`, `CodeBlock`, `CopyButton`, `RollingNumber`.

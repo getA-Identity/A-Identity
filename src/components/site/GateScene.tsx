@@ -237,7 +237,7 @@ export default function GateScene({ className, onAnswer }: { className?: string;
             <span className="absolute inset-0 rounded-full bg-[linear-gradient(to_bottom,rgba(15,26,38,0.42),transparent_42%)]" />
           </motion.span>
         </span>
-        <span ref={origin} aria-hidden="true" className="pointer-events-none absolute" style={{ left: u(-80), top: u(-154), width: u(160), height: u(160) }} />
+        <span ref={origin} data-window aria-hidden="true" className="pointer-events-none absolute" style={{ left: u(-80), top: u(-154), width: u(160), height: u(160) }} />
 
         <span aria-hidden="true" className="absolute z-[4] block" style={{ left: u(-131.2), top: u(-204.8), width: u(262.8), height: u(262.8) }}>
           {phase === 'look' && <span key={`look-${active}`} className="gate-look absolute inset-[1%] rounded-full" />}
@@ -295,7 +295,7 @@ export default function GateScene({ className, onAnswer }: { className?: string;
         ))}
       </ol>
 
-      <p className="gate-scene-control flex items-center text-small text-foreground/75">Example, made-up data</p>
+      <p className="gate-scene-control flex items-center text-small text-foreground/90">Example, made-up data</p>
     </div>
   )
 }

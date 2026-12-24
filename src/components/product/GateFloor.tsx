@@ -32,7 +32,7 @@ export default function GateFloor({
   const answer: Answer | null = state === 'ok' || state === 'careful' || state === 'stop' ? state : null
   return (
     <Band id={id} tone={tone} stand className={cn('gate-floor z-[1]', tone === 'ink' && 'gate-floor-night')} innerClassName="static">
-      <Flood answer={answer} at={{ x: '84%', y: '84%' }} />
+      <Flood answer={answer} />
       <div className="grid-12 relative z-[2] !gap-y-0 lg:grid-rows-[auto_1fr]">
         <div className="lg:col-span-7">{head}</div>
         <div className="relative z-[2] mt-8 flex justify-center lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:justify-end lg:self-end">

@@ -62,7 +62,6 @@ export default function PageStage({
   coin = true,
   tone = 'cream',
   answer,
-  answerAt,
   className,
   style,
 }: {
@@ -78,13 +77,12 @@ export default function PageStage({
   tone?: Tone
   /** On a page that gives an answer: its colour fills the stage. Null while there is none. */
   answer?: Answer | null
-  answerAt?: { x: string; y: string }
   className?: string
   style?: CSSProperties
 }) {
   return (
     <header className={cn('stage tone', `tone-${tone}`, className)} style={style}>
-      {answer !== undefined && <Flood answer={answer} at={answerAt} />}
+      {answer !== undefined && <Flood answer={answer} />}
       <div className="frame relative z-[2]">
         <div className="stage-in">
           <div className={cn('stage-words', !prop && 'stage-words-wide')}>

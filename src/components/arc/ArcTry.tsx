@@ -196,7 +196,7 @@ export default function ArcTry({ examples, footnote }: { examples: readonly { la
     <div>
       {/* As large as the floor this stands on: its frame is wider than us, its room is the band's. */}
       <span aria-hidden="true" className="absolute left-1/2 z-0 w-screen -translate-x-1/2 [inset-block:calc(var(--band)*-1)]">
-        <Flood answer={flood} at={{ x: '80%', y: '52%' }} />
+        <Flood answer={flood} />
       </span>
       <div ref={stage} className="grid-12 relative z-[1] items-end">
         <div className="self-center lg:col-span-7 lg:pb-10">

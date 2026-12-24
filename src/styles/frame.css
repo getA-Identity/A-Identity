@@ -173,9 +173,20 @@
     transition: opacity 500ms, clip-path 0s 500ms;
   }
   .flood > i[data-on] { opacity: 1; clip-path: circle(150% at var(--fx, 80%) var(--fy, 78%)); transition: opacity 0s, clip-path 900ms var(--ease-enter); }
-  .flood-ok { background: var(--flood-ok); }
-  .flood-careful { background: var(--flood-careful); }
-  .flood-stop { background: var(--flood-stop); }
+  .flood-ok { --lit: var(--flood-ok); }
+  .flood-careful { --lit: var(--flood-careful); }
+  .flood-stop { --lit: var(--flood-stop); }
+  .flood > i { background: var(--lit); }
+  /* On a dark floor a whole field of amber would be brown. There the window is a lamp: its light
+     falls on the floor around it, and far from it the floor keeps its own colour, a little deeper. */
+  .dark .flood > i, .tone-violet .flood > i, .tone-ink .flood > i, [data-mood='violet'] .tone-lilac .flood > i {
+    --far: color-mix(in oklab, var(--background) 84%, #0b0a1c);
+    background: radial-gradient(
+      circle at var(--fx, 80%) var(--fy, 78%),
+      var(--lit), color-mix(in oklab, var(--far) 50%, var(--lit)) 30%,
+      color-mix(in oklab, var(--far) 86%, var(--lit)) 64%, var(--far) 92%
+    );
+  }
   @media (prefers-reduced-motion: reduce) {
     .flood > i, .flood > i[data-on] { clip-path: none; transition: opacity 200ms; }
   }

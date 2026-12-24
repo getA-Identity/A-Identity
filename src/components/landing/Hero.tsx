@@ -23,7 +23,7 @@ export default function Hero() {
   const [answer, setAnswer] = useState<Answer | null>(null)
   return (
     <section data-keeps-corner className="hero stage tone tone-lilac">
-      <Flood answer={answer} at={{ x: 'var(--hero-x)', y: 'var(--hero-y)' }} />
+      <Flood answer={answer} />
       <div className="frame relative z-[6] lg:pointer-events-none">
         <div className="pt-9 sm:pt-12 lg:pointer-events-auto lg:w-[calc((100%-11*var(--gap))/12*8+7*var(--gap))] lg:pt-[clamp(1rem,4.6svh,3.25rem)]">
           <h1 className="text-[clamp(2.625rem,1.3rem+5.2vw,3.5rem)] font-semibold leading-[0.98] tracking-[-0.042em] [text-wrap:balance] lg:text-[min(5.5vw,5.25rem,9.4svh)]">

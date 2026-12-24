@@ -61,7 +61,7 @@ export default function PolicyTester({ agentId, onSpent, unsaved }: { agentId: s
 
   return (
     <Panel tone="lilac" padding="none" className="relative isolate flex h-full flex-col overflow-hidden">
-      <Flood answer={busy ? null : gate === 'ok' || gate === 'careful' || gate === 'stop' ? gate : null} at={{ x: '50%', y: '84%' }} />
+      <Flood answer={busy ? null : gate === 'ok' || gate === 'careful' || gate === 'stop' ? gate : null} />
       <div className="relative z-[1] px-6 pt-6 sm:px-8 sm:pt-8">
         <h2 className="text-title font-semibold">Test a payment</h2>
         <p className="mt-3 text-small text-foreground/80">

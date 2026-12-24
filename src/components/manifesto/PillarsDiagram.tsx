@@ -117,7 +117,7 @@ export function PillarsDiagram({ title, lede }: { title: string; lede: string })
 
   return (
     <Band id="pillars" tone="lilac" innerClassName="static">
-      <Flood answer={shown} at={{ x: '62%', y: '58%' }} />
+      <Flood answer={shown} />
       <div className="relative z-[1]">
         <BandHead title={title} lede={lede} />
         <p id="press-a-question" className="mb-5 text-body text-foreground/80 xl:mb-[-68px] xl:max-w-[54ch]">
@@ -140,7 +140,7 @@ export function PillarsDiagram({ title, lede }: { title: string; lede: string })
                   </span>
                 </p>
                 <span aria-hidden="true" className="pillars-ring">
-                  <span className="gate-window absolute inset-[11.5%] block overflow-hidden rounded-full" />
+                  <span data-window className="gate-window absolute inset-[11.5%] block overflow-hidden rounded-full" />
                   <span className="absolute inset-[20%] block xl:hidden">
                     <Coin className="h-full w-full" />
                   </span>

@@ -16,10 +16,10 @@
  * only move so far that they can still be read on the ground under them.
  */
 @layer components {
-  /* What an answer paints a whole stage with (site/Flood). */
+  /* What an answer paints a whole stage with (site/Flood): a field of colour on a light floor, and
+     a light out of the gate's window on a dark one (.flood in frame.css). */
   :root { --flood-ok: #bfeed6; --flood-careful: #fddca8; --flood-stop: #fbc8c3; }
-  .dark { --flood-ok: #0d4633; --flood-careful: #5a3d0c; --flood-stop: #5c2022; }
-  .tone-violet, .tone-ink, [data-mood='violet'] .tone-lilac { --flood-ok: #0b6b4b; --flood-careful: #8a5206; --flood-stop: #a12626; }
+  .dark, .tone-violet, .tone-ink, [data-mood='violet'] .tone-lilac { --flood-ok: #0b7a54; --flood-careful: #a54b0e; --flood-stop: #bb2a30; }
 
   /* ------------------------------------------------------------------------ violet --- */
   [data-mood='violet'] .tone-cream {

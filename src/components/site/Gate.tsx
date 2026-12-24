@@ -151,7 +151,7 @@ export function Gate({
             <span className="absolute inset-0 rounded-full bg-[linear-gradient(to_bottom,rgba(15,26,38,0.42),transparent_42%)]" />
           </motion.span>
         </span>
-        <span ref={origin} aria-hidden="true" className="pointer-events-none absolute" style={{ left: u(-80), top: u(-154), width: u(160), height: u(160) }} />
+        <span ref={origin} data-window aria-hidden="true" className="pointer-events-none absolute" style={{ left: u(-80), top: u(-154), width: u(160), height: u(160) }} />
         <span aria-hidden="true" className="absolute z-[4] block" style={{ left: u(-131.2), top: u(-204.8), width: u(262.8), height: u(262.8) }}>
           {face.state === 'looking' && <span className="gate-look gate-look-on absolute inset-[1%] rounded-full" />}
           <RingPictures tone={s.tone} sizes="180px" eager={eager} />

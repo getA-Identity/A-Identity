@@ -8,14 +8,10 @@
 @media (min-width: 1024px) { .connect-block { height: min(500px, calc(var(--stage-h) - 12px)); } }
 
 /* ------------------------------------------------------------- a floor with the gate on it ---
-   The gate is as tall as on a stage and its block ends on the right edge of the frame. On ink
-   the answers are the deep ones, whatever the theme, so the light words stay readable. */
+   The gate is as tall as on a stage and its block ends on the right edge of the frame. */
 .gate-floor .gate { --u: 0.5px; }
 @media (min-width: 640px) { .gate-floor .gate { --u: 0.6px; } }
 @media (min-width: 1024px) { .gate-floor .gate { --u: 0.72px; margin-right: calc(-38 * var(--u)); } }
-.gate-floor-night .flood-ok { background: #0d4633; }
-.gate-floor-night .flood-careful { background: #5a3d0c; }
-.gate-floor-night .flood-stop { background: #5c2022; }
 .band.gate-floor.gate-floor-night { --disc: transparent; }
 /* What is picked on ink is lit: a pale violet block with ink words, in every theme. */
 .lit { background-color: color-mix(in srgb, var(--accent-text) 30%, white); color: var(--background); }

@@ -17,7 +17,6 @@
     position: relative;
     padding-top: calc(712 * var(--u) + 30px);
   }
-  .hero { --hero-x: 50%; --hero-y: 64%; }
   .gate-scene-rail { top: calc(692 * var(--u)); }
   .gate-scene-origin { left: 50%; top: calc(692 * var(--u)); }
   .gate-scene-tokens {
@@ -48,9 +47,6 @@
       --floor: 128px;
       --u: min(1px, calc((var(--tall) - var(--bar-room) - var(--floor) - 14px) / 726), calc(100vw / 1420));
       --side: max(var(--gutter), calc(50% - var(--frame) / 2));
-      /* The middle of the gate's window: the answer's colour comes from there. */
-      --hero-x: calc(100% - var(--side) - 202 * var(--u));
-      --hero-y: calc(100% - var(--floor) - 112 * var(--u));
       height: var(--tall);
       min-height: 600px;
     }
