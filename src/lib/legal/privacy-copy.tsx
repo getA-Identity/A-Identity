@@ -275,7 +275,7 @@ const tr: PrivacyCopy = {
         },
         {
           label: 'Kasalar',
-          text: "Arc Mainnet'teki kasaların listesini, sahiplerinin cüzdanlarıyla birlikte yayınlıyoruz. Bir kasa ödemesi için satın alınan kontrol de cüzdanları, tutarı ve yanıtımızla birlikte yayınlanır.",
+          text: "Arc Mainnet'teki kasaların listesini, sahiplerinin cüzdanlarıyla birlikte yayınlıyoruz. Bir kasa ödemesi için satın alınan kontrol de yayınlanır ve burada kimin hakkında olduğunu herkes görebilir: kayıt alıcıyı, diğer cüzdanları, tutarı ve yanıtımızı gösterir.",
         },
       ],
     },
