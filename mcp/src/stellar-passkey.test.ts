@@ -5,6 +5,7 @@ import { Keypair, StrKey } from '@stellar/stellar-sdk'
 
 import { CHAINS } from './chains/index.js'
 import type { RelayAuth, RelayFunc, RelayInspection } from './chains/stellar/relay-shape.js'
+import { SUPERSEDED_ACCOUNT_WASM } from './chains/stellar/smart-account.js'
 import { rateBudget } from './rate-budget.js'
 import {
   ALLOWLIST_ENFORCEMENT,
@@ -31,6 +32,7 @@ import {
   passkeyAgentPayPlan,
   passkeyChain,
   passkeyDeployPlan,
+  passkeyReadinessSteps,
   passkeyStatusView,
   relayDecision,
   relayFeeReported,
@@ -1122,7 +1124,8 @@ test('the status view names the key variable, says whether it is set, and carrie
   const sa = view.smartAccount as Record<string, unknown>
   assert.equal(sa.wasmHash, WASM)
   assert.equal(sa.thirdParty, true)
-  assert.match(String(sa.verified), /v0\.7\.2/, 'testnet runs our own build of the audited release line')
+  assert.match(String(sa.verified), /v0\.8\.0/, 'testnet runs the same v0.8.0 account code pubnet does')
+  assert.match(String(sa.verified), /READ BACK OFF TESTNET on \d{4}-\d{2}-\d{2}/, 'the note says when the constants were read back, not only where they came from')
   assert.equal(text.includes('Bearer'), false, 'a status view must never carry a credential of any shape')
 })
 
@@ -1640,4 +1643,221 @@ test('status names per network the caps the page sizes its defaults from, and wh
   assert.equal(deploys.left, m.deployDailyMax)
   assert.match(String(op.role), /starts with its allowlist off/)
   assert.match(String(op.role), /fee payer of every vault deployed here/)
+})
+
+// ── the budgets, across a restart ────────────────────────────────────────────────
+
+test('RESTART: the relay fee reserve and the global window are carried into a new process', () => {
+  const now = 1_800_000_000_000
+  const before = createRelayBudget()
+  for (let i = 0; i < 3; i += 1) assert.equal(before.admit(now).ok, true)
+  const r1 = before.reserve(now)
+  const r2 = before.reserve(now)
+  assert.ok(r1.ok && r2.ok)
+  const stored = JSON.parse(JSON.stringify(before.exportState())) as unknown
+
+  const after = createRelayBudget()
+  after.importState(stored, now + 5_000)
+  const snap = after.snapshot(now + 5_000)
+  assert.equal(snap.global.used, 3, 'the minute that was running is still running')
+  assert.equal(snap.fee.relaysForwarded, 2, 'two broadcasts were paid for before the restart, and still are')
+  assert.equal(snap.fee.reservedStroops, before.snapshot(now).fee.reservedStroops)
+  assert.equal(snap.fee.resetAt, before.snapshot(now).fee.resetAt, 'the day ends when it would have, not 24 hours after the restart')
+})
+
+test('RESTART: a stored day that already ended is dropped, and a live one is added to what this process counted', () => {
+  const now = 1_800_000_000_000
+  const before = createRelayBudget()
+  assert.ok(before.reserve(now).ok)
+  const stored = before.exportState()
+
+  const tooLate = createRelayBudget()
+  tooLate.importState(stored, now + PASSKEY_RELAY_LIMITS.fee.windowMs + 1)
+  assert.equal(tooLate.snapshot(now + PASSKEY_RELAY_LIMITS.fee.windowMs + 1).fee.relaysForwarded, 0, 'an ended day is nobody\'s count')
+
+  // The store answered late: this process had already forwarded one of its own.
+  const late = createRelayBudget()
+  assert.ok(late.reserve(now + 1_000).ok)
+  late.importState(stored, now + 2_000)
+  assert.equal(late.snapshot(now + 2_000).fee.relaysForwarded, 2, 'both were paid for, so both count')
+
+  // Anything that is not a state is ignored rather than trusted or thrown on.
+  const junk = createRelayBudget()
+  for (const bad of [null, 'x', [], { win: { used: -1, resetAt: now + 9 } }, { day: { reservedStroops: '1e9', forwarded: 1, reported: 0, resetAt: now + 9 } }]) junk.importState(bad, now)
+  assert.equal(junk.snapshot(now).fee.relaysForwarded, 0)
+  assert.equal(junk.snapshot(now).global.used, 0)
+})
+
+test('RESTART: the exhausted fee budget stays exhausted, which is the point of storing it', () => {
+  const now = 1_800_000_000_000
+  const limits: PasskeyRelayLimits = { ...PASSKEY_RELAY_LIMITS, fee: { ...PASSKEY_RELAY_LIMITS.fee, dailyStroops: PASSKEY_RELAY_LIMITS.fee.ceilingStroops * 2n } }
+  const before = createRelayBudget(limits)
+  assert.ok(before.reserve(now).ok)
+  assert.ok(before.reserve(now).ok)
+  assert.equal(before.reserve(now).ok, false)
+  const after = createRelayBudget(limits)
+  after.importState(before.exportState(), now + 1)
+  const refused = after.reserve(now + 1)
+  assert.equal(refused.ok, false, 'a restart must not hand out a fresh day of relayer fees')
+  assert.equal(!refused.ok && refused.code, 'relay_fee_budget_exhausted')
+})
+
+test('RESTART: the seed ceiling and the one-vault-per-owner count are carried too, per network', () => {
+  const now = 1_800_000_000_000
+  const caps = passkeyCaps(pubnet)
+  const seeds = createSeedBudget()
+  assert.ok(seeds.charge(pubnet.caip2, caps.seedUsdDefault, caps, now).ok)
+  const seeds2 = createSeedBudget()
+  seeds2.importState(JSON.parse(JSON.stringify(seeds.exportState())), now + 10)
+  assert.equal(seeds2.snapshot(pubnet.caip2, caps, now + 10).spentUsd, caps.seedUsdDefault)
+  assert.equal(seeds2.snapshot(pubnet.caip2, caps, now + 10).seedsPaid, 1)
+  assert.equal(seeds2.snapshot(testnet.caip2, passkeyCaps(testnet), now + 10).seedsPaid, 0, 'one network\'s day is never another\'s')
+
+  const owner = contractId()
+  const deploys = createDeployBudget()
+  assert.ok(deploys.charge(pubnet.caip2, owner, caps, now).ok)
+  const deploys2 = createDeployBudget()
+  deploys2.importState(JSON.parse(JSON.stringify(deploys.exportState())), now + 10)
+  const again = deploys2.charge(pubnet.caip2, owner, caps, now + 10)
+  assert.equal(again.ok, false, 'the same owner asking again after a restart is still the same owner')
+  assert.equal(!again.ok && again.code, 'deploy_owner_served')
+  assert.equal(deploys2.snapshot(pubnet.caip2, caps, now + 10).used, 1)
+})
+
+test('a budget tells its listeners after every change, and only after a change', () => {
+  const now = 1_800_000_000_000
+  const caps = passkeyCaps(testnet)
+  let n = 0
+  const relay = createRelayBudget()
+  relay.onChange(() => (n += 1))
+  relay.snapshot(now)
+  assert.equal(n, 0, 'reading is not a change')
+  relay.admit(now)
+  const r = relay.reserve(now)
+  assert.ok(r.ok)
+  relay.settle({ windowResetAt: r.ok ? r.windowResetAt : 0, refundStroops: 1n, measured: true }, now)
+  assert.equal(n, 3)
+  const seeds = createSeedBudget()
+  seeds.onChange(() => (n += 1))
+  seeds.charge(testnet.caip2, 0, caps, now)
+  assert.equal(n, 3, 'a zero seed costs nothing and changes nothing')
+  seeds.charge(testnet.caip2, caps.seedUsdDefault, caps, now)
+  seeds.refund(testnet.caip2, caps.seedUsdDefault, now)
+  assert.equal(n, 5)
+  const deploys = createDeployBudget()
+  deploys.onChange(() => (n += 1))
+  const owner = contractId()
+  deploys.charge(testnet.caip2, owner, caps, now)
+  deploys.charge(testnet.caip2, owner, caps, now)
+  deploys.refund(testnet.caip2, owner, now)
+  assert.equal(n, 7, 'a refused charge is not a change')
+})
+
+// ── readiness, step by step ──────────────────────────────────────────────────────
+
+const LIVE_CODE = { ok: true as const, value: { ledger: 100, found: true, liveUntilLedger: 900, archived: false } }
+const LIVE_VERIFIER = { ok: true as const, value: { ledger: 100, found: true, executable: 'wasm', wasmHash: 'e6'.repeat(32), archived: false } }
+const PERSISTENT_STORE = { backend: 'postgres', hydrated: true, persistent: true, note: 'The counters are kept in Postgres and read at start.' }
+
+test('READINESS: every step is named, and every step ready needs both keys, both reads and the store', () => {
+  const ready = passkeyReadinessSteps(pubnet, { keyVar: 'X402_STELLAR_PUBNET_OZ_KEY', keyConfigured: true, operator: accountId(), accountCode: LIVE_CODE, verifier: LIVE_VERIFIER, budgetStore: PERSISTENT_STORE })
+  assert.deepEqual(ready.map((s) => s.id), ['relayKey', 'operatorKey', 'accountCodeCurrent', 'verifierReachable', 'budgetStorePersistent'])
+  assert.ok(ready.every((s) => s.ready), JSON.stringify(ready.filter((s) => !s.ready)))
+  assert.ok(ready.every((s) => s.note.length > 20), 'each step carries a plain sentence')
+
+  // Today's pubnet: everything in order except the two keys the founder sets.
+  const today = passkeyReadinessSteps(pubnet, { keyVar: 'X402_STELLAR_PUBNET_OZ_KEY', keyConfigured: false, operator: null, accountCode: LIVE_CODE, verifier: LIVE_VERIFIER, budgetStore: PERSISTENT_STORE })
+  assert.deepEqual(today.filter((s) => !s.ready).map((s) => s.id), ['relayKey', 'operatorKey'])
+  assert.match(today[0].note, /X402_STELLAR_PUBNET_OZ_KEY is unset/)
+  assert.match(today[1].note, /STELLAR_PUBNET_SIGNER_SECRET is unset/)
+})
+
+test('READINESS: a read that was not made, failed, found nothing or found a lapsed entry is never ready', () => {
+  const base = { keyVar: 'K', keyConfigured: true, operator: accountId(), budgetStore: PERSISTENT_STORE }
+  const step = (over: Parameters<typeof passkeyReadinessSteps>[1], id: string) => passkeyReadinessSteps(pubnet, over).find((s) => s.id === id)!
+  for (const accountCode of [undefined, null, { ok: false as const, reason: 'rpc down' }, { ok: true as const, value: { ledger: 1, found: false, liveUntilLedger: null, archived: false } }, { ok: true as const, value: { ledger: 9, found: true, liveUntilLedger: 0, archived: true } }]) {
+    assert.equal(step({ ...base, accountCode, verifier: LIVE_VERIFIER }, 'accountCodeCurrent').ready, false, JSON.stringify(accountCode))
+  }
+  for (const verifier of [undefined, null, { ok: false as const, reason: 'rpc down' }, { ok: true as const, value: { ...LIVE_VERIFIER.value, found: false } }, { ok: true as const, value: { ...LIVE_VERIFIER.value, archived: true } }, { ok: true as const, value: { ...LIVE_VERIFIER.value, executable: 'stellar-asset', wasmHash: null } }]) {
+    assert.equal(step({ ...base, accountCode: LIVE_CODE, verifier }, 'verifierReachable').ready, false, JSON.stringify(verifier))
+  }
+  for (const budgetStore of [undefined, null, { backend: 'file', hydrated: true, persistent: false, note: 'a local file' }, { backend: null, hydrated: false, persistent: false, note: 'not read' }]) {
+    assert.equal(step({ ...base, accountCode: LIVE_CODE, verifier: LIVE_VERIFIER, budgetStore }, 'budgetStorePersistent').ready, false, JSON.stringify(budgetStore))
+  }
+})
+
+test('READINESS: superseded account code is not current even when it is live, and the registry names none', () => {
+  for (const [hash, why] of Object.entries(SUPERSEDED_ACCOUNT_WASM)) {
+    const old = { ...pubnet, contracts: { ...pubnet.contracts, smartAccount: { ...pubnet.contracts.smartAccount!, wasmHash: hash } } }
+    const s = passkeyReadinessSteps(old, { keyVar: 'K', keyConfigured: true, operator: accountId(), accountCode: LIVE_CODE, verifier: LIVE_VERIFIER, budgetStore: PERSISTENT_STORE }).find((x) => x.id === 'accountCodeCurrent')!
+    assert.equal(s.ready, false, hash)
+    assert.match(s.note, /superseded/)
+    assert.match(why, /GHSA-jpg9-m7w4-c7wc/, 'each superseded build says which advisory it predates')
+  }
+  for (const chain of [pubnet, testnet]) {
+    assert.equal(chain.contracts.smartAccount!.wasmHash.toLowerCase() in SUPERSEDED_ACCOUNT_WASM, false, `${chain.id} must not instantiate superseded account code`)
+  }
+  assert.equal(pubnet.contracts.smartAccount!.wasmHash, testnet.contracts.smartAccount!.wasmHash, 'testnet rehearses the account code pubnet runs')
+})
+
+test('the status view keeps the old readiness fields and adds the steps, the verdict and the fee payer', () => {
+  const view = passkeyStatusView(pubnet, {
+    keyVar: 'X402_STELLAR_PUBNET_OZ_KEY',
+    keyConfigured: false,
+    relayerUrl: 'https://relayer.example/mainnet/',
+    operator: null,
+    explorerFor: (a) => `https://example/contract/${a}`,
+    relayLimits: createRelayBudget().snapshot(),
+    seedLimits: createSeedBudget().snapshot(pubnet.caip2, passkeyCaps(pubnet)),
+    deployLimits: createDeployBudget().snapshot(pubnet.caip2, passkeyCaps(pubnet)),
+    servedNetworks: ['stellar:pubnet', 'stellar:testnet'],
+    accountCode: LIVE_CODE,
+    verifier: LIVE_VERIFIER,
+    budgetStore: PERSISTENT_STORE,
+  })
+  const r = view.readiness as Record<string, unknown>
+  assert.equal(r.relay, false)
+  assert.equal(r.operator, false)
+  assert.equal(r.allSteps, false)
+  assert.equal(r.accountCodeCurrent, true)
+  assert.equal(r.verifierReachable, true)
+  assert.equal(r.budgetStorePersistent, true)
+  assert.equal(r.everyStepReady, false, 'two keys are unset, so this must not read as ready')
+  assert.match(String(r.summary), /Not ready on stellar:pubnet: relay key, operator key\. 3 of 5 steps are ready\./)
+  assert.equal((r.steps as unknown[]).length, 5)
+  const fee = r.feePayer as Record<string, string>
+  assert.match(fee.passkeyTransactions, /openzeppelin-channels/, 'who pays for a passkey transaction is named on pubnet too')
+  assert.match(fee.perTransaction, /fee-payer/)
+
+  const ready = passkeyStatusView(pubnet, {
+    keyVar: 'X402_STELLAR_PUBNET_OZ_KEY',
+    keyConfigured: true,
+    relayerUrl: 'https://relayer.example/mainnet/',
+    operator: accountId(),
+    explorerFor: (a) => `https://example/contract/${a}`,
+    relayLimits: createRelayBudget().snapshot(),
+    seedLimits: createSeedBudget().snapshot(pubnet.caip2, passkeyCaps(pubnet)),
+    deployLimits: createDeployBudget().snapshot(pubnet.caip2, passkeyCaps(pubnet)),
+    servedNetworks: ['stellar:pubnet', 'stellar:testnet'],
+    accountCode: LIVE_CODE,
+    verifier: LIVE_VERIFIER,
+    budgetStore: PERSISTENT_STORE,
+  }).readiness as Record<string, unknown>
+  assert.equal(ready.everyStepReady, true)
+  assert.match(String(ready.summary), /^Every step ready on stellar:pubnet/)
+
+  // Without the reads (an older caller), nothing new is claimed.
+  const bare = passkeyStatusView(pubnet, {
+    keyVar: 'X402_STELLAR_PUBNET_OZ_KEY',
+    keyConfigured: true,
+    relayerUrl: 'https://relayer.example/mainnet/',
+    operator: accountId(),
+    explorerFor: (a) => `https://example/contract/${a}`,
+    relayLimits: createRelayBudget().snapshot(),
+    seedLimits: createSeedBudget().snapshot(pubnet.caip2, passkeyCaps(pubnet)),
+    deployLimits: createDeployBudget().snapshot(pubnet.caip2, passkeyCaps(pubnet)),
+    servedNetworks: ['stellar:pubnet', 'stellar:testnet'],
+  }).readiness as Record<string, unknown>
+  assert.equal(bare.allSteps, true)
+  assert.equal(bare.everyStepReady, false, 'a read that was not made is not a pass')
 })

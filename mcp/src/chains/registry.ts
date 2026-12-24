@@ -320,18 +320,23 @@ export const CHAINS: ChainDescriptor[] = [
       // lands, the SAC belongs in `settlementTokens` with the derivation recorded, the
       // same way USDG does on Robinhood Chain.
       // OpenZeppelin's smart account contracts on PUBNET as smart-account-kit deployed them,
-      // third party, and the reason a passkey can own a vault with real money behind it. The
-      // code is OpenZeppelin's from main@1e513890, not a release tag, deployed by the kit's
-      // maintainers; the verifier bytes equal our own v0.7.2 build, and the account differs
-      // from v0.7.2 only by doc strings and the order of two functions
-      // (soroban/third-party/openzeppelin-smart-account/SOURCES.md). Testnet now runs our own
-      // v0.7.2 build instead; pubnet keeps this deployment.
+      // third party, and the reason a passkey can own a vault with real money behind it.
+      // Since 2026-12-24 the account code is the kit maintainers' build of
+      // OpenZeppelin/stellar-contracts tag v0.8.0 (commit ddc327eb), wasm c514d35e..., which
+      // carries the fix for advisory GHSA-jpg9-m7w4-c7wc (stellar-accounts v0.7.3 and later).
+      // It replaces 1b5f4534... (main@1e513890, deployed 2026-07-09, before that fix), which
+      // this entry named until then and which no passkey wallet of ours was ever created from
+      // on pubnet, because the pubnet relay and operator keys were never set. The two verifier
+      // instances are unchanged, as the kit's own manifest says they must be: a verifier
+      // address is part of each signer's identity. v0.8.0 signs a different authorization
+      // digest (AuthDigestPreimage, 'preimage-v1' in the kit), which smart-account-kit 0.11.0
+      // selects by wasm hash and chains/stellar/tx-evidence.ts already re-verifies.
       smartAccount: {
-        wasmHash: '1b5f4534a76322da2ad7c745f6900857a6802b0ca79850c35a03561df997785a',
+        wasmHash: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',
         webauthnVerifier: 'CB7HENHJ7NF34I5FFXQK7D5I3WWQRGB5O5XO77D3NXMT7LM7LOKRQ5YR',
         ed25519Verifier: 'CBOOZV2BK5OETGL4Q4KGEBESPRLJFN7DOFWDT7OZGLD7EQEZUVOWUEMC',
         verified:
-          'Taken from smart-account-kit https://github.com/stellar/smart-account-kit/blob/main/docs/deployments-protocol-27-2026-07-09.md (the Mainnet table, deploy account GAAH4OT3..., uploads charged 90.68 XLM) and then READ BACK OFF PUBNET on 2026-09-24 rather than trusted: the WebAuthn verifier CB7HENHJ... and the Ed25519 verifier CBOOZV2B... each answer verify, canonicalize_key and batch_canonicalize_key, and the code entry for wasm hash 1b5f4534... is live on pubnet and exposes execute, __check_auth, __constructor, add_signer and add_policy. Third-party contracts owned by OpenZeppelin: the contracts were audited by OpenZeppelin Security at release candidate v0.7.0, while the smart-account-kit SDK that deploys and drives them declares itself unaudited. Either way anything read from them is labeled third-party and live, never ours.',
+          'Taken from smart-account-kit https://github.com/stellar/smart-account-kit/blob/main/docs/deployments-stellar-accounts-0.8-2026-10-25.md (the v0.8.0 build table and the Mainnet section: account wasm c514d35e..., upload tx d6c71a90..., verifiers not redeployed) and then READ BACK OFF PUBNET on 2026-12-24 at ledger 66166829 rather than trusted: the code entry for wasm hash c514d35e... is live (48,273 bytes, as the manifest says; the sha256 of the bytes the ledger returned equals the hash; live until ledger 68054447) and exposes execute, __check_auth, __constructor, add_signer, add_policy, auth_digest and upgrade; the WebAuthn verifier CB7HENHJ... is live (wasm e63a030d..., instance live until ledger 68982909) and the Ed25519 verifier CBOOZV2B... is live (wasm 60e8798d..., instance live until ledger 66824189), and each exposes verify, canonicalize_key and batch_canonicalize_key. The upload transaction d6c71a90... is past the retention of the RPC, so it was read from Horizon instead: successful, ledger 65131905, 2026-10-25, source GAAH4OT3..., the deploy account the kit names. Third-party contracts owned by OpenZeppelin. The audit OpenZeppelin Security published is of release candidate v0.7.0, and the kit README says its deployed v0.8.0 artifacts are later source revisions than that audit scope, so this entry claims the advisory fix and not an audit of these bytes; the smart-account-kit SDK that deploys and drives them declares itself unaudited. Anything read from them is labeled third-party and live, never ours.',
       },
       cctp: {
         tokenMessenger: 'CAE2G5Z77UP7GYPYGFOWFGW7C7J6I4YP2AFGSADRKQY62SYUFLPNFTXL',
@@ -495,31 +500,30 @@ export const CHAINS: ChainDescriptor[] = [
       // devicePasskeyVault, deployed 2026-10-04). Testnet resets periodically, so this is a rehearsal,
       // never a record; the same script reproduces it.
       passkeyVault: 'CBGTXWFBYAOZBR6EN3UK4PTLUAY6BRV2C36D3DPOTE5JSOLQXANS6J6U',
-      // OpenZeppelin's smart account contracts on TESTNET, built by us from the audited release
-      // line rather than taken from smart-account-kit, so the SoW 2 D3 bar 'a third-party audit
-      // at a named version' is checkable against a hash: OpenZeppelin/stellar-contracts tag
-      // v0.7.2 (a9c42169...), whose packages/accounts source equals the 'Stellar Contracts RC
-      // v0.7.0 Audit' (OpenZeppelin Security, 2026-04-06) fix commit. Rust 1.91.1 + stellar CLI
-      // 27.0.0; soroban/third-party/openzeppelin-smart-account/build.sh rebuilds every hash. The
-      // code and its audit are OpenZeppelin's. The three code entries were already on testnet
-      // when we went to upload them (the same bytes), so the upload was skipped and we extended
-      // them; the two verifier INSTANCES are ours, deployed by passkey-deployer with salts
-      // derived from the source commit. With doc strings removed the account spec is identical
-      // to the kit's 1b5f4534, so smart-account-kit 0.8.0 drives it unchanged. A passkey wallet
+      // OpenZeppelin's smart account contracts on TESTNET. Since 2026-12-24 this is the SAME
+      // set pubnet runs, so that testnet is a rehearsal of the mainnet path and not of a
+      // different build: the kit maintainers' v0.8.0 account code c514d35e... (the bytes on
+      // both networks hash the same) under smart-account-kit's canonical testnet verifier
+      // instances. It replaces our own build of tag v0.7.2 (wasm a12747ff..., in use from
+      // 2026-10-01), which predates the fix for advisory GHSA-jpg9-m7w4-c7wc, and our own
+      // verifier instances CABPDJH4... and CCKPFIAA..., whose instance entries had lapsed when
+      // read on 2026-12-24 (the RPC answers them with liveUntilLedgerSeq 0). A passkey wallet
       // is instantiated against this hash and the relay refuses any deploy whose executable is
-      // different, so the 2026-09-19 rehearsal account (wasm 1b5f4534) no longer passes the
-      // relay's checks here, which is intended. Pubnet keeps the kit's own deployment.
+      // different, so a wallet made on a12747ff or 1b5f4534 no longer passes the relay's checks
+      // here, which is intended: an owner on superseded account code makes a new account.
+      // The SOW 2 evidence is untouched: those transactions are on the ledger and still decode,
+      // because the verifiers they were signed under stay listed as former below.
       smartAccount: {
-        wasmHash: 'a12747ff6c139dc14fc2fd30d200d6bbb5da7b5d59812c047ce1f9cad226b289',
-        webauthnVerifier: 'CABPDJH4OPZ6GPOFIFH3QKTUADUDRFD2HPYLRBXRLK4ZBVDHPIESVJPD',
-        ed25519Verifier: 'CCKPFIAAUZ2CCOPDABGJPJYG54EI23FO4PA4J253X2JXHMU4R5QCVBI2',
-        // smart-account-kit's own testnet instances, which this entry recorded until
-        // 2026-10-01 and which the 2026-09-19 rehearsal signed through. Kept only so those
-        // transactions still decode; a new wallet is never accepted against them.
-        formerWebauthnVerifiers: ['CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F'],
-        formerEd25519Verifiers: ['CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4'],
+        wasmHash: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',
+        webauthnVerifier: 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
+        ed25519Verifier: 'CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4',
+        // Our own verifier instances, current from 2026-10-01 to 2026-12-24 and the ones the
+        // SOW 2 D3 device passkey signed under. Kept only so those transactions still decode;
+        // a new wallet is never accepted against them.
+        formerWebauthnVerifiers: ['CABPDJH4OPZ6GPOFIFH3QKTUADUDRFD2HPYLRBXRLK4ZBVDHPIESVJPD'],
+        formerEd25519Verifiers: ['CCKPFIAAUZ2CCOPDABGJPJYG54EI23FO4PA4J253X2JXHMU4R5QCVBI2'],
         verified:
-          'Built 2026-10-01 from OpenZeppelin/stellar-contracts v0.7.2 (a9c42169) with Rust 1.91.1 and stellar CLI 27.0.0 (soroban/third-party/openzeppelin-smart-account/receipt-build-2026-10-01.json). The account and verifier code entries were already live on testnet with the same hashes; we extended them (tx 711894901b..., e9a4d5a627...). Our WebAuthn verifier instance was deployed in tx 8c6894a8bc... (ledger 4974910) and our Ed25519 verifier in tx 33642444e7... (ledger 4974913), and stellar contract fetch read all three back with matching sha256 on 2026-10-01. Code and audit OpenZeppelin, verifier instances ours.',
+          'Taken from smart-account-kit https://github.com/stellar/smart-account-kit/blob/main/docs/deployments-stellar-accounts-0.8-2026-10-25.md (the v0.8.0 build table and the Testnet section: account wasm c514d35e..., upload tx 208bd769..., testnet wallets keep CC7EKIHQ... and CAAVTMCB...) and then READ BACK OFF TESTNET on 2026-12-24 at ledger 6420384 rather than trusted: the code entry for wasm hash c514d35e... is live (48,273 bytes; the sha256 of the bytes the ledger returned equals the hash; live until ledger 9522672) and exposes execute, __check_auth, __constructor, add_signer, add_policy, auth_digest and upgrade; the WebAuthn verifier CC7EKIHQ... is live (wasm e63a030d..., the same verifier code pubnet runs, instance live until ledger 9522677) and the Ed25519 verifier CAAVTMCB... is live (wasm 60e8798d..., live until ledger 9522677), each exposing verify, canonicalize_key and batch_canonicalize_key. The testnet reset announced for 2026-12-16 had not happened by this read: entries written at ledger 4974910 were still present. Third-party contracts owned by OpenZeppelin, with the same audit position as the pubnet entry: the advisory fix is claimed, an audit of these bytes is not.',
       },
       cctp: {
         tokenMessenger: 'CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP',

@@ -177,11 +177,14 @@ test('the passkey set_policy decodes to one WebAuthn signer through a registry v
   assert.equal(a?.signers.length, 1)
   const [s] = a?.signers ?? []
   assert.equal(s?.kind, 'webauthn-secp256r1')
-  // The rehearsal signed through smart-account-kit's testnet verifier, which the registry
-  // now keeps as a FORMER verifier (testnet moved to our own v0.7.2 build on 2026-10-01).
-  // It still decodes as WebAuthn, and it is not the current one.
-  assert.ok(testnet.contracts.smartAccount?.formerWebauthnVerifiers?.includes(String(s?.verifier)))
-  assert.notEqual(s?.verifier, testnet.contracts.smartAccount?.webauthnVerifier)
+  // The rehearsal signed through smart-account-kit's testnet verifier. The registry kept it
+  // as a FORMER verifier while testnet ran our own v0.7.2 build (2026-10-01 to 2026-12-24)
+  // and records it as the current one again since testnet moved to the kit's v0.8.0 set.
+  // Either way it has to be a verifier the registry records, and the id is pinned here so a
+  // change of the registry cannot quietly change which verifier this evidence names.
+  const sa = testnet.contracts.smartAccount
+  assert.equal(s?.verifier, 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F')
+  assert.ok([sa?.webauthnVerifier, ...(sa?.formerWebauthnVerifiers ?? [])].includes(String(s?.verifier)))
   assert.equal(s?.publicKeyHex?.length, 130, 'a 65-byte uncompressed P-256 point')
   assert.ok(s?.publicKeyHex?.startsWith('04'))
   assert.equal(s?.credentialIdHex?.length, 64)
