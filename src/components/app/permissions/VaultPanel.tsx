@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ExternalLink } from 'lucide-react'
 import { apiFetch, readJson, explainError } from '../../../lib/api'
 import { CHAINS, CHAIN_BY_ID } from '../../../lib/chains'
+import { plainName } from '../../../lib/payment-words'
 import { authHeaders, useAuth } from '../../../store/auth'
 import { shortAddress as short } from '../../../lib/utils'
 import { Fold, Folds } from '../../site/Fold'
@@ -40,10 +41,10 @@ type VaultState = {
 /** The chip on a live vault, from the chain it actually landed on. */
 function liveLabel(v: VaultState): string {
   if (v.ecosystem === 'stellar' || v.chain?.startsWith('stellar:'))
-    return v.chain === 'stellar:pubnet' ? 'Live on Stellar pubnet' : 'Live on Stellar testnet'
+    return v.chain === 'stellar:pubnet' ? 'Live on Stellar, real money' : 'Live on Stellar, test money'
   // By the registry's own name, so an Arc TESTNET vault never reads as an Arc Mainnet one.
   const c = CHAINS.find((x) => x.caip2 === v.chain)
-  return c ? `Live on ${c.name}` : 'Live on an unrecognized chain'
+  return c ? `Live on ${plainName(c)}, ${c.testnet ? 'test' : 'real'} money` : 'Live'
 }
 
 const LINK = 'font-medium text-accent underline underline-offset-4'
@@ -104,7 +105,7 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
       setVault(body)
       setErr(null)
     } catch {
-      setErr('Could not load vault status.')
+      setErr('Could not read the vault.')
     } finally {
       setLoading(false)
     }
@@ -141,7 +142,7 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
       if (j.note) setNote(j.note)
       await load()
     } catch {
-      setErr('Deploying the vault timed out. It runs on-chain and can be slow, give it a moment and try again.')
+      setErr('No answer yet. Setting up a vault can be slow: give it a moment and try again.')
     } finally {
       setBusy(false)
     }
@@ -162,7 +163,7 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
       if (j.ownerGated) setErr(j.reason ?? 'The vault owner must sign this from their own wallet.')
       await load()
     } catch {
-      setErr('Could not update the session key (our server may be waking up, try again).')
+      setErr("Could not change the agent's key (our server may be waking up, try again).")
     } finally {
       setBusyKey(false)
     }
@@ -174,17 +175,7 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
   // Owner-only calls are signed by the human's wallet, so the controls for them live here
   // only when the backend says a wallet is the owner and tells us which account it is.
   const stellarOwnerControls = stellarVault && vault?.ownerSigning === 'wallet' && !!vault?.owner && !!vault?.chain
-  // EVM vaults are named by the registry, so the testnet the backend deploys on says so.
-  const evmName = (has && CHAINS.find((c) => c.caip2 === vault?.chain)?.name) || CHAIN_BY_ID.arc.name
-  const chainName = has
-    ? stellarVault
-      ? vault?.chain === 'stellar:pubnet'
-        ? 'Stellar pubnet'
-        : 'Stellar testnet'
-      : evmName
-    : onStellar
-      ? 'Stellar testnet'
-      : evmName
+
   // An Arc vault opens in the public Arc vault panel, where its owner's wallet can sign.
   const arcPanel =
     has && !stellarVault && vault?.chain && vault.vaultAddress
@@ -198,14 +189,14 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
       <div className={has ? undefined : 'grid gap-x-6 gap-y-6 xl:grid-cols-12'}>
       <div className="xl:col-span-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <DisplayHeading size="title" as="h3">In a contract on chain</DisplayHeading>
+        <DisplayHeading size="title" as="h3">In a vault of its own</DisplayHeading>
         {has && <Tag tone="live">{liveLabel(vault!)}</Tag>}
         {!has && !loading && <Tag>Not set up</Tag>}
       </div>
       <p className="mt-3 max-w-[62ch] text-body text-foreground/75">
         {has
-          ? "The agent's payments to an address go through this contract. Anything over a limit is refused by the chain itself, not only by our server."
-          : `A small contract on ${chainName} holds the money and the same limits. Once it is live, the agent's payments go through it, and anything over a limit is refused by the chain itself.`}
+          ? "The agent's payments to a wallet address go through this vault. It refuses anything over a limit by itself, even if our server is wrong or away."
+          : 'A vault holds the money and the same limits. Once it is live, the agent pays from it, and it refuses anything over a limit by itself, even if our server is wrong or away.'}
       </p>
       </div>
 
@@ -218,7 +209,7 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
       ) : has ? (
         <div className="mt-6">
           {vault!.frozen && (
-            <Notice tone="stop" title="Frozen on chain." className="mb-5">
+            <Notice tone="stop" title="Frozen." className="mb-5">
               The agent cannot spend from this vault.
             </Notice>
           )}
@@ -240,16 +231,16 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
           <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
             <a href={vault!.explorer} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-9 items-center gap-1.5 font-mono ${LINK}`}>
               {short(vault!.vaultAddress!)} <ExternalLink size={14} aria-hidden="true" />
-              <span className="sr-only">on the explorer</span>
+              <span className="sr-only">in the public record</span>
             </a>
             {arcPanel && (
               <span className="text-foreground/75">
                 <Link to={arcPanel} className={LINK}>
-                  Open it in the Arc vault panel
+                  Open its page
                 </Link>
                 {vault!.ownerSigning === 'wallet'
-                  ? ": if it runs the page's current build, its owner-only calls (freeze, limits, the session key, withdraw) are signed there by the owner's wallet."
-                  : ': its live state, read straight from the chain.'}
+                  ? ': there the owner can freeze it, change the limits, replace the key and take money out, signed in their own wallet, if it is our current vault.'
+                  : ': what it holds and what it allows, read live.'}
               </span>
             )}
           </p>
@@ -282,22 +273,21 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
                   <Input id="vault-hours" type="number" min="0" step="1" value={sessionHours} onChange={(e) => setSessionHours(e.target.value)} className="mt-2 w-28 tabular-nums" />
                 </div>
                 <Button type="button" variant="inverse" onClick={() => setSessionKey({ durationHours: Math.max(0, Number(sessionHours) || 0) })} disabled={busyKey} size="lg">
-                  {busyKey ? 'Signing...' : keyActive ? 'Extend the key' : 'Set the end time'}
+                  {busyKey ? 'Signing...' : keyActive ? 'Give it more time' : 'Set the end time'}
                 </Button>
                 {keyActive && (
                   <Button type="button" variant="outline" onClick={() => setSessionKey({ revoke: true })} disabled={busyKey} size="lg">
-                    Revoke now
+                    Stop the key now
                   </Button>
                 )}
               </div>
               <p className="mt-4 max-w-[68ch] text-small text-foreground/75">
-                Grant the agent a spend authority scoped to the cap/allowlist above and a <b>time limit</b>.
-                When it expires, the agent's on-chain payments revert until you extend or re-grant it. A new date turns the current key back on,
-                even after Revoke, because the date belongs to the vault and not to one key. If the key may have leaked, freeze the vault and{' '}
+                The agent's key works inside the limits above and until the time you set. After it, the vault refuses the agent's payments until you set a new one. A new date turns the current key back on,
+                even after you stopped it, because the date belongs to the vault and not to one key. If the key may have leaked, freeze the vault and{' '}
                 <Link to={arcPanel ?? '/app/vault/arc'} className={LINK}>
                   replace the key
                 </Link>{' '}
-                on the Arc vault page first.
+                on the vault page first.
               </p>
             </div>
           )}
@@ -314,20 +304,19 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
               </div>
             )}
             <Button type="button" size="lg" variant="inverse" onClick={provision} disabled={busy} className="max-w-full whitespace-normal">
-              {busy ? `Deploying on ${chainName}...` : `Deploy a vault on ${chainName}`}
+              {busy ? 'Setting it up...' : 'Set up a test vault'}
             </Button>
           </div>
           {onStellar && (
             <p className="mt-4 max-w-[68ch] text-small text-foreground/75">
-              You sign with your Stellar wallet, and it owns the vault. There is no funding step
-              here: send USDC to the vault's contract id once it is deployed.
+              This one is a test, with test USDC, on Stellar. You sign with your Stellar wallet, and it owns the vault. You put money in afterwards, by sending USDC to the vault's address.
             </p>
           )}
           {!onStellar && (
             <p className="mt-4 max-w-[68ch] text-small text-foreground/75">
-              This one is a test, with test USDC. For real money, deploy a vault from your own wallet in the{' '}
+              This one is a test, with test USDC. For real money, set up a vault from your own wallet on the{' '}
               <Link to="/app/vault/arc?deploy=1" className={LINK}>
-                Arc vault panel
+                vault page
               </Link>
               .
             </p>
@@ -336,10 +325,11 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
       )}
       </div>
       {!has && !loading && (
+        <div data-dev>
           <Folds className="mt-8 -mb-3 [&>details:last-child]:border-b-0">
-            {!onStellar && (
-              <Fold size="sm" title="Who deploys it, who owns it">
-                <p>
+            <Fold size="sm" title="For developers">
+              {!onStellar && (
+                <p className="mb-8">
                   This deploys on {CHAIN_BY_ID.arc.name} with test USDC: our server key deploys it, pays
                   the gas, funds it and is its operator, and the owner is your signed-in wallet (or, after
                   an email sign-in, the agent's wallet when you hold its key). A hosted wallet cannot own a
@@ -347,14 +337,14 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
                   own wallet, so the owner key and every owner signature stay yours and the operator is the key you paste, use the
                   Arc vault panel.
                 </p>
-              </Fold>
-            )}
-            {/* What the same contract already does on Stellar, before anyone deploys one. */}
-            <Fold size="sm" title="Vaults already live on Stellar" aside="Read live">
-              <p>Read from the ledger on every load.</p>
+              )}
+            {/* What the same vault already does on Stellar, before anyone sets one up. */}
+              <h4 className="font-semibold text-foreground">Vaults already live on Stellar</h4>
+              <p className="mb-4 mt-1">Read live each time this page opens.</p>
               <StellarVaultsLive />
             </Fold>
           </Folds>
+        </div>
       )}
       {note && <p role="status" className="mt-4 text-small text-foreground/80">{note}</p>}
       {err && <Notice tone="careful" role="alert" className="mt-4">{err}</Notice>}

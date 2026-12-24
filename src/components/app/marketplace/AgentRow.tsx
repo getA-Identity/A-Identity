@@ -3,7 +3,7 @@ import { ChevronDown, ExternalLink } from 'lucide-react'
 import AgentAvatar from '../../AgentAvatar'
 import { Button } from '../../ui/button'
 import { Tag } from '../../site/Tag'
-import { humanizeActivity } from '../../../lib/format'
+import { plainActivity } from '../profile/activity'
 import { AgentFacts, AgentState, FollowButton, PriceLine } from './AgentFacts'
 import { TagRow } from './AgentCardChrome'
 import type { MarketAgent } from './types'
@@ -49,14 +49,14 @@ export default function AgentRow({
             a.onchainExplorer ? (
               <a href={a.onchainExplorer} target="_blank" rel="noopener noreferrer" className="group/link -my-2 inline-flex py-2">
                 <Tag tone="accent" className="gap-1.5 group-hover/link:underline">
-                  On-chain #{a.onchainAgentId ?? ''} <ExternalLink size={16} aria-hidden="true" />
+                  Public ID {a.onchainAgentId ?? ''} <ExternalLink size={16} aria-hidden="true" />
                 </Tag>
               </a>
             ) : (
-              <Tag tone="accent">On-chain #{a.onchainAgentId ?? ''}</Tag>
+              <Tag tone="accent">Public ID {a.onchainAgentId ?? ''}</Tag>
             )
           ) : (
-            <Tag tone="careful">Queued for the chain</Tag>
+            <Tag tone="careful">No public ID yet</Tag>
           )}
         </div>
         <p className="mt-3 max-w-[60ch] text-body text-foreground/80">{a.description || 'No description yet.'}</p>
@@ -70,7 +70,7 @@ export default function AgentRow({
           <ul className="flex max-h-60 flex-col gap-2.5 overflow-y-auto pb-1 pr-2">
             {a.activity.map((ev, i) => (
               <li key={i} className="break-words leading-snug text-foreground/80">
-                {humanizeActivity(ev.text)} <span className="whitespace-nowrap text-foreground/75">{new Date(ev.at).toLocaleString()}</span>
+                {plainActivity(ev.text)} <span className="whitespace-nowrap text-foreground/75">{new Date(ev.at).toLocaleString()}</span>
               </li>
             ))}
           </ul>
@@ -89,7 +89,7 @@ export default function AgentRow({
         {a.onchain !== 'registered' && (
           <div className="mt-2">
             <Button type="button" variant="outline" onClick={() => onAnchor(a.id)} disabled={anchoring}>
-              {anchoring ? 'Anchoring on Arc...' : 'Anchor on Arc'}
+              {anchoring ? 'Writing its public ID...' : 'Write its public ID on Arc'}
             </Button>
             <p role="status" className="mt-2 text-small leading-snug text-warn empty:hidden">{anchorNote}</p>
           </div>

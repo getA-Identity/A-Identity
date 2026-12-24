@@ -13,6 +13,7 @@ import Passport from '../../components/app/agent/Passport'
 import PassportPicture from '../../components/app/agent/PassportPicture'
 import RegisterForm from '../../components/app/agent/RegisterForm'
 import Reputation from '../../components/app/agent/Reputation'
+import { proofDay } from '../../components/app/profile/activity'
 import { Notice } from '../../components/site/Notice'
 import { RailSteps } from '../../components/site/RailSteps'
 import { Tag } from '../../components/site/Tag'
@@ -24,9 +25,9 @@ import { Skeleton } from '../../components/ui/skeleton'
 type Stage = 'register' | 'verify' | 'live'
 
 const STAGES: { key: Stage; label: string; desc: string }[] = [
-  { key: 'register', label: 'Register', desc: 'Create your on-chain agent identity via ERC-8004.' },
-  { key: 'verify', label: 'KYA Verify', desc: 'Pass Know Your Agent checks. No personal data exposed.' },
-  { key: 'live', label: 'Go Live', desc: 'Agent is verified and ready to pay and receive.' },
+  { key: 'register', label: 'Register', desc: 'It gets a public ID that anyone can look up.' },
+  { key: 'verify', label: 'Prove its wallet', desc: 'It signs once to show that it controls its wallet. No personal data is shown.' },
+  { key: 'live', label: 'Go live', desc: 'It is ready to pay and to be paid.' },
 ]
 
 /** A REAL agent registered on Arc (ERC-8004 token #849980), shown as an example only
@@ -45,6 +46,7 @@ type RealAgent = {
   onchainAgentId?: string
   walletAddress: string | null
   createdAt: string
+  activity?: { at: string; text: string }[]
   /** The uploaded profile image, when the owner set one (a small data: URL). */
   logoUrl?: string
 }
@@ -124,7 +126,7 @@ export default function AgentId() {
   // fallback, and only once we've confirmed the account has no real agent. Avoids two throwaway
   // requests on every mount when a real agent already exists.
   const useExampleFallback = realChecked && !realAgent
-  const { agent: liveAgent, source, loading: agentLoading } = useResolveAgent(DEMO_AGENT_ID, useExampleFallback)
+  const { agent: liveAgent, source } = useResolveAgent(DEMO_AGENT_ID, useExampleFallback)
   const { reputation: liveRep, loading: repLoading } = useAgentReputation(DEMO_AGENT_ID, useExampleFallback)
 
   // Real reputation when available; no fabricated fallback (show '-' if we have none).
@@ -137,19 +139,20 @@ export default function AgentId() {
   // Identity-card fields: prefer the real agent, else the live example resolve / placeholders.
   const agentName = realAgent?.name ?? `${liveAgent?.domain?.split('.')[0] || 'Example'} Agent`
   const agentIdLabel = realAgent?.onchainAgentId
-    ? `ERC-8004 #${realAgent.onchainAgentId}`
-    : realAgent?.id ?? liveAgent?.agentId ?? '-'
+    ? `Public ID ${realAgent.onchainAgentId}`
+    : realAgent?.id ?? (liveAgent ? `Public ID ${liveAgent.agentId.split('/').pop()}` : '-')
   const category = realAgent?.category ?? 'Trading / Finance'
   // One read of the KYA state, shared with the marketplace profile hero, so verified,
   // pending and revoked each get their own word, glyph and tone on both surfaces.
   const kya = kyaPresentation(realAgent?.kya)
+  const proved = kya.status === 'verified' ? proofDay(realAgent?.activity) : null
   const registeredLabel = realAgent?.createdAt
     ? new Date(realAgent.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
     : liveAgent?.registeredAt || 'No date' // '' is the backend's "undated", not a date
   // Platform agents are minted on Arc, but the label is derived rather than typed: the
   // registry is what knows a chain's name, and a hand-typed one is how a page ends up
   // calling some other chain's agent an Arc agent.
-  const networkLabel = `${CHAIN_BY_ID.arc.shortName} ${CHAIN_BY_ID.arc.testnet ? 'testnet' : 'mainnet'}`
+  const networkLabel = `${CHAIN_BY_ID.arc.shortName}, ${CHAIN_BY_ID.arc.testnet ? 'test money' : 'real money'}`
   // Honest progress: only a REAL agent advances the stepper. The illustrative sample
   // (shown when the account has no agent yet) sits at stage 0: the user hasn't
   // registered anything, so nothing is "done".
@@ -175,7 +178,7 @@ export default function AgentId() {
             {isSample ? 'Register your first agent' : 'Register a new agent'}
           </DisplayHeading>
           <p className="mt-2 text-body text-foreground/85">
-            Human approval required for deployment: writing an ERC-8004 identity on-chain (Arc) needs your explicit approval.
+            Give it a name, limits and a wallet. Its public ID is written on Arc, where anyone can see it, only after you approve that.
           </p>
         </div>
         <Button type="button" size={showReg ? 'default' : 'lg'} variant={showReg ? 'outline' : 'default'} aria-expanded={showReg} onClick={() => setShowReg((v) => !v)}>
@@ -190,12 +193,12 @@ export default function AgentId() {
     <AppPage
       tone="violet"
       title="Agent ID"
-      description="Your agent's ID on a public registry. Anyone can look it up and see who holds it."
+      description="Who your agent is, on a public list. Anyone who is about to pay it can look it up and see who holds it."
       actions={agents.length > 1 ? <AgentSelect agents={agents} /> : undefined}
     >
       {isSample && (
         <Notice title="This is a real example agent, not yours">
-          ERC-8004 #849980 on Arc testnet, resolved live on-chain. A-Identity registered it and holds it. You haven't created an agent yet: register one below to get your own on-chain passport.
+          Public ID 849980 on Arc, with test money, read live just now. A-Identity registered it and holds it. You have no agent yet. Register one below and it gets a passport of its own.
         </Notice>
       )}
 
@@ -212,20 +215,19 @@ export default function AgentId() {
             <Tag tone={mcpOnline && realAgent ? 'live' : 'onInk'}>{sourceWord}</Tag>
           </>
         }
-        about={kya.detail}
+        about={proved ? `${kya.detail} Checked on ${proved}.` : kya.detail}
         picture={<PassportPicture src={realAgent?.logoUrl} verdict={kya.verdict} />}
         facts={[
           ['Category', category],
           ['Registered', realChecked ? registeredLabel : null],
           ['Network', networkLabel],
-          ['Standard', 'ERC-8004'],
-          ['Issuer', 'A-Identity'],
+          ['Registered by', 'A-Identity'],
         ]}
       />
 
       {isSample && register}
 
-      <Reputation score={score} breakdown={breakdown} loading={scoreLoading} missing={`The reputation of ${owner} did not load. Reload the page to try again.`} />
+      <Reputation score={score} breakdown={breakdown} loading={scoreLoading} missing={`The score of ${owner} did not load. Reload the page to try again.`} />
 
       <div className={realAgent ? 'grid gap-[var(--gap)] xl:grid-cols-2' : ''}>
         <Panel data-tour="stages" className="rise">
@@ -259,9 +261,9 @@ export default function AgentId() {
 
       {!isSample && register}
 
-      {!agentLoading && mcpOnline && (
-        <p className="max-w-[80ch] text-small text-foreground/75">
-          Identity resolved live on-chain from Arc's ERC-8004 registry (source: {source ?? 'rpc'}). No mock data. Reputation: settlement + validation + tenure, max 1000.
+      {(realAgent?.onchainAgentId || liveAgent) && (
+        <p data-dev className="max-w-[80ch] text-small text-foreground/75">
+          For developers: the public ID is an ERC-8004 token on {CHAIN_BY_ID.arc.name}.{!realAgent && ` Read live from its registry (source: ${source ?? 'rpc'}).`}
         </p>
       )}
     </AppPage>

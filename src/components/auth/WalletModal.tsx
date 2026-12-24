@@ -105,7 +105,7 @@ export default function WalletModal({
       out.push({
         id: `evm:${w.id}`, name: w.name, family: 'evm', icon: w.icon, status: 'detected',
         connect: async () => {
-          if (!w.provider) throw new Error('This wallet exposed no provider.')
+          if (!w.provider) throw new Error('This wallet did not answer.')
           // The wallet you sign in with is also the one later payments come from, until you change it.
           rememberEvmWallet({ ...w, provider: w.provider })
           return evmSigner(w.provider, { id: w.id, name: w.name, icon: w.icon })
@@ -270,7 +270,7 @@ export default function WalletModal({
             </div>
 
             <div className="shrink-0 border-t border-border px-6 py-4 text-small leading-snug text-foreground/75 sm:px-7">
-              One signature to prove the wallet is yours. No transaction, no fee, no key leaves your wallet.
+              You sign one message to prove the wallet is yours. No payment, no fee, and no key leaves your wallet.
             </div>
           </motion.div>
         </motion.div>

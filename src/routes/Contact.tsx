@@ -5,6 +5,7 @@ import SiteFooter from '../components/sections/SiteFooter'
 import PageStage from '../components/site/PageStage'
 import { Band, BandHead, Split, nth } from '../components/site/Band'
 import OwlWindow from '../components/brandkit/OwlWindow'
+import { PEOPLE } from '../components/company/people'
 import { OwlOnDisc, OwlSwitch, type OwlPose } from '../components/site/Owl'
 import { Coin, Rail } from '../components/site/Rail'
 import { RingPictures } from '../components/site/Ring'
@@ -31,30 +32,31 @@ import '../styles/company.css'
 const NAME_MAX = 120
 const EMAIL_MAX = 254
 
-// The first topic is the one the home page's button promises, so the form opens on it.
-const TOPICS = ['Check my payees', 'Developers', 'Partnerships', 'Press', 'Feedback', 'Something else'] as const
+// A company starts at the first topic, so the form opens on it.
+const TOPICS = ['Check who we pay', 'Developers', 'Partnerships', 'Press', 'Feedback', 'Something else'] as const
 type Topic = (typeof TOPICS)[number]
 
 /** What each topic asks for, and the quicker way for someone who does not need to write at all. */
-const ABOUT: Record<Topic, { ask: string; note: string; quick?: { before: string; label: string; to?: string; href?: string } }> = {
-  'Check my payees': {
-    ask: 'Which addresses or services does your agent pay, and on which network?',
-    note: 'Send us the list and we look at who gets the money.',
+const ABOUT: Record<Topic, { ask: string; note: string; /** What we need to know, as questions. */ points?: readonly string[]; quick?: { before: string; label: string; to?: string; href?: string } }> = {
+  'Check who we pay': {
+    ask: 'Tell us about it',
+    note: 'Three things help us to understand you.',
+    points: ['What does your product do?', 'Who do your agents pay today?', 'What worries you about it?'],
     quick: { before: 'Only one address?', label: 'Check it yourself', to: '/check' },
   },
   Developers: {
     ask: 'How can we help?',
-    note: 'Integration questions, SDK or MCP help, agent onboarding.',
+    note: 'Connecting your agent, using our package, or something that does not work.',
     quick: { before: 'It may be written down already.', label: 'Read the docs', href: DOCS_URL },
   },
   Partnerships: {
     ask: 'How can we help?',
-    note: 'Wallets, chains, and platforms that want to support Know Your Agent.',
+    note: 'For wallets, networks and platforms that want to work with us.',
     quick: { before: 'Or by email:', label: CONTACT.hello, href: `mailto:${CONTACT.hello}` },
   },
   Press: {
     ask: 'How can we help?',
-    note: 'Story requests and brand assets.',
+    note: 'Questions for a story, and pictures you can use.',
     quick: { before: 'Looking for the logo?', label: 'Open the brand page', to: '/brand' },
   },
   Feedback: { ask: 'What happened, or what would help?', note: 'What works, what does not, what is missing.' },
@@ -64,13 +66,6 @@ const ABOUT: Record<Topic, { ask: string; note: string; quick?: { before: string
 /** One of the four ways round the form: equal blocks, each one a link as a whole. */
 const tile =
   'rise block-hit group flex h-full min-h-[172px] flex-col justify-between gap-6 sm:min-h-[220px] lg:min-h-[264px] rounded-panel p-6 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:p-8'
-
-/** The people behind the inboxes, for someone who would rather write to one of them. */
-const PEOPLE = [
-  { name: 'Aybars Dorman', role: 'CEO', address: CONTACT.ceo },
-  { name: 'Meriç Cintosun', role: 'CTO', address: 'meric@a-identity.xyz' },
-  { name: 'Müge Ayşe Polat', role: 'Head of Brand and Strategy', address: 'muge@a-identity.xyz' },
-]
 
 const linkClass =
   'rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
@@ -193,14 +188,14 @@ export default function Contact() {
   usePageMeta({
     title: 'Contact · A-Identity',
     description:
-      'Reach the team behind A-Identity: integration and SDK questions, partnerships, press, feedback, or a call about putting an agent on-chain.',
+      'Tell us what your product does, who your agents pay today and what worries you. A person on the A-Identity team reads it and answers by email.',
     canonical: 'https://a-identity.xyz/contact',
   })
 
   const [phase, setPhase] = useState<Phase>({ name: 'idle' })
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [topic, setTopic] = useState<Topic>('Check my payees')
+  const [topic, setTopic] = useState<Topic>('Check who we pay')
   const [message, setMessage] = useState('')
   const [website, setWebsite] = useState('')
   /** Set when Send was pressed and something was missing: from then on each field says what. */
@@ -285,7 +280,7 @@ export default function Contact() {
           title="Talk to a human."
           lede={
             <>
-              Write to us below, or send an email to{' '}
+              Tell us how your agents pay today. Write below, or send an email to{' '}
               <a href={`mailto:${CONTACT.hello}`} className={linkClass}>
                 {CONTACT.hello}
               </a>
@@ -317,20 +312,38 @@ export default function Contact() {
                 title={topic}
                 lede={about.note}
                 aside={
-                  about.quick && (
-                    <p className="text-body text-foreground/80">
-                      {about.quick.before}{' '}
-                      {about.quick.to ? (
-                        <Link to={about.quick.to} className={linkClass}>
-                          {about.quick.label}
-                        </Link>
-                      ) : (
-                        <a href={about.quick.href} {...(about.quick.href?.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={linkClass}>
-                          {about.quick.label}
-                        </a>
-                      )}
+                  <div className="grid max-w-[36ch] gap-6 text-body text-foreground/80">
+                    {about.points && (
+                      <ol className="grid gap-3 text-foreground">
+                        {about.points.map((p, i) => (
+                          <li key={p} className="flex items-center gap-3 font-medium">
+                            <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-small tabular-nums">
+                              {i + 1}
+                            </span>
+                            {p}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    <p>
+                      <span className="font-medium text-foreground">What happens next: </span>
+                      a person on our team reads it and answers to the email you give.
                     </p>
-                  )
+                    {about.quick && (
+                      <p>
+                        {about.quick.before}{' '}
+                        {about.quick.to ? (
+                          <Link to={about.quick.to} className={linkClass}>
+                            {about.quick.label}
+                          </Link>
+                        ) : (
+                          <a href={about.quick.href} {...(about.quick.href?.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={linkClass}>
+                            {about.quick.label}
+                          </a>
+                        )}
+                      </p>
+                    )}
+                  </div>
                 }
               >
                 <div className="flex flex-col gap-6">
@@ -439,7 +452,7 @@ export default function Contact() {
 
         <Band tone="cream" size="tight">
           <p className="text-lead text-foreground/80">
-            To look someone up yourself, the explorer is open to everyone.{' '}
+            You can also look somebody up yourself, without an account.{' '}
             <Link to="/explorer" className={cn(linkClass, 'whitespace-nowrap')}>
               Look up an agent
             </Link>

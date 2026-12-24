@@ -29,7 +29,7 @@ export default function PayeeAdder({ onAdd }: { onAdd: (v: string) => void }) {
               add()
             }
           }}
-          placeholder="0x address or agent://<id>"
+          placeholder="Wallet address or agent"
           spellCheck={false}
           autoCapitalize="off"
           className="min-w-0 flex-1 basis-[200px] font-mono text-small"

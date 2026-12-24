@@ -15,10 +15,13 @@ import { RingPictures, type RingTone } from './Ring'
  * anything in between keeps it in the window. The words on the gate are the page's own, so the
  * picture can never say more than the result does.
  *
+ * `seen` is for a payment that is only a record: somebody has paid already and nobody is asked
+ * for an answer. The ring stays violet and the owl neutral, and the token rolls through.
+ *
  * Stand it on a Rail: it hangs 48 units below the rail's top edge, like the real block does
  * (PageStage does this for you with prop={{ node: <Gate ... /> }}). One unit is --u.
  */
-export type GateState = 'idle' | 'looking' | 'ok' | 'careful' | 'stop' | 'unknown' | 'error'
+export type GateState = 'idle' | 'looking' | 'ok' | 'careful' | 'stop' | 'unknown' | 'error' | 'seen'
 
 const SHOW: Record<GateState, { pose: OwlPose; tone: RingTone; words: string; lit: string }> = {
   idle: { pose: 'neutral', tone: 'violet', words: 'Who gets it?', lit: 'text-cream/85' },
@@ -28,6 +31,7 @@ const SHOW: Record<GateState, { pose: OwlPose; tone: RingTone; words: string; li
   stop: { pose: 'stop', tone: 'stop', words: "Don't pay", lit: 'text-[#ff8f8f]' },
   unknown: { pose: 'thinking', tone: 'violet', words: 'Not enough history yet', lit: 'text-cream' },
   error: { pose: 'resting', tone: 'violet', words: 'No answer this time', lit: 'text-cream/85' },
+  seen: { pose: 'neutral', tone: 'violet', words: 'In the public record', lit: 'text-cream' },
 }
 const POSES: readonly OwlPose[] = ['neutral', 'down', 'ok', 'careful', 'stop', 'thinking', 'resting']
 const u = (n: number) => `calc(${n} * var(--u))`
@@ -76,6 +80,7 @@ export function Gate({
     const left = -(o.right + 8)
     const right = window.innerWidth - o.left + 8
     const turn = () => setFace({ state, said: latest.current })
+    const leaves = state === 'ok' || state === 'seen' || state === 'stop'
     if (state === 'idle' || state === 'error') {
       inside.current = false
       x.set(GONE)
@@ -84,7 +89,7 @@ export function Gate({
     }
     if (reduced) {
       // No rolling: the token is in the window while there is something to look at.
-      x.set(state === 'ok' || state === 'stop' ? GONE : 0)
+      x.set(leaves ? GONE : 0)
       turn()
       return
     }
@@ -101,9 +106,9 @@ export function Gate({
         inside.current = true
       }
       turn()
-      if (state === 'ok' || state === 'stop') {
+      if (leaves) {
         inside.current = false
-        run = animate(x, state === 'ok' ? right : left, { duration: 1.1, delay: 0.7, ease: state === 'ok' ? [0.5, 0, 0.75, 0.4] : EASE_ENTER })
+        run = animate(x, state === 'stop' ? left : right, { duration: 1.1, delay: 0.7, ease: state === 'stop' ? EASE_ENTER : [0.5, 0, 0.75, 0.4] })
         await run
         if (!stopped) x.set(GONE)
       }

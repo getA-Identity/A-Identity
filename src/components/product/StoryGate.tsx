@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useInView, useReducedMotion } from 'framer-motion'
-import { Play, RotateCcw } from 'lucide-react'
 import { nth } from '../site/Band'
 import { type GateState } from '../site/Gate'
-import { Button } from '../ui/button'
 import { DisplayHeading } from '../ui/display'
 import { driven } from '../../lib/motion'
 import { cn } from '../../lib/utils'
@@ -13,42 +11,37 @@ import { type Story } from './stories'
 /**
  * The story of the page, played at the gate.
  *
- * Three beats: what the agent wants, what is looked at, how it ends. The scene plays once when
- * the visitor reaches it and then rests on its ending; "Play" runs it again and each beat can be
- * pressed on its own. The beats are printed in full from the start, so nobody has to press or
- * wait to read them. For a visitor who asked for less motion nothing plays by itself.
+ * Three beats: what the agent wants, what is looked at, how it ends. While the scene is in view
+ * it plays by itself, rests on its ending for five seconds and starts again. A beat that is
+ * pressed stays, until the visitor leaves the floor and comes back. The beats are printed in full
+ * from the start, so nobody has to press or wait to read them. For a visitor who asked for less
+ * motion nothing plays by itself.
  */
-const LOOK_AT = 1100
-const ANSWER_AT = 3300
+const LOOK_AT = 1400
+const ANSWER_AT = 3800
+const REST = 5000
 
 export default function StoryGate({ story }: { story: Story }) {
   const [at, setAt] = useState(0)
-  /** False until somebody pressed something: the status line stays quiet for the first run. */
-  const [asked, setAsked] = useState(false)
-  const [ended, setEnded] = useState(false)
-  const timers = useRef<number[]>([])
+  /** True from a press until the floor is out of view: the scene waits, and the ending is said aloud. */
+  const [held, setHeld] = useState(false)
   const list = useRef<HTMLOListElement>(null)
-  const seen = useInView(list, { once: true, amount: 0.5 })
+  const seen = useInView(list, { amount: 0.4 })
   const reduced = useReducedMotion() ?? false
 
-  const stop = useCallback(() => {
-    timers.current.forEach((t) => window.clearTimeout(t))
-    timers.current = []
-  }, [])
-  const go = useCallback((i: number) => {
-    setAt(i)
-    if (i === 2) setEnded(true)
-  }, [])
-  const play = useCallback(() => {
-    stop()
-    go(0)
-    timers.current = [window.setTimeout(() => go(1), LOOK_AT), window.setTimeout(() => go(2), ANSWER_AT)]
-  }, [go, stop])
-
-  useEffect(() => stop, [stop])
   useEffect(() => {
-    if (seen && !reduced && !driven()) play()
-  }, [seen, reduced, play])
+    if (!seen) setHeld(false)
+  }, [seen])
+  useEffect(() => {
+    if (!seen || held || reduced || driven()) return
+    let timers: number[] = []
+    const play = () => {
+      setAt(0)
+      timers = [window.setTimeout(() => setAt(1), LOOK_AT), window.setTimeout(() => setAt(2), ANSWER_AT), window.setTimeout(play, ANSWER_AT + REST)]
+    }
+    play()
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [seen, held, reduced])
 
   const state: GateState = at === 0 ? 'idle' : at === 1 ? 'looking' : story.end.state
   return (
@@ -70,9 +63,8 @@ export default function StoryGate({ story }: { story: Story }) {
               type="button"
               aria-pressed={at === i}
               onClick={() => {
-                stop()
-                setAsked(true)
-                go(i)
+                setHeld(true)
+                setAt(i)
               }}
               className={cn('story-beat w-full rounded-card px-6 py-4 text-left focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring sm:px-8 sm:py-5', at === i ? 'lit' : 'story-beat-off')}
             >
@@ -82,19 +74,8 @@ export default function StoryGate({ story }: { story: Story }) {
           </li>
         ))}
       </ol>
-      <Button
-        size="lg"
-        className="mt-6"
-        onClick={() => {
-          setAsked(true)
-          play()
-        }}
-      >
-        {ended ? <RotateCcw size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
-        {ended ? 'Play again' : 'Play the story'}
-      </Button>
       <p role="status" className="sr-only">
-        {asked && at === 2 ? `${story.end.words}. ${story.beats[2].text}` : ''}
+        {held && at === 2 ? `${story.end.words}. ${story.beats[2].text}` : ''}
       </p>
     </GateFloor>
   )

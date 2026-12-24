@@ -145,7 +145,7 @@ export function relyingPartyId(): string | null {
 export function relyingPartyRefusal(): string | null {
   if (typeof window === 'undefined') return null
   if (relyingPartyId()) return null
-  return `Passkeys on this page are bound to ${WEBAUTHN_APEX}. This host (${window.location.hostname}) is not, so a passkey made here could never sign on the production page. Open https://${WEBAUTHN_APEX}/stellar instead.`
+  return `This demo works only on ${WEBAUTHN_APEX}. You are on ${window.location.hostname}, and an account made here could never be opened there. Open https://${WEBAUTHN_APEX}/stellar instead.`
 }
 
 // ── links ────────────────────────────────────────────────────────────────────────
@@ -202,9 +202,9 @@ export type CreateOutcome =
 export type PasskeyStep = 'waking' | 'passkey' | 'submitting'
 
 export const PASSKEY_STEP_LABEL: Record<PasskeyStep, string> = {
-  waking: 'Waking the backend',
-  passkey: 'Waiting for your passkey',
-  submitting: 'Submitting',
+  waking: 'Waking our service',
+  passkey: 'Waiting for you on your device',
+  submitting: 'Sending',
 }
 
 type OnStep = (step: PasskeyStep) => void
@@ -328,10 +328,10 @@ const loaded = new Map<PasskeyNetwork, Promise<Loaded>>()
 async function readSmartAccountConfig(net: PasskeyNetwork): Promise<SmartAccountConfig> {
   const res = await apiFetch(`/api/stellar/passkey/status?network=${encodeURIComponent(net)}`, { retries: 1 })
   const body = (await res.json().catch(() => null)) as { smartAccount?: Partial<SmartAccountConfig>; reason?: string } | null
-  if (!res.ok) throw new Error(body?.reason ?? `The deployment did not answer for ${net}.`)
+  if (!res.ok) throw new Error(body?.reason ?? 'Our service did not answer. Give it a few seconds and try again.')
   const sa = body?.smartAccount
   if (!sa?.wasmHash || !sa.webauthnVerifier || !sa.ed25519Verifier) {
-    throw new Error(`This deployment records no smart-account contracts for ${net}, so no passkey wallet can be created on it.`)
+    throw new Error('Our service is not set up for accounts on this side, so none can be made here.')
   }
   return { wasmHash: sa.wasmHash, webauthnVerifier: sa.webauthnVerifier, ed25519Verifier: sa.ed25519Verifier }
 }
@@ -382,7 +382,7 @@ function wrapWebAuthn(inner: WebAuthnBrowser, state: Loaded): WebAuthnBrowser {
 }
 
 function load(net: PasskeyNetwork): Promise<Loaded> {
-  if (typeof window === 'undefined') return Promise.reject(new Error('Passkeys need a browser.'))
+  if (typeof window === 'undefined') return Promise.reject(new Error('This needs a browser.'))
   const refusal = relyingPartyRefusal()
   if (refusal) return Promise.reject(new Error(refusal))
   let p = loaded.get(net)
@@ -462,7 +462,7 @@ export async function restorePasskeyAccount(net: PasskeyNetwork): Promise<Passke
 export async function signInWithPasskey(net: PasskeyNetwork): Promise<PasskeyAccount> {
   const { kit } = await load(net)
   const r = await kit.connectWallet({ prompt: true })
-  if (!r) throw new Error('No passkey was chosen, so nothing is connected.')
+  if (!r) throw new Error('Nothing was chosen on your device, so you are not signed in.')
   markSession(net, true)
   return accountOf(net, r)
 }
@@ -528,7 +528,7 @@ function createOutcome(
   submit: TransactionResult | undefined,
   label?: string | null,
 ): CreateOutcome {
-  const write: ChainWrite = submit ? toWrite(net, submit) : { outcome: 'failed', reason: 'The kit returned no submission result.' }
+  const write: ChainWrite = submit ? toWrite(net, submit) : { outcome: 'failed', reason: 'We got no answer about whether it was sent.' }
   const device = deviceFor(net, credentialId)
   if (write.outcome === 'settled') {
     markSession(net, true)
@@ -573,7 +573,7 @@ function usdcUnits(usd: number, what: string): bigint {
 
 async function ownerCall(net: PasskeyNetwork, vault: string, fn: string, args: unknown[], onStep?: OnStep): Promise<ChainWrite> {
   const { kit } = await load(net)
-  if (!kit.isConnected) throw new Error('Sign in with your passkey first.')
+  if (!kit.isConnected) throw new Error('Sign in on your device first.')
   await ensureAwake(() => onStep?.('waking'))
   onStep?.('passkey')
   const off = kit.events.on('transactionSigned', () => onStep?.('submitting'))
@@ -599,7 +599,7 @@ export async function ownerSetPolicy(
     'set_policy',
     [
       v.i128(usdcUnits(policy.dailyCapUsd, 'a daily cap')),
-      v.i128(usdcUnits(policy.autoApproveUsd, 'a per-payment ceiling')),
+      v.i128(usdcUnits(policy.autoApproveUsd, 'a limit per payment')),
       v.bool(policy.allowlistEnabled),
     ],
     onStep,
@@ -663,7 +663,7 @@ function b64url(bytes: Uint8Array): string {
  */
 export async function readSigners(net: PasskeyNetwork): Promise<SignerSnapshot> {
   const { kit, config } = await load(net)
-  if (!kit.isConnected) throw new Error('Sign in with your passkey first.')
+  if (!kit.isConnected) throw new Error('Sign in on your device first.')
   const rules = await kit.rules.list()
   const records = readDeviceRecords(net)
   const passkeys: PasskeySigner[] = []
@@ -715,12 +715,12 @@ export type AddDeviceOutcome =
 export async function addDevice(net: PasskeyNetwork, opts: { label?: string | null; onStep?: OnStep } = {}): Promise<AddDeviceOutcome> {
   const state = await load(net)
   const { kit, sak, storage, config } = state
-  if (!kit.isConnected || !kit.contractId) throw new Error('Sign in with your passkey first.')
+  if (!kit.isConnected || !kit.contractId) throw new Error('Sign in on your device first.')
   const contractId = kit.contractId
   const primary = (await storage.getByContract(contractId)).find(
     (c) => c.deploymentStatus === 'deployed' && c.birthWasmHash && c.creationTransactionHash && c.creationLedger !== undefined && c.birthConstructorArgsHash,
   )
-  if (!primary) throw new Error('This browser has no verified record of the account yet. Sign in with your passkey again, then add the device.')
+  if (!primary) throw new Error('This browser has no checked record of your account yet. Sign in again, then add the device.')
   await ensureAwake(() => opts.onStep?.('waking'))
 
   // The id the new rule will get: the account's counter only grows, so it is the count now.
@@ -751,7 +751,7 @@ export async function addDevice(net: PasskeyNetwork, opts: { label?: string | nu
   // Set by the wrapper during the ceremony above; TypeScript cannot see that, hence the cast.
   const meta = (state.lastRegistration as Loaded['lastRegistration'])?.meta ?? null
   const publicKey = await rawP256Key(raw.response.publicKey)
-  if (!publicKey) return { ok: false, credentialId: raw.id, device: meta, write: { outcome: 'failed', reason: 'The authenticator did not return a P-256 public key, so it cannot sign for a Stellar smart account. Nothing was submitted.' } }
+  if (!publicKey) return { ok: false, credentialId: raw.id, device: meta, write: { outcome: 'failed', reason: 'That device gave us a kind of key that Stellar cannot use, so it cannot open your account. Nothing was sent.' } }
 
   // 2. The rule: Default context, this one signer, no policy, no expiry.
   const signer = sak.createWebAuthnSigner(config.webauthnVerifier, publicKey, raw.id)
@@ -820,6 +820,28 @@ const VAULT_ERRORS: Record<number, string> = {
   10: 'OwnerIsOperator',
 }
 
+/** The same refusals in plain words, for a person who reads the page and not the code. */
+const VAULT_SAYS: Record<string, string> = {
+  Frozen: 'The vault is frozen.',
+  SessionKeyExpired: 'The time the agent was given has run out.',
+  PayeeNotAllowed: 'This receiver is not on the approved list.',
+  AboveAutoApprove: 'The amount is over the limit for one payment.',
+  DailyCapExceeded: 'The amount is over the limit for the day.',
+  InvalidAmount: 'The vault does not take this amount.',
+  InvalidPayee: 'The vault does not take this receiver.',
+  MathOverflow: 'The amount is too large for the vault to count.',
+  InsufficientBalance: 'The vault does not hold enough money.',
+  OwnerIsOperator: 'The owner and the agent cannot use the same key.',
+}
+
+/** What a refusal of the vault means. A name we do not know is said as it came, never guessed. */
+export function vaultSays(name?: string, code?: number): string {
+  const known = name ? VAULT_SAYS[name] : undefined
+  if (known) return known
+  const raw = [name, code != null ? `#${code}` : ''].filter(Boolean).join(', ')
+  return raw ? `The vault refused it (${raw}).` : 'The vault refused it.'
+}
+
 /**
  * What the relay says when it holds no key: it validated the request, returned exactly
  * what it would have posted, and posted nothing.
@@ -854,13 +876,13 @@ function toWrite(net: PasskeyNetwork, r: TransactionResult, vault?: string): Cha
       outcome: 'refused',
       contractErrorCode: code,
       contractErrorName: name,
-      reason: `The contract refused it: ${name} (#${code}).`,
+      reason: ours ? `${vaultSays(name, code)} Nothing moved.` : `It was refused (${err.contractErrorName ? `${name}, ` : ''}code ${code}).`,
       txHash: r.hash,
     }
   }
   if (PREPARED.test(message)) return { outcome: 'prepared', reason: message }
   if (r.hash && UNCONFIRMED.test(message)) {
-    return { outcome: 'pending', reason: 'Submitted, and not in a ledger yet when the wait ran out. It may still land.', txHash: r.hash }
+    return { outcome: 'pending', reason: 'It was sent, and we had no confirmation when we stopped waiting. It may still arrive.', txHash: r.hash }
   }
   return { outcome: 'failed', reason: message, txHash: r.hash }
 }
@@ -874,12 +896,12 @@ export function passkeyErrorMessage(e: unknown): string {
   const cause = (e as { cause?: unknown } | null)?.cause
   const text = `${raw} ${cause instanceof Error ? cause.message : ''}`
   if (/InvalidStateError|already registered|excludeCredentials/i.test(text))
-    return 'That authenticator already holds a passkey for this account. Use a different device or password manager for the second device.'
+    return 'That device can already open this account. Use a different device or password manager for the second one.'
   if (/NotAllowedError|not allowed|cancel|abort|timed out|timeout/i.test(text))
-    return 'The passkey prompt was dismissed or timed out. Nothing was signed.'
+    return 'The question on your device was closed, or it waited too long. Nothing was signed.'
   if (/not supported|PublicKeyCredential|WebAuthn is not/i.test(text))
-    return 'This browser cannot use passkeys here. Use a current Chrome, Safari or Edge over https.'
+    return 'This browser cannot do this here. Use a current Chrome, Safari or Edge, at an address that starts with https.'
   if (/Failed to fetch|NetworkError|Load failed/i.test(text))
-    return 'The network call did not go through. Check the connection and try again.'
+    return 'We could not reach the network. Check your connection and try again.'
   return raw || 'That did not go through.'
 }

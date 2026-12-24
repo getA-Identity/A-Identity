@@ -14,11 +14,11 @@ type Part = { id: string; name: string; text: string; box: { x: number; y: numbe
 
 /** Places are pixels of the 1672 x 941 picture. */
 const PARTS: readonly Part[] = [
-  { id: 'owl', name: 'The owl', text: 'Looks at every payee before the money moves. Its eyes take the colour of the answer.', box: { x: 676, y: 58, w: 318, h: 356, round: true } },
+  { id: 'owl', name: 'The owl', text: 'Looks at who gets the money before it moves. Its eyes take the colour of the answer.', box: { x: 676, y: 58, w: 318, h: 356, round: true } },
   { id: 'gate', name: 'The gate', text: 'The check. Every payment meets it, and nothing goes around it.', box: { x: 620, y: 374, w: 432, h: 424 } },
   { id: 'ring', name: 'The ring', text: 'Our one round frame. Violet while we look, then green, amber or red.', box: { x: 698, y: 527, w: 275, h: 275, round: true } },
   { id: 'token', name: 'The token', text: 'One payment. It never carries a logo, a letter or a number.', box: { x: 222, y: 574, w: 176, h: 176, round: true } },
-  { id: 'rail', name: 'The rail', text: 'The way every payment travels. It runs through every page of this site.', box: { x: 1080, y: 724, w: 560, h: 66 } },
+  { id: 'rail', name: 'The track', text: 'The way every payment travels. It runs through every page of this site.', box: { x: 1080, y: 724, w: 560, h: 66 } },
 ]
 const pct = (n: number, of: number) => `${(n / of) * 100}%`
 
@@ -39,7 +39,7 @@ export default function SceneMap() {
               sizes="(min-width: 1024px) 840px, 100vw"
               width={1672}
               height={941}
-              alt={n === 'plate-owl' ? 'A dark blue gate with a violet ring stands on a sand-coloured rail, and the owl stands on top of it, looking down' : ''}
+              alt={n === 'plate-owl' ? 'A dark blue gate with a violet ring stands on a sand-coloured track, and the owl stands on top of it, looking down' : ''}
               aria-hidden={n === 'plate' ? true : undefined}
               loading="lazy"
               decoding="async"

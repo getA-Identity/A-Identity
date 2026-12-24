@@ -38,15 +38,18 @@ export default function FeePayer({ net, hash, named }: { net: PasskeyNetwork; ha
     }
   }, [net, hash])
 
-  const who = (w: 'operator' | 'relayer') => (w === 'operator' ? "A-Identity's operator account" : 'OpenZeppelin Channels, the relayer')
+  const who = (w: 'operator' | 'relayer') => (w === 'operator' ? 'A-Identity' : 'OpenZeppelin Channels, a payment service')
 
   if (read?.state === 'found') {
     const xlm = read.feeChargedStroops ? Number(read.feeChargedStroops) / 1e7 : null
     return (
       <div className={`grid gap-1.5 ${WELL}`}>
-        <AddressLink net={net} value={read.feeAccount} label="Fee paid by" note={`(${who(read.who)}), read from the ledger`} />
+        <AddressLink net={net} value={read.feeAccount} label="Who paid the network fee" note={`${who(read.who)}, read from the public record`} />
         <p className="text-small text-foreground/80">
-          {xlm !== null ? `It paid ${xlm} XLM. ` : ''}Your smart account paid 0 XLM: a contract account cannot pay a Stellar fee, so someone else always does.
+          You paid nothing. An account like yours cannot pay a fee on Stellar, so someone else always does.
+        </p>
+        <p data-dev className="text-small text-foreground/75">
+          For developers: {xlm !== null ? `the fee was ${xlm} XLM. ` : ''}Your smart account paid 0 XLM.
           {read.feeBump ? ' This was a fee-bump: the inner transaction ran under another account, and the outer one paid.' : ''}
         </p>
       </div>
@@ -55,23 +58,23 @@ export default function FeePayer({ net, hash, named }: { net: PasskeyNetwork; ha
   if (named) {
     return (
       <div className={`grid gap-1.5 ${WELL}`}>
-        <AddressLink net={net} value={named.account} label="Fee paid by" note={`(${who(named.who)}), as the server reported it`} />
+        <AddressLink net={net} value={named.account} label="Who paid the network fee" note={`${who(named.who)}, as our server reported it`} />
         <p className="text-small text-foreground/80">
-          Your smart account paid 0 XLM.{' '}
-          {read?.state === 'not-yet' ? 'The ledger read has not caught up yet.' : read?.state === 'unavailable' ? `The ledger read did not answer: ${read.reason}` : null}
+          You paid nothing.{' '}
+          {read?.state === 'not-yet' ? 'The public record does not show it yet.' : read?.state === 'unavailable' ? `The public record could not be read: ${read.reason}` : null}
         </p>
       </div>
     )
   }
   if (gaveUp) {
-    return <p className="text-small text-foreground/75">The ledger has not shown this transaction yet, so who paid its fee is not named here. Your smart account paid 0 XLM either way.</p>
+    return <p className="text-small text-foreground/75">The public record does not show this yet, so we cannot say who paid the fee. It was not you.</p>
   }
   if (!read || read.state === 'not-yet') {
     return (
       <p className="inline-flex items-center gap-2 text-small text-foreground/75">
-        <Loader2 size={12} className="animate-spin" /> Reading who paid the fee from the ledger...
+        <Loader2 size={12} className="animate-spin" /> Reading who paid the network fee...
       </p>
     )
   }
-  return <p className="text-small text-foreground/75">Who paid the fee could not be read right now ({read.reason}). Your smart account paid 0 XLM either way.</p>
+  return <p className="text-small text-foreground/75">We could not read who paid the fee right now ({read.reason}). It was not you.</p>
 }

@@ -20,6 +20,7 @@ export const GATE_OF: Record<Verdict, GateState> = { safe: 'ok', careful: 'caref
 export const WORDS_OF: Record<GateState, string> = {
   idle: 'text-foreground',
   looking: 'text-foreground',
+  seen: 'text-foreground',
   ok: 'text-ok',
   careful: 'text-warn',
   stop: 'text-danger',

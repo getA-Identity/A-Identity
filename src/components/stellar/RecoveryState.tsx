@@ -19,16 +19,16 @@ export const RECOVERY_DOC_URL = `${DOCS_URL}/chains/stellar-passkey-recovery`
 export const RECOVERY_DOC_SOURCE = `${SOCIALS.github}/blob/main/docs/chains/stellar-passkey-recovery.mdx`
 
 export const RECOVERY_FIRST_SENTENCE =
-  'If you lose every device that holds this passkey, the funds in the vault become unreachable to you, and nobody, including A-Identity, can recover them.'
+  'If you lose every device that opens your account, the money in the vault is out of reach for you. Nobody can get it back, and that includes A-Identity.'
 
 function DocLinks() {
   return (
     <span className="inline-flex flex-wrap gap-x-5">
       <a href={RECOVERY_DOC_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-md font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-        The full recovery document <ArrowUpRight size={15} aria-hidden="true" />
+        Everything about losing a device <ArrowUpRight size={15} aria-hidden="true" />
       </a>
       <a href={RECOVERY_DOC_SOURCE} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-foreground/75 underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-        Its source in the repository <ArrowUpRight size={15} aria-hidden="true" />
+        The same text on GitHub <ArrowUpRight size={15} aria-hidden="true" />
       </a>
     </span>
   )
@@ -43,19 +43,18 @@ export function RecoveryNotice({ accepted, onAccept, realMoney, disabled }: { ac
         {RECOVERY_FIRST_SENTENCE}
       </p>
       <ul className="mt-2 divide-y divide-border text-body text-foreground/80 [&>li]:py-3">
-        <li>There is no seed phrase to write down. The passkey is the key, and it stays in the authenticator that made it (or in the password manager that syncs it).</li>
-        <li>A synced passkey survives losing one phone; a passkey bound to one device or one security key does not. The page tells you which kind you made.</li>
+        <li>There are no recovery words to write down. The key stays on the device that made it, or in the password manager that syncs it.</li>
+        <li>If a password manager syncs your key, you can lose one phone and still get in. If the key is only on one device or one security key, you cannot. This page tells you which kind you made.</li>
         <li>
-          Add a second device in step 8 once your vault is deployed. Each device gets its own rule, so either one can sign
-          alone. Not before: the vault deploy checks that this passkey is your account's one signer, and refuses an account
-          that already has a second one.
+          Add a second device in step 8, once your vault is set up. Then either one opens the account alone. Do not add it before:
+          step 3 checks that only this device can open your account, and refuses an account that already has a second one.
         </li>
         <li>
-          Our server holds the vault's operator key. It can call pay() inside the daily cap and per-payment ceiling, and once
-          you turn the allowlist on (signing the limit does) only to payees you allowed. It cannot withdraw, change your limit,
-          unfreeze the vault or add a signer.
+          Our server holds a second key, for the agent. It can pay inside your limit for a day and for one payment. Once you sign the
+          limit, your approved list is on, and it can pay only receivers you approved. It cannot take money out, change your limit,
+          unfreeze the vault or let another device in.
         </li>
-        {realMoney && <li>This is mainnet. The amounts are dust by design, and they are real.</li>}
+        {realMoney && <li>This is real money. We keep the amounts tiny on purpose.</li>}
       </ul>
       <p className="mt-1 text-small">
         <DocLinks />
@@ -68,7 +67,7 @@ export function RecoveryNotice({ accepted, onAccept, realMoney, disabled }: { ac
           onChange={(e) => onAccept(e.target.checked)}
           className="h-6 w-6 shrink-0 accent-accent"
         />
-        <span>I understand. Losing every device with this passkey loses the vault's funds, and A-Identity cannot recover them.</span>
+        <span>I understand. If I lose every device that opens this account, I lose the money in the vault, and A-Identity cannot get it back.</span>
       </label>
     </div>
   )
@@ -117,35 +116,39 @@ export function RecoveryBadge({
     <div className={`rounded-panel p-5 sm:p-6 ${single ? 'bg-card ring-2 ring-inset ring-warn/45' : 'bg-card'}`} aria-live="polite">
       <div className="flex flex-wrap items-center gap-2">
         <KeyRound size={20} aria-hidden="true" className={single ? 'text-warn' : 'text-foreground/75'} />
-        <span className="text-body font-semibold text-foreground">Recovery</span>
+        <span className="text-body font-semibold text-foreground">Who can open your account</span>
         {loading && <Loader2 size={16} aria-label="Reading" className="animate-spin text-foreground/75" />}
-        {n !== null && <Chip tone={single ? 'warn' : 'ok'}>{n === 1 ? '1 device can sign' : `${n} devices can sign`}</Chip>}
+        {n !== null && <Chip tone={single ? 'warn' : 'ok'}>{n === 1 ? '1 device' : `${n} devices`}</Chip>}
         <Chip tone="muted">read live</Chip>
       </div>
       {single && (
         <p className="mt-2 flex items-start gap-2 text-body font-semibold text-warn">
           <TriangleAlert size={18} aria-hidden="true" className="mt-1 shrink-0" />
-          Single device: losing it loses access.{' '}
-          {vaultDeployed ? 'Add another device below.' : 'Add another device below once your vault is deployed.'}
+          Only one device. If you lose it, you cannot get in.{' '}
+          {vaultDeployed ? 'Add a second one in step 8.' : 'Add a second one in step 8, once your vault is set up.'}
         </p>
       )}
       {snap && snap.passkeys.length > 0 && (
         <ul className="mt-2 grid gap-1 text-small text-foreground/80">
           {snap.passkeys.map((p) => (
             <li key={`${p.ruleId}-${p.credentialId ?? 'x'}`}>
-              Rule {p.ruleId} ({p.ruleName}): {p.label ? `"${p.label}", ` : ''}
-              {p.thisBrowser ? deviceClassLabel(p.device) : 'a passkey this browser did not make'}
+              {p.label ? `"${p.label}": ` : ''}
+              {p.thisBrowser ? deviceClassLabel(p.device) : 'a device this browser does not know'}
               {p.current ? ' (signed in now)' : ''}
+              <span data-dev className="text-foreground/75">
+                {' '}
+                Rule {p.ruleId}, {p.ruleName}.
+              </span>
             </li>
           ))}
         </ul>
       )}
       {snap && snap.otherSigners > 0 && (
         <p className="mt-2 text-small text-warn">
-          {snap.otherSigners} signer(s) on this account are not passkeys under this network's WebAuthn verifier. They can also sign.
+          {snap.otherSigners === 1 ? '1 other key' : `${snap.otherSigners} other keys`} can also open this account, and {snap.otherSigners === 1 ? 'it is' : 'they are'} not of the kind this page makes.
         </p>
       )}
-      {error && <p className="mt-2 text-small text-danger">The signers could not be read: {error}</p>}
+      {error && <p className="mt-2 text-small text-danger">We could not read who can open your account: {error}</p>}
       <p className="mt-1 text-small">
         <DocLinks />
       </p>

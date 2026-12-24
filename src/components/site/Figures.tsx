@@ -33,7 +33,9 @@ export function Figures({
 }) {
   return (
     <div className="relative">
-      {token && <Rolling from={from} className="rail-bleed absolute bottom-5 z-0" />}
+      {/* The token goes by behind the blocks. Below 1024 px there is no room beside them, so only
+          slices of it would show between two blocks: there the rail carries the numbers alone. */}
+      {token && <Rolling from={from} className="rail-bleed absolute bottom-5 z-0 max-lg:hidden" />}
       <ul aria-label={label} className={cn('shelf', COLS[Math.min(5, items.length)], className)}>
         {items.map((f, i) => {
           const tone = f.tone ?? 'card'
@@ -49,7 +51,7 @@ export function Figures({
                 )}
               </span>
               <span className="mt-4 block text-body font-medium leading-snug">{f.label}</span>
-              {f.note && <span className={cn('mt-1 block text-small leading-snug', tone === 'card' ? 'text-card-foreground/70' : 'opacity-80')}>{f.note}</span>}
+              {f.note && <span className={cn('mt-1 block text-small leading-snug', tone === 'card' ? 'text-card-foreground/70' : 'opacity-85')}>{f.note}</span>}
             </>
           )
           const cls = cn('rise block h-full min-h-[196px] rounded-t-panel px-5 pb-7 pt-6 sm:px-8 sm:pb-8 sm:pt-8', BLOCK_TONE[tone])

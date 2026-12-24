@@ -57,7 +57,7 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
       ? [{
           id: 'lookup',
           label: `Look up ${q.trim()}`,
-          hint: 'In the explorer',
+          hint: 'Public record',
           to: `/explorer?q=${encodeURIComponent(q.trim().replace(/^#/, ''))}`,
           keywords: '',
         }]
@@ -128,8 +128,8 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
             aria-autocomplete="list"
             autoComplete="off"
             spellCheck={false}
-            placeholder="A screen, or an agent id"
-            aria-label="Type a command, or paste an agent id"
+            placeholder="A screen, or an agent's number"
+            aria-label="Type a command, or paste an agent's number"
             className="min-w-0 flex-1 bg-transparent py-5 text-body outline-hidden placeholder:text-foreground/70"
           />
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close">
@@ -138,7 +138,7 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
         </div>
 
         <ul ref={listRef} id="command-list" role="listbox" aria-label="Where to go" className="max-h-[56vh] overflow-y-auto overscroll-contain p-2.5">
-          {results.length === 0 && <li className="px-4 py-8 text-center text-body text-foreground/75">Nothing matches that. Try "pay", "limits" or an agent id.</li>}
+          {results.length === 0 && <li className="px-4 py-8 text-center text-body text-foreground/75">Nothing matches that. Try "pay", "limits" or an agent's number.</li>}
           {results.map((c, i) => (
             <li
               key={c.id}

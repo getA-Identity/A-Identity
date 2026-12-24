@@ -43,12 +43,12 @@ export default function NanopayPanel() {
         timeoutMs: 120_000,
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in with a wallet or email link to run a real nanopayment (guests are read-only).')
+        setError('Sign in with a wallet or email link to make a real small payment (guests are read-only).')
         return
       }
       setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the nanopayment (our server may be waking up, try again).')
+      setError('Could not make the payment (our server may be waking up, try again).')
     } finally {
       setBusy(false)
     }
@@ -59,8 +59,8 @@ export default function NanopayPanel() {
 
   return (
     <DemoPanel
-      title="Pay a tenth of a cent, without gas (Circle Nanopayments)"
-      says="The payer only signs. Circle Gateway settles many such payments together, so a very small one is worth making."
+      title="Pay a tenth of a cent, with no fee"
+      says="The payer only signs. Circle sends many such payments together, so a very small one is worth making."
       more={
         <p>
           The second x402 rail: the payer signs an EIP-3009 authorization off-chain (zero gas) and Circle Gateway settles
@@ -71,32 +71,32 @@ export default function NanopayPanel() {
       <DemoRow>
         <DemoAmount label="Amount" value={amount} onChange={setAmount} step="0.001" />
         <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
-          {busy ? 'Signing and settling...' : 'Pay it without gas'}
+          {busy ? 'Paying...' : 'Pay it with no fee'}
         </Button>
       </DemoRow>
 
       {error && <DemoError>{error}</DemoError>}
       {result && result.executed === false && (
         <DemoPrepared>
-          No signer is configured on the server: {result.reason}
-          {result.verifyingContract && <span className="mt-1 block break-all font-mono text-tiny">GatewayWalletBatched: {result.verifyingContract}</span>}
+          Our server has no wallet set up for this:  {result.reason}
+          
         </DemoPrepared>
       )}
       {result && result.executed && (
         <DemoLines>
-          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>The Gateway balance was topped up with {result.deposit.amountUsd} USDC.</DemoLine>}
-          <DemoLine aside={`nonce ${short(result.authorization.nonce)}`}>The payer signed, off chain, with no gas (EIP-3009).</DemoLine>
-          {/* What was signed for, not yet a payment: the last line says whether it settled. */}
+          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>{result.deposit.amountUsd} USDC was put into the balance at Circle first.</DemoLine>}
+          <DemoLine>The payer signed. That cost nothing.</DemoLine>
+          {/* What was signed for, not yet a payment: the last line says whether it was paid. */}
           <DemoLine state={settled ? 'done' : 'wait'}>
-            {result.amountUsd} USDC to {short(result.payTo)}, from the Gateway balance.
+            {result.amountUsd} USDC to {short(result.payTo)}, from the balance at Circle.
           </DemoLine>
           <DemoLine
             state={settled ? 'done' : 'fail'}
-            aside={settled && result.settle.transaction ? `batch ${result.settle.transaction.slice(0, 8)}...` : undefined}
+            
             href={result.settle.explorerUrl}
-            link="See the settlement"
+            link="See the receipt"
           >
-            {settled ? 'Settled through Circle Gateway, batched on chain. Neither side paid gas.' : `Not settled${result.settle.errorReason ? `: ${result.settle.errorReason}` : '.'}`}
+            {settled ? 'Paid through Circle, together with other payments. Neither side paid a fee.' : `Not paid${result.settle.errorReason ? `: ${result.settle.errorReason}` : '.'}`}
           </DemoLine>
         </DemoLines>
       )}

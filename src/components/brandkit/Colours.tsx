@@ -11,7 +11,7 @@ import { cn } from '../../lib/utils'
 const COLOURS: readonly { name: string; hex: string; use: string; share: number; light?: boolean }[] = [
   { name: 'Cream', hex: '#f2f2ee', use: 'The page', share: 42, light: true },
   { name: 'Ink', hex: '#192837', use: 'Words and blocks', share: 34 },
-  { name: 'Sand', hex: '#cfc8c5', use: 'The rail', share: 22, light: true },
+  { name: 'Sand', hex: '#cfc8c5', use: 'The track', share: 22, light: true },
   { name: 'Violet', hex: '#7342e2', use: 'The one action', share: 18 },
   { name: 'Green', hex: '#047857', use: 'OK to pay', share: 14 },
   { name: 'Amber', hex: '#a84a06', use: 'Be careful', share: 14 },

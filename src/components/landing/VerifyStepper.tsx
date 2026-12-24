@@ -4,12 +4,13 @@ import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
 import type { AgentIdentity, Reputation } from '../../lib/mcp-client'
 import { adverseRecordOf, NO_VERDICT_NOTE, previewVerdict, UNKNOWN_PAYEE_NOTE, type RecordRead } from '../../lib/trust-preview'
 import { cn } from '../../lib/utils'
+import { named, networkWithMoney } from '../check/plain'
 import { answerOf } from '../product/answer'
 
 /**
  * The four live reads behind an answer, in the order a payer should ask them:
  *
- *   1. Is there a real identity on chain (ERC-8004)?
+ *   1. Is it on a public list of agents (ERC-8004)?
  *   2. Did it prove its wallet (KYA, Know Your Agent), or was that proof taken back?
  *   3. How has it behaved, as a score from 0 to 1000?
  *   4. What follows from that, with the reasons.
@@ -21,25 +22,25 @@ import { answerOf } from '../product/answer'
 
 function verdictReasons(score: number, kya: string | undefined, verified: boolean, sybil: string | undefined, onPlatform: boolean, adverseRecord: boolean | null, contested: number): string[] {
   const r: string[] = []
-  if (kya === 'revoked') r.push('KYA attestation revoked (flagged as an incident)')
-  if (!onPlatform) r.push('we hold no platform record of this agent, so we do not know how it has behaved; that does not mean it is bad, and it does not mean it is clean')
-  if (!verified) r.push('no on-chain ERC-8004 identity found')
-  if (sybil === 'high') r.push('Sybil signals: reputation mostly self-dealt')
-  if (sybil === 'medium') r.push('Sybil signals: partial same-operator activity')
+  if (kya === 'revoked') r.push('its identity check was taken back, and it is flagged after an incident')
+  if (!onPlatform) r.push('we hold no record of this agent, so we do not know how it has behaved. That does not mean it is bad, and it does not mean it is clean')
+  if (!verified) r.push('we found it on no public list of agents')
+  if (sybil === 'high') r.push('most of its record comes from jobs its own owner ordered')
+  if (sybil === 'medium') r.push('a part of its record comes from jobs its own owner ordered')
   // Revoked and Sybil high are held against it, so "holds nothing against it" would be false there.
   const heldAgainstIt = kya === 'revoked' || sybil === 'high'
   // With no record, a score only says we have no history for it, so it is no reason.
   if (onPlatform && score < 200) {
-    if (adverseRecord === true) r.push(`reputation ${score} is below 200, and our record of it holds evidence against it`)
-    else if (adverseRecord === false && !heldAgainstIt) r.push(`our record of it ${contested > 0 ? 'holds no evidence against it' : 'holds nothing against it'}, and not enough to vouch for it: reputation ${score} is below 200`)
+    if (adverseRecord === true) r.push(`its score of ${score} is under 200, and our record holds something against it`)
+    else if (adverseRecord === false && !heldAgainstIt) r.push(`our record of it ${contested > 0 ? 'holds nothing proven against it' : 'holds nothing against it'}, and not enough to vouch for it: its score of ${score} is under 200`)
   }
   else if (onPlatform && score < 500) {
-    r.push(`reputation ${score} is in the caution band (200-500)`)
-    if (adverseRecord === true) r.push(`our record of it holds evidence against it: rejected settlements or guardrail override attempts${score < 400 ? ', so a payment over $100 to it would be refused' : ''}`)
+    r.push(`its score of ${score} is between 200 and 500, which is not enough for us to vouch for it`)
+    if (adverseRecord === true) r.push(`our record holds something against it: payments its owner refused, or attempts to get around a limit${score < 400 ? ', so a payment over $100 to it would be refused' : ''}`)
   }
-  if (kya === 'unverified' && verified) r.push('KYA (wallet control) not attested yet')
-  if (onPlatform && contested > 0) r.push(`our record holds ${contested} job${contested === 1 ? '' : 's'} a client refunded or disputed; a contest costs the client nothing while we fund the escrow, so it lowers the score and is not counted as evidence`)
-  if (r.length === 0) r.push('verified identity, attested KYA, strong reputation')
+  if (kya === 'unverified' && verified) r.push('nobody has proved yet that they control its wallet')
+  if (onPlatform && contested > 0) r.push(`${contested === 1 ? '1 job was' : `${contested} jobs were`} refunded or disputed by a customer. A dispute costs the customer nothing while we put up the money, so it lowers the score and is not counted as proof`)
+  if (r.length === 0) r.push('it is registered, it proved that it controls its wallet, and its score is strong')
   return r
 }
 
@@ -55,7 +56,7 @@ const OUTCOME: Record<Outcome, { cls: string; Icon: typeof Check; said: string }
   fail: { cls: 'bg-danger/10 text-danger', Icon: X, said: 'Bad: ' },
 }
 
-function Read({ outcome, title, standard, children }: { outcome: Outcome; title: string; standard: string; children: ReactNode }) {
+function Read({ outcome, title, standard, children }: { outcome: Outcome; title: string; standard?: string; children: ReactNode }) {
   const { cls, Icon, said } = OUTCOME[outcome]
   return (
     <li className="rise grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 border-b border-border py-5">
@@ -68,7 +69,7 @@ function Read({ outcome, title, standard, children }: { outcome: Outcome; title:
             <span className="sr-only">{said}</span>
             {title}
           </h4>
-          <span className="text-small text-foreground/70">{standard}</span>
+          {standard && <span className="text-small text-foreground/75">{standard}</span>}
         </div>
         <div className="mt-1.5 text-body text-foreground/80">{children}</div>
       </div>
@@ -97,50 +98,50 @@ export default function VerifyStepper({ identity, reputation, recordRead, query,
   const verdict = previewVerdict({ score, kya, verified, sybil, read: recordRead, adverseRecord })
   const reasons = verdictReasons(score, kya, verified, sybil, onPlatform, adverseRecord, reputation?.behavioral?.contestedJobs ?? 0)
   const bd = reputation?.breakdown
-  // Name the chain the read actually happened on. An earlier version knew two chains and
+  // Name the network the read actually happened on. An earlier version knew two chains and
   // nothing else, so an identity resolved on Celo or Robinhood was reported as Arc.
   const chain = identity?.chain ? CHAIN_BY_ID[identity.chain as ChainId] : undefined
-  const chainName = chain?.name ?? identity?.chain ?? 'chain'
+  const where = chain ? named(networkWithMoney(chain)) : (identity?.chain ?? 'its network')
 
   return (
     <ol aria-label={`Four live reads about ${query}`} className={cn('border-t border-border', className)}>
-      <Read outcome={verified ? 'pass' : 'caution'} title="Is it registered?" standard="ERC-8004">
+      <Read outcome={verified ? 'pass' : 'caution'} title="Is it registered?">
         {verified && identity?.partial ? (
-          <>Yes, on {chainName}: this wallet <b className={strong}>holds an ERC-8004 identity token</b>. The public RPC cannot list the token number, so search by agent number for the full record.</>
+          <>Yes. This wallet <b className={strong}>holds a registered agent</b> ({where}). We could not read its number, so search by the agent&apos;s number for the full record.</>
         ) : verified && identity ? (
-          <>Yes. The registry on {chainName} has token <b className={cn('font-mono text-small', strong)}>#{identity.tokenId}</b>, owned by <b className={cn('font-mono text-small', strong)}>{identity.owner.slice(0, 6)}...{identity.owner.slice(-4)}</b>.</>
+          <>Yes. It is number <b className={cn('font-mono text-small', strong)}>#{identity.tokenId}</b> on the public list ({where}), held by <b className={cn('font-mono text-small', strong)}>{identity.owner.slice(0, 6)}...{identity.owner.slice(-4)}</b>.</>
         ) : verified ? (
-          <>Registered on the platform with a verified on-chain anchor.</>
+          <>Yes. It is registered with us, and its public ID was confirmed.</>
         ) : (
-          <>We found no ERC-8004 identity for this, so we do not know who it is. That alone does not mean it is bad.</>
+          <>We found it on no public list of agents, so we do not know who it is. That alone does not mean it is bad.</>
         )}
       </Read>
 
-      <Read outcome={kya === 'verified' ? 'pass' : kya === 'revoked' ? 'fail' : 'caution'} title="Did it prove its wallet?" standard="KYA">
-        {kya === 'verified' && <>Yes. Whoever runs it proved that they hold the agent&apos;s keys, and the proof is attested in the ValidationRegistry.</>}
-        {kya === 'revoked' && <>The proof was <b className="font-semibold text-danger">taken back</b>. This agent is flagged as an incident.</>}
+      <Read outcome={kya === 'verified' ? 'pass' : kya === 'revoked' ? 'fail' : 'caution'} title="Did it prove its wallet?">
+        {kya === 'verified' && <>Yes. Whoever runs it proved that they control its wallet, and the proof is written in public.</>}
+        {kya === 'revoked' && <>The proof was <b className="font-semibold text-danger">taken back</b>. This agent is flagged after an incident.</>}
         {unreadable && <>Could not be read just now, so we do not know.</>}
-        {!unreadable && (kya === 'unverified' || !kya) && (verified ? <>Not yet. The identity exists, but nobody proved that they control its wallet.</> : <>No, and there is no identity to attach a proof to.</>)}
+        {!unreadable && (kya === 'unverified' || !kya) && (verified ? <>Not yet. The agent is registered, but nobody has proved that they control its wallet.</> : <>No, and without a registered agent there is nothing to prove it for.</>)}
       </Read>
 
       <Read outcome={!onPlatform ? 'caution' : score >= 200 ? 'pass' : adverseRecord === true ? 'fail' : 'caution'} title="How has it behaved?" standard="0 to 1000">
         {unreadable ? (
-          <>This read failed just now, so we do not know whether we hold a record of this agent.</>
+          <>This failed just now, so we do not know whether we hold a record of this agent.</>
         ) : !onPlatform ? (
           <>We hold no record of this agent, so there is no history to score. That says nothing bad about it.</>
         ) : (
           <>
-            <b className={strong}>{score}</b> of 1000, from real on-chain settlements
-            {bd && <> (settlement {bd.settlement}, validation {bd.validation}, tenure {bd.tenure}{typeof bd.behavior === 'number' ? `, behavior ${bd.behavior >= 0 ? '+' : ''}${bd.behavior}` : ''})</>}
+            <b className={strong}>{score}</b> of 1000, from its real record
+            {bd && <> (payments {bd.settlement}, clean record {bd.validation}, time active {bd.tenure}{typeof bd.behavior === 'number' ? `, job outcomes ${bd.behavior >= 0 ? '+' : ''}${bd.behavior}` : ''})</>}
             {sybil && sybil !== 'none' && <>. Signs that it paid itself: <b className={strong}>{sybil}</b></>}
             . Recent activity counts more than old.
           </>
         )}
       </Read>
 
-      <Read outcome={!verdict ? 'caution' : verdict === 'ALLOW' ? 'pass' : verdict === 'WARN' ? 'caution' : 'fail'} title="So, pay it?" standard={verdict ? `In the API: ${verdict}` : 'No verdict'}>
+      <Read outcome={!verdict ? 'caution' : verdict === 'ALLOW' ? 'pass' : verdict === 'WARN' ? 'caution' : 'fail'} title="So, pay it?" standard={verdict ? undefined : 'No answer'}>
         {unreadable ? (
-          <>No verdict: a preview cannot judge what it could not read. Try again in a few seconds, and do not pay on this.</>
+          <>No answer: we cannot judge what we could not read. Try again in a few seconds, and do not pay on this.</>
         ) : !verdict ? (
           <>{NO_VERDICT_NOTE}</>
         ) : (

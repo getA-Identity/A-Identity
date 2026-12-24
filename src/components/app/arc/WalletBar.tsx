@@ -16,6 +16,7 @@ import { Button } from '../../ui/button'
 import { Chip, CopyButton } from '../stellar/bits'
 import { BLOCK, WALLET_ROW } from '../stellar/look'
 import type { ArcWalletState } from './useArcWallet'
+import { networkWords } from './words'
 
 const GAS_REREAD_MS = 15_000
 /** On 2026-11-02 Brave Shields blocked these reads for a real owner with a real MetaMask, and lowering Shields fixed it. */
@@ -68,46 +69,46 @@ export default function WalletBar({
     <section aria-label="Your wallet" className={account || picking || error ? BLOCK : undefined}>
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
         <div className="min-w-0 max-w-[68ch] flex-1 basis-[320px]">
-          <h2 className={account ? 'text-[19px] font-semibold tracking-[-0.018em]' : 'sr-only'}>
+          <h2 className={account ? 'text-sub font-semibold' : 'sr-only'}>
             {account ? `${wallet.wallet?.name ?? 'Your wallet'} connected` : 'Your wallet'}
           </h2>
           {account ? (
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-foreground/75">
-              <span className="font-mono text-[14px]" title={account}>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-foreground/75">
+              <span className="font-mono text-small" title={account}>
                 {shortAddress(account)}
               </span>
               <CopyButton text={account} label="Copy address" />
               {chainId === null ? (
-                <Chip tone="muted">Chain not reported</Chip>
+                <Chip tone="muted">Network not known</Chip>
               ) : onTarget ? (
-                <Chip tone={target.testnet ? 'muted' : 'ok'}>Wallet reports {networkName(target)}</Chip>
+                <Chip tone={target.testnet ? 'muted' : 'ok'}>On {networkWords(target)}</Chip>
               ) : (
-                <Chip tone="warn">Wallet is on chain {chainId}, not {networkName(target)}</Chip>
+                <Chip tone="warn">Your wallet is on another network, not {networkWords(target)}</Chip>
               )}
               <button
                 type="button"
                 onClick={() => void wallet.refresh()}
-                aria-label="Read the wallet's account and chain again"
-                title="Read the wallet's account and chain again"
+                aria-label="Read the wallet's account and network again"
+                title="Read the wallet's account and network again"
                 className="-my-2 grid h-11 w-11 place-items-center rounded-full text-foreground/75 transition-colors duration-150 hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <RefreshCw size={16} aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <p className="text-[15px] leading-relaxed text-foreground/75">
+            <p className="text-small text-foreground/75">
               {!looked
                 ? 'Looking for wallets in this browser...'
                 : noWallet
-                  ? 'No wallet found in this browser. You can read any vault without one. To deploy or run a vault you need a wallet such as Rabby or MetaMask: install one, then reload this page.'
+                  ? 'No wallet found in this browser. You can read any vault without one. To set up or run a vault you need a wallet such as Rabby or MetaMask: install one, then reload this page.'
                   : noExtension
-                    ? 'No browser wallet found here. You can read any vault without one. To deploy or run a vault, open this page in the browser that has Rabby or MetaMask, or install one and reload. A phone wallet can connect too.'
-                    : `Optional. Connect to deploy a vault you own, or to run one you already own. Reading needs no wallet. ${CONNECT_RIGHT_ACCOUNT}`}
+                    ? 'No browser wallet found here. You can read any vault without one. To set up or run a vault, open this page in the browser that has Rabby or MetaMask, or install one and reload. A phone wallet can connect too.'
+                    : `Optional. Connect to set up your own vault, or to run one you already own. Reading needs no wallet. ${CONNECT_RIGHT_ACCOUNT}`}
             </p>
           )}
           {account && (
-            <div className="mt-1.5 text-[15px] leading-relaxed text-foreground/75">
-              Your USDC on {networkName(target)}:{' '}
+            <div className="mt-1.5 text-small text-foreground/75">
+              Your USDC on {networkWords(target)}:{' '}
               {shownGas === undefined ? (
                 'reading...'
               ) : shownGas === null ? (
@@ -184,12 +185,12 @@ export default function WalletBar({
               </button>
             </li>
           )}
-          {wallet.walletConnect && <li className="mt-1 text-[15px] leading-relaxed text-foreground/75 sm:col-span-2">{phoneWalletHint(networkName(target))}</li>}
+          {wallet.walletConnect && <li className="mt-1 text-small text-foreground/75 sm:col-span-2">{phoneWalletHint(networkName(target))}</li>}
         </ul>
       )}
 
       {error && (
-        <p role="alert" className="mt-4 text-[15px] font-medium text-danger">
+        <p role="alert" className="mt-4 text-small font-medium text-danger">
           {error}
         </p>
       )}

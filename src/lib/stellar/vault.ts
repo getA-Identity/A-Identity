@@ -243,14 +243,14 @@ function failureFromBody(status: number, body: FailBody, network: string): Vault
   // 401 is no session at all; a 403 with no code of ours is the gate in http.ts refusing a
   // guest (browse-only) session. Both are fixed the same way: sign in with the wallet.
   if (status === 401 || (status === 403 && !body.code))
-    return { code: 'no_session', message: 'Owner actions are prepared by our backend, and it needs a signed-in session for this wallet first.' }
+    return { code: 'no_session', message: 'Our service prepares what you sign, and it needs you to sign in with this wallet first.' }
   // The backend files this under not_owner, but the connected account may well BE the owner:
   // what is missing is proof, in this session, that the wallet is yours. The fix is to sign
   // in with it or link it, not to pick another account.
   if (body.reasonCode === 'not_your_wallet')
     return {
       code: 'not_your_wallet',
-      message: reason || 'This session has not proven control of that wallet, so the backend will not prepare or relay a call from it.',
+      message: reason || 'You have not proved that this wallet is yours, so our service will not prepare or send anything from it.',
     }
   const raw = body.code ?? (body.outcome === 'refused' ? 'refused' : body.outcome === 'failed' ? 'failed' : undefined)
   const code: FailureCode = raw && KNOWN_CODES.has(raw) ? (raw as FailureCode) : status >= 500 ? 'unreachable' : 'failed'
@@ -274,7 +274,7 @@ function failureFromBody(status: number, body: FailBody, network: string): Vault
 
 function defaultMessage(code: FailureCode, status: number): string {
   if (code === 'unreachable') return 'Our server is waking up or briefly unavailable.'
-  return `The request was refused (HTTP ${status}).`
+  return `Our service refused the request (${status}).`
 }
 
 /** "0.0012345" XLM from stroops, trailing zeros trimmed. */
@@ -316,12 +316,12 @@ async function walletPreflight(input: { network: string; source: string }) {
     throw new OwnerActionError({
       code: 'wallet_network_unknown',
       message:
-        'This wallet does not report which network it is on, so we cannot confirm it is on testnet. Use Freighter, or a wallet that reports its network.',
+        'This wallet does not say which network it is on, so we cannot tell test money from real money. Use Freighter, or a wallet that says it.',
     })
   if (reading.network !== input.network)
     throw new OwnerActionError({
       code: 'wrong_network',
-      message: `${signer.walletName || 'Your wallet'} is on ${reading.network ? stellarNetworkLabel(reading.network) : 'a network that is neither testnet nor pubnet'}; this vault is on ${stellarNetworkLabel(input.network)}.`,
+      message: `${signer.walletName || 'Your wallet'} is on ${reading.network ? stellarNetworkLabel(reading.network) : 'a network we do not know'}; this vault is on ${stellarNetworkLabel(input.network)}.`,
       walletNetwork: reading.network,
       targetNetwork: input.network,
     })
@@ -362,12 +362,12 @@ export async function prepareOwnerAction(input: OwnerActionInput): Promise<Prepa
       timeoutMs: 60_000,
     })
   } catch {
-    throw new OwnerActionError({ code: 'unreachable', message: 'The backend did not answer the prepare request. Nothing was signed.' })
+    throw new OwnerActionError({ code: 'unreachable', message: 'Our service did not answer. Nothing was signed.' })
   }
   const prep = await readJson<PrepareOk | FailBody>(pres)
   if (!pres.ok || (prep as PrepareOk).ok !== true) throw new OwnerActionError(failureFromBody(pres.status, prep as FailBody, input.network))
   const ready = prep as PrepareOk
-  if (!ready.xdr) throw new OwnerActionError({ code: 'failed', message: 'The server prepared no transaction to sign.' })
+  if (!ready.xdr) throw new OwnerActionError({ code: 'failed', message: 'Our service gave us nothing to sign.' })
   // What the backend says it built must be what was asked for. This checks the backend's own
   // account of the envelope, not the envelope's bytes: the wallet prompt is where the decoded
   // call itself is shown before anything is signed.
@@ -379,13 +379,13 @@ export async function prepareOwnerAction(input: OwnerActionInput): Promise<Prepa
   if (echoed.some(([got, want]) => got !== undefined && got !== want))
     throw new OwnerActionError({
       code: 'failed',
-      message: 'The prepared transaction does not match what you asked for (contract, action or source), so nothing was sent to the wallet.',
+      message: 'What our service prepared does not match what you asked for (vault, action or account), so nothing was sent to the wallet.',
     })
   const passphrase = ready.networkPassphrase ?? stellarPassphraseFor(input.network)
   if (!passphrase || passphrase !== stellarPassphraseFor(input.network))
     throw new OwnerActionError({
       code: 'wrong_network',
-      message: `The prepared transaction is not for ${stellarNetworkLabel(input.network)}, so nothing was sent to the wallet.`,
+      message: `What our service prepared is not for ${stellarNetworkLabel(input.network)}, so nothing was sent to the wallet.`,
       targetNetwork: input.network,
     })
   return {
@@ -445,7 +445,7 @@ export async function signAndSubmit(
     // make someone sign a second payment for one that already landed.
     throw new OwnerActionError({
       code: 'unreachable',
-      message: 'The submit request did not come back, so we cannot tell whether the transaction was broadcast. Read the vault again before you retry.',
+      message: 'We got no answer after sending it, so we cannot tell whether it went out. Read the vault again before you try again.',
     })
   }
   const out = await readJson<SubmitBody>(sres)
@@ -460,7 +460,7 @@ export async function signAndSubmit(
       txHash: hash,
       explorerUrl: out.explorerUrl,
       summary: prepared.summary,
-      reason: 'Submitted, not in a ledger yet.',
+      reason: 'It was sent and is not confirmed yet.',
       network: input.network,
     }
   throw new OwnerActionError(failureFromBody(sres.status, out, input.network))
@@ -476,5 +476,5 @@ export async function ownerAction(input: OwnerActionInput): Promise<OwnerActionR
 export const STEP_LABEL: Record<OwnerActionStep, string> = {
   preparing: 'Preparing',
   signing: 'Waiting for your wallet',
-  submitting: 'Submitting',
+  submitting: 'Sending',
 }

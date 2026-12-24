@@ -27,7 +27,7 @@ export const BALANCE_NEEDED_ABOUT = 'about 0.06 USDC'
 export const AGENT_PAYMENT_FEE_AT_MOST = 'about 0.006 USDC'
 
 export const WHAT_IS_A_VAULT =
-  'A vault is a small contract that holds USDC for your agent. Your agent can spend from it only within the limits you set here. While you hold the account that owns it, you can freeze it or take the USDC back at any time.'
+  'A vault is a locked box that holds USDC for your agent. It is a small program on the network, not an account with us. Your agent can spend from it only within the limits you set here. While you hold the account that owns it, you can freeze it or take the USDC back at any time.'
 
 /**
  * Said at the second confirmation and at step 2 of the setup, the place an owner can stop: why a deploy alone never counts.
@@ -39,7 +39,7 @@ export const COUNTS_ONCE_END_DATE = 'A vault counts on /proof/arc only on Arc Ma
 export const CONFIRMATIONS: readonly { title: string; does: string; cost: string }[] = [
   {
     title: 'Create your vault',
-    does: 'Puts your own vault contract on the network, with your account as its owner. No USDC goes into it yet.',
+    does: 'Puts your own vault on the network, with your account as its owner. No USDC goes into it yet.',
     cost: `Network fee: ${DEPLOY_FEE_ABOUT}.`,
   },
   {
@@ -70,31 +70,31 @@ export const OWNER_KEY_LINE =
 export const AGENT_KEY_CAN = "The agent's key is a separate address your agent signs with. It can do one thing: pay from the vault, within your limits, until its end date."
 
 export const AGENT_KEY_CANNOT =
-  'It cannot change the limits, unfreeze the vault, replace itself or go over the limits. It can pay any address. The contract can limit it to a list of addresses you approve, but this page cannot add addresses to that list yet, so plan on any address. So if it leaks, whoever holds it can spend up to your daily limit every day, until you freeze the vault, replace the key, the key ends or the vault is empty. The day resets at 00:00 UTC, so up to twice the limit can go within seconds around that time.'
+  'It cannot change the limits, unfreeze the vault, replace itself or go over the limits. It can pay any address. The vault can limit it to a list of addresses you approve, but this page cannot add addresses to that list yet, so plan on any address. So if it leaks, whoever holds it can spend up to your daily limit every day, until you freeze the vault, replace the key, the key ends or the vault is empty. The day resets at 00:00 UTC, so up to twice the limit can go within seconds around that time.'
 
 /** Beside the field where the owner picks the daily limit: this is the number they size for a leak. */
 export const DAILY_LIMIT_TWICE = 'Around that reset up to twice this can go within seconds, so set it to half the most you would accept losing quickly.'
 
 /** A cap change is not a stop: it undoes nothing and the new cap opens again at the reset. */
-export const LOWERING_THE_CAP = 'Lowering it does not undo what was already spent today, and the new cap applies again after 00:00 UTC. To stop the agent now, freeze the vault.'
+export const LOWERING_THE_CAP = 'Lowering it does not undo what was already spent today, and the new limit applies again after 00:00 UTC. To stop the agent now, freeze the vault.'
 
 /**
  * The agent's day and the owner's payments share one counter on the vault. An owner payment comes from
  * the approval on this page or from the owner's own tools, so the sentence names the wallet and not a
  * button. Withdrawals are outside the counter.
  */
-export const OWNER_PAYMENT_COUNTS = "If your agent hands you a payment to approve and you send it from your wallet (the contract calls it ownerPay), it counts toward the agent's day and can stop the agent until 00:00 UTC, unless you raise the cap. A withdrawal does not count."
+export const OWNER_PAYMENT_COUNTS = "If your agent hands you a payment to approve and you send it from your wallet, it counts toward the agent's day and can stop the agent until 00:00 UTC, unless you raise the limit. A withdrawal does not count."
 
 /** The operator pays for its own pay() call, so a funded vault is not yet an agent that can pay. */
 export const AGENT_KEY_FEES = `The agent's key pays a network fee for each payment, in USDC, from its own balance on this network. The vault's USDC cannot pay that fee. Send the agent's key a small amount: ${AGENT_PAYMENT_FEE_AT_MOST} covers one payment at today's fee.`
 
-export const REVIEW_LINE = 'This contract has had internal reviews and no outside audit. Those reviews were AI-assisted. A bug could lose what you put in. Put in only what you can afford to lose.'
+export const REVIEW_LINE = "The vault's code has had internal reviews and no outside audit. Those reviews were AI-assisted. A bug could lose what you put in. Put in only what you can afford to lose."
 
 /** What each way of failing means, and what to do. Every one is true at every step of the setup. */
 export const IF_A_STEP_FAILS: readonly { when: string; then: string }[] = [
   { when: 'You pressed decline', then: 'Nothing was sent and nothing was spent. Press the button again when you are ready.' },
   { when: 'Your wallet showed an error', then: "Look at its activity list first. If nothing is there, nothing was sent, and this page offers a way to try again. If the transaction is there, do not send it again. Wait for it: this page checks every few seconds and carries on when it lands." },
-  { when: 'You reloaded the page or closed the tab', then: 'Your place is saved in this browser. Open this page again. If your setup does not show, press Deploy a vault you own and it carries on. A phone wallet may need connecting again.' },
+  { when: 'You reloaded the page or closed the tab', then: 'Your place is saved in this browser. Open this page again. If your setup does not show, press Set up a vault you own and it carries on. A phone wallet may need connecting again.' },
   { when: 'The page keeps waiting and nothing seems to happen', then: "Open your wallet and look at its activity list. Do not sign a new transaction until you have looked: the first one may still go through." },
   { when: 'A transaction failed on the network', then: 'Its network fee is spent. The USDC you meant to send is still in your wallet. The page says what to do next.' },
   { when: 'Your vault exists but you stopped before step 2', then: "Come back and finish step 2 before you put USDC in. Until then the agent's key has no end date, and the vault does not count on /proof/arc." },
@@ -109,7 +109,7 @@ export const WRONG_ACCOUNT = "Your wallet is on a different account. Pick the ow
 
 /** Said beside a prepared write, while the wallet's own screen is what the person is about to trust. */
 export const WALLET_MAY_REPRICE =
-  'Your wallet shows this call and asks you to confirm it. It may show a different network fee from the one here, because some wallets set their own. Arc needs a max fee of at least 20 gwei (gwei is the tiny unit wallets use for this fee). If your wallet shows less, raise it before you confirm, or Arc drops the transaction without telling anyone.'
+  'Your wallet shows what you are about to sign and asks you to confirm it. It may show a different network fee from the one here, because some wallets set their own. Arc needs a max fee of at least 20 gwei (gwei is the tiny unit wallets use for this fee). If your wallet shows less, raise it before you confirm, or Arc drops the transaction without telling anyone.'
 
 /** The strip's button that asks the wallet which accounts this site may see. */
 export const USE_ANOTHER_ACCOUNT = 'Use another account'

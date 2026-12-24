@@ -60,6 +60,7 @@ for (const chunk of objects) {
 /** path, changefreq, priority. Ordered by how much we want them crawled. */
 const STATIC = [
   ['/', 'weekly', '1.0'],
+  ['/how-it-works', 'monthly', '0.9'],
   ['/faq', 'monthly', '0.8'],
   ['/blog', 'weekly', '0.8'],
   ['/tr/blog', 'weekly', '0.8'],

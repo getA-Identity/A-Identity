@@ -14,33 +14,17 @@ import { CHAIN_SETTLEMENT_PAUSED, type Chain } from './chains.ts'
 export const onNetworkList = (c: Chain): boolean => c.status === 'live' || c.status === 'beta'
 
 /**
- * What one network row can honestly say under its status badge.
+ * What one network row can honestly say about that network, in plain words.
  *
- * Every non-Arc row used to read "no live agents yet", which was false for the three chains
- * carrying real registries and real agents. We do not have a per-chain agent count (an
- * ERC-8004 registry is not enumerable), so the row states what the chain registry does know:
- * which canonical ERC-8004 addresses it lists for that chain, and the token of a settlement
- * rail it declares there. An absent key means the chain registry lists no canonical ERC-8004
- * address here, not that none is deployed. So a row with neither claims no absence: the
- * fallback says only that we read there.
+ * It states what the chain registry does know: whether there is a public list of agents
+ * (ERC-8004 identity) and of ratings (reputation), and in which money we take payment there. An
+ * absent key means our registry lists no address, not that none exists, so a row with neither
+ * claims no absence. A rail of ours that sells nothing today says since when, instead of
+ * reading as open (Arbitrum One since 2026-11-11).
  */
-export function registryLine(c: Chain): string {
-  const parts = [
-    c.registries.identity && 'identity',
-    c.registries.reputation && 'reputation',
-    c.registries.validation && 'validation',
-  ].filter((p): p is string => Boolean(p))
-  // Both halves are derived from the registry: a chain says what it carries, this line does
-  // not guess. A declared rail that sells nothing today says so, with the day it paused,
-  // instead of "settles in" (Arbitrum One since 2026-11-11).
+export function networkSays(c: Chain): string {
   const paused = CHAIN_SETTLEMENT_PAUSED[c.id]
-  const settles = paused
-    ? `${paused.symbol} rail paused since ${paused.since}`
-    : c.settlementSymbol
-      ? `settles in ${c.settlementSymbol}`
-      : ''
-  if (parts.length === 0) return settles || 'read side only'
-  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
-  const registries = `${list} registr${parts.length === 1 ? 'y' : 'ies'} live`
-  return settles ? `${registries}, ${settles}` : registries
+  const pays = paused ? `Our payments in ${paused.symbol} here are paused since ${paused.since}.` : c.settlementSymbol ? `We take payment in ${c.settlementSymbol} here.` : ''
+  const ids = c.registries.identity ? (c.registries.reputation ? 'Agents have public IDs and ratings here.' : 'Agents have public IDs here.') : ''
+  return [ids, pays].filter(Boolean).join(' ') || 'We only read here.'
 }

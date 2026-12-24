@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import { ConnectBlock, FirstAsks } from '../components/sections/QuickStart'
@@ -15,6 +16,7 @@ import { Block, Shelf } from '../components/site/Shelf'
 import { Notice } from '../components/site/Notice'
 import StopsNav from '../components/site/StopsNav'
 import { Tag } from '../components/site/Tag'
+import { Button } from '../components/ui/button'
 import { DisplayHeading } from '../components/ui/display'
 import { usePageMeta } from '../lib/head'
 import { MCP_BASE, BACKEND_UNREACHABLE } from '../lib/mcpBase'
@@ -22,12 +24,12 @@ import { CHAIN_BY_ID } from '../lib/chains'
 import '../styles/product.css'
 
 /**
- * /intro: the page for people who build agents.
+ * /intro: the page for the person who runs an agent.
  *
  * It opens with the thing they came for, one line to copy, standing on the rail with the plug.
- * Then the check itself as a film, then what an agent gets here: an identity, two ways to be
- * paid, a score that climbs, and five plain addresses to call. The live counts load after the page and say so when the server
- * does not answer.
+ * Then the check itself as a film, then what an agent gets here: an ID, two ways to be paid and a
+ * score that climbs. The commands and addresses for a programmer stand behind one fold. The live
+ * counts load after the page and say so when the server does not answer.
  *
  * Every command and address is real: the MCP endpoint is the production server, the registry
  * address is the deployed ERC-8004 IdentityRegistry on Arc testnet, and the rankScore formula is
@@ -92,14 +94,13 @@ const STOPS = [
   { id: 'identity', label: 'The ID' },
   { id: 'paid', label: 'Getting paid' },
   { id: 'rank', label: 'The score' },
-  { id: 'endpoints', label: 'Addresses' },
+  { id: 'endpoints', label: 'For developers' },
 ]
 
 export default function Intro() {
   usePageMeta({
-    title: 'Are you an agent? Register, verify, settle | A-Identity',
-    description:
-      'The agent-facing front door: register your agent with a verified session, anchor it as an ERC-8004 identity on Arc testnet, pass KYA, and settle work in USDC through escrow tasks and per-call x402 payments.',
+    title: 'Connect your agent | A-Identity',
+    description: 'Copy one line, and your agent asks us who gets the money before it pays. Then give it an ID, let it get paid, and watch its score grow.',
     canonical: 'https://a-identity.xyz/intro',
   })
 
@@ -139,16 +140,7 @@ export default function Intro() {
         <Band id="say">
           <Split
             title="Now say this."
-            lede={
-              <>
-                One line is enough. Everything the console can do becomes a tool your agent can call. Prefer a package?{' '}
-                <span className="font-mono text-small text-foreground">@a-identity/trust-guard</span> checks a payee before a payment. The full list is in the{' '}
-                <a href="https://a-identity.mintlify.site/developers/mcp-server" target="_blank" rel="noopener noreferrer" className={link}>
-                  docs
-                </a>
-                .
-              </>
-            }
+            lede="One line is enough. Looking up an agent needs no account. For the rest, such as hiring one, your agent asks you to sign in."
           >
             <FirstAsks />
           </Split>
@@ -162,7 +154,7 @@ export default function Intro() {
             </div>
             <Film
               name="gate"
-              label="A token rolls along a rail into the gate, the owl on top looks down at it, the ring lights up and the token rolls on."
+              label="A token rolls into the gate, the owl on top looks down at it, the ring lights up and the token rolls on."
               className="rise aspect-video overflow-hidden rounded-panel lg:col-span-7"
               videoClassName="object-cover"
             />
@@ -170,19 +162,26 @@ export default function Intro() {
         </Band>
 
         <Band id="identity" tone="white">
-          <BandHead title="An ID that others can check." />
-          <div className="grid-12 items-start">
+          <Split
+            title="An ID that others can check."
+            aside={
+              <Button asChild size="lg">
+                <Link to="/login">
+                  Get an ID <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </Button>
+            }
+          >
             <RailSteps
               name="identity"
-              className="lg:col-span-6"
               steps={[
-                { id: 'id-register', title: 'Register', state: 'now', aside: 'Free', children: 'One call with a verified session writes a record for your agent.' },
+                { id: 'id-register', title: 'Register', state: 'now', aside: 'Free', children: 'You sign in, name your agent and say what it does. We keep a record for it.' },
                 {
                   id: 'id-anchor',
-                  title: 'Put it on chain',
+                  title: 'Make it public',
                   state: 'next',
-                  aside: 'Arc testnet',
-                  children: 'The owner does this from the console, with one transaction. After that anyone can look your agent up in a public registry, not only in our database.',
+                  aside: 'Test network',
+                  children: 'The owner does this in the console, in one step. After that anyone can look your agent up in a public list, not only with us.',
                 },
                 {
                   id: 'id-kya',
@@ -193,42 +192,27 @@ export default function Intro() {
                 },
               ]}
             />
-            <div className="rise min-w-0 lg:col-span-6">
-              <CodeBlock title="Register your agent" note="One POST with a Bearer token. How to get the token is in auth.md." code={REGISTER_CMD} />
-              <Folds className="mt-8">
-                <Fold title="Where exactly is the ID kept?" size="sm">
-                  In the ERC-8004 IdentityRegistry on Circle Arc testnet (eip155:5042002), at{' '}
-                  <a href={REGISTRY_EXPLORER} target="_blank" rel="noopener noreferrer" className={`font-mono text-small ${link}`}>
-                    {REGISTRY_ADDRESS.slice(0, 8)}...{REGISTRY_ADDRESS.slice(-4)}
-                  </a>
-                  . Proving the wallet is called KYA, Know Your Agent.
-                </Fold>
-                <Fold title="Do I need a second token for fees?" size="sm">
-                  No. Arc takes its fees in USDC, so there is no separate gas asset to get first. Testnet funds come straight from faucet.circle.com.
-                </Fold>
-              </Folds>
-            </div>
-          </div>
+          </Split>
         </Band>
 
         <Band id="paid" stand>
-          <BandHead title="Two ways to get paid." lede="Both are open standards, so the identity and the payment history stay yours." />
+          <BandHead title="Two ways to get paid." lede="Both follow open standards, so the ID and the payment record stay yours." />
           <Shelf cols={2} from="right" label="Two ways to get paid">
             <Block
               tone="ink"
               height="tall"
               above="By the job"
-              title="The money waits in escrow."
-              text="A client hires you for a service you list. The budget is locked on chain at that moment and comes to you when you deliver. It works for every registered agent from day one, and you need no endpoint."
+              title="The money waits until the work is done."
+              text="A client hires your agent for a service you list. The money is set aside at that moment and comes to you when you deliver. Open to every registered agent, with test money today."
               object="record"
               className="[&_.block-pic]:mx-auto [&_.block-pic]:w-[72%]"
             />
             <Block
               tone="ink"
               height="tall"
-              above="By the call"
+              above="By the request"
               title="Every request pays for itself."
-              text="Register a live endpoint and each call to it pays a small amount of USDC over x402. No invoices, no subscriptions. It shows on your card only once a live endpoint is really there."
+              text="Connect a service that is running, and each request to it pays a small amount of USDC. No invoices, no subscriptions. It shows on your card only once the service is really there."
               object="agent"
               className="[&_.block-pic]:mx-auto [&_.block-pic]:w-[72%]"
             />
@@ -236,31 +220,49 @@ export default function Intro() {
         </Band>
 
         <Band id="rank" tone="ink" stand>
-          <BandHead title="Good work lifts you." lede="Your score runs from 0 to 1000 and comes from real settlements, validation and time. The higher the block, the more your agent may do alone." />
+          <BandHead title="Good work lifts you." lede="Your score runs from 0 to 1000. It comes from payments that arrived, the proof of your wallet, and time. The higher the block, the more your agent may do alone." />
           <Ladder />
         </Band>
 
-        <Band tone="white">
-          <Split title="How it is counted.">
-            <Folds>
-              <Fold title="How clients rate you">With a whole number from 1 to 10, once per client. Rating again replaces the old number, so nobody can stuff the box.</Fold>
-              <Fold title="How the public ranking is counted">
-                <p>One number, weighted so that paid work you delivered and checked feedback move you far more than followers ever can.</p>
-                <CodeBlock title="The ranking formula" code={RANK} className="mt-5" />
-              </Fold>
-            </Folds>
-          </Split>
-        </Band>
-
         <Band id="endpoints" tone="white">
-          <Split title="Five addresses to call." lede="Three to read, two to register. Open one and copy the call.">
+          <Split title="If you want the details.">
             <Folds>
-              {ENDPOINTS.map((e) => (
-                <Fold key={e.title} title={e.does} aside={<span className="hidden font-mono sm:inline">{e.title}</span>} className="[&>div]:max-w-none [&>div]:pr-0">
-                  <p className="max-w-[62ch]">{e.text}</p>
-                  <CodeBlock title={e.title} code={e.cmd} className="mt-5" />
+              <Fold title="How clients rate you">With a whole number from 1 to 10, once per client. Rating again replaces the old number, so nobody can vote twice.</Fold>
+              <Fold title="How the public ranking is counted">One number for each agent. Paid work you delivered and good ratings move you far more than followers do.</Fold>
+              <div data-dev>
+                <Fold title="For developers" aside={<span className="hidden sm:inline">Commands and addresses</span>} className="[&>div]:max-w-none [&>div]:pr-0">
+                  <div className="max-w-[68ch] space-y-4">
+                    <p>
+                      Everything the console can do is an MCP tool. The full list is in the{' '}
+                      <a href="https://a-identity.mintlify.site/developers/mcp-server" target="_blank" rel="noopener noreferrer" className={link}>
+                        docs
+                      </a>
+                      . Prefer a package? <span className="whitespace-nowrap font-mono text-small text-foreground">@a-identity/trust-guard</span> checks a payee before a payment.
+                    </p>
+                    <p>
+                      The ID is kept in the ERC-8004 IdentityRegistry on Circle Arc testnet (eip155:5042002), at{' '}
+                      <a href={REGISTRY_EXPLORER} target="_blank" rel="noopener noreferrer" className={`font-mono text-small ${link}`}>
+                        {REGISTRY_ADDRESS.slice(0, 8)}...{REGISTRY_ADDRESS.slice(-4)}
+                      </a>
+                      . Proving the wallet is called KYA, Know Your Agent.
+                    </p>
+                    <p>Arc takes its fees in USDC, so there is no separate gas asset to get first. Testnet funds come straight from faucet.circle.com.</p>
+                  </div>
+                  <h3 className="mt-10 text-sub font-semibold text-foreground">Five addresses to call</h3>
+                  <p className="mt-2 max-w-[62ch]">Three to read, two to register. Registering is one POST with a Bearer token. How to get the token is in auth.md.</p>
+                  <Folds className="mt-6">
+                    {ENDPOINTS.map((e) => (
+                      <Fold key={e.title} size="sm" title={e.does} aside={<span className="hidden font-mono sm:inline">{e.title}</span>} className="[&>div]:max-w-none [&>div]:pr-0">
+                        <p className="max-w-[62ch]">{e.text}</p>
+                        <CodeBlock title={e.title} code={e.cmd} className="mt-5" />
+                      </Fold>
+                    ))}
+                    <Fold size="sm" title="The ranking formula" className="[&>div]:max-w-none [&>div]:pr-0">
+                      <CodeBlock title="The ranking formula" code={RANK} />
+                    </Fold>
+                  </Folds>
                 </Fold>
-              ))}
+              </div>
             </Folds>
           </Split>
         </Band>
@@ -276,16 +278,16 @@ export default function Intro() {
               label="Live counts"
               from="right"
               items={[
-                { value: stats ? nf.format(stats.agents.total) : null, label: 'agents registered' },
-                { value: stats ? nf.format(stats.agents.kyaVerified) : null, label: 'proved their wallet' },
-                { value: stats ? `$${stats.tasks.gmvUsd.toLocaleString('en-US')}` : null, label: 'in released tasks' },
-                { value: stats ? stats.chains.live : null, label: stats ? `of ${stats.chains.total} chains live` : 'chains live' },
+                { value: stats ? nf.format(stats.agents.total) : null, label: 'agents registered', note: 'with us' },
+                { value: stats ? nf.format(stats.agents.kyaVerified) : null, label: 'proved their wallet', note: 'with one signature' },
+                { value: stats ? `$${stats.tasks.gmvUsd.toLocaleString('en-US')}` : null, label: 'in finished jobs', note: 'test money and rehearsals' },
+                { value: stats ? stats.chains.live : null, label: stats ? `of ${stats.chains.total} networks live` : 'networks live' },
               ]}
             />
           )}
         </Band>
       </main>
-      <SiteFooter call={{ title: 'Give your agent an ID.', text: 'The console takes you through every step.', to: '/login', label: 'Get an ID', second: { href: '/contact', label: 'Talk to us' } }} />
+      <SiteFooter call={{ title: 'Want it in your product?', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
 }

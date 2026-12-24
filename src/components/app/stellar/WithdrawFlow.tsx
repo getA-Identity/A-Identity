@@ -16,13 +16,13 @@ import {
   STEP_LABEL,
   type PreparedOwnerAction,
 } from '../../../lib/stellar/vault'
-import { ACCOUNT_ID, CONTRACT_ID, networkWord, parseAmount, type Amount } from '../../../lib/stellar/vault-read'
+import { ACCOUNT_ID, CONTRACT_ID, parseAmount, type Amount } from '../../../lib/stellar/vault-read'
 import FailureNotice from './FailureNotice'
 import type { Receipt } from './TxReceipt'
 import { receiptOf, useOwnerRun } from './useOwnerRun'
 import { Button } from '../../ui/button'
 import { Mono } from './bits'
-import { INPUT, INPUT_MONO, LABEL, NOTE, WELL } from './look'
+import { INPUT, INPUT_MONO, LABEL, moneyWord, NOTE, WELL } from './look'
 
 export default function WithdrawFlow({
   network,
@@ -84,7 +84,7 @@ export default function WithdrawFlow({
     }
     const dest = to.trim()
     if (!ACCOUNT_ID.test(dest) && !CONTRACT_ID.test(dest)) {
-      setInvalid('The destination must be a Stellar account (G..., 56 characters) or a contract (C...).')
+      setInvalid('Enter a Stellar address. It starts with G or C and is 56 characters long.')
       return
     }
     setInvalid(null)
@@ -127,7 +127,7 @@ export default function WithdrawFlow({
             </div>
             <div>
               <dt className="text-small text-foreground/75">Network fee (paid by your account)</dt>
-              <dd className="mt-0.5 text-foreground">{prepared.feeXlm ? `${prepared.feeXlm} XLM` : 'Shown in your wallet prompt'}</dd>
+              <dd className="mt-0.5 text-foreground">{prepared.feeXlm ? `${prepared.feeXlm} XLM` : 'Your wallet shows it'}</dd>
             </div>
             <div className="sm:col-span-2">
               <dt className="text-small text-foreground/75">To</dt>
@@ -137,7 +137,7 @@ export default function WithdrawFlow({
               </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-small text-foreground/75">From vault, on Stellar {networkWord(network)}</dt>
+              <dt className="text-small text-foreground/75">From this vault on Stellar, {moneyWord(network)}</dt>
               <dd className="mt-0.5">
                 <Mono>{contract}</Mono>
               </dd>
@@ -145,11 +145,11 @@ export default function WithdrawFlow({
           </dl>
           {prepared.restoreNeeded && (
             <p className={`${NOTE.careful} mt-5`}>
-              A restore is included: part of this vault's state was archived, so this transaction also restores it. That is why the fee
-              is higher than usual. Nothing the vault holds was lost.
+              Part of this vault was asleep because nobody used it for a long time. This withdrawal wakes it, so the fee is higher than
+              usual. Nothing in the vault was lost.
             </p>
           )}
-          {prepared.summary && <p className="mt-4 text-small text-foreground/75">Prepared call: {prepared.summary}</p>}
+          {prepared.summary && <p data-dev className="mt-4 text-small text-foreground/75">For developers, the prepared call: {prepared.summary}</p>}
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <Button
               onClick={confirm}
@@ -205,7 +205,7 @@ export default function WithdrawFlow({
         </div>
         <div className="min-w-0">
           <label htmlFor={toId} className={LABEL}>
-            Destination (defaults to your owner account)
+            Where it goes (your owner account, unless you change it)
           </label>
           <input
             id={toId}
@@ -228,8 +228,7 @@ export default function WithdrawFlow({
         </Button>
       </form>
       <p className="text-small text-foreground/75">
-        Review prepares the exact call and checks that the destination can hold {sym}. Nothing is signed until you confirm on the next
-        screen.
+        Review checks that the receiver can hold {sym}. Nothing is signed until you confirm on the next screen.
       </p>
       {invalid && (
         <p role="alert" className="text-small font-medium text-danger">

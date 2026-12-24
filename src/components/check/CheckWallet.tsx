@@ -5,6 +5,7 @@ import { ALGORAND_WALLETS, algorandWalletError, connectAlgorand, reconnectAlgora
 import type { PayWallet } from '../../lib/algorand/purchase'
 import { fetchUsdcHolding, formatUsdc, holdingUsdc } from '../../lib/algorand/x402pay'
 import type { WalletSigner } from '../../lib/wallet/types'
+import { useFocusTrap } from '../../hooks/useFocusTrap'
 import { shortAddress } from './format'
 import { CheckWalletContext, useCheckWallet, type Balance, type CheckWallet } from './walletContext'
 
@@ -209,19 +210,9 @@ function WalletList({
   onClose: () => void
 }) {
   // The keyboard starts inside the list, not on the page behind it, and goes back where it was.
+  // While a wallet is asked, its own window can lie over this one, and Tab belongs to that window.
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null
-    box.current?.focus()
-    return () => before?.focus?.()
-  }, [])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useFocusTrap(true, box, { onClose, first: box, free: busy !== null, lockScroll: false })
   const busyName = ALGORAND_WALLETS.find((w) => w.id === busy)?.name
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" onClick={onClose}>

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import ChainLogo from '../components/app/ChainLogo'
 import PaymentTrack, { PaymentRow, type Payment } from '../components/proof/PaymentTrack'
-import { Chip, EveryNetwork, Fact, OutLink, Stop, Waiting, linkClass, tapRow } from '../components/proof/parts'
+import { Chip, EveryNetwork, Fact, ForDevelopers, OutLink, Stop, Waiting, linkClass, tapRow } from '../components/proof/parts'
+import { bought, plainOf } from '../components/proof/words'
 import SiteFooter from '../components/sections/SiteFooter'
 import { Band, nth } from '../components/site/Band'
 import { Figures } from '../components/site/Figures'
@@ -18,7 +19,6 @@ import { apiFetch } from '../lib/api'
 import { CHAIN_BY_ID } from '../lib/chains'
 import { ago, short } from '../lib/format'
 import { usePageMeta } from '../lib/head'
-import { BACKEND_UNREACHABLE } from '../lib/mcpBase'
 
 /**
  * /celo-proof: the Celo settlement log, verbatim, for judges who verify before they trust.
@@ -34,7 +34,9 @@ import { BACKEND_UNREACHABLE } from '../lib/mcpBase'
  * own traffic is not a proof page. Judges doing manual sybil review are the audience.
  *
  * The page opens with three numbers on the rail, then whose money it was, as two lengths of one
- * line, then the log: the newest eight as tokens on a rail and the rest behind one line.
+ * line, then the log: the newest eight as tokens on a rail and the rest behind one line. These
+ * floors are for a buyer and speak plainly. The configuration, the raw answers and how a row is
+ * counted stand in the part for developers.
  *
  * While loading the numbers show placeholders. Fetches go through apiFetch, which retries a
  * sleeping free-tier backend through its cold start with wake pings, so the first
@@ -114,9 +116,10 @@ const FIRST_ROWS = 8
 
 const STOPS: PageStop[] = [
   { id: 'whose', label: 'Whose money' },
-  { id: 'log', label: 'The log' },
-  { id: 'rail', label: 'Where it is paid' },
-  { id: 'elsewhere', label: 'Check it elsewhere' },
+  { id: 'log', label: 'Every payment' },
+  { id: 'rail', label: 'Where the money goes' },
+  { id: 'elsewhere', label: 'Check us elsewhere' },
+  { id: 'developers', label: 'For developers' },
 ]
 
 /** One row of the log. Our own rows say so in words: labeled, not hidden. */
@@ -126,7 +129,7 @@ function paymentOf(r: CeloSettlement, i: number): Payment {
   return {
     key: `${r.tx ?? r.ts}-${i}`,
     amount: `${usd(r.amountUsd ?? 0)} USDC`,
-    what: `for ${r.tool}`,
+    what: `for ${bought(r.tool)}`,
     when,
     chips: (r.internal || r.payer) && (
       <>
@@ -135,18 +138,18 @@ function paymentOf(r: CeloSettlement, i: number): Payment {
             from <span className="font-mono">{short(r.payer, 4)}</span>
           </span>
         )}
-        {r.internal && <Chip tone="warn">internal</Chip>}
+        {r.internal && <Chip tone="warn">our own</Chip>}
       </>
     ),
     link:
       r.tx && CELO_EXPLORER ? (
-        <OutLink href={`${CELO_EXPLORER}/tx/${r.tx}`} className={tapRow}>{short(r.tx, 4)}</OutLink>
+        <OutLink href={`${CELO_EXPLORER}/tx/${r.tx}`} mono={false} className={tapRow} label={`Receipt: ${usd(r.amountUsd ?? 0)} for ${bought(r.tool)}${when ? `, ${when}` : ''}`}>Receipt</OutLink>
       ) : r.tx ? (
         <span className="font-mono">{short(r.tx, 4)}</span>
       ) : (
-        'no transaction recorded'
+        'no receipt recorded'
       ),
-    said: `${usd(r.amountUsd ?? 0)} for ${r.tool}${when ? `, ${when}` : ''}${r.internal ? ', internal' : ''}. Show its receipt.`,
+    said: `${usd(r.amountUsd ?? 0)} for ${bought(r.tool)}${when ? `, ${when}` : ''}${r.internal ? ', our own' : ''}. Show its receipt.`,
   }
 }
 
@@ -162,9 +165,9 @@ function Elsewhere({ link, i = 0, children }: { link: ReactNode; i?: number; chi
 
 export default function CeloProof() {
   usePageMeta({
-    title: 'Celo settlement proof, live and verifiable | A-Identity',
+    title: 'Every payment on Celo, with receipts | A-Identity',
     description:
-      'Live x402 settlement proof on Celo: totals, per-tool breakdown and recent settlements, with internal traffic labeled instead of hidden. Read verbatim from the public API; every number is verifiable on-chain.',
+      'Every payment for our checks on Celo, one by one: how much, when, whose money it was, and a receipt anyone can open. Our own payments are marked, not hidden.',
     canonical: 'https://a-identity.xyz/celo-proof',
   })
 
@@ -241,7 +244,7 @@ export default function CeloProof() {
         <PageStage
           tone="ink"
           title="Celo payments, one by one."
-          lede="The live x402 settlement log for our Celo rail, as the backend keeps it. Our own traffic is labeled, not hidden, and a zero is a real zero."
+          lede="Every payment for our checks on Celo, read live. Our own are marked, not hidden, and a zero is a real zero."
           above={<EveryNetwork />}
           prop={{ object: 'record' }}
         >
@@ -252,7 +255,7 @@ export default function CeloProof() {
         </PageStage>
         <StopsNav stops={STOPS} />
 
-        <Band stand label="The log in numbers">
+        <Band stand label="The payments in numbers">
           {/* Shown only when no snapshot has ever arrived: a failed refresh keeps the last good read. */}
           {failure && !proof && (
             <Notice
@@ -265,16 +268,16 @@ export default function CeloProof() {
               }
             >
               {failure === 'missing'
-                ? 'The backend is up, but its Celo endpoints have not shipped yet. This page starts reading them the moment they deploy; nothing on it is faked in the meantime.'
-                : BACKEND_UNREACHABLE}
+                ? 'Our service answered, but it does not offer this list yet. The page starts reading it as soon as it does. Nothing here is made up in the meantime.'
+                : 'Our service could not be reached just now. It may be waking up, which can take up to a minute.'}
             </Notice>
           )}
           <Figures
-            label="The log in numbers"
+            label="The payments in numbers"
             items={[
-              { tone: 'accent', value: p ? nf.format(p.totalSettlements ?? 0) : noAnswer, label: 'payments settled', note: split ? `${nf.format(split.own)} from our own wallets, ${nf.format(split.others)} from other wallets` : undefined },
-              { value: p ? usd(p.totalUsd ?? 0) : noAnswer, label: 'paid through x402 on Celo' },
-              { value: p ? nf.format(byTool.length) : noAnswer, label: 'tools paid for' },
+              { tone: 'accent', value: p ? nf.format(p.totalSettlements ?? 0) : noAnswer, label: 'payments', note: split ? `${nf.format(split.own)} from our own wallets, ${nf.format(split.others)} from other wallets` : undefined },
+              { value: p ? usd(p.totalUsd ?? 0) : noAnswer, label: 'paid in all' },
+              { value: p ? nf.format(byTool.length) : noAnswer, label: 'kinds of checks bought' },
             ]}
           />
         </Band>
@@ -285,7 +288,7 @@ export default function CeloProof() {
           id="whose"
           tone="white"
           title={ownShare >= 0.9 ? 'Almost all of it is our own money.' : ownShare > 0.5 ? 'Most of it is our own money.' : 'Whose money this is.'}
-          text={<p>They are labeled, not filtered out: the money moved either way.</p>}
+          text={<p>We mark our own payments and leave them in. The money moved either way.</p>}
         >
           {split ? (
             <>
@@ -301,8 +304,8 @@ export default function CeloProof() {
                     <RollingNumber value={nf.format(split.own)} />
                   </dt>
                   <dd className="mt-4 text-body text-foreground/80">
-                    are internal: real on-chain payments from wallets of ours, run to exercise and demonstrate the rail, not
-                    third-party demand.
+                    are our own: real payments from our own wallets, made to test and to show that paying works. They are
+                    not demand.
                   </dd>
                 </div>
                 <div className="rise" style={nth(1)}>
@@ -318,24 +321,24 @@ export default function CeloProof() {
             </>
           ) : (
             <p className="text-lead">
-              Real on-chain payments from our own wallets are in this log, and each one is labeled internal.
-              {p ? ' The backend did not split the total with this answer, so read the label on each row.' : ' The count of each loads live from the settlement log.'}
+              Real payments from our own wallets are in this list, and each one is marked as our own.
+              {p ? ' Our service did not split the total this time, so look at the mark on each row.' : ' How many there are of each is read live. One moment.'}
             </p>
           )}
         </Stop>
 
         <Band id="log" tone="ink">
           <PaymentTrack
-            title="The log, newest first."
-            text={<p>Internal and test traffic is labeled. Each row links to its settlement transaction.</p>}
+            title="Every payment, newest first."
+            text={<p>Our own payments and tests are marked. Each row links to its receipt in the public record.</p>}
             payments={payments.slice(0, FIRST_ROWS)}
             empty={
               <Waiting>
                 {p
-                  ? 'No settlements yet. The first paid x402 call on Celo appears here within a minute of settling; until then this list stays honestly empty.'
+                  ? 'No payment yet. The first one appears here within a minute of being paid.'
                   : noAnswer
-                    ? 'The settlement log gave no answer just now. This page asks again every minute.'
-                    : 'This loads live from the settlement log.'}
+                    ? 'The list of payments gave no answer just now. This page asks again every minute.'
+                    : 'The payments are read live. One moment.'}
               </Waiting>
             }
           >
@@ -350,85 +353,96 @@ export default function CeloProof() {
             )}
             {p && p.totalSettlements > recent.length && recent.length > 0 && (
               <p className="mt-4 text-small text-foreground/75">
-                The backend sends its latest {nf.format(recent.length)} rows here; the totals count all {nf.format(p.totalSettlements)}.
+                This page shows the latest {nf.format(recent.length)}. The numbers above count all {nf.format(p.totalSettlements)}.
               </p>
             )}
+            <p className="mt-4 max-w-[68ch] text-small text-foreground/80">
+              A payment counts once the payment service that Celo runs says it is paid. We do not check that a second time here, so every row links to its receipt for you to check.
+            </p>
           <Folds className="mt-10">
-            <Fold size="sm" title="By tool" aside={p && byTool.length > 0 ? String(byTool.length) : undefined}>
+            <Fold size="sm" title="What was bought" aside={p && byTool.length > 0 ? String(byTool.length) : undefined}>
               {byTool.length > 0 ? (
                 <dl>
                   {byTool.map(([tool, count]) => (
-                    <Fact key={tool} label={<span className="font-mono">{tool}</span>}>
+                    <Fact key={tool} label={<span className="block first-letter:uppercase">{bought(tool)}</span>}>
                       {nf.format(toolCount(count))} paid{typeof count === 'number' ? '' : `, ${usd(count.usd)}`}
                     </Fact>
                   ))}
                 </dl>
               ) : (
-                <p>No per-tool breakdown yet; it appears with the first settlement.</p>
+                <p>Nothing yet. It appears with the first payment.</p>
               )}
-            </Fold>
-            <Fold size="sm" title="How it is counted">
-              <p>
-                Counted from the settlement log, never estimated. A zero here is a real zero; the first paid call moves it. A row
-                recorded before a pay-to switch was paid to the earlier address below, with its end date; later rows to the
-                current one.
-              </p>
             </Fold>
           </Folds>
           </PaymentTrack>
         </Band>
 
-        {/* The configuration the backend actually runs with, read live. */}
-        <Stop
-          id="rail"
-          tone="white"
-          title="Where it is paid."
-          text={<p>Read from GET /api/celo/status on every refresh; none of it is hardcoded into this page.</p>}
-        >
+        {/* Where the money goes now, and the old address nobody should pay any more. Read live, never typed. */}
+        <Stop id="rail" tone="white" title="Where the money goes." text={<p>The wallet that is paid for our checks on Celo, read live from our service.</p>}>
           {!st ? (
-            <Waiting>This loads live from the backend.</Waiting>
+            <Waiting>This is read live. One moment.</Waiting>
           ) : (
             <>
               {!st.configured && (
-                <Notice tone="careful" title="Not configured yet." className="mb-6">
-                  {st.reason ?? 'The backend has not been given its Celo settlement credentials.'} The counters hold their honest
-                  zeros until the first real settlement; nothing is simulated to fill the gap.
+                <Notice tone="careful" title="Nobody can pay us on Celo right now." className="mb-6">
+                  The numbers stay at what they really are, a zero included. Nothing is made up to fill the gap.
                 </Notice>
               )}
               <dl className="border-t border-border">
-                <Fact label="State">{st.configured ? <Chip tone="ok">configured</Chip> : <Chip tone="warn">not configured yet</Chip>}</Fact>
-                <Fact label="Network">{st.network ?? 'unknown'}</Fact>
-                <Fact label="Pay-to address">{st.payTo ? <AddrLink addr={st.payTo} /> : 'not set'}</Fact>
+                <Fact label="Receiving address">{st.payTo ? <AddrLink addr={st.payTo} /> : 'not set'}</Fact>
                 {p?.previousPayTo?.map((prev) => (
-                  <Fact key={prev.address} label={`Pay-to until ${prev.until.slice(0, 16).replace('T', ' ')} UTC`}>
+                  <Fact key={prev.address} label={`Old address, until ${prev.until.slice(0, 16).replace('T', ' ')} UTC`}>
                     <AddrLink addr={prev.address} />
-                    {prev.note && <span className="mt-1.5 block leading-relaxed text-warn">{prev.note}</span>}
+                    {prev.note && <span className="mt-1.5 block leading-relaxed text-warn">{plainOf(prev.note).say} {plainOf(prev.note).more}</span>}
                   </Fact>
                 ))}
-                <Fact label="Facilitator">{st.facilitator ?? 'not set'}</Fact>
-                {typeof st.registry === 'string' && st.registry && <Fact label="Registry">{isAddress(st.registry) ? <AddrLink addr={st.registry} /> : st.registry}</Fact>}
-                {typeof st.resolver === 'string' && st.resolver && <Fact label="Resolver">{isAddress(st.resolver) ? <AddrLink addr={st.resolver} /> : st.resolver}</Fact>}
               </dl>
+              <p className="mt-6 text-small text-foreground/80">Payments made before that day went to the old address, all later ones to the current one.</p>
             </>
           )}
         </Stop>
 
-        <Stop id="elsewhere" tone="lilac" title="Check us somewhere else." text={<p>The same transparency on our other rails; a proof that only lives on its own page is not much of a proof.</p>}>
+        <Stop id="elsewhere" tone="lilac" title="Check us somewhere else." text={<p>A proof that lives only on its own page is not much of a proof.</p>}>
           <ul className="border-t border-border">
-            <Elsewhere link={<OutLink href="https://a-identity-asp.onrender.com/proof" mono={false}>X Layer record</OutLink>}>The fixed record of our 120 x402 settlements on X Layer, each with its transaction hash.</Elsewhere>
-            <Elsewhere i={1} link={<Link to="/explorer" className={linkClass}>Agent Trust Explorer</Link>}>Resolve any agent's on-chain identity, reputation and risk. No login, no mocks.</Elsewhere>
-            <Elsewhere i={2} link={<OutLink href="https://github.com/getA-Identity/A-Identity" mono={false}>Source on GitHub</OutLink>}>Every line of this page and the backend it reads, in the open.</Elsewhere>
+            <Elsewhere link={<OutLink href="https://a-identity-asp.onrender.com/proof" mono={false}>Our payments on X Layer</OutLink>}>A closed list of our 120 payments on another network, each with its receipt.</Elsewhere>
+            <Elsewhere i={1} link={<Link to="/explorer" className={linkClass}>Look up any agent</Link>}>Who an agent is, how it has behaved and what speaks against it. No account needed, and nothing is made up.</Elsewhere>
+            <Elsewhere i={2} link={<OutLink href="https://github.com/getA-Identity/A-Identity" mono={false}>Our code on GitHub</OutLink>}>Every line of this page and of the service behind it, open to read.</Elsewhere>
           </ul>
-          {/* How fresh this read is, and where to make the same one. */}
           <p className="mt-8 text-small leading-relaxed text-foreground/75">
-            {checkedAt ? `Checked ${Math.max(0, Math.round((now - checkedAt) / 1000))}s ago. ` : 'Waiting for the first read from the backend. '}
-            This page refreshes every 60 seconds from <OutLink href="https://a-identity.xyz/api/celo/proof">GET /api/celo/proof</OutLink> and{' '}
-            <OutLink href="https://a-identity.xyz/api/celo/status">GET /api/celo/status</OutLink>, the same public endpoints anyone
-            can call.
+            {checkedAt ? `Read ${Math.max(0, Math.round((now - checkedAt) / 1000))}s ago. ` : 'Waiting for the first answer. '}
+            This page reads everything again every 60 seconds.
           </p>
         </Stop>
+
+        {/* The configuration the backend actually runs with, how a row is counted, and where to make the same read. */}
+        <ForDevelopers aside="How it is counted">
+          <p>
+            Counted from the settlement log, never estimated. A zero here is a real zero; the first paid call moves it. A row
+            recorded before a pay-to switch was paid to the earlier address, with its end date; later rows to the
+            current one. The other rows are read from GET /api/celo/status on every refresh; none of it is hardcoded into this page.
+          </p>
+          <dl className="mt-6 border-t border-border">
+            {st && (
+              <>
+                <Fact label="State">{st.configured ? <Chip tone="ok">configured</Chip> : <Chip tone="warn">not configured yet</Chip>}</Fact>
+                {!st.configured && <Fact label="Reason">{st.reason ?? 'The backend has not been given its Celo settlement credentials.'}</Fact>}
+                <Fact label="Network">{st.network ?? 'unknown'}</Fact>
+                <Fact label="Pay-to address">{st.payTo ? <AddrLink addr={st.payTo} /> : 'not set'}</Fact>
+                <Fact label="Facilitator">{st.facilitator ?? 'not set'}</Fact>
+                {typeof st.registry === 'string' && st.registry && <Fact label="Registry">{isAddress(st.registry) ? <AddrLink addr={st.registry} /> : st.registry}</Fact>}
+                {typeof st.resolver === 'string' && st.resolver && <Fact label="Resolver">{isAddress(st.resolver) ? <AddrLink addr={st.resolver} /> : st.resolver}</Fact>}
+              </>
+            )}
+            {p?.previousPayTo?.map((prev) => prev.note && <Fact key={prev.address} label="Note on the old pay-to">{prev.note}</Fact>)}
+            {byTool.length > 0 && <Fact label="Tools">{byTool.map(([tool, count]) => `${tool} ${nf.format(toolCount(count))}`).join(', ')}</Fact>}
+            <Fact label="The same as JSON">
+              <OutLink href="https://a-identity.xyz/api/celo/proof">GET /api/celo/proof</OutLink> and{' '}
+              <OutLink href="https://a-identity.xyz/api/celo/status">GET /api/celo/status</OutLink>
+            </Fact>
+          </dl>
+        </ForDevelopers>
       </main>
-      <SiteFooter call={{ title: 'Check an address before you pay it.', to: '/check', label: 'Check it', second: { href: '/proof', label: 'Every network' } }} />
+      <SiteFooter call={{ title: 'Know who gets the money before you pay.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
 }

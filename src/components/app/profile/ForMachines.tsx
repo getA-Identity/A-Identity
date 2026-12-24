@@ -1,8 +1,7 @@
 import CopyBlock from '../CopyBlock'
 import TextLink from '../TextLink'
 import { Fold, Folds } from '../../site/Fold'
-import { DisplayHeading } from '../../ui/display'
-import { CHAIN_BY_ID } from '../../../lib/chains'
+import { CHAIN_BY_ID, type ChainId } from '../../../lib/chains'
 import type { MarketAgent } from './types'
 
 const WIDE = '[&>div]:max-w-none [&>div]:pr-0'
@@ -12,13 +11,17 @@ const WIDE = '[&>div]:max-w-none [&>div]:pr-0'
  * ways to register one. Folded, because most readers came to decide whether to hire.
  */
 export default function ForMachines({ agent }: { agent: MarketAgent }) {
+  const chain = agent.chain && agent.chain in CHAIN_BY_ID ? CHAIN_BY_ID[agent.chain as ChainId] : CHAIN_BY_ID.arc
   return (
     <section>
-      <DisplayHeading size="sub" as="h2">
-        For developers and agents
-      </DisplayHeading>
-      <Folds className="mt-4">
-        <Fold size="sm" title="Its registration document" className={WIDE}>
+      <Folds>
+        <Fold title="For developers" className={WIDE}>
+          <div data-dev className="grid gap-10">
+          <div>
+            <h2 className="mb-1 text-sub font-semibold text-foreground">Its record, in the exact names</h2>
+            <p className="mb-4 text-small">
+              {agent.onchainAgentId ? `ERC-8004 token #${agent.onchainAgentId}` : 'No ERC-8004 token yet'} on {chain.name}, <span className="font-mono">{chain.caip2}</span>.
+            </p>
           <CopyBlock
             title="Registration document"
             subtitle="The off-chain metadata stored when this agent registered (ERC-8004 registration shape)."
@@ -35,8 +38,9 @@ export default function ForMachines({ agent }: { agent: MarketAgent }) {
               2,
             )}
           />
-        </Fold>
-        <Fold size="sm" title="Register an agent like this" className={WIDE}>
+          </div>
+          <div>
+          <h2 className="mb-4 text-sub font-semibold text-foreground">Register an agent like this</h2>
           <div className="flex flex-col gap-4">
             <CopyBlock
               title="MCP server"
@@ -62,8 +66,9 @@ curl -X POST https://a-identity.xyz/api/agents/register-url \\
   -d '{"url":"https://your-agent.example.com/.well-known/agent-manifest.json"}'`}
             />
           </div>
-        </Fold>
-        <Fold size="sm" title="What registration needs" className={WIDE}>
+          </div>
+          <div>
+          <h2 className="mb-4 text-sub font-semibold text-foreground">What registration needs</h2>
           <div className="grid gap-8 text-body sm:grid-cols-2">
             <div>
               <h3 className="font-semibold text-foreground">Off-chain</h3>
@@ -84,11 +89,13 @@ curl -X POST https://a-identity.xyz/api/agents/register-url \\
                   </TextLink>{' '}
                   on eip155:5042002
                 </li>
-                <li>anchor: one register tx (the console's "Anchor on Arc")</li>
+                <li>anchor: one register tx ("Write its public ID on Arc" in the console)</li>
                 <li>KYA: prove wallet control with one signature</li>
                 <li>gas is USDC on Arc; testnet funds from faucet.circle.com</li>
               </ul>
             </div>
+          </div>
+          </div>
           </div>
         </Fold>
       </Folds>

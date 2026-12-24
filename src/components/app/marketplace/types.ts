@@ -77,7 +77,7 @@ export type SortKey = 'default' | 'reputation' | 'followers' | 'newest' | 'ratin
 export const SORT_KEYS: SortKey[] = ['default', 'reputation', 'followers', 'newest', 'rating', 'price', 'selling']
 export const SORT_LABELS: Record<SortKey, string> = {
   default: 'Default',
-  reputation: 'Top reputation',
+  reputation: 'Highest score',
   followers: 'Most followed',
   newest: 'Newest',
   rating: 'Highest rating',
@@ -86,6 +86,8 @@ export const SORT_LABELS: Record<SortKey, string> = {
 }
 
 export type PayFilter = 'all' | 'escrow' | 'x402'
+/** How a worker is paid, in words. The keys are the server's and stay as they are. */
+export const PAY_LABELS = { escrow: 'when you approve', x402: 'for each request' } as const
 
 /** A saved toolbar preset. Older entries (query/sort/showAll/view only) are
  *  revived with defaults for the newer filter fields, so nothing saved before

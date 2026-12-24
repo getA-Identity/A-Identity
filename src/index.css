@@ -2,6 +2,9 @@
 @import './styles/frame.css';
 @import './styles/moods.css';
 @import './styles/home.css';
+@import './styles/inside.css';
+@import './styles/cards.css';
+@import './styles/how.css';
 @import './styles/bar.css';
 
 /*
@@ -140,16 +143,6 @@
   /* Radix accordion open/close (shadcn Accordion). */
   --animate-accordion-down: accordion-down 0.3s ease-out;
   --animate-accordion-up: accordion-up 0.3s ease-out;
-
-  /* Radix navigation-menu dropdown: the shared viewport scales in from just
-     above its resting place; panels slide sideways when the pointer moves
-     between triggers (data-motion). Timing matches the site's ease-out feel. */
-  --animate-nav-in: nav-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-nav-out: nav-out 0.16s ease-in;
-  --animate-nav-from-left: nav-from-left 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-nav-from-right: nav-from-right 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-nav-to-left: nav-to-left 0.2s ease-in;
-  --animate-nav-to-right: nav-to-right 0.2s ease-in;
 }
 
 @keyframes accordion-down {
@@ -159,31 +152,6 @@
 @keyframes accordion-up {
   from { height: var(--radix-accordion-content-height); opacity: 1; }
   to { height: 0; opacity: 0; }
-}
-
-@keyframes nav-in {
-  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes nav-out {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(-6px) scale(0.98); }
-}
-@keyframes nav-from-left {
-  from { opacity: 0; transform: translateX(-48px); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes nav-from-right {
-  from { opacity: 0; transform: translateX(48px); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes nav-to-left {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateX(-48px); }
-}
-@keyframes nav-to-right {
-  from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateX(48px); }
 }
 
 /*
@@ -200,7 +168,6 @@
   --border: rgba(25, 40, 55, 0.1); /* was border-ink/10 */
   --ring: #7342e2;
   --secondary: #f2f2ee;    /* the cream "Sign In" / secondary-button surface */
-  --sheet: #cfc8c5;        /* mobile slide-in menu surface (was sand) */
   --radius: 0.75rem;
 
   /* The rail: one strip of sand-coloured clay that runs through every page (components/site/
@@ -221,9 +188,6 @@
   /* The pale disc behind an owl, like a moon over the rail. The light page needs none; on the
      dark page it is full cream, because the owl's dark brow and wings would vanish without it. */
   --disc: transparent;
-  /* The ink block: the one dark surface, the same in both themes. */
-  --block: #192837;
-  --block-line: rgba(242, 242, 238, 0.14);
 
   /* Console semantics. These were ~140 hardcoded hex literals scattered through the
      app screens, which meant a verdict colour could drift between two screens and
@@ -243,7 +207,6 @@
   --warn-text: #984105;
   --danger-text: #b01b1b;
   --usdc: #2775ca;
-  --usdc-deep: #1a4f8c;    /* the darker stop of the wallet gradient */
 
   /* The accent is brand, not theme, so it does NOT get a dark override: it has to keep
      matching the `bg-accent` utility, which @theme pins to one fixed value. Declared
@@ -265,47 +228,6 @@
   --cat-4: #0891b2;
   --cat-5: #64748b;
   --cat-6: #a855f7;
-
-  /* Terminal semantics. Every tty, prompt card, CLI snippet and replayable
-     transcript in the product (landing AND the /app console) paints from these,
-     so a code block can never be the one panel that stays dark when the theme
-     flips. The roles are named after what a terminal does, not after a colour:
-     fg is the command you typed, dim is the machine's answer, faint is chrome
-     and comments, prompt is the glyph and the bracketed tags.
-     LIGHT is a cool grey slab, not white: a terminal has to read as a recessed
-     surface both on the warm cream landing AND on the console's white card, and
-     white-on-white would have separated on neither. DARK is the #10151d these
-     blocks always used. Every text role is tuned to clear 4.5:1 against its own
-     ground in BOTH themes, which is also why the dark `faint` sits at 0.45
-     rather than the 0.35 it used to be. */
-  --term-bg: #eaedf3;
-  --term-chrome: rgba(25, 40, 55, 0.035);
-  --term-border: rgba(25, 40, 55, 0.12);
-  --term-dot: rgba(25, 40, 55, 0.22);
-  --term-hover: rgba(25, 40, 55, 0.06);
-  --term-fg: rgba(25, 40, 55, 0.95);
-  --term-dim: rgba(25, 40, 55, 0.76);
-  --term-faint: rgba(25, 40, 55, 0.66);
-  --term-caret: rgba(25, 40, 55, 0.55);
-  /* The verdict colours inside a terminal are NOT the --ok / --danger tokens:
-     those are tuned against the card surface, and a terminal has its own
-     ground. Deepened here, lifted in .dark, same meaning either way. */
-  --term-ok: #047857;
-  --term-warn: #92400e;
-  --term-bad: #b91c1c;
-  /* On a light ground the brand accent already clears 5.7:1, so the prompt
-     keeps the exact brand hue; the dark side has to mix toward white. */
-  --term-prompt: var(--accent);
-  /* The pixel-block owl painted inside the verify transcript. */
-  --term-pixel: #2f2748;
-  /* The terminal card's own hairline and lift, both accent-tinted. */
-  --term-ring: rgba(115, 66, 226, 0.14);
-  --term-glow: rgba(115, 66, 226, 0.22);
-
-  /* Spec-named aliases kept for the landing components that reference them.
-     Now theme-aware (were --color-ink / --color-cream). */
-  --color-text: var(--foreground);
-  --color-login-bg: var(--secondary);
 }
 
 .dark {
@@ -316,7 +238,6 @@
   --border: rgba(231, 233, 236, 0.12);
   --ring: #8b63e8;
   --secondary: #22303c;
-  --sheet: #1b2733;
 
   /* Lifted for a dark ground. The light values are tuned to pass against white and
      go muddy on #0e161e, so each one moves up rather than being inverted. */
@@ -329,8 +250,6 @@
   --action-hover: #8a5cf0;
   --row: #1f1b3d;
   --soft: #182430;
-  --block: #1b2b3b;
-  --block-line: rgba(231, 233, 236, 0.14);
 
   --ok: #34d399;
   --warn: #fbbf24;
@@ -339,7 +258,6 @@
   --warn-text: #fbbf24;
   --danger-text: #f87171;
   --usdc: #5fa5ec;
-  --usdc-deep: #2775ca;
   /* No --accent / --accent-deep here on purpose: see the note in :root. */
   --accent-text: #b79cff;
 
@@ -350,40 +268,9 @@
   --cat-5: #94a3b8;
   --cat-6: #c084fc;
 
-  /* The terminal on a dark ground: the #10151d these blocks always used, with
-     every ink role inverted. See the :root block for what each role means. */
-  --term-bg: #10151d;
-  --term-chrome: rgba(255, 255, 255, 0.02);
-  --term-border: rgba(255, 255, 255, 0.1);
-  --term-dot: rgba(255, 255, 255, 0.25);
-  --term-hover: rgba(255, 255, 255, 0.08);
-  --term-fg: rgba(255, 255, 255, 0.88);
-  --term-dim: rgba(255, 255, 255, 0.74);
-  --term-faint: rgba(255, 255, 255, 0.45);
-  --term-caret: rgba(255, 255, 255, 0.7);
-  --term-ok: #34d399;
-  --term-warn: #fbbf24;
-  --term-bad: #f87171;
-  --term-prompt: color-mix(in srgb, var(--accent) 55%, white);
-  --term-pixel: #e8e6f2;
-  --term-ring: rgba(115, 66, 226, 0.12);
-  --term-glow: rgba(115, 66, 226, 0.45);
-
-  /* Re-alias here too: a custom property whose value is `var(--foreground)` is
-     substituted where it is DECLARED, so the :root aliases stay pinned to the
-     light foreground. Re-declaring them in `.dark` makes them recompute against
-     the dark foreground/secondary for elements inside the landing wrapper. */
-  --color-text: var(--foreground);
-  --color-login-bg: var(--secondary);
-
   /* Scope native-control theming (checkboxes, selects, scrollbars) to the dark
      subtree instead of the whole document. */
   color-scheme: dark;
-}
-
-/* Dark-mode chevron for native selects (the light-mode one is drawn in ink). */
-.dark select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e7e9ec' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
 }
 
 /* Bind the semantic tokens into Tailwind v4 as `bg-background`, `text-foreground`,
@@ -401,36 +288,17 @@
   --color-warn: var(--warn);
   --color-danger: var(--danger);
   --color-usdc: var(--usdc);
-  --color-usdc-deep: var(--usdc-deep);
   --color-accent-deep: var(--accent-deep);
   --text-color-accent: var(--accent-text);
   --text-color-ok: var(--ok-text);
   --text-color-warn: var(--warn-text);
   --text-color-danger: var(--danger-text);
-  --color-block: var(--block);
   --color-disc: var(--disc);
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);
   --text-color-action: var(--action-words);
   --color-row: var(--row);
   --color-soft: var(--soft);
-  /* Terminal roles as utilities: bg-term, text-term-fg, border-term-border,
-     bg-term-caret, and so on. --term-ring / --term-glow stay raw variables
-     because they are only ever read from inside a box-shadow. */
-  --color-term: var(--term-bg);
-  --color-term-chrome: var(--term-chrome);
-  --color-term-border: var(--term-border);
-  --color-term-dot: var(--term-dot);
-  --color-term-hover: var(--term-hover);
-  --color-term-fg: var(--term-fg);
-  --color-term-dim: var(--term-dim);
-  --color-term-faint: var(--term-faint);
-  --color-term-caret: var(--term-caret);
-  --color-term-ok: var(--term-ok);
-  --color-term-warn: var(--term-warn);
-  --color-term-bad: var(--term-bad);
-  --color-term-prompt: var(--term-prompt);
-  --color-term-pixel: var(--term-pixel);
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
@@ -442,9 +310,7 @@ body,
   height: 100%;
 }
 
-/* Smooth in-page navigation for the landing anchor nav (Protocol/Compare/
-   Developers/Blog/FAQ → #pillars/#positioning/#developers/#blog/#faq), with a
-   little breathing room so a section doesn't land flush against the viewport top. */
+/* A jump inside a page is a short ride and not a cut. */
 html {
   scroll-behavior: smooth;
 }
@@ -467,28 +333,21 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Consistent, on-brand native selects: hide the OS chrome (which looks off-brand on
-   Windows) and draw one shared chevron in the ink color. Tailwind bg-* utilities set
-   background-color only, so this background-image chevron survives alongside them. */
+/* Native selects without the system's own arrow, which looks different on every machine. Ours is
+   two short strokes drawn in the select's own colour of words, so it can be seen on every ground
+   and in every mood without knowing which one it is on. A bg-* utility sets a colour and no
+   picture, so the arrow stays beside it. */
 select {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23192837' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-image:
+    linear-gradient(45deg, transparent calc(50% - 1.15px), currentColor calc(50% - 0.65px) calc(50% + 0.65px), transparent calc(50% + 1.15px)),
+    linear-gradient(-45deg, transparent calc(50% - 1.15px), currentColor calc(50% - 0.65px) calc(50% + 0.65px), transparent calc(50% + 1.15px));
   background-repeat: no-repeat;
-  background-position: right 0.7rem center;
-  background-size: 1rem;
-  padding-right: 2rem;
+  background-position: right 19.5px top calc(50% + 1px), right 14px top calc(50% + 1px);
+  background-size: 6px 6px;
+  padding-right: 2.5rem;
   cursor: pointer;
-}
-
-/* model-viewer draws a progress bar across the top of its own canvas while a mesh loads.
-   On the owl that reads as a stray dark rule floating above the mascot for the second or
-   two the GLB takes, on a page where nothing else has a line there. The PNG poster already
-   covers the wait, so the bar has no job. Hidden via the exposed part, and the component
-   also slots an empty element over it, since a shadow-part rule is the kind of thing that
-   quietly stops matching on a library upgrade. */
-model-viewer::part(default-progress-bar) {
-  display: none;
 }
 
 /* The landing FAQ's open/close.
@@ -501,18 +360,6 @@ model-viewer::part(default-progress-bar) {
  * agents and search engines while still opening smoothly for people. */
 .faq-answer {
   transition: grid-template-rows 300ms cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
-
-/* Progressive-reveal fade used by the autonomous-run log (see AutopilotPanel). */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 /* How far an answer has run round the ring (.ring-tone). Registered so that it can move. */
@@ -591,14 +438,6 @@ model-viewer::part(default-progress-bar) {
   .owl-hop { transform-origin: 50% 98%; animation: owl-hop 300ms var(--ease-enter); }
 }
 
-/* A film or picture whose backdrop is the page colour: its last few percent melt into the
-   page, so no rectangle shows. */
-.melt {
-  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
-    linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
-  mask-composite: intersect;
-}
-
 /* Horizontal rows that scroll by touch: the bar is noise, the peek of the next card is the
    signal. */
 .no-scrollbar { scrollbar-width: none; }
@@ -647,16 +486,6 @@ model-viewer::part(default-progress-bar) {
 
 /* The rail across the whole window from inside a narrower column. */
 .rail-bleed { width: 100vw; margin-left: calc(50% - 50vw); }
-
-/* The owl film, cut at the feet. */
-/* Only the owl and a soft edge round it are shown. A video codec cannot hit the page's colour
-   exactly (it lands within one step of it), and a wide flat backdrop would let that be seen. */
-.living-owl { aspect-ratio: 1 / 0.755; }
-.living-owl video { mask-image: radial-gradient(ellipse 46% 54% at 48.5% 52%, #000 74%, transparent 100%); }
-/* On the dark page the pale disc stands behind it. The film is cut to the same circle and the
-   pause button is not, or the disc would hide it. */
-.dark .living-owl::before { content: ''; position: absolute; inset: 0; clip-path: circle(42% at 50% 56%); background: var(--disc); }
-.dark .living-owl video { clip-path: circle(37.2% at 50% 51%); }
 
 /* A range input as a length of rail with the token for a handle. */
 .rail-range { appearance: none; -webkit-appearance: none; width: 100%; height: 52px; background: transparent; cursor: grab; touch-action: pan-y; }
@@ -708,9 +537,9 @@ model-viewer::part(default-progress-bar) {
 
 /* The closing call: the owl stands on the footer's block and its wing ends at the button. The
    wing's height is a fixed share of the picture (63% up from the feet), so the button's place
-   follows from the owl's width. */
+   follows from the owl's width. On a narrow phone the owl gives way to the button. */
+.footer-end { --w: clamp(120px, calc(100vw - 2 * var(--gutter) - 150px), 176px); }
 .footer-call {
-  --w: 176px;
   display: grid;
   grid-template-columns: var(--w) minmax(0, 1fr);
   grid-template-areas: 'head head' 'owl act';
@@ -719,18 +548,50 @@ model-viewer::part(default-progress-bar) {
 }
 .footer-call-head { grid-area: head; padding-bottom: 26px; }
 .footer-call-owl { grid-area: owl; position: relative; width: var(--w); margin-bottom: -10px; z-index: 2; }
-.footer-call-act { grid-area: act; position: relative; padding-bottom: calc(var(--w) * 0.529 - 36px); }
+.footer-call-act { grid-area: act; position: relative; z-index: 1; padding-bottom: calc(var(--w) * 0.529 - 36px); }
 .footer-call-text { display: none; }
 @media (min-width: 640px) {
-  .footer-call { --w: 280px; column-gap: 20px; }
+  .footer-end { --w: 280px; }
+  .footer-call { column-gap: 20px; }
 }
 @media (min-width: 1024px) {
   /* The owl has columns 1 to 4, the words start on column 5. */
-  .footer-call { --w: calc((min(100vw - 2 * var(--gutter), var(--frame)) - 11 * var(--gap)) / 3 + 3 * var(--gap)); grid-template-columns: var(--w) minmax(0, 1fr); grid-template-areas: 'owl head' 'owl act'; column-gap: var(--gap); }
+  .footer-end { --w: calc((min(100vw - 2 * var(--gutter), var(--frame)) - 11 * var(--gap)) / 3 + 3 * var(--gap)); }
+  .footer-call { grid-template-areas: 'owl head' 'owl act'; column-gap: var(--gap); }
   .footer-call-head { padding-bottom: 30px; }
-  .footer-call-owl { margin-bottom: -10px; }
   .footer-call-text { display: block; position: absolute; top: calc(100% - (var(--w) * 0.529 - 36px) + 18px); left: 2px; }
 }
+
+/* The same call without the owl: the words on columns 1 to 7, what to press on 8 to 12, both on
+   one line at the foot. */
+.footer-end-plain .footer-call { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'act'; padding-bottom: var(--band); }
+.footer-end-plain .footer-call-act { display: flex; flex-direction: column; gap: 24px; padding-bottom: 0; }
+.footer-end-plain .footer-call-text { display: block; position: static; order: -1; }
+@media (min-width: 1024px) {
+  .footer-end-plain .footer-call { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-areas: none; }
+  .footer-end-plain .footer-call-head { grid-area: 1 / 1 / auto / span 7; padding-bottom: 0; }
+  .footer-end-plain .footer-call-act { grid-area: 1 / 8 / auto / -1; padding-bottom: 6px; }
+}
+
+/* On a small window the owl and the button take the whole width, so there the token does not go
+   by behind them. It comes in from the right and stops beside the owl, under the wing. */
+@media (max-width: 1023px) {
+  .footer-end:not(.footer-end-plain) > .footer-end-rail {
+    --stop-at: calc(var(--gutter) + var(--w) + 4px);
+    --coin: min(64px, calc(var(--w) * 0.529 - 42px));
+    --turn: 460deg;
+  }
+  .footer-end:not(.footer-end-plain) .run-token { left: var(--stop-at); width: var(--coin); height: var(--coin); animation-name: footer-coin; animation-range: cover 4% cover 44%; }
+  .footer-end:not(.footer-end-plain) .run-token > img { animation-name: footer-coin-turn; animation-range: cover 4% cover 44%; }
+}
+@media (min-width: 640px) and (max-width: 1023px) { .footer-end:not(.footer-end-plain) > .footer-end-rail { --turn: 830deg; } }
+@media (max-width: 359px) { .footer-end:not(.footer-end-plain) .run-token { display: none; } }
+@keyframes footer-coin { from { translate: calc(100vw - var(--stop-at) + 20px) 0; } to { translate: 0 0; } }
+@keyframes footer-coin-turn { from { rotate: var(--turn); } to { rotate: 0deg; } }
+
+/* A page that ends on its stage already has a rail there: a second one right under it would be
+   two rails with nothing between them. */
+:has(> .stage:last-child) + footer > .footer-bare, .stage + footer > .footer-bare { display: none; }
 
 /* An answer runs round the ring from the top, clockwise, and runs back when it is taken away. */
 .ring-tone {

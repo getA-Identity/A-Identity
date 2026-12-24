@@ -64,12 +64,12 @@ export default function AppKitPanel() {
         timeoutMs: 180_000,
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in with a wallet or email link to run a real swap (guests are read-only).')
+        setError('Sign in with a wallet or email link to try this for real (guests are read-only).')
         return
       }
       setResult(await readDemo<SwapResult>(res))
     } catch {
-      setError('Could not run the App Kit swap. The route can be busy; try again in a moment.')
+      setError('Could not change it. The exchange can be busy; try again in a moment.')
     } finally {
       setBusy(false)
     }
@@ -79,18 +79,16 @@ export default function AppKitPanel() {
 
   return (
     <DemoPanel
-      title="Swap USDC for EURC (Circle App Kit)"
-      says={
-        <>
-          One library for the money moves an agent needs. This runs one of them for real.
-          {onlyArc && ' Arc Testnet is the only testnet App Kit can swap on, which is why the swap is here and nowhere else.'}
-        </>
-      }
-      moreTitle="What App Kit can do on this chain"
+      title="Change dollars into euros"
+      says="The agent changes USDC, a digital dollar, into EURC, a digital euro. Both are Circle's own."
+      moreTitle="What Circle App Kit can do on this chain"
       more={
         caps ? (
           <>
-            <p>Read from App Kit's own chain table when this page loads, so it says what the library says.</p>
+            <p>
+              Read from App Kit's own chain table when this page loads, so it says what the library says.
+              {onlyArc && ' Arc Testnet is the only testnet App Kit can swap on, which is why the swap is here and nowhere else.'}
+            </p>
             <ul className="mt-3 divide-y divide-border border-y border-border">
               {caps.capabilities.map((c) => (
                 <li key={c.name} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 py-2.5 text-small">
@@ -114,7 +112,7 @@ export default function AppKitPanel() {
       <DemoRow>
         <DemoAmount label="Amount" value={amount} onChange={setAmount} min="0.01" step="0.5" />
         <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
-          {busy ? 'Swapping...' : 'Swap it for EURC'}
+          {busy ? 'Changing...' : 'Change it into EURC'}
         </Button>
       </DemoRow>
 
@@ -122,8 +120,8 @@ export default function AppKitPanel() {
       {result && !result.executed && <DemoPrepared>{result.reason}</DemoPrepared>}
       {result?.executed && (
         <DemoLines>
-          <DemoLine aside={result.state} href={result.explorerUrl}>
-            {result.amountUsd} {result.tokenIn} swapped for {result.tokenOut}. {result.route}
+          <DemoLine href={result.explorerUrl}>
+            {result.amountUsd} {result.tokenIn} was changed into {result.tokenOut}.
           </DemoLine>
         </DemoLines>
       )}

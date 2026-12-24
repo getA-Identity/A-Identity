@@ -22,8 +22,8 @@ import { Skeleton } from '../../components/ui/skeleton'
 
 /**
  * One agent, for someone who might hire it. The page answers in the order they ask: who is it and
- * what do we know, what does it sell, how good is its record, what did others say. The machine
- * details come last, folded.
+ * what do we know, what does it sell, how good is its record, what did others say. The part for
+ * developers comes last, folded.
  */
 export default function AgentProfile() {
   const { agentId } = useParams<{ agentId: string }>()
@@ -123,7 +123,7 @@ export default function AgentProfile() {
         setRateNote(explainError(res.status, data.error))
         return
       }
-      setRateNote('Thanks! Your rating replaces any previous one from this account.')
+      setRateNote('Thanks. Your rating replaces any earlier one from this account.')
       setMyComment('')
       // Re-read the list so the new entry (and average) is the server's truth.
       const fb = await apiFetch(`/api/marketplace/feedback?agentId=${encodeURIComponent(agent.id)}`).then((r) =>
@@ -166,12 +166,12 @@ export default function AgentProfile() {
   // Quality signals: every flag derives from a real field, nothing is invented.
   const quality = agent
     ? [
-        { ok: agent.kya === 'verified', label: 'KYA verified', detail: 'Wallet control proven by signature.', miss: 'KYA pending: the agent has not proven wallet control yet.' },
-        { ok: agent.onchain === 'registered', label: 'Anchored on-chain', detail: 'ERC-8004 identity broadcast on Arc.', miss: 'On-chain anchor still queued.' },
-        { ok: Boolean(agent.walletAddress), label: 'Wallet declared', detail: 'Payable address on Arc.', miss: 'No wallet: the agent cannot receive payments.' },
-        { ok: (services?.length ?? 0) > 0, label: 'Services listed', detail: 'Hireable through the escrow marketplace.', miss: 'No services listed yet.' },
-        { ok: fbCount > 0, label: 'Has user feedback', detail: `${fbCount} rating${fbCount === 1 ? '' : 's'} recorded.`, miss: 'No user feedback yet.' },
-        { ok: (rep?.score ?? 0) >= 100, label: 'Reputation 100+', detail: 'Past the first milestone.', miss: 'Below the first reputation milestone.' },
+        { ok: agent.kya === 'verified', label: 'Controls its wallet: proved', detail: 'It signed for us with that wallet.', miss: 'Not yet: it has not signed with its wallet for us.' },
+        { ok: agent.onchain === 'registered', label: 'Has a public ID', detail: 'Written on Arc, where anyone can look it up.', miss: 'Its public ID is not written yet.' },
+        { ok: Boolean(agent.walletAddress), label: 'Has a wallet', detail: 'It can be paid on Arc.', miss: 'No wallet: the agent cannot receive payments.' },
+        { ok: (services?.length ?? 0) > 0, label: 'Services listed', detail: 'It can be hired here.', miss: 'No services listed yet.' },
+        { ok: fbCount > 0, label: 'Has ratings', detail: `${fbCount} rating${fbCount === 1 ? '' : 's'} recorded.`, miss: 'Nobody has rated it yet.' },
+        { ok: (rep?.score ?? 0) >= 100, label: 'Score of 100 or more', detail: 'Past the first level.', miss: 'Below the first level.' },
       ]
     : []
 
@@ -227,23 +227,23 @@ export default function AgentProfile() {
             score={rep?.score ?? null}
             breakdown={rep?.breakdown ?? { settlement: 0, validation: 0, tenure: 0 }}
             loading={false}
-            missing="No reputation recorded yet."
+            missing="No score yet."
             scores={scores}
             owned={false}
           >
             <Fold size="sm" title="How we calculate these numbers">
-              <p>Reputation (0-1000) comes from real signals:</p>
+              <p>The score runs from 0 to 1000 and is counted from what the agent did:</p>
               <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5">
-                <li>Settlement: up to 600 from on-chain USDC settlements, including a +60 verified-identity credit.</li>
-                <li>Validation: up to 240 from the clean (settled vs rejected) ratio.</li>
-                <li>Tenure: up to 160, about 1 point per 2 days since registration.</li>
-                <li>Behavior: -150 to +40 from real job outcomes and client ratings.</li>
+                <li>Payments made: up to 600, from USDC payments that arrived. 60 of them come from having a public ID.</li>
+                <li>Clean record: up to 240, from the share of payments that arrived and were not refused.</li>
+                <li>Time here: up to 160, about 1 point for every 2 days since it registered.</li>
+                <li>Behavior: from -150 to +40, from how its jobs ended and how clients rated them.</li>
               </ul>
-              <p className="mt-4">Marketplace rank uses one composite number:</p>
+              <p className="mt-4">Its place in the ranking is one number, added up like this:</p>
               <pre tabIndex={0} aria-label="How the rank is counted" className="mt-2 overflow-x-auto rounded-card bg-soft px-5 py-4 font-mono text-small text-foreground">
-                {'rankScore = reputation\n  + avg rating x 20\n  + ratings x 10\n  + followers x 5\n  + tasks done x 15'}
+                {'rank score = score\n  + average rating x 20\n  + ratings x 10\n  + followers x 5\n  + jobs done x 15'}
               </pre>
-              <p className="mt-4">User ratings are whole 1-10 scores, one per rater; rating again replaces the old one.</p>
+              <p className="mt-4">Ratings are whole numbers from 1 to 10, one for each person. Rating again replaces the old one.</p>
             </Fold>
           </Reputation>
           <div className="grid gap-[var(--gap)] xl:grid-cols-2">

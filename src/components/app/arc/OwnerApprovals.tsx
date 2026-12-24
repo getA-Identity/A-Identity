@@ -110,6 +110,9 @@ type Props = {
   onLanded: () => void
 }
 
+/** The answer of a check, in the words every screen uses. */
+const ANSWER: Record<string, string> = { ALLOW: 'OK to pay', WARN: 'Be careful', DENY: "Don't pay" }
+
 const FLOW_ID = /^0x[0-9a-fA-F]{64}$/
 
 export default function OwnerApprovals({ chain, vault: pageVault, wallet, canAct, whyNot, oursKey, flowParam, held, onHoldChange, onLanded }: Props) {
@@ -352,12 +355,12 @@ export default function OwnerApprovals({ chain, vault: pageVault, wallet, canAct
           />
         )}
         {direct === null && flowParam && (
-          <p role="alert" className="rounded-[18px] bg-danger/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+          <p role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-small text-foreground">
             The link names a payment, and what it names is not a payment id. Nothing here comes from it.
           </p>
         )}
         {direct && named?.failed && !linked && (
-          <p role="alert" className="rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+          <p role="alert" className="rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
             The payment this link names could not be read: {named.failed} Nothing is offered from it.
           </p>
         )}
@@ -366,30 +369,29 @@ export default function OwnerApprovals({ chain, vault: pageVault, wallet, canAct
         {done.map(({ f, s }) => card(f, s))}
         {unread.map((r) => (
           <div key={r.flowId} className={WELL}>
-            <h4 className="text-[16px] font-semibold text-foreground">What this browser sent, for a payment whose record could not be read just now</h4>
+            <h4 className="text-body font-semibold text-foreground">What this browser sent, for a payment whose record could not be read just now</h4>
             <SendTracker record={r} chain={chain} decline={promptLine(r, { paid: false })} onRecords={refreshRecords} onLanded={landed} />
           </div>
         ))}
-        {nothing && <p className="text-[17px] font-medium">Nothing is waiting for this vault's owner right now.</p>}
-        {list?.ok && list.unreadable > 0 && <p className="text-[15px] text-foreground/75">{list.unreadable} more could not be read, so nothing is offered for them.</p>}
+        {nothing && <p className="text-body font-medium">Nothing is waiting for this vault's owner right now.</p>}
+        {list?.ok && list.unreadable > 0 && <p className="text-small text-foreground/75">{list.unreadable} more could not be read, so nothing is offered for them.</p>}
         {list?.ok && list.truncated && (
-          <p className="text-[15px] text-foreground/75">
-            Only the newest 20 are listed, and saying no does not make room. If one you expect is missing, open the approval link your agent sent for it, which works until 24 hours after its check, or ask your agent to check that payee again.
+          <p className="text-small text-foreground/75">
+            Only the newest 20 are listed, and saying no does not make room. If one you expect is missing, open the approval link your agent sent for it, which works until 24 hours after its check, or ask your agent to check that receiver again.
           </p>
         )}
         {stopped.length > 0 && (
-          <p className="text-[15px] text-foreground/75">
-            {stopped.length} {stopped.length === 1 ? 'request came' : 'requests came'} from an agent key that has since been revoked or run out, so {stopped.length === 1 ? 'it is' : 'they are'} not offered. If one still needs paying, give your agent a working key and ask it for a new check.
+          <p className="text-small text-foreground/75">
+            {stopped.length} {stopped.length === 1 ? 'request came' : 'requests came'} from an agent key that has since been stopped or has ended, so {stopped.length === 1 ? 'it is' : 'they are'} not offered. If one still needs paying, give your agent a working key and ask it for a new check.
           </p>
         )}
         {aged.length > 0 && (
-          <p className="text-[15px] text-foreground/75">
-            {aged.length} older {aged.length === 1 ? 'one was' : 'ones were'} checked more than 24 hours ago, so {aged.length === 1 ? 'it is' : 'they are'} not offered. If one still needs paying, ask your agent to check the payee
-            again.
+          <p className="text-small text-foreground/75">
+            {aged.length} older {aged.length === 1 ? 'one was' : 'ones were'} checked more than 24 hours ago, so {aged.length === 1 ? 'it is' : 'they are'} not offered. If one still needs paying, ask your agent to check the receiver again.
           </p>
         )}
         {saidNo.length > 0 && (
-          <p className="text-[15px] text-foreground/75">
+          <p className="text-small text-foreground/75">
             You said no to {saidNo.length} in this browser. That is only hidden here: nothing was recorded, your agent was not told, and the public record still reads as waiting.{' '}
             <button
               type="button"
@@ -404,10 +406,10 @@ export default function OwnerApprovals({ chain, vault: pageVault, wallet, canAct
           </p>
         )}
         {others > 0 && (
-          <p className="rounded-[18px] bg-foreground/[0.05] px-4 py-3 text-[15px] leading-relaxed text-foreground/75">
+          <p className="rounded-card bg-foreground/[0.05] px-4 py-3 text-small text-foreground/75">
             {capped ? 'Many' : others} other {others === 1 ? 'check names' : 'checks name'} this vault, paid for by a key that is not your agent's key now. Anyone can buy a check that names any vault, so this page cannot show {others === 1 ? 'it' : 'they'} came from your agent, and nothing about{' '}
             {others === 1 ? 'it' : 'them'} is listed. If someone you do not know sends you a link to one, do not act on it. A check your agent paid for from a separate key reads this way too, and this page offers nothing for it:{' '}
-            <GuideLink>the guide shows how to send ownerPay from the owner key</GuideLink> for one you know about.
+            <GuideLink>the guide for developers shows how the owner can pay it</GuideLink> if you know about it.
           </p>
         )}
       </div>
@@ -428,8 +430,8 @@ function GuideLink({ children }: { children: React.ReactNode }) {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-x-8 gap-y-1 py-3.5 first:pt-0 last:pb-0 md:grid-cols-[180px_minmax(0,1fr)]">
-      <dt className="text-[15px] leading-relaxed text-foreground/75">{label}</dt>
-      <dd className="min-w-0 text-[16px] leading-relaxed text-foreground">{children}</dd>
+      <dt className="text-small text-foreground/75">{label}</dt>
+      <dd className="min-w-0 text-body text-foreground">{children}</dd>
     </div>
   )
 }
@@ -464,7 +466,7 @@ function FlowCard(props: CardProps) {
   if (followedHere(record, standing)) return <RequestCard {...props} record={record} />
   if (standing.kind === 'not_from_agent')
     return (
-      <div role="alert" data-flow={flow.flowId} className="rounded-[18px] bg-danger/10 px-5 py-4 text-[15px] leading-relaxed text-foreground">
+      <div role="alert" data-flow={flow.flowId} className="rounded-card bg-danger/10 px-5 py-4 text-small text-foreground">
         <div className="flex items-start gap-2">
           <ShieldAlert size={20} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
           <div className="min-w-0">
@@ -476,7 +478,7 @@ function FlowCard(props: CardProps) {
     )
   if (standing.kind === 'key_stopped')
     return (
-      <div role="alert" data-flow={flow.flowId} className="rounded-[18px] bg-danger/10 px-5 py-4 text-[15px] leading-relaxed text-foreground">
+      <div role="alert" data-flow={flow.flowId} className="rounded-card bg-danger/10 px-5 py-4 text-small text-foreground">
         <div className="flex items-start gap-2">
           <ShieldAlert size={20} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
           <div className="min-w-0">
@@ -488,7 +490,7 @@ function FlowCard(props: CardProps) {
     )
   if (standing.kind === 'not_this_vault' || standing.kind === 'refused' || standing.kind === 'not_the_owners')
     return (
-      <div role="status" data-flow={flow.flowId} className="rounded-[18px] bg-warn/10 px-5 py-4 text-[15px] leading-relaxed text-foreground">
+      <div role="status" data-flow={flow.flowId} className="rounded-card bg-warn/10 px-5 py-4 text-small text-foreground">
         <div className="font-semibold">Nothing to approve here.</div>
         <p className="mt-1 break-words text-foreground/85">{standing.why}</p>
         {standing.kind === 'refused' && <VerdictReasons reasons={flow.verdict?.reasons ?? []} />}
@@ -504,13 +506,13 @@ function FlowCard(props: CardProps) {
   if (standing.kind === 'settled') return <SettledCard chain={chain} vault={vault} flow={flow} decline={promptLine(record, { paid: false, standing })} onNoPrompt={noPrompt} replaced={replaced} />
   if (standing.kind === 'reverted')
     return (
-      <div role="status" data-flow={flow.flowId} className="rounded-[18px] bg-danger/10 px-5 py-4 text-[15px] leading-relaxed text-foreground">
-        <div className="font-semibold">This payment was sent and reverted. Nothing moved.</div>
+      <div role="status" data-flow={flow.flowId} className="rounded-card bg-danger/10 px-5 py-4 text-small text-foreground">
+        <div className="font-semibold">This payment did not go through. No money moved.</div>
         <p className="mt-1 break-words text-foreground/85">
-          {standing.why ? `What made it revert: ${standing.why}. ` : ''}The network fee was still charged, and this request is over. If you still mean to pay, ask your agent to check the payee again.
+          {standing.why ? `The reason: ${standing.why}.  ` : ''}The network fee was still charged, and this request is over. If you still mean to pay, ask your agent to check the receiver again.
         </p>
         <TxLink chain={chain} hash={flow.payment?.txHash ?? null} />
-        {replaced && <p className="mt-2 text-[15px] text-foreground/85">{replaced}</p>}
+        {replaced && <p className="mt-2 text-small text-foreground/85">{replaced}</p>}
       </div>
     )
   return <RequestCard {...props} record={record} />
@@ -520,11 +522,11 @@ function TxLink({ chain, hash }: { chain: Chain; hash: string | null }) {
   if (!hash) return null
   const href = txUrl(chain, hash)
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-[15px]">
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-small">
       <Mono>{hash}</Mono>
-      <CopyButton text={hash} label="Copy hash" />
+      <CopyButton text={hash} label="Copy number" />
       {href && (
-        <Out href={href}>View on the explorer</Out>
+        <Out href={href}>See the public record</Out>
       )}
     </div>
   )
@@ -535,8 +537,8 @@ function VerdictReasons({ reasons }: { reasons: readonly string[] }) {
   if (reasons.length === 0) return null
   return (
     <>
-      <p className="mt-1 text-[15px] text-foreground/75">Its reasons, as our server gave them:</p>
-      <ul className="mt-1 list-disc space-y-1 break-words pl-5 text-[15px] text-foreground/85">
+      <p className="mt-1 text-small text-foreground/75">Its reasons, as our server gave them:</p>
+      <ul className="mt-1 list-disc space-y-1 break-words pl-5 text-small text-foreground/85">
         {reasons.map((r, i) => (
           <li key={i}>{r}</li>
         ))}
@@ -551,10 +553,10 @@ function VerdictReasons({ reasons }: { reasons: readonly string[] }) {
  */
 function PromptLine({ line, onNone }: { line: string; onNone?: () => void }) {
   return (
-    <div role="alert" className="rounded-[18px] bg-danger/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+    <div role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-small text-foreground">
       <p className="font-semibold">{line}</p>
       {onNone && (
-        <button type="button" onClick={onNone} className="mt-1 font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]">
+        <button type="button" onClick={onNone} className="mt-1 font-medium text-accent underline underline-offset-4 hover:no-underline ">
           I checked: no prompt for this is open in my wallet
         </button>
       )}
@@ -564,13 +566,13 @@ function PromptLine({ line, onNone }: { line: string; onNone?: () => void }) {
 
 function SettledCard({ chain, vault, flow, decline, onNoPrompt, replaced }: { chain: Chain; vault: VaultSnapshot; flow: HandoffFlow; decline: string | null; onNoPrompt?: () => void; replaced: string | null }) {
   return (
-    <div role="status" data-flow={flow.flowId} className="rounded-[18px] bg-ok/10 px-5 py-4 text-[15px] leading-relaxed text-foreground">
+    <div role="status" data-flow={flow.flowId} className="rounded-card bg-ok/10 px-5 py-4 text-small text-foreground">
       <div className="flex items-start gap-2">
         <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
         <div className="min-w-0">
-          <div className="font-semibold">Paid. Our server read this payment from the chain itself.</div>
+          <div className="font-semibold">Paid. Our server read this payment from the network itself.</div>
           <p className="mt-1 break-all text-foreground/85">
-            The vault paid {formatUnitsExact(flow.amount, vault.decimals)} USDC to {flow.payee} in block {flow.payment?.blockNumber}.
+            The vault paid {formatUnitsExact(flow.amount, vault.decimals)} USDC to {flow.payee}.
           </p>
           <TxLink chain={chain} hash={flow.payment?.txHash ?? null} />
           {decline && (
@@ -578,7 +580,7 @@ function SettledCard({ chain, vault, flow, decline, onNoPrompt, replaced }: { ch
               <PromptLine line={decline} onNone={onNoPrompt} />
             </div>
           )}
-          {replaced && <p className="mt-2 text-[15px] text-foreground/85">{replaced}</p>}
+          {replaced && <p className="mt-2 text-small text-foreground/85">{replaced}</p>}
         </div>
       </div>
     </div>
@@ -715,39 +717,38 @@ function RequestCard({ chain, vault, wallet, flow, standing, canAct, held, recor
   return (
     <article aria-label="A payment waiting for approval" data-flow={flow.flowId} className={WELL}>
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="mr-1 text-[19px] font-semibold tracking-[-0.018em]">{heading}</h4>
-        <Chip tone={flow.verdict?.effective === 'ALLOW' ? 'ok' : 'warn'}>{flow.verdict?.effective ?? 'No verdict'}</Chip>
-        {!chain.testnet && <Chip tone="warn">{networkName(chain)}: real USDC</Chip>}
+        <h4 className="mr-1 text-sub font-semibold">{heading}</h4>
+        <Chip tone={flow.verdict?.effective === 'ALLOW' ? 'ok' : 'warn'}>{ANSWER[flow.verdict?.effective ?? ''] ?? 'No answer'}</Chip>
+        {!chain.testnet && <Chip tone="warn">Real money</Chip>}
       </div>
 
-      <dl className="mt-5 divide-y divide-foreground/10 [&_.text-xs]:text-[15px] [&_.text-xs]:text-foreground/75">
+      <dl className="mt-5 divide-y divide-foreground/10 ">
         <Row label="Who gets paid">
-          <span className="break-all font-mono text-[15px]">{flow.payee}</span>{' '}
+          <span className="break-all font-mono text-small">{flow.payee}</span>{' '}
           <CopyButton text={flow.payee} label="Copy address" />{' '}
           {payeeUrl && (
-            <Out href={payeeUrl} className="text-[15px]">
-              See this address on the explorer
+            <Out href={payeeUrl} className="text-small">
+              See its public record
             </Out>
           )}
         </Row>
         <Row label="How much">
-          <span className="text-[24px] font-semibold tracking-[-0.025em] tabular-nums">{formatUnitsExact(flow.amount, vault.decimals)} USDC</span>
-          <span className="text-[15px] text-foreground/75">, from the vault, not from your wallet. The vault holds {formatUnitsExact(vault.balance, vault.decimals)} USDC. Your wallet pays the network fee.</span>
+          <span className="text-title font-semibold tabular-nums">{formatUnitsExact(flow.amount, vault.decimals)} USDC</span>
+          <span className="text-small text-foreground/75">, from the vault, not from your wallet. The vault holds {formatUnitsExact(vault.balance, vault.decimals)} USDC. Your wallet pays the network fee.</span>
         </Row>
         <Row label="What the check said">
-          <p className="text-[16px]">{verdictMeaning(flow.verdict?.effective ?? null, flow.verdict?.reasons ?? [])}</p>
+          <p className="text-body">{verdictMeaning(flow.verdict?.effective ?? null, flow.verdict?.reasons ?? [])}</p>
           <VerdictReasons reasons={flow.verdict?.reasons ?? []} />
         </Row>
         <Row label="When it was checked">
           {flow.checkedAtSec !== null ? `${agePhrase(age)} ago, at ${localTime(flow.checkedAt)} your time. ` : 'The record gives no time we can read. '}
-          {asks && <span className="text-xs text-foreground/65">It can be approved for 24 hours after the check.</span>}
+          {asks && <span className="text-small text-foreground/75">It can be approved for 24 hours after the check.</span>}
         </Row>
         <Row label="Who asked">
-          <span className="text-[15px] text-foreground/85">
+          <span className="text-small text-foreground/85">
             {sameAddress(flow.payer, vault.operator) ? (
               <>
-                Your agent's key <span className="break-all font-mono">{flow.payer}</span> paid for this check
-                {vault.expired ? ", and that key has since been revoked or has run out." : ", and it is this vault's agent key now. If that key has been stolen, whoever holds it could ask you for anything, so check this is a payment you expect."}
+                Your agent's key <span className="break-all font-mono">{flow.payer}</span> paid for this check {vault.expired ? ", and that key has since been stopped or has ended." : ", and it is this vault's agent key now. If that key has been stolen, whoever holds it could ask you for anything, so check this is a payment you expect."}
               </>
             ) : (
               <>
@@ -759,70 +760,70 @@ function RequestCard({ chain, vault, wallet, flow, standing, canAct, held, recor
       </dl>
 
       {asks && (
-        <div className="mt-3 space-y-2 text-[15px] text-foreground/85">
-          {onlyLine && <p className="rounded-[18px] bg-foreground/[0.05] px-4 py-3">{onlyLine}</p>}
-          <p className="rounded-[18px] bg-warn/10 px-4 py-3">{budgetLine(flow.amount, vault)}</p>
-          {vault.frozen && <p className="rounded-[18px] bg-warn/10 px-4 py-3">{FROZEN_LINE}</p>}
+        <div className="mt-3 space-y-2 text-small text-foreground/85">
+          {onlyLine && <p className="rounded-card bg-foreground/[0.05] px-4 py-3">{onlyLine}</p>}
+          <p className="rounded-card bg-warn/10 px-4 py-3">{budgetLine(flow.amount, vault)}</p>
+          {vault.frozen && <p className="rounded-card bg-warn/10 px-4 py-3">{FROZEN_LINE}</p>}
           {big && <p className="font-semibold text-warn">This is more than 10 USDC. Check the address character by character.</p>}
         </div>
       )}
 
       {offHere && (
-        <p className="mt-3 rounded-[18px] bg-foreground/[0.05] px-4 py-3 text-[15px] leading-relaxed text-foreground/85">
+        <p className="mt-3 rounded-card bg-foreground/[0.05] px-4 py-3 text-small text-foreground/85">
           {offHere} <GuideLink>See the sample</GuideLink>
         </p>
       )}
 
       {standing.kind === 'stale' && (
-        <p className="mt-3 rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
-          This check is {standing.ageSeconds === null ? 'of an unknown age' : `${agePhrase(standing.ageSeconds)} old`}, and it is offered for 24 hours. An answer that old may no longer be right, so it cannot be approved. If this still needs paying, ask your agent to check the payee again,
+        <p className="mt-3 rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
+          This check is {standing.ageSeconds === null ? 'of an unknown age' : `${agePhrase(standing.ageSeconds)} old`}, and it is offered for 24 hours. An answer that old may no longer be right, so it cannot be approved. If this still needs paying, ask your agent to check the receiver again,
           which costs it 0.005 USDC.
         </p>
       )}
       {standing.kind === 'no_balance' && (
-        <p className="mt-3 rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <p className="mt-3 rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
           The vault holds {formatUnitsExact(standing.have, vault.decimals)} USDC, less than this pays. It cannot be approved until the vault holds enough.
         </p>
       )}
       {standing.kind === 'record_differs' && (
-        <p role="alert" className="mt-3 rounded-[18px] bg-danger/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <p role="alert" className="mt-3 rounded-card bg-danger/10 px-4 py-3 text-small text-foreground">
           This cannot be approved, because what this record says does not match: {standing.what}.
         </p>
       )}
       {standing.kind === 'no_human' && (
-        <p role="alert" className="mt-3 rounded-[18px] bg-danger/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <p role="alert" className="mt-3 rounded-card bg-danger/10 px-4 py-3 text-small text-foreground">
           This cannot be approved here: this vault's owner and agent are one key, so there is no person behind an approval to tell apart from the agent.
         </p>
       )}
       {standing.kind === 'pays_agent' && (
-        <p role="alert" className="mt-3 rounded-[18px] bg-danger/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <p role="alert" className="mt-3 rounded-card bg-danger/10 px-4 py-3 text-small text-foreground">
           This cannot be approved: it pays your agent's own key. If your agent needs USDC for network fees, use Withdraw below and check the address yourself.
         </p>
       )}
 
       {waitingOnWallet && (
-        <p role="status" className="mt-3 inline-flex items-center gap-2 rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed font-semibold text-foreground">
+        <p role="status" className="mt-3 inline-flex items-center gap-2 rounded-card bg-warn/10 px-4 py-3 text-small font-semibold text-foreground">
           <Loader2 size={15} className="animate-spin" aria-hidden="true" />
           {step === 'wallet' ? 'Confirm this in your wallet now. If your wallet is an app on your phone, open it there: the request is waiting for you.' : `${step ? STEP_LABEL[step] : 'Working'}...`}
         </p>
       )}
       {record && <SendTracker record={record} chain={chain} asking={asking} standing={standing} closedBy={flow.payment?.txHash ?? null} decline={decline} onRecords={onRecords} onLanded={onLanded} />}
       {hold.held && !record && (
-        <p className="mt-3 rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
-          This browser has already sent a payment of this amount to this payee, for another request, and has no final answer for it yet. This is not offered until it has one: two sends pay twice.
+        <p className="mt-3 rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
+          This browser has already sent a payment of this amount to this receiver, for another request, and has no final answer for it yet. This is not offered until it has one: two sends pay twice.
         </p>
       )}
 
       {paid && (!sentHere || !record?.tx) && (
-        <div role="status" className="mt-3 rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
-          <div className="font-semibold">A payment of this amount to this payee already left this vault after this check.</div>
+        <div role="status" className="mt-3 rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
+          <div className="font-semibold">A payment of this amount to this receiver already left this vault after this check.</div>
           <p className="mt-1">{paid.byOwner ? 'It came from the owner key.' : "It came from your agent's key."} It is not offered again. If you really mean to pay it twice, ask your agent for a new check.</p>
           <TxLink chain={chain} hash={paid.txHash} />
         </div>
       )}
 
       {canAct && offer && read === 'reading' && (
-        <p className="mt-3 inline-flex items-center gap-2 text-[15px] text-foreground/75">
+        <p className="mt-3 inline-flex items-center gap-2 text-small text-foreground/75">
           <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Reading the vault's recent payments, so a payment already made is not offered again...
         </p>
       )}
@@ -837,23 +838,23 @@ function RequestCard({ chain, vault, wallet, flow, standing, canAct, held, recor
         </div>
       )}
       {offer && earlier && (
-        <div role="status" className="mt-3 rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
-          <div className="font-semibold">This vault paid this same amount to this payee in the {PAID_LOOKBACK_WORDS} before this check.</div>
+        <div role="status" className="mt-3 rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
+          <div className="font-semibold">This vault paid this same amount to this receiver in the {PAID_LOOKBACK_WORDS} before this check.</div>
           <p className="mt-1">{earlier.byOwner ? 'It came from the owner key.' : "It came from your agent's key."} If this is the same invoice, approving pays it a second time.</p>
           <TxLink chain={chain} hash={earlier.txHash} />
         </div>
       )}
       {offer && read === 'no_lookback' && (
-        <p className="mt-3 text-[15px] text-foreground/75">This page could not read the {PAID_LOOKBACK_WORDS} before this check, so it cannot say whether the vault already paid this then.</p>
+        <p className="mt-3 text-small text-foreground/75">This page could not read the {PAID_LOOKBACK_WORDS} before this check, so it cannot say whether the vault already paid this then.</p>
       )}
-      {offer && blocked === 'connect' && <p className="mt-3 text-[15px] text-foreground/75">Connect the wallet that owns this vault, at the top of this page, to approve this.</p>}
+      {offer && blocked === 'connect' && <p className="mt-3 text-small text-foreground/75">Connect the wallet that owns this vault, at the top of this page, to approve this.</p>}
       {offer && blocked === 'not_owner' && (
-        <p className="mt-3 text-[15px] text-foreground/75">
+        <p className="mt-3 text-small text-foreground/75">
           Your connected account is not this vault's owner, so this cannot be approved from it. The owner is <span className="break-all font-mono">{vault.owner}</span>.
         </p>
       )}
       {offer && blocked === 'wrong_chain' && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-[15px] text-foreground/80">
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-small text-foreground/80">
           Your wallet is on another network.
           <Button onClick={() => void wallet.switchTo(chain)} disabled={wallet.busy}>
             Switch to {networkName(chain)}
@@ -865,13 +866,13 @@ function RequestCard({ chain, vault, wallet, flow, standing, canAct, held, recor
           )}
         </div>
       )}
-      {offer && held && <p className="mt-3 text-[15px] text-foreground/75">Another transaction from this page is still pending. This comes back once that one lands, so nothing is signed twice.</p>}
+      {offer && held && <p className="mt-3 text-small text-foreground/75">Something else you sent from this page is still on its way. This comes back once that is over, so nothing is signed twice.</p>}
 
       {reviewed && reviewStands && ready ? (
         <div className="mt-3 space-y-3">
           <PreparedView p={reviewed.tx} decimals={vault.decimals} title="Review: what your wallet will be asked to send" />
-          <p className="text-[15px] text-foreground/75">
-            When you press Confirm, this page reads the payee, the amount, the vault's owner, agent key and balance again, looks for a payment made since the check, and tries the call again. If any of that no longer holds, nothing is sent. The network fee can move a little in that time, and your wallet shows the one it will charge.
+          <p className="text-small text-foreground/75">
+            When you press Confirm, this page reads the receiver, the amount, the vault's owner, agent key and balance again, looks for a payment made since the check, and tries it again for free. If any of that no longer holds, nothing is sent. The network fee can move a little in that time, and your wallet shows the one it will charge.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={confirm} disabled={busy !== null}>
@@ -898,7 +899,7 @@ function RequestCard({ chain, vault, wallet, flow, standing, canAct, held, recor
       )}
 
       {saying && (
-        <div className="mt-3 rounded-[18px] bg-foreground/[0.05] px-4 py-3 text-[15px] leading-relaxed text-foreground/85">
+        <div className="mt-3 rounded-card bg-foreground/[0.05] px-4 py-3 text-small text-foreground/85">
           <p>
             Nothing is sent, and nothing records your answer: this page has nowhere to write a no. The request stays open on its public record, your agent is not told, and it can ask you again. This only hides it in this browser. It stops being offered on its own 24 hours after the check.
           </p>
@@ -1002,10 +1003,10 @@ function SendTracker({ record, chain, asking = false, standing, closedBy = null,
     <div className="mt-3 space-y-2">
       {decline && <PromptLine line={decline} onNone={asking || askedBox ? undefined : noPrompt} />}
       {several && (
-        <div role="alert" className="rounded-[18px] bg-danger/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <div role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-small text-foreground">
           <div className="font-semibold">{severalLead(record)}</div>
           <p className="mt-1">
-            A transaction sent earlier, or from another device, does not stop because a later one went out. Our server's record of this request holds one transaction, so the others show only here and in the vault's recent activity on this page. If one is still waiting in your wallet, you can cancel it there.
+            A payment sent earlier, or from another device, does not stop because a later one went out. Our server's record of this request holds one payment, so the others show only here and in the vault's recent activity on this page. If one is still waiting in your wallet, you can cancel it there.
           </p>
           {record.agentPaid && (
             <>
@@ -1016,59 +1017,59 @@ function SendTracker({ record, chain, asking = false, standing, closedBy = null,
         </div>
       )}
       {!several && others.length > 0 && !record.tx && !record.paidBy && (
-        <p role="status" className="rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
-          You said an earlier transaction for this request will not land. This page follows it again, because if it lands it pays, whatever else is sent.
+        <p role="status" className="rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
+          You said an earlier payment for this request will not go through. This page follows it again, because if it does go through it pays, whatever else is sent.
         </p>
       )}
-      {replacedLine && <p className="rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">{replacedLine}</p>}
+      {replacedLine && <p className="rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">{replacedLine}</p>}
       {record.tx && !server && <TxReceipt record={record.tx} onUpdate={update} onSettled={() => onLanded()} serverJudges />}
       {others.map((t) => (
         <TxReceipt key={t.hash} record={t} onUpdate={update} onSettled={() => onLanded()} serverJudges oneOfSeveral={several || Boolean(server)} />
       ))}
       {askedBox && (
-        <div role="status" className="rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <div role="status" className="rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
           <div className="font-semibold">Your wallet was asked to send this, and this page has not heard back.</div>
           <p className="mt-1">{noAnswerLine(decline !== null)}</p>
-          <button type="button" onClick={release} className="mt-1 font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]">
+          <button type="button" onClick={release} className="mt-1 font-medium text-accent underline underline-offset-4 hover:no-underline ">
             I checked: my wallet shows nothing was sent
           </button>
         </div>
       )}
       {record.paidBy && !server && (
-        <div role="status" className="rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <div role="status" className="rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
           <div className="font-semibold">
-            {record.tx ? "This payment landed under another transaction, most likely your wallet's speed-up." : 'This page found this payment in the vault\'s activity, from this wallet with no hash back to this page, or from another device.'} It is not settled until our server reads it.
+            {record.tx ? "This payment went through under another receipt number, most likely your wallet's speed-up." : 'This page found this payment in the vault\'s activity, sent from this wallet without telling this page, or from another device.'} It does not count as paid until our server reads it.
           </div>
           <TxLink chain={chain} hash={record.paidBy} />
         </div>
       )}
       {h.held && h.why === 'maybe' && (
-        <div role="status" className="rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
-          <div className="font-semibold">This may still land, so it is not offered again.</div>
+        <div role="status" className="rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
+          <div className="font-semibold">This may still go through, so it is not offered again.</div>
           <p className="mt-1">{server ? '' : "This page keeps looking for the payment in the vault's activity. "}Look in your wallet's activity list. If it is still waiting there, or your wallet sent a replacement, it can still pay, and a second send would pay twice.</p>
-          <button type="button" onClick={release} className="mt-1 font-medium text-accent underline underline-offset-4 hover:no-underline dark:text-[#b79cff]">
-            I checked: it is dropped or cancelled in my wallet, and it will not land
+          <button type="button" onClick={release} className="mt-1 font-medium text-accent underline underline-offset-4 hover:no-underline ">
+            I checked: it is dropped or cancelled in my wallet, and it will not go through
           </button>
         </div>
       )}
       {replacedWithNoPayment(record) && (
-        <p className="rounded-[18px] bg-warn/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <p className="rounded-card bg-warn/10 px-4 py-3 text-small text-foreground">
           Your wallet replaced what this page sent, and no payment came of it: the vault's activity shows none. It can be approved again.
         </p>
       )}
       {hash && waitingOn && !server && (
-        <p role="status" className="inline-flex items-center gap-2 text-[15px] text-foreground/75">
-          <Loader2 size={15} className="animate-spin" aria-hidden="true" /> This has landed, and it is not settled until our server reads it. It has not answered yet ({waitingOn}). This page keeps asking, and you do not need to sign anything.
+        <p role="status" className="inline-flex items-center gap-2 text-small text-foreground/75">
+          <Loader2 size={15} className="animate-spin" aria-hidden="true" /> This went through, and it does not count as paid until our server reads it. It has not answered yet ({waitingOn}). This page keeps asking, and you do not need to sign anything.
         </p>
       )}
       {server?.state === 'settled' && (
-        <div role="status" className="rounded-[18px] bg-ok/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
-          <div className="font-semibold">Paid. Our server read this payment from the chain itself.</div>
+        <div role="status" className="rounded-card bg-ok/10 px-4 py-3 text-small text-foreground">
+          <div className="font-semibold">Paid. Our server read this payment from the network itself.</div>
           <TxLink chain={chain} hash={server.txHash} />
         </div>
       )}
       {server?.state === 'ended' && (
-        <div role="alert" className="rounded-[18px] bg-danger/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <div role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-small text-foreground">
           <div className="font-semibold">{endedWords(others.length).lead}</div>
           <p className="mt-1 break-words">
             {server.reason ? `${server.reason}. ` : ''}
@@ -1078,28 +1079,28 @@ function SendTracker({ record, chain, asking = false, standing, closedBy = null,
         </div>
       )}
       {server?.state === 'moved' && (
-        <div role="status" className="rounded-[18px] bg-ok/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
-          <div className="font-semibold">Paid, and recorded on a newer check of the same payee and amount.</div>
-          <p className="mt-1 break-all">A vault payment does not name its check, so the server links it to the latest one before it. That is {server.flowId}, which our server read from the chain. This request stays open on its public record, and it is not offered again.</p>
+        <div role="status" className="rounded-card bg-ok/10 px-4 py-3 text-small text-foreground">
+          <div className="font-semibold">Paid, and recorded on a newer check of the same receiver and amount.</div>
+          <p className="mt-1 break-all">A vault payment does not name its check, so the server links it to the latest one before it. That is {server.flowId}, which our server read from the network. This request stays open on its public record, and it is not offered again.</p>
           <TxLink chain={chain} hash={server.txHash} />
         </div>
       )}
       {server?.state === 'refused' && (
-        <div role="alert" className="rounded-[18px] bg-danger/10 px-4 py-3 text-[15px] leading-relaxed text-foreground">
+        <div role="alert" className="rounded-card bg-danger/10 px-4 py-3 text-small text-foreground">
           <div className="font-semibold">{refusedLead(record, standing)}</div>
           <p className="mt-1 break-words">{server.reason}</p>
-          <p className="mt-1">{flowOver ? 'This request is over, so nothing more is offered for it.' : 'It is not offered again. Look at the transaction before you do anything else: if it paid someone, a second send would pay twice.'}</p>
+          <p className="mt-1">{flowOver ? 'This request is over, so nothing more is offered for it.' : 'It is not offered again. Look at the receipt before you do anything else: if it paid someone, a second send would pay twice.'}</p>
           <TxLink chain={chain} hash={server.txHash} />
           {flowOver && closedBy && closedBy !== server.txHash.toLowerCase() && (
             <>
-              <p className="mt-2 font-semibold">The transaction on the request's record:</p>
+              <p className="mt-2 font-semibold">The payment on the request's record:</p>
               <TxLink chain={chain} hash={closedBy} />
             </>
           )}
         </div>
       )}
       {!h.held && record.released && (
-        <p className="inline-flex items-center gap-2 text-[15px] text-foreground/75">
+        <p className="inline-flex items-center gap-2 text-small text-foreground/75">
           <AlertTriangle size={15} className="text-warn" aria-hidden="true" /> You said nothing is on its way from your last try. If that was wrong, a second send pays twice.
         </p>
       )}

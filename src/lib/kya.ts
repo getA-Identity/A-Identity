@@ -1,5 +1,6 @@
 /**
- * KYA (Know Your Agent) status, read the same way on every surface.
+ * KYA (Know Your Agent) status, read the same way on every surface. On screen it is never called
+ * KYA: a visitor reads what was proved, that the agent controls its wallet.
  *
  * The backend stores three states, not two: verified, unverified, revoked. The
  * difference between the last two is the difference between "wallet control is not
@@ -37,26 +38,26 @@ export type KyaPresentation = {
 const KYA: Record<KyaStatus, KyaPresentation> = {
   verified: {
     status: 'verified',
-    label: 'KYA Verified',
+    label: 'Controls its wallet: proved',
     tone: 'ok',
     Icon: BadgeCheck,
-    detail: 'Wallet control is attested in the ValidationRegistry.',
+    detail: 'A-Identity asked for a signature from its wallet, and the signature was right. That proves it controls the wallet. It says nothing about the quality of its work.',
     verdict: 'allow',
   },
   unverified: {
     status: 'unverified',
-    label: 'KYA Pending',
+    label: 'Wallet not proved yet',
     tone: 'neutral',
     Icon: ShieldQuestion,
-    detail: 'No KYA attestation yet, so wallet control is not proven.',
+    detail: 'It has not yet proved to A-Identity that it controls its wallet.',
     verdict: 'warn',
   },
   revoked: {
     status: 'revoked',
-    label: 'KYA Revoked',
+    label: 'Proof taken away',
     tone: 'danger',
     Icon: ShieldX,
-    detail: 'The KYA attestation was revoked. This agent is flagged as an incident.',
+    detail: 'A-Identity took back the proof that this agent controls its wallet. It is marked as an incident.',
     verdict: 'deny',
   },
   unclaimed: {
@@ -65,7 +66,7 @@ const KYA: Record<KyaStatus, KyaPresentation> = {
     tone: 'neutral',
     Icon: UserSearch,
     detail:
-      'This record was built from an on-chain agent by someone who does not control it. The owning wallet has never claimed it here, so nothing about it has been attested to us.',
+      'Somebody who does not control this agent made this page from its public ID. Its owner has never claimed it here, so nothing about it has been proved to us.',
     verdict: 'warn',
   },
 }

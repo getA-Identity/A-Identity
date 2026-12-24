@@ -76,7 +76,7 @@ export default function SpendSummary({ instructions, loading, usdc, className }:
   const settledWeek = instructions.filter((ix) => onchainOnly(ix.status) && new Date(ix.createdAt).getTime() >= weekFrom)
   const word = moneyWord(settledWeek, usdc)
   const counts = [
-    { k: 'Settled', v: instructions.filter((ix) => ix.status === 'executed_onchain').length },
+    { k: 'Paid', v: instructions.filter((ix) => ix.status === 'executed_onchain').length },
     { k: 'Waiting', v: instructions.filter((ix) => ix.status === 'pending_approval' && !settlementOpen(ix)).length },
     { k: 'Refused', v: instructions.filter((ix) => ix.status === 'rejected').length },
   ]
@@ -94,18 +94,18 @@ export default function SpendSummary({ instructions, loading, usdc, className }:
         <span className="text-section font-semibold text-foreground tabular-nums">
           <RollingNumber value={weekTotal.toFixed(weekTotal > 0 && weekTotal < 1 ? 4 : 2)} />
         </span>
-        {word} settled
+        {word} paid
       </p>
       {simulatedWeek > 0 && (
         <p className="mt-1.5 text-small text-foreground/80">
-          Plus {simulatedWeek.toFixed(simulatedWeek < 1 ? 4 : 2)} USDC executed in simulation, which moved no money.
+          Plus {simulatedWeek.toFixed(simulatedWeek < 1 ? 4 : 2)} USDC in practice runs, which moved no money.
         </p>
       )}
 
       <div
         className="mt-8 flex flex-1 flex-col"
         role="img"
-        aria-label={`Settled per day over the last seven days, ${weekTotal.toFixed(2)} ${word} in total. ${days
+        aria-label={`Paid per day over the last seven days, ${weekTotal.toFixed(2)} ${word} in total. ${days
           .filter((d) => d.total > 0)
           .map((d) => `${d.label} ${d.total.toFixed(2)}`)
           .join(', ')}`}

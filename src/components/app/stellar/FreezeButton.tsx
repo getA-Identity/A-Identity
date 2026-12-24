@@ -58,8 +58,8 @@ export default function FreezeButton({
         </Button>
         <p className="text-small text-foreground/75">
           {frozen
-            ? 'Frozen on-chain: every agent payment reverts. Unfreezing lets the policy decide again.'
-            : 'Freezing stops every agent payment on-chain, not just on our server. Your wallet prompt is the confirmation.'}
+            ? 'Frozen: the vault refuses every payment the agent tries. Unfreezing lets the limits decide again.'
+            : 'Freezing stops every payment the agent tries, in the vault itself and not only on our server. You confirm it in your wallet.'}
         </p>
       </div>
       {failure && <FailureNotice failure={failure} owner={owner} network={network} signIn={signIn} />}

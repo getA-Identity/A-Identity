@@ -3,7 +3,8 @@
  *
  *   rest  at the top of a page there is no bar at all, only the logo, four links and a way in,
  *         standing on the same left and right edge as the page under them
- *   pill  once you read on, the same row draws together into a floating bar
+ *   pill  once you read on, the same row draws together by a third into a floating bar. What is
+ *         said twice (the way in is in the menu too) steps out, so the short bar has air in it
  *   open  the menu is that bar opened downwards, so nothing ever covers it or replaces it
  *
  * Only the box changes size. The links are pinned to its middle and never move, which is what
@@ -53,7 +54,9 @@
   .dark .bar:not([data-shape='rest']) .bar-box {
     box-shadow: 0 0 0 1px rgb(231 233 236 / 0.1), 0 18px 36px -14px rgb(0 0 0 / 0.7);
   }
+  .bar[data-shape='pill'] .bar-box { max-width: 834px; }
   .bar:not([data-shape='rest']) .bar-row { padding-inline: 14px 7px; }
+  .bar[data-shape='pill'] .bar-door { opacity: 0; visibility: hidden; }
 
   /* The links stand in the exact middle, whatever is on their left and right. */
   .bar-links {
@@ -189,7 +192,7 @@
     .bar:not([data-shape='rest']) .bar-box { width: calc(100% - 32px); }
     .bar:not([data-shape='rest']) .bar-row { padding-inline: 20px 7px; }
   }
-  @media (min-width: 768px) {
+  @media (min-width: 900px) {
     .bar-links { display: flex; }
   }
 
@@ -197,6 +200,7 @@
     .bar-box { transition: width var(--bar-time) var(--bar-ease), max-width var(--bar-time) var(--bar-ease), background-color 300ms, box-shadow 400ms; }
     .bar-row { transition: padding var(--bar-time) var(--bar-ease); }
     .bar-links { transition: opacity 200ms; }
+    .bar-door { transition: color 150ms, background-color 150ms, opacity 220ms, visibility 220ms !important; }
     .bar-floor { transition: grid-template-rows 440ms var(--bar-ease), visibility 440ms; }
     .bar-scrim { transition: opacity 300ms, visibility 300ms; }
     .bar-menu-in { transition: opacity 180ms, translate 300ms var(--bar-ease); }

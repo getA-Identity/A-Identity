@@ -35,7 +35,7 @@ export default function TypeTester() {
           <dt>Geist 400</dt>
           <dd className="text-foreground/75">Everything you read</dd>
           <dt className="font-mono text-small">Geist Mono</dt>
-          <dd className="text-foreground/75">Addresses, hashes, code and nothing else</dd>
+          <dd className="text-foreground/75">Addresses and code, nothing else</dd>
         </dl>
       </div>
     </Panel>

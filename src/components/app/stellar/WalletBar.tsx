@@ -13,11 +13,11 @@
  */
 import { useState } from 'react'
 import { Loader2, RefreshCw, Wallet } from 'lucide-react'
-import { isInstalledExtension, stellarNetworkLabel } from '../../../lib/stellar/kit'
+import { isInstalledExtension } from '../../../lib/stellar/kit'
 import { FREIGHTER_URL, shortId } from '../../../lib/stellar/vault-read'
 import { Button, buttonVariants } from '../../ui/button'
 import { Chip, CopyButton } from './bits'
-import { BLOCK, WALLET_ROW } from './look'
+import { BLOCK, netPlace, WALLET_ROW } from './look'
 import type { StellarWalletState } from './useStellarWallet'
 
 export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
@@ -44,13 +44,13 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
               {network === null ? (
                 <Chip tone="muted">Reading network...</Chip>
               ) : !network.reported ? (
-                <Chip tone="warn">Network not reported by this wallet</Chip>
+                <Chip tone="warn">This wallet does not say its network</Chip>
               ) : network.network ? (
                 <Chip tone={network.network === 'stellar:testnet' ? 'muted' : 'warn'}>
-                  Wallet reports {stellarNetworkLabel(network.network)}
+                  Wallet is on {netPlace(network.network)}
                 </Chip>
               ) : (
-                <Chip tone="warn">Wallet is on a network that is neither testnet nor pubnet</Chip>
+                <Chip tone="warn">Wallet is on a network we do not know</Chip>
               )}
               <button
                 type="button"
@@ -72,7 +72,7 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
                     ? 'Could not load the wallet list. Reading vaults works without it.'
                     : wallet.rememberedAddress
                       ? `${wallet.rememberedName ?? 'A wallet'} (${shortId(wallet.rememberedAddress)}) was connected earlier. Connect again to sign in this tab.`
-                      : 'Optional. Connect to see whether you own a vault and to act on a testnet vault you own.'}
+                      : 'Optional. Connect to see whether you own a vault, and to use one you own that holds test money.'}
             </p>
           )}
         </div>
@@ -127,8 +127,8 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
       )}
       {picking && !signer && web.length > 0 && (
         <p className="mt-4 max-w-[75ch] text-small text-foreground/75">
-          A web wallet ({web.map((w) => w.name).join(', ')}) does not report which network it is on. Connecting one shows whether you
-          own a vault; signing owner calls here needs a wallet that reports its network, such as Freighter.
+          A web wallet ({web.map((w) => w.name).join(', ')}) does not say which network it is on. Connecting one shows whether you
+          own a vault; to sign as the owner here you need a wallet that says its network, such as Freighter.
         </p>
       )}
 

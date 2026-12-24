@@ -10,8 +10,9 @@ import { driven } from '../../lib/motion'
 import { ago } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { type Newest } from './newest'
-import { OutLink, Toggle } from './parts'
+import { Net, OutLink, Toggle } from './parts'
 import { marksOf, onRuler, type Tower } from './sky'
+import { bought, networkName } from './words'
 
 /**
  * Every network on one rail, as tall as its payments.
@@ -34,19 +35,19 @@ const nf = new Intl.NumberFormat('en-US')
 
 /** Whose payments, in a few words under the name. */
 function whose(t: Tower): string {
-  if (t.state === 'wait') return 'Reading the log'
-  if (t.state === 'none') return 'No answer from the log'
-  if (t.count === 0) return 'None settled yet'
-  if (t.external === null) return 'Payers not told apart'
+  if (t.state === 'wait') return 'Reading its list'
+  if (t.state === 'none') return 'Its list gave no answer'
+  if (t.count === 0) return 'No payment yet'
+  if (t.external === null) return 'Who paid is not told apart'
   if (t.external === 0) return 'All from us'
   return `${nf.format(t.external)} from others`
 }
 
 function said(t: Tower): string {
-  if (t.state !== 'ok') return `${t.name}: ${whose(t).toLowerCase()}. Show what is behind it.`
+  if (t.state !== 'ok') return `${networkName(t.name)}: ${whose(t).toLowerCase()}. Show what is behind it.`
   const own = t.external === null ? '' : `, ${nf.format(t.count - t.external)} from our own wallets and ${nf.format(t.external)} from others`
-  const cap = t.cappedAt ? `, the newest ${nf.format(t.cappedAt)} its log keeps` : ''
-  return `${t.name}: ${nf.format(t.count)} ${t.count === 1 ? 'payment' : 'payments'} settled${cap}${own}. Show what is behind it.`
+  const cap = t.cappedAt ? `, the newest ${nf.format(t.cappedAt)} its list keeps` : ''
+  return `${networkName(t.name)}: ${nf.format(t.count)} ${t.count === 1 ? 'payment' : 'payments'}${cap}${own}. Show what is behind it.`
 }
 
 const big = 'block text-title font-semibold tabular-nums xl:text-section xl:leading-none'
@@ -54,10 +55,10 @@ const big = 'block text-title font-semibold tabular-nums xl:text-section xl:lead
 function Column({ tower: t, view, top, i, on, onPick }: { tower: Tower; view: SkyView; top: number; i: number; on: boolean; onPick: () => void }) {
   const n = view === 'all' ? t.count : t.external
   const state = t.state !== 'ok' ? t.state : n === null ? 'none' : n === 0 ? 'zero' : 'up'
-  const name = <span className="mt-3 block text-body font-semibold leading-tight">{t.name}</span>
+  const name = <span className="mt-3 block text-body font-semibold leading-tight"><Net name={t.name} /></span>
   return (
     <li>
-      <button type="button" aria-pressed={on} aria-label={said(t)} onClick={onPick} className="group sky-shaft">
+      <button type="button" aria-pressed={on} data-names aria-label={said(t)} onClick={onPick} className="group sky-shaft">
         {(state === 'wait' || state === 'none') && (
           <span className={cn('sky-over block rounded-t-card border-2 border-b-0 border-dashed border-foreground/40 px-2 text-center text-small leading-tight', state === 'wait' && 'motion-safe:animate-pulse')}>{state === 'wait' ? 'Reading' : 'No answer'}</span>
         )}
@@ -124,12 +125,12 @@ function Behind({ tower: t, newest, who }: { tower: Tower; newest?: Newest; who:
         <div className="flex items-center gap-4">
           <ChainLogo id={t.chain} size={44} />
           <div>
-            <p className="text-title font-semibold">{t.name}</p>
-            {(t.cappedAt || t.count === 0) && <p className="text-small opacity-85">{t.cappedAt ? `The newest ${nf.format(t.cappedAt)} rows its log keeps` : whose(t)}</p>}
+            <p className="text-title font-semibold"><Net name={t.name} /></p>
+            {(t.cappedAt || t.count === 0) && <p className="text-small opacity-85">{t.cappedAt ? `The newest ${nf.format(t.cappedAt)} its list keeps` : whose(t)}</p>}
           </div>
         </div>
         <dl className="grid grid-cols-3 gap-x-4 lg:gap-x-[var(--gap)]">
-          <Part value={ok ? `${t.partial ? '> ' : ''}${nf.format(t.count)}` : none}>{t.count === 1 ? 'payment settled' : 'payments settled'}</Part>
+          <Part value={ok ? `${t.partial ? '> ' : ''}${nf.format(t.count)}` : none}>{t.count === 1 ? 'payment' : 'payments'}</Part>
           <Part value={own}>from our own wallets</Part>
           <Part value={others}>from other people</Part>
         </dl>
@@ -137,23 +138,23 @@ function Behind({ tower: t, newest, who }: { tower: Tower; newest?: Newest; who:
           <p className="text-body">
             {newest ? (
               <>
-                Newest: {newest.amount} for {newest.tool}, {ago(newest.ts)}, {who(newest).toLowerCase()}.{' '}
+                Newest: {newest.amount} for {bought(newest.tool)}, {ago(newest.ts)}, {who(newest).toLowerCase()}.{' '}
                 {newest.href && (
                   <OutLink href={newest.href} mono={false}>
-                    Open the transaction
+                    Open its receipt
                   </OutLink>
                 )}
               </>
             ) : t.state === 'none' ? (
-              'Its log gave no answer just now, which is not a zero. This page asks again every minute.'
+              'Its list gave no answer just now, which is not a zero. This page asks again every minute.'
             ) : (
-              'Its newest payment loads live from the log.'
+              'Its newest payment is read live. One moment.'
             )}
           </p>
           {t.page && (
             <Button asChild>
               <Link to={`/proof/${t.page}`}>
-                Open the {t.name} page <ArrowRight size={17} aria-hidden="true" />
+                <span>See the payments on <Net name={t.name} /></span> <ArrowRight size={17} aria-hidden="true" />
               </Link>
             </Button>
           )}
@@ -206,7 +207,7 @@ export default function Skyline({ towers, view, onView, title, text, newest, who
         </div>
         <div className="sky-row no-scrollbar">
           <div className="sky-track">
-            <ul aria-label="Settled payments by network" className="sky-places">
+            <ul aria-label="Payments by network" className="sky-places">
               {towers.map((t, i) => (
                 <Column key={t.chain} tower={t} view={view} top={top} i={i} on={i === at} onPick={() => setPicked(t.chain)} />
               ))}
@@ -223,7 +224,7 @@ export default function Skyline({ towers, view, onView, title, text, newest, who
       {lit && <Behind tower={lit} newest={newest.find((n) => n.chain === lit.chain)} who={who} />}
 
       <p className="mt-6 max-w-[68ch] text-small text-foreground/80">
-        <span aria-live="polite">{view === 'all' ? 'The payments we made ourselves are in here too.' : 'Our own payments are taken away. A flat block is a real zero.'}</span> Each dashed line is ten times the one under it, and a single payment is the shortest block. Zero lies flat. A dashed outline means the log gave no answer, which is not a zero.
+        <span aria-live="polite">{view === 'all' ? 'The payments we made ourselves are in here too.' : 'Our own payments are taken away. A flat block is a real zero.'}</span> Each dashed line is ten times the one under it, and a single payment is the shortest block. Zero lies flat. A dashed outline means a list gave no answer, which is not a zero.
       </p>
     </div>
   )

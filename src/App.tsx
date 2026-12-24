@@ -25,6 +25,7 @@ import ProtectedRoute from './components/auth/ProtectedRoute'
  */
 const Login = lazyPage(() => import('./routes/Login'))
 const AuthCallback = lazyPage(() => import('./routes/AuthCallback'))
+const HowItWorks = lazyPage(() => import('./routes/HowItWorks'))
 const Manifesto = lazyPage(() => import('./routes/Manifesto'))
 const Roadmap = lazyPage(() => import('./routes/Roadmap'))
 const Intro = lazyPage(() => import('./routes/Intro'))
@@ -76,6 +77,8 @@ const ROUTES = (
     {/* Every public page stands in one frame, which holds the bar. */}
     <Route element={<SiteFrame />}>
       <Route path="/" element={<Landing />} />
+      {/* Where a company reads how our answer goes into its own product. Every other page ends with a link to it. */}
+      <Route path="/how-it-works" element={<HowItWorks />} />
       <Route path="/manifesto" element={<Manifesto />} />
       {/* The roadmap page and the GitHub ROADMAP.md render the same data (lib/roadmap.ts). */}
       <Route path="/roadmap" element={<Roadmap />} />

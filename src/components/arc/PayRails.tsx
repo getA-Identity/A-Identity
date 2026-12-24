@@ -12,7 +12,7 @@ import { Coin } from '../site/Rail'
  * they arrive the tokens wait at the start, and if they never do, the page says so.
  */
 
-/** Each tool, named by the question it answers. */
+/** Each check, by the question it answers. Its exact name is in the part for developers (routes/Arc.tsx). */
 const QUESTIONS = [
   { tool: 'risk_check', ask: 'Should I pay this agent?' },
   { tool: 'verify_agent', ask: 'Is it who it says it is?' },
@@ -87,29 +87,29 @@ export default function PayRails({ gatewayPrices, directFee, failed }: { gateway
 
       <div className="mt-[var(--head)] grid gap-14">
         <Lane
-          name="From a Circle Gateway balance"
-          text="Your agent signs against its Circle Gateway balance. Circle credits the call at once and settles on Arc in a batch. The price is the tool price, nothing added, and nobody on either side needs gas."
+          name="From a balance at Circle"
+          text="Put some USDC in a Circle balance first. The agent signs, Circle counts the payment at once and sends it on Arc later, together with others. You pay for the answer and nothing else, not even a network fee."
           price={gateway}
           share={share(gateway)}
           failed={failed.gateway}
         />
         <Lane
           name="Straight from any USDC wallet"
-          text={`Your agent signs a transfer (EIP-3009) and we broadcast it. The settlement fee${directFee !== null ? ` (${money(directFee)})` : ''} is what that broadcast measurably costs on Arc, with headroom, and it is the only thing added.`}
+          text={`The agent signs and we send the payment. We add one fee${directFee !== null ? ` of ${money(directFee)}` : ''}, and nothing else. It covers what sending costs us on Arc, which we measured, with some room on top.`}
           price={direct}
           share={share(direct)}
           failed={failed.gateway || failed.direct}
         />
       </div>
-      <p className="mt-10 text-small text-foreground/75">The longer the rail, the higher the price. Both are paid in USDC, and both prices are live, read from the rails themselves.</p>
+      <p className="mt-10 text-small text-foreground/75">The further the coin rolls, the higher the price. Both prices are read live.</p>
 
-      <Fold title="Every price, and the name of each tool" size="sm" className="mt-8 border-t">
+      <Fold title="Every price in one table" size="sm" className="mt-8 border-t">
         <table className="w-full text-left text-body text-foreground">
           <thead>
             <tr className="text-small text-foreground/75">
               <th scope="col" className="py-2 pr-4 font-medium">Question</th>
-              <th scope="col" className="py-2 pr-4 text-right font-medium">Gateway</th>
-              <th scope="col" className="py-2 text-right font-medium">Direct</th>
+              <th scope="col" className="py-2 pr-4 text-right font-medium">Circle balance</th>
+              <th scope="col" className="py-2 text-right font-medium">Any wallet</th>
             </tr>
           </thead>
           <tbody>
@@ -119,7 +119,6 @@ export default function PayRails({ gatewayPrices, directFee, failed }: { gateway
                 <tr key={q.tool} className="border-t border-border align-top">
                   <th scope="row" className="py-3 pr-4 font-medium leading-snug">
                     {q.ask}
-                    <span className="block font-mono text-small font-normal text-foreground/75">{q.tool}</span>
                   </th>
                   <td className="py-3 pr-4 text-right font-semibold tabular-nums">{g != null ? money(g) : failed.gateway ? 'not read' : '...'}</td>
                   <td className="py-3 text-right tabular-nums">{g != null && directFee !== null ? money(g + directFee) : failed.gateway || failed.direct ? 'not read' : '...'}</td>

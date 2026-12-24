@@ -43,7 +43,7 @@ if (serve) {
 // /app/vault/near, a static page. The old Algorand link on /check goes on to /check/algorand.
 const PUBLIC = ['/', '/explorer?q=849980', '/arc', '/stellar', '/stellar?network=testnet', '/app/vault/stellar', '/app/vault/arc', '/app/vault/arc?network=eip155:5042', '/app/vault/near', '/check', '/check?q=WHZ74ZGNGZGAVEQZTHESENVP5RTHMEQ4BOUKF7UHWOADQMKXDKAK3FESJE', '/check/algorand', '/check/robinhood', '/check/robinhood?q=%230', '/check/arbitrum', '/check/celo', '/check/celo?q=%239759', '/celo-proof', '/celo-payment', '/proof', '/proof/arc', '/proof/stellar',
   '/proof/algorand', '/proof/base', '/proof/robinhood', '/proof/arbitrum', '/proof/celo',
-  '/intro', '/manifesto', '/roadmap', '/brand', '/contact', '/faq', '/privacy', '/blog', '/architecture', '/login', '/bozuk-link']
+  '/how-it-works', '/intro', '/manifesto', '/roadmap', '/brand', '/contact', '/faq', '/privacy', '/blog', '/architecture', '/login', '/bozuk-link']
 // Addresses that lead to another page. No address dies: each must land where it says, and render.
 const MOVED = {
   '/brand-kit': '/brand',

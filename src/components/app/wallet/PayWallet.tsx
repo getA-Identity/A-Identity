@@ -138,7 +138,7 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
 
   const pickInjected = (w: WalletOption) => {
     if (!w.provider) {
-      setError(`${w.name} exposed no provider. Unlock it, then try again.`)
+      setError(`${w.name} did not answer. Unlock it, then try again.`)
       return
     }
     onPicked(rememberEvmWallet({ ...w, provider: w.provider }))
@@ -176,7 +176,7 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
             <h3 id="pay-wallet-title" className="text-title font-semibold">
               Pay with
             </h3>
-            <p className="mt-1 text-body text-foreground/75">Pick the EVM wallet to pay from.</p>
+            <p className="mt-1 text-body text-foreground/75">Pick the wallet to pay from.</p>
           </div>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X size={20} aria-hidden="true" />
@@ -205,7 +205,7 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
             </button>
           )}
           {wallets.length === 0 && !walletConnectEnabled() && (
-            <p className="px-3 pb-4 pt-1 text-body text-foreground/80">No EVM wallet in this browser. Install Rabby or MetaMask, then reload.</p>
+            <p className="px-3 pb-4 pt-1 text-body text-foreground/80">No wallet in this browser. Install Rabby or MetaMask, then reload.</p>
           )}
         </div>
       </div>

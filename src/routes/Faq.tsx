@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Search, X } from 'lucide-react'
+import { ArrowRight, Search, X } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
 import ScrollTopButton from '../components/layout/ScrollTopButton'
 import ThemeScope from '../components/ThemeScope'
@@ -13,7 +13,7 @@ import { Coin } from '../components/site/Rail'
 import { Ring } from '../components/site/Ring'
 import { Shelf } from '../components/site/Shelf'
 import { Button } from '../components/ui/button'
-import { GROUPS, FAQ_ITEMS, PRINCIPLE, faqSlug, plainAnswer, type Item } from '../lib/faq'
+import { GROUPS, FAQ_ITEMS, PRINCIPLE, faqSlug, plainAnswer, type Group, type Item } from '../lib/faq'
 import { usePageMeta } from '../lib/head'
 import { cn } from '../lib/utils'
 import { LANDING_FAQ } from '../components/sections/LandingFaq'
@@ -27,28 +27,28 @@ import '../styles/reading.css'
  * a link to one question all reach them without a script having to run first. The FAQPage data in
  * the head carries the same answers as plain text.
  *
- * The content is not authored here. The groups come from lib/faq and the closing set from the
- * landing component, so the two pages can never disagree.
+ * The content is not authored here. The groups come from lib/faq and one more from the
+ * home page's component, so the two pages can never disagree.
  */
 
 const CANONICAL = 'https://a-identity.xyz/faq'
 
-/** The landing's objections, presented as a closing group rather than dropped. */
-const OBJECTIONS = {
-  category: 'Before You Connect an Agent',
-  blurb: 'The questions worth asking before anything moves money on your behalf.',
-}
-
-/** The group names are written in title case at the source; a page heading reads as a sentence. */
-const sentence = (s: string) => s.charAt(0) + s.slice(1).toLowerCase()
+/** The questions of the home page, as a group of their own rather than dropped. */
+const OBJECTIONS = 'What a careful team asks'
 
 type Entry = { id: string; q: string; body: ReactNode; text: string }
-type Section = { id: string; title: string; blurb?: string; entries: Entry[] }
+type Section = { id: string; title: string; dev?: boolean; entries: Entry[] }
+
+const more = 'mt-3 inline-flex min-h-11 items-center gap-1.5 font-medium text-accent underline-offset-4 hover:underline focus-visible:rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
+
+/** A network whose own name holds a word we otherwise keep out of these answers (data-names). */
+const NAMED = /(Robinhood Chain)/
+const named = (text: string) => text.split(NAMED).map((part, i) => (i % 2 ? <span key={i} data-names>{part}</span> : part))
 
 function Answer({ item }: { item: Item }) {
   return (
     <>
-      <p>{item.a}</p>
+      <p>{named(item.a)}</p>
       {item.bullets && (
         <ul className="mt-3 space-y-1.5">
           {item.bullets.map((b) => (
@@ -59,36 +59,52 @@ function Answer({ item }: { item: Item }) {
           ))}
         </ul>
       )}
-      {item.after && <p className="mt-3">{item.after}</p>}
-      {item.tag && <p className="mt-3 font-medium text-foreground">{item.tag}</p>}
+      {item.after && <p className="mt-3">{named(item.after)}</p>}
+      {item.more && (
+        <Link to={item.more.to} className={more}>
+          {item.more.label}
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      )}
     </>
   )
 }
 
 /** The row of stops has room for a word or two. Longer names are shortened there. */
-const SHORT: Record<string, string> = { 'trust-and-permissions': 'Trust', 'wallets-and-keys': 'Wallets', 'current-status': 'Status', 'before-you-connect-an-agent': 'Connecting' }
+const SHORT: Record<string, string> = {
+  'before-you-put-it-in-your-product': 'Before you start',
+  'your-rules-and-limits': 'Limits',
+  'money-and-records': 'Money',
+  'where-we-are-today': 'Today',
+  'what-a-careful-team-asks': 'Safety',
+}
 
+const groupOf = (g: Group): Section => ({
+  id: faqSlug(g.category),
+  title: g.category,
+  dev: g.dev,
+  entries: g.items.map((item) => ({ id: faqSlug(item.q), q: item.q, body: <Answer item={item} />, text: `${item.q} ${plainAnswer(item)}`.toLowerCase() })),
+})
+
+/** The home page's own five come second; what developers ask comes last, after everything the others came for. */
 const SECTIONS: readonly Section[] = [
-  ...GROUPS.map((g) => ({
-    id: faqSlug(g.category),
-    title: sentence(g.category),
-    entries: g.items.map((item) => ({ id: faqSlug(item.q), q: item.q, body: <Answer item={item} />, text: `${item.q} ${plainAnswer(item)}`.toLowerCase() })),
-  })),
+  ...GROUPS.slice(0, 1).map(groupOf),
   {
-    id: faqSlug(OBJECTIONS.category),
-    title: sentence(OBJECTIONS.category),
-    blurb: OBJECTIONS.blurb,
+    id: faqSlug(OBJECTIONS),
+    title: OBJECTIONS,
     entries: LANDING_FAQ.map((item) => ({ id: faqSlug(item.q), q: item.q, body: <p>{item.a}</p>, text: `${item.q} ${item.plain}`.toLowerCase() })),
   },
+  ...GROUPS.slice(1).filter((g) => !g.dev).map(groupOf),
+  ...GROUPS.filter((g) => g.dev).map(groupOf),
 ]
 
-/** The objections: the group that gets the ink floor. */
-const LAST = faqSlug(OBJECTIONS.category)
+/** The group that gets the ink floor. */
+const INK = faqSlug(OBJECTIONS)
 
 const TOTAL = FAQ_ITEMS.length + LANDING_FAQ.length
 
 /** Words people come with. Each one is only typed into the field for them. */
-const TRY = ['cost', 'keys', 'limits', 'mainnet'] as const
+const TRY = ['cost', 'keys', 'limits', 'real money'] as const
 
 const POSES: readonly OwlPose[] = ['thinking', 'ok', 'resting']
 
@@ -96,8 +112,8 @@ const say = (n: number) => (n === 1 ? '1 question' : `${n} questions`)
 
 export default function Faq() {
   usePageMeta({
-    title: 'FAQ · A-Identity',
-    description: `${TOTAL} questions on agent identity, KYA verification, ERC-8004, x402 payments and the limits an agent runs inside. Every answer in full, on one page you can search.`,
+    title: 'Questions and answers | A-Identity',
+    description: `What a company asks before it lets agents pay with our check: what we look at, how long it takes, what we keep and what it costs. ${TOTAL} short answers on one page you can search.`,
     canonical: CANONICAL,
     // FAQPage covering every question on the page, reference set and objections alike. The
     // site lost this entirely when the FAQ was unmounted from the landing on 25 July.
@@ -131,13 +147,13 @@ export default function Faq() {
   const hits = useMemo(() => new Set(SECTIONS.flatMap((s) => s.entries).filter((e) => words.every((w) => e.text.includes(w))).map((e) => e.id)), [words])
   const stops = useMemo(() => SECTIONS.filter((s) => s.entries.some((e) => hits.has(e.id))).map((s) => ({ id: s.id, label: SHORT[s.id] ?? s.title })), [hits])
 
-  // The groups stand on cream and white in turn, counted over the ones on show; the last one is the
-  // ink floor. A group with no answer keeps its place in the page, on a ground no neighbour has.
+  // The groups stand on cream and white in turn, counted over the ones on show; the home page's
+  // own questions have the ink floor. A group with no answer keeps its place in the page, on a ground no neighbour has.
   const floors = useMemo(() => {
     let n = 0
     return SECTIONS.map((section) => {
       const here = section.entries.filter((e) => hits.has(e.id)).length
-      const tone: Tone = section.id === LAST ? 'ink' : here === 0 ? 'lilac' : n++ % 2 ? 'white' : 'cream'
+      const tone: Tone = section.id === INK ? 'ink' : here === 0 ? 'lilac' : section.dev ? 'white' : n++ % 2 ? 'white' : 'cream'
       return { section, here, tone }
     })
   }, [hits])
@@ -201,7 +217,7 @@ export default function Faq() {
             <label htmlFor="faq-search" className="text-small font-medium">
               Search {TOTAL} questions and their answers
             </label>
-            <div className="mt-2 flex items-center gap-1.5 rounded-full bg-card p-1.5 text-card-foreground shadow-[0_1px_0_rgba(25,40,55,0.12),0_14px_34px_-14px_rgba(25,40,55,0.4)] focus-within:ring-[3px] focus-within:ring-ring">
+            <div className="mt-2 flex items-center gap-1.5 rounded-full border border-foreground/25 bg-card p-1.5 text-card-foreground shadow-[0_1px_0_rgba(25,40,55,0.12),0_14px_34px_-14px_rgba(25,40,55,0.4)] focus-within:ring-[3px] focus-within:ring-ring">
               <Search size={19} aria-hidden="true" className="ml-4 shrink-0 text-card-foreground/75" />
               <input
                 ref={field}
@@ -270,29 +286,31 @@ export default function Faq() {
         )}
 
         {floors.map(({ section: s, here, tone }) => {
-          const ink = s.id === LAST
+          const ink = s.id === INK
           return (
             <Band key={s.id} id={s.id} tone={tone} className={here === 0 ? 'hidden' : undefined}>
-              <Split title={s.title} lede={searching ? `${here} of ${s.entries.length}` : (s.blurb ?? say(s.entries.length))}>
+              <div data-dev={s.dev || undefined}>
+              <Split title={s.title} lede={searching ? `${here} of ${s.entries.length}` : say(s.entries.length)}>
                 <Folds>
                   {s.entries.map((e, i) => (
-                    <Question key={e.id} entry={e} hit={hits.has(e.id)} words={words} large={ink} i={i} />
+                    <Question key={e.id} entry={e} hit={hits.has(e.id)} words={words} large={ink} i={i} open={e === SECTIONS[0].entries[0]} />
                   ))}
                 </Folds>
               </Split>
+              </div>
             </Band>
           )
         })}
 
-        {/* The closing principle: six questions that must have answers before an agent acts. */}
+        {/* The close: six questions that should have an answer before money moves. */}
         <Band id="principle" stand label={PRINCIPLE.title}>
-          <BandHead title={PRINCIPLE.title} lede={PRINCIPLE.intro} aside={<p className="max-w-[24ch] text-body font-medium lg:text-right">{PRINCIPLE.tag}</p>} />
+          <BandHead title={PRINCIPLE.title} lede={PRINCIPLE.intro} />
           <Shelf cols={3} from="right" label={PRINCIPLE.intro}>
             {PRINCIPLE.questions.map((q) => (
               <li key={q}>
                 <div className="asked rise tone tone-lilac flex h-full items-center justify-between gap-6 rounded-t-panel p-6 sm:min-h-[240px] sm:flex-col sm:items-start sm:p-8">
                   <h3 className="max-w-[16ch] text-title font-semibold [text-wrap:balance]">{q}</h3>
-                  <Ring sizes="112px" className="w-20 shrink-0 sm:w-28">
+                  <Ring whole sizes="112px" className="w-20 shrink-0 sm:w-28">
                     <span className="asked-token block">
                       <Coin size={112} className="h-full w-full" />
                     </span>
@@ -309,8 +327,8 @@ export default function Faq() {
           title: 'Not answered here?',
           text: 'Write to us. A person on the team reads it.',
           to: '/contact',
-          label: 'Ask your question',
-          second: { href: '/login', label: 'Get your agent ID' },
+          label: 'Talk to us',
+          second: { href: '/how-it-works', label: 'See how it works' },
         }}
       />
     </ThemeScope>
@@ -336,11 +354,11 @@ function Marked({ text, words }: { text: string; words: readonly string[] }) {
   )
 }
 
-/** One line that opens. */
-function Question({ entry, hit, words, large, i }: { entry: Entry; hit: boolean; words: readonly string[]; large: boolean; i: number }) {
+/** One line that opens. The very first one is open from the start, so that a visitor sees what an answer looks like. */
+function Question({ entry, hit, words, large, i, open }: { entry: Entry; hit: boolean; words: readonly string[]; large: boolean; i: number; open: boolean }) {
   return (
     <div data-hit={hit && words.length > 0 ? 'yes' : undefined} className={cn('rise', !hit && 'hidden')} style={nth(Math.min(i, 5))}>
-      <Fold id={entry.id} size={large ? 'default' : 'sm'} title={<Marked text={entry.q} words={words} />}>
+      <Fold id={entry.id} open={open || undefined} size={large ? 'default' : 'sm'} title={<Marked text={entry.q} words={words} />}>
         {entry.body}
       </Fold>
     </div>

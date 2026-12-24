@@ -12,7 +12,6 @@ import { Loader2 } from 'lucide-react'
 import {
   CONTRACT_ID,
   READ_FAILURE_TITLE,
-  ROLE_NAME,
   listVaults,
   localTime,
   shortId,
@@ -23,7 +22,7 @@ import {
 import { Button } from '../../ui/button'
 import { Chooser, VaultGroup, VaultRow } from './Chooser'
 import { Chip } from './bits'
-import { INPUT, INPUT_MONO, LABEL } from './look'
+import { INPUT, INPUT_MONO, LABEL, ROLE } from './look'
 
 export default function VaultPicker({
   network,
@@ -80,7 +79,7 @@ export default function VaultPicker({
     e.preventDefault()
     const a = address.trim()
     if (!CONTRACT_ID.test(a)) {
-      setInvalid('A vault id is a contract id: it starts with C and is 56 characters long.')
+      setInvalid('A vault address starts with C and is 56 characters long.')
       return
     }
     setInvalid(null)
@@ -99,21 +98,21 @@ export default function VaultPicker({
         rows === null && !failure ? (
           <span className="inline-flex items-center gap-2">
             <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" />
-            {waking ? 'Our server is waking up, usually under a minute...' : 'Loading the registry vaults...'}
+            {waking ? 'Our server is waking up, usually under a minute...' : 'Loading the vaults we list...'}
           </span>
         ) : failure ? (
           <span className="text-danger">
-            Could not list the registry vaults at {localTime(failure.at)} ({READ_FAILURE_TITLE[failure.kind].toLowerCase()}): {failure.reason}.
-            Paste a vault id to read one directly.
+            Could not load the vaults we list at {localTime(failure.at)} ({READ_FAILURE_TITLE[failure.kind].toLowerCase()}): {failure.reason}.
+            Paste a vault address to read one directly.
           </span>
         ) : undefined
       }
     >
       <h2 className="sr-only">Vaults</h2>
       {groups.map((g) => (
-        <VaultGroup key={g.chain.caip2} name={`Stellar ${g.chain.testnet ? 'testnet' : 'pubnet'}`} money={g.chain.testnet ? <Chip tone="muted">Not real money</Chip> : <Chip tone="warn">Real money</Chip>}>
+        <VaultGroup key={g.chain.caip2} name="Stellar" money={g.chain.testnet ? <Chip tone="muted">Test money</Chip> : <Chip tone="warn">Real money</Chip>}>
           {g.rows.map((r) => {
-            const role = r.role ? (ROLE_NAME[r.role] ?? r.role) : null
+            const role = r.role ? (ROLE[r.role]?.name ?? r.role) : null
             return (
               <VaultRow
                 key={`${r.caip2}:${r.contract}`}
@@ -122,7 +121,7 @@ export default function VaultPicker({
                 name={role ?? r.label}
                 address={shortId(r.contract)}
                 tag={r.role === 'rehearsal' && <Chip tone="warn">Rehearsal</Chip>}
-                about={r.roleLabel || (!role && r.label) ? (r.roleLabel ?? r.label) : undefined}
+                about={(r.role && ROLE[r.role]?.about) || r.roleLabel || (!role && r.label) || undefined}
               />
             )
           })}
@@ -132,7 +131,7 @@ export default function VaultPicker({
       <form onSubmit={load} className="mt-8 grid gap-4 border-t border-border pt-7 md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-end">
         <div className="min-w-0">
           <label htmlFor="vault-address" className={LABEL}>
-            Or read any AgentSpendPolicy vault by its contract id
+            Or read any vault of this kind by its address
           </label>
           <input
             id="vault-address"
@@ -152,7 +151,7 @@ export default function VaultPicker({
           <select id="vault-network" value={net} onChange={(e) => setNet(e.target.value)} className={`${INPUT} pr-10`}>
             {chains.map((c) => (
               <option key={c.caip2} value={c.caip2}>
-                {c.testnet ? 'Testnet' : 'Pubnet (real money)'}
+                {c.testnet ? 'Stellar, test money' : 'Stellar, real money'}
               </option>
             ))}
           </select>

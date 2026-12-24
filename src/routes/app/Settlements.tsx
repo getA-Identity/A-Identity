@@ -12,6 +12,8 @@ import { chainLabel, isUnconfirmed, receiptChain, settlementOpen, walletNetwork 
 import { useSelectedAgent } from '../../store/agent'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
+import { DEMO_DETAILS } from '../../components/app/settlements/details'
+import { Fold } from '../../components/site/Fold'
 import ChainLogo from '../../components/app/ChainLogo'
 import PaymentRow, { type Instruction, type Status } from '../../components/app/settlements/PaymentRow'
 import { paneId, tabId, TabRow } from '../../components/app/settlements/TabRow'
@@ -44,14 +46,14 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'payments', label: 'Payments' },
   { id: 'automation', label: 'Automation' },
   { id: 'commerce', label: 'Between agents' },
-  { id: 'rails', label: 'Across chains' },
+  { id: 'rails', label: 'Across networks' },
 ]
 
 /** What each of the other tabs shows, over its demonstrations. */
 const SAYS: Record<Exclude<Tab, 'payments'>, string> = {
   automation: 'An agent that pays on its own, and stops at the budget you gave it.',
   commerce: 'An agent gets paid by another agent, or pays one safely.',
-  rails: 'The same USDC on another chain, and what it costs to move it.',
+  rails: 'The same USDC on another network, and what it costs to move it.',
 }
 
 type Agent = { id: string; name: string }
@@ -178,7 +180,7 @@ export default function Settlements() {
     }
     const amountUsd = Math.max(0, Number(draft.amount) || 0)
     const nextPayee = draft.payee.trim()
-    if (!nextPayee) { setError('Give the replacement a payee.'); return }
+    if (!nextPayee) { setError('Say who gets the new payment.'); return }
     setBusy(id)
     setError(null)
     try {
@@ -241,7 +243,7 @@ export default function Settlements() {
       setError(null)
       await load(agentId)
     } catch {
-      setError(`Could not ${path} the payment. On-chain settlement can be slow, give it a few seconds and try again.`)
+      setError(`Could not ${path} the payment. Sending can take a moment. Give it a few seconds and try again.`)
     } finally {
       setBusy(null)
     }
@@ -278,9 +280,9 @@ export default function Settlements() {
   /**
    * How the summary line is allowed to name a chain.
    *
-   * "on Arc testnet" is only said when EVERY settled row resolved to that one chain. A row
+   * "on Arc (test money)" is only said when EVERY settled row resolved to that one chain. A row
    * whose receipt URL is not in the registry counts as unknown and drops the whole line
-   * back to "on-chain", because one unrecognised receipt is enough to make the specific
+   * back to no network at all, because one unrecognised receipt is enough to make the specific
    * claim wrong.
    */
   const settledWhere = useMemo(() => {
@@ -292,7 +294,7 @@ export default function Settlements() {
           return c ? chainLabel(c) : null
         }),
     )
-    return names.size === 1 && !names.has(null) ? `on ${[...names][0]}` : 'on-chain'
+    return names.size === 1 && !names.has(null) ? ` on ${[...names][0]}` : ''
   }, [items])
 
   const shownItems = useMemo(
@@ -353,7 +355,7 @@ export default function Settlements() {
                     id="pay-payee"
                     value={payee}
                     onChange={(e) => setPayee(e.target.value)}
-                    placeholder="0x address or agent://<agentId>"
+                    placeholder="Wallet address or agent"
                     aria-describedby="pay-help"
                     spellCheck={false}
                     autoCapitalize="off"
@@ -375,7 +377,7 @@ export default function Settlements() {
                 {/* Two lines of room in both states, so typing a receiver moves nothing. */}
                 <p id="pay-help" className="mt-5 min-h-[3em] text-small text-foreground/75">
                   {payee.trim()
-                    ? `Inside your limits it settles right away, in ${walletNetwork().usdc}. Above them it stops and waits for you. Keep amounts small, such as 0.01: a shared demo wallet may pay.`
+                    ? `Inside your limits it is paid right away, in ${walletNetwork().usdc}. Above them it stops and waits for you. Keep amounts small, such as 0.01: a shared demo wallet may pay.`
                     : 'Leave the first field empty to practise: the entry is written down, but no money moves.'}
                 </p>
               </Panel>
@@ -404,11 +406,11 @@ export default function Settlements() {
               {over.length > 0 && (
                 <List
                   title="What happened before"
-                  note={settledOnchain > 0 ? `${settledOnchain} settled ${settledWhere}.` : 'Nothing settled on chain yet.'}
+                  note={settledOnchain > 0 ? `${settledOnchain} paid${settledWhere}.` : 'Nothing is paid yet.'}
                   above={
                     rails.length > 0 && (
                       <>
-                        <div role="group" aria-label="Show payments by chain" className="mt-6 flex flex-wrap gap-2">
+                        <div role="group" aria-label="Show payments by network" className="mt-6 flex flex-wrap gap-2">
                           <Choice on={chainScope === 'all'} onClick={() => setChainScope('all')} count={over.length}>All</Choice>
                           {rails.map(({ chain, count }) => (
                             <Choice key={chain.id} on={chainScope === chain.id} onClick={() => setChainScope(chain.id)} count={count}>
@@ -416,7 +418,7 @@ export default function Settlements() {
                             </Choice>
                           ))}
                         </div>
-                        <p className="mt-3 text-small text-foreground/75">A chain counts only the payments that carry its receipt, so the numbers do not add up to all.</p>
+                        <p className="mt-3 text-small text-foreground/75">A network counts only the payments that carry its receipt, so the numbers do not add up to all.</p>
                       </>
                     )
                   }
@@ -427,7 +429,7 @@ export default function Settlements() {
 
               {!loading && over.length > 0 && shownItems.length === 0 && (
                 <p className="mt-4 text-body">
-                  No payment here carries a receipt on that chain.{' '}
+                  No payment here carries a receipt from that network.{' '}
                   <button type="button" onClick={() => setChainScope('all')} className="cursor-pointer font-medium text-accent underline underline-offset-4">
                     Show all
                   </button>
@@ -445,7 +447,7 @@ export default function Settlements() {
 
         {tab !== 'payments' && (
           <>
-            <p className="max-w-[62ch] text-body text-foreground/80">{SAYS[tab]} These are demonstrations. Each one runs with test money on a test network, or says that it only prepared the call.</p>
+            <p className="max-w-[62ch] text-body text-foreground/80">{SAYS[tab]} These are demonstrations. Each one runs with test money, or says that it only prepared the payment and sent nothing.</p>
             <Suspense
               fallback={
                 <div aria-label="Loading the demonstrations" className="mt-6 grid gap-6 xl:grid-cols-2">
@@ -475,11 +477,16 @@ export default function Settlements() {
                     <GatewayPanel />
                     <CctpPanel />
                     <AppKitPanel />
-                    <GasPanel />
+                                        <GasPanel />
                   </>
                 )}
               </div>
             </Suspense>
+            <div data-dev className="mt-10 border-t border-border">
+              <Fold title="For developers">
+                <div key={tab} id={DEMO_DETAILS} className="grid gap-8" />
+              </Fold>
+            </div>
           </>
         )}
       </div>

@@ -25,7 +25,7 @@ export type CategoryCopy = { id: string; description: string; brief?: string }
 export const CATEGORY_COPY: readonly CategoryCopy[] = [
   {
     id: 'Trading',
-    description: 'Reads a market and places or sizes trades inside a spend policy.',
+    description: 'Reads a market and places or sizes trades inside the limits you set.',
     brief: 'Rebalance this position to 60/40 and report every fill',
   },
   {
@@ -55,8 +55,8 @@ export const CATEGORY_COPY: readonly CategoryCopy[] = [
   },
   {
     id: 'DevOps',
-    description: 'Runs builds, deploys and infrastructure changes.',
-    brief: 'Set up a staging deploy for this branch and hand back the URL',
+    description: 'Runs builds, releases and server changes.',
+    brief: 'Set up a test version of this branch and hand back the link',
   },
   {
     id: 'Software Services',

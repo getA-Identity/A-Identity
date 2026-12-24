@@ -21,13 +21,13 @@ const SAYS: Record<Ending, { words: string; tag: 'live' | 'careful' | 'stop' }> 
   stop: { words: "Don't pay", tag: 'stop' },
 }
 const ROWS: readonly { from: string; to: string; reason: string; ends: Ending; amount: string; end: string }[] = [
-  { from: 'Research agent', to: 'Data API', reason: 'Wallet proven, score 720', ends: 'ok', amount: '$0.004', end: 'Settled in USDC on Arc' },
-  { from: 'Flagged agent', to: 'Your agent', reason: 'Wallet proof taken back after an incident', ends: 'stop', amount: '$240.00', end: 'Refused, no money moved' },
-  { from: 'Your agent', to: 'Compute vendor', reason: 'Inside the daily cap', ends: 'ok', amount: '$1.20', end: 'Settled on another chain, through Gateway and CCTP' },
-  { from: 'Your agent', to: 'New supplier', reason: 'We know nothing about it yet', ends: 'careful', amount: '$60.00', end: 'Waits for a person' },
-  { from: 'Translator', to: 'Verifier agent', reason: 'Escrow released on delivery', ends: 'ok', amount: '$2.00', end: 'Settled in USDC on Arc' },
-  { from: 'Scraper bot', to: 'Your agent', reason: 'Built its score by paying itself', ends: 'stop', amount: '$18.40', end: 'Refused, no money moved' },
-  { from: 'Your agent', to: 'Inference API', reason: 'Under your $5 approval line', ends: 'ok', amount: '$0.05', end: 'Settled in USDC on Arc' },
+  { from: 'Research agent', to: 'Data service', reason: 'Wallet proven, score 720', ends: 'ok', amount: '$0.004', end: 'Paid in USDC on Arc' },
+  { from: 'Shopping agent', to: 'Flagged seller', reason: 'Wallet proof taken back after an incident', ends: 'stop', amount: '$240.00', end: 'No money moved' },
+  { from: 'Research agent', to: 'Server rental', reason: 'Wallet proven, inside the daily limit', ends: 'ok', amount: '$1.20', end: 'Paid on another network' },
+  { from: 'Shopping agent', to: 'New supplier', reason: 'We know nothing about it yet', ends: 'careful', amount: '$60.00', end: 'Waits for a person' },
+  { from: 'Translator', to: 'Proofreader', reason: 'Work delivered, wallet proven', ends: 'ok', amount: '$2.00', end: 'Paid in USDC on Arc' },
+  { from: 'Marketing agent', to: 'Review bot', reason: 'Built its score by paying itself', ends: 'stop', amount: '$18.40', end: 'No money moved' },
+  { from: 'Support agent', to: 'AI model', reason: 'Wallet proven, under the $5 line', ends: 'ok', amount: '$0.05', end: 'Paid in USDC on Arc' },
 ]
 
 export default function VerifyPayFlow() {
@@ -40,8 +40,8 @@ export default function VerifyPayFlow() {
       words={row ? SAYS[row.ends].words : 'Press a payment'}
       head={
         <>
-          <DisplayHeading>Some go through. Some stop here. Some wait.</DisplayHeading>
-          <p className="mt-4 max-w-[52ch] text-lead text-foreground/80">The one that waits needs a person. Each carries its reason.</p>
+          <DisplayHeading>Some go through. Some wait. Some stop.</DisplayHeading>
+          <p className="mt-4 max-w-[52ch] text-lead text-foreground/80">Each answer has its reason. The payment that waits needs a person.</p>
         </>
       }
     >

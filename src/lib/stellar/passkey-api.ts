@@ -11,7 +11,7 @@
  * reason where it gave one.
  */
 import { apiFetch, explainError, readJson } from '../api'
-import { txUrl, type PasskeyNetwork } from './passkey'
+import { txUrl, vaultSays, type PasskeyNetwork } from './passkey'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
 
@@ -220,7 +220,7 @@ export async function deployPasskeyVault(
     code: body.code,
     reason:
       body.reason ??
-      (body.contractErrorName ? `The contract refused it: ${body.contractErrorName}` : explainError(res.status, body.error)),
+      (body.contractErrorName ? vaultSays(body.contractErrorName) : explainError(res.status, body.error)),
     txHash,
     explorerUrl: body.deploy?.explorerUrl,
   }
@@ -293,7 +293,7 @@ export async function readFeePayer(net: PasskeyNetwork, hash: string): Promise<F
       status: str(b.status) ?? 'unknown',
     }
   } catch (e) {
-    return { state: 'unavailable', reason: e instanceof Error ? e.message : 'the read did not go through' }
+    return { state: 'unavailable', reason: e instanceof Error ? e.message : 'we could not read it' }
   }
 }
 
@@ -365,7 +365,7 @@ export async function readTxEvidence(net: PasskeyNetwork, hash: string): Promise
     const res = await apiFetch(`/api/stellar/tx/${encodeURIComponent(hash)}?network=${encodeURIComponent(net)}`, { retries: 1 })
     const b = obj(await res.json().catch(() => null))
     if (res.status === 404 && b?.error === 'not_found') {
-      return { state: 'not-yet', reason: str(b.reason) ?? 'The decoder did not find this transaction yet.' }
+      return { state: 'not-yet', reason: str(b.reason) ?? 'We did not find this receipt yet.' }
     }
     if (res.status === 404 && !str(b?.hash)) return { state: 'absent' }
     if (!res.ok || !b) return { state: 'unavailable', reason: str(b?.reason) ?? explainError(res.status, str(b?.error) ?? undefined) }
@@ -411,7 +411,7 @@ export async function readTxEvidence(net: PasskeyNetwork, hash: string): Promise
       explorerTx: str(obj(b.explorer)?.tx),
     }
   } catch (e) {
-    return { state: 'unavailable', reason: e instanceof Error ? e.message : 'the read did not go through' }
+    return { state: 'unavailable', reason: e instanceof Error ? e.message : 'we could not read it' }
   }
 }
 

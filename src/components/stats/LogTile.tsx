@@ -21,12 +21,12 @@ export function LogTile({ spec, result }: { spec: LogSpec; result: LogResult | u
   const ok = result?.status === 'ok' ? result.read : null
   const failed = result?.status === 'failed'
   return (
-    <li className="grid gap-x-6 gap-y-2 border-b border-foreground/15 py-5 last:border-0 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
-      <span className="text-[clamp(1.5rem,1.3rem+0.8vw,2rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground">
+    <li className="grid gap-x-6 gap-y-2 border-b border-border py-5 last:border-0 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+      <span className="text-title font-semibold tabular-nums text-foreground">
         {failed ? '-' : ok ? int(ok.count) : <span aria-label="Loading" className="block h-[0.8em] w-[2.4ch] animate-pulse rounded-md bg-current opacity-15 motion-reduce:animate-none" />}
       </span>
-      <div className="min-w-0 text-[15px] leading-relaxed">
-        <h3 className="text-[17px] font-semibold leading-snug text-foreground">{spec.label}</h3>
+      <div className="min-w-0 text-small leading-relaxed">
+        <h3 className="text-body font-semibold leading-snug text-foreground">{spec.label}</h3>
         <p className="mt-1">
           {/* A read that failed says only what is true at any moment, the saved page included: the page
               reads this log live and keeps reading it. "Did not answer" baked into it read as an outage. */}
@@ -72,7 +72,7 @@ export function LogTile({ spec, result }: { spec: LogSpec; result: LogResult | u
  */
 export function LogsReadLine({ readAt, answered, total }: { readAt: number | null; answered: number; total: number }) {
   return (
-    <p className="text-[15px] leading-relaxed text-foreground/75">
+    <p className="text-small leading-relaxed text-foreground/75">
       {readAt && answered > 0
         ? `Settlement logs last read at ${new Date(readAt).toLocaleTimeString('en-US')}, ${int(answered)} of ${int(total)} answering.`
         : 'Settlement logs: checking live sources.'}

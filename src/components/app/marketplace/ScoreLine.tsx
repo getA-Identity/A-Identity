@@ -11,7 +11,7 @@ export function ScoreLine({ score, className }: { score: number | null; classNam
   return (
     <div className={cn('text-small', className)}>
       <p className="flex items-baseline justify-between gap-3">
-        <span className="text-foreground/75">Reputation</span>
+        <span className="text-foreground/75">Score</span>
         <span className="tabular-nums text-foreground/75">
           {score == null ? 'None yet' : <><b className="font-semibold text-foreground">{score}</b> of 1000</>}
         </span>

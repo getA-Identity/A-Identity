@@ -1,6 +1,7 @@
 /**
- * The dated SoW 2 section of /proof/stellar: each deliverable is one line with its date and state,
- * and opens to its links and transactions. What the evidence does not prove stands open.
+ * The dated SoW 2 section of /proof/stellar, in the page's part for developers: each deliverable
+ * is one line with its date and state, and opens to its links and transactions. What the
+ * evidence does not prove stands open.
  *
  * Everything here arrives from GET /api/proof/stellar (the `sow2` block and each network's
  * `accountsLinked`), which the backend builds from mcp/src/chains/provenance.ts. Nothing is
@@ -21,7 +22,7 @@ import { CopyButton } from '../site/CopyButton'
 import { Fold, Folds } from '../site/Fold'
 import { Notice } from '../site/Notice'
 import { Button } from '../ui/button'
-import { Chip, OutLink, Stop, Waiting, linkClass } from './parts'
+import { Chip, OutLink, Waiting, linkClass } from './parts'
 
 export type Sow2Status = 'live' | 'pending' | 'not-delivered'
 
@@ -111,24 +112,15 @@ export default function StellarSow2Evidence({
   const accounts = networks.flatMap((n) => (n.accountsLinked ?? []).map((a) => ({ ...a, networkName: n.name })))
 
   return (
-    <Stop
-      id="delivered"
-      title="What was delivered."
-      text={
-        <>
-          <p>
-            {sow2
-              ? `The SoW 2 evidence. The sprint started ${sow2.sprintStart}. Each deliverable says whether it is live, with its date, or what will appear here when it is.`
-              : 'Each SoW 2 deliverable, dated, with the accounts we publish and what the evidence does not prove.'}
-          </p>
-        </>
-      }
-      aside={
-        <Button asChild variant="secondary">
-          <Link to="/app/vault/stellar">Open the live vault panel</Link>
-        </Button>
-      }
-    >
+    <Fold size="sm" id="delivered" title="What was delivered: the SoW 2 evidence" className="[&>div]:max-w-none [&>div]:pr-0">
+      <p>
+        {sow2
+          ? `The sprint started ${sow2.sprintStart}. Each deliverable says whether it is live, with its date, or what will appear here when it is.`
+          : 'Each SoW 2 deliverable, dated, with the accounts we publish and what the evidence does not prove.'}
+      </p>
+      <Button asChild variant="secondary" className="mb-6 mt-4">
+        <Link to="/app/vault/stellar">Open the live vault panel</Link>
+      </Button>
       {/* The older address of this section. It was sent out in a report, so it still leads here. */}
       <span id="sow2-evidence" className="block scroll-mt-40" />
       {!sow2 && state === 'loading' && <Waiting>The evidence loads live from GET /api/proof/stellar.</Waiting>}
@@ -233,6 +225,6 @@ export default function StellarSow2Evidence({
           </Fold>
         </Folds>
       )}
-    </Stop>
+    </Fold>
   )
 }

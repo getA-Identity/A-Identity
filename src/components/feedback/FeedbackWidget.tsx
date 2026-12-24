@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CircleAlert, CircleCheck, Loader2, Mail, MessageSquare, X } from 'lucide-react'
@@ -8,6 +8,7 @@ import { cn } from '../../lib/utils'
 import { DUR, EASE_ENTER } from '../../lib/motion'
 import { CONTACT } from '../../lib/brand'
 import { useCornerStack } from '../layout/useCornerStack'
+import { useFocusTrap } from '../../hooks/useFocusTrap'
 import {
   FEEDBACK_KINDS,
   FEEDBACK_MESSAGE_MAX,
@@ -41,11 +42,8 @@ type Phase =
 
 const EMPTY: FeedbackDraft = { kind: 'idea', message: '', email: '', website: '' }
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-
 const fieldClass =
-  'flex w-full rounded-2xl border border-foreground/20 bg-card px-4 py-3 text-base leading-relaxed text-foreground transition-colors duration-150 placeholder:text-foreground/60 hover:border-foreground/35 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50'
+  'flex w-full rounded-card border border-foreground/20 bg-card px-4 py-3 text-base leading-relaxed text-foreground transition-colors duration-150 placeholder:text-foreground/60 hover:border-foreground/35 focus:border-accent focus:outline-none focus:ring-2 focus:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50'
 
 export default function FeedbackWidget() {
   const { pathname } = useLocation()
@@ -73,32 +71,9 @@ export default function FeedbackWidget() {
     }
   }, [phase.name])
 
-  // The latest close for the Escape handler. Read through a ref so the effect below runs once
-  // per open: depending on close itself re-ran it on every phase change, and each cleanup sent
-  // focus to the opener behind the dialog.
-  const closeRef = useRef(close)
-  useEffect(() => {
-    closeRef.current = close
-  }, [close])
-
-  // Body scroll lock, Escape, and focus restored to the button that opened the dialog.
-  useEffect(() => {
-    if (!open) return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') closeRef.current()
-    }
-    document.addEventListener('keydown', onKey)
-    const t = window.setTimeout(() => firstFieldRef.current?.focus(), 30)
-    const opener = triggerRef.current
-    return () => {
-      document.body.style.overflow = prevOverflow
-      document.removeEventListener('keydown', onKey)
-      window.clearTimeout(t)
-      opener?.focus()
-    }
-  }, [open])
+  // Focus on the first field, Tab inside the panel, Escape, no scrolling behind it, and the focus
+  // back on the button at the end.
+  useFocusTrap(open, panelRef, { onClose: close, first: firstFieldRef, back: triggerRef })
 
   // React applies autoFocus only to form controls, not to a link, so the fallback's mailto
   // link is focused by hand.
@@ -106,25 +81,6 @@ export default function FeedbackWidget() {
   useEffect(() => {
     if (open && phase.name === 'fallback') mailtoRef.current?.focus()
   }, [open, phase.name])
-
-  // A small trap: Tab and Shift+Tab cycle inside the panel while it is open.
-  const onPanelKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Tab' || !panelRef.current) return
-    const nodes = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-      (n) => n.offsetParent !== null || n === document.activeElement,
-    )
-    if (nodes.length === 0) return
-    const first = nodes[0]
-    const last = nodes[nodes.length - 1]
-    const active = document.activeElement
-    if (e.shiftKey && (active === first || !panelRef.current.contains(active))) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault()
-      first.focus()
-    }
-  }
 
   const messageLength = draft.message.trim().length
   const canSend = messageLength >= FEEDBACK_MESSAGE_MIN && messageLength <= FEEDBACK_MESSAGE_MAX
@@ -185,7 +141,7 @@ export default function FeedbackWidget() {
           <MessageSquare size={18} className="shrink-0" aria-hidden="true" />
           {/* Only the round button at rest: with its word it reaches into the text beside it on a
               laptop. The word comes out under a pointer or the keyboard, and stays on a wide window. */}
-          <span className="max-w-0 overflow-hidden text-sm opacity-0 transition-[max-width,padding,opacity] duration-200 ease-[var(--ease-enter)] group-hover:max-w-24 group-hover:pl-2 group-hover:opacity-100 group-focus-visible:max-w-24 group-focus-visible:pl-2 group-focus-visible:opacity-100 min-[1640px]:max-w-24 min-[1640px]:pl-2 min-[1640px]:opacity-100 motion-reduce:transition-none">
+          <span className="max-w-0 overflow-hidden text-small opacity-0 transition-[max-width,padding,opacity] duration-200 ease-[var(--ease-enter)] group-hover:max-w-24 group-hover:pl-2 group-hover:opacity-100 group-focus-visible:max-w-24 group-focus-visible:pl-2 group-focus-visible:opacity-100 min-[1640px]:max-w-24 min-[1640px]:pl-2 min-[1640px]:opacity-100 motion-reduce:transition-none">
             Feedback
           </span>
         </Button>
@@ -196,7 +152,7 @@ export default function FeedbackWidget() {
         {open && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 text-foreground sm:p-4">
             <motion.div
-              className="absolute inset-0 bg-ink/50 dark:bg-black/60"
+              className="absolute inset-0 bg-black/55"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -210,19 +166,18 @@ export default function FeedbackWidget() {
               aria-modal="true"
               aria-labelledby={titleId}
               aria-describedby={phase.name === 'sent' || phase.name === 'fallback' ? undefined : noteId}
-              onKeyDown={onPanelKeyDown}
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: DUR.base, ease: EASE_ENTER }}
-              className="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-[520px] overflow-y-auto rounded-[28px] bg-card p-6 text-foreground shadow-[0_32px_80px_-20px_rgba(15,26,38,0.55)] sm:max-h-[calc(100dvh-2rem)] sm:p-7"
+              className="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-[520px] overflow-y-auto rounded-panel bg-card p-6 text-foreground shadow-[0_32px_80px_-20px_rgba(15,26,38,0.55)] sm:max-h-[calc(100dvh-2rem)] sm:p-7"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 id={titleId} className="text-[1.5rem] font-semibold sm:text-[1.75rem] leading-[1.1] tracking-[-0.026em]">
+                  <h2 id={titleId} className="text-title font-semibold">
                     Tell us what you think
                   </h2>
-                  <p className="mt-2 text-[17px] leading-snug text-foreground/75">A bug, an idea, a question. It goes to the team inbox.</p>
+                  <p className="mt-2 text-body text-foreground/75">A problem, an idea, a question. It goes to our team inbox.</p>
                 </div>
                 <button
                   type="button"
@@ -236,11 +191,11 @@ export default function FeedbackWidget() {
 
               {phase.name === 'sent' ? (
                 <div className="mt-6 flex flex-col items-start gap-4">
-                  <div role="status" className="flex items-center gap-2.5 text-[17px] font-semibold text-ok">
+                  <div role="status" className="flex items-center gap-2.5 text-body font-semibold text-ok">
                     <CircleCheck size={20} aria-hidden="true" />
                     Thanks. It reached our inbox.
                   </div>
-                  <p className="text-[17px] leading-relaxed text-foreground/80">
+                  <p className="text-body text-foreground/80">
                     {draft.email.trim() ? 'We will reply to the address you left.' : 'You did not leave an address, so we cannot reply, but we read every note.'}
                   </p>
                   <Button type="button" variant="inverse" onClick={close} autoFocus>
@@ -249,14 +204,14 @@ export default function FeedbackWidget() {
                 </div>
               ) : phase.name === 'fallback' ? (
                 <div className="mt-6 flex flex-col items-start gap-4">
-                  <p role="alert" className="flex gap-2.5 text-[17px] font-semibold leading-snug text-warn">
+                  <p role="alert" className="flex gap-2.5 text-body font-semibold text-warn">
                     <CircleAlert size={20} aria-hidden="true" className="mt-0.5 shrink-0" />
                     Not sent. {phase.reason}
                   </p>
-                  <p className="text-[17px] leading-relaxed text-foreground/80">
+                  <p className="text-body text-foreground/80">
                     Your message is kept below. Send it by email instead, and it opens in your mail app with the text filled in.
                   </p>
-                  <div className="w-full whitespace-pre-wrap rounded-[20px] bg-foreground/[0.06] px-4 py-3 text-base leading-relaxed [overflow-wrap:anywhere]">{draft.message.trim()}</div>
+                  <div className="w-full whitespace-pre-wrap rounded-card bg-foreground/[0.06] px-4 py-3 text-base leading-relaxed [overflow-wrap:anywhere]">{draft.message.trim()}</div>
                   <div className="flex flex-wrap gap-2">
                     <Button asChild>
                       <a ref={mailtoRef} href={feedbackMailto(draft)}>
@@ -277,7 +232,7 @@ export default function FeedbackWidget() {
                       {FEEDBACK_KINDS.map((k) => (
                         <label
                           key={k.id}
-                          className="flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-foreground/[0.07] px-2 text-[15px] font-medium transition-colors duration-150 hover:bg-foreground/[0.12] has-[:checked]:bg-foreground has-[:checked]:text-background has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-card"
+                          className="flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-foreground/[0.07] px-2 text-small font-medium transition-colors duration-150 hover:bg-foreground/[0.12] has-[:checked]:bg-foreground has-[:checked]:text-background has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-card"
                         >
                           <input
                             ref={k.id === draft.kind ? firstFieldRef : undefined}
@@ -300,7 +255,7 @@ export default function FeedbackWidget() {
                         What happened, or what would help?
                       </label>
                       <span
-                        className={cn('text-sm tabular-nums', draft.message.length > FEEDBACK_MESSAGE_MAX ? 'text-danger' : 'text-foreground/70')}
+                        className={cn('text-small tabular-nums', draft.message.length > FEEDBACK_MESSAGE_MAX ? 'text-danger' : 'text-foreground/70')}
                       >
                         {draft.message.length}/{FEEDBACK_MESSAGE_MAX}
                       </span>
@@ -323,7 +278,7 @@ export default function FeedbackWidget() {
                       <p
                         id={`${uid}-length`}
                         role={tried ? 'alert' : undefined}
-                        className={cn('mt-2 text-[15px]', tried ? 'font-medium text-danger' : 'text-foreground/70')}
+                        className={cn('mt-2 text-small', tried ? 'font-medium text-danger' : 'text-foreground/70')}
                       >
                         At least {FEEDBACK_MESSAGE_MIN} characters, {FEEDBACK_MESSAGE_MIN - messageLength} to go.
                       </p>
@@ -362,12 +317,12 @@ export default function FeedbackWidget() {
                     />
                   </div>
 
-                  <p id={noteId} className="text-sm leading-relaxed text-foreground/75">
-                    Along with your note we send the page, your browser's user agent, your account if you are signed in, and a salted connection marker, never your IP address.
+                  <p id={noteId} className="text-small text-foreground/75">
+                    We also send the page you are on, your browser details, your account if you are signed in, and a coded mark of your connection. The mark is not your IP address.
                   </p>
 
                   {phase.name === 'error' && (
-                    <p className="flex gap-2.5 rounded-[20px] bg-danger/10 px-4 py-3 text-base leading-snug text-danger" role="alert">
+                    <p className="flex gap-2.5 rounded-card bg-danger/10 px-4 py-3 text-base leading-snug text-danger" role="alert">
                       <CircleAlert size={19} aria-hidden="true" className="mt-px shrink-0" />
                       {phase.reason}
                     </p>
@@ -384,7 +339,7 @@ export default function FeedbackWidget() {
                           Sending
                         </>
                       ) : phase.name === 'error' ? (
-                        'Retry'
+                        'Try again'
                       ) : (
                         'Send'
                       )}

@@ -1,56 +1,61 @@
-import { useEffect, useRef, useState } from 'react'
-import { animate, useReducedMotion } from 'framer-motion'
-import { Play } from 'lucide-react'
-import { EASE_DRAW, EASE_ENTER, EASE_GLIDE } from '../../lib/motion'
-import { Button } from '../ui/button'
+import { useEffect, useRef } from 'react'
+import { animate, useInView, useReducedMotion } from 'framer-motion'
+import { EASE_DRAW, EASE_ENTER, EASE_GLIDE, driven } from '../../lib/motion'
 import { Panel } from '../ui/panel'
 import { Coin, Rail } from '../site/Rail'
 
 /** The three ways things move here, as three tokens that set off together. */
 const LANES = [
   { name: 'Enter', use: 'Something arrives.', ease: EASE_ENTER, value: '0.22, 1, 0.36, 1' },
-  { name: 'Glide', use: 'Something travels the rail.', ease: EASE_GLIDE, value: '0.55, 0, 0.1, 1' },
+  { name: 'Glide', use: 'Something travels along the track.', ease: EASE_GLIDE, value: '0.55, 0, 0.1, 1' },
   { name: 'Draw', use: 'Something rolls in and stops.', ease: EASE_DRAW, value: '0.05, 0.7, 0.1, 1' },
 ] as const
 const SIZE = 72
 
 export default function Easings() {
+  const box = useRef<HTMLUListElement>(null)
   const lanes = useRef<(HTMLDivElement | null)[]>([])
   const coins = useRef<(HTMLSpanElement | null)[]>([])
-  const running = useRef<ReturnType<typeof animate>[]>([])
-  const [there, setThere] = useState(false)
   const reduced = useReducedMotion() ?? false
-  useEffect(() => () => running.current.forEach((r) => r.stop()), [])
+  const seen = useInView(box, { amount: 0.3 })
 
-  const go = () => {
-    const to = there ? 0 : 1
-    setThere(!there)
-    running.current.forEach((r) => r.stop())
-    running.current = LANES.map((l, i) => {
-      const max = (lanes.current[i]?.clientWidth ?? 300) - SIZE
-      const from = there ? max : 0
-      return animate(from, to * max, {
-        duration: reduced ? 0 : 1.4,
-        ease: [...l.ease] as [number, number, number, number],
-        onUpdate: (x) => {
-          const el = coins.current[i]
-          if (!el) return
-          el.style.transform = `translateX(${x}px)`
-          ;(el.firstElementChild as HTMLElement).style.transform = `rotate(${x / (SIZE / 2)}rad)`
-        },
+  // They set off together, wait at the end, come back and start again, for as long as they are on screen.
+  useEffect(() => {
+    if (!seen || reduced || driven()) return
+    let there = false
+    let wait = 0
+    let running: ReturnType<typeof animate>[] = []
+    const tokens = coins.current
+    const go = () => {
+      running = LANES.map((l, i) => {
+        const max = (lanes.current[i]?.clientWidth ?? 300) - SIZE
+        return animate(there ? max : 0, there ? 0 : max, {
+          duration: 1.4,
+          ease: [...l.ease] as [number, number, number, number],
+          onUpdate: (x) => {
+            const el = coins.current[i]
+            if (!el) return
+            el.style.transform = `translateX(${x}px)`
+            ;(el.firstElementChild as HTMLElement).style.transform = `rotate(${x / (SIZE / 2)}rad)`
+          },
+        })
       })
-    })
-  }
+      there = !there
+      wait = window.setTimeout(go, 2800)
+    }
+    wait = window.setTimeout(go, 400)
+    return () => {
+      window.clearTimeout(wait)
+      running.forEach((r) => r.stop())
+      // Out of sight they go back to the start, so nobody sees them jump there.
+      for (const el of tokens) if (el) el.style.transform = ''
+    }
+  }, [seen, reduced])
 
   return (
     <Panel className="rise">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="max-w-[48ch] text-body text-foreground/80">Three curves for the whole site. A colour changes in 150 ms, a part moves in 240, a block stands up in 600.</p>
-        <Button type="button" onClick={go}>
-          <Play size={16} aria-hidden="true" /> {there ? 'Send them back' : 'Send them off'}
-        </Button>
-      </div>
-      <ul className="mt-10 grid gap-10">
+      <p className="max-w-[60ch] text-body text-foreground/80">Three ways to move for the whole site. A colour changes in 0.15 seconds, a part moves in 0.24, a block stands up in 0.6.</p>
+      <ul ref={box} className="mt-10 grid gap-10">
         {LANES.map((l, i) => (
           <li key={l.name} className="grid items-end gap-x-8 gap-y-3 md:grid-cols-[1fr_3fr]">
             <div>

@@ -52,7 +52,7 @@ export default function AuthCallback() {
     ran.current = true
     const token = params.get('token')
     if (!token) {
-      setStep({ error: 'This sign-in link is missing its token.' })
+      setStep({ error: 'Part of this sign-in link is missing. Copy the whole link from the email.' })
       return
     }
     loginWithMagicToken(token)

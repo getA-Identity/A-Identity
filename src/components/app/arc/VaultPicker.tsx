@@ -12,7 +12,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Loader2, Plus } from 'lucide-react'
 import { isAddress } from 'viem'
 import { OURS_DETAIL, OURS_LABEL, type KnownVaults } from '../../../lib/arc/known-vaults'
-import { ARC_CHAINS, arcChainFor, networkName, shortAddress } from '../../../lib/arc/vault-read'
+import { ARC_CHAINS, arcChainFor, shortAddress } from '../../../lib/arc/vault-read'
 import { Button } from '../../ui/button'
 import { Chip } from '../stellar/bits'
 import { Chooser, VaultGroup, VaultRow } from '../stellar/Chooser'
@@ -60,7 +60,7 @@ export default function VaultPicker({
     e.preventDefault()
     const a = address.trim()
     if (!isAddress(a, { strict: false })) {
-      setInvalid('A vault address is 0x followed by 40 hexadecimal characters.')
+      setInvalid('A vault address is 0x followed by 40 digits and letters from a to f.')
       return
     }
     setInvalid(null)
@@ -78,7 +78,7 @@ export default function VaultPicker({
       mustChoose={mustChoose || invalid !== null}
       action={
         <Button onClick={() => onDeploy(net)}>
-          <Plus size={17} aria-hidden="true" /> Deploy a vault you own
+          <Plus size={17} aria-hidden="true" /> Set up a vault you own
         </Button>
       }
       aside={
@@ -88,17 +88,17 @@ export default function VaultPicker({
             Loading the vaults our server lists. It can take up to a minute to wake up...
           </span>
         ) : known?.partial ? (
-          <>Not every list loaded: {known.partial}. Paste a vault address to read one directly; reads go straight to the chain.</>
+          <>Not every list loaded: {known.partial}. Paste a vault address to read one directly from the network.</>
         ) : undefined
       }
     >
       <h2 className="sr-only">Vaults</h2>
       {known && !known.loading && !known.partial && known.vaults.every((v) => v.kind !== 'owner-held') && (
-        <p className="mb-6 text-[15px] text-foreground/75">No owner-held vault is listed yet. The first ones are deployed from this page.</p>
+        <p className="mb-6 text-small text-foreground/75">No vault held by its owner is listed yet. The first ones are set up on this page.</p>
       )}
 
       {groups.map((g) => (
-        <VaultGroup key={g.chain.caip2} name={networkName(g.chain)} money={g.chain.testnet ? <Chip tone="muted">Test USDC, not real money</Chip> : <Chip tone="warn">Real USDC</Chip>}>
+        <VaultGroup key={g.chain.caip2} name="Arc" money={g.chain.testnet ? <Chip tone="muted">Test money</Chip> : <Chip tone="warn">Real money</Chip>}>
           {g.rows.map((r) => (
             <VaultRow
               key={`${r.network}:${r.address}`}
@@ -107,7 +107,7 @@ export default function VaultPicker({
                 setDirty(false)
                 onPick(r.network, r.address)
               }}
-              name={r.kind === 'ours' ? 'Launch-day vault' : r.ownerKind === 'team' ? 'Team-owned vault' : 'Owner-held vault'}
+              name={r.kind === 'ours' ? 'Launch-day vault' : r.ownerKind === 'team' ? 'Team-owned vault' : 'Vault held by its owner'}
               address={shortAddress(r.address)}
               tag={
                 r.kind === 'ours' ? (
@@ -115,11 +115,11 @@ export default function VaultPicker({
                 ) : r.ownerKind === 'team' ? (
                   <Chip tone="muted">Our team member's wallet</Chip>
                 ) : (
-                  <Chip tone="ok">Owner-held</Chip>
+                  <Chip tone="ok">Held by its owner</Chip>
                 )
               }
               about={r.kind === 'ours' ? `${OURS_LABEL} ${OURS_DETAIL}` : undefined}
-              aside={r.kind === 'ours' ? undefined : `Deployed ${r.deployedAt ?? ''} by ${r.ownerKind === 'team' ? "a team member's own wallet" : "the owner's own wallet"}`}
+              aside={r.kind === 'ours' ? undefined : `Set up ${r.deployedAt ?? ''} from ${r.ownerKind === 'team' ? "a team member's own wallet" : "the owner's own wallet"}`}
             />
           ))}
         </VaultGroup>
@@ -128,7 +128,7 @@ export default function VaultPicker({
       <form onSubmit={read} className="mt-8 grid gap-4 border-t border-foreground/10 pt-7 first:mt-0 first:border-0 first:pt-0 md:grid-cols-[minmax(0,1fr)_280px_auto] md:items-end">
         <div className="min-w-0">
           <label htmlFor="arc-vault-address" className={LABEL}>
-            Or read any AgentSpendPolicy vault by its address
+            Or read any vault of this kind by its address
           </label>
           <input
             id="arc-vault-address"
@@ -159,17 +159,17 @@ export default function VaultPicker({
           >
             {ARC_CHAINS.map((c) => (
               <option key={c.caip2} value={c.caip2}>
-                {c.testnet ? 'Arc testnet (test USDC, rehearsal)' : 'Arc Mainnet (real USDC)'}
+                {c.testnet ? 'Arc, test money' : 'Arc, real money'}
               </option>
             ))}
           </select>
         </div>
-        <Button type="submit" variant="inverse" className="min-h-12">
+        <Button type="submit" variant="inverse" className="min-h-[52px]">
           Read live
         </Button>
       </form>
       {invalid && (
-        <p role="alert" className="mt-3 text-[15px] font-medium text-danger">
+        <p role="alert" className="mt-3 text-small font-medium text-danger">
           {invalid}
         </p>
       )}

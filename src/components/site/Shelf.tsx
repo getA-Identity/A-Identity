@@ -35,7 +35,8 @@ export function Shelf({
 }) {
   return (
     <div className="relative">
-      {token && <Rolling from={from} className="rail-bleed absolute bottom-5 z-0" />}
+      {/* In one column the blocks fill the window and only a slice of the token would show. */}
+      {token && <Rolling from={from} className="rail-bleed absolute bottom-5 z-0 max-md:hidden" />}
       <ul aria-label={label} className={cn('shelf', COLS[cols], className)}>
         {children}
       </ul>
@@ -83,7 +84,7 @@ export function Block({
   children?: ReactNode
   className?: string
 }) {
-  const quiet = tone === 'card' ? 'text-card-foreground/75' : 'opacity-80'
+  const quiet = tone === 'card' ? 'text-card-foreground/75' : 'opacity-85'
   const inner = (
     <>
       <div className="relative z-10 flex flex-1 flex-col px-6 pt-6 sm:px-8 sm:pt-8">

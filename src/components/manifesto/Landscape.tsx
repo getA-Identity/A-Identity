@@ -2,8 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 import { CHAINS } from '../../lib/chains'
 import { nth } from '../site/Band'
-import { Fold, Folds } from '../site/Fold'
-import { LANDSCAPE, ourRow, REVISED, SOURCES, type LandscapeGroup } from './content'
+import { LANDSCAPE, ourRow, SOURCES, SOURCES_READ, type LandscapeGroup } from './content'
 
 const COLUMNS = ['Approach', 'Who runs it', 'Identity model', 'Where limits live', 'Open or permissioned', 'Status, dated'] as const
 
@@ -35,7 +34,7 @@ const Cell = ({ children }: { children: ReactNode }) => <td className={cn(cell, 
  * A real table that scrolls inside its own frame where it does not fit. The first column stays
  * in place, so a reader who is far to the right still knows whose row it is.
  */
-function Table({ groups }: { groups: readonly LandscapeGroup[] }) {
+function Table({ groups }: { groups: readonly Pick<LandscapeGroup, 'label' | 'rows'>[] }) {
   return (
     <div role="region" aria-label="The full landscape table" tabIndex={0} className="overflow-x-auto rounded-panel bg-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
       <table className="w-full min-w-[1100px] table-fixed border-separate border-spacing-0">
@@ -89,9 +88,9 @@ function Table({ groups }: { groups: readonly LandscapeGroup[] }) {
 
 function Sources() {
   return (
-    <div className="mt-12">
+    <div>
       <h3 className="text-title font-semibold text-foreground">Sources</h3>
-      <p className="mt-2 max-w-[62ch]">Each row cites what we read, by number. Every page below was read on {REVISED}; the date after a title is the date the source itself carries.</p>
+      <p className="mt-2 max-w-[62ch]">Each row cites what we read, by number. Every page below was read on {SOURCES_READ}; the date after a title is the date the source itself carries.</p>
       <ol className="mt-5 grid gap-x-12 gap-y-3 text-small md:grid-cols-2">
         {SOURCES.map((s, i) => (
           <li key={s.href} id={sourceId(i + 1)} className="flex gap-3 rounded target:bg-accent/10">
@@ -111,30 +110,26 @@ function Sources() {
 }
 
 /**
- * The landscape as of REVISED. First who is in it, in one look; then, behind a line that opens,
- * the table with what each approach does about identity and limits, every status against a dated
- * source, and our own row last in the same terms. The chain counts in that row come from the
- * generated registry mirror, so they move when the registry does.
+ * Who else works on the question, in one look: what each group works on and who is in it. The
+ * table with what each approach does about identity and limits is LandscapeTable, which stands
+ * behind the page's fold for developers.
  */
 export function Landscape() {
-  const counts = {
-    live: CHAINS.filter((c) => c.status === 'live').length,
-    beta: CHAINS.filter((c) => c.status === 'beta').length,
-  }
-  const groups: readonly LandscapeGroup[] = [...LANDSCAPE, { label: 'This project', rows: [ourRow(counts)] }]
-  const rows = LANDSCAPE.reduce((n, g) => n + g.rows.length, 0)
   return (
     <>
       <dl>
         {LANDSCAPE.map((g, n) => (
           <div key={g.label} className="grid-12 relative !gap-y-4 py-7 lg:py-8">
             <span aria-hidden="true" className="draw-line absolute inset-x-0 top-0 h-px bg-border" style={nth(n)} />
-            <dt className="text-title font-semibold lg:col-span-4">{g.label}</dt>
+            <dt className="lg:col-span-4">
+              <span className="block text-title font-semibold">{g.plain.label}</span>
+              <span className="mt-2 block max-w-[34ch] text-body text-foreground/75">{g.plain.what}</span>
+            </dt>
             <dd className="lg:col-span-8">
               <ul className="flex flex-wrap gap-3">
                 {g.rows.map((r, i) => (
                   <li key={r.name} className="rise rounded-card bg-card px-5 py-3 text-body font-medium" style={nth(i)}>
-                    {r.name}
+                    {r.short}
                   </li>
                 ))}
               </ul>
@@ -142,12 +137,28 @@ export function Landscape() {
           </div>
         ))}
       </dl>
-      <Folds>
-        <Fold title="Read the full table" aside={`${rows} approaches, ${SOURCES.length} sources`} className="[&>div]:max-w-none [&>div]:pr-0">
-          <Table groups={groups} />
-          <Sources />
-        </Fold>
-      </Folds>
+      <div className="grid-12 relative pt-8">
+        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-border" />
+        <p className="text-lead lg:col-span-8 lg:col-start-5">
+          What we add is the question before the payment: who gets the money? We build on the open standards in this list and do not replace them.
+        </p>
+      </div>
     </>
+  )
+}
+
+/** Every approach with a dated source, our own row last in the same terms. The counts in that row
+ *  come from the generated registry mirror, so they move when the registry does. */
+export function LandscapeTable() {
+  const counts = {
+    live: CHAINS.filter((c) => c.status === 'live').length,
+    beta: CHAINS.filter((c) => c.status === 'beta').length,
+  }
+  const groups: readonly Pick<LandscapeGroup, 'label' | 'rows'>[] = [...LANDSCAPE, { label: 'This project', rows: [ourRow(counts)] }]
+  return (
+    <div className="grid gap-12">
+      <Table groups={groups} />
+      <Sources />
+    </div>
   )
 }

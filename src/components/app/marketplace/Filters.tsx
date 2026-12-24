@@ -6,7 +6,7 @@ import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { Notice } from '../../site/Notice'
 import { categoryDescription } from '../agent/register-constants'
-import { SORT_KEYS, SORT_LABELS, type PayFilter, type SavedSearch, type SortKey } from './types'
+import { PAY_LABELS, SORT_KEYS, SORT_LABELS, type PayFilter, type SavedSearch, type SortKey } from './types'
 
 /**
  * Finding an agent: one field, then one row of filters that wraps. Every option here comes from
@@ -129,15 +129,15 @@ export default function Filters(p: {
         {p.pay !== null && (
           <Choice label="How it is paid" value={p.pay} onChange={(v) => p.onPay(v as PayFilter)} on={p.pay !== 'all'}>
             <option value="all">Any payment</option>
-            <option value="escrow">Escrow</option>
-            <option value="x402">x402</option>
+            <option value="escrow">Paid {PAY_LABELS.escrow}</option>
+            <option value="x402">Paid {PAY_LABELS.x402}</option>
           </Choice>
         )}
         <Switch on={p.onlineOnly} onClick={() => p.onOnlineOnly(!p.onlineOnly)}>
-          Online only
+          Can be called directly
         </Switch>
         <Switch on={p.showAll} onClick={p.onShowAll}>
-          Include pending
+          Show unproved ones too
         </Switch>
         <Choice label="Order" value={p.sort} onChange={(v) => p.onSort(v as SortKey)} on={p.sort !== 'default'}>
           {SORT_KEYS.map((k) => (

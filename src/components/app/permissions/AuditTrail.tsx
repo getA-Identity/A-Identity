@@ -105,9 +105,9 @@ const OUTCOME_LABEL: Record<Outcome, string> = {
 
 /** What the caller could have done about a refusal, in the order of how much it really holds. */
 const ENFORCEMENT_TITLE: Record<Enforcement, string> = {
-  process: 'The caller starts the venue process and gates its writes, so a DENY is a real veto.',
-  wrapper: 'The caller can only decline to make the call it was handed. An agent with another route to the same account is not contained.',
-  none: 'Nothing we can name stood between the agent and the venue: the verdict is advice plus a record.',
+  process: 'The program that asked starts the service itself and controls what is sent, so a no really stops the action.',
+  wrapper: 'The program that asked can only refuse to pass the action on. An agent that reaches the same account another way is not stopped.',
+  none: 'We know of nothing between the agent and the service, so the answer is advice and a record.',
 }
 
 /** A one-line, human description of the action, built from the recorded intent. */
@@ -175,7 +175,7 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
         }
       }
     } catch {
-      if (isActive()) setError('Could not load the decision trail.')
+      if (isActive()) setError('Could not read the decisions.')
     } finally {
       if (isActive()) setLoading(false)
     }
@@ -258,14 +258,14 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
           {summary.unverifiable > 0 && (
             <Notice className="mt-3">
               {summary.unverifiable} decision{summary.unverifiable === 1 ? '' : 's'} could not be fully checked for
-              missing account data and failed closed. That is a refusal for lack of evidence, not a rule breach.
+              missing account data, so the answer was no. That is a no for lack of evidence, not a broken rule.
             </Notice>
           )}
         </>
       ) : (
         !error && (
           <EmptyState title="No decisions yet." className="py-6">
-            This fills in as your agent asks for verdicts, and each row keeps the reasons.
+            This fills in as your agent asks before it acts, and each line keeps the reasons.
           </EmptyState>
         )
       )}
@@ -288,8 +288,7 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
           </Panel>
           <p className="mt-4 max-w-[78ch] text-small text-foreground/75">
             With each decision we keep a fingerprint of the account as it was, never what you hold. So a decision can be
-            checked later, and there is no record of your money here. Who asked and what came of it is written down as the
-            caller told us. A row from before we did that reads &quot;not recorded&quot;; we do not fill it in afterwards.
+            checked later, and there is no record of your money here. Who asked and what came of it is written down as the asking program told us. A line from before we did that reads &quot;not recorded&quot;; we do not fill it in afterwards.
           </p>
         </>
       )}
@@ -298,13 +297,12 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
         <Panel tone="lilac" className="rise mt-6">
           <DisplayHeading size="title" as="h2">Show that your agent has limits</DisplayHeading>
           <p className="mt-2 max-w-[62ch] text-body text-foreground/75">
-            A badge you can publish showing that this agent runs under an enforced policy. Coarse on purpose: it carries
-            no numbers, and it never discloses your caps, symbols, amounts or holdings.
+            A badge you can publish that says this agent works under limits. It says little on purpose: no numbers, no limits, no names, no amounts and nothing about what you hold.
           </p>
 
           {badge && (
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <Tag tone={badge.level === 'enforced' ? 'live' : badge.level === 'enforced_with_flags' ? 'careful' : 'plain'}>Trade guardrails: {badge.label}</Tag>
+              <Tag tone={badge.level === 'enforced' ? 'live' : badge.level === 'enforced_with_flags' ? 'careful' : 'plain'}>Limits on trades: {badge.label}</Tag>
               <span className="text-small text-foreground/75">{badge.note}</span>
             </div>
           )}
@@ -313,14 +311,14 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
             <Button type="button" variant={badgePublic ? 'outline' : 'default'} onClick={togglePublish} disabled={busy}>
               {badgePublic ? 'Take the badge back' : 'Publish the badge'}
             </Button>
-            {badgePublic && markdown && <CopyButton value={markdown} label="Copy the markdown" />}
+            {badgePublic && markdown && <CopyButton value={markdown} label="Copy the badge code" />}
           </div>
 
           {badgePublic ? (
             <p className="mt-4 break-all font-mono text-tiny text-foreground/75">{markdown}</p>
           ) : (
             <p className="mt-4 text-small text-foreground/75">
-              Off by default. Nothing about this agent&apos;s guardrails is public until you publish it.
+              Off by default. Nothing about this agent&apos;s limits is public until you publish it.
             </p>
           )}
         </Panel>
@@ -353,7 +351,7 @@ function Decision({ a }: { a: AuditEntry }) {
         )}
         {(a.overrideAttempts ?? 0) > 0 && (
           <p className="mt-1 text-small font-medium text-danger">
-            {a.overrideAttempts} override attempt{a.overrideAttempts === 1 ? '' : 's'} refused
+            {a.overrideAttempts} attempt{a.overrideAttempts === 1 ? '' : 's'} to get around this {a.overrideAttempts === 1 ? 'was' : 'were'} refused
           </p>
         )}
         <details className="mt-2 text-small">
@@ -367,14 +365,12 @@ function Decision({ a }: { a: AuditEntry }) {
             <dd>Version {a.policyVersion}</dd>
             {/* A row with no caller predates the caller record, and it says so: "not recorded" is
                 a fact, "direct" would be a fabrication. */}
-            <dt>Venue</dt>
-            <dd>{a.caller ? (a.caller.venue ?? 'No venue named') : 'Not recorded. This decision is older than that record, and it was not filled in later.'}</dd>
+            <dt>Service</dt>
+            <dd>{a.caller ? (a.caller.venue ?? 'No service named') : 'Not recorded. This decision is older than that record, and it was not filled in later.'}</dd>
             {a.caller && (
               <>
-                <dt>Enforcement</dt>
-                <dd>
-                  {a.caller.enforcement[0].toUpperCase() + a.caller.enforcement.slice(1)}. {ENFORCEMENT_TITLE[a.caller.enforcement]}
-                </dd>
+                <dt>Can it stop it?</dt>
+                <dd>{ENFORCEMENT_TITLE[a.caller.enforcement]}</dd>
                 {a.caller.callerId && (
                   <>
                     <dt>Asked by</dt>
@@ -391,7 +387,7 @@ function Decision({ a }: { a: AuditEntry }) {
             )}
             {a.snapshotHash && (
               <>
-                <dt>Snapshot hash</dt>
+                <dt>Fingerprint</dt>
                 <dd className="break-all font-mono text-tiny">{a.snapshotHash}</dd>
               </>
             )}

@@ -9,6 +9,16 @@ type Result =
   | { executed: false; reason: string; route: string }
   | { executed: true; amountUsd: number; route: string; state: string; steps: Step[]; reason?: string }
 
+/** Each step of the move, in words. A step we have no words for keeps its own name. */
+function stepWords(name: string): string {
+  const n = name.toLowerCase()
+  if (n.includes('approve')) return 'The wallet allows the move'
+  if (n.includes('burn')) return 'Taken off Arc'
+  if (n.includes('attest')) return 'Circle confirms it'
+  if (n.includes('mint')) return 'Given out on Base'
+  return name
+}
+
 /**
  * Circle CCTP: native USDC cross-chain via burn-and-mint (Bridge Kit / CCTPv2). One
  * click burns USDC on Arc and mints it natively on Base Sepolia, never wrapped. This
@@ -33,12 +43,12 @@ export default function CctpPanel() {
         timeoutMs: 180_000,
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in with a wallet or email link to bridge real USDC (guests are read-only).')
+        setError('Sign in with a wallet or email link to move real USDC (guests are read-only).')
         return
       }
       setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the CCTP bridge (attestation can take a bit, try again).')
+      setError('Could not move the money. It can take a while, try again.')
     } finally {
       setBusy(false)
     }
@@ -48,8 +58,8 @@ export default function CctpPanel() {
 
   return (
     <DemoPanel
-      title="Move USDC to another chain (Circle CCTP)"
-      says="USDC is burned on Arc and made again on Base Sepolia. It is the real USDC on both sides, never a wrapped copy."
+      title="Move USDC to another network"
+      says="Circle takes the USDC off Arc and gives the same amount out on Base. It is Circle's own USDC on both sides, never a copy."
       more={
         <p>
           The canonical cross-chain rail: USDC is burned on Arc and minted natively on Base Sepolia, never wrapped.
@@ -60,26 +70,26 @@ export default function CctpPanel() {
       <DemoRow>
         <DemoAmount label="Amount, at least 1" value={amount} onChange={setAmount} min="1" step="0.5" />
         <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
-          {busy ? 'Burning and minting...' : 'Move it to Base Sepolia'}
+          {busy ? 'Moving...' : 'Move it to Base'}
         </Button>
       </DemoRow>
-      <p className="mt-2.5 text-small text-foreground/75">The least is 1 USDC, because of the CCTPv2 fee.</p>
+      <p className="mt-2.5 text-small text-foreground/75">The least is 1 USDC, because of Circle's fee.</p>
 
       {error && <DemoError>{error}</DemoError>}
-      {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
+      {result && result.executed === false && <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>}
       {result && result.executed && (
         <>
           <p className="mt-6 text-small text-foreground/80">
-            {result.route}, {result.amountUsd} USDC. State: {result.state}.
+            {result.amountUsd} USDC, from Arc to Base. {result.state === 'success' ? 'Done.' : 'Not finished yet.'}
           </p>
           <DemoLines>
             {result.steps.length === 0 && <DemoLine state="wait">Sent. Waiting for the steps to be confirmed.</DemoLine>}
             {result.steps.map((s, i) => (
-              <DemoLine key={`${s.name}-${i}`} state={s.state === 'success' ? 'done' : 'wait'} aside={s.state} href={s.explorerUrl}>
-                <span className="inline-block first-letter:uppercase">{s.name}</span>
+              <DemoLine key={`${s.name}-${i}`} state={s.state === 'success' ? 'done' : 'wait'} href={s.explorerUrl}>
+                {stepWords(s.name)}
               </DemoLine>
             ))}
-            {minted && <DemoLine>Minted natively on Base Sepolia. Burn and mint are complete.</DemoLine>}
+            {minted && <DemoLine>It arrived on Base.</DemoLine>}
           </DemoLines>
         </>
       )}

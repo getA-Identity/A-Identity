@@ -19,8 +19,8 @@ const CONTRACT_SOURCE = 'https://github.com/getA-Identity/A-Identity/tree/hackat
 
 type Network = 'testnet' | 'mainnet'
 const NETWORKS: { id: Network; label: string }[] = [
-  { id: 'testnet', label: 'Testnet' },
-  { id: 'mainnet', label: 'Mainnet' },
+  { id: 'testnet', label: 'Test money' },
+  { id: 'mainnet', label: 'Real money' },
 ]
 
 /** Circle's USDC token account on each network. */
@@ -69,7 +69,7 @@ const refusedFor = (network: Network): Command[] => [
   },
   {
     title: 'If that answers null',
-    subtitle: 'Register your account on the token, then withdraw again.',
+    subtitle: 'Register your account on the token once, then withdraw again.',
     text: call(network, 'TOKEN_ID', 'storage_deposit', '{"account_id":"OWNER_ID","registration_only":true}', '10 Tgas', '0.00125 NEAR'),
   },
 ]
@@ -85,7 +85,7 @@ export default function NearVault() {
     <AppPage
       tone="violet"
       title="NEAR vault"
-      description="This site no longer runs a console for NEAR vaults. A vault on NEAR is its own contract: it keeps working on chain, and its owner still controls it. These are the commands to read it, freeze it and take the tokens out."
+      description="We no longer run a screen for vaults on NEAR. A vault there keeps working on its own, and its owner still controls it. If you own one, this page shows how to read it, freeze it and take your money out."
     >
       <div className="grid gap-[var(--gap)] gap-y-10 xl:grid-cols-12">
       <Panel tone="lilac" className="self-start xl:sticky xl:top-24 xl:col-span-4">
@@ -97,7 +97,7 @@ export default function NearVault() {
           </li>
           <li>You need that account's full-access key. A withdrawal attaches 1 yoctoNEAR, and a limited key cannot do that.</li>
           <li>Replace VAULT_ID, OWNER_ID and TOKEN_ID with your own. Step 1 shows the owner and the token.</li>
-          <li>Never paste a key or a seed phrase into a web page.</li>
+          <li>Never paste a key or your recovery words into a web page.</li>
         </ul>
       </Panel>
 
@@ -122,7 +122,7 @@ export default function NearVault() {
           </div>
         </div>
         <p aria-live="polite" className="mt-3 text-small text-foreground/75">
-          {network === 'mainnet' ? 'Written for NEAR mainnet: real money.' : 'Written for NEAR testnet: not real money.'}
+          {network === 'mainnet' ? 'Written for the real NEAR network: real money.' : 'Written for the NEAR test network: not real money.'}
         </p>
         <div className="mt-5 space-y-4">
           {stepsFor(network).map((s) => (
@@ -139,8 +139,8 @@ export default function NearVault() {
             ))}
           </div>
         </Fold>
-        <Fold size="sm" title="Storage, the USDC address and the contract source">
-          <ul className="list-disc space-y-2 pl-5">
+        <Fold size="sm" title="For developers" aside="Storage and source">
+          <ul data-dev className="list-disc space-y-2 pl-5">
             <li>The NEAR inside the vault account pays for its storage and gas. The contract has no method that returns it.</li>
             <li>
               Circle's USDC on NEAR {network} is <code className={cn(CODE, 'break-all')}>{USDC[network]}</code>.

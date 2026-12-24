@@ -93,7 +93,7 @@ export default function AvatarCard({
         Profile image
       </DisplayHeading>
       <p className="mt-2 text-body text-foreground/80">
-        Shown wherever this agent appears: your console, its public profile and the marketplace. Its KYA mark always stays on top of it.
+        Shown wherever this agent appears: your console, its public profile and the marketplace. The owl that shows its state always stays on top of it.
       </p>
 
       <div className="mt-6">

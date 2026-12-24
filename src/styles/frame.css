@@ -34,6 +34,10 @@
     }
   }
   @media (min-width: 1200px) { :root { --gutter: 72px; } }
+  /* Beside the thing on the stage a title has seven columns, and between 1024 and 1320 px those are
+     narrower than the scale expects. The page title follows the frame there, so it breaks where it
+     breaks on a wide screen. From 1320 px on it is the size index.css says. */
+  @media (min-width: 1024px) { :root { --text-display: min(4.25rem, 0.35rem + 4.72vw); } }
 
   .frame { box-sizing: border-box; width: 100%; max-width: calc(var(--frame) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
   .grid-12 { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--gap); row-gap: 40px; }
@@ -52,62 +56,62 @@
     --background: #f2f2ee; --foreground: #192837; --card: #ffffff; --card-foreground: #192837; --secondary: #e9e8e2;
     --border: rgba(25, 40, 55, 0.12); --ring: #7342e2; --accent-text: #6535d6;
     --action: #7342e2; --action-hover: #4f2fa8; --action-words: #ffffff; --row: #e9e3f8; --soft: #ffffff;
-    --ok-text: #046b4c; --warn-text: #984105; --danger-text: #b01b1b; --color-text: #192837; --disc: transparent;
+    --ok-text: #046b4c; --warn-text: #984105; --danger-text: #b01b1b; --disc: transparent;
   }
   .tone-white {
     --background: #ffffff; --foreground: #192837; --card: #f2f2ee; --card-foreground: #192837; --secondary: #f2f2ee;
     --border: rgba(25, 40, 55, 0.12); --ring: #7342e2; --accent-text: #6535d6;
     --action: #7342e2; --action-hover: #4f2fa8; --action-words: #ffffff; --row: #f1ecfd; --soft: #f2f2ee;
-    --ok-text: #046b4c; --warn-text: #984105; --danger-text: #b01b1b; --color-text: #192837; --disc: transparent;
+    --ok-text: #046b4c; --warn-text: #984105; --danger-text: #b01b1b; --disc: transparent;
   }
   .tone-lilac {
     --background: #e4dafb; --foreground: #192837; --card: #ffffff; --card-foreground: #192837; --secondary: #d6c8f7;
     --border: rgba(66, 34, 140, 0.18); --ring: #7342e2; --accent-text: #5529b8;
     --action: #7342e2; --action-hover: #4f2fa8; --action-words: #ffffff; --row: #d6c8f7; --soft: #f1ebfd;
-    --ok-text: #045c41; --warn-text: #863803; --danger-text: #a31515; --color-text: #192837; --disc: transparent;
+    --ok-text: #045c41; --warn-text: #863803; --danger-text: #a31515; --disc: transparent;
   }
   .tone-sand {
     --background: #dcd5d0; --foreground: #192837; --card: #ffffff; --card-foreground: #192837; --secondary: #cbc2bc;
     --border: rgba(25, 40, 55, 0.17); --ring: #7342e2; --accent-text: #5529b8;
     --action: #7342e2; --action-hover: #4f2fa8; --action-words: #ffffff; --row: #cbc2bc; --soft: #ece8e5;
-    --ok-text: #04573d; --warn-text: #7a3303; --danger-text: #991212; --color-text: #192837; --disc: transparent;
+    --ok-text: #04573d; --warn-text: #7a3303; --danger-text: #991212; --disc: transparent;
   }
   .tone-violet {
     --background: #7342e2; --foreground: #ffffff; --card: #6234cf; --card-foreground: #ffffff; --secondary: rgba(255, 255, 255, 0.16);
     --border: rgba(255, 255, 255, 0.26); --ring: #ffffff; --accent-text: #ffffff;
-    --action: #ffffff; --action-hover: #e4dafb; --action-words: #192837; --row: #6234cf; --soft: #8358e8;
-    --ok-text: #c2f7dd; --warn-text: #ffe2a8; --danger-text: #ffd7d5; --color-text: #ffffff; --disc: transparent;
+    --action: #ffffff; --action-hover: #e4dafb; --action-words: #192837; --row: #6234cf; --soft: #6234cf;
+    --ok-text: #c2f7dd; --warn-text: #ffe2a8; --danger-text: #ffdedc; --disc: transparent;
   }
   .tone-ink {
     --background: #192837; --foreground: #f2f2ee; --card: #223649; --card-foreground: #f2f2ee; --secondary: rgba(242, 242, 238, 0.12);
     --border: rgba(242, 242, 238, 0.16); --ring: #a884ff; --accent-text: #b79cff;
     --action: #7342e2; --action-hover: #8a5cf0; --action-words: #ffffff; --row: #223649; --soft: #223649;
     --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
-    --ok-text: #4ade9f; --warn-text: #fbbf24; --danger-text: #ff9a9a; --color-text: #f2f2ee; --disc: transparent;
+    --ok-text: #4ade9f; --warn-text: #fbbf24; --danger-text: #ff9a9a; --disc: transparent;
   }
   .dark .tone-cream {
     --background: #0e161e; --foreground: #e7e9ec; --card: #182430; --card-foreground: #e7e9ec; --secondary: #22303c;
     --border: rgba(231, 233, 236, 0.14); --ring: #a884ff; --accent-text: #b79cff;
     --action-hover: #8a5cf0; --row: #1f1b3d; --soft: #182430;
-    --ok-text: #34d399; --warn-text: #fbbf24; --danger-text: #f87171; --color-text: #e7e9ec; --disc: #f2f2ee;
+    --ok-text: #34d399; --warn-text: #fbbf24; --danger-text: #f87171; --disc: #f2f2ee;
   }
   .dark .tone-white {
     --background: #15202b; --foreground: #e7e9ec; --card: #1f2c39; --card-foreground: #e7e9ec; --secondary: #263543;
     --border: rgba(231, 233, 236, 0.14); --ring: #a884ff; --accent-text: #b79cff;
     --action-hover: #8a5cf0; --row: #26224a; --soft: #1f2c39;
-    --ok-text: #34d399; --warn-text: #fbbf24; --danger-text: #f87171; --color-text: #e7e9ec; --disc: #f2f2ee;
+    --ok-text: #34d399; --warn-text: #fbbf24; --danger-text: #f87171; --disc: #f2f2ee;
   }
   .dark .tone-lilac {
     --background: #241b4b; --foreground: #f0ebff; --card: #312662; --card-foreground: #f0ebff; --secondary: #3b2e75;
     --border: rgba(228, 218, 251, 0.2); --ring: #b79cff; --accent-text: #c6b1ff;
     --action-hover: #8a5cf0; --row: #312662; --soft: #312662;
-    --ok-text: #4ade9f; --warn-text: #fbbf24; --danger-text: #ff9a9a; --color-text: #f0ebff; --disc: #e4dafb;
+    --ok-text: #4ade9f; --warn-text: #fbbf24; --danger-text: #ff9a9a; --disc: #e4dafb;
   }
   .dark .tone-sand {
     --background: #2a2f35; --foreground: #eeeae7; --card: #363c43; --card-foreground: #eeeae7; --secondary: #41474f;
     --border: rgba(238, 234, 231, 0.17); --ring: #b79cff; --accent-text: #c6b1ff;
     --action-hover: #8a5cf0; --row: #363c43; --soft: #363c43;
-    --ok-text: #4ade9f; --warn-text: #fbbf24; --danger-text: #ff9a9a; --color-text: #eeeae7; --disc: #dcd5d0;
+    --ok-text: #4ade9f; --warn-text: #fbbf24; --danger-text: #ff9a9a; --disc: #dcd5d0;
   }
   .dark .tone-violet { --background: #5f35c4; --card: #7046d4; --row: #7046d4; --soft: #7046d4; --disc: transparent; }
   .dark .tone-ink { --background: #1b2b3b; --card: #26394c; --row: #26394c; --soft: #26394c; --disc: #f2f2ee; }
@@ -131,7 +135,8 @@
   .stage { position: relative; z-index: 1; isolation: isolate; width: 100%; overflow-x: clip; padding-top: var(--bar-room); }
   /* What stands on the stage stands in front of the rail: the gate reaches down over it. */
   .stage-in { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--gap); }
-  .stage-words { position: relative; z-index: 1; padding-block: 32px 28px; }
+  /* In front of the token: one that rolls to the gate goes behind the words and the controls. */
+  .stage-words { position: relative; z-index: 2; padding-block: 32px 28px; }
   .stage-prop { position: relative; display: flex; align-items: flex-end; justify-content: flex-end; }
   /* The bird ends on the right edge of the frame: its canvas has air on both sides, and a little
      under the feet. All owls are drawn at one size, whatever their pose. */

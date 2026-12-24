@@ -28,8 +28,8 @@ export const MEMBERSHIPS: readonly Membership[] = [
     org: 'Circle',
     program: 'Alliance Program',
     href: 'https://www.circle.com/alliance-program',
-    // The same 512px mark the "Built on" rail uses, so Circle is drawn once on the site.
-    mark: { src: '/logos/circle-mark.webp', width: 512, height: 512 },
+    // Shown at 22 px: a copy of circle-mark.webp at four times that, for the sharpest screens.
+    mark: { src: '/logos/circle-mark-88.webp', width: 88, height: 88 },
     label: 'Member of the Circle Alliance Program',
   },
 ]

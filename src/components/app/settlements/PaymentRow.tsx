@@ -3,6 +3,7 @@ import { Ban, CircleCheck, CircleDashed, CircleEllipsis, Clock, ExternalLink, Ra
 import { short } from '../../../lib/format'
 import { chainLabel, isUnconfirmed, PAYMENT_WORDS, receiptChain, settlementOpen, UNCONFIRMED, type PaymentStatus } from '../../../lib/payment-words'
 import ChainLogo from '../ChainLogo'
+import { plainNote } from '../plain'
 import { Tag } from '../../site/Tag'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
@@ -43,14 +44,7 @@ export type Instruction = {
   createdAt: string
 }
 
-/** The explorer's own host, so a receipt link names where it actually goes. */
-function explorerHost(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return 'the explorer'
-  }
-}
+
 
 /**
  * The mark of each state. The words are in lib/payment-words. Only a settled row is green and a
@@ -67,9 +61,9 @@ const MARK: Record<Status, { cls: string; Icon: typeof Clock }> = {
 }
 
 const HELD_BY: Partial<Record<NonNullable<Instruction['enforcedBy']>, string>> = {
-  'onchain-vault': 'On-chain vault',
-  'circle-agent-stack': 'Circle Agent Wallet',
-  'session-key': 'Session key',
+  'onchain-vault': 'From your vault',
+  'circle-agent-stack': 'From the Circle wallet',
+  'session-key': "With the agent's key",
 }
 
 export type Terms = { amount: string; payee: string }
@@ -112,17 +106,11 @@ export default function PaymentRow({
         <p className={`flex items-center gap-2 text-body font-semibold leading-snug ${says.cls}`}>
           <says.Icon size={18} aria-hidden="true" className="shrink-0" /> {says.word}
         </p>
-        <p className="mt-1 text-small leading-snug text-foreground/75">{settled && !ix.explorerUrl ? 'On chain.' : says.stage}</p>
-        {/* The chain is read off this row's own receipt. No receipt, no chain name. */}
-        {settled && (
+        <p className="mt-1 text-small leading-snug text-foreground/75">{settled && !ix.explorerUrl ? 'It arrived.' : says.stage}</p>
+        {/* The network is read off this row's own receipt. A receipt that is not in our list names none. */}
+        {settled && chain && (
           <p className="mt-1.5 flex items-center gap-1.5 text-small text-foreground/80">
-            {chain ? (
-              <>
-                <ChainLogo id={chain.id} size={18} /> {chainLabel(chain)}
-              </>
-            ) : (
-              'Chain not recognised'
-            )}
+            <ChainLogo id={chain.id} size={18} /> {chainLabel(chain)}
           </p>
         )}
       </div>
@@ -133,7 +121,7 @@ export default function PaymentRow({
         </p>
         {/* Shown for EVERY state, simulated included: there it is the reason nothing settled. */}
         {ix.policyNote && (
-          <p className={`mt-1 break-words text-small leading-snug ${pending && ix.enforcedBy === 'onchain-vault' ? 'font-medium text-warn' : 'text-foreground/80'}`}>{ix.policyNote}</p>
+          <p className={`mt-1 break-words text-small leading-snug ${pending && ix.enforcedBy === 'onchain-vault' ? 'font-medium text-warn' : 'text-foreground/80'}`}>{plainNote(ix.policyNote)}</p>
         )}
         {(held || ix.count > 1) && (
           <p className="mt-2.5 flex flex-wrap gap-1.5">
@@ -143,12 +131,12 @@ export default function PaymentRow({
         )}
         {settled && ix.explorerUrl && (
           <a href={ix.explorerUrl} target="_blank" rel="noopener noreferrer" title={ix.txHash} className="relative mr-5 mt-1 inline-block py-1.5 leading-snug after:absolute after:inset-x-0 after:-inset-y-1 text-small font-medium text-accent underline-offset-4 hover:underline">
-            {ix.memoId ? 'Memo on' : 'Receipt on'} {explorerHost(ix.explorerUrl)}
+            See the receipt
             <ExternalLink size={14} aria-hidden="true" className="ml-1.5 inline align-[-2px]" />
           </a>
         )}
-        {settled && !ix.explorerUrl && <p className="mt-1.5 text-small text-foreground/75">Settled, no explorer link on this rail.</p>}
-        {ix.status === 'executed_simulated' && <p className="mt-1.5 text-small text-foreground/75">Nothing was broadcast, so there is no receipt to open.</p>}
+        {settled && !ix.explorerUrl && <p className="mt-1.5 text-small text-foreground/75">Paid. There is no public link for this one.</p>}
+        {ix.status === 'executed_simulated' && <p className="mt-1.5 text-small text-foreground/75">Nothing was sent, so there is no receipt to open.</p>}
         <Why ix={ix} />
       </div>
 
@@ -200,7 +188,7 @@ export default function PaymentRow({
                 button, so the button names none. */}
             {sendable && (
               <Button type="button" variant="inverse" onClick={onSend} disabled={busy}>
-                {open ? (busy ? 'Reading the chain...' : 'Check it again') : busy ? 'Settling...' : 'Send it now'}
+                {open ? (busy ? 'Looking...' : 'Check it again') : busy ? 'Sending...' : 'Send it now'}
               </Button>
             )}
           </div>
@@ -217,31 +205,28 @@ export default function PaymentRow({
 function Why({ ix }: { ix: Instruction }) {
   const chainNote = Boolean(ix.memoId)
   const serverNote = Boolean(ix.offchainAuditId) && !chainNote
-  if (!chainNote && !serverNote) return ix.txHash ? <span className="inline-flex min-h-9 items-center font-mono text-small text-foreground/75" title={ix.txHash}>{short(ix.txHash)}</span> : null
+  if (!chainNote && !serverNote) return null
   return (
     <details className="inline-block max-w-full text-small open:block">
       <summary className="inline-flex min-h-9 cursor-pointer items-center rounded-md font-medium text-foreground/75 underline decoration-foreground/30 underline-offset-4 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-        {chainNote ? 'The reason, written on the chain' : 'The reason, kept by our server'}
+        {chainNote ? 'The reason, written in public' : 'The reason, kept by our server'}
       </summary>
       <div className="mt-1.5 grid gap-2.5 text-foreground/80">
         {chainNote && (
           <>
-            <p>Why this agent paid, written to the chain via the Memo precompile.</p>
+            <p>Why this agent paid. It is written next to the payment, where anyone can look it up.</p>
             {ix.memoReason && <Line label="Reason">{ix.memoReason}</Line>}
-            <Line label="Memo id">{ix.memoId}</Line>
+            <Line label="Note number">{ix.memoId}</Line>
           </>
         )}
         {serverNote && (
           <>
-            <p>
-              Why this agent paid. The vault and the Circle wallet are contracts and cannot call the Memo precompile, so
-              this is kept by the server, not on the chain.
-            </p>
+            <p>Why this agent paid. A payment from a vault or a Circle wallet cannot carry a public note, so our server keeps this one.</p>
             {ix.offchainAuditReason && <Line label="Reason">{ix.offchainAuditReason}</Line>}
-            <Line label="Record id">{ix.offchainAuditId}</Line>
+            <Line label="Record number">{ix.offchainAuditId}</Line>
           </>
         )}
-        {ix.txHash && <Line label="Transaction">{ix.txHash}</Line>}
+        {ix.txHash && <Line label="Receipt number">{ix.txHash}</Line>}
       </div>
     </details>
   )

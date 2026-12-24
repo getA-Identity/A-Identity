@@ -83,18 +83,18 @@ export function rosterVerdict(score: number, kya?: string): PreviewVerdict | nul
 }
 
 /** What the page says when it gives no verdict and the read did not fail. */
-export const NO_VERDICT_NOTE = 'This read does not show what our record holds against this agent, so this page gives no verdict on its low score. The paid check decides, and do not pay on this.'
+export const NO_VERDICT_NOTE = 'This free look does not show what our record holds against this agent, so this page gives no answer on its low score. The paid check does. Do not pay on this.'
 
 /** What the page says when the read worked and the id reached no record and no identity. */
-export const NOT_REACHED_NOTE = 'That id did not reach a record we could read, so this page cannot tell you anything about it. Try the payee\'s 0x address or a token id, and do not pay on this.'
+export const NOT_REACHED_NOTE = 'That did not lead to a record we could read, so this page cannot tell you anything about it. Try the address of the receiver, which starts with 0x, or an agent number. Do not pay on this.'
 
 /** What the page says about an address we looked up and hold nothing on, which is an answer and not an error. */
-export const UNKNOWN_PAYEE_NOTE = 'We do not know this payee. That does not mean it is bad, and it does not mean it is clean. Read the paid check before paying. If this is your wallet, register it and prove control of it.'
+export const UNKNOWN_PAYEE_NOTE = 'We do not know this receiver yet. That does not mean it is bad, and it does not mean it is clean. Run the paid check before paying. If this is your wallet, register it and prove control of it.'
 
 /** The error line for a read with nothing to show, or null when there is an answer to show. */
 export function emptyReadMessage(read: RecordRead, nothingShown: boolean): string | null {
   if (!nothingShown) return null
-  if (read === 'unreadable') return 'The reputation read failed just now, so nothing can be said about this agent. Try again in a few seconds.'
+  if (read === 'unreadable') return 'We tried to read its record and that failed just now, so we can say nothing about this agent. Try again in a few seconds.'
   if (read === 'not-reached') return NOT_REACHED_NOTE
   return null
 }

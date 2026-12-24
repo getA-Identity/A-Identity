@@ -30,12 +30,14 @@ const LIFECYCLE: Record<Outcome, string[]> = {
 const STEP_SAYS: Record<string, string> = {
   createJob: 'The job is written down',
   setBudget: 'The price is agreed',
-  'approve(USDC)': 'The client lets the contract take the price',
-  fund: 'The money goes into the contract',
+  'approve(USDC)': 'The client allows the price to be taken',
+  fund: 'The money is set aside',
   submit: 'The worker hands in the work',
   complete: 'The work is accepted and the worker is paid',
   reject: 'The work is refused and the client gets the money back',
 }
+
+const STATUS_SAYS: Record<string, string> = { Completed: 'Paid', Rejected: 'Refunded', Funded: 'Money set aside', Submitted: 'Work handed in', Open: 'Open' }
 
 /**
  * One-click ERC-8183 escrow demo: an agent hires an agent, USDC is escrowed on Arc.
@@ -61,12 +63,12 @@ export default function EscrowPanel() {
         timeoutMs: 150_000, // 6 real on-chain txs back-to-back
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in with a wallet or email link to run a real escrow job (guests are read-only).')
+        setError('Sign in with a wallet or email link to run a real job (guests are read-only).')
         return
       }
       setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the escrow job (our server may be waking up, try again).')
+      setError('Could not run the job (our server may be waking up, try again).')
     } finally {
       setBusy(null)
     }
@@ -80,7 +82,7 @@ export default function EscrowPanel() {
   return (
     <DemoPanel
       title="One agent hires another"
-      says="The money waits in a contract. It goes to the worker when the work is accepted, or back to the client when it is not."
+      says="The money is held until the work is done. It goes to the worker when the work is accepted, or back to the client when it is not."
       more={
         <p>
           One click runs the full on-chain job (ERC-8183): an agent hires an agent, USDC is held in escrow on Arc. Released to the
@@ -95,19 +97,19 @@ export default function EscrowPanel() {
           {busy === 'complete' ? 'Running the job...' : 'Run a job that is accepted'}
         </Button>
         <Button type="button" variant="outline" onClick={() => run('refund')} disabled={!!busy} size="lg">
-          {busy === 'refund' ? 'Running the dispute...' : 'Run one that is refunded'}
+          {busy === 'refund' ? 'Running the job...' : 'Run one that is refunded'}
         </Button>
       </DemoRow>
 
       {error && <DemoError>{error}</DemoError>}
-      {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
+      {result && result.executed === false && <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>}
       {result && result.executed && (
         <div aria-live="polite" className="mt-6">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-body">
             <span className="font-medium">
               Job #{result.jobId}, {result.budgetUsd} USDC
             </span>
-            <Tag tone={!okOutcome ? 'careful' : refunded ? 'plain' : 'live'}>{result.status}</Tag>
+            <Tag tone={!okOutcome ? 'careful' : refunded ? 'plain' : 'live'}>{STATUS_SAYS[result.status] ?? result.status}</Tag>
             {refunded && okOutcome && <span className="text-small text-foreground/80">{result.refundedUsd ?? result.budgetUsd} USDC went back to the client.</span>}
           </p>
           <DemoLines>
@@ -115,7 +117,7 @@ export default function EscrowPanel() {
               const s = result.steps.find((x) => x.step === name)
               const failedHere = result.failedAt === name
               return (
-                <DemoLine key={name} state={s ? 'done' : failedHere ? 'fail' : 'wait'} aside={failedHere ? 'reverted' : name} href={s?.explorerUrl}>
+                <DemoLine key={name} state={s ? 'done' : failedHere ? 'fail' : 'wait'} aside={failedHere ? 'did not go through' : undefined} href={s?.explorerUrl}>
                   {STEP_SAYS[name] ?? name}
                 </DemoLine>
               )
@@ -123,7 +125,7 @@ export default function EscrowPanel() {
           </DemoLines>
           {result.failedAt && (
             <p className="mt-3 text-small text-danger">
-              Reverted at {result.failedAt}: {result.reason}
+              It stopped at &quot;{STEP_SAYS[result.failedAt] ?? result.failedAt}&quot;: {result.reason}
             </p>
           )}
         </div>

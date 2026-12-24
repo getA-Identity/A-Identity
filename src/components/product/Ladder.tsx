@@ -21,15 +21,13 @@ export default function Ladder() {
         <p className="text-title font-semibold">{level.name}</p>
         <p className="mt-3 max-w-[40ch] text-body text-foreground/80">
           {level.info || 'Where every agent starts.'}
-          {/* The level opens limits; the check has its own lines, and it says so here. */}
-          {level.threshold === 300 && ' Below 500 our own check still says: be careful.'}
         </p>
       </div>
       <div className="ladder relative lg:col-span-10 lg:col-start-3 lg:row-start-1" style={{ ['--at' as string]: at, ['--t' as string]: level.threshold / TOP }}>
         <span aria-hidden="true" className="ladder-token">
           <Coin size={84} />
         </span>
-        <ul aria-label="Reputation levels" className="ladder-row shelf">
+        <ul aria-label="The five levels of the score" className="ladder-row shelf">
           {REPUTATION_LEVELS.map((l, i) => (
             <li key={l.name} className="self-end">
               <button

@@ -13,6 +13,7 @@ export default function OwlWindow({ className }: { className?: string }) {
   return (
     <div className={cn('owl-window stage-rise', className)}>
       <Film
+        first
         name="owl-idle"
         label="The A-Identity owl stands in a round window, blinks slowly, looks to the side and back"
         className="owl-window-film absolute"

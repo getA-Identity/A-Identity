@@ -32,7 +32,7 @@ export function Items({ items, outline = false, empty }: { items: readonly Roadm
   )
 }
 
-/** What shipped, by month, the newest open. The items are folds themselves, and a Fold inside a
+/** What is done, by month, the newest open. The items are folds themselves, and a Fold inside a
  *  Fold would show the outer one's sign, so the month has its own named group. */
 export function Months({ items, open, empty }: { items: readonly RoadmapItem[]; /** Open every month, because a filter left only a few items. */ open: boolean; empty: ReactNode }) {
   const months = shippedByMonth(items)
@@ -43,7 +43,7 @@ export function Months({ items, open, empty }: { items: readonly RoadmapItem[]; 
         <details key={m.key} open={open || i === 0} className="fold group/month rise rounded-panel bg-card" style={nth(i)}>
           <summary className="flex min-h-[84px] cursor-pointer list-none items-center gap-4 rounded-panel px-5 py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-8 [&::-webkit-details-marker]:hidden">
             <h3 className="min-w-0 flex-1 text-title font-semibold">{m.label}</h3>
-            <span className="shrink-0 text-small text-foreground/80">{m.items.length} shipped</span>
+            <span className="shrink-0 text-small text-foreground/80">{m.items.length} done</span>
             <span aria-hidden="true" className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-secondary">
               <span className="absolute h-[2px] w-3.5 rounded bg-current" />
               <span className="absolute h-3.5 w-[2px] rounded bg-current transition-[rotate] duration-300 ease-[var(--ease-enter)] group-open/month:rotate-90 motion-reduce:transition-none" />
@@ -87,13 +87,13 @@ export function Filters({
   updated: ReactNode
 }) {
   const filtered = status !== 'all' || track !== 'all'
-  const what = [status !== 'all' && statusMeta(status).label.toLowerCase(), track !== 'all' && trackMeta(track).label.toLowerCase()].filter(Boolean).join(', ')
+  const what = [status !== 'all' && statusMeta(status).plain.label.toLowerCase(), track !== 'all' && trackMeta(track).plain].filter(Boolean).join(', ')
   return (
     <div>
       <div role="group" aria-label="Filter by part of the product" className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-1 lg:mx-0 lg:flex-wrap lg:px-0">
-        {([{ id: 'all', label: 'All' }, ...ROADMAP_TRACKS] as { id: TrackFilter; label: string }[]).map((t) => (
+        {([{ id: 'all', plain: 'All' }, ...ROADMAP_TRACKS] as { id: TrackFilter; plain: string }[]).map((t) => (
           <Button key={t.id} type="button" variant={track === t.id ? 'inverse' : 'secondary'} aria-pressed={track === t.id} onClick={() => onTrack(t.id)} className="shrink-0 px-4">
-            {t.label}
+            {t.plain}
             <span className="tabular-nums opacity-80">{t.id === 'all' ? total : trackCounts[t.id]}</span>
           </Button>
         ))}

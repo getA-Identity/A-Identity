@@ -13,7 +13,7 @@ import { apiFetch, explainError, readJson } from './api'
 import { CONTACT } from './brand'
 
 export const FEEDBACK_KINDS = [
-  { id: 'bug', label: 'Bug' },
+  { id: 'bug', label: 'Problem' },
   { id: 'idea', label: 'Idea' },
   { id: 'question', label: 'Question' },
   { id: 'other', label: 'Other' },

@@ -4,7 +4,7 @@ import { CHAINS, CHAIN_BY_ID, type Chain } from './chains'
  * What happened to a payment, in words that cannot be read as more than it is.
  *
  * Three pairs must never blur. CLEARED is not SENT: a payment that passed the rules has moved
- * nothing yet, so only a settled one says "settled". REAL is not SIMULATED: a simulation says
+ * nothing yet, so only one with a receipt says "paid". REAL is not PRACTICE: a practice run says
  * that no money moved. SENT is not SETTLED, and it is not UNSENT either: a payment that went out
  * and has no receipt yet may have arrived. Every screen that names a payment's state reads it
  * here, so the lists on Payments, Wallet and Overview can never describe the same payment
@@ -22,8 +22,8 @@ export const PAYMENT_WORDS: Record<PaymentStatus, { word: string; stage: string 
   pending_approval: { word: 'Waits for you', stage: 'Nothing is sent.' },
   approved: { word: 'Approved, not sent', stage: 'Prepared. No money has moved.' },
   auto_approved: { word: 'Cleared, not sent', stage: 'Prepared. No money has moved.' },
-  executed_onchain: { word: 'Settled', stage: 'On chain, with a receipt.' },
-  executed_simulated: { word: 'Simulated', stage: 'No money moved.' },
+  executed_onchain: { word: 'Paid', stage: 'It arrived. The receipt is public.' },
+  executed_simulated: { word: 'Practice run', stage: 'No money moved.' },
   rejected: { word: 'Refused', stage: 'No payment was made.' },
 }
 
@@ -61,9 +61,14 @@ export function receiptChain(explorerUrl?: string): Chain | undefined {
   return CHAINS.find((c) => c.explorer && explorerUrl.startsWith(c.explorer))
 }
 
-/** "Arc testnet" / "Base mainnet". Never typed anywhere, always read off the registry. */
+/** The network's name and which money moves there, read off the registry: "Arc (test money)", "Base (real money)". */
 export function chainLabel(c: Chain): string {
-  return `${c.shortName} ${c.testnet ? 'testnet' : 'mainnet'}`
+  return `${plainName(c)} (${c.testnet ? 'test money' : 'real money'})`
+}
+
+/** A network's name without the registry's own word for its test or its real one. */
+export function plainName(c: Chain): string {
+  return c.shortName.replace(/ (?:mainnet|testnet|test|sepolia)$/i, '')
 }
 
 /**
@@ -73,5 +78,5 @@ export function chainLabel(c: Chain): string {
  */
 export function walletNetwork(chain?: string | null): { name: string; usdc: string; test: boolean } {
   const c = CHAINS.find((x) => x.id === chain || x.caip2 === chain) ?? CHAIN_BY_ID.arc
-  return { name: chainLabel(c), usdc: c.testnet ? 'test USDC' : 'USDC', test: c.testnet }
+  return { name: plainName(c), usdc: c.testnet ? 'test USDC' : 'USDC', test: c.testnet }
 }

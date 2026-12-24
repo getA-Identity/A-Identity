@@ -152,16 +152,21 @@ function Article({ post, lang }: { post: Post; lang: Lang }) {
 
         <Band as="div">
           <div className="grid-12">
-            <div className="hidden lg:col-span-4 lg:block">
+            <div className="hidden lg:col-span-4 lg:block" data-dev={post.forDevelopers}>
               <ReadingRail stops={stops} label={IN_POST[lang]} className="no-scrollbar sticky top-[104px] max-h-[calc(100svh-140px)] overflow-y-auto pr-6" />
             </div>
 
             <article className="min-w-0 [overflow-wrap:break-word] lg:col-span-8">
-              <p className="max-w-[60ch] text-lead font-medium">{view.excerpt}</p>
+              {/* The whole post in a few plain sentences, for whoever does not need the rest. */}
+              <div className="rounded-panel bg-card p-6 sm:p-8">
+                <p className="text-sub font-semibold">{L.inShort}</p>
+                <p className="mt-3 max-w-[60ch] text-lead">{view.excerpt}</p>
+              </div>
+              {post.forDevelopers && <p className="mt-6 text-small text-foreground/80">{L.forDevelopers}</p>}
 
               <Folds className="mt-8 lg:hidden">
                 <Fold size="sm" title={IN_POST[lang]}>
-                  <ol className="-mt-2">
+                  <ol className="-mt-2" data-dev={post.forDevelopers}>
                     {stops.map((s) => (
                       <li key={s.id}>
                         <a href={`#${s.id}`} className="flex min-h-11 items-center rounded-lg underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
@@ -174,7 +179,7 @@ function Article({ post, lang }: { post: Post; lang: Lang }) {
               </Folds>
 
               {view.sections.map((s, i) => (
-                <section key={s.heading} aria-labelledby={`part-${i + 1}`} className="mt-12 sm:mt-16">
+                <section key={s.heading} aria-labelledby={`part-${i + 1}`} data-dev={post.forDevelopers} className="mt-12 sm:mt-16">
                   <span aria-hidden="true" className={cn('draw-line mb-8 block h-px bg-foreground/20', i === 0 && 'max-lg:hidden')} />
                   <h2 id={`part-${i + 1}`} className="rise max-w-[28ch] text-title font-semibold [text-wrap:balance]">
                     {s.heading}
@@ -188,10 +193,7 @@ function Article({ post, lang }: { post: Post; lang: Lang }) {
               ))}
 
               <div className="rise mt-16 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-panel bg-card px-6 py-5 text-body sm:px-8">
-                <p>
-                  <span className="font-medium">{post.author.name}</span>
-                  <span className="text-foreground/75">, {post.author.role}</span>
-                </p>
+                <p className="font-medium">{post.author.name}</p>
                 <ShareRow title={view.title} lang={lang} />
               </div>
             </article>

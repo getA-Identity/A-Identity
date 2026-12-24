@@ -31,7 +31,7 @@ export default function TryBand() {
       <div className="frame relative">
         <div className="grid-12 pb-14 pt-9 sm:pb-20 lg:py-24">
           <div className="lg:col-span-5">
-            <DisplayHeading id="try-title">Try it on a real address.</DisplayHeading>
+            <DisplayHeading id="try-title" className="text-ink">Try it on a real address.</DisplayHeading>
             <p className="mt-4 max-w-[34ch] text-lead text-ink/85">Free, no account. Paste the address your agent is about to pay.</p>
             <AddressField
               id="try-q"

@@ -22,12 +22,12 @@ import { cn } from '../../lib/utils'
 type Stop = { object: ObjectName; name: string; title: string; text: string }
 
 const STOPS: readonly Stop[] = [
-  { object: 'agent', name: 'The payment', title: 'Your agent is about to pay.', text: 'It has an address and a price. It does not know who is behind them.' },
-  { object: 'reason', name: 'The answer', title: 'We answer before the money moves.', text: "OK to pay, be careful, or don't pay. The reason comes with it, in plain words." },
-  { object: 'switch', name: 'The decision', title: 'You decide.', text: 'The answer is advice. Your own rules, or a person, make the last call.' },
-  { object: 'safe', name: 'The money', title: 'We never hold the money.', text: 'Your agent pays from its own wallet. Nothing passes through us.' },
-  { object: 'record', name: 'The record', title: 'Every paid check leaves a receipt.', text: 'Which check it was, when, what it cost, and the transaction behind it. Keep the answer you got next to it.' },
-  { object: 'plug', name: 'The setup', title: 'It plugs into the agent you already run.', text: 'One small library, or one MCP address. Your agent asks first, then pays.' },
+  { object: 'agent', name: 'The payment', title: 'An agent wants to pay.', text: 'It has an address and a price. It does not know who is behind them.' },
+  { object: 'reason', name: 'The answer', title: 'The answer comes first.', text: "OK to pay, Be careful or Don't pay, with the reason, before the money moves." },
+  { object: 'switch', name: 'The decision', title: 'Your rule decides.', text: 'Go on, ask a person or stop. You choose what each answer does in your product.' },
+  { object: 'safe', name: 'The money', title: 'We never touch the payment.', text: "The money goes from the agent's own wallet to the receiver. It does not pass through the check." },
+  { object: 'record', name: 'The record', title: 'Every paid check leaves a receipt.', text: 'Which check it was, when, what it cost, and the payment behind it. Keep the answer you got next to it.' },
+  { object: 'plug', name: 'The setup', title: 'It fits into what you have.', text: 'One question before each payment. Your developers add our package or ask our service directly.' },
 ]
 
 const PINNED = '(min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)'
@@ -141,7 +141,7 @@ export default function RailStory() {
             <h2 id="story-title" className="words max-w-[8ch] text-display font-semibold">
               <Words text="Follow one payment." />
             </h2>
-            <p className="mt-5 max-w-[24ch] text-lead text-foreground/80 [text-wrap:balance]">From your agent to the payee, in six stops.</p>
+            <p className="mt-5 max-w-[24ch] text-lead text-foreground/80 [text-wrap:balance]">From the agent to the receiver, in six stops.</p>
           </div>
           <ol
             ref={row}

@@ -12,7 +12,7 @@ import ChainLogo from '../ChainLogo'
  * A card used to name one chain and stop there, which stopped being the whole truth the
  * day an agent could hold a spend vault on a second network. This shows the real set and
  * NOTHING else: ids the registry does not know are dropped rather than drawn, the list is
- * never padded with a chain we merely support, and the overflow reads "+N more chains"
+ * never padded with a chain we merely support, and the overflow reads "+N more"
  * rather than hiding the count (same pattern as TagRow below).
  *
  * The wording stays at "networks", not "anchored" or "settling": the caller decides which
@@ -30,7 +30,7 @@ export function ChainRow({ chains, max = 4, className }: { chains: string[]; /**
   if (known.length === 0) return null
   const head = known.slice(0, max)
   const rest = known.length - head.length
-  const label = known.length === 1 ? known[0].shortName : rest > 0 ? `+${rest} more chain${rest === 1 ? '' : 's'}` : `${known.length} chains`
+  const label = known.length === 1 ? known[0].shortName : rest > 0 ? `+${rest} more` : `${known.length} networks`
   return (
     <span className={cn('inline-flex items-center gap-2 text-small', className)} title={`Networks: ${known.map((c) => c.name).join(', ')}`}>
       <span className="flex items-center gap-1">

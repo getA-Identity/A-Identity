@@ -271,8 +271,8 @@ test('the failure list does not promise a clean slate to a wallet error, and nam
   assert.match(errored.then, /activity list/)
   assert.match(errored.then, /do not send it again/)
   const reload = c.IF_A_STEP_FAILS.find((f) => /reloaded/.test(f.when))
-  assert.match(reload?.then ?? '', /press Deploy a vault you own/)
-  assert.match(repo('src/components/app/arc/VaultPicker.tsx'), /Deploy a vault you own/, 'the button that sentence names')
+  assert.match(reload?.then ?? '', /press Set up a vault you own/)
+  assert.match(repo('src/components/app/arc/VaultPicker.tsx'), /Set up a vault you own/, 'the button that sentence names')
 })
 
 test('a wallet error with no hash is followed on the chain at steps 2 and 3, so the page does carry on', async () => {
@@ -421,7 +421,7 @@ test('the wallet is asked to add Arc Mainnet under the public name, and the page
   assert.ok(said.includes(String(mainnet.chainId)))
   assert.match(said, /moves no USDC and has no fee/)
   const flow = repo(FLOW)
-  assert.match(flow, /<h3[^>]*>Your wallet will ask you to confirm up to three transactions<\/h3>/)
+  assert.match(flow, /<h3[^>]*>Your wallet will ask you to confirm up to three steps<\/h3>/)
   assert.equal(flow.match(/networkPrompt\(walletChainName\(chain\), chain\.chainId\)/g)?.length, 2, 'once with the steps, once beside the Deploy button')
 })
 
@@ -582,7 +582,7 @@ test('the stepper does not tell a reader a refused agent is clean, and names evi
   const stepper = repo('src/components/landing/VerifyStepper.tsx')
   assert.match(stepper, /const heldAgainstIt = kya === 'revoked' \|\| sybil === 'high'/)
   assert.match(stepper, /adverseRecord === false && !heldAgainstIt/)
-  assert.match(stepper, /holds evidence against it: rejected settlements or guardrail override attempts/)
+  assert.match(stepper, /holds something against it: payments its owner refused, or attempts to get around a limit/)
   assert.match(stepper, /a payment over \$100 to it would be refused/)
 })
 
@@ -762,7 +762,7 @@ test('an owner is told a payment they approve counts toward the agent day and a 
   assert.match(ownerPay, /spentOnDay\[d\] \+= amount;/)
   assert.doesNotMatch(ownerPay, /dailyCap/)
   assert.doesNotMatch(sol.slice(sol.indexOf('function withdraw')), /spentOnDay/)
-  assert.match(c.OWNER_PAYMENT_COUNTS, /counts toward the agent's day and can stop the agent until 00:00 UTC, unless you raise the cap/)
+  assert.match(c.OWNER_PAYMENT_COUNTS, /counts toward the agent's day and can stop the agent until 00:00 UTC, unless you raise the limit/)
   assert.match(c.OWNER_PAYMENT_COUNTS, /A withdrawal does not count/)
   assert.match(repo(FLOW), /\{OWNER_PAYMENT_COUNTS\}/)
   assert.match(repo('src/components/app/arc/OwnerControls.tsx'), /\{OWNER_PAYMENT_COUNTS\}/)
@@ -785,9 +785,9 @@ test('turning the allowlist off is said before it is signed, on both owner forms
   for (const page of ['src/components/app/arc/OwnerControls.tsx', 'src/components/app/stellar/OwnerControls.tsx']) {
     const form = repo(page)
     assert.match(form, /\{!allowlist && vault\.allowlistEnabled && \(/, page)
-    assert.match(form.replace(/\s+/g, ' '), /This turns the allowlist off: the agent key can then pay any address/, page)
+    assert.match(form.replace(/\s+/g, ' '), /This turns the approved list off: the agent can then pay anyone/, page)
   }
-  assert.match(repo('src/components/app/arc/OwnerControls.tsx'), /This one call writes both limits and the allowlist setting/)
+  assert.match(repo('src/components/app/arc/OwnerControls.tsx'), /This one step saves both limits and the approved list setting/)
 })
 
 test('a leak has a remedy that keeps the agent running, and the page names it', async () => {
@@ -796,14 +796,14 @@ test('a leak has a remedy that keeps the agent running, and the page names it', 
   assert.match(c.AGENT_KEY_CANNOT, /until you freeze the vault, replace the key, the key ends or the vault is empty/)
   assert.match(r.operatorRefusal(r.ZERO_ADDRESS, { owner: null, usdc: '0x3333333333333333333333333333333333333333' }) ?? '', /replace it with a new key/)
   for (const panel of ['src/components/app/permissions/VaultPanel.tsx', 'src/components/app/permissions/StellarVaultPanel.tsx'])
-    assert.match(repo(panel).replace(/\s+/g, ' '), /A new date turns the current key back on, even after Revoke/, panel)
+    assert.match(repo(panel).replace(/\s+/g, ' '), /A new date turns the current key back on, even after you stopped it/, panel)
 })
 
 test('the leak advice names a remedy the owner can reach from the screen that gives it', () => {
   const said = (page: string) => repo(page).replace(/\s+/g, ' ')
   // The Stellar console and its prepare route have no replace control, so the page does not promise one.
   const stellarPanel = said('src/components/app/permissions/StellarVaultPanel.tsx')
-  assert.match(stellarPanel, /freeze the vault and keep it frozen: this page cannot replace the key, that takes a set_operator call signed by the owner key/)
+  assert.match(stellarPanel, /freeze the vault and keep it frozen: this page cannot replace the key, that takes a request to the vault itself, signed by the owner/)
   assert.doesNotMatch(stellarPanel, /replace the key first/)
   assert.doesNotMatch(repo('mcp/src/stellar-vault.ts'), /'set_operator',/, 'the prepare route gained set_operator: the page can now say so')
   const stellarDoc = said('docs/chains/stellar.mdx')
@@ -811,7 +811,7 @@ test('the leak advice names a remedy the owner can reach from the screen that gi
   assert.doesNotMatch(stellarDoc, /replace a key that may have leaked first/)
   // The Arc control exists, on another page, so the sentence links to it.
   const arcPanel = said('src/components/app/permissions/VaultPanel.tsx')
-  assert.match(arcPanel, /freeze the vault and\{' '\} <Link to=\{arcPanel \?\? '\/app\/vault\/arc'\}[^>]*> replace the key <\/Link>\{' '\} on the Arc vault page first/)
+  assert.match(arcPanel, /freeze the vault and\{' '\} <Link to=\{arcPanel \?\? '\/app\/vault\/arc'\}[^>]*> replace the key <\/Link>\{' '\} on the vault page first/)
 })
 
 test('the public docs state the five vault behaviours, without calling the contracts audited', () => {

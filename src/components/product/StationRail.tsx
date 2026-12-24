@@ -2,7 +2,6 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { Button } from '../ui/button'
-import { Fold, Folds } from '../site/Fold'
 import { Coin, Rail } from '../site/Rail'
 import { RingPictures } from '../site/Ring'
 import { STATIONS } from './stations'
@@ -13,7 +12,8 @@ import '../../styles/product.css'
  *
  * Press a station, or walk along with the arrow keys: the token rolls behind the blocks to that
  * window, the block comes up with the question it answers, and the three things a reader wants
- * to know about it stand under the rail. Nothing plays by itself.
+ * to know about it stand under the rail. Nothing plays by itself. The names of the parts are in
+ * PartsList, which the page keeps behind its fold for developers.
  *
  * It is a set of tabs to a screen reader. All four texts are in the page from the start and
  * share one grid cell, so the page keeps its height when the station changes. Every movement is
@@ -114,20 +114,6 @@ export default function StationRail() {
                   </Button>
                 )}
               </div>
-              <Folds className="mt-10">
-                <Fold className="[&>div]:max-w-none [&>div]:pr-0" title={`The parts behind ${s.name.toLowerCase()}`} aside={s.standard} size="sm">
-                  <dl className="grid gap-x-[var(--gap)] gap-y-6 md:grid-cols-3">
-                    {s.parts.map((p) => (
-                      <div key={p.name}>
-                        <dt className="text-body font-semibold text-foreground">{p.name}</dt>
-                        <dd className="mt-1 text-small">{p.text}</dd>
-                        <dd className="mt-1 font-mono text-tiny text-foreground/75">{p.meta}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <p className="mt-5 font-mono text-tiny text-foreground/75">{s.ref}</p>
-                </Fold>
-              </Folds>
             </div>
           )
         })}

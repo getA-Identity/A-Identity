@@ -41,7 +41,7 @@ import VaultReading from '../stellar/VaultReading'
 import ReadStamp from './ReadStamp'
 
 function Explorer({ href }: { href: string | null }) {
-  return href ? <Out href={href}>Explorer</Out> : null
+  return href ? <Out href={href}>Public record</Out> : null
 }
 
 /** When the agent's key ends, as one short value. The row further down says what it means. */
@@ -105,7 +105,7 @@ export default function VaultStatus({
         aside={
           v.autoApproveMax !== 0n && h.canPay && (
             <>
-              A single agent payment above {usd(v.autoApproveMax)} is refused by the contract itself. The owner can still send more, by approving what the agent asks on this page, or by withdrawing to that address.
+              A single agent payment above {usd(v.autoApproveMax)} is refused by the vault itself. The owner can still send more, by approving what the agent asks on this page, or by withdrawing to that address.
             </>
           )
         }
@@ -118,8 +118,8 @@ export default function VaultStatus({
         share={v.dailyCap === 0n ? null : shareOf(v.spentToday, v.dailyCap)}
         spent={usd(v.spentToday)}
         spentLabel="Spent today (agent and owner payments, not withdrawals)"
-        limit={v.dailyCap === 0n ? 'No daily cap' : usd(v.dailyCap)}
-        limitLabel={v.dailyCap === 0n ? 'In this contract 0 means no limit' : 'Daily limit'}
+        limit={v.dailyCap === 0n ? 'No daily limit' : usd(v.dailyCap)}
+        limitLabel={v.dailyCap === 0n ? 'In this vault 0 means no limit' : 'Daily limit'}
         resets={
           <>
             The day resets at{' '}
@@ -127,7 +127,7 @@ export default function VaultStatus({
               `${utcDateTime(v.resetsAt)} (${localDateTime(resets.toISOString())}, ${viewerTimeZone(resets)}).`
             ) : (
               <>
-                Unreadable: this contract's today() answered <Mono>{v.today.toString()}</Mono>, which is not a day.
+                a time we cannot read: the vault answered <Mono>{v.today.toString()}</Mono>, which is not a day.
               </>
             )}
           </>
@@ -135,7 +135,7 @@ export default function VaultStatus({
         foot={
           <dl className="grid gap-x-8 gap-y-4 xl:grid-cols-2">
             <div>
-              <dt className="text-cream/75">Owner</dt>
+              <dt className="text-foreground/75">Owner</dt>
               <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Mono>{v.owner}</Mono>
                 <CopyButton text={v.owner} label="Copy" />
@@ -145,7 +145,7 @@ export default function VaultStatus({
               </dd>
             </div>
             <div>
-              <dt className="text-cream/75">Agent key (operator): it can only pay, within the limits</dt>
+              <dt className="text-foreground/75">Agent's key: it can only pay, within the limits</dt>
               <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Mono>{v.operator}</Mono>
                 {sameAddress(v.operator, ZERO_ADDRESS) && <Chip tone="warn">None set</Chip>}
@@ -183,6 +183,18 @@ export default function VaultStatus({
           {NAMES_OUR_KEY}
         </p>
       )}
+            {!v.knownBuild && !earlierBuild && (
+        <p className={NOTE.careful}>
+          <span className="font-semibold">Not one of our vaults. </span>
+          It answers like one, but it is not built like ours, so the owner shown here may not be the one it obeys. This page offers no controls for it and no way to put money in.
+        </p>
+      )}
+      {!v.usdcMatches && (
+        <p role="alert" className={NOTE.stop}>
+          <span className="font-semibold">Not real USDC. </span>
+          The money this vault holds is not the USDC we know on this network.
+        </p>
+      )}
       {operatorRetired && !ownerRetired && (
         <p role="alert" className={NOTE.stop}>
           <span className="font-semibold">Retired agent key. </span>
@@ -198,21 +210,30 @@ export default function VaultStatus({
 
       {children}
 
-      <Group title="The rules, in words" stamp={stamp}>
+      <Group title="The rules of this vault" stamp={stamp}>
         <Rows>
-          <Field label="Largest auto-approved payment">
+          <Field label="Vault address">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="tracking-tight">
+                <Mono>{v.address}</Mono>
+              </span>
+              <CopyButton text={v.address} label="Copy address" />
+              <Explorer href={addressUrl(chain, v.address)} />
+            </span>
+          </Field>
+          <Field label="Largest payment without you">
             {v.autoApproveMax === 0n ? (
               <>
-                <Chip tone="warn">No ceiling</Chip> 0 means the contract does not cap a single payment. The daily cap still applies.
+                <Chip tone="warn">No limit</Chip> 0 means there is no limit for a single payment. The daily limit still applies.
               </>
             ) : (
-              `${usd(v.autoApproveMax)} per payment. The contract refuses the agent anything above it. The owner can still send more, by approving what the agent asks on this page, or by withdrawing to that address.`
+              `${usd(v.autoApproveMax)} per payment. The vault refuses the agent anything above it. The owner can still send more, by approving what the agent asks on this page, or by withdrawing to that address.`
             )}
           </Field>
-          <Field label="When the agent's key ends (session key)">
+          <Field label="When the agent's key ends">
             {v.sessionKeyExpiry === 0n ? (
               <>
-                <Chip tone="danger">No time bound</Chip> The agent's key never expires. The owner should set an expiry before this vault holds money.
+                <Chip tone="danger">No end date</Chip> The agent's key never ends. The owner should set an end date before this vault holds money.
               </>
             ) : v.sessionKeyExpiry === REVOKED_SESSION_EXPIRY ? (
               <>
@@ -220,24 +241,23 @@ export default function VaultStatus({
               </>
             ) : readableDate(v.sessionKeyExpiry) === null ? (
               <>
-                <Chip tone="danger">Unreadable expiry</Chip> It reads <Mono>{v.sessionKeyExpiry.toString()}</Mono>, too far ahead to be a date, so the
-                key has no real time bound.
+                <Chip tone="danger">Unreadable end date</Chip> It reads <Mono>{v.sessionKeyExpiry.toString()}</Mono>, too far ahead to be a date, so the key has no real end.
               </>
             ) : (
               <>
-                {v.expired ? 'Expired' : 'Expires'} {utcDateTime(v.sessionKeyExpiry)} ({relativeSeconds(v.sessionKeyExpiry, v.chainTime)} in chain time){' '}
-                {v.expired ? <Chip tone="danger">Expired</Chip> : <Chip tone="ok">Not expired</Chip>}
+                {v.expired ? 'Ended' : 'Ends'} {utcDateTime(v.sessionKeyExpiry)} ({relativeSeconds(v.sessionKeyExpiry, v.chainTime)}){' '}
+                {v.expired ? <Chip tone="danger">Stopped</Chip> : <Chip tone="ok">Still works</Chip>}
               </>
             )}
           </Field>
-          <Field label="Allowlist">
+          <Field label="Approved receivers">
             {v.allowlistEnabled ? (
               <>
-                <Chip tone="accent">Enforced</Chip> Only payees on the list can be paid by the agent. This page cannot show the list or add to it, so check a payee below.
+                <Chip tone="accent">Only these</Chip> The agent can pay only receivers on the approved list. This page cannot show the list or add to it, so check a receiver below.
               </>
             ) : (
               <>
-                <Chip tone="muted">Not enforced</Chip> Any payee passes this gate; the cap and the ceiling still apply.
+                <Chip tone="muted">No list</Chip> The agent may pay anyone. The two limits still apply.
               </>
             )}
             <AllowedChecker chain={chain} vault={v.address} enforced={v.allowlistEnabled} />
@@ -245,16 +265,10 @@ export default function VaultStatus({
         </Rows>
       </Group>
 
+      <div data-dev>
       <Folds>
-        <Fold title="The contract: its address, its build and its code" open={contractWarns}>
+        <Fold title="For developers" open={contractWarns}>
           <Rows>
-            <Field label="Vault contract">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <Mono>{v.address}</Mono>
-                <CopyButton text={v.address} label="Copy address" />
-                <Explorer href={addressUrl(chain, v.address)} />
-              </span>
-            </Field>
             <Field label="Network">
               {networkName(chain)} <span className="text-foreground/70">({chain.caip2})</span>{' '}
               {chain.testnet ? <Chip tone="muted">Test USDC</Chip> : <Chip tone="warn">Real USDC</Chip>}
@@ -299,9 +313,13 @@ export default function VaultStatus({
                 <CopyButton text={v.codeHash} label="Copy hash" />
               </span>
             </Field>
+                      <Field label="Read at">
+              Block {v.block.toString()} from {v.host}, network time {utcDateTime(v.chainTime)}.
+            </Field>
           </Rows>
         </Fold>
       </Folds>
+      </div>
     </div>
   )
 }
@@ -317,30 +335,30 @@ function AllowedChecker({ chain, vault, enforced }: { chain: Chain; vault: strin
     e.preventDefault()
     const p = payee.trim()
     if (!isAddress(p, { strict: false })) {
-      setAnswer('Enter an EVM address: 0x followed by 40 hexadecimal characters.')
+      setAnswer('Enter a wallet address: 0x followed by 40 digits and letters from a to f.')
       return
     }
     setBusy(true)
     const r = await readAllowed(chain, vault, p)
     setBusy(false)
     if (!r) {
-      setAnswer('No RPC answered. Try again in a moment.')
+      setAnswer('The network did not answer. Try again in a moment.')
       return
     }
     setAnswer(
-      `${r.allowed ? 'On the list' : 'Not on the list'} at block ${r.block.toLocaleString('en-US')} (${r.host}). ` +
+      `${r.allowed ? 'On the list' : 'Not on the list'}, read just now. ` +
         (enforced
           ? r.allowed
-            ? 'The agent may pay it, within the cap and the ceiling.'
-            : 'The agent cannot pay it while the allowlist is enforced.'
-          : 'The allowlist is not enforced, so this does not limit the agent today.'),
+            ? 'The agent may pay it, within the limits.'
+            : 'The agent cannot pay it while the list is on.'
+          : 'The list is off, so this does not limit the agent today.'),
     )
   }
 
   return (
     <form onSubmit={check} className="mt-4 max-w-[560px]">
       <label htmlFor={id} className={LABEL}>
-        Is a payee on the list?
+        Is a receiver on the list?
       </label>
       <div className="flex flex-wrap items-end gap-3 sm:flex-nowrap">
         <input
@@ -353,12 +371,12 @@ function AllowedChecker({ chain, vault, enforced }: { chain: Chain; vault: strin
           placeholder="0x..."
           className={INPUT_MONO}
         />
-        <Button type="submit" variant="secondary" disabled={busy} className="min-h-12 shrink-0">
+        <Button type="submit" variant="secondary" disabled={busy} className="min-h-[52px] shrink-0">
           {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
           Check live
         </Button>
       </div>
-      <p aria-live="polite" className={answer ? 'mt-3 text-[15px] leading-relaxed text-foreground/80' : 'sr-only'}>
+      <p aria-live="polite" className={answer ? 'mt-3 text-small text-foreground/80' : 'sr-only'}>
         {answer}
       </p>
     </form>

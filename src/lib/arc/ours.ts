@@ -57,7 +57,7 @@ export function earlierBuildLine(network: string, address: string): string | nul
   const v = ARC_LEDGER_VAULTS.find((x) => x.network === network && sameAddress(x.address, address))
   if (!v?.builtFromCommit) return null
   const verified = v.sourcifyVerified ? ' Its source is verified on Sourcify against that commit.' : ''
-  return `Built from an earlier source (commit ${v.builtFromCommit}) than the one this page deploys, so its code is not this page's build.${verified} View only here.`
+  return `Built from an earlier source (commit ${v.builtFromCommit}) than the one this page creates vaults from, so it is not a vault of this page's kind.${verified} View only here.`
 }
 
 /**
@@ -84,15 +84,15 @@ export function autoLandVault<T extends { network: string; kind: string; owner?:
 }
 
 /** What sending USDC to a vault means, said the same way wherever funding is offered. */
-export const FUND_RISK = 'Once sent, the owner can withdraw it and the agent key can spend it within the caps until the key expires.'
+export const FUND_RISK = "Once sent, the owner can take it out and the agent's key can spend it within the limits until that key ends."
 /** What someone who does not own the vault ticks before the form is shown. */
 export const NOT_MY_VAULT = 'This is not my vault, and I cannot get this back.'
 /** For a contract that names one of our keys as its owner and is not on our list. Anyone can
  *  deploy that, so it says nothing about who deployed it. */
-export const NAMES_OUR_KEY = 'This contract names one of our keys as its owner; it is not in our ledger and we did not list it.'
+export const NAMES_OUR_KEY = 'This vault names one of our keys as its owner; it is not in our ledger and we did not list it.'
 /** For a contract whose owner() is a retired address. Never "one of our keys": someone else holds it. */
 export const NAMES_RETIRED_KEY =
-  "This contract names a retired address as its owner. That address is not A-Identity's, and A-Identity does not vouch for it. Do not fund this contract."
+  "This vault names a retired address as its owner. That address is not A-Identity's, and A-Identity does not vouch for it. Do not put money in it."
 
 /**
  * For a vault whose agent key (operator) is a retired address. The server deployed vaults for their owners

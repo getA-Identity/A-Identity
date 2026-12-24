@@ -40,9 +40,9 @@ export default function AddDevice({ net, disabled, onAdded }: { net: PasskeyNetw
   return (
     <div className="grid gap-4">
       <p className="max-w-[60ch] text-body text-foreground/80">
-        Creates a second passkey (on a phone, a security key or another password manager) and adds it to your smart account as
-        its own rule, so either device can sign alone. Your current passkey approves the change. Two passkeys in the same
-        synced password manager are one point of failure, not two, so pick a different one.
+        Use a phone, a security key or another password manager. You approve it on the device you use now, and after that either
+        one can open your account alone. Do not pick the password manager that already holds your first key: if you lose it, you
+        lose both.
       </p>
       <div className="sm:max-w-[18rem]">
         <label className={LABEL} htmlFor="stellar-device-label">
@@ -67,13 +67,13 @@ export default function AddDevice({ net, disabled, onAdded }: { net: PasskeyNetw
       </div>
       {result && (
         <div className="grid gap-3">
-          {result.ok && <p className="text-small text-ok">Added as rule {result.ruleId}. Either device can now sign for this account on its own.</p>}
+          {result.ok && <p className="text-small text-ok">Added. Either device can now open this account on its own.</p>}
           {result.device && <DeviceSummary device={result.device} label={label.trim() || null} />}
-          <TxResult net={net} write={result.write} what="The new rule" />
+          <TxResult net={net} write={result.write} what="The new device" />
           {!result.ok && result.credentialId && (
             <p className="text-small text-warn">
-              The new passkey exists on that device, but it is not a signer of this account. You can delete it from the device's
-              passkey settings, or try again.
+              That device made a key, but the key does not open this account. You can delete it in the settings of that device, or try
+              again.
             </p>
           )}
         </div>

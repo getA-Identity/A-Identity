@@ -34,10 +34,10 @@ export default function Ranking({ rows, computedAt, loading, error, onRetry }: {
   return (
     <div>
       <p className="max-w-[62ch] text-body text-foreground/80">
-        Every KYA-verified agent, ranked by one composite score. Delivered paid work and verified ratings move it far more than
-        followers, so finishing jobs beats popularity.
+        Every agent that proved its wallet, in order of one number. Finished paid work and ratings move it far more than
+        followers do.
       </p>
-      {computedAt && !error && <p className="mt-1.5 text-small text-foreground/75">Computed {new Date(computedAt).toLocaleString()}</p>}
+      {computedAt && !error && <p className="mt-1.5 text-small text-foreground/75">Counted {new Date(computedAt).toLocaleString()}</p>}
 
       {error && (
         <Notice tone="careful" role="alert" className="mt-7" action={<Button type="button" variant="outline" onClick={onRetry}>Try again</Button>}>
@@ -63,7 +63,7 @@ export default function Ranking({ rows, computedAt, loading, error, onRetry }: {
             </Button>
           }
         >
-          Only KYA-verified showcase agents can place. Register an agent and pass verification to claim the first spot.
+          Only agents that proved their wallet and wrote a description can place. Register an agent and it can take the first place.
         </EmptyState>
       )}
 
@@ -90,7 +90,7 @@ export default function Ranking({ rows, computedAt, loading, error, onRetry }: {
                     <span className="block min-h-4 flex-1" />
                     <span className="block text-body font-medium tabular-nums">Rank score {r.rankScore}</span>
                     <span className="mt-1.5 block text-small opacity-85">
-                      Reputation {r.reputation.score}, {r.tasksDone} task{r.tasksDone === 1 ? '' : 's'} done, {r.followers} follower{r.followers === 1 ? '' : 's'}
+                      Score {r.reputation.score}, {r.tasksDone} job{r.tasksDone === 1 ? '' : 's'} done, {r.followers} follower{r.followers === 1 ? '' : 's'}
                     </span>
                     <Stars avg={r.feedback.avg} count={r.feedback.count} className="opacity-85" />
                   </Link>
@@ -105,8 +105,8 @@ export default function Ranking({ rows, computedAt, loading, error, onRetry }: {
                 <span role="columnheader">Place</span>
                 <span role="columnheader">Agent</span>
                 <span role="columnheader">Rating</span>
-                <span role="columnheader" className="text-right">Reputation</span>
-                <span role="columnheader" className="text-right">Tasks done</span>
+                <span role="columnheader" className="text-right">Score</span>
+                <span role="columnheader" className="text-right">Jobs done</span>
                 <span role="columnheader" className="text-right">Followers</span>
                 <span role="columnheader" className="text-right">Rank score</span>
               </div>
@@ -126,8 +126,8 @@ export default function Ranking({ rows, computedAt, loading, error, onRetry }: {
                   <Cell label="Rating" className="@3xl:text-left">
                     <Stars avg={r.feedback.avg} count={r.feedback.count} size={13} />
                   </Cell>
-                  <Cell label="Reputation">{r.reputation.score}</Cell>
-                  <Cell label="Tasks done">{r.tasksDone}</Cell>
+                  <Cell label="Score">{r.reputation.score}</Cell>
+                  <Cell label="Jobs done">{r.tasksDone}</Cell>
                   <Cell label="Followers">{r.followers}</Cell>
                   <Cell label="Rank score">
                     <span className="font-semibold">{r.rankScore}</span>
@@ -140,7 +140,7 @@ export default function Ranking({ rows, computedAt, loading, error, onRetry }: {
             </Panel>
           )}
           {rows.length < 10 && (
-            <p className="mt-5 text-small text-foreground/75">Only KYA-verified showcase agents can place, so a short list means a strict gate, not missing data.</p>
+            <p className="mt-5 text-small text-foreground/75">The list is short because only agents that proved their wallet and wrote a description can place. Nothing is missing.</p>
           )}
         </>
       )}

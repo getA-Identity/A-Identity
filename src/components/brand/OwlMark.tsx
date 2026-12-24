@@ -30,9 +30,9 @@ const SAND = '#cfc8c5'
 
 const LABEL: Record<OwlVerdict, string> = {
   neutral: 'A-Identity owl',
-  allow: 'Verdict: allow',
-  warn: 'Verdict: warn',
-  deny: 'Verdict: deny',
+  allow: 'OK to pay',
+  warn: 'Be careful',
+  deny: "Don't pay",
 }
 
 export default function OwlMark({

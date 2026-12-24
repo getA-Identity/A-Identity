@@ -6,14 +6,12 @@
  * Chain time comes from the block, not from this browser's clock, because that is the clock the
  * contract enforces the day and the session key against.
  */
-import { localTime, utcDateTime, type VaultSnapshot } from '../../../lib/arc/vault-read'
+import { localTime, type VaultSnapshot } from '../../../lib/arc/vault-read'
 
 export default function ReadStamp({ v, refreshing, compact }: { v: VaultSnapshot; refreshing?: boolean; compact?: boolean }) {
   return (
-    <span className="text-[15px] tabular-nums text-foreground/75">
-      Read live at block {v.block.toLocaleString('en-US')}
-      {compact ? '' : ` from ${v.host}, chain time ${utcDateTime(v.chainTime)}`}, {localTime(v.readAt)} (local)
-      {refreshing ? ', refreshing...' : ''}
+    <span className="text-small tabular-nums text-foreground/75">
+      {compact ? 'Read' : 'Read live from the network'} at {localTime(v.readAt)}, your time{refreshing ? ', reading again...' : ''}
     </span>
   )
 }

@@ -77,8 +77,8 @@ export default function OwnerActions({
     setError(null)
     const n = Number(amount)
     if (!Number.isFinite(n) || n <= 0) return setError('Enter an amount above zero.')
-    if (balance !== null && n > balance) return setError(`The vault holds ${money(balance)}; withdraw at most that.`)
-    if (!/^[GC][A-Z2-7]{55}$/.test(to.trim())) return setError('The destination is not a Stellar address (G... or C..., 56 characters).')
+    if (balance !== null && n > balance) return setError(`The vault holds ${money(balance)}; you can take out at most that.`)
+    if (!/^[GC][A-Z2-7]{55}$/.test(to.trim())) return setError('That is not a Stellar address. It starts with G or C and has 56 characters.')
     setReview({ to: to.trim(), amountUsd: n })
   }
 
@@ -90,8 +90,8 @@ export default function OwnerActions({
         {state ? (
           <>
             <Chip tone={state.frozen ? 'danger' : 'ok'}>{state.frozen ? 'frozen' : 'not frozen'}</Chip>
-            <Chip tone="muted">balance {balance !== null ? money(balance) : '?'} USDC</Chip>
-            <span>read live {new Date(state.checkedAt).toLocaleTimeString()}</span>
+            <Chip tone="muted">holds {balance !== null ? money(balance) : '?'} USDC</Chip>
+            <span>read at {new Date(state.checkedAt).toLocaleTimeString()}</span>
           </>
         ) : (
           <span>{reading ? 'Reading the vault...' : 'The vault could not be read right now.'}</span>
@@ -105,17 +105,17 @@ export default function OwnerActions({
         <button
           type="button"
           disabled={busy !== null || frozen === null}
-          onClick={() => act('freeze', frozen ? 'Unfreeze' : 'Freeze', () => ownerSetFrozen(net, vault, !frozen, setStep))}
+          onClick={() => act('freeze', frozen ? 'The unfreeze' : 'The freeze', () => ownerSetFrozen(net, vault, !frozen, setStep))}
           className={BTN_QUIET}
         >
           {busy === 'freeze' ? <Loader2 size={13} className="animate-spin" /> : frozen ? <LockOpen size={13} /> : <Lock size={13} />}
-          {label('freeze', frozen ? 'Unfreeze with your passkey' : 'Freeze with your passkey')}
+          {label('freeze', frozen ? 'Unfreeze the vault' : 'Freeze the vault')}
         </button>
-        <span className="max-w-[44ch] text-small text-foreground/75">While frozen, every pay() is refused with Frozen (#1). Withdraw still works: it is yours.</span>
+        <span className="max-w-[44ch] text-small text-foreground/75">While it is frozen, the vault refuses every payment by the agent. You can still take your money out.</span>
       </div>
 
       <div className={`grid gap-4 ${WELL}`}>
-        <div className="text-body font-semibold text-foreground">Withdraw</div>
+        <div className="text-body font-semibold text-foreground">Take money out</div>
         {!review ? (
           <>
             <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
@@ -148,29 +148,29 @@ export default function OwnerActions({
                   onChange={(e) => setTo(e.target.value)}
                   className={cn(INPUT, 'font-mono')}
                 />
-                {to.trim() === smartAccount && <p className="mt-1.5 text-small text-foreground/75">Your own smart account, which this passkey also controls.</p>}
+                {to.trim() === smartAccount && <p className="mt-1.5 text-small text-foreground/75">Your own account, which this device also opens.</p>}
               </div>
             </div>
             <div>
               <button type="button" onClick={startReview} disabled={busy !== null} className={BTN_QUIET}>
-                Review the withdrawal
+                Check it before you sign
               </button>
             </div>
           </>
         ) : (
           <div className="grid gap-3">
             <p className="text-body text-foreground/80">
-              Your passkey will sign <span className="font-mono">withdraw</span> on the vault, through your smart account: {money(review.amountUsd)} USDC
-              leaves the vault for the address below. This is the owner's path, outside the agent's policy, and it cannot be undone.
+              When you sign, {money(review.amountUsd)} USDC leaves the vault for the address below. The agent's limits do not apply to you, and
+              this cannot be undone.
             </p>
-            <AddressLink net={net} value={review.to} label="Destination" />
-            <AddressLink net={net} value={vault} label="From vault" />
+            <AddressLink net={net} value={review.to} label="Goes to" />
+            <AddressLink net={net} value={vault} label="Comes from your vault" />
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 disabled={busy !== null}
                 onClick={() =>
-                  act('withdraw', `Withdraw ${money(review.amountUsd)}`, async () => {
+                  act('withdraw', `Taking out ${money(review.amountUsd)}`, async () => {
                     const w = await ownerWithdraw(net, vault, review.to, review.amountUsd, setStep)
                     if (w.outcome === 'settled') {
                       setReview(null)
@@ -182,7 +182,7 @@ export default function OwnerActions({
                 className={BTN}
               >
                 {busy === 'withdraw' && <Loader2 size={15} className="animate-spin" />}
-                {label('withdraw', 'Sign the withdrawal with your passkey')}
+                {label('withdraw', 'Sign and take the money out')}
               </button>
               <button type="button" disabled={busy !== null} onClick={() => setReview(null)} className={BTN_QUIET}>
                 Back

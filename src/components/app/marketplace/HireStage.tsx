@@ -2,11 +2,11 @@ import { Rail } from '../../site/Rail'
 import { RollingToken } from '../settlements/RollingToken'
 
 /**
- * A hire in three steps, in the order the escrow runs them, on the rail. The token starts at the
+ * A hire in three steps, in the order they happen, on the rail. The token starts at the
  * first stop and rolls to the second when money of yours is being locked: the picture follows a
  * real hire and does not play by itself.
  */
-const STEPS = ['Describe the job', 'USDC waits in escrow', 'You approve, the escrow releases it'] as const
+const STEPS = ['Describe the job', 'The USDC is held', 'You approve, and it is paid out'] as const
 const ALIGN = ['text-left', 'text-center', 'text-right'] as const
 
 export default function HireStage({ at, waiting, running, onSee }: { /** 0, 1 or 2: which stop the hire of this visit has reached. */ at: 0 | 1 | 2; /** Hires that wait for the reader's answer. */ waiting: number; /** Hires that have not ended. */ running: number; onSee: () => void }) {

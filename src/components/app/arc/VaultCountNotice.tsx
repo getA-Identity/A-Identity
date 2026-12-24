@@ -15,14 +15,13 @@ const PROOF_LINK = (
 )
 
 export default function VaultCountNotice({
-  testnet,
-  networkName,
+    testnet,
   count,
   onRetry,
   endDate,
 }: {
-  testnet: boolean
-  networkName: string
+    testnet: boolean
+
   count: VaultCount
   onRetry: () => void
   /** What the vault's agent key end date reads as. No default: "has one" is a claim to the owner, and only a read can make it. */
@@ -58,7 +57,7 @@ export default function VaultCountNotice({
   const box = NOTE.plain
 
   if (testnet) {
-    return <div className={box}>This vault is on {networkName}, so it is not counted on {PROOF_LINK}. Only vaults on Arc Mainnet are.</div>
+    return <div className={box}>This vault holds test money, so it is not counted on {PROOF_LINK}. Only vaults with real money are.</div>
   }
   if (count.state === 'needs-end-date') {
     return <div className={box}>This vault can count on {PROOF_LINK} once its agent key has an end date. When this page reads one it asks by itself, and you do not have to send anything to anyone.</div>

@@ -47,7 +47,7 @@ export default function LimitsStage({
             : auto <= 0
               ? `Every payment ${name} asks for waits for you.`
               : narrowed
-                ? `On its own, ${name} may pay up to ${money(auto)} USDC at a time and ${money(cap)} USDC a day, and only the receivers your rules allow. Everything else waits for you.`
+                ? `On its own, ${name} may pay up to ${money(auto)} USDC at a time and ${money(cap)} USDC a day, and only to the receivers in your rules. Everything else waits for you.`
                 : `On its own, ${name} may pay up to ${money(auto)} USDC at a time and ${money(cap)} USDC a day. Anything above that waits for you.`}
         </p>
       </div>
@@ -62,7 +62,7 @@ export default function LimitsStage({
             beside={
               <span className="block leading-tight">
                 <span className="block text-sub font-semibold tabular-nums">{spent.toFixed(2)}</span>
-                <span className="block text-small text-foreground/80">spent<span className="hidden @min-[330px]:inline"> today</span></span>
+                <span className="block text-small text-foreground/80">spent<span className="hidden @min-[380px]:inline"> today</span></span>
               </span>
             }
           />
@@ -79,7 +79,7 @@ export default function LimitsStage({
           <dd className="tabular-nums">00:00 UTC, in {resetsIn}</dd>
         </div>
         <div className="flex gap-1.5">
-          <dt>Daily cap:</dt>
+          <dt>Daily limit:</dt>
           <dd className="font-semibold tabular-nums text-foreground">{money(cap)} USDC</dd>
         </div>
       </dl>

@@ -11,6 +11,10 @@ import { driven } from '../../lib/motion'
  * It loops without an end and has no button (founder, 2026-12-24). A visitor whose device asks
  * for less motion gets the poster, a still picture, and the film never starts. WebM first because
  * it is the smaller file, MP4 for the browsers that want it.
+ *
+ * `first` is for a film in the first screen of a page: its poster is then a picture of its own
+ * that the browser fetches before everything else, because the poster of a video element waits
+ * in the queue behind every other picture and leaves an empty box meanwhile.
  */
 export type FilmName = 'owl-idle' | 'gate' | 'track'
 
@@ -25,12 +29,15 @@ export function Film({
   label,
   className,
   videoClassName,
+  first = false,
 }: {
   name: FilmName
   /** What the film shows, for someone who cannot see it. */
   label: string
   className?: string
   videoClassName?: string
+  /** The film stands in the first screen: fetch its poster at once. */
+  first?: boolean
 }) {
   const f = FILMS[name]
   const box = useRef<HTMLDivElement>(null)
@@ -38,6 +45,8 @@ export function Film({
   const reduced = useReducedMotion() ?? false
   const [near, setNear] = useState(false)
   const [small, setSmall] = useState(false)
+  /** The film itself is on, so the picture under it goes: two soft edges on top of each other would show. */
+  const [on, setOn] = useState(false)
 
   useEffect(() => {
     const el = box.current
@@ -70,7 +79,21 @@ export function Film({
   const stem = `/film/${name}${small ? '-960' : ''}`
   return (
     <div ref={box} className={cn('relative', className)}>
-      <video ref={video} key={stem} muted loop playsInline preload="none" poster={`/film/${name}.webp`} width={f.w} height={f.h} aria-label={label} className={cn('block h-full w-full', videoClassName)}>
+      {first && (
+        <img
+          src={`/film/${name}.webp`}
+          alt=""
+          aria-hidden="true"
+          width={f.w}
+          height={f.h}
+          loading="eager"
+          fetchPriority="high"
+          decoding="sync"
+          draggable={false}
+          className={cn('absolute inset-0 block h-full w-full', videoClassName, on && 'invisible')}
+        />
+      )}
+      <video ref={video} key={stem} muted loop playsInline preload="none" poster={first ? undefined : `/film/${name}.webp`} onPlaying={first ? () => setOn(true) : undefined} width={f.w} height={f.h} aria-label={label} className={cn('relative block h-full w-full', videoClassName)}>
         {near && (
           <>
             <source src={`${stem}.webm`} type="video/webm" />

@@ -1,12 +1,12 @@
 import '../../styles/proof.css'
-import { type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Band, Split, type Tone } from '../site/Band'
-import { Fold } from '../site/Fold'
+import { Fold, Folds } from '../site/Fold'
 import { Tag } from '../site/Tag'
 import { cn } from '../../lib/utils'
-import { splitFirst } from './words'
+import { networkName, plainOf } from './words'
 
 /**
  * The small pieces every proof page is made of: a floor with its heading on the left and the
@@ -28,14 +28,14 @@ export const linkClass =
 /** For a link that stands alone in a row: as tall as a finger, without moving the row. */
 export const tapRow = '-my-3 py-3'
 
-/** Something on another site, usually a block explorer. A hash or an address is set in mono. */
-export function OutLink({ href, children, mono = true, className }: { href: string; children: ReactNode; mono?: boolean; className?: string }) {
+/** Something on another site, usually a network's public record. An address is set in mono. `label` is what a screen reader hears where the word alone says too little. */
+export function OutLink({ href, children, mono = true, className, label }: { href: string; children: ReactNode; mono?: boolean; className?: string; label?: string }) {
   const text = typeof children === 'string' ? children : null
   const cut = text ? (mono ? Math.max(0, text.length - 3) : text.lastIndexOf(' ') + 1) : 0
   const head = text ? text.slice(0, cut) : null
   const tail = text ? text.slice(cut) : children
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={cn('group/out', linkClass, mono && 'font-mono text-small', className)}>
+    <a href={href} aria-label={label} target="_blank" rel="noopener noreferrer" className={cn('group/out', linkClass, mono && 'font-mono text-small', className)}>
       <span className={mono ? 'break-all' : undefined}>
         {head}
         {/* The arrow never lands on a line of its own: it takes the last letters with it. */}
@@ -79,6 +79,51 @@ export function Stop({ id, tone = 'cream', title, text, aside, children }: { id?
   )
 }
 
+/** A network by the name people use. The mark tells our word scanner that it is a name. */
+export function Net({ name }: { name: string }) {
+  return <span data-names>{networkName(name)}</span>
+}
+
+/**
+ * The one part of a page for developers: how it is built, the records word for word, the raw
+ * lists. It is closed for everybody else. An address that leads to something inside it, such as
+ * one that was sent out in a report, opens it.
+ */
+export function ForDevelopers({ id = 'developers', tone = 'white', aside, children }: { id?: string; tone?: Tone; aside?: ReactNode; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const led = useRef('')
+  useEffect(() => {
+    const open = () => {
+      const hash = decodeURIComponent(window.location.hash.slice(1))
+      const target = hash && hash !== led.current ? document.getElementById(hash) : null
+      const inside = target && box.current && (hash === id || box.current.contains(target))
+      if (!inside) return
+      // Once for each address: the page reads its numbers again every minute and must not jump back here.
+      led.current = hash
+      for (let el: Element | null = hash === id ? box.current!.querySelector('details') : target; el && el !== box.current; el = el.parentElement) if (el instanceof HTMLDetailsElement) el.open = true
+      if (hash !== id) target.scrollIntoView()
+    }
+    const again = () => {
+      led.current = ''
+      open()
+    }
+    open()
+    window.addEventListener('hashchange', again)
+    return () => window.removeEventListener('hashchange', again)
+  })
+  return (
+    <Band id={id} tone={tone} size="tight">
+      <div ref={box} data-dev>
+        <Folds>
+          <Fold title={<h2>For developers</h2>} aside={aside} className="[&>div]:max-w-none [&>div]:pr-0">
+            {children}
+          </Fold>
+        </Folds>
+      </div>
+    </Band>
+  )
+}
+
 /** A name and its value, one line of a list. */
 export function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
@@ -94,22 +139,26 @@ export function Waiting({ children }: { children: ReactNode }) {
   return <p className="border-y border-border py-6 text-body text-foreground/75">{children}</p>
 }
 
+/** A sentence with the names of networks marked as names, for our word scanner. */
+const named = (text: string) => text.split(/(Robinhood Chain)/).map((part, i) => (i % 2 ? <span key={i} data-names>{part}</span> : part))
+
 /**
  * One thing that is not true or not shown. The first sentence is the claim and is always in the
- * open; whatever follows it opens underneath. Nothing is shortened.
+ * open; whatever follows it opens underneath. A record of our service is said in plain words
+ * where we have them (words.ts), and stands word for word in the part for developers.
  */
 export function Limit({ text }: { text: string }) {
-  const [first, rest] = splitFirst(text)
+  const { say: first, more: rest } = plainOf(text)
   if (!rest)
     return (
       <p className="rise flex min-h-[84px] items-center border-b border-border py-3 pr-12 text-body font-medium leading-snug [overflow-wrap:anywhere]">
-        {first}
+        {named(first)}
       </p>
     )
   return (
     <div className="rise">
-      <Fold size="sm" className="[&>summary]:min-h-[84px]" title={<span className="[overflow-wrap:anywhere]">{first}</span>}>
-        <span className="[overflow-wrap:anywhere]">{rest}</span>
+      <Fold size="sm" className="[&>summary]:min-h-[84px]" title={<span className="[overflow-wrap:anywhere]">{named(first)}</span>}>
+        <span className="[overflow-wrap:anywhere]">{named(rest)}</span>
       </Fold>
     </div>
   )
@@ -131,7 +180,7 @@ export function Toggle<T extends string>({ label, value, options, onChange, clas
           onClick={() => onChange(o.id)}
           className={cn(
             'relative min-h-11 whitespace-nowrap rounded-full px-5 text-small font-medium transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-            value === o.id ? 'text-background' : 'text-foreground/80 hover:text-foreground',
+            value === o.id ? 'text-background' : 'text-foreground/90 hover:text-foreground',
           )}
         >
           {o.label}

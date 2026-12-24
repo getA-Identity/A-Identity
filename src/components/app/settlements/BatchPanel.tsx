@@ -33,12 +33,12 @@ export default function BatchPanel() {
         timeoutMs: 120_000,
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in with a wallet or email link to run a real batch (guests are read-only).')
+        setError('Sign in with a wallet or email link to try this for real (guests are read-only).')
         return
       }
       setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the batch (our server may be waking up, try again).')
+      setError('Could not send the payments (our server may be waking up, try again).')
     } finally {
       setBusy(false)
     }
@@ -46,8 +46,8 @@ export default function BatchPanel() {
 
   return (
     <DemoPanel
-      title="Many payments in one transaction"
-      says="An agent settles a whole burst at once: every payment goes through, or none does."
+      title="Many payments in one go"
+      says="An agent pays a whole list at once. Every payment goes through, or none does."
       more={
         <p>
           Settle many USDC payments atomically in one Arc transaction via the Multicall3From precompile. Each transfer
@@ -63,18 +63,18 @@ export default function BatchPanel() {
         </div>
         <DemoAmount label="Each" value={amount} onChange={setAmount} step="0.01" />
         <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
-          {busy ? 'Paying on Arc...' : 'Pay them all'}
+          {busy ? 'Paying...' : 'Pay them all'}
         </Button>
       </DemoRow>
 
       {error && <DemoError>{error}</DemoError>}
       {result && result.executed === false && (
-        result.reverted ? <DemoError>The batch was reverted on chain, so none of it went through: {result.reason}</DemoError> : <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>
+        result.reverted ? <DemoError>None of the payments went through, and no money moved:  {result.reason}</DemoError> : <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>
       )}
       {result && result.executed && (
         <DemoLines>
           <DemoLine href={result.explorerUrl}>
-            {result.count} payments, {result.totalUsd} USDC in all, settled in one Arc transaction with the wallet kept as the sender.
+            {result.count} payments, {result.totalUsd} USDC in all, paid in one go from the same wallet.
           </DemoLine>
         </DemoLines>
       )}

@@ -10,7 +10,7 @@ import {
 } from 'viem'
 import '../styles/proof.css'
 import { Toggle } from '../components/proof/parts'
-import { since } from '../components/proof/words'
+import { bought, since } from '../components/proof/words'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
@@ -27,7 +27,6 @@ import { apiFetch } from '../lib/api'
 import { CHAIN_BY_ID, CHAIN_RPC_URLS, CHAIN_USDC } from '../lib/chains'
 import { ago, short } from '../lib/format'
 import { usePageMeta } from '../lib/head'
-import { BACKEND_UNREACHABLE } from '../lib/mcpBase'
 import { cn } from '../lib/utils'
 
 /**
@@ -185,23 +184,23 @@ function ExplorerLink({ path, children, label }: { path: string; children: React
 
 /** Whose money it was. An outside payment also carries the token, so the two never look alike. */
 function Who({ internal, retired }: { internal?: boolean; retired: boolean }) {
-  if (retired) return <Tag>Retired</Tag>
-  return internal ? <Tag>Ours</Tag> : <Tag tone="live">Outside</Tag>
+  if (retired) return <Tag>Old address</Tag>
+  return internal ? <Tag>Our own</Tag> : <Tag tone="live">From outside</Tag>
 }
 
 /**
- * What the chain said about one payment: on the gate, and in words beside the row. A payment that
- * is on the chain leaves the gate at rest. The green owl means "you can pay this one" everywhere
- * else, and here somebody has already paid.
+ * What the chain said about one payment: on the gate, and in words beside the row. For a payment
+ * that is on the chain the token rolls through and the owl stays neutral. The green owl means
+ * "you can pay this one" everywhere else, and here somebody has already paid.
  */
 const CHAIN: Record<ChainCheck, { gate: GateState; words: string; line: string; cls?: string; Icon?: typeof Clock }> = {
-  checking: { gate: 'looking', words: 'Reading the chain', line: 'Reading the chain' },
-  confirmed: { gate: 'idle', words: 'On the chain', line: 'On the chain', cls: 'font-medium text-ok', Icon: ShieldCheck },
-  mined: { gate: 'looking', words: 'Reading the chain', line: 'Mined, reading the receipt again', Icon: Clock },
-  waiting: { gate: 'unknown', words: 'Waiting for the block', line: 'Waiting for the block', cls: 'text-warn', Icon: Clock },
-  unreachable: { gate: 'error', words: 'Chain not reached', line: 'Chain not reached, asking again', Icon: Clock },
-  unknown: { gate: 'error', words: 'Cannot check this', line: 'Pay-to not known, cannot check' },
-  mismatch: { gate: 'stop', words: 'Does not match', line: 'Does not match the chain', cls: 'font-medium text-danger', Icon: ShieldAlert },
+  checking: { gate: 'looking', words: 'Looking for its receipt', line: 'Looking for its receipt' },
+  confirmed: { gate: 'seen', words: 'In the public record', line: 'In the public record', cls: 'font-medium text-ok', Icon: ShieldCheck },
+  mined: { gate: 'looking', words: 'Looking for its receipt', line: 'Recorded, reading the receipt again', Icon: Clock },
+  waiting: { gate: 'unknown', words: 'Not recorded yet', line: 'Not in the public record yet', cls: 'text-warn', Icon: Clock },
+  unreachable: { gate: 'error', words: 'Record not reached', line: 'Public record not reached, asking again', Icon: Clock },
+  unknown: { gate: 'error', words: 'Cannot check this', line: 'Receiver not known, cannot check' },
+  mismatch: { gate: 'stop', words: 'Does not match', line: 'Does not match the public record', cls: 'font-medium text-danger', Icon: ShieldAlert },
 }
 
 function ChainMark({ state = 'checking' }: { state?: ChainCheck }) {
@@ -222,7 +221,7 @@ export default function CeloPayment() {
   usePageMeta({
     title: 'Celo payments, live | A-Identity',
     description:
-      'Every paid A-Identity check on Celo as it settles: read from the settlement log every 10 seconds, our own wallets labelled, and each outside payment checked on the Celo chain.',
+      'Every paid A-Identity check on Celo as it arrives: read every 10 seconds, our own payments marked, and each payment from outside compared with the public record.',
     canonical: 'https://a-identity.xyz/celo-payment',
     noindex: true,
   })
@@ -357,8 +356,8 @@ export default function CeloPayment() {
   const latestState: ChainCheck = lastOutside?.tx ? (checks[lastOutside.tx.toLowerCase()] ?? 'checking') : 'unknown'
   const gate: { state: GateState; words: string } = !proof
     ? failure
-      ? { state: 'error', words: 'No answer from the log' }
-      : { state: 'idle', words: 'Reading the log' }
+      ? { state: 'error', words: 'No answer from the list' }
+      : { state: 'idle', words: 'Reading the list' }
     : lastOutside
       ? { state: CHAIN[latestState].gate, words: CHAIN[latestState].words }
       : { state: 'idle', words: 'Waiting for one' }
@@ -370,7 +369,7 @@ export default function CeloPayment() {
   ) : !proof ? (
     failure ? (
       <>
-        <LiveDot tone="bg-danger" /> Not connected to the log yet
+        <LiveDot tone="bg-danger" /> Not connected yet
       </>
     ) : (
       <>
@@ -394,7 +393,7 @@ export default function CeloPayment() {
         <PageStage
           tone="lilac"
           title="Payments on Celo, live."
-          lede="Every paid check on Celo shows up here within seconds of settling. The gate reads each outside payment back from the chain."
+          lede="Every paid check on Celo shows up here within seconds. We compare each payment from outside with Celo's public record."
           prop={{ node: <Gate key={lastOutside ? rowKey(lastOutside) : 'none'} className="gate-size" state={gate.state} words={gate.words} /> }}
           coin={false}
         >
@@ -402,7 +401,7 @@ export default function CeloPayment() {
             <span role="status" className="inline-flex items-center gap-2.5 font-medium">
               {status}
             </span>
-            <span className="text-small text-foreground/80">{secondsAgo === null ? (failure ? 'The log did not answer.' : 'Loading the log.') : `Read ${secondsAgo}s ago, again every 10 seconds.`}</span>
+            <span className="text-small text-foreground/80">{secondsAgo === null ? (failure ? 'The list did not answer.' : 'Loading the list.') : `Read ${secondsAgo}s ago, again every 10 seconds.`}</span>
           </p>
         </PageStage>
 
@@ -413,7 +412,7 @@ export default function CeloPayment() {
           {failure && !proof && (
             <Notice
               tone="careful"
-              title="No answer from the log."
+              title="No answer from the list."
               className="mb-[var(--head)]"
               action={
                 <Button type="button" variant="secondary" onClick={() => void load()}>
@@ -421,7 +420,7 @@ export default function CeloPayment() {
                 </Button>
               }
             >
-              {failure === 'missing' ? 'The backend is up, but its Celo log is not available right now.' : BACKEND_UNREACHABLE}
+              {failure === 'missing' ? 'Our service answered, but the list of payments on Celo is not available right now.' : 'Our service could not be reached just now. It may be waking up, which can take up to a minute.'}
             </Notice>
           )}
           {lastOutside && (
@@ -447,13 +446,13 @@ export default function CeloPayment() {
                 {lastOutside.tx && (
                   <>
                     <div className="flex items-center justify-between gap-4">
-                      <dt className="text-foreground/80">Transaction</dt>
+                      <dt className="text-foreground/80">Receipt</dt>
                       <dd>
-                        <ExplorerLink path={`tx/${lastOutside.tx}`} label="Transaction">{short(lastOutside.tx, 6)}</ExplorerLink>
+                        <ExplorerLink path={`tx/${lastOutside.tx}`} label="Receipt">{short(lastOutside.tx, 6)}</ExplorerLink>
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-4">
-                      <dt className="text-foreground/80">The chain says</dt>
+                      <dt className="text-foreground/80">Compared</dt>
                       <dd>
                         <ChainMark state={latestState} />
                       </dd>
@@ -467,13 +466,13 @@ export default function CeloPayment() {
             size="sm"
             label="Payments on Celo in numbers"
             items={[
-              { value: outsideCount === null ? (failure ? 'No answer' : null) : outsideCount.toLocaleString('en-US'), label: 'outside payments', note: proof && proof.externalSettlements === undefined ? 'in the latest 50' : 'in the log we keep', tone: 'accent' },
+              { value: outsideCount === null ? (failure ? 'No answer' : null) : outsideCount.toLocaleString('en-US'), label: 'outside payments', note: proof && proof.externalSettlements === undefined ? 'in the latest 50' : 'on the list we keep', tone: 'accent' },
               { value: proof ? outsideWallets.toLocaleString('en-US') : failure ? 'No answer' : null, label: 'outside wallets', note: 'in the latest 50' },
               {
                 ...(lastOutside ? since(agoOf(lastOutside.ts), 'the last outside payment') : { value: proof ? (hiddenOutside ? 'Older' : 'None yet') : failure ? 'No answer' : null, label: 'last outside payment' }),
                 note: hiddenOutside ? 'before the latest 50' : undefined,
               },
-              { value: proof ? proof.totalSettlements.toLocaleString('en-US') : failure ? 'No answer' : null, label: 'payments on the log', note: 'ours included' },
+              { value: proof ? proof.totalSettlements.toLocaleString('en-US') : failure ? 'No answer' : null, label: 'payments in all', note: 'our own included' },
             ]}
           />
         </Band>
@@ -505,19 +504,19 @@ export default function CeloPayment() {
           ) : shown.length === 0 ? (
             <EmptyState
               pose={onlyOutside && !hiddenOutside ? 'thinking' : 'resting'}
-              title={onlyOutside ? (hiddenOutside ? 'None among the latest 50.' : 'No outside payment yet.') : 'Nothing has settled on Celo yet.'}
+              title={onlyOutside ? (hiddenOutside ? 'None among the latest 50.' : 'No outside payment yet.') : 'Nothing has been paid on Celo yet.'}
             >
               {onlyOutside ? (
                 hiddenOutside ? (
                   <>
-                    {outsideCount} outside payment{outsideCount === 1 ? ' is' : 's are'} on the log, none among the latest it returns. The full log is on the{' '}
+                    {outsideCount} outside payment{outsideCount === 1 ? ' is' : 's are'} on the list, none among the latest 50. The full list is on the{' '}
                     <Link to="/celo-proof" className={link}>
-                      settlement proof page
+                      page with every payment on Celo
                     </Link>
                     .
                   </>
                 ) : (
-                  'Keep this page open: a new payment appears here on its own within seconds of settling.'
+                  'Keep this page open: a new payment appears here on its own within seconds.'
                 )
               ) : null}
             </EmptyState>
@@ -542,12 +541,12 @@ export default function CeloPayment() {
                           {short(r.payer)}
                         </ExplorerLink>
                       ) : (
-                        <span className="text-small text-foreground/75">Payer not recorded</span>
+                        <span className="text-small text-foreground/75">Who paid is not recorded</span>
                       )}
                     </div>
                     <div>
                       <span className="block text-body font-medium tabular-nums">{usd(r.amountUsd)} USDC</span>
-                      <span className="block font-mono text-small text-foreground/75">{r.tool}</span>
+                      <span className="block text-small text-foreground/75">for {bought(r.tool)}</span>
                     </div>
                     <div>
                       <span className="block text-body">{agoOf(r.ts)}</span>
@@ -555,11 +554,11 @@ export default function CeloPayment() {
                     </div>
                     <div className="flex flex-col items-start gap-1 lg:items-end">
                       {r.tx ? (
-                        <ExplorerLink path={`tx/${r.tx}`} label="Transaction">
+                        <ExplorerLink path={`tx/${r.tx}`} label="Receipt">
                           {short(r.tx, 6)}
                         </ExplorerLink>
                       ) : (
-                        <span className="text-small text-foreground/75">No transaction hash</span>
+                        <span className="text-small text-foreground/75">No receipt recorded</span>
                       )}
                       {!r.internal && r.tx ? <ChainMark state={checks[r.tx.toLowerCase()]} /> : null}
                     </div>
@@ -574,20 +573,19 @@ export default function CeloPayment() {
         <Band>
           <Split title="How to read it.">
           <Folds>
-            <Fold title="What outside, ours and retired mean">
+            <Fold title="Whose money is it?">
               <p>
-                Ours means a wallet the log lists as ours. Retired means an address A-Identity retired. Neither counts as outside; outside means any other
-                payer.
+                "Our own" is a payment from a wallet we list as ours. "Old address" is one we gave up. Neither counts as a payment from outside. Everybody else does.
               </p>
             </Fold>
             <Fold title="What is counted, and how a payment is checked">
               <p>
-                The list shows the latest payments the log returns, and the totals cover the log&apos;s whole retained window. On the chain means the receipt
-                succeeded and carries a USDC transfer from that payer to the pay-to of that day for exactly this amount.
+                You see the latest payments, and the totals cover everything the list still keeps. "In the public record" means that we found the receipt on Celo: the payment
+                went through, from this payer to the address we were paid at on that day, for exactly this amount.
               </p>
               <p className="mt-3">
                 <Link to="/celo-proof" className={link}>
-                  Open the full settlement log
+                  See every payment on Celo
                 </Link>
               </p>
             </Fold>
@@ -596,7 +594,7 @@ export default function CeloPayment() {
         </Band>
       </main>
 
-      <SiteFooter call={{ title: 'Send one through.', text: 'Make a paid check on Celo and watch it arrive here.', to: '/check/celo', label: 'Buy a check' }} />
+      <SiteFooter call={{ title: 'Know who gets the money before you pay.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
 }

@@ -14,6 +14,9 @@ import { walletNetwork } from '../../lib/payment-words'
 
 const short = (a: string) => (a.length > 14 ? `${a.slice(0, 8)}...${a.slice(-4)}` : a)
 
+/** Circle's own word for the wallet's state, in ours. */
+const stateWord = (s: string) => (/^live$/i.test(s) ? 'Ready' : /^frozen$/i.test(s) ? 'Frozen' : s)
+
 type CircleWalletState = {
   circleWalletId: string | null
   circleWalletAddress?: string | null
@@ -47,7 +50,7 @@ export function CircleWalletPanel({ agentId }: { agentId: string }) {
       setWallet(await readJson<CircleWalletState>(res))
       setErr(null)
     } catch {
-      setErr('Could not load Circle wallet status.')
+      setErr('Could not read the Circle wallet.')
     } finally {
       setLoading(false)
     }
@@ -80,7 +83,7 @@ export function CircleWalletPanel({ agentId }: { agentId: string }) {
       // The agent may have just taken this wallet as its own: let every screen read it again.
       invalidatePlatformAgents()
     } catch {
-      setErr('Provisioning timed out. It runs on Circle + on-chain and can be slow, give it a moment and try again.')
+      setErr('No answer yet. Creating a wallet at Circle can be slow: give it a moment and try again.')
     } finally {
       setBusy(false)
     }
@@ -91,9 +94,9 @@ export function CircleWalletPanel({ agentId }: { agentId: string }) {
   const usdc = wallet?.balances?.find((b) => (b.symbol ?? '').toUpperCase().includes('USDC'))
 
   const facts = [
-    ['State', wallet?.state ?? (wallet?.configured === false ? 'Keys off' : 'Not set')],
-    ['USDC balance', usdc ? `$${Number(usdc.amount).toFixed(2)}` : 'Not set'],
-    ['Network', wallet?.blockchain ?? 'ARC-TESTNET'],
+    ['State', wallet?.state ? stateWord(wallet.state) : wallet?.configured === false ? 'Cannot be read' : 'Not set'],
+    ['Balance, in USDC', usdc ? `$${Number(usdc.amount).toFixed(2)}` : 'Not set'],
+    ['Money', /testnet|sepolia/i.test(wallet?.blockchain ?? 'ARC-TESTNET') ? 'Test money' : 'Real money'],
   ] as const
 
   const net = walletNetwork()
@@ -104,12 +107,12 @@ export function CircleWalletPanel({ agentId }: { agentId: string }) {
         <div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <DisplayHeading size="title" as="h2">
-              Circle Agent Wallet
+              A wallet at Circle
             </DisplayHeading>
-            {has && <Tag tone="onInk">Live on {net.name}</Tag>}
+            {has && <Tag tone="onInk">Live</Tag>}
           </div>
           <p className="mt-3 max-w-[52ch] text-body text-foreground/90">
-            A Circle-managed wallet on {net.name}, screened at the wallet layer. Circle screens every transfer (sanctions, allow/block, freeze) and settles it in {net.usdc}.
+            Circle keeps this wallet and looks at every payment before it leaves: against sanctions lists, against its lists of allowed and refused addresses, and whether the wallet is frozen. It pays in {net.usdc}.
           </p>
         </div>
 
@@ -131,7 +134,7 @@ export function CircleWalletPanel({ agentId }: { agentId: string }) {
             </dl>
           ) : (
             <Button type="button" size="lg" onClick={provision} disabled={busy} className="max-w-full self-start whitespace-normal xl:self-end">
-              {busy ? 'Creating it on Circle...' : 'Create a Circle Agent Wallet'}
+              {busy ? 'Creating it at Circle...' : 'Create a wallet at Circle'}
             </Button>
           )}
         </div>
@@ -144,8 +147,8 @@ export function CircleWalletPanel({ agentId }: { agentId: string }) {
               {short(addr)}
             </TextLink>
           )}
-          {wallet?.configured === false && wallet?.reason && <p className="mt-1">Wallet stored; live balance needs Circle keys on the backend. {wallet.reason}</p>}
-          <p className="mt-1">Address payments now settle through Circle, screened by its hosted policy at the wallet layer.</p>
+          {wallet?.configured === false && wallet?.reason && <p className="mt-1">The wallet exists. Its live balance cannot be read right now. {wallet.reason}</p>}
+          <p className="mt-1">Payments to a wallet address now leave from here, after Circle has looked at them.</p>
         </div>
       )}
       {err && (
@@ -154,11 +157,13 @@ export function CircleWalletPanel({ agentId }: { agentId: string }) {
         </p>
       )}
 
+      <div data-dev>
       <Folds className="mt-6 [&>details:last-child]:border-b-0 -mb-3">
-        <Fold size="sm" title="How it works">
+        <Fold size="sm" title="For developers">
           Give the agent a <b>Circle-managed wallet</b> on Arc. Circle's hosted policy engine screens every transfer at the <b>wallet layer</b> (sanctions, address allow and block, and freeze) and settles it in {net.usdc}. It complements the onchain vault: the server sets the spend cap, Circle screens at the wallet layer, and the vault contract enforces it onchain, reverting any payment over the cap.
         </Fold>
       </Folds>
+      </div>
     </Panel>
   )
 }

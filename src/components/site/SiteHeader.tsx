@@ -15,8 +15,8 @@ import { cn } from '../../lib/utils'
  * The one bar, on every public page (SiteFrame mounts it once and it stays while pages change).
  *
  * At the top of a page it is not a bar at all: the logo and the buttons stand on the page's own
- * edges, over its title. As you read on it draws together into one floating bar, and the menu is
- * that same bar opened downwards. styles/bar.css holds the three shapes.
+ * edges, over its title. As you read on it draws together by a third into one floating bar, and
+ * the menu is that same bar opened downwards. styles/bar.css holds the three shapes.
  *
  * The round button is the token of the picture: its violet ring closes as you read, and turns
  * green when you have reached the end.
@@ -54,7 +54,8 @@ function ReadRing({ onEnd }: { onEnd: (end: boolean) => void }) {
   const { scrollYProgress: read } = useScroll()
   // A page that fits the window has nothing to scroll, and that is not the same as being read.
   const seen = useTransform(read, (v) => (document.documentElement.scrollHeight - window.innerHeight < 4 ? 0 : v))
-  useMotionValueEvent(seen, 'change', (v) => onEnd(v > 0.985))
+  // The value can change while this very component is drawn, so the bar hears it a moment later.
+  useMotionValueEvent(seen, 'change', (v) => queueMicrotask(() => onEnd(v > 0.985)))
   return (
     <svg viewBox="0 0 40 40" aria-hidden="true">
       <circle className="bar-ring-track" cx="20" cy="20" r="19" />
@@ -130,10 +131,11 @@ export default function SiteHeader() {
           <BarLinks pathname={pathname} off={open} />
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <Link to="/login" className="bar-link max-lg:hidden">
+            <Link to="/login" className="bar-link bar-door max-[1119px]:hidden">
               Sign in
             </Link>
-            <Button asChild variant="outline" className="min-h-10 px-[18px] max-md:hidden">
+            {/* At the top the page has its own violet button. Once that is gone the bar carries it. */}
+            <Button asChild variant={down && !open ? 'default' : 'outline'} className="min-h-10 px-[18px] max-md:hidden">
               <Link to="/contact">Talk to us</Link>
             </Button>
             <MoodButton className="md:ml-1" />

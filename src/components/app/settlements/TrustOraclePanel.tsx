@@ -20,9 +20,9 @@ type Result =
 
 const short = (a?: string) => (a ? `${a.slice(0, 6)}...${a.slice(-4)}` : '-')
 
-/** The verdict in the words of the paid check, and what the buying agent does with it. */
+/** The answer in the words of the paid check, and what the buying agent does with it. */
 const SAID: Record<Decision, { word: string; tone: 'good' | 'careful' | 'stop'; next: string }> = {
-  ALLOW: { word: 'Looks right', tone: 'good', next: 'The agent may go on and pay.' },
+  ALLOW: { word: 'OK to pay', tone: 'good', next: 'The agent may go on and pay.' },
   WARN: { word: 'Be careful', tone: 'careful', next: 'The agent holds the payment for a person.' },
   DENY: { word: "Don't pay", tone: 'stop', next: 'The agent will not pay it.' },
 }
@@ -52,16 +52,16 @@ export default function TrustOraclePanel() {
         timeoutMs: 120_000,
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in with a wallet or email link to run a real x402 purchase (guests are read-only).')
+        setError('Sign in with a wallet or email link to buy a real check (guests are read-only).')
         return
       }
       if (res.status === 400) {
-        setError('Enter a counterparty agent id (platform id, ERC-8004 token id like #849980, or a 0x address).')
+        setError('Enter the agent to look at: its number, like #849980, or its wallet address.')
         return
       }
       setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the risk check (our server may be waking up, try again).')
+      setError('Could not run the check (our server may be waking up, try again).')
     } finally {
       setBusy(false)
     }
@@ -72,7 +72,7 @@ export default function TrustOraclePanel() {
   return (
     <DemoPanel
       title="An agent buys a check before it pays"
-      says="It pays 0.005 USDC, gets an answer about the other agent, and acts on it."
+      says="It pays 0.005 USDC, gets an answer about the receiver, and acts on it."
       more={
         <p>
           Before it pays a counterparty, a buyer agent buys a risk check from our Trust Oracle over x402 (a gasless Arc
@@ -93,12 +93,12 @@ export default function TrustOraclePanel() {
       </DemoRow>
 
       {error && <DemoError>{error}</DemoError>}
-      {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
+      {result && result.executed === false && <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>}
       {result && result.executed && decision && (
         <>
           <DemoLines>
-            <DemoLine aside="Gateway batch">
-              Paid {result.payment.amountUsd} USDC over x402, without gas, to {short(result.payTo)}.
+            <DemoLine>
+              Paid {result.payment.amountUsd} USDC for the check, with no fee, to {short(result.payTo)}.
             </DemoLine>
           </DemoLines>
           <Notice tone={SAID[decision].tone} title={SAID[decision].word} className="mt-4">

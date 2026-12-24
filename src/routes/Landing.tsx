@@ -1,18 +1,20 @@
 import Hero from '../components/landing/Hero'
+import InsideProduct from '../components/landing/InsideProduct'
 import ChainRow from '../components/landing/ChainRow'
 import RailStory from '../components/landing/RailStory'
 import TryBand from '../components/landing/TryBand'
+import AgentCards from '../components/site/AgentCards'
 import LandingFaq from '../components/sections/LandingFaq'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
-import { MEETING_URL } from '../lib/brand'
 
 /**
  * The home page: one line of track, read from left to right and top to bottom.
  *
- * What we do (the first screen, which you can press), what happens to one payment (six stops),
- * your own address (one field), the doubts a careful person has (five questions), and one way
- * to talk to us. Everything else the project has lives one press away in the menu, so this page
+ * What we do (the first screen, which you can press), our answer inside a product like yours,
+ * the networks, what happens to one payment (six stops), your own address (one field), the
+ * public IDs we hold (cards that turn), the doubts a careful person has (five questions), and one
+ * way to talk to us. Everything else the project has lives one press away in the menu, so this page
  * can stay this short.
  */
 export default function Landing() {
@@ -20,9 +22,11 @@ export default function Landing() {
     <ThemeScope className="w-full">
       <main>
         <Hero />
+        <InsideProduct />
         <ChainRow />
         <RailStory />
         <TryBand />
+        <AgentCards />
         <LandingFaq />
       </main>
       <SiteFooter
@@ -30,8 +34,8 @@ export default function Landing() {
           title: 'Tell us who your agent pays.',
           to: '/contact',
           label: 'Talk to us',
-          second: { href: MEETING_URL, label: 'Book a call', external: true },
-          text: 'Write to us or pick a time, and we will look at your payees together.',
+          second: { href: '/how-it-works', label: 'See how it works' },
+          text: 'Write to us, and we look at them together.',
         }}
       />
     </ThemeScope>

@@ -13,15 +13,17 @@ import { useCallback, useEffect, useRef, type FocusEvent, type PointerEvent } fr
 export function useGlide<T extends HTMLElement>(home: unknown) {
   const row = useRef<T>(null)
   const light = useRef<HTMLSpanElement>(null)
+  const on = useRef<Element | null>(null)
 
-  const to = useCallback((el: Element | null | undefined) => {
+  const to = useCallback((el: Element | null | undefined, still = false) => {
     const l = light.current
     if (!l) return
+    on.current = el ?? null
     if (!(el instanceof HTMLElement)) {
       l.style.opacity = '0'
       return
     }
-    const fresh = l.style.opacity !== '1'
+    const fresh = still || l.style.opacity !== '1'
     l.style.transitionProperty = fresh ? 'opacity' : ''
     l.style.width = `${el.offsetWidth}px`
     l.style.height = `${el.offsetHeight}px`
@@ -37,12 +39,15 @@ export function useGlide<T extends HTMLElement>(home: unknown) {
     // The words change width when the real font arrives.
     let live = true
     void document.fonts?.ready.then(() => live && rest())
-    window.addEventListener('resize', rest)
+    // The bar grows and draws together with this row inside it: the highlight keeps to its link
+    // through every frame of that, without a slide of its own.
+    const ro = new ResizeObserver(() => to(on.current, true))
+    if (row.current) ro.observe(row.current)
     return () => {
       live = false
-      window.removeEventListener('resize', rest)
+      ro.disconnect()
     }
-  }, [home, rest])
+  }, [home, rest, to])
 
   const link = (t: EventTarget) => (t instanceof Element ? t.closest('[data-glide]') : null)
   return {

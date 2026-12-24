@@ -117,7 +117,7 @@ export default function Permissions() {
         setError(null)
       }
     } catch {
-      if (isActive()) setError('Could not load the policy.')
+      if (isActive()) setError('Could not read the rules.')
     } finally {
       if (isActive()) setLoading(false)
     }
@@ -269,7 +269,7 @@ export default function Permissions() {
                         />
                         <Row
                           label="People, at a wallet address"
-                          desc={draft.agentToHuman ? 'It pays 0x addresses on its own, within the limits above.' : 'A payment to a 0x address waits for you.'}
+                          desc={draft.agentToHuman ? 'It pays wallet addresses on its own, within the limits above.' : 'A payment to a wallet address waits for you.'}
                           on={draft.agentToHuman}
                           onChange={() => set('agentToHuman', !draft.agentToHuman)}
                         />
@@ -342,27 +342,30 @@ export default function Permissions() {
                       <Notice tone="careful" role="alert">{error}</Notice>
                     )}
 
-                    {/* What the on-chain vault did with the new limits, for an agent that has one. */}
+                    {/* What the vault did with the new limits, for an agent that has one. */}
                     {vaultSync && (
                       <Notice tone={vaultSync.synced ? 'good' : 'careful'} role="status">
                         {vaultSync.synced ? (
                           <>
-                            {vaultSync.note ?? 'New limits pushed to the on-chain policy vault.'}
+                            Your vault has the new limits too.
                             {vaultSync.txs?.setPolicy && (
                               <a href={`${ARCSCAN_TX}${vaultSync.txs.setPolicy}`} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-1 font-medium text-accent underline-offset-4 hover:underline">
-                                View the transaction <ExternalLink size={14} aria-hidden="true" />
+                                See the receipt <ExternalLink size={14} aria-hidden="true" />
                               </a>
                             )}
                           </>
                         ) : (
-                          (vaultSync.reason ?? 'Could not sync the on-chain vault.')
+                          <>
+                            {vaultSync.ownerGated ? 'Your vault still has the old limits. Its owner has to sign the change on the vault page.' : 'Your vault still has the old limits.'}
+                            {vaultSync.reason && !vaultSync.ownerGated && ` The reason we got: ${vaultSync.reason}`}
+                          </>
                         )}
                       </Notice>
                     )}
                   </div>
 
                 <div className="console-part">
-                  <DisplayHeading size="title" as="h2">Hold the same limits outside our server</DisplayHeading>
+                  <DisplayHeading size="title" as="h2">Keep the same limits outside our server</DisplayHeading>
                   <p className="mt-2 text-body text-foreground/75">Optional. Our server already checks every payment. These two places can refuse one as well.</p>
                 </div>
                 <div className="mt-6 grid gap-4 sm:gap-6">

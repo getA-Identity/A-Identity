@@ -26,7 +26,7 @@ import VaultPicker from '../../components/app/stellar/VaultPicker'
 import VaultStatus from '../../components/app/stellar/VaultStatus'
 import WalletBar from '../../components/app/stellar/WalletBar'
 import { Chip } from '../../components/app/stellar/bits'
-import { BLOCK, BLOCK_TITLE, NOTE, SAY } from '../../components/app/stellar/look'
+import { BLOCK, BLOCK_TITLE, NOTE, ROLE, SAY, netPlace } from '../../components/app/stellar/look'
 import { Problem, ReadingSoon, VaultHead } from '../../components/app/stellar/PagePieces'
 import { useStellarWallet } from '../../components/app/stellar/useStellarWallet'
 import { track } from '../../lib/analytics'
@@ -34,7 +34,6 @@ import {
   CONTRACT_ID,
   READ_FAILURE_NEXT,
   READ_FAILURE_TITLE,
-  ROLE_NAME,
   localTime,
   networkWord,
   readVault,
@@ -117,7 +116,7 @@ export default function StellarVault() {
     <AppPage
       tone="violet"
       title="Stellar vault"
-      description="Read any spending vault on Stellar live, with no account. The owner of a testnet vault can freeze it and withdraw from it here, signing in their own wallet."
+      description="A vault is a locked box that holds an agent's money and keeps your limits. Read any of them on Stellar, with no account. The owner of one that holds test money can freeze it and take money out here, signing in their own wallet."
     >
       <div className="flex flex-col gap-6">
         <WalletBar wallet={wallet} />
@@ -126,34 +125,34 @@ export default function StellarVault() {
         {networkParam && !chain && (
           <Problem
             title={`"${networkParam}" is not a Stellar network we know.`}
-            next="Pick testnet or pubnet in the box above. The network is never guessed: the same contract id means different things on each."
+            next="Pick test money or real money in the box above. We never guess it: the same address means different things on each network."
           />
         )}
         {contractParam && !contract && (
-          <Problem title="That is not a vault contract id." next="A vault id starts with C and is 56 characters long. Paste it in the box above." />
+          <Problem title="That is not a vault address." next="A vault address starts with C and is 56 characters long. Paste it in the box above." />
         )}
         {contract && !networkParam && (
           <Problem
             title="The link names a vault but no network."
-            next="Pick testnet or pubnet above and press Read live. The network is never guessed: the same contract id means different things on each."
+            next="Pick test money or real money above and press Read live. We never guess it: the same address means different things on each network."
           />
         )}
 
         {network && contract && (
           <section aria-label="Vault" className="mt-4 space-y-6">
             <VaultHead
-              title={`${v?.role ? ROLE_NAME[v.role] : 'Vault'} on Stellar ${networkWord(network)}`}
+              title={`${v?.role ? ROLE[v.role].name : 'Vault'} on Stellar`}
               tags={
                 <>
-                  {(chain && !chain.testnet) || v?.realMoney ? <Chip tone="warn">Real money, view only</Chip> : <Chip tone="muted">Testnet, not real money</Chip>}
+                  {(chain && !chain.testnet) || v?.realMoney ? <Chip tone="warn">Real money, view only</Chip> : <Chip tone="muted">Test money</Chip>}
                   {v?.role === 'rehearsal' && <Chip tone="warn">Rehearsal</Chip>}
                 </>
               }
-              busy={read.loading ? (read.waking ? 'Waking the backend...' : 'Reading...') : null}
+              busy={read.loading ? (read.waking ? 'Waking our server...' : 'Reading...') : null}
               onRefresh={() => void load()}
             />
 
-            {v?.roleLabel && <p className={v.role === 'rehearsal' ? NOTE.careful : 'max-w-[75ch] text-body text-foreground/75'}>{v.roleLabel}</p>}
+            {(v?.role || v?.roleLabel) && <p className={v.role === 'rehearsal' ? NOTE.careful : 'max-w-[75ch] text-body text-foreground/75'}>{(v.role && ROLE[v.role]?.about) || v.roleLabel}</p>}
 
             {/* Above the values and outside anything the refetch replaces, so the hash
                 stays on screen while the vault's new state loads under it. */}
@@ -177,12 +176,11 @@ export default function StellarVault() {
                 <p>This page only failed to look. Reading a vault moves nothing, so what is in it is not affected.</p>
                 {read.lastGood && (
                   <p className="mt-2">
-                    The last good read was at ledger {read.lastGood.ledger.toLocaleString('en-US')}, {localTime(read.lastGood.readAt)}. Its
-                    numbers are not shown because they may no longer be true.
+                    The last good read was at {localTime(read.lastGood.readAt)}. Its numbers are not shown because they may no longer be true.
                   </p>
                 )}
                 <p className="mt-2 break-words text-small">What came back: {read.failure.reason}.</p>
-                {read.failure.wasmHash && <p className="mt-1 break-all font-mono text-small">Code hash: {read.failure.wasmHash}</p>}
+                {read.failure.wasmHash && <p data-dev className="mt-1 break-all font-mono text-small">Code hash: {read.failure.wasmHash}</p>}
               </Problem>
             )}
 
@@ -243,7 +241,7 @@ function OwnerSection({
       <>
         {signerAddress && ownerLine}
         <p className={SAY}>
-          This is a pubnet vault holding real money. This panel is view-only for it and offers no controls, whoever is connected.
+          This vault holds real money. This page only shows it and offers no controls, whoever is connected.
         </p>
       </>
     )
@@ -260,8 +258,7 @@ function OwnerSection({
       <>
         {signerAddress && ownerLine}
         <p className={SAY}>
-          This vault runs code that is not an AgentSpendPolicy build we published, so this console builds no owner calls for it,
-          whoever is connected.
+          This vault was not made with our own code, so this page offers no controls for it, whoever is connected.
         </p>
       </>
     )
@@ -290,7 +287,7 @@ function OwnerSection({
           failure={{
             code: 'wallet_network_unknown',
             message:
-              'This wallet does not report which network it is on, so we cannot confirm it is on testnet. Use Freighter, or a wallet that reports its network.',
+              'We cannot tell whether it is on the test network, so nothing is offered to sign.',
           }}
           network={vault.network}
         />
@@ -303,7 +300,7 @@ function OwnerSection({
         <FailureNotice
           failure={{
             code: 'wrong_network',
-            message: `${wallet.signer.walletName || 'Your wallet'} is on ${reading.network ? networkWord(reading.network) : 'a network that is neither testnet nor pubnet'}; this vault is on ${networkWord(vault.network)}.`,
+            message: `${wallet.signer.walletName || 'Your wallet'} is on ${reading.network ? netPlace(reading.network) : 'a network we do not know'}, and this vault is on ${netPlace(vault.network)}.`,
             walletNetwork: reading.network,
             targetNetwork: vault.network,
           }}

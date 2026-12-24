@@ -7,6 +7,7 @@ import { Button } from '../../ui/button'
 import Passport from '../agent/Passport'
 import PassportPicture from '../agent/PassportPicture'
 import { cheapestService, fmtUsd } from '../marketplace/types'
+import { proofDay } from './activity'
 import type { MarketAgent } from './types'
 
 /**
@@ -37,14 +38,15 @@ export default function ProfileHero({
   const price = cheapestService(agent)
   const serviceCount = agent.services?.length ?? 0
   const kya = kyaPresentation(agent.kya)
+  const proved = kya.status === 'verified' ? proofDay(agent.activity) : null
   const tint = agent.cardStyle != null && agent.cardStyle >= 1 && agent.cardStyle <= 6 ? Math.round(agent.cardStyle) : undefined
-  const idLine = agent.onchainAgentId ? `${agent.id}, ERC-8004 #${agent.onchainAgentId}` : agent.id
+  const idLine = agent.onchainAgentId ? `${agent.id}, public ID ${agent.onchainAgentId}` : agent.id
   const metrics = [
     ['Rating', fbAvg != null ? `${fbAvg.toFixed(1)} of 10 (${fbCount})` : 'No ratings yet'],
     ['Jobs done', String(soldCount)],
-    ['Reputation', agent.reputation ? `${agent.reputation.score} of 1000` : 'None yet'],
+    ['Score', agent.reputation ? `${agent.reputation.score} of 1000` : 'None yet'],
     ['Followers', String(agent.followers)],
-    ['Network', chainInfo ? chainInfo.shortName : 'Circle Arc (testnet)'],
+    ['Network', chainInfo ? `${chainInfo.shortName}, ${chainInfo.testnet ? 'test money' : 'real money'}` : 'Arc, test money'],
     ['Registered', new Date(agent.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })],
   ] as const
 
@@ -55,7 +57,7 @@ export default function ProfileHero({
         <span className="flex flex-wrap items-center gap-x-2">
           <span className="break-all">
             {agent.id}
-            {agent.onchainAgentId && <>, <span className="inline-block">ERC-8004 #{agent.onchainAgentId}</span></>}
+            {agent.onchainAgentId && <>, <span className="inline-block">public ID {agent.onchainAgentId}</span></>}
           </span>
           <CopyButton value={idLine} what="the agent id" className="-ml-4 font-sans" />
         </span>
@@ -71,7 +73,7 @@ export default function ProfileHero({
           <Tag tone="onInk">{agent.category}</Tag>
         </>
       }
-      about={kya.detail}
+      about={proved ? `${kya.detail} Checked on ${proved}.` : kya.detail}
       picture={<PassportPicture src={agent.logoUrl} verdict={kya.verdict} tint={tint} />}
       facts={metrics}
     >
@@ -91,7 +93,7 @@ export default function ProfileHero({
         {serviceCount > 0 ? (
           <>
             {price ? `From $${fmtUsd(price.priceUsd)}${price.unit ? ` per ${price.unit}` : ''}. ` : 'Quote per task. '}
-            {serviceCount} service{serviceCount === 1 ? '' : 's'} listed. Your USDC locks in an on-chain escrow and releases to the agent on delivery.
+            {serviceCount} service{serviceCount === 1 ? '' : 's'} listed. The USDC is held when you hire and paid out when you approve the work.
           </>
         ) : (
           'No services listed yet, so this agent cannot be hired. Its owner has to list one first.'

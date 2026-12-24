@@ -10,18 +10,23 @@ import { cn } from '../../lib/utils'
  * there is never a gap and no other colour shines through the edge. A plain fade would pass
  * through a fifth colour (violet and green meet in blue), and a colour here always means
  * something. The gate picture has no ring of its own for the same reason.
+ *
+ * The ring of the gate stands a little way inside the rail, so its lowest edge is cut off level.
+ * `whole` is the same ring as a full circle, for the places where it hangs free.
  */
-export type RingTone = 'violet' | 'ok' | 'careful' | 'stop'
+/** `ink` is a gate that is not ours: the limits a company already has (how/TwoGates). */
+export type RingTone = 'violet' | 'ok' | 'careful' | 'stop' | 'ink'
 const TONES: readonly RingTone[] = ['violet', 'ok', 'careful', 'stop']
 
-export function RingPictures({ tone, tones = TONES, sizes = '320px', eager = false }: { tone: RingTone; tones?: readonly RingTone[]; sizes?: string; eager?: boolean }) {
+export function RingPictures({ tone, tones = TONES, sizes = '320px', eager = false, whole = false }: { tone: RingTone; tones?: readonly RingTone[]; sizes?: string; eager?: boolean; whole?: boolean }) {
+  const cut = whole ? '-whole' : ''
   return (
     <>
       {tones.map((t) => (
         <img
           key={t}
-          src={`/scene/ring-${t}-263.webp`}
-          srcSet={`/scene/ring-${t}-263.webp 263w, /scene/ring-${t}-526.webp 526w`}
+          src={`/scene/ring-${t}${cut}-263.webp`}
+          srcSet={`/scene/ring-${t}${cut}-263.webp 263w, /scene/ring-${t}${cut}-526.webp 526w`}
           sizes={sizes}
           alt=""
           aria-hidden="true"
@@ -43,6 +48,7 @@ export function Ring({
   className,
   windowClassName,
   sizes,
+  whole,
 }: {
   tone?: RingTone
   tones?: readonly RingTone[]
@@ -50,11 +56,12 @@ export function Ring({
   className?: string
   windowClassName?: string
   sizes?: string
+  whole?: boolean
 }) {
   return (
     <span className={cn('relative isolate block aspect-square', className)}>
       <span className={cn('absolute inset-[11.5%] block overflow-hidden rounded-full bg-[#0f1a26] shadow-[inset_0_10px_24px_rgba(0,0,0,0.55)]', windowClassName)}>{children}</span>
-      <RingPictures tone={tone} tones={tones ?? [tone]} sizes={sizes} />
+      <RingPictures tone={tone} tones={tones ?? [tone]} sizes={sizes} whole={whole} />
     </span>
   )
 }

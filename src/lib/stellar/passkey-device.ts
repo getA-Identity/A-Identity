@@ -145,16 +145,16 @@ export function describeRegistration(raw: unknown): DeviceMeta | null {
  * matters more to recovery than where it was first made, so that is said first.
  */
 export function deviceClassLabel(meta: DeviceMeta | null): string {
-  if (!meta) return 'a passkey this browser did not record the details of'
+  if (!meta) return 'a device this browser has no details of'
   const t = new Set(meta.transports)
   if (meta.flags?.BE && meta.flags?.BS) {
-    return `a synced passkey${meta.provider ? ` in ${meta.provider}` : ' (iCloud Keychain, Google Password Manager or a similar password manager)'}`
+    return `a password manager that syncs between devices${meta.provider ? ` (${meta.provider})` : ', such as iCloud Keychain or Google Password Manager'}`
   }
-  if (meta.attachment === 'platform' || (t.has('internal') && !t.has('hybrid'))) return 'this device (platform authenticator)'
+  if (meta.attachment === 'platform' || (t.has('internal') && !t.has('hybrid'))) return 'this device'
   if (meta.attachment === 'cross-platform' || t.has('hybrid') || t.has('usb') || t.has('nfc') || t.has('ble')) {
-    return t.has('hybrid') ? 'a phone (cross-device)' : 'a phone or security key (cross-device)'
+    return t.has('hybrid') ? 'a phone' : 'a phone or a security key'
   }
-  return 'an authenticator that did not say where it is'
+  return 'a device that did not say what it is'
 }
 
 /** The provider line: a known name, the raw AAGUID, or that none was reported. */

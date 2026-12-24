@@ -44,7 +44,7 @@ export default function GatewayPanel() {
       }
       setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the Gateway transfer (our server may be waking up, try again).')
+      setError('Could not move the money (our server may be waking up, try again).')
     } finally {
       setBusy(false)
     }
@@ -54,8 +54,8 @@ export default function GatewayPanel() {
 
   return (
     <DemoPanel
-      title="One balance, spent on another chain (Circle Gateway)"
-      says="The agent keeps its USDC on Arc and pays out on Base Sepolia. It needs no wallet and no gas there."
+      title="One balance, paid out on another network"
+      says="The agent keeps its USDC on Arc and pays someone on Base. It needs no wallet there and pays no fee there."
       more={
         <p>
           Your agent's USDC isn't stuck on one chain. One click moves it from Arc to Base Sepolia via Circle Gateway,
@@ -66,28 +66,28 @@ export default function GatewayPanel() {
       <DemoRow>
         <DemoAmount label="Amount" value={amount} onChange={setAmount} step="0.01" />
         <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
-          {busy ? 'Moving from Arc to Base...' : 'Send it to Base Sepolia'}
+          {busy ? 'Moving from Arc to Base...' : 'Send it to Base'}
         </Button>
       </DemoRow>
 
       {error && <DemoError>{error}</DemoError>}
-      {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
+      {result && result.executed === false && <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>}
       {result && result.executed && (
         <DemoLines>
           <DemoLine aside={`${result.unifiedBalanceUsd.toFixed(4)} USDC`}>The balance on Arc was read.</DemoLine>
-          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>{result.deposit.amountUsd} USDC was put into Gateway.</DemoLine>}
+          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>{result.deposit.amountUsd} USDC was put into the balance at Circle.</DemoLine>}
           {result.transfer.error ? (
             <DemoLine state="fail">The transfer failed: {result.transfer.error}</DemoLine>
           ) : (
             <DemoLine
-              aside={[result.transfer.forwardingFee && `fee ~${result.transfer.forwardingFee} USDC`, result.transfer.transferId && `id ${result.transfer.transferId.slice(0, 8)}...`].filter(Boolean).join(', ') || undefined}
+              aside={[result.transfer.forwardingFee && `fee about ${result.transfer.forwardingFee} USDC`].filter(Boolean).join(', ') || undefined}
             >
-              {result.amountUsd} USDC was forwarded to {result.transfer.destination}.
+              {result.amountUsd} USDC was sent on to {result.transfer.destination}.
             </DemoLine>
           )}
           {result.baseMint && (
-            <DemoLine state={minted ? 'done' : 'wait'} href={result.baseMint.explorerUrl} link="See it on Basescan">
-              {minted ? `Minted on Base Sepolia without gas. The balance there went from ${result.baseMint.beforeUsd} to ${result.baseMint.afterUsd} USDC.` : 'The transfer is sent. Base is still minting it.'}
+            <DemoLine state={minted ? 'done' : 'wait'} href={result.baseMint.explorerUrl} link="See the receipt">
+              {minted ? `It arrived on Base with no fee. The balance there went from ${result.baseMint.beforeUsd} to ${result.baseMint.afterUsd} USDC.` : 'It is sent, and has not arrived on Base yet.'}
             </DemoLine>
           )}
         </DemoLines>

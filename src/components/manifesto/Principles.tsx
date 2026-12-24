@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { nth } from '../site/Band'
-import { DisplayHeading } from '../ui/display'
 import { OwlOnDisc, OwlSwitch, type OwlPose } from '../site/Owl'
 import { Rail } from '../site/Rail'
+import { Named } from '../company/Named'
 import { PRINCIPLES } from './content'
 
 /**
- * The ten laws, one after the other. Under each stands why it
- * is a law and the part of the product that keeps it.
+ * The ten laws, one after the other: the law, why it is one, and how the product keeps it.
  *
  * On a wide screen the owl stands beside them on its block and changes with the law you are at.
  * What it says there is a gloss on the law, not a new claim, and a screen reader is spared it.
@@ -75,15 +74,12 @@ export function Principles() {
 
       <ol ref={list} className="lg:col-span-8">
         {PRINCIPLES.map((p, i) => (
-          <li key={p.n} className={cn('relative pb-14 lg:pb-20', i > 0 && 'pt-14 lg:pt-20')}>
+          <li key={p.law} className={cn('relative pb-9', i > 0 && 'pt-9')}>
             {i > 0 && <span aria-hidden="true" className="draw-line absolute inset-x-0 top-0 h-px bg-border" />}
-            <DisplayHeading as="h3" className="max-w-[18ch]">
-              {p.law}
-            </DisplayHeading>
-            <p className="rise mt-5 max-w-[52ch] text-lead">{p.why}</p>
-            <p className="rise mt-4 max-w-[66ch] text-body text-foreground/75" style={nth(1)}>
-              <span className="font-medium text-foreground">In the product: </span>
-              {p.product}
+            <h3 className="text-title font-semibold">{p.law}</h3>
+            <p className="rise mt-3 max-w-[60ch] text-body font-medium">{p.why}</p>
+            <p className="rise mt-2 max-w-[66ch] text-body text-foreground/75" style={nth(1)}>
+              <Named text={p.product} />
             </p>
           </li>
         ))}

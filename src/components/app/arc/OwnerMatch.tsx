@@ -28,29 +28,29 @@ export default function OwnerMatch({
     return (
       <p className={SAY}>
         {ownerIsRetired
-          ? "The owner this contract names is a retired address: it is not A-Identity's, and A-Identity does not vouch for it, so no visitor can act on this vault here. Reading it needs no wallet."
+          ? "The owner of this vault is a retired address: it is not A-Identity's, and A-Identity does not vouch for it, so nobody can act on this vault here. Reading it needs no wallet."
           : ownerIsOurKey
-            ? 'The owner this contract names is one of our own keys, so no visitor can act on this vault here. Reading it needs no wallet.'
-            : 'Connect an EVM wallet above to see whether you own this vault. Reading it needs no wallet.'}
+            ? 'The owner of this vault is one of our own keys, so no visitor can act on it here. Reading it needs no wallet.'
+            : 'Connect your wallet above to see whether you own this vault. Reading it needs no wallet.'}
       </p>
     )
 
   if (sameAddress(account, vault.owner))
     return (
-      <div className="flex max-w-[75ch] items-start gap-3 text-[16px] leading-relaxed text-foreground">
+      <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
         <CheckCircle2 size={20} className="mt-[3px] shrink-0 text-ok" aria-hidden="true" />
         <p>
-          Connected account <Mono>{account}</Mono> IS the owner of this vault.
+          You own this vault. Your connected account is <Mono>{account}</Mono>.
         </p>
       </div>
     )
 
   return (
-    <div className="flex max-w-[75ch] items-start gap-3 text-[16px] leading-relaxed text-foreground">
+    <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
       <ShieldAlert size={20} className="mt-[3px] shrink-0 text-danger" aria-hidden="true" />
       <p>
-        Connected account <Mono>{account}</Mono> is NOT the owner (owner is <Mono>{vault.owner}</Mono>
-        {ownerIsRetired ? ", a retired address that is not A-Identity's" : ownerIsOurKey ? ', one of our own keys' : ''}). Owner controls are hidden.
+        You do not own this vault. Your connected account is <Mono>{account}</Mono>, and the owner is <Mono>{vault.owner}</Mono>
+        {ownerIsRetired ? ", a retired address that is not A-Identity's" : ownerIsOurKey ? ', one of our own keys' : ''}. So the owner's controls are hidden.
         {ownerIsOurKey || ownerIsRetired ? '' : ' To act on this vault, pick the owner account in your wallet.'}
       </p>
     </div>

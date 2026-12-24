@@ -7,6 +7,7 @@ import { CopyButton } from '../site/CopyButton'
 import { Tag } from '../site/Tag'
 import { Panel } from '../ui/panel'
 import { HEADING } from './gateMotion'
+import { named } from './plain'
 import { TONE_ICON, WORDS_OF, type Tone } from './tones'
 
 /**
@@ -53,7 +54,7 @@ export function AnswerFloor({ state, title, lead, under, children, below }: { st
             >
               {title}
             </h2>
-            {lead && <div className="mt-4 text-lead text-foreground/85 [overflow-wrap:anywhere]">{lead}</div>}
+            {lead && <div className="mt-4 text-lead text-foreground/85 [overflow-wrap:anywhere]">{named(lead)}</div>}
             {under}
           </div>
         </div>
@@ -83,7 +84,7 @@ export function Checked({ lead, value, shown, explorerUrl }: { lead?: ReactNode;
             rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-small font-medium text-foreground/85 transition-colors duration-150 hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Open in the explorer
+            See the public record
             <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         )}
@@ -106,7 +107,7 @@ export function ReasonList({ reasons }: { reasons: readonly AnswerReason[] }) {
               <t.Icon size={20} className={t.cls} aria-label={t.label} role="img" />
             </span>
             {/* A reason can carry a full address, which has no break points of its own. */}
-            <span className="min-w-0 max-w-[66ch] flex-1 pt-1.5 text-body text-foreground/90 [overflow-wrap:anywhere]">{r.text}</span>
+            <span className="min-w-0 max-w-[66ch] flex-1 pt-1.5 text-body text-foreground/90 [overflow-wrap:anywhere]">{named(r.text)}</span>
           </li>
         )
       })}
@@ -121,7 +122,7 @@ export function Facts({ items }: { items: readonly string[] }) {
     <ul aria-label="Also read" className="mt-4 flex flex-wrap gap-2">
       {items.map((f) => (
         <li key={f} className="max-w-full">
-          <Tag className="min-h-8 py-1 [overflow-wrap:anywhere]">{f}</Tag>
+          <Tag className="min-h-8 py-1 [overflow-wrap:anywhere]"><span>{named(f)}</span></Tag>
         </li>
       ))}
     </ul>

@@ -105,7 +105,7 @@ export default function AutopilotPanel() {
   return (
     <DemoPanel
       title="An agent pays on its own"
-      says="You give it a budget once. It pays a service again and again, and stops itself before the next payment would go past the budget."
+      says="You give it a budget once. It pays a service again and again, and stops itself before a payment would go past the budget."
       more={
         <>
           <p>
@@ -125,9 +125,9 @@ export default function AutopilotPanel() {
         </Button>
       </DemoRow>
 
-      {busy && <p role="status" className="mt-4 text-small text-foreground/80">The agent is paying on its own on Arc. The payments settle together, without gas.</p>}
+      {busy && <p role="status" className="mt-4 text-small text-foreground/80">The agent is paying on its own. The payments are sent together, with no fee.</p>}
       {error && <DemoError>{error}</DemoError>}
-      {result && result.executed === false && <DemoPrepared>No signer is configured on the server: {result.reason}</DemoPrepared>}
+      {result && result.executed === false && <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>}
 
       {executed && (
         <div className="mt-7">
@@ -155,19 +155,16 @@ export default function AutopilotPanel() {
 
           <DemoLines>
             {revealedPayments.map((p) => (
-              <DemoLine key={p.n} state={p.ok ? 'done' : 'fail'} aside={p.transaction ? `batch ${p.transaction.slice(0, 8)}...` : undefined}>
+              <DemoLine key={p.n} state={p.ok ? 'done' : 'fail'}>
                 Payment {p.n}: {p.amountUsd.toFixed(3)} USDC, {p.cumulativeUsd.toFixed(3)} so far.
                 {p.reason && <span className="block text-danger">{p.reason}</span>}
               </DemoLine>
             ))}
             {revealing && <DemoLine state="wait">The agent looks whether the next one still fits the budget.</DemoLine>}
             {allRevealed && (
-              <DemoLine
-                state={executed.protocolFee.settled ? 'done' : 'wait'}
-                aside={executed.protocolFee.settled && executed.protocolFee.transaction ? `batch ${executed.protocolFee.transaction.slice(0, 8)}...` : undefined}
-              >
-                Protocol fee of {executed.protocolFee.accruedUsd} USDC ({executed.feeBps} bps) to {short(executed.treasury)}
-                {executed.protocolFee.settled ? ', settled.' : executed.protocolFee.note ? `: ${executed.protocolFee.note}` : ', not settled.'}
+              <DemoLine state={executed.protocolFee.settled ? 'done' : 'wait'}>
+                Our fee of {executed.protocolFee.accruedUsd} USDC ({executed.feeBps / 100} percent) to {short(executed.treasury)}
+                {executed.protocolFee.settled ? ', paid.' : executed.protocolFee.note ? `: ${executed.protocolFee.note}` : ', not paid.'}
               </DemoLine>
             )}
           </DemoLines>

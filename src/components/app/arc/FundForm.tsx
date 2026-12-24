@@ -127,8 +127,8 @@ export default function FundForm({
         <>
           <PreparedView p={prepared} decimals={vault.decimals} />
           {raw !== null && aboveSoftWarn(raw, vault.decimals) && (
-            <p className="max-w-[75ch] text-[16px] font-medium leading-relaxed text-warn">
-              This is more than 10 USDC into a contract with internal reviews and no outside audit. The limits cap what the agent can spend per
+            <p className="max-w-[75ch] text-body font-medium text-warn">
+              This is more than 10 USDC into a vault with internal reviews and no outside audit. The limits cap what the agent can spend per
               day, not what the vault holds.
             </p>
           )}
@@ -165,14 +165,14 @@ export default function FundForm({
               className={`${INPUT} sm:w-48`}
             />
           </div>
-          <Button type="submit" variant="inverse" className="min-h-12" disabled={busy !== null || held}>
+          <Button type="submit" variant="inverse" className="min-h-[52px]" disabled={busy !== null || held}>
             {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
             {label ?? 'Review'}
           </Button>
         </form>
       )}
       {invalid && (
-        <p role="alert" className="text-[15px] font-medium text-danger">
+        <p role="alert" className="text-small font-medium text-danger">
           {invalid}
         </p>
       )}

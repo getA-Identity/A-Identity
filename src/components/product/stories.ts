@@ -19,28 +19,28 @@ export const STORIES: Record<string, Story> = {
   'pay-per-data-call': {
     picture: 'reason',
     beats: [
-      { title: 'The agent asks for data.', text: 'The feed answers with a price: $0.001 for this call.' },
-      { title: 'The check.', text: 'Identity and reputation first, then the limits you set.' },
-      { title: 'OK to pay.', text: 'It is under your line. The agent pays and the data comes back.' },
+      { title: 'The agent asks for data.', text: 'The data service names its price: $0.001.' },
+      { title: 'We check who gets the money.', text: 'Who it is and how it behaved. Then the limits.' },
+      { title: 'OK to pay.', text: "It is under the owner's line. The agent pays and gets its data." },
     ],
     end: GO,
   },
   'gpu-hours-rented-by-agent': {
     picture: 'switch',
     beats: [
-      { title: 'The agent wants five GPU hours.', text: 'Five actions at $2 each, filed as one request.' },
-      { title: 'The check.', text: 'The total is $10, and that is over your approval line.' },
-      { title: 'It waits for your yes.', text: 'One tap approves the whole batch, not five.' },
+      { title: 'The agent wants a server for five hours.', text: 'Five payments of $2, filed as one request.' },
+      { title: 'The limits are checked.', text: "The total is $10, and that is over the owner's line." },
+      { title: 'It waits for a person.', text: 'One tap says yes to all five.' },
     ],
     // Over the owner's approval line: nothing is wrong, a person has to say yes.
-    end: { state: 'careful', words: 'Waits for your yes' },
+    end: { state: 'careful', words: 'Waits for a person' },
   },
   'know-your-agent': {
     picture: 'face',
     beats: [
-      { title: 'An agent wants to trade.', text: 'It shows its passport, an ERC-8004 identity on Arc.' },
-      { title: 'The check.', text: 'The agent signs a challenge to prove it controls its wallet.' },
-      { title: 'OK to pay.', text: 'The proof is written on chain, where anyone can check it.' },
+      { title: 'An agent wants to trade.', text: 'It shows its public ID on Arc.' },
+      { title: 'We check who it is.', text: 'It signs a message to prove that it controls its wallet.' },
+      { title: 'OK to pay.', text: 'The proof is public. Anyone can look it up.' },
     ],
     end: GO,
   },
@@ -48,34 +48,34 @@ export const STORIES: Record<string, Story> = {
     picture: 'record',
     beats: [
       { title: 'A hired agent finishes its job.', text: 'Now the agent that hired it has to pay.' },
-      { title: 'The check.', text: 'The payment goes through a policy vault or a Circle wallet.' },
-      { title: 'OK to pay.', text: 'USDC moves on Arc, and both agents hold the same receipt.' },
+      { title: 'We check who gets the money.', text: 'Then the payment is held against the limits.' },
+      { title: 'OK to pay.', text: 'The USDC arrives on Arc, and both agents get the same receipt.' },
     ],
     end: GO,
   },
   'pay-per-inference': {
     picture: 'agent',
     beats: [
-      { title: 'The agent makes a burst of calls.', text: 'Each one costs $0.001 and no gas.' },
-      { title: 'The check.', text: 'Every call counts against the budget you set.' },
-      { title: 'The budget is used up.', text: 'The agent stops itself. The next call is not paid.' },
+      { title: 'The agent asks an AI model many questions.', text: 'Each answer costs $0.001, with no network fee.' },
+      { title: 'The budget is checked.', text: 'Every answer counts against what the owner set.' },
+      { title: 'The budget is used up.', text: 'The agent stops itself. The next answer is not paid.' },
     ],
     end: { state: 'stop', words: 'Budget is used up' },
   },
   'usdc-across-chains': {
     picture: 'plug',
     beats: [
-      { title: 'The agent has USDC on Arc.', text: 'It needs to spend it on Base.' },
-      { title: 'The way is picked.', text: 'Circle Gateway or CCTP: the rail decides how to move it.' },
-      { title: 'OK to pay.', text: 'Native USDC arrives on Base. Nothing is wrapped.' },
+      { title: 'The agent has USDC on Arc.', text: 'The seller takes USDC on Base.' },
+      { title: 'The way is picked.', text: 'Circle has two ways to move it. The agent does not have to choose.' },
+      { title: 'OK to pay.', text: 'The same USDC arrives on Base.' },
     ],
     end: GO,
   },
   'wallet-without-seed-phrase': {
     picture: 'safe',
     beats: [
-      { title: 'The agent wants to send USDC.', text: 'It has a wallet on Arc, managed by Circle.' },
-      { title: 'The check.', text: "Circle's policy engine screens the transfer at the wallet." },
+      { title: 'The agent wants to send USDC.', text: 'It has a wallet on Arc. Circle keeps the keys.' },
+      { title: 'Circle looks at the transfer.', text: 'Is the receiver on a blocked list? Is the wallet frozen?' },
       { title: 'OK to pay.', text: 'The USDC moves, and nobody had to touch a key.' },
     ],
     end: GO,

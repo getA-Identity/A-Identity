@@ -55,6 +55,12 @@
   box-shadow: 0 2px 6px rgb(10 18 26 / 0.35);
   transition: transform 520ms var(--ease-glide);
 }
+/* The menu follows the five moods as every ground does (styles/moods.css): cream and night keep
+   the ink, violet takes its deep violet, sand a dark clay, plum its lifted plum. */
+[data-mood='violet'] .console-side.tone-ink { --background: #4f2fa8; --foreground: #ffffff; --card: #5e3dbb; --row: #6645c4; --soft: #6645c4; --border: rgba(255, 255, 255, 0.22); --ring: #ffffff; --accent-text: #e4dafb; }
+[data-mood='sand'] .console-side.tone-ink { --background: #463b34; --card: #574a42; --row: #5f5148; --soft: #5f5148; --border: rgba(242, 242, 238, 0.2); --ring: #cbb8ff; --accent-text: #d5c6ff; }
+[data-mood='plum'] .console-side.tone-ink { --background: #261b52; --foreground: #f5f1ff; --card: #352a6b; --row: #3f3180; --soft: #3f3180; --border: rgba(228, 218, 251, 0.18); --ring: #cbb8ff; --accent-text: #cdbcff; }
+
 .console-row > svg { transition: translate 220ms var(--ease-enter); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .console-row:hover > svg:first-child { translate: 2px 0; }

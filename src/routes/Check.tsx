@@ -23,6 +23,8 @@ import { Band, Split } from '../components/site/Band'
 import { CopyButton } from '../components/site/CopyButton'
 import { Fold, Folds } from '../components/site/Fold'
 import { type GateState } from '../components/site/Gate'
+import { plainAlgorandReason, plainTrouble } from '../components/check/plain'
+import Reach from '../components/check/Reach'
 import { Button } from '../components/ui/button'
 import { Panel } from '../components/ui/panel'
 import { apiFetch, readJson } from '../lib/api'
@@ -54,7 +56,7 @@ export type CheckResult = {
   name: string | null
   verdict: Verdict
   headline: string
-  reasons: { tone: Tone; text: string }[]
+  reasons: { tone: Tone; code?: string; text: string }[]
   facts: {
     accountAgeDays: number | null
     canReceiveUsdc: boolean | null
@@ -87,7 +89,7 @@ export type CheckOutcome =
  * real address and is not rendered, so a placeholder can never ship as a broken token.
  */
 const EXAMPLES: { label: string; q: string }[] = [
-  { label: 'A listed x402 seller', q: 'onestepchess.xyz' },
+  { label: 'A known seller', q: 'onestepchess.xyz' },
   { label: 'A-Identity (us)', q: 'WHZ74ZGNGZGAVEQZTHESENVP5RTHMEQ4BOUKF7UHWOADQMKXDKAK3FESJE' },
   { label: 'A never-used address', q: 'V6F33WDMQUCBPA66AHPAWQPMMZ4PIPGYQH2EYL64KGVC6D6WVG3HG5IHG4' },
 ]
@@ -151,13 +153,13 @@ async function runCheck(q: string): Promise<CheckOutcome> {
 // ---- Presentation of one answer ----
 
 /** What each verdict is called on this page, on the gate and in the answer. */
-const SAID: Record<Verdict, string> = { safe: 'Looks safe to pay', careful: 'Be careful', dont_pay: "Don't pay", unknown: 'Not enough history yet' }
+const SAID: Record<Verdict, string> = { safe: 'OK to pay', careful: 'Be careful', dont_pay: "Don't pay", unknown: 'Not enough history yet' }
 
 const NEXT: Record<Verdict, string> = {
   safe: 'Compare the amount and the address with what you agreed, then pay from your own wallet. The decision is yours.',
-  careful: 'Read the reasons and have a person decide. Ask the payee to confirm the address in a second way before any money moves.',
-  dont_pay: 'Stop this payment. Ask the payee for the right address, and check that one here before you pay.',
-  unknown: 'New is not bad: there is just not much to read yet. Ask the payee to confirm the address in a second way, and let a person decide.',
+  careful: 'Read the reasons and have a person decide. Ask the receiver to confirm the address in a second way before any money moves.',
+  dont_pay: 'Stop this payment. Ask the receiver for the right address, and check that one here before you pay.',
+  unknown: 'We do not know this receiver well enough yet. New is not bad, and it is not an OK. Ask the receiver to confirm the address in a second way, and let a person decide.',
 }
 
 /** The facts row. Only what the backend actually knows: a null is left out, never shown as zero. */
@@ -172,7 +174,7 @@ function factsOf(r: CheckResult): string[] {
   }
   if (seller?.known && seller.settlements > 0) {
     const since = seller.firstSeen ? day(seller.firstSeen) : null
-    out.push(`${plural(seller.settlements, 'x402 payment', 'x402 payments')}${since ? ` since ${since}` : ''}`)
+    out.push(`${plural(seller.settlements, 'payment', 'payments')} as a seller${since ? ` since ${since}` : ''}`)
   }
   return out
 }
@@ -189,7 +191,7 @@ const TROUBLE: Record<Exclude<CheckOutcome['kind'], 'ok'>, { gate: string; title
 }
 
 function errorText(o: Exclude<CheckOutcome, { kind: 'ok' }>): string {
-  if (o.kind === 'bad_input') return o.message ?? 'That does not look like an Algorand address or a service link.'
+  if (o.kind === 'bad_input') return plainTrouble(o.message ?? 'That does not look like an Algorand address or a service link.')
   if (o.kind === 'rate_limited') {
     const s = o.retryAfterSeconds
     return `Try again in ${s && s > 0 ? plural(Math.ceil(s), 'second', 'seconds') : 'a minute'}.`
@@ -206,10 +208,13 @@ function gateOf(view: View): { state: GateState; words: string } {
   return { state: GATE_OF[v], words: SAID[v] }
 }
 
+/** What the service itself calls its answers. On this page they are said in our own words (SAID). */
+const ITS_WORDS = ['looks safe to pay', 'be careful', "don't pay", 'not enough history yet']
+
 /** The server's sentence, unless it only says the verdict again. */
 function headlineOf(r: CheckResult): string | null {
   const text = r.headline.trim()
-  return !text || text.replace(/\.$/, '').toLowerCase() === SAID[r.verdict].toLowerCase() ? null : sentence(text)
+  return !text || ITS_WORDS.includes(text.replace(/\.$/, '').toLowerCase()) ? null : sentence(text)
 }
 
 /** The one sentence a screen reader hears. */
@@ -218,7 +223,7 @@ function saidOf(view: View): string {
   if (view.s === 'loading') return 'Checking.'
   if (view.outcome.kind !== 'ok') return `${TROUBLE[view.outcome.kind].title} ${errorText(view.outcome)}`
   const r = view.outcome.result
-  return `${SAID[r.verdict]}. ${headlineOf(r) ?? r.reasons[0]?.text ?? ''}`.trim()
+  return `${SAID[r.verdict]}. ${headlineOf(r) ?? (r.reasons[0] ? plainAlgorandReason(r, r.reasons[0]) : '')}`.trim()
 }
 
 function Answer({ view, onRetry, onAgain, below }: { view: Exclude<View, { s: 'idle' }>; onRetry: (q: string) => void; onAgain: () => void; /** The detailed report, for an address that has one. */ below?: ReactNode }) {
@@ -234,7 +239,7 @@ function Answer({ view, onRetry, onAgain, below }: { view: Exclude<View, { s: 'i
   const { state } = gateOf(view)
   if (view.s === 'loading') {
     return (
-      <AnswerFloor state={state} title="Checking." lead={slow ? 'Still checking. This can take a few more seconds.' : 'Reading the Algorand ledger, live.'}>
+      <AnswerFloor state={state} title="Checking." lead={slow ? 'Still checking. This can take a few more seconds.' : 'Reading Algorand, live.'}>
         <Reading />
       </AnswerFloor>
     )
@@ -266,12 +271,12 @@ function Answer({ view, onRetry, onAgain, below }: { view: Exclude<View, { s: 'i
         <>
           <Checked lead={r.address && r.resolvedFrom === 'url' ? 'This link pays' : null} value={what} shown={short(what, 6)} explorerUrl={r.explorerUrl} />
           <Facts items={factsOf(r)} />
-          <p className="mt-4 text-small text-foreground/80">Read live from the Algorand ledger, {ago(r.checkedAt)}.</p>
+          <p className="mt-4 text-small text-foreground/80">Read live from Algorand, {ago(r.checkedAt)}.</p>
         </>
       }
       below={below}
     >
-      {r.reasons.length > 0 && <ReasonList reasons={r.reasons} />}
+      {r.reasons.length > 0 && <ReasonList reasons={r.reasons.map((x) => ({ tone: x.tone, text: plainAlgorandReason(r, x) }))} />}
       <NextStep
         actions={
           <>
@@ -294,13 +299,13 @@ function Answer({ view, onRetry, onAgain, below }: { view: Exclude<View, { s: 'i
 const MEANINGS: readonly Meaning[] = [
   { answer: 'ok', label: SAID.safe, text: 'At least 30 days old, paid by at least 3 different wallets, and nothing found against it.' },
   { answer: 'careful', label: SAID.careful, text: 'Less than 7 days old, or most of its money came from one wallet or from its own. A person should look.' },
-  { answer: 'stop', label: SAID.dont_pay, text: 'Blocked by the x402 facilitator, not on Algorand, or not able to receive USDC, so a payment would fail.' },
+  { answer: 'stop', label: SAID.dont_pay, text: 'Blocked by the payment service Algorand sellers use, never used on Algorand, or not able to receive USDC, so a payment would fail.' },
 ]
 
 const RULES: { tone: Tone; label: string; text: string }[] = [
   {
     tone: 'good',
-    label: 'Looks safe',
+    label: SAID.safe,
     text: 'nothing listed under the next two answers applies, the account is at least 30 days old, and at least 3 different wallets have paid it.',
   },
   {
@@ -311,9 +316,21 @@ const RULES: { tone: Tone; label: string; text: string }[] = [
   {
     tone: 'bad',
     label: "Don't pay",
-    text: 'the x402 facilitator has blocked this seller, the address cannot receive USDC so a payment would fail, or the address does not exist on Algorand.',
+    text: 'the payment service that Algorand sellers use has blocked this one, the address cannot receive USDC so a payment would fail, or the address does not exist on Algorand.',
   },
   { tone: 'neutral', label: 'Everything else', text: 'not enough history yet.' },
+]
+
+const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
+
+/** The names an engineer calls the paid checks by, with the question each one answers. */
+const TOOLS: readonly (readonly [string, string])[] = [
+  ['verify_agent', 'is this agent registered, and did it prove its wallet?'],
+  ['reputation_score', 'how has it behaved, out of 1000?'],
+  ['risk_check', 'ALLOW, WARN or DENY, with the reasons.'],
+  ['agent_passport', 'all of the above in one answer.'],
+  ['agent_batch_audit', 'ALLOW, WARN or DENY for each agent on a list.'],
+  ['pay_check', 'the detailed report on an Algorand address.'],
 ]
 
 /** The paid endpoint, reached the way every other call on this page is. One send, never retried. */
@@ -458,7 +475,7 @@ export default function Check() {
   usePageMeta({
     title: 'Before you pay: check an Algorand address | A-Identity',
     description:
-      'Paste an Algorand address or an x402 service link and see in seconds whether it looks safe to pay. Read live from the Algorand ledger and public x402 records.',
+      'Paste an Algorand address or the web address of a service and see in seconds whether it is OK to pay, with the reasons. Read live from public data. Free, no account.',
     canonical: 'https://a-identity.xyz/check/algorand',
   })
 
@@ -549,8 +566,8 @@ export default function Check() {
       <CheckWalletProvider>
         <main className="w-full flex-1">
           <CheckStage
-            title="Is it safe to pay?"
-            lede="Paste an Algorand address or a service link. We read the ledger and say whether it looks safe to pay, with the reasons."
+            title="Is it OK to pay?"
+            lede="Paste an Algorand address, or the web address of a service that sells there. You get one clear answer, with the reasons."
             gate={gate.state}
             words={gate.words}
             stageRef={stageRef}
@@ -593,7 +610,7 @@ export default function Check() {
             items={MEANINGS}
             lede={
               <>
-                For everything else we say <span className="font-medium text-foreground">{SAID.unknown}</span>. New is not bad: there is just not much to read yet.
+                For everything else we say <span className="font-medium text-foreground">{SAID.unknown}</span>. We do not know this receiver well yet. New is not bad, and it is not an OK.
               </>
             }
           />
@@ -605,7 +622,21 @@ export default function Check() {
           </Suspense>
 
           <Band>
-            <Split title="Read it the long way." lede="Everything on this page comes from public data, read live.">
+            <Split title="Who you can check here." lede="Everything on this page comes from public data, read live.">
+              <Reach
+                can={['Who gets the money: an Algorand address.', 'A service that sells on Algorand, by its web address.', 'An AI agent, by its number. These checks are paid.']}
+                cannot={[
+                  'A bank account or a card shop.',
+                  'A service that is on no public list of sellers. Paste the address it asks you to pay instead.',
+                  <>
+                    An address on another network. Choose the network at the top, or{' '}
+                    <Link to="/contact" className={link}>
+                      send us the address
+                    </Link>
+                    .
+                  </>,
+                ]}
+              />
               <Folds>
                 <Fold title="How we decide">
                   <ul className="space-y-4">
@@ -623,21 +654,12 @@ export default function Check() {
                   </ul>
                 </Fold>
                 <Fold title="What we read">
-                  <p>All of it is read live from public data: the Algorand ledger and the x402 facilitator's public records.</p>
+                  <p>Two public sources, read live: Algorand itself, and the public records of the payment service that sellers there use.</p>
                 </Fold>
-                <Fold title="What an AI agent is">
-                  <p>
-                    Some computer programs, called AI agents, now buy and sell from each other on their own. Each one has an ID number, a bit like a
-                    company registration number. If you run one, or you are about to pay one, the paid checks above look it up before any money moves.
-                  </p>
-                </Fold>
-                <Fold title="The receipts on Algorand">
+                <Fold title="The payments on Algorand">
                   <p>The payments behind these checks are on one page.</p>
-                  <Link
-                    to="/proof/algorand"
-                    className="mt-3 inline-flex min-h-11 items-center gap-1.5 font-medium text-accent underline underline-offset-4 hover:no-underline"
-                  >
-                    Every payment, with its transaction <ArrowUpRight size={16} aria-hidden="true" />
+                  <Link to="/proof/algorand" className={cn('mt-3 inline-flex min-h-11 items-center gap-1.5', link)}>
+                    Every payment, with its receipt <ArrowUpRight size={16} aria-hidden="true" />
                   </Link>
                 </Fold>
               </Folds>
@@ -645,24 +667,49 @@ export default function Check() {
           </Band>
 
           <ForAgents
-            title="The same check, for your agent."
-            lede={
-              hasPrice
-                ? `An AI agent can buy the same detailed report for ${formatUsd(reportPrice)} per call, paid over x402 on Algorand.`
-                : 'An AI agent can buy the same detailed report, paid per call over x402 on Algorand.'
-            }
             object="plug"
+            steps={[
+              { title: 'You ask', text: 'Who gets the money: the address or the web address of the service.' },
+              {
+                title: 'We answer',
+                text: hasPrice ? `The detailed report, for ${formatUsd(reportPrice)} each time. It is paid from the agent's own wallet.` : "The detailed report, paid each time from the agent's own wallet.",
+              },
+              { title: 'You decide', text: 'You set the most it may spend on one check. Above that it stops before anything is signed. What happens after the answer is your own rule.' },
+            ]}
             commands={[
               { title: 'Ask from an agent', note: 'Answers 402 with the payment terms', code: curlFor(result?.address ?? '<ALGORAND_ADDRESS>') },
               { title: 'Claude, Cursor, any MCP client', note: 'One command', code: MCP_COMMAND },
               { title: 'TypeScript', note: 'npm install @a-identity/trust-guard algosdk', code: SDK_SNIPPET },
             ]}
           >
-            Added to your agent, the check pays from the agent's own account, and anything above its limit is refused before it signs.
+            <p>Each call is paid over x402 on Algorand. What each paid tool answers:</p>
+            <ul className="space-y-2">
+              {TOOLS.map(([name, says]) => (
+                <li key={name}>
+                  <code className="font-mono text-small text-foreground">{name}</code>: {says}
+                </li>
+              ))}
+            </ul>
+            {result && (
+              <>
+                <p className="font-semibold text-foreground">The answer above, in codes</p>
+                <p>
+                  <code className="font-mono text-small text-foreground">verdict: {result.verdict}</code>
+                </p>
+                <ul className="space-y-3">
+                  {result.reasons.map((x, i) => (
+                    <li key={i}>
+                      {x.code && <code className="break-all font-mono text-small text-foreground">{x.code}</code>}
+                      <span className="block text-small [overflow-wrap:anywhere]">{x.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </ForAgents>
         </main>
       </CheckWalletProvider>
-      <SiteFooter call={{ title: 'Your agent can ask too.', text: 'The same question, asked by the agent itself before every payment.', to: '/intro', label: 'Set it up' }} />
+      <SiteFooter call={{ title: 'Ask before every payment.', text: 'See where the check goes in your product, or tell us who your agents pay.', to: '/how-it-works', label: 'Put it in your product', second: { href: '/contact', label: 'Talk to us' } }} />
     </ThemeScope>
   )
 }

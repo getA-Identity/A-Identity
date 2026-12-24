@@ -26,10 +26,11 @@ import { usePageMeta } from '../lib/head'
 import '../styles/company.css'
 
 /**
- * /roadmap: what shipped, with the day and the evidence; what is underway; the program
- * milestones we signed, with their due dates; and what comes next, undated on purpose.
- * The data is lib/roadmap.ts, which also generates the ROADMAP.md on GitHub, so the two
- * cannot drift. Counts and chain statuses are derived at render time, never typed.
+ * /roadmap: what is done, with the day and a place to check it; what we work on; the goals we signed
+ * with a partner program, with their due dates; and what comes next, without a date on purpose.
+ * The data is lib/roadmap.ts, which also generates the ROADMAP.md on GitHub. This page shows its
+ * plain words and keeps the exact ones, which that document prints, behind "For developers".
+ * Counts and the state of each network are derived at render time, never typed.
  */
 const ROADMAP_MD: { label: string; href: string } = { label: 'ROADMAP.md on GitHub', href: `${ROADMAP_REPO}/blob/main/ROADMAP.md` }
 
@@ -38,12 +39,12 @@ const AHEAD: readonly { status: RoadmapStatus; heading: string; lede: string }[]
   {
     status: 'next',
     heading: 'Next',
-    lede: 'What follows, in order. Ordered and undated: the sequence is the commitment, a date would be a guess dressed as one.',
+    lede: 'What follows, in this order. There is no date, because it would only be a guess.',
   },
   {
     status: 'later',
     heading: 'Later',
-    lede: 'Direction, not schedule. Known and wanted, not dated. An item moves closer to today when the work ahead of it lands, not when a calendar says so.',
+    lede: 'We want these. They move up when the work before them is done.',
   },
 ]
 
@@ -51,7 +52,7 @@ export default function Roadmap() {
   usePageMeta({
     title: 'Roadmap | A-Identity',
     description:
-      'What A-Identity shipped, with dates and evidence; what is underway; the program milestones we committed to; and what comes next, undated on purpose. One data file renders this page and the ROADMAP.md on GitHub.',
+      'What A-Identity has done, with the day and a place to check it, what we are working on now, what we promised, and what comes next.',
     canonical: 'https://a-identity.xyz/roadmap',
   })
 
@@ -70,7 +71,7 @@ export default function Roadmap() {
   const visible = inTrack.filter((i) => status === 'all' || i.status === status).length
   const shows = (s: RoadmapStatus) => status === 'all' || status === s
   const of = (s: RoadmapStatus) => inTrack.filter((i) => i.status === s)
-  const nothing = (s: RoadmapStatus) => `Nothing ${track === 'all' ? '' : `in ${trackMeta(track).label} `}here${s === 'shipped' ? ' yet' : ''}. Pick another part of the product, or show everything.`
+  const nothing = (s: RoadmapStatus) => `Nothing ${track === 'all' ? '' : `under ${trackMeta(track).plain} `}here${s === 'shipped' ? ' yet' : ''}. Pick another part of the product, or show everything.`
 
   const ahead = AHEAD.filter((s) => shows(s.status))
 
@@ -88,15 +89,15 @@ export default function Roadmap() {
           tone="sand"
           title={
             <>
-              <span className="block">Shipped with receipts.</span> <span className="block">The rest in order.</span>
+              <span className="block">Done, with proof.</span> <span className="block">The rest in order.</span>
             </>
           }
-          lede="Every shipped item carries the day it landed and a place to check it. Nothing further out gets a date it might not keep."
+          lede="Everything we finished has its day and a place to check it. What comes later has no date, because we might not keep it."
           prop={{ object: 'record' }}
         />
 
         <Band tone="white" stand>
-          <BandHead title="Done, now and next." lede="Press a block to see only that part." className="!mb-0" />
+          <BandHead title="How far we are." lede="Press a block to see only that part." className="!mb-0" />
           <Skyline counts={statusCounts} status={status} onPick={pick} />
         </Band>
 
@@ -123,20 +124,19 @@ export default function Roadmap() {
           {(shows('in-progress') || shows('committed')) && (
             <div className="mt-[var(--head)] grid gap-y-20">
               {shows('in-progress') && (
-                <Stretch id="now" heading="Today" lede="Underway now. Work in flight, with what is already done inside it stated as done. No completion dates, on purpose.">
+                <Stretch id="now" heading="Now" lede="We are working on these. There is no end date, on purpose.">
                   <Items items={of('in-progress')} empty={nothing('in-progress')} />
                 </Stretch>
               )}
               {shows('committed') && (
                 <Stretch
                   id="committed"
-                  heading="Committed"
-                  lede="The dates we owe. Program milestones with the due dates in the agreement. These are the only dates on this page for work that is not marked shipped, and the progress against them is read from the settlement logs and published on the Arc proof page rather than promised here."
+                  heading="Promised"
+                  lede="Goals we signed with a partner program, with the day they were due. How far we got is counted live from the payment records."
                 >
                   <Items items={of('committed')} empty={nothing('committed')} />
                   <div className="mt-4 flex flex-wrap gap-x-6">
-                    <EvidenceLink link={{ label: 'Live progress on the Arc proof page', href: '/proof/arc' }} />
-                    <EvidenceLink link={{ label: 'The computed report', href: '/api/arc/season' }} />
+                    <EvidenceLink link={{ label: 'See how far we got on Arc', href: '/proof/arc' }} />
                   </div>
                 </Stretch>
               )}
@@ -158,70 +158,81 @@ export default function Roadmap() {
 
         {shows('shipped') && (
           <Band tone="ink">
-            <Stretch id="shipped" heading="Shipped" lede="Landed, dated, and checkable. Newest first. Every item names the day it landed and a place to check it: a proof page, a live API answer, a docs page or a file in the repository.">
+            <Stretch id="shipped" heading="Done" lede="Newest first. Nearly every payment with real money so far came from our own wallets, and we label those as ours.">
               <Months items={of('shipped')} open={track !== 'all'} empty={nothing('shipped')} />
             </Stretch>
           </Band>
         )}
 
         <Band tone="white">
-          <Split title="How this list works." lede="One data file makes this page and the document on GitHub.">
+          <Split title="How this list works." lede="Tell us what you need. That moves things up.">
             <Folds>
               <Fold id="influence" title="How to move something up this list" open>
-                <p>
-                  Name the chain, the rail and the evidence you expect. An issue that says what it would take to call something shipped is the fastest way to move it up this page. A chain lands as a registry entry plus at most one adapter, never as scattered special cases; CONTRIBUTING.md carries the rule.
-                </p>
+                <p>Tell us what you need, and how we would both see that it is done. That is the fastest way to move it up.</p>
                 <div className="mt-2 flex flex-wrap gap-x-6">
-                  {ROADMAP_INFLUENCE.map((l) => (
+                  <EvidenceLink link={{ label: 'Write to us', href: '/contact' }} />
+                  {ROADMAP_INFLUENCE.filter((l) => l.href.includes('discord')).map((l) => (
                     <EvidenceLink key={l.href} link={l} />
                   ))}
                 </div>
               </Fold>
-              <Fold title="The rules this page keeps">
-                <ul className="space-y-3">
-                  {ROADMAP_PRINCIPLES.map((p) => (
-                    <li key={p}>{p}</li>
-                  ))}
-                </ul>
-                <p className="mt-3">Generated from the same data as this page. If the two ever disagree, the build fails.</p>
-                <EvidenceLink link={ROADMAP_MD} />
-              </Fold>
-              <Fold title="What each status means">
+              <Fold title="What each word means">
                 <dl className="space-y-3">
                   {ROADMAP_STATUSES.map((s) => (
                     <div key={s.id} className="grid gap-x-6 sm:grid-cols-[7.5rem_1fr]">
-                      <dt className="font-medium text-foreground">{s.label}</dt>
-                      <dd>{s.rule}</dd>
+                      <dt className="font-medium text-foreground">{s.plain.label}</dt>
+                      <dd>{s.plain.rule}</dd>
                     </div>
                   ))}
                 </dl>
               </Fold>
-              <Chains />
+              <Networks />
+              <Fold title="For developers">
+                <div data-dev>
+                  <p>
+                    Name the chain, the rail and the evidence you expect. An issue that says what it would take to call something shipped is the fastest way to move it up. A chain lands as a registry entry plus at most one adapter, never as scattered special cases; CONTRIBUTING.md carries the rule.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-x-6">
+                    {ROADMAP_INFLUENCE.filter((l) => !l.href.includes('discord') && l.href !== '/contact').map((l) => (
+                      <EvidenceLink key={l.href} link={l} />
+                    ))}
+                  </div>
+                  <p className="mt-6 font-medium text-foreground">The rules this page keeps</p>
+                  <ul className="mt-2 space-y-3">
+                    {ROADMAP_PRINCIPLES.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-3">ROADMAP.md is generated from the same data as this page and prints the exact wording of every item. If it is out of date, the build fails.</p>
+                  <EvidenceLink link={ROADMAP_MD} />
+                  <EvidenceLink link={{ label: 'The computed report for the Arc program', href: '/api/arc/season' }} />
+                </div>
+              </Fold>
             </Folds>
           </Split>
         </Band>
       </main>
-      <SiteFooter call={{ title: 'Tell us what is missing.', to: '/contact', label: 'Talk to us', second: { href: `${ROADMAP_REPO}/issues`, label: 'Open a GitHub issue', external: true } }} />
+      <SiteFooter call={{ title: 'Tell us what is missing.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
 }
 
-/** Every chain by its status in the generated registry mirror. */
-function Chains() {
+/** Every network by its status in the generated registry mirror. */
+function Networks() {
   const groups = CHAIN_STATUS_ORDER.map((status) => ({ status, chains: CHAINS.filter((c) => c.status === status) })).filter((g) => g.chains.length > 0)
   return (
-    <Fold title="Which chains are live" aside={groups.map((g) => `${g.chains.length} ${CHAIN_STATUS_LABEL[g.status].toLowerCase()}`).join(', ')}>
+    <Fold title="Which networks are live" aside={groups.map((g) => `${g.chains.length} ${CHAIN_STATUS_LABEL[g.status].toLowerCase()}`).join(', ')}>
       <dl className="space-y-4">
         {groups.map((g) => (
           <div key={g.status} className="grid gap-x-6 gap-y-2 sm:grid-cols-[7.5rem_1fr]">
             <dt className="font-medium text-foreground">{CHAIN_STATUS_LABEL[g.status]}</dt>
             <dd>
-              <ChainList chains={g.chains} label={`${CHAIN_STATUS_LABEL[g.status]} chains`} />
+              <ChainList chains={g.chains} label={`${CHAIN_STATUS_LABEL[g.status]}: networks`} />
             </dd>
           </div>
         ))}
       </dl>
-      <p className="mt-4">Read from the chain registry at render time. A chain is live only after our own agent is minted and our own rail has settled on it.</p>
+      <p className="mt-4">We call a network live only after our own agent is on its public list and a payment of ours has arrived there.</p>
     </Fold>
   )
 }

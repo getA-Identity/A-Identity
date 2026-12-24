@@ -7,26 +7,26 @@ import { nth } from '../site/Band'
  * The newest payments of a log, each one a token on the rail.
  *
  * Press a token and its receipt lies open beside the list: how much, for what, whose money it was
- * and where the transaction is. The list under the tokens holds the same payments as rows, so
+ * and where its receipt is. The list under the tokens holds the same payments as rows, so
  * nothing has to be pressed to read them, and pointing at a row lights up its token.
  */
 export type Payment = {
   key: string
   /** The number, then its unit: "0.005 USDC". */
   amount: string
-  /** What was bought, in a few words: "for risk_check via Circle Gateway". */
+  /** What was bought, in a few words: "for a risk check, through Circle". */
   what: ReactNode
   /** "14d ago", or null when the log kept no time. */
   when: string | null
   /** Whose money it was, and anything else a reader must not miss. */
   chips?: ReactNode
-  /** The transaction, as a link where there is one. */
+  /** The receipt, as a link where there is one. */
   link: ReactNode
   /** What a screen reader hears for the token. */
   said: string
 }
 
-/** One payment as a row: amount, whose, when, transaction. Every row of a page is equally high. */
+/** One payment as a row: amount, whose, when, receipt. Every row of a page is equally high. */
 export function PaymentRow({ p, i = 0, on = false, onPoint }: { p: Payment; i?: number; on?: boolean; onPoint?: () => void }) {
   return (
     <li onPointerEnter={onPoint} data-on={on || undefined} className="proof-row rise grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1.5 py-4 sm:min-h-[84px] sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] sm:py-3" style={nth(i)}>
@@ -38,7 +38,7 @@ export function PaymentRow({ p, i = 0, on = false, onPoint }: { p: Payment; i?: 
         {p.when && <span>{p.when}</span>}
         {p.chips}
       </span>
-      <span className="col-start-2 row-start-1 whitespace-nowrap text-right text-small text-foreground/75 sm:col-start-auto sm:row-start-auto sm:min-w-[10.5rem]">{p.link}</span>
+      <span className="col-start-2 row-start-1 whitespace-nowrap text-right text-small text-foreground/75 sm:col-start-auto sm:row-start-auto sm:min-w-[6.5rem]">{p.link}</span>
     </li>
   )
 }

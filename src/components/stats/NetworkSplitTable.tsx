@@ -17,14 +17,14 @@ import { int, usdFixed } from './format'
 const SPLIT_JSON = 'https://a-identity.xyz/api/proof/rails'
 
 function SideCell({ side, readable, divider }: { side: SplitSide | undefined; readable: boolean; divider: boolean }) {
-  const base = `px-3 py-3 text-right align-top tabular-nums${divider ? ' border-l border-foreground/15' : ''}`
+  const base = `px-3 py-3 text-right align-top tabular-nums${divider ? ' border-l border-border' : ''}`
   if (!readable) return <td className={`${base} text-foreground/75`}>not read</td>
   if (!side || side.count === null) return <td className={`${base} text-foreground/75`}>-</td>
   if (side.count === 0) return <td className={`${base} text-foreground/75`}>0</td>
   return (
     <td className={base}>
       <span className="block font-semibold text-foreground">{int(side.count)}</span>
-      {side.usd !== null && <span className="block text-sm text-foreground/75">{usdFixed(side.usd, 4)}</span>}
+      {side.usd !== null && <span className="block text-small text-foreground/75">{usdFixed(side.usd, 4)}</span>}
     </td>
   )
 }
@@ -58,9 +58,9 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
         </p>
       ) : (
         <div className="proof-scroll mt-5" tabIndex={0} role="region" aria-label="Payments by network and log">
-          <table className="w-full min-w-[34rem] text-left text-[15px] leading-snug">
+          <table className="w-full min-w-[34rem] text-left text-small leading-snug">
             <caption className="sr-only">Circle Gateway and our facilitator, by network</caption>
-            <thead className="border-b border-foreground/15 text-foreground/75">
+            <thead className="border-b border-border text-foreground/75">
               <tr>
                 <th scope="col" rowSpan={2} className="py-2 pr-3 align-bottom font-medium">
                   Network
@@ -70,7 +70,7 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
                     key={rail}
                     scope="colgroup"
                     colSpan={2}
-                    className="border-l border-foreground/15 px-3 pb-1 pt-2 text-center font-medium"
+                    className="border-l border-border px-3 pb-1 pt-2 text-center font-medium"
                   >
                     {split.logs[rail].label}
                   </th>
@@ -82,7 +82,7 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-foreground/15">
+            <tbody className="divide-y divide-border">
               {split.rows.map((row) => (
                 <tr key={row.caip2 || 'not-recorded'}>
                   <th scope="row" className="py-3 pr-3 align-top font-normal">
@@ -92,7 +92,7 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
                       {row.chain === null && <Tag>not in the registry</Tag>}
                     </span>
                     {row.caip2 && row.caip2 !== row.name && (
-                      <span className="mt-0.5 block font-mono text-[13px] text-foreground/75">{row.caip2}</span>
+                      <span className="mt-0.5 block font-mono text-tiny text-foreground/75">{row.caip2}</span>
                     )}
                   </th>
                   {SPLIT_RAILS.map((rail) => (
@@ -116,11 +116,11 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
       )}
 
       {unread.map((rail) => (
-        <p key={rail} className="mt-3 text-[15px] text-warn">
+        <p key={rail} className="mt-3 text-small text-warn">
           The {split.logs[rail].label} log did not answer on this read, so its columns say not read rather than zero.
         </p>
       ))}
-      <p className="mt-4 text-[15px]">
+      <p className="mt-4 text-small">
         {readAt ? `Counted from both logs at ${readAt.toLocaleTimeString('en-US')}, ` : 'Counted from both logs, '}
         each over the rows its log retains. The same split as JSON:{' '}
         <OutLink href={SPLIT_JSON}>/api/proof/rails</OutLink>
@@ -132,7 +132,7 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
 function RailHeads() {
   return (
     <>
-      <th scope="col" className="border-l border-foreground/15 px-3 pb-2 pt-1 text-right font-medium">
+      <th scope="col" className="border-l border-border px-3 pb-2 pt-1 text-right font-medium">
         Internal
       </th>
       <th scope="col" className="px-3 pb-2 pt-1 text-right font-medium">

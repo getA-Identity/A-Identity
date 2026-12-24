@@ -28,6 +28,7 @@ import { cn } from '../../lib/utils'
 import { REPORT_BOUGHT_EVENT, addAnswer, loadAnswers, saveBought, storeAnswers, type SavedAnswer } from './bought'
 import { WalletBar } from './CheckWallet'
 import { plural } from './format'
+import { identityCheck, plainPaidReason } from './plain'
 import { PayProgress, StopBox, TxLink } from './Receipt'
 import ReportView from './ReportView'
 import { useCheckWallet } from './walletContext'
@@ -79,11 +80,11 @@ const EXAMPLE_AGENT = '#0'
 const EXAMPLE_AGENTS = ['#0', 'eip155:42220:8004/9759', '849980']
 
 const SERVICES: Service[] = [
-  { tool: 'verify_agent', question: 'Is this AI agent who it says it is?', detail: 'Whether its ID is real and its owner has been verified.', tone: 'card' },
+  { tool: 'verify_agent', question: 'Is this AI agent who it says it is?', detail: 'Whether it is registered, and whether it proved that it controls its wallet.', tone: 'card' },
   { tool: 'reputation_score', question: 'How has this AI agent behaved?', detail: 'A score out of 1000, based on its track record.', tone: 'ink' },
-  { tool: 'risk_check', question: 'Should I pay this AI agent?', detail: 'A clear yes, careful or no, with the reasons.', tone: 'card' },
-  { tool: 'agent_passport', question: 'Everything about this AI agent, in one answer', detail: 'Its ID, owner check, score and a yes or no, together.', tone: 'ink' },
-  { tool: 'agent_batch_audit', question: 'Check a whole list of AI agents', detail: 'A verdict for each agent on your list.', tone: 'card' },
+  { tool: 'risk_check', question: 'Should I pay this AI agent?', detail: 'OK to pay, be careful or don\'t pay, with the reasons.', tone: 'card' },
+  { tool: 'agent_passport', question: 'Everything about this AI agent, in one answer', detail: 'Its number, identity check, score and one of the three answers, together.', tone: 'ink' },
+  { tool: 'agent_batch_audit', question: 'Check a whole list of AI agents', detail: 'One of the three answers for each agent on your list.', tone: 'card' },
 ]
 
 function priceLabel(tool: PaidTool, p: Prices): string {
@@ -412,7 +413,7 @@ function ServiceRow({
               <>
                 <div className="flex items-baseline justify-between gap-3">
                   <label htmlFor={`${id}-agent`} className="block text-small font-medium text-foreground">
-                    The agent&apos;s ID
+                    The agent&apos;s number
                   </label>
                   <button type="button" onClick={() => setAgentId(EXAMPLE_AGENT)} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-small font-medium text-accent underline underline-offset-4 hover:no-underline">
                     Try an example
@@ -437,7 +438,7 @@ function ServiceRow({
               <>
                 <div className="flex items-baseline justify-between gap-3">
                   <label htmlFor={`${id}-ids`} className="block text-small font-medium text-foreground">
-                    The agents&apos; IDs
+                    The agents&apos; numbers
                   </label>
                   <button type="button" onClick={() => setIds(EXAMPLE_AGENTS.join('\n'))} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-small font-medium text-accent underline underline-offset-4 hover:no-underline">
                     Try an example
@@ -508,7 +509,7 @@ function RawToggle({ raw }: { raw: unknown }) {
         aria-expanded={shown}
         className="inline-flex min-h-11 items-center text-small font-medium text-foreground/80 underline underline-offset-4 hover:text-foreground"
       >
-        {shown ? 'Hide raw answer' : 'Show raw answer'}
+        {shown ? 'Hide the full answer' : 'The full answer, for developers'}
       </button>
       {shown && (
         <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-card tone tone-ink p-4 font-mono text-tiny text-foreground/90">
@@ -562,7 +563,7 @@ function AnswerCard({ saved, reportAbove }: { saved: SavedAnswer; reportAbove: s
         <p className="break-words text-small text-foreground/75 [overflow-wrap:anywhere]">
           Answer for <span className="font-mono text-foreground">{saved.label}</span>
         </p>
-        {answer ? <AnswerBody answer={answer} /> : <p className="mt-2 text-small text-foreground/80">This answer could not be shown here. The raw answer is below.</p>}
+        {answer ? <AnswerBody answer={answer} /> : <p className="mt-2 text-small text-foreground/80">This answer could not be shown here. The full answer is below.</p>}
       </div>
       <div className="px-5 pb-3 pt-2 text-small text-foreground/80">
         <PaidLine saved={saved} />
@@ -575,19 +576,16 @@ function AnswerCard({ saved, reportAbove }: { saved: SavedAnswer; reportAbove: s
 }
 
 const DECISION: Record<Decision, { text: string; plain: string; Icon: typeof Info }> = {
-  ALLOW: { text: 'text-ok', plain: 'Looks right', Icon: CheckCircle2 },
+  ALLOW: { text: 'text-ok', plain: 'OK to pay', Icon: CheckCircle2 },
   WARN: { text: 'text-warn', plain: 'Be careful', Icon: AlertTriangle },
   DENY: { text: 'text-danger', plain: "Don't pay", Icon: XCircle },
 }
 
-/** The words first; the code the agents match on stands small beside them. */
+/** The answer in words. The code an agent matches on is in the full answer. */
 function Verdict({ d }: { d: Decision }) {
   const look = DECISION[d]
   return (
-    <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-      <span className={cn('text-title font-semibold', look.text)}>{look.plain}</span>
-      <code className="font-mono text-tiny text-foreground/75">{d}</code>
-    </p>
+    <p className={cn('mt-2 text-title font-semibold', look.text)}>{look.plain}</p>
   )
 }
 
@@ -600,7 +598,7 @@ function Reasons({ reasons, d }: { reasons: string[]; d: Decision }) {
       {reasons.map((r, i) => (
         <li key={i} className="flex gap-3 py-2.5 text-small text-foreground/90">
           <Icon size={18} className={cn('mt-px shrink-0', d === 'ALLOW' ? 'text-foreground/70' : look.text)} aria-hidden="true" />
-          <span className="min-w-0 [overflow-wrap:anywhere]">{r}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{plainPaidReason(r)}</span>
         </li>
       ))}
     </ul>
@@ -620,7 +618,6 @@ function Chips({ items }: { items: { text: string; tone?: string }[] }) {
 }
 
 const kyaTone = (s: string) => (s === 'verified' ? 'text-ok' : s === 'revoked' ? 'text-danger' : undefined)
-const kyaWord = (s: string) => s.replace(/_/g, ' ')
 
 function Score({ score }: { score: number }) {
   return (
@@ -642,20 +639,21 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
   switch (answer.tool) {
     case 'verify_agent': {
       const { verified, kyaStatus, revoked } = answer.a
-      const Icon = verified ? CheckCircle2 : XCircle
+      // Nobody is bad for being on no list: that is a caution, and the words say what is missing.
+      const Icon = verified ? CheckCircle2 : AlertTriangle
       return (
         <>
-          <p className={cn('mt-2 flex items-center gap-2 text-title font-semibold', verified ? 'text-ok' : 'text-danger')}>
+          <p className={cn('mt-2 flex items-center gap-2 text-title font-semibold', verified ? 'text-ok' : 'text-warn')}>
             <Icon size={26} className="shrink-0" aria-hidden="true" />
-            {verified ? 'Verified' : 'Not verified'}
+            {verified ? 'Registered' : 'Not registered'}
           </p>
           <p className="mt-1.5 text-small text-foreground/80">
-            {verified ? 'Its on-chain identity (ERC-8004) was found.' : 'No on-chain identity (ERC-8004) was found for it.'}
+            {verified ? 'We found it on a public list of agents.' : 'We found it on no public list of agents.'}
           </p>
           <Chips
             items={[
-              { text: `KYA (Know Your Agent): ${kyaWord(kyaStatus)}`, tone: kyaTone(kyaStatus) },
-              ...(revoked ? [{ text: 'Its KYA was revoked', tone: 'text-danger' }] : []),
+              { text: `Identity check: ${identityCheck(kyaStatus)}`, tone: kyaTone(kyaStatus) },
+              ...(revoked && kyaStatus !== 'revoked' ? [{ text: 'Its identity check was taken back', tone: 'text-danger' }] : []),
             ]}
           />
         </>
@@ -677,7 +675,7 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
       return (
         <>
           <Verdict d={decision} />
-          {amountUsd !== null && <p className="mt-2 text-small text-foreground/75">For a {formatUsd(amountUsd)} deal.</p>}
+          {amountUsd !== null && <p className="mt-2 text-small text-foreground/75">For a payment of {formatUsd(amountUsd)}.</p>}
           <Reasons reasons={reasons} d={decision} />
         </>
       )
@@ -691,8 +689,8 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
           <Chips
             items={[
               ...(score !== null ? [{ text: `Score ${score} out of 1000` }] : []),
-              ...(kyaStatus ? [{ text: `KYA: ${kyaWord(kyaStatus)}`, tone: kyaTone(kyaStatus) }] : []),
-              { text: verified ? 'Identity: found on-chain' : 'Identity: not found', tone: verified ? 'text-ok' : 'text-danger' },
+              ...(kyaStatus ? [{ text: `Identity check: ${identityCheck(kyaStatus)}`, tone: kyaTone(kyaStatus) }] : []),
+              { text: verified ? 'Registered' : 'Not registered', tone: verified ? 'text-ok' : 'text-warn' },
             ]}
           />
           <Reasons reasons={reasons} d={decision} />

@@ -1,37 +1,42 @@
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { CircleAlert, CircleCheck, CircleEllipsis, ExternalLink } from 'lucide-react'
-import { CHAIN_BY_ID } from '../../../lib/chains'
 import { cn } from '../../../lib/utils'
-import { Fold } from '../../site/Fold'
 import { Notice } from '../../site/Notice'
 import { Tag } from '../../site/Tag'
 import { DisplayHeading } from '../../ui/display'
 import { Input } from '../../ui/input'
 import { Panel } from '../../ui/panel'
+import { DEMO_DETAILS } from './details'
 
-/** The network the demonstrations run on, by the registry's own name. */
-const WHERE = `${CHAIN_BY_ID.arc.shortName} testnet`
+/** The money the demonstrations run on. */
+const WHERE = 'Test money'
 
 /**
  * One demonstration: what it shows in one sentence, one row with a button, and what came back.
- * The long version opens at the foot. Every demonstration looks the same, so a reader learns
- * the shape once.
+ * The technical version goes to the one line "For developers" at the foot of the tab. Every
+ * demonstration looks the same, so a reader learns the shape once.
  */
-export function DemoPanel({ title, says, where = WHERE, more, moreTitle = 'How it works', children }: { title: string; says: ReactNode; /** The network, or null when nothing is sent and it only reads. */ where?: string | null; more?: ReactNode; moreTitle?: string; children?: ReactNode }) {
+export function DemoPanel({ title, says, where = WHERE, more, moreTitle, children }: { title: string; says: ReactNode; /** The network, or null when nothing is sent and it only reads. */ where?: string | null; more?: ReactNode; moreTitle?: string; children?: ReactNode }) {
+  const [details, setDetails] = useState<HTMLElement | null>(null)
+  useEffect(() => setDetails(document.getElementById(DEMO_DETAILS)), [])
   return (
-    <Panel padding="none" className={cn('rise flex h-full flex-col px-6 pt-6 sm:px-8 sm:pt-8', !more && 'pb-6 sm:pb-8')}>
+    <Panel padding="none" className="rise flex h-full flex-col p-6 sm:p-8">
       <div className="flex flex-col-reverse items-start gap-3">
         <DisplayHeading size="title" as="h2">{title}</DisplayHeading>
         <Tag>{where ?? 'Only read'}</Tag>
       </div>
       <p className="mt-3 max-w-[60ch] text-body text-foreground/80">{says}</p>
       {children}
-      <div aria-hidden="true" className="h-6 shrink-0" />
-      {more ? (
-        <Fold size="sm" title={moreTitle} className={cn('border-b-0 border-t border-border', !where && 'mt-auto')}>
-          {more}
-        </Fold>
-      ) : null}
+      {more && details
+        ? createPortal(
+            <section>
+              <h3 className="mb-2 font-semibold text-foreground">{moreTitle ?? title}</h3>
+              {more}
+            </section>,
+            details,
+          )
+        : null}
     </Panel>
   )
 }
@@ -59,7 +64,7 @@ export function DemoError({ children }: { children: ReactNode }) {
   return <Notice tone="careful" role="alert" className="mt-5">{children}</Notice>
 }
 
-/** Nothing was sent: the server holds no key for it, so it only made the call it would send. */
+/** Nothing was sent: the server holds no key for it, so it only made what it would send. */
 export function DemoPrepared({ children }: { children: ReactNode }) {
   return <Notice role="status" title="Prepared, not sent." className="mt-5">{children}</Notice>
 }
@@ -89,7 +94,7 @@ export function DemoLine({ state = 'done', children, aside, href, link }: { stat
       {aside && <span className="font-mono text-tiny text-foreground/75">{aside}</span>}
       {href && (
         <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 font-medium text-accent underline-offset-4 hover:underline">
-          {link ?? 'See the transaction'} <ExternalLink size={14} aria-hidden="true" />
+          {link ?? 'See the receipt'} <ExternalLink size={14} aria-hidden="true" />
         </a>
       )}
     </li>

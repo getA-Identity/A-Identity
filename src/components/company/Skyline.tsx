@@ -52,8 +52,8 @@ export function Skyline({ counts, status, onPick }: { counts: Record<RoadmapStat
                 <span className="block text-figure font-semibold">
                   <RollingNumber value={counts[s.id]} />
                 </span>
-                <span className={cn('mt-3 block font-medium', shipped ? 'text-sub' : 'text-tiny leading-tight sm:text-body')}>{s.label}</span>
-                {shipped && <span className="mt-2 block max-w-[34ch] text-small text-foreground/80">{statusMeta('shipped').rule}</span>}
+                <span className={cn('mt-3 block font-medium', shipped ? 'text-sub' : 'text-tiny leading-tight sm:text-body')}>{s.plain.label}</span>
+                {shipped && <span className="mt-2 block max-w-[34ch] text-small text-foreground/80">{statusMeta('shipped').plain.rule}</span>}
                 {at === s.id && (
                   <motion.span aria-hidden="true" layoutId="road-token" className="sky-token" transition={{ duration: reduced ? 0 : 0.8, ease: EASE_GLIDE }}>
                     <motion.span className="block" initial={false} animate={{ rotate: reduced ? 0 : turn * 260 }} transition={{ duration: 0.8, ease: EASE_GLIDE }}>

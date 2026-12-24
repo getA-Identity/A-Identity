@@ -2,7 +2,7 @@ import { Input } from '../../../ui/input'
 import { Field } from '../Field'
 
 /**
- * Wizard step 3: the KYA spend limits and which payment directions the agent may use. The values
+ * Wizard step 3: the spend limits and which payment directions the agent may use. The values
  * live in RegisterForm.
  */
 export default function PermissionsStep({
@@ -26,7 +26,7 @@ export default function PermissionsStep({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-body">Permissions are set at KYA, like the limits on a card.</p>
+      <p className="text-body">Set its limits now, like the limits on a card.</p>
       <div className="grid gap-6 sm:grid-cols-2">
         <Field id="agent-cap" label="Daily cap (USD)" hint="A payment that would take the day past this waits for you.">
           <Input id="agent-cap" type="number" inputMode="decimal" min="0" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} />
@@ -38,8 +38,8 @@ export default function PermissionsStep({
       <div className="flex flex-col gap-1">
         {(
           [
-            ['Agent-to-agent payments', a2a, setA2a],
-            ['Agent-to-human payments', a2h, setA2h],
+            ['It may pay other agents', a2a, setA2a],
+            ['It may pay people', a2h, setA2h],
           ] as const
         ).map(([text, on, set]) => (
           <label key={text} className="flex min-h-11 cursor-pointer items-center gap-3 text-body text-foreground">

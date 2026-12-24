@@ -22,9 +22,9 @@ import { cn } from '../../../lib/utils'
 export type Breakdown = { settlement: number; validation: number; tenure: number }
 
 const PARTS = [
-  { key: 'settlement', label: 'Settlement', max: 600, from: 'Payments it settled' },
-  { key: 'validation', label: 'Validation', max: 240, from: 'Settled payments against rejected ones' },
-  { key: 'tenure', label: 'Tenure', max: 160, from: 'How long it has been here' },
+  { key: 'settlement', label: 'Payments made', max: 600, from: 'Payments that arrived, and having a public ID' },
+  { key: 'validation', label: 'Clean record', max: 240, from: 'Payments that arrived against refused ones' },
+  { key: 'tenure', label: 'Time here', max: 160, from: 'How long it has been here' },
 ] as const
 
 const STOPS = REPUTATION_LEVELS.filter((l) => l.threshold > 0)
@@ -139,7 +139,7 @@ export default function Reputation({
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <div>
             <DisplayHeading size="title" as="h2">
-              Reputation
+              Score
             </DisplayHeading>
             {loading ? (
               <Skeleton className="mt-3 h-12 w-36" />
@@ -157,7 +157,7 @@ export default function Reputation({
               </span>
               {topPct != null && (
                 <span className="block text-small text-foreground/75">
-                  Top {topPct}% of {n} live agents
+                  Top {topPct}% of {n} listed agents
                 </span>
               )}
             </p>
@@ -173,7 +173,7 @@ export default function Reputation({
           <p className="mt-4 max-w-[62ch] text-body text-foreground/80">
             <b className="font-semibold text-foreground">{next.threshold - score} points</b> to level {levelIdx + 2}, {next.name}.
             {passCount > 0 && ` That run passes ${passCount} more agent${passCount === 1 ? '' : 's'}.`}
-            {projectedTop != null && (topPct == null || projectedTop < topPct) && ` It puts this agent in the top ${projectedTop}%.`} Settle real payments and pass validations to climb.
+            {projectedTop != null && (topPct == null || projectedTop < topPct) && ` It puts this agent in the top ${projectedTop}%.`} It climbs as payments arrive and falls when payments are refused.
           </p>
         )}
       </div>

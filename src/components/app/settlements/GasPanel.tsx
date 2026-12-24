@@ -37,14 +37,17 @@ export default function GasPanel() {
 
   return (
     <DemoPanel
-      title="Who pays the agent's gas"
-      says={gas ? `On ${gas.chain} the fee is paid in ${gas.gasPaidIn}. ${gas.note}` : 'Asking the chain...'}
+      title="What a payment costs to send"
+      says={gas ? `Every network charges a small fee. Here it is paid in ${gas.gasPaidIn}, so your agent needs no second currency just to pay fees.` : 'Asking the network...'}
       where={null}
       moreTitle={gas ? `Circle Paymaster: ${(gas.paymasterRelevant ? (gas.paymasterDeployed ? 'Deployed and useful here' : 'Published, but no contract at the address') : 'Not needed on this chain').replace(/^./, (c) => c.toLowerCase())}` : undefined}
       more={
         gas ? (
           <>
             <p>
+              On {gas.chain}: {gas.note}
+            </p>
+            <p className="mt-3">
               An agent that has to hold a second token just to pay fees is not really autonomous. The paymaster's job is
               letting an account pay gas in USDC where the native token is something else.
             </p>

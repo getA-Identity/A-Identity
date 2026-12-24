@@ -4,6 +4,32 @@
  *
  * A note is a tint with no line around it. The words in it say what it is; the colour only helps.
  */
+import { stellarChainFor } from '../../../lib/stellar/vault-read'
+import type { VaultRole } from '../../../lib/stellar/vault-read'
+
+/** Which money a Stellar network carries, for a sentence. An unknown network keeps its own name. */
+export function moneyWord(network: string | null | undefined): string {
+  const c = stellarChainFor(network)
+  return c ? (c.testnet ? 'test money' : 'real money') : (network ?? 'an unknown network')
+}
+
+/** A Stellar network as a place a wallet can be on. */
+export function netPlace(network: string | null | undefined): string {
+  const c = stellarChainFor(network)
+  return c ? (c.testnet ? 'the Stellar test network' : 'the real Stellar network') : (network ?? 'a network we do not know')
+}
+
+/**
+ * What each of our listed vaults is, said for someone who never saw the project's own papers. The
+ * server's sentence (v.roleLabel) stays on the page too, in the part for developers.
+ */
+export const ROLE: Record<VaultRole, { name: string; about: string }> = {
+  flagship: { name: 'Our main vault', about: 'The vault we list first on this network.' },
+  'wallet-owned': { name: 'Vault owned with a wallet', about: 'Its owner signs every change in a browser wallet and pays the network fee.' },
+  'device-passkey': { name: 'Vault owned with a passkey', about: 'Its owner signs with a fingerprint, a face or a device code (a passkey), not with a wallet.' },
+  rehearsal: { name: 'Rehearsal vault', about: "A rehearsal. The owner's steps were signed by a program of ours, not by a person's device, so it is no proof of a passkey vault." },
+}
+
 // The box runs the full width and its words do not: a line of 150 characters is not read.
 const NOTE_BASE = 'rounded-card [overflow-wrap:anywhere] py-3 pl-4 pr-[max(16px,calc(100%-88ch))] text-small'
 

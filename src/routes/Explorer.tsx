@@ -9,6 +9,8 @@ import VerifyStepper from '../components/landing/VerifyStepper'
 import { type OwlVerdict } from '../components/brand/OwlMark'
 import { AnswerFloor, AnswerRegion, Reading } from '../components/check/AnswerPanel'
 import CheckStage from '../components/check/CheckStage'
+import Reach from '../components/check/Reach'
+import { named, networkWithMoney } from '../components/check/plain'
 import { tokenIsIn, useAnswerFocus } from '../components/check/gateMotion'
 import { answerOf } from '../components/product/answer'
 import { ScoreRail } from '../components/product/ScoreRail'
@@ -54,30 +56,32 @@ const markOf = (v: string | null): OwlVerdict => (v ? (v.toLowerCase() as OwlVer
  * The score's on-chain anchor, as get_reputation returns it. A standing one links its feedback tx. One
  * the validator that wrote it has revoked (`revoked`, mcp/src/asp/attestations.ts) is history: it links
  * the revocation with its date and the feedback with the day it was written, and never offers itself as
- * an anchor of the score above, which is computed live either way. The backend's caveat is its title.
+ * an anchor of the score above, which is computed live either way. The backend's caveat stands in the
+ * part for developers.
  */
 function AnchorLine({ attestation: a }: { attestation: NonNullable<Reputation['onchainAttestation']> }) {
   if (a.revoked) {
     const writtenOn = /^\d{4}-\d{2}-\d{2}/.exec(a.attestedAt)?.[0]
     return (
-      <p title={a.caveat}>
-        <a href={a.revoked.txUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-warn underline underline-offset-4 hover:no-underline">
-          Anchor revoked {a.revoked.revokedOn}
-        </a>{' '}
-        by the validator that{' '}
+      <p>
+        We once{' '}
         <a href={a.txUrl} target="_blank" rel="noopener noreferrer" className={link}>
-          wrote it{writtenOn ? ` on ${writtenOn}` : ''}
+          wrote a score of this agent in public{writtenOn ? ` on ${writtenOn}` : ''}
+        </a>{' '}
+        and{' '}
+        <a href={a.revoked.txUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-warn underline underline-offset-4 hover:no-underline">
+          took it back on {a.revoked.revokedOn}
         </a>
-        , so nothing on chain anchors the score above.
+        . So no public copy stands behind the score above.
       </p>
     )
   }
   return (
     <p>
       <a href={a.txUrl} target="_blank" rel="noopener noreferrer" className={link}>
-        This score is also written on chain
+        This score is also written in public
       </a>
-      , in the ERC-8004 ReputationRegistry. Verify it there, not just here.
+      . Look at it there, not just here.
     </p>
   )
 }
@@ -87,15 +91,15 @@ function ScoreParts({ reputation: r }: { reputation: Reputation }) {
   const bd = r.breakdown
   const beh = r.behavioral
   const rows: (readonly [string, ReactNode] | null | undefined | false)[] = [
-    bd && (['Settlement', `${bd.settlement} of 600`] as const),
-    bd && (['Validation', `${bd.validation} of 240`] as const),
-    bd && (['Tenure', `${bd.tenure} of 160`] as const),
-    bd && typeof bd.behavior === 'number' && (['Behavior in jobs', bd.behavior >= 0 ? `+${bd.behavior}` : String(bd.behavior)] as const),
-    beh && (['Completed jobs', beh.completedJobs] as const),
-    beh && (['Contested jobs', beh.contestedJobs] as const),
-    beh && (['Dispute rate', `${Math.round(beh.disputeRate * 100)}%`] as const),
+    bd && (['Payments', `${bd.settlement} of 600`] as const),
+    bd && (['Clean record', `${bd.validation} of 240`] as const),
+    bd && (['Time active', `${bd.tenure} of 160`] as const),
+    bd && typeof bd.behavior === 'number' && (['Job outcomes', bd.behavior >= 0 ? `+${bd.behavior}` : String(bd.behavior)] as const),
+    beh && (['Finished jobs', beh.completedJobs] as const),
+    beh && (['Disputed or refunded jobs', beh.contestedJobs] as const),
+    beh && (['Share of disputes', `${Math.round(beh.disputeRate * 100)}%`] as const),
     beh && (['Average rating', beh.avgRating != null ? `${beh.avgRating.toFixed(1)} of 5` : 'not rated yet'] as const),
-    typeof r.settledOnchain === 'number' && (['Settled on chain', `${r.settledOnchain}${r.settledUsd ? `, $${r.settledUsd}` : ''}`] as const),
+    typeof r.settledOnchain === 'number' && (['Payments that arrived', `${r.settledOnchain}${r.settledUsd ? `, $${r.settledUsd}` : ''}`] as const),
   ]
   return (
     <dl className="grid gap-x-10 sm:grid-cols-2">
@@ -120,21 +124,21 @@ function Who({ identity, reputation, verdict, query, example }: { identity: Agen
   // to Arcscan and called it "Arc testnet", so a Celo or Robinhood agent got the wrong name
   // and a dead link. An unknown slug shows itself and links nowhere rather than claiming a chain.
   const chain = identity?.chain ? CHAIN_BY_ID[identity.chain as ChainId] : undefined
-  const chainLabel = chain ? `${chain.shortName} ${chain.testnet ? 'testnet' : 'mainnet'}` : identity?.chain
+  const chainLabel = chain ? networkWithMoney(chain) : identity?.chain
   const ownerUrl = owner && /^0x[0-9a-fA-F]{40}$/.test(owner) && chain?.explorer ? `${chain.explorer}/address/${owner}` : null
   const name =
     reputation?.name ||
-    (identity && !identity.partial ? `Agent #${identity.tokenId}` : identity?.partial ? `${chain?.shortName ?? 'On-chain'} agent` : query)
+    (identity && !identity.partial ? `Agent #${identity.tokenId}` : identity?.partial ? 'Registered agent' : query)
   const sybil = reputation?.sybil
 
   return (
     <div className="mt-6 border-t border-border pt-6">
       <div className="flex items-start gap-4">
-        <AgentAvatar seed={owner || identity?.tokenId?.toString() || query} size={64} verdict={markOf(verdict)} />
+        <AgentAvatar seed={owner || identity?.tokenId?.toString() || query} name={reputation?.name ?? undefined} size={64} verdict={markOf(verdict)} />
         <div className="min-w-0">
           <h3 className="break-hash text-title font-semibold">{name}</h3>
           <p className="mt-1 text-small text-foreground/80">
-            {[identity && !identity.partial ? `Agent ${identity.tokenId}` : null, chainLabel].filter(Boolean).join(', ') || 'No identity on chain'}
+            {named([identity && !identity.partial ? `Agent ${identity.tokenId}` : null, chainLabel].filter(Boolean).join(', ') || 'On no public list of agents')}
           </p>
         </div>
       </div>
@@ -158,7 +162,7 @@ function Who({ identity, reputation, verdict, query, example }: { identity: Agen
           {ownerUrl ? (
             <a href={ownerUrl} target="_blank" rel="noopener noreferrer" className={cn('inline-flex min-h-11 items-center gap-1.5 font-mono', link)}>
               {short(owner, 6)} <ArrowUpRight size={14} aria-hidden="true" />
-              <span className="sr-only">, on the block explorer</span>
+              <span className="sr-only">, in the public record</span>
             </a>
           ) : (
             <span className="font-mono">{short(owner, 6)}</span>
@@ -166,7 +170,7 @@ function Who({ identity, reputation, verdict, query, example }: { identity: Agen
           <CopyButton value={owner} what="the owner's address" />
         </div>
       )}
-      {identity?.partial && <p className="mt-2 text-small text-foreground/80">The identity is held on chain. Search by token number for the full record.</p>}
+      {identity?.partial && <p className="mt-2 text-small text-foreground/80">This wallet holds a registered agent. Search by its number for the full record.</p>}
     </div>
   )
 }
@@ -180,7 +184,7 @@ function ScoreFloor({ reputation, verdict, recordRead }: { reputation: Reputatio
         title={reputation ? 'How it has behaved.' : 'No score.'}
         lede={
           reputation
-            ? 'A score from 0 to 1000. The token stands where this agent is now.'
+            ? 'A score from 0 to 1000. The coin stands where this agent is now.'
             : undefined
         }
       >
@@ -191,7 +195,7 @@ function ScoreFloor({ reputation, verdict, recordRead }: { reputation: Reputatio
                 <RollingNumber key={score} value={score} />
               </span>
               <span className="text-lead text-foreground/80">
-                of 1000, {gradeOf(score).label.toLowerCase()} ({gradeOf(score).tier})
+                of 1000, {gradeOf(score).label.toLowerCase()}
               </span>
             </p>
             <ScoreRail score={score} size="lg" className="mt-8" />
@@ -217,8 +221,8 @@ function ScoreFloor({ reputation, verdict, recordRead }: { reputation: Reputatio
         ) : (
           <p className="max-w-[62ch] text-lead text-foreground/85">
             {recordRead === 'unreadable'
-              ? 'The reputation could not be read just now, so this page gives no verdict. Try again in a few seconds, and do not pay on this.'
-              : 'No platform record, so we do not know how it has behaved. That does not mean it is bad, and it does not mean it is clean.'}
+              ? 'We could not read its record just now, so this page gives no answer. Try again in a few seconds, and do not pay on this.'
+              : 'We hold no record of it, so we do not know how it has behaved. That does not mean it is bad, and it does not mean it is clean.'}
           </p>
         )}
       </Split>
@@ -245,7 +249,7 @@ function BoardRow({ a, place, active, onPick }: { a: FeedAgent; place: number; a
       >
         <span className="hidden text-small tabular-nums text-foreground/75 lg:block">{place}</span>
         <span className="flex min-w-0 items-center gap-3.5">
-          <AgentAvatar seed={a.onchainAgentId || a.id} size={44} verdict={markOf(v)} />
+          <AgentAvatar seed={a.onchainAgentId || a.id} name={a.name} category={a.category} size={44} verdict={markOf(v)} />
           <span className="min-w-0">
             <span className="block truncate text-sub font-semibold">{a.name}</span>
             <span className="block truncate text-small text-foreground/80">
@@ -273,9 +277,9 @@ function BoardRow({ a, place, active, onPick }: { a: FeedAgent; place: number; a
 
 export default function Explorer() {
   usePageMeta({
-    title: `Trust Explorer · ${APP_NAME}`,
+    title: `Look up an agent · ${APP_NAME}`,
     description:
-      'Look up any agent by its ERC-8004 id and watch the verification run: on-chain identity, KYA attestation, reputation, and the verdict a payer would act on.',
+      'Look up an AI agent by its number or its address. See who holds it, whether it proved its wallet, how it has behaved, and whether to pay it. Read live, free, no account.',
     canonical: 'https://a-identity.xyz/explorer',
   })
 
@@ -359,8 +363,8 @@ export default function Explorer() {
     <ThemeScope className="min-h-screen">
       <main>
         <CheckStage
-          title="Look up any agent."
-          lede={`Who it is, how it has behaved, and whether to pay it. Read live on ${IDENTITY_CHAIN_COUNT} chains.`}
+          title="Look up an agent."
+          lede={`Who it is, how it has behaved, and whether to pay it. Read live on ${IDENTITY_CHAIN_COUNT} networks, test networks included.`}
           gate={gate}
           words={gate === 'looking' || gate === 'idle' ? undefined : answer.words}
         >
@@ -381,7 +385,7 @@ export default function Explorer() {
 
         <AnswerRegion busy={loading} said={loading ? 'Reading.' : shown ? `${shown}: ${answer.words}.` : ''}>
           {loading || !shown ? (
-            <AnswerFloor state="looking" title="Reading." lead="Its identity on chain and our record of it.">
+            <AnswerFloor state="looking" title="Reading." lead="Its entry on the public lists and our record of it.">
               <Reading />
             </AnswerFloor>
           ) : error ? (
@@ -390,12 +394,14 @@ export default function Explorer() {
             </AnswerFloor>
           ) : (
             <AnswerFloor state={answer.state} title={`${answer.words}.`} under={<Who identity={identity} reputation={reputation} verdict={verdict} query={shown} example={example && shown === EXAMPLE} />}>
-              {/* A bare token id that exists on more than one chain does not identify
+              {/* A bare number that exists on more than one network does not identify
                   one agent, so say that instead of letting the first chain's result read
                   as the answer. Each candidate is a one-click, unambiguous lookup. */}
               {identity?.ambiguity && (
                 <Notice tone="careful" title="This number is not unique">
-                  <p>{identity.ambiguity.note}</p>
+                  <p>
+                    Agent number {identity.tokenId} exists on {identity.ambiguity.matches.length} networks, so the number alone does not name one agent. Choose the one you mean.
+                  </p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     {identity.ambiguity.matches.map((m) => (
                       <button
@@ -404,7 +410,7 @@ export default function Explorer() {
                         onClick={() => pick(m.caip)}
                         className="inline-flex min-h-11 flex-wrap items-center gap-x-3 rounded-full bg-background px-5 py-2 text-left text-small text-foreground transition-colors duration-200 hover:bg-row focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <span className="font-medium">{CHAIN_BY_ID[m.chain as ChainId]?.name ?? m.chain}</span>
+                        <span className="font-medium">{named(CHAIN_BY_ID[m.chain as ChainId] ? networkWithMoney(CHAIN_BY_ID[m.chain as ChainId]) : m.chain)}</span>
                         <span className="break-hash font-mono text-tiny text-foreground/80">{short(m.owner)}</span>
                       </button>
                     ))}
@@ -412,17 +418,40 @@ export default function Explorer() {
                 </Notice>
               )}
               <div>
-                <h3 className="mb-6 text-title font-semibold">Why: four live reads</h3>
+                <h3 className="mb-6 text-title font-semibold">Why: four questions, read live</h3>
                 {/* The list sets its own sizes; here they are the ones of this page. */}
                 <VerifyStepper identity={identity} reputation={reputation} recordRead={recordRead} query={shown} className="[&_h4]:text-sub [&_b]:!text-[length:inherit]" />
               </div>
               <Folds>
                 <Fold title="Does the amount matter?" size="sm">
-                  It does, and this page does not ask for one. The paid check on{' '}
-                  <Link to="/check" className={link}>
-                    check before you pay
+                  It does, and this page does not ask for one. The paid check{' '}
+                  <Link to="/check/algorand" className={link}>
+                    Should I pay this AI agent?
                   </Link>{' '}
                   takes your amount into account.
+                </Fold>
+                <Fold title="For developers" size="sm">
+                  <div data-dev="" className="space-y-3 [overflow-wrap:anywhere]">
+                    <p>
+                      The answer in the API: <code className="font-mono text-small text-foreground">{verdict ?? 'no verdict'}</code>. This page previews it; the paid{' '}
+                      <code className="font-mono text-small text-foreground">risk_check</code> decides.
+                    </p>
+                    <p>
+                      Registered: ERC-8004 identity registry{identity ? `, read on ${identity.chain ?? 'chain'}, token ${identity.partial ? 'number not listed by the public RPC' : identity.tokenId}` : ', nothing found'}. Wallet proof: KYA{' '}
+                      <code className="font-mono text-small text-foreground">{reputation?.kya ?? 'none'}</code>, attested in the ValidationRegistry where there is one. Same-owner signals:
+                      Sybil <code className="font-mono text-small text-foreground">{reputation?.sybil?.level ?? 'not read'}</code>.
+                    </p>
+                    {reputation?.onchainAttestation && <p>Public copy of the score: ERC-8004 ReputationRegistry. {reputation.onchainAttestation.caveat}</p>}
+                    {identity?.ambiguity && (
+                      <ul className="space-y-1">
+                        {identity.ambiguity.matches.map((m) => (
+                          <li key={m.caip}>
+                            <code className="break-all font-mono text-small text-foreground">{m.caip}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </Fold>
               </Folds>
             </AnswerFloor>
@@ -433,7 +462,7 @@ export default function Explorer() {
 
         {(boardLoading || board.length > 0) && (
           <Band tone="white">
-            <BandHead title="Highest scores." lede="The further the rail reaches, the more real history an agent has with us. Press one to look it up." />
+            <BandHead title="Highest scores." lede="The longer the line, the more real history an agent has with us. Press one to look it up." />
             {board.length === 0 ? (
               <ul aria-hidden="true" className="border-t border-border">
                 {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -456,10 +485,28 @@ export default function Explorer() {
           </Band>
         )}
 
+        <Band>
+          <Split title="Who you can look up here." lede="Agents have public lists, like companies have a register. This page reads those lists and our own record.">
+            <Reach
+              can={['An agent, by its number. Two networks can use the same number, and then we ask which one you mean.', 'The holder of an agent, by an address that starts with 0x.']}
+              cannot={[
+                'A bank account or a card shop.',
+                <>
+                  A plain address, a coin or a payment link.{' '}
+                  <Link to="/check" className={link}>
+                    Check it here
+                  </Link>
+                  , free and without an account.
+                </>,
+              ]}
+            />
+          </Split>
+        </Band>
+
         {/* Totals of the guardrail. Renders nothing until the backend answers. */}
         <TractionPanel />
       </main>
-      <SiteFooter call={{ title: 'About to pay someone?', text: 'Put in the address first. The check is free, no account.', to: '/check', label: 'Check it' }} />
+      <SiteFooter call={{ title: 'Ask before every payment.', text: 'See where the check goes in your product, or tell us who your agents pay.', to: '/how-it-works', label: 'Put it in your product', second: { href: '/contact', label: 'Talk to us' } }} />
     </ThemeScope>
   )
 }

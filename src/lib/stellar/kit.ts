@@ -110,10 +110,10 @@ export function stellarPassphraseFor(caip2: string | null | undefined): string |
   return null
 }
 
-/** "pubnet" / "testnet" for a CAIP-2 id, for a sentence a person reads. */
+/** The network of a CAIP-2 id in plain words, for a sentence a person reads. */
 export function stellarNetworkLabel(caip2: string | null | undefined): string {
-  if (caip2 === 'stellar:pubnet') return 'pubnet'
-  if (caip2 === 'stellar:testnet') return 'testnet'
+  if (caip2 === 'stellar:pubnet') return 'the real network'
+  if (caip2 === 'stellar:testnet') return 'the test network'
   return caip2 ?? 'an unknown network'
 }
 
@@ -206,7 +206,7 @@ export async function signStellarTransaction(
   })
   if (signerAddress && signerAddress !== opts.address)
     throw new Error('The wallet signed with a different account than the one connected.')
-  if (!signedTxXdr) throw new Error('The wallet returned no signed transaction.')
+  if (!signedTxXdr) throw new Error('The wallet did not sign the payment.')
   return signedTxXdr
 }
 

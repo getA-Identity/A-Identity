@@ -32,6 +32,7 @@ const DropdownMenuContent = React.forwardRef<
 ))
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
+/** The system's high-contrast mode takes the tint away, so there the item in focus has an outline. */
 const DropdownMenuItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item>
@@ -40,7 +41,7 @@ const DropdownMenuItem = React.forwardRef<
     ref={ref}
     className={cn(
       'flex cursor-pointer select-none items-center gap-2.5 rounded-xl px-3 py-2 text-[15px] text-foreground/80 outline-none transition-colors duration-[120ms]',
-      'focus:bg-foreground/[0.05] focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'focus:bg-foreground/[0.05] focus:text-foreground forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}
     {...props}

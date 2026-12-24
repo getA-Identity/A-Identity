@@ -249,10 +249,10 @@ export function standingOf(f: HandoffFlow, live: LiveVault): HandoffStanding {
   if (f.network !== live.network || !sameAddress(f.vault, live.address)) return { kind: 'not_this_vault', why: f.network !== live.network ? `this flow is on ${f.network}, not on the network this page is reading` : `this flow names the vault ${f.vault}, not this one` }
   if (f.outcome === 'executed' && f.payment?.status === 'success') return { kind: 'settled' }
   if (f.outcome === 'failed' || (f.outcome === 'blocked' && f.detail === 'reverted_onchain')) return { kind: 'reverted', why: f.payment?.revertReason ?? null }
-  if (f.outcome === 'blocked') return { kind: 'refused', why: f.detail === 'deny' ? 'The check answered DENY.' : f.detail === 'warn_no_human_gate' ? "The check answered WARN, and this vault's owner and operator are one key, so there was nobody to hand it to." : 'The check was paid, and its answer could not be used, so it is treated as a DENY.' }
+  if (f.outcome === 'blocked') return { kind: 'refused', why: f.detail === 'deny' ? "The check answered Don't pay." : f.detail === 'warn_no_human_gate' ? "The check answered Be careful, and this vault's owner and agent are one key, so there was nobody to hand it to." : 'The check was paid, and its answer could not be used, so it is treated as a DENY.' }
   if (f.outcome !== 'awaiting_human') return { kind: 'not_the_owners', why: f.outcome === 'pending' ? 'This one is the agent\'s to send, and it is not waiting for you.' : `This flow reads ${f.outcome}, so it is not waiting for you.` }
   const e = f.verdict?.effective
-  if (f.verdict === null || f.verdict.overridden || (e !== 'ALLOW' && e !== 'WARN') || f.verdict.decision !== e) return { kind: 'refused', why: 'The check did not answer ALLOW or WARN.' }
+  if (f.verdict === null || f.verdict.overridden || (e !== 'ALLOW' && e !== 'WARN') || f.verdict.decision !== e) return { kind: 'refused', why: 'The check did not answer OK to pay or Be careful.' }
   if (!f.settled || !sameAddress(f.payer, live.operator) || !sameAddress(f.operator, live.operator)) return { kind: 'not_from_agent', payer: f.payer, operator: live.operator }
   if (live.expired) return { kind: 'key_stopped', payer: f.payer }
   const differs = recordDiffers(f, live)
@@ -289,7 +289,7 @@ export function walletBlock(w: { account: string | null; chainId: number | null 
 }
 
 /** A build this page does not deploy, or another token: no call is built for it. */
-const OUR_BUILD_ONLY = "This vault's code is not the build this page deploys, or it holds another token, so this page builds no calls for it."
+const OUR_BUILD_ONLY = "This vault's code is not the kind this page creates, or it holds another coin, so this page sends nothing for it."
 
 /**
  * Why this must not go to a wallet right now, as a failure the page can explain, or null. Asked with
@@ -503,7 +503,7 @@ export function moreThanOneSend(s: HandoffSend): boolean {
 
 /** The alert's first line. A payment from the agent's key is not the wallet's, so it is named as what it is. */
 export function severalLead(s: HandoffSend): string {
-  if (s.agentPaid) return "Your agent's key paid this amount to this payee after this check, and your wallet sent a payment for it too. Each one that does not revert pays this amount."
+  if (s.agentPaid) return "Your agent's key paid this amount to this receiver after this check, and your wallet sent a payment for it too. Each one that does not revert pays this amount."
   return 'Your wallet sent more than one transaction for this one request. Each one that does not revert pays this amount.'
 }
 
@@ -738,12 +738,12 @@ export const FROZEN_LINE = "This vault is frozen, so your agent cannot pay anyth
  */
 export function verdictMeaning(effective: string | null, reasons: readonly string[] = []): string {
   const evidence = reasons.some((r) => r.includes('holds evidence against it'))
-  if (effective === 'ALLOW') return evidence ? 'ALLOW: the check holds a strong record of this payee, and that record also holds evidence against it. Read the reasons below before you approve.' : 'ALLOW: the check holds a strong record of this payee.'
-  if (effective !== 'WARN') return 'This check did not answer ALLOW or WARN.'
-  if (evidence) return 'WARN: our record holds evidence against this payee, though not enough for us to refuse it. Read the reasons below before you approve.'
-  if (reasons.some((r) => r.includes('Possible Sybil signals'))) return 'WARN: our record shows signs that this payee may be building its reputation with itself. Read the reasons below before you approve.'
-  if (reasons.some((r) => r.includes('we hold no record of it'))) return 'WARN: we do not know enough about this payee to vouch for it. That does not mean it is bad, and it does not mean it is clean.'
-  return 'WARN: we do not vouch for this payment. Read the reasons below before you approve.'
+  if (effective === 'ALLOW') return evidence ? 'OK to pay: the check holds a strong record of this receiver, and that record also holds evidence against it. Read the reasons below before you approve.' : 'OK to pay: the check holds a strong record of this receiver.'
+  if (effective !== 'WARN') return 'This check did not answer OK to pay or Be careful.'
+  if (evidence) return 'Be careful: our record holds evidence against this receiver, though not enough for us to refuse it. Read the reasons below before you approve.'
+  if (reasons.some((r) => r.includes('Possible Sybil signals'))) return 'Be careful: our record shows signs that this receiver may be building its reputation with itself. Read the reasons below before you approve.'
+  if (reasons.some((r) => r.includes('we hold no record of it'))) return 'Be careful: we do not know enough about this receiver to vouch for it. That does not mean it is bad, and it does not mean it is clean.'
+  return 'Be careful: we do not vouch for this payment. Read the reasons below before you approve.'
 }
 
 /** The gate that made this the owner's still stands, as far as this page can read it. An allowlist entry is not read here. */
@@ -758,7 +758,7 @@ export function ownerOnlyLine(code: HandoffFlow['ownerOnly'], amount: bigint, li
   if (code === null) return null
   if (!ownerOnlyStands(code, amount, live)) return "When your agent checked this, it could not pay it itself. The vault's limits have changed since, so its key may be able to pay this by itself now."
   if (code === 'AboveAutoApprove') return `Your agent cannot pay this itself: it is above the ${formatUnitsExact(live.autoApproveMax, live.decimals)} USDC limit on a single payment. Only you can.`
-  return "When your agent checked this, the payee was not on the vault's allowlist, so its key could not pay it. If that is still so, only you can."
+  return "When your agent checked this, the receiver was not on the vault's approved list, so its key could not pay it. If that is still so, only you can."
 }
 
 type CardState = { sent: boolean; held: boolean; paid: boolean; canAct: boolean }
@@ -833,7 +833,7 @@ export function refusedLead(r: HandoffSend, s?: HandoffStanding): string {
 /** What the card says of a hash the server recorded as reverted. With another send on the record, that one is still its own question. */
 export function endedWords(others: number): { lead: string; next: string } {
   if (others > 0) return { lead: 'This one reverted: it moved nothing, and the network fee was still charged.', next: 'This request is over. The other transaction is on its own line here, and if it landed it paid.' }
-  return { lead: 'This payment was sent and reverted. Nothing moved, and the network fee was still charged.', next: 'This request is over. If you still mean to pay, ask your agent to check the payee again.' }
+  return { lead: 'This payment was sent and reverted. Nothing moved, and the network fee was still charged.', next: 'This request is over. If you still mean to pay, ask your agent to check the receiver again.' }
 }
 
 /** A plain length of time, for how old a check is. */

@@ -144,7 +144,7 @@ export default function AuthScreen() {
       }
     >
       <h1 className="text-section font-semibold [text-wrap:balance]">Sign in or get started</h1>
-      <p className="mt-3 text-body text-foreground/75">New here or coming back, it is the same step.</p>
+      <p className="mt-3 text-body text-foreground/75">Inside are your agents, the limits you set for them, and every check with its receipt. New here or coming back, it is the same step.</p>
 
       <Button type="button" size="lg" onClick={() => setWalletOpen(true)} className="mt-7 w-full">
         <Wallet size={19} aria-hidden="true" />

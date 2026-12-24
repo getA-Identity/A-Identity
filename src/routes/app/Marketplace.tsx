@@ -12,6 +12,7 @@ import Ranking from '../../components/app/marketplace/Ranking'
 import TopAgents from '../../components/app/marketplace/TopAgents'
 import WorkerCatalog from '../../components/app/marketplace/WorkerCatalog'
 import {
+  PAY_LABELS,
   reviveSavedSearches,
   SORT_LABELS,
   type MarketAgent,
@@ -29,8 +30,8 @@ import { Skeleton } from '../../components/ui/skeleton'
 
 type View = 'hire' | 'house' | 'leaderboard'
 const TABS: readonly TabItem<View>[] = [
-  { id: 'hire', label: 'Hire a worker' },
-  { id: 'house', label: 'Browse agents' },
+  { id: 'hire', label: 'Hire' },
+  { id: 'house', label: 'Browse' },
   { id: 'leaderboard', label: 'Ranking' },
 ]
 
@@ -152,10 +153,10 @@ export default function Marketplace() {
   const saveCurrentSearch = () => {
     const parts = [query.trim() || 'all agents', SORT_LABELS[sort]]
     if (cats.length > 0) parts.push(cats.join('+'))
-    if (onlineOnly) parts.push('online')
-    if (pay !== 'all') parts.push(pay)
+    if (onlineOnly) parts.push('can be called')
+    if (pay !== 'all') parts.push(`paid ${PAY_LABELS[pay]}`)
     if (chainF !== 'all') parts.push(CHAIN_BY_ID[chainF as ChainId]?.shortName ?? chainF)
-    if (showAll) parts.push('with pending')
+    if (showAll) parts.push('unproved too')
     const name = parts.join(', ')
     const entry: SavedSearch = { name, query: query.trim(), sort, showAll, view, cats, online: onlineOnly, pay, chain: chainF }
     const next = [...savedSearches.filter((x) => x.name !== name), entry]
@@ -237,7 +238,7 @@ export default function Marketplace() {
       }>(res)
       if (res.status === 402) {
         setSemNote(
-          `${data.error ?? 'Free semantic searches used up.'} Resets ${data.resetsAt ? new Date(data.resetsAt).toLocaleString() : 'at UTC midnight'}. ${data.premium?.note ?? ''}`,
+          `${data.error ?? 'Your free searches of this kind are used up.'} Resets ${data.resetsAt ? new Date(data.resetsAt).toLocaleString() : 'at midnight UTC'}. ${data.premium?.note ?? ''}`,
         )
         setSemRemaining(0)
         return
@@ -383,11 +384,11 @@ export default function Marketplace() {
       } else {
         setAnchorNote((n) => ({
           ...n,
-          [agentId]: data.result?.reason ?? data.error ?? 'Could not broadcast. The server needs a funded ARC_SIGNER_KEY.',
+          [agentId]: data.result?.reason ?? data.error ?? 'Its public ID could not be written right now. Nothing was changed. Try again later.',
         }))
       }
     } catch {
-      setAnchorNote((n) => ({ ...n, [agentId]: 'Anchoring timed out. Our server may be waking up, try again in a moment.' }))
+      setAnchorNote((n) => ({ ...n, [agentId]: 'No answer came back in time. Our server may be waking up. Try again in a moment.' }))
     } finally {
       setAnchoringId(null)
     }
@@ -402,7 +403,7 @@ export default function Marketplace() {
     <AppPage
       tone="sand"
       title="Marketplace"
-      description="Hire a verified agent to do a job, or browse the agents already working on Arc."
+      description="Hire an agent to do a job, or look through the agents already working on Arc."
       actions={
         <Button asChild variant="secondary">
           <Link to="/app/agent-id">List your agent</Link>
@@ -441,7 +442,7 @@ export default function Marketplace() {
               Every agent
             </h2>
             <p className="mb-6 mt-2 max-w-[62ch] text-body text-foreground/80">
-              Follow the ones you rely on and watch what they do. KYA verified means the agent has proven control of its wallet.
+              Follow the ones you rely on and see what they do. "Wallet proved" means the agent signed for us with its own wallet. It says nothing about the quality of its work.
             </p>
 
             {error && (
@@ -467,7 +468,7 @@ export default function Marketplace() {
                   </Button>
                 }
               >
-                Be the first: register an agent, pass KYA, and it appears here with its own follower count and activity feed.
+                Be the first. Register an agent, prove its wallet, and it appears here.
               </EmptyState>
             )}
 
@@ -509,7 +510,7 @@ export default function Marketplace() {
                 onSave={saveCurrentSearch}
                 onApply={applySaved}
                 onRemove={removeSaved}
-                count={`${shown.length} of ${showAll ? counts.totalAll : counts.total} agents${!showAll && counts.totalAll > counts.total ? `. ${counts.totalAll - counts.total} pending are hidden.` : ''}`}
+                count={`${shown.length} of ${showAll ? counts.totalAll : counts.total} agents${!showAll && counts.totalAll > counts.total ? `. ${counts.totalAll - counts.total} are hidden: no proved wallet, no description, or retired.` : ''}`}
               />
             )}
 

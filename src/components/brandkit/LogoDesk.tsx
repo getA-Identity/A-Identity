@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '../ui/button'
 import { nth } from '../site/Band'
+import { Named } from '../company/Named'
 import { CHAINS } from '../../lib/chains'
 import { cn } from '../../lib/utils'
 
@@ -19,16 +20,16 @@ import { cn } from '../../lib/utils'
 const FORMS = [
   { name: 'Horizontal', on: 'light', file: '/brand/lockup-horizontal-full-ink.png', show: '/brand/lockup-horizontal-full-ink-604.webp', cls: 'max-h-20', w: 604, h: 160 },
   { name: 'Horizontal, for dark', on: 'dark', file: '/brand/lockup-horizontal-full-cream.png', show: '/brand/lockup-horizontal-full-cream-604.webp', cls: 'max-h-20', w: 604, h: 160 },
-  { name: 'Mark', on: 'light', file: '/logo/mark-1024.png', show: '/logo/mark-128.webp', cls: 'max-h-28', w: 128, h: 128 },
-  { name: 'Stacked', on: 'light', file: '/brand/lockup-vertical-full-ink.png', show: '/brand/lockup-vertical-full-ink.png', cls: 'max-h-36', w: 1000, h: 1000 },
-  { name: 'Stacked, for dark', on: 'dark', file: '/brand/lockup-vertical-full-cream.png', show: '/brand/lockup-vertical-full-cream.png', cls: 'max-h-36', w: 1000, h: 1000 },
+  { name: 'Mark', on: 'light', file: '/logo/mark-1024.png', show: '/logos/mark-256.webp', cls: 'max-h-28', w: 256, h: 256 },
+  { name: 'Stacked', on: 'light', file: '/brand/lockup-vertical-full-ink.png', show: '/logos/lockup-vertical-full-ink-400.webp', cls: 'max-h-36', w: 400, h: 417 },
+  { name: 'Stacked, for dark', on: 'dark', file: '/brand/lockup-vertical-full-cream.png', show: '/logos/lockup-vertical-full-cream-400.webp', cls: 'max-h-36', w: 400, h: 417 },
 ] as const
 
 const TINTS: readonly { key: string; name: string; hex: string }[] = [
   { key: 'ink', name: 'Ink', hex: '#192837' },
   { key: 'accent', name: 'Violet', hex: '#7342e2' },
   { key: 'cream', name: 'Cream', hex: '#f2f2ee' },
-  ...CHAINS.filter((c) => c.status === 'live').map((c) => ({ key: c.id, name: c.shortName, hex: c.color })),
+  ...CHAINS.filter((c) => c.status === 'live').map((c) => ({ key: c.id, name: c.shortName.replace(' Mainnet', ''), hex: c.color })),
 ]
 
 /** Perceived brightness: a light cut is shown on ink and a dark one on cream. */
@@ -82,6 +83,7 @@ export default function LogoDesk() {
                   aria-pressed={t.key === tint.key}
                   aria-label={t.name}
                   title={t.name}
+                  data-names={t.name === 'Robinhood Chain' || undefined}
                   className="grid h-11 w-11 cursor-pointer place-items-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-current"
                 >
                   <span className={cn('block h-7 w-7 rounded-full ring-1 ring-current/25 transition-[scale] duration-200 hover:scale-110 motion-reduce:transition-none', t.key === tint.key && 'outline-2 outline-offset-[3px] outline-current')} style={{ backgroundColor: t.hex }} />
@@ -91,7 +93,7 @@ export default function LogoDesk() {
           </ul>
           <p className="flex flex-wrap items-center gap-x-5 text-small font-medium">
             <span className="opacity-80">
-              {tint.name} <span className="font-mono text-tiny">{tint.hex}</span>
+              <Named text={tint.name} /> <span className="font-mono text-tiny">{tint.hex}</span>
             </span>
             {(['mark', 'lockup-horizontal', 'lockup-vertical'] as const).map((k) => (
               <a key={k} href={`/brand/${k}-${tint.key}.png`} download className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-current">

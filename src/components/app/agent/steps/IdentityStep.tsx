@@ -40,7 +40,7 @@ export default function IdentityStep({
     <div className="flex flex-col gap-6">
       <div className="grid gap-6 sm:grid-cols-2">
         <Field id="agent-name" label="Agent name">
-          <Input id="agent-name" placeholder="My Trading Agent" value={name} onChange={(e) => setName(e.target.value)} required />
+          <Input id="agent-name" placeholder="Invoice agent" value={name} onChange={(e) => setName(e.target.value)} required />
         </Field>
         <Field id="agent-category" label="Category">
           <select
@@ -56,7 +56,7 @@ export default function IdentityStep({
         </Field>
       </div>
 
-      <Field id="agent-desc" label="What does this agent do?" hint="At least 20 characters. Verified agents with a description appear in the marketplace.">
+      <Field id="agent-desc" label="What does this agent do?" hint="At least 20 characters. Agents that proved their wallet and have a description appear in the marketplace.">
         <Input id="agent-desc" placeholder="Shown in the marketplace" value={desc} onChange={(e) => setDesc(e.target.value)} required minLength={20} />
       </Field>
 

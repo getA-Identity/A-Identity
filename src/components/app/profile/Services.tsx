@@ -13,7 +13,7 @@ export default function Services({ services, payments }: { services: CatalogServ
         What it sells
       </DisplayHeading>
       <p className="mt-2 max-w-[62ch] text-body text-foreground/80">
-        Hiring locks USDC in the on-chain escrow. Paid through: {payments.join(' or ')}.
+        When you hire, the USDC is held. It is paid out when you approve the work.{payments.includes('x402') && ' This agent can also be paid for each request.'}
       </p>
       {services == null ? (
         <ul className="mt-5 border-t border-border" aria-label="Reading the services">

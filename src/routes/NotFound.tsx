@@ -70,7 +70,7 @@ function LineEnd() {
         ref={coin}
         type="button"
         onClick={() => void push()}
-        aria-label="Push the token off the end of the rail"
+        aria-label="Push the token over the edge"
         className="line-end-coin z-10 cursor-pointer rounded-full focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         style={{ x, y, opacity: 1 }}
       >
@@ -107,7 +107,7 @@ export default function NotFound() {
         <div className="frame grid-12 relative flex-1 lg:pointer-events-none lg:items-center">
           <div className="pb-28 pt-10 lg:pointer-events-auto lg:col-span-5 lg:col-start-8 lg:pb-32">
             <DisplayHeading size="display">There is no page here.</DisplayHeading>
-            <Lede className="mt-5">The link is out of date or has a typo in it, so the rail stops. Nothing is broken.</Lede>
+            <Lede className="mt-5">The link is old or has a typo in it. Nothing is broken.</Lede>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg">
                 <Link to="/">Go home</Link>
@@ -117,7 +117,7 @@ export default function NotFound() {
               </Button>
             </div>
             <Button asChild variant="link" className="mt-3 px-0">
-              <Link to="/faq">Read the questions</Link>
+              <Link to="/faq">Read common questions</Link>
             </Button>
           </div>
         </div>

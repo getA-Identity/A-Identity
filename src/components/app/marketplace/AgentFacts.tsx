@@ -6,7 +6,7 @@ import { cn } from '../../../lib/utils'
 import { Tag } from '../../site/Tag'
 import { ChainRow } from './AgentCardChrome'
 import { Stars } from './Stars'
-import { cheapestService, fmtUsd, type MarketAgent } from './types'
+import { cheapestService, fmtUsd, PAY_LABELS, type MarketAgent } from './types'
 
 /**
  * What the marketplace knows about one agent, as short lines with a name and a value. The row
@@ -36,24 +36,24 @@ export function AgentFacts({ a, className }: { a: MarketAgent; className?: strin
   const pct = a.feedbackBreakdown?.positivePct ?? null
   const sold = a.soldCount ?? 0
   const payments = a.payments ?? ['escrow']
-  const by = [payments.includes('escrow') && 'Escrow', payments.includes('x402') && 'x402'].filter(Boolean).join(', ')
+  const by = [payments.includes('escrow') && PAY_LABELS.escrow, payments.includes('x402') && PAY_LABELS.x402].filter(Boolean).join(', ')
   const chain = a.chain in CHAIN_BY_ID ? CHAIN_BY_ID[a.chain as ChainId] : undefined
   const lines: [string, ReactNode][] = [
     ['Rating', <Stars key="r" avg={a.feedback?.avg ?? null} count={a.feedback?.count ?? 0} size={13} />],
   ]
   if (pct != null) lines.push(['All ratings', `${pct}% positive`])
   if (sold > 0) lines.push(['Sold', String(sold)])
-  lines.push(['Reputation', `${a.reputation ? a.reputation.score : '-'} of 1000`])
+  lines.push(['Score', `${a.reputation ? a.reputation.score : '-'} of 1000`])
   lines.push(['Network', <ChainRow key="c" chains={a.chains ?? [a.chain]} />])
-  if (by) lines.push(['Paid by', by])
+  if (by) lines.push(['Paid', by])
   lines.push([
     'Wallet',
     a.walletAddress ? (
-      <span key="w" className="font-mono text-small" title={`Payable wallet${chain ? ` on ${chain.name}` : ''}: ${a.walletAddress}`}>
+      <span key="w" className="font-mono text-small" title={`It is paid at this wallet${chain ? ` on ${chain.name}` : ''}: ${a.walletAddress}`}>
         {short(a.walletAddress)}
       </span>
     ) : (
-      'None declared'
+      'None yet'
     ),
   ])
   return (
@@ -68,12 +68,12 @@ export function AgentFacts({ a, className }: { a: MarketAgent; className?: strin
   )
 }
 
-/** Whether the agent proved it controls its wallet, and whether it answers right now. */
+/** Whether the agent proved it controls its wallet, and whether it gave an address it can be called at. */
 export function AgentState({ a }: { a: MarketAgent }) {
   return (
     <>
-      <Tag tone={a.kya === 'verified' ? 'live' : 'careful'}>{a.kya === 'verified' ? 'KYA verified' : 'KYA pending'}</Tag>
-      {a.online && <Tag>Live endpoint</Tag>}
+      <Tag tone={a.kya === 'verified' ? 'live' : 'careful'}>{a.kya === 'verified' ? 'Wallet proved' : 'Wallet not proved yet'}</Tag>
+      {a.online && <Tag>Can be called directly</Tag>}
     </>
   )
 }

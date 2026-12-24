@@ -19,7 +19,7 @@ export type Example = {
 const COLS: Record<number, string> = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' }
 
 export default function Examples({
-  title = 'Or press a real one',
+  title = 'Or try a real one',
   aside,
   examples,
   active,

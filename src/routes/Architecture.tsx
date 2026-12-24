@@ -1,23 +1,27 @@
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import VerifyPayFlow from '../components/sections/VerifyPayFlow'
+import PartsList from '../components/product/PartsList'
 import StationRail from '../components/product/StationRail'
-import { Band, BandHead } from '../components/site/Band'
+import { Band, BandHead, nth, Split } from '../components/site/Band'
 import { CodeBlock } from '../components/site/CodeBlock'
 import { Figures } from '../components/site/Figures'
+import { Fold, Folds } from '../components/site/Fold'
 import { StandingObject } from '../components/site/ObjectPicture'
 import PageStage from '../components/site/PageStage'
 import { Rail } from '../components/site/Rail'
+import { Tag } from '../components/site/Tag'
 import { DisplayHeading } from '../components/ui/display'
 import { DOCS_URL } from '../lib/brand'
 import { usePageMeta } from '../lib/head'
 
 /**
- * /architecture: how one payment goes through the system.
+ * /architecture: how one payment goes through the system, for a buyer who wants to know.
  *
  * The page is one picture you can work: a payment with four stations (components/product/
- * StationRail). Under it is what the same thing looks like to a developer, seven example
- * payments with their three kinds of ending, and the numbers, each of which can be checked.
+ * StationRail). Under it are seven example payments with their three kinds of ending, what each
+ * of the three answers means, and the numbers. The parts, the standards and the shape of a call
+ * stand behind the one fold for developers.
  */
 
 /** The shape of one paid call. It names no address and no real agent. */
@@ -36,57 +40,58 @@ const CALL = `POST /tools/risk_check  { "agentId": "0x..." }
 // while the registry carried seven identity chains, which is the drift class this page is
 // otherwise about.
 const STATS = [
-  { k: '120', v: 'real x402 settlements', mono: 'on X Layer, a fixed record' },
-  { k: '2853', v: 'unit tests, green', mono: 'the same result on every run' },
-  { k: '7', v: 'services, one free', mono: '$0 to $0.01 a call' },
-  { k: '8', v: 'chains read live', mono: 'ERC-8004 registries' },
+  { k: '120', v: 'payments on X Layer', mono: 'a closed record, all from our own buyer wallet' },
+  { k: '2853', v: 'automatic tests', mono: 'all passed' },
+  { k: '7', v: 'checks, one of them free', mono: '$0 to $0.01 for each' },
+  { k: '8', v: 'networks read live', mono: 'public lists of agents' },
 ]
+
+/** What each answer means. The lines are the ones in mcp/src/asp/risk.ts, in plain words. */
+const ANSWERS = [
+  { says: 'OK to pay', tag: 'live', text: 'The receiver is on a public list, proved that it controls its wallet, and has a score of 500 or more.' },
+  { says: 'Be careful', tag: 'careful', text: 'We know nothing about the receiver, or not enough, or the amount is large. The payment waits for a person, unless your rule says otherwise.' },
+  { says: "Don't pay", tag: 'stop', text: 'We hold evidence against the receiver, or we could not read our record and stay strict. The reasons say which.' },
+] as const
 
 const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
 
 export default function Architecture() {
   usePageMeta({
-    title: 'Architecture · A-Identity',
-    description:
-      'How the system fits together: ERC-8004 identity, three layers of spend enforcement, the payment rails an agent can settle on, and cross-chain USDC underneath.',
+    title: 'How it is built · A-Identity',
+    description: 'One payment goes through four stations: who gets the money, your limits, the payment and the receipt. See what happens at each one, and what can stop it.',
     canonical: 'https://a-identity.xyz/architecture',
   })
 
   return (
     <ThemeScope className="min-h-screen">
       <main>
-        <PageStage tone="violet" title="One payment, four stations." lede="Verify first, then pay. Press a station to see what happens there." prop={{ object: 'agent' }} />
+        <PageStage tone="violet" title="One payment, four stations." lede="First the check, then the payment. Press a station to see what happens there." prop={{ object: 'agent' }} />
 
         <Band tone="ink" label="The four stations of a payment">
           <StationRail />
         </Band>
 
-        <Band tone="white">
-          <div className="grid-12 items-center">
-            <div className="lg:col-span-5">
-              <DisplayHeading>What a developer sees.</DisplayHeading>
-              <div className="mt-6 max-w-[52ch] space-y-4 text-body text-foreground/80">
-                <p>A buyer calls a paid tool on Arc Mainnet, gets a 402 with the price, pays in USDC without gas, and gets an answer with its reasons. Fixed rules decide it.</p>
-                <p>
-                  A counterparty we hold evidence against is denied before any money moves, and so is one where we could not read our record, with reasons that say which. One we know nothing about gets WARN, which holds the payment for a person.
-                </p>
-                <p>
-                  You can use it as{' '}
-                  <a href={`${DOCS_URL}/developers/sdk`} target="_blank" rel="noopener noreferrer" className={link}>
-                    an SDK
-                  </a>{' '}
-                  or as an MCP server.
-                </p>
-              </div>
-            </div>
-            <CodeBlock title="One paid check" note="Example, made-up data. It shows the shape, it is not a recorded run." code={CALL} className="rise lg:col-span-7" />
-          </div>
-        </Band>
-
         <VerifyPayFlow />
 
+        <Band tone="white">
+          <Split title="What each answer means." lede="We give the answer and the reason. Your rule decides what happens.">
+            <dl className="border-t border-border">
+              {ANSWERS.map((a, i) => (
+                <div key={a.says} className="rise grid gap-x-[var(--gap)] gap-y-3 border-b border-border py-7 sm:grid-cols-[9rem_minmax(0,1fr)]" style={nth(i)}>
+                  <dt>
+                    <Tag tone={a.tag} className="text-small">
+                      {a.says}
+                    </Tag>
+                  </dt>
+                  <dd className="max-w-[56ch] text-body text-foreground/85">{a.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </Split>
+        </Band>
+
         <Band stand>
-          <BandHead title="Numbers you can check." lede="The check is sold per call, as six paid tools and one free one, so any agent can put it in front of its own payments." />
+          <BandHead title="Numbers you can check." lede="Checks are sold one at a time. Six kinds are paid and one is free." />
           <Figures label="Numbers you can check" items={STATS.map((s) => ({ value: s.k, label: s.v, note: s.mono }))} />
         </Band>
 
@@ -95,7 +100,7 @@ export default function Architecture() {
             <div className="lg:col-span-6 lg:pb-[var(--band)]">
               <DisplayHeading>A person keeps the last word.</DisplayHeading>
               <p className="mt-5 max-w-[46ch] text-lead text-foreground/80">
-                Anything that holds a key, deploys a contract or moves real value waits for a person. Agents act inside the limits you set.
+                Anything that holds a key, sets up a vault or moves real money waits for a person. Agents act inside the limits you set.
               </p>
             </div>
             <div className="rise max-lg:ml-auto max-lg:w-3/5 lg:col-span-6">
@@ -104,8 +109,34 @@ export default function Architecture() {
           </div>
           <Rail height={24} className="rail-bleed" />
         </Band>
+
+        <Band tone="white" size="tight" label="For developers">
+          <div data-dev>
+            <Folds>
+              <Fold title="For developers" className="[&>div]:max-w-none [&>div]:pr-0">
+                <div className="grid-12 items-start pb-10">
+                  <div className="max-w-[52ch] space-y-4 lg:col-span-5">
+                    <p>A buyer calls a paid tool on Arc Mainnet, gets a 402 with the price, pays in USDC without gas, and gets an answer with its reasons. Fixed rules decide it.</p>
+                    <p>
+                      A counterparty we hold evidence against is denied before any money moves, and so is one where we could not read our record, with reasons that say which. One we know nothing about gets WARN, which holds the payment for a person.
+                    </p>
+                    <p>
+                      You can use it as{' '}
+                      <a href={`${DOCS_URL}/developers/sdk`} target="_blank" rel="noopener noreferrer" className={link}>
+                        an SDK
+                      </a>{' '}
+                      or as an MCP server. The 120 payments are x402 settlements, and the 8 networks are the ERC-8004 registries we read.
+                    </p>
+                  </div>
+                  <CodeBlock title="One paid check" note="Example, made-up data. It shows the shape, it is not a recorded run." code={CALL} className="lg:col-span-7" />
+                </div>
+                <PartsList />
+              </Fold>
+            </Folds>
+          </div>
+        </Band>
       </main>
-      <SiteFooter call={{ title: 'See it on a real agent.', text: 'Live reads, free, no account.', to: '/explorer', label: 'Look one up' }} />
+      <SiteFooter call={{ title: 'Put this check in your product.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
 }

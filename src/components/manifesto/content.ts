@@ -1,6 +1,9 @@
 /**
- * The manifesto's copy, kept apart from the components that lay it out so the same words
- * reach the diagram, the phone list and the table without drifting between them.
+ * The words of the page "Who we are", kept apart from the components that lay them out.
+ *
+ * Every idea is here twice. What a visitor reads is plain: it says what happens. The exact wording,
+ * with the standard and the part of the product behind it, stands in `exact`, `MECHANISMS` and
+ * the table, and the page shows those behind its one fold for developers. Change both together.
  *
  * Two rules shaped the landscape rows. Every cell states only what was read from the
  * source it cites, on the date given in SOURCES; a cell that says "not stated" means the
@@ -9,131 +12,126 @@
  * anyone's revenue or share, including ours.
  */
 
-export const REVISED = '2026-10-22'
+/** The day the words of the page were last changed. */
+export const REVISED = '2026-12-24'
+/** The day every source under the landscape was read. Rewording the page does not move it. */
+export const SOURCES_READ = '2026-10-22'
 
 export type Pillar = {
-  n: string
-  title: string
   question: string
-  /** The product noun the pillar becomes. */
-  mechanism: string
-  /** One sentence for the stacked list on phones. */
+  /** What answers the question, two or three words. */
+  answer: string
   line: string
 }
 
 export const PILLARS: readonly Pillar[] = [
   {
-    n: '01',
-    title: 'Identity',
-    question: 'Who is the agent?',
-    mechanism: 'Passport',
-    line: 'A verifiable passport, read live from a registry, not a name typed into a form.',
+    question: 'Who is it?',
+    answer: 'A public ID',
+    line: 'We look it up in a public list when you ask. A name typed into a form is not enough.',
   },
   {
-    n: '02',
-    title: 'Authority',
-    question: 'On whose behalf?',
-    mechanism: 'Mandate',
-    line: 'A human sets the mandate. The agent inherits it and cannot widen it.',
+    question: 'Who does it act for?',
+    answer: "A person's word",
+    line: 'A person says what the agent may do. The agent cannot give itself more.',
   },
   {
-    n: '03',
-    title: 'Boundaries',
-    question: 'What may it do?',
-    mechanism: 'Policy',
-    line: 'Caps, an allowlist and a freeze switch, enforced where the money sits.',
+    question: 'How far may it go?',
+    answer: 'Your limits',
+    line: 'An amount per day, an approved list and a stop button, kept where the money is.',
   },
   {
-    n: '04',
-    title: 'Accountability',
-    question: 'What survives?',
-    mechanism: 'Receipt',
-    line: 'A receipt and a provenance record, so responsibility outlives the moment.',
+    question: 'What is left to show?',
+    answer: 'A receipt',
+    line: 'Who paid, who got the money and when. It is still there when the payment is long over.',
   },
 ]
 
 export const GATE = {
-  label: 'The gate',
-  allow: 'ALLOW continues to settlement.',
-  warn: 'WARN waits for a human to approve.',
-  deny: 'DENY signs nothing, and says why.',
-  loop: 'Receipts feed the trust graph. The next check reads them.',
+  label: 'The check',
+  allow: 'The payment can go ahead.',
+  warn: 'A person takes a look first.',
+  deny: 'Nothing is signed, and you read why.',
+  loop: 'Every receipt counts the next time we are asked.',
 } as const
 
-export type Principle = { n: string; law: string; why: string; product: string }
+/** `product` is what a visitor reads under the law, `exact` the same fact in its technical words. */
+export type Principle = { law: string; why: string; product: string; exact: string }
 
 export const PRINCIPLES: readonly Principle[] = [
   {
-    n: '01',
-    law: 'Identity must be verifiable.',
-    why: 'A claim of identity that nobody can check is a costume, and software wears costumes well.',
-    product:
+    law: 'An agent must prove who it is.',
+    why: 'A name that anyone can type proves nothing.',
+    product: 'We read its public ID at the moment you ask. An identity check proves that it controls the wallet it pays from.',
+    exact:
       'An ERC-8004 passport read live from the registry, plus KYA, which proves the agent controls the wallet it pays from.',
   },
   {
-    n: '02',
-    law: 'Authority must be explicit.',
-    why: 'Acting for someone is a mandate, not an assumption. A mandate can be read, and read back.',
-    product:
+    law: 'It must be clear who it acts for.',
+    why: 'Acting for somebody is a task you were given, not a guess.',
+    product: 'In a vault, a locked box that keeps your limits, the owner sets the rules and the agent can only pay inside them. Only the owner can pay past them, and the receipt says so.',
+    exact:
       'The vault separates an owner role from an operator role. The owner sets and signs the policy; the operator key may only pay inside it, and a payment past the caps reverts on-chain. Only the owner can pay past them, and the receipt says so.',
   },
   {
-    n: '03',
-    law: 'Permission must have boundaries.',
-    why: 'Open-ended permission is a key left in the door. A boundary is what makes delegation safe to give.',
-    product:
+    law: 'Every permission has a limit.',
+    why: 'Permission without a limit is a key left in the door.',
+    product: 'An amount per day, an amount that needs no approval, an approved list and a stop button. Our service, the vault and the wallet check of Circle each look at them.',
+    exact:
       'Daily caps, an auto-approve line, payee allowlists and freeze, enforced in the server pre-check, the on-chain vault and the Circle wallet screening.',
   },
   {
-    n: '04',
-    law: 'Humans must retain meaningful control.',
-    why: 'Autonomy is delegated. What is delegated can be paused, narrowed or taken back, by a person, at any time.',
+    law: 'A person stays in control.',
+    why: 'What you hand over, you can pause, narrow or take back at any time.',
     product:
+      'The owner can stop the agent, pay past a limit, take the money out and change the limits. With real money on Stellar, and in every vault set up on our Arc page, the owner signs from their own wallet. The vaults we set up ourselves on Arc, Robinhood Chain and Arbitrum One are retired and not ours any more: on 2026-11-11 we retired the wallet that owns them.',
+    exact:
       'The owner freezes, overrides, withdraws and resets limits. On Stellar pubnet the console prepares those calls for the owner to sign from their own wallet, so the server never holds that key; an Arc Mainnet vault deployed from /app/vault/arc is owned by the wallet that deployed it; the EVM mainnet vaults we deployed ourselves are owned by the former operating wallet, an address A-Identity retired on 2026-11-11, so those vaults are retired and not ours any more, and the proof pages say so.',
   },
   {
-    n: '05',
-    law: 'Actions must be attributable.',
-    why: 'Every action should answer three questions afterwards: who did it, for whom, and under which mandate.',
-    product:
+    law: 'Every payment has a name on it.',
+    why: 'Afterwards you can say who did it, for whom and on whose word.',
+    product: 'The receipt shows who paid and who got the money. Payments from our own wallets are labelled as ours, so a test never looks like a customer.',
+    exact:
       'Each settlement is a transaction hash with a payer and a payee. The provenance ledger labels our own payers internal, so a demo never reads as demand.',
   },
   {
-    n: '06',
-    law: 'Trust must be contextual.',
-    why: 'The same agent deserves a different answer for a cent than for a thousand dollars, and for a stranger than for a known payee.',
-    product:
+    law: 'The answer depends on the payment.',
+    why: 'A cent to somebody you know is not a thousand dollars to a stranger.',
+    product: "We look at the amount, the receiver and your rule. You get OK to pay, Be careful or Don't pay, with the reasons.",
+    exact:
       'The pre-action check answers ALLOW, WARN or DENY against the amount, the payee and the policy, with the reasons attached.',
   },
   {
-    n: '07',
-    law: 'Autonomy must not remove accountability.',
-    why: 'Speed is not an excuse. The record has to be as fast as the act, or the act should wait.',
-    product:
+    law: 'Being fast is no excuse.',
+    why: 'The record has to be as quick as the payment, or the payment should wait.',
+    product: 'We call nothing paid until its receipt shows the money arriving. What we cannot prove, we call not proven.',
+    exact:
       'Nothing is marked settled without a receipt carrying a matching transfer log. A payment we cannot prove is reported unproven.',
   },
   {
-    n: '08',
-    law: 'Trust should be portable.',
-    why: 'A reputation locked inside one platform is a hostage, not an asset. It should travel with the agent.',
-    product:
+    law: 'A good name goes with the agent.',
+    why: 'A record that is locked inside one company helps nobody else.',
+    product: 'The score runs from 0 to 1000. It comes from public payments, checks and time. The same facts give the same score, whoever works it out.',
+    exact:
       'A deterministic 0 to 1000 score computed from on-chain settlements, validation and tenure. Same inputs, same number, for anyone who recomputes it.',
   },
   {
-    n: '09',
-    law: 'Infrastructure should remain interoperable.',
-    why: 'No single vendor should own the right to act. Standards outlive products, and so should the standing of an agent.',
-    product:
+    law: 'The rules stay open.',
+    why: 'No single company should own the right to act.',
+    product: 'We use open standards for the ID, for the payment and for the way an agent connects. A new network joins without rebuilding the product.',
+    exact:
       'ERC-8004 for identity, x402 for payment, MCP for connection. A chain joins by declaring one registry entry, not by a rewrite.',
   },
   {
-    n: '10',
-    law: 'Complexity should remain invisible.',
-    why: 'The safeguards should cost the user one decision, not a course. Safety that is hard to use gets switched off.',
-    product: 'One rule for a buyer: verify first, then pay. One pre-check call returns the verdict and the reasons.',
+    law: 'It has to be simple.',
+    why: 'A check that is hard to use gets switched off.',
+    product: 'One rule: check first, then pay. One question brings back the answer and the reasons.',
+    exact: 'One rule for a buyer: verify first, then pay. One pre-check call returns the verdict and the reasons.',
   },
 ]
 
+/** The five parts of the product the page speaks about, with the standard behind each. */
 export type Mechanism = { principle: string; mechanism: string; gloss: string; standard: string }
 
 export const MECHANISMS: readonly Mechanism[] = [
@@ -176,6 +174,8 @@ export const MECHANISMS: readonly Mechanism[] = [
 
 export type LandscapeRow = {
   name: string
+  /** Who stands behind it, short, for the reader who does not open the table. */
+  short: string
   who: string
   identity: string
   limits: string
@@ -186,14 +186,21 @@ export type LandscapeRow = {
   ours?: boolean
 }
 
-export type LandscapeGroup = { label: string; rows: readonly LandscapeRow[] }
+export type LandscapeGroup = {
+  label: string
+  /** The group in plain words: a name, and what everybody in it works on. */
+  plain: { label: string; what: string }
+  rows: readonly LandscapeRow[]
+}
 
 export const LANDSCAPE: readonly LandscapeGroup[] = [
   {
     label: 'Card networks',
+    plain: { label: 'Card networks', what: 'How a shop recognises an agent that pays by card.' },
     rows: [
       {
         name: 'Visa Trusted Agent Protocol',
+        short: 'Visa',
         who: 'Visa, developed with Cloudflare; part of Visa Intelligent Commerce.',
         identity:
           'Signed HTTP requests: RFC 9421 HTTP Message Signatures, aligned with Web Bot Auth, verified by the merchant against the public key of a Visa-approved agent.',
@@ -206,6 +213,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
       },
       {
         name: 'Mastercard Agent Pay',
+        short: 'Mastercard',
         who: 'Mastercard.',
         identity: 'Card credential: Agentic Tokens, built on card tokenization.',
         limits: 'A controls layer inside the Agent Pay Trust Framework, beside identity, intent, execution and intelligence.',
@@ -218,9 +226,11 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
   },
   {
     label: 'Platform protocols',
+    plain: { label: 'Platforms', what: 'How an agent shows what its customer allowed it to buy.' },
     rows: [
       {
         name: 'Agent Payments Protocol (AP2)',
+        short: 'Google',
         who: 'Google, donated to the FIDO Alliance.',
         identity:
           'Signed verifiable digital credentials called mandates, chained into an audit trail. Checkout and Payment mandates, each with an open and a closed stage.',
@@ -231,6 +241,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
       },
       {
         name: 'Agentic Commerce Protocol (ACP)',
+        short: 'Stripe and OpenAI',
         who: 'Stripe and OpenAI.',
         identity:
           'Platform account plus a Shared Payment Token that Stripe issues after the buyer pays; the agent never handles the card credential.',
@@ -241,6 +252,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
       },
       {
         name: 'Verifiable Intent',
+        short: 'Mastercard and Google',
         who: 'Mastercard and Google.',
         identity: 'A tamper-resistant record of what the user authorized, compatible with AP2.',
         limits: 'Records the authorization; the limit lives in the protocol it rides on.',
@@ -253,9 +265,11 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
   },
   {
     label: 'Open rails',
+    plain: { label: 'Open ways to pay', what: 'How an agent pays a small amount for one thing at a time.' },
     rows: [
       {
         name: 'x402',
+        short: 'Coinbase and the Linux Foundation',
         who: 'Incubated at Coinbase; now the x402 Foundation under the Linux Foundation, whose premier members include AWS, American Express, Cloudflare, Coinbase, Google, Mastercard, Shopify, the Solana Foundation, Stripe and Visa.',
         identity: 'A wallet signature on a payment authorization that answers an HTTP 402.',
         limits: 'None in the protocol beyond the amount signed for one call.',
@@ -265,6 +279,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
       },
       {
         name: 'Circle Gateway Nanopayments and Arc',
+        short: 'Circle',
         who: 'Circle.',
         identity:
           'A wallet signature: the buyer signs an EIP-3009 authorization against a non-custodial Gateway deposit. Works with x402 and plain HTTP 402.',
@@ -275,6 +290,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
       },
       {
         name: 'Cloudflare Web Bot Auth and pay per crawl',
+        short: 'Cloudflare',
         who: 'Cloudflare.',
         identity:
           'Ed25519 keys published in a well-known directory; each request signed with HTTP Message Signatures and verified after registration with Cloudflare.',
@@ -285,6 +301,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
       },
       {
         name: 'Stellar: x402 and MPP',
+        short: 'Stellar',
         who: 'Documented by Stellar; the MPP SDKs are maintained by Stripe and Tempo Labs.',
         identity:
           'The signer of a Soroban authorization entry (x402, through a facilitator) or an MPP credential bound to a challenge.',
@@ -295,6 +312,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
       },
       {
         name: 'Algorand: x402 through the GoPlausible facilitator',
+        short: 'GoPlausible on Algorand',
         who: 'GoPlausible. Announced on the Algorand Foundation blog, not operated by the Foundation.',
         identity: 'The signer of an atomic transaction group carrying a USDC transfer.',
         limits: 'None in the protocol; the facilitator sponsors fees.',
@@ -306,9 +324,11 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
   },
   {
     label: 'Registries and credentials',
+    plain: { label: 'Public IDs', what: 'How an agent carries proof of who it is.' },
     rows: [
       {
         name: 'ERC-8004 Trustless Agents',
+        short: 'The Ethereum community',
         who: 'An Ethereum ERC by De Rossi, Crapis, Ellis and Reppel; registries deployed per chain as singletons.',
         identity:
           'On-chain registry: an ERC-721 agent id resolving to a registration file, with reputation and validation registries beside it.',
@@ -320,6 +340,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
       },
       {
         name: 'KYA-OS',
+        short: 'Vouched',
         who: 'Donated by Vouched to the Decentralized Identity Foundation.',
         identity: 'Decentralized identifiers and verifiable credentials, with delegation as scoped, tamper-evident credentials.',
         limits: 'Scope inside the delegation credential.',
@@ -329,6 +350,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
       },
       {
         name: 'KYAPay Token',
+        short: 'Skyfire',
         who: 'Skyfire Systems, as an individual IETF Internet-Draft.',
         identity:
           'JWT tokens naming the human principal, the agent platform and the agent, optionally bound to the key of the agent.',
@@ -345,6 +367,7 @@ export const LANDSCAPE: readonly LandscapeGroup[] = [
 export function ourRow(counts: { live: number; beta: number }): LandscapeRow {
   return {
     name: 'A-Identity',
+    short: 'A-Identity',
     who: 'A-Identity, open source. Composes ERC-8004, x402 and MCP rather than replacing them.',
     identity:
       'An ERC-8004 passport plus KYA, read live on-chain and scored into a deterministic 0 to 1000 reputation.',
@@ -359,7 +382,7 @@ export function ourRow(counts: { live: number; beta: number }): LandscapeRow {
 
 export type Source = { org: string; title: string; date?: string; href: string }
 
-/** Numbered in the order the rows cite them. Every entry was read on REVISED. */
+/** Numbered in the order the rows cite them. Every entry was read on SOURCES_READ. */
 export const SOURCES: readonly Source[] = [
   {
     org: 'Visa',
@@ -487,27 +510,35 @@ export const SOURCES: readonly Source[] = [
   },
 ]
 
-export type Refusal = { title: string; enforced: string }
+export type Refusal = { title: string; enforced: string; exact: string }
 
 export const REFUSALS: readonly Refusal[] = [
   {
-    title: 'No autonomous key custody.',
+    title: 'We do not take your keys.',
     enforced:
-      'Keys are user-held or gated behind a credential the operator sets; a missing credential is a labeled no-op, never a mock that looks real. Where a vault is owner-signed, Stellar pubnet today, the server never sees that key; where it is not, the ledger names the server wallet as owner.',
+      'A key stays with its owner, or somebody has to add it on purpose. If a key is missing, the product says so and does nothing. Where our own server owns a vault, the public record names our wallet as its owner.',
+    exact:
+      'No autonomous key custody. Keys are user-held or gated behind a credential the operator sets; a missing credential is a labeled no-op, never a mock that looks real. Where a vault is owner-signed, Stellar pubnet today, the server never sees that key; where it is not, the ledger names the server wallet as owner.',
   },
   {
-    title: 'No agent moves value beyond the caps a human set.',
+    title: 'No agent goes past the limits a person set.',
     enforced:
-      'The server pre-check refuses first. The vault reverts an agent payment past the caps whatever the server said, and the only key that can pay past them belongs to the owner, on the record. The Circle wallet screening is the third gate.',
+      'Our service says no first. The vault says no as well, whatever our service said. The only key that can pay past the limits belongs to the owner, and the record shows it. Then comes the wallet check of Circle.',
+    exact:
+      'No agent moves value beyond the caps a human set. The server pre-check refuses first. The vault reverts an agent payment past the caps whatever the server said, and the only key that can pay past them belongs to the owner, on the record. The Circle wallet screening is the third gate.',
   },
   {
-    title: 'No claim of settlement without a receipt.',
+    title: 'We never say paid without a receipt.',
     enforced:
-      'A payment counts only once its receipt carries the matching transfer log. Until then it is reported as unproven, and nothing on the site calls it settled.',
+      'A payment counts once its receipt shows the money arriving. Until then we call it not proven, and nothing on this site calls it paid.',
+    exact:
+      'No claim of settlement without a receipt. A payment counts only once its receipt carries the matching transfer log. Until then it is reported as unproven, and nothing on the site calls it settled.',
   },
   {
-    title: 'No number on the site that cannot be reproduced from a live read.',
+    title: 'No number that you could not check yourself.',
     enforced:
-      'Counters are read from the settlement logs on every request, our own payers are labeled internal, and a zero is published as a zero rather than dressed up.',
+      'Every count is read from the public payment records when it is asked for. Our own payments are labelled as ours, and a zero is shown as a zero.',
+    exact:
+      'No number on the site that cannot be reproduced from a live read. Counters are read from the settlement logs on every request, our own payers are labeled internal, and a zero is published as a zero rather than dressed up.',
   },
 ]

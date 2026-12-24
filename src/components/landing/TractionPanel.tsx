@@ -71,10 +71,10 @@ export default function TractionPanel() {
 
   const words = {
     title: 'The limits, at work.',
-    lede: 'Owners set limits, and our policy engine checks every payment that goes through us against them. These are its real decisions so far, not a forecast.',
+    lede: 'Owners set the limits. We hold every payment that goes through us against them. These are the real answers so far, not a forecast.',
     aside: status && (
       <Tag tone={status.enforcing ? 'live' : 'stop'}>
-        {status.enforcing ? 'Enforcing now' : 'Not enforcing'}, {status.vectors.filter((v) => v.pass).length} of {status.vectors.length} live tests pass
+        {status.enforcing ? 'Limits are on' : 'Limits are off'}, {status.vectors.filter((v) => v.pass).length} of {status.vectors.length} live tests pass
       </Tag>
     ),
   }
@@ -82,8 +82,8 @@ export default function TractionPanel() {
     <Folds>
       <Fold title="How these are counted">
         <p>
-          Stopped is USD of intended action the policy refused. It is protected value, not revenue. Totals only: nothing here identifies an agent, an owner, a holding or an individual amount.
-          {(t?.ci.checks ?? 0) > 0 && ` Our own monitoring (${t?.ci.checks} canary checks) is left out of every number above.`}
+          Stopped is the money in actions the limits turned down. It is protected money, not our revenue. These are totals only: nothing here shows an agent, an owner, what anyone holds or a single amount.
+          {(t?.ci.checks ?? 0) > 0 && ` Our own daily tests (${t?.ci.checks} of them) are left out of every number above.`}
         </p>
         {surfaces.length > 0 && <p className="mt-3">By kind of action: {surfaces.map(([s, n]) => `${s} ${n.toLocaleString('en-US')}`).join(', ')}.</p>}
         {(t?.overrideAttempts ?? 0) > 0 && (
@@ -99,9 +99,9 @@ export default function TractionPanel() {
     return (
       <Band tone="ink">
         <BandHead {...words} />
-        <Notice title="The engine is live, and no policy decisions have been recorded yet.">
-          Numbers appear here once agents start asking for verdicts. We would rather show none than invent any.
-          {t ? ` ${t.registeredAgents} agent${t.registeredAgents === 1 ? '' : 's'} registered so far, which is not the same as traction.` : ''}
+        <Notice title="The limits are live, and no answer has been recorded yet.">
+          Numbers appear here once agents start to ask. We would rather show none than invent any.
+          {t ? ` ${t.registeredAgents} agent${t.registeredAgents === 1 ? ' is' : 's are'} registered so far, which does not mean that they are in use.` : ''}
         </Notice>
         <div className="mt-[var(--head)]">{counted}</div>
       </Band>
@@ -112,11 +112,11 @@ export default function TractionPanel() {
       <Band tone="ink" stand>
         <BandHead {...words} />
         <Figures
-          label="Guardrail numbers"
+          label="The limits in numbers"
           items={[
-            { value: usd(t.protectedNotionalUsd), label: 'stopped', note: 'action the policy refused, not revenue', tone: 'accent' },
-            { value: t.checks.toLocaleString('en-US'), label: t.checks === 1 ? 'decision' : 'decisions', note: `for ${t.activeAgents} active agent${t.activeAgents === 1 ? '' : 's'}` },
-            { value: `${pct(t.warn, t.checks)}%`, label: 'needed a person', note: `${t.warn.toLocaleString('en-US')} paused for approval` },
+            { value: usd(t.protectedNotionalUsd), label: 'stopped', note: 'turned down by the limits, not our revenue', tone: 'accent' },
+            { value: t.checks.toLocaleString('en-US'), label: t.checks === 1 ? 'answer' : 'answers', note: `for ${t.activeAgents} active agent${t.activeAgents === 1 ? '' : 's'}` },
+            { value: `${pct(t.warn, t.checks)}%`, label: 'needed a person', note: `${t.warn.toLocaleString('en-US')} waited for a yes` },
             { value: `${pct(t.deny, t.checks)}%`, label: 'refused', note: `${t.deny.toLocaleString('en-US')} of ${t.checks.toLocaleString('en-US')}` },
           ]}
         />

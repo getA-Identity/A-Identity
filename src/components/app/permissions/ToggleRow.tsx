@@ -55,7 +55,7 @@ function Toggle({
         {on ? 'On' : 'Off'}
       </span>
       <span aria-hidden="true" className={`relative h-8 w-[54px] rounded-full transition-colors duration-150 ${on ? (danger ? 'bg-danger' : 'bg-accent') : 'bg-foreground/30 group-hover:bg-foreground/40'}`}>
-        <span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-[#fff] transition-transform duration-200 ease-[var(--ease-enter)] motion-reduce:transition-none ${on ? 'translate-x-[22px]' : ''}`} />
+        <span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-white transition-transform duration-200 ease-[var(--ease-enter)] motion-reduce:transition-none ${on ? 'translate-x-[22px]' : ''}`} />
       </span>
     </button>
   )

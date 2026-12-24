@@ -1476,7 +1476,7 @@ test('with the flow log down, every number that overcount reaches says so, by a 
   assert.match(page, /const met = metric\.count >= metric\.target && !metric\.mayIncludeTeamKeys/)
   assert.match(page, /After the program: \{countLabel\(after\)\}/)
   // The cell that has no count label says it in its caption.
-  assert.match(page, /caption=\{external\.mayIncludeTeamKeys \? 'Wallets A-Identity does not control, and possibly the agent key of a vault labeled team, or of the launch-day vault, until the flow log answers\.'/)
+  assert.match(page, /caption=\{external\.mayIncludeTeamKeys \? 'Wallets we do not control\. Until our other list answers, one of our own could be among them\.'/)
   // The banner: what a settlement log holds is missing from every number, and what the flow log holds is flows.
   assert.match(page, /The \{settlementLogsDown\.join\(' and '\)\} log could not be read on this request, so what it holds is missing from every number below until it answers\./)
   assert.match(page, /The verify-then-pay flow log could not be read on this request, so the flows it holds are missing from the flow and refusal counts below until it answers\./)
@@ -1955,7 +1955,7 @@ test('the headline splits our own payments from others, from the same helper on 
   assert.match(page, /sales\.split\?\.internalUsd != null \? `: \$\$\{sales\.split\.internalUsd\} from our own wallets, \$\$\{sales\.split\.externalUsd\} from other wallets` : ''/)
   assert.match(page, /split: totals\?\.split \?\? null,/)
   const arcPage = readFileSync(new URL('../../src/routes/Arc.tsx', import.meta.url), 'utf8')
-  assert.match(arcPage, /paid checks settled in production: \$\{paidChecks\.split\.internal\} from our own wallets, \$\{paidChecks\.split\.external\} from other wallets/)
+  assert.match(arcPage, /checks paid with real money: \$\{paidChecks\.split\.internal\} from our own wallets, \$\{paidChecks\.split\.external\} from other wallets/)
 })
 
 test('the own-rail headline counts ours as the rest of the settled rows, and says nothing when the log cannot say', async () => {
@@ -1978,18 +1978,18 @@ test('the rail page renders each guarded claim under its own condition only', ()
   const page = CHAIN_PROOF()
   // The testnet chip is on both places a network's status shows, and the old green chip is left only inside NetworkChip.
   assert.match(page, /\{liveNet && <NetworkChip net=\{liveNet\} \/>\}/)
-  assert.match(page, /\n {24}<NetworkChip net=\{net\} \/>\n/)
-  assert.equal(page.split("<Chip tone={net.status === 'live' ? 'ok' : 'warn'}>{net.status}</Chip>").length - 1, 1, 'only inside NetworkChip')
+  assert.match(page, /\n {22}<NetworkChip net=\{net\} \/>\n/)
+  assert.equal(page.split("<Chip tone={net.status === 'live' ? 'ok' : 'warn'}>{net.status === 'live' ? 'real money' : net.status}</Chip>").length - 1, 1, 'only inside NetworkChip')
   assert.doesNotMatch(page, /liveNet\.status === 'live'/)
   // The caveats and the headline split each render on their own condition, with nothing in front of it.
-  assert.match(page, /\n {10}\{proof && proof\.networks\.some\(\(n\) => n\.caveats\.length > 0\) && \(\n/)
+  assert.match(page, /\n {8}\{proof && proof\.networks\.some\(\(n\) => n\.caveats\.length > 0\) && \(\n/)
   assert.match(page, /\n {18}\{sales && !sales\.allInternal && sales\.count && sales\.split \? `: \$\{sales\.split\.internal\} from our own wallets, \$\{sales\.split\.external\} from other wallets` : ''\}\n/)
   assert.match(page, /\n {18}\{sales && !sales\.allInternal && sales\.split\?\.internalUsd != null \? `: \$\$\{sales\.split\.internalUsd\} from our own wallets, \$\$\{sales\.split\.externalUsd\} from other wallets` : ''\}\n/)
 })
 
 test('the rail page says what it is: a testnet is not green, caveats are in the open, and the first paint claims no outage', () => {
   const page = CHAIN_PROOF()
-  assert.match(page, /isTestnet\(net\) \? <Chip tone="warn">testnet<\/Chip>/)
+  assert.match(page, /isTestnet\(net\) \? <Chip tone="warn">test money<\/Chip>/)
   assert.match(page, /const isTestnet = \(net: Network\) => CHAINS\.find\(\(c\) => c\.caip2 === net\.caip2\)\?\.testnet \?\? false/)
   assert.match(page, /proof\?\.networks\.find\(\(n\) => n\.status === 'live' && !isTestnet\(n\)\)/, 'the summary chip does not settle on a testnet either')
   // Caveats are rendered outside the folded ledger, for every network, and the old no-render comment is gone.
@@ -1999,12 +1999,12 @@ test('the rail page says what it is: a testnet is not green, caveats are in the 
   assert.doesNotMatch(page, /intentionally not rendered/)
   // Copy that used to overclaim.
   assert.doesNotMatch(page, /Click any number/)
-  assert.match(page, /Open a transaction link on this page to see it on-chain\./)
+  assert.match(page, /Every payment with a receipt links to the network's own public record\./)
   assert.doesNotMatch(page, /re-read live from the chain on each load\.'/, 'the description does not promise every transaction')
   assert.match(page, /Agent ownership and contract code are re-read live from the chain on each load; payments come from the settlement logs\./)
   // The waiting state says what is true at any read: the numbers load live, and they have not loaded. No claim about the backend.
   assert.doesNotMatch(page, /BACKEND_UNREACHABLE/)
-  assert.match(page, /The numbers on this page load live from GET \/api\/proof\/\$\{rail\} and the settlement logs, and they have not loaded yet\./)
+  assert.match(page, /The numbers on this page are read live from our service, and they have not loaded yet\./)
   assert.doesNotMatch(page, /still in the prerendered HTML/)
 })
 
@@ -2795,7 +2795,7 @@ test('the page shows the wallet and party counts beside the numbers, and each li
   assert.doesNotMatch(page, /founder's word of 20\d\d-/)
   assert.match(page, /parties=\{m2\.externalChecks\.incomplete \? undefined : m2\.externalChecks\.payers\?\.parties\}/, 'no ceiling from a log that could not be read')
   // A ceiling is shown only when it is a number below the wallets: null from an unread log, or as many parties as wallets, says nothing.
-  assert.match(page, /\['Wallets', typeof parties === 'number' && parties < side\.wallets\.length \? `\$\{side\.wallets\.length\}, at most \$\{parties\} parties` : String\(side\.wallets\.length\)\]/)
+  assert.match(page, /\['Wallets', typeof parties === 'number' && parties < side\.wallets\.length \? `\$\{side\.wallets\.length\}, of at most \$\{parties\} payers` : String\(side\.wallets\.length\)\]/)
   // Every M2 row keeps its note: the note says what the row means, and three of them were hidden past zero.
   for (const row of ['m2.externalTeamsLive', 'm2.externalChecks', 'm2.teamActiveOnSeveralDays', 'm2.publicReference']) {
     assert.match(page, new RegExp(`metric=\\{${row.replace('.', '\\.')}\\} keepNote`), row)
@@ -2808,12 +2808,12 @@ test('the page shows the wallet and party counts beside the numbers, and each li
   assert.doesNotMatch(page, /payee is ours/)
   // Each line renders on its own condition, with nothing in front of it, so a section cannot go quiet while a test still passes.
   assert.match(page, /\n {6}\{lead && <p className="[^"]*">\{lead\}<\/p>\}\n/)
-  assert.match(page, /\n {14}\{m1\.vaults\.owners && m1\.vaults\.items\.length > 0 && <VaultOwnersLine owners=\{m1\.vaults\.owners\} \/>\}\n/)
-  assert.match(page, /\n {14}\{m2\.externalChecks\.payers && m2\.externalChecks\.count > 0 && <PayersLine payers=\{m2\.externalChecks\.payers\} \/>\}\n/)
-  assert.match(page, /\n {14}\{m2\.externalFlows && \(\n/)
-  assert.match(page, /\n {18}\{m2\.externalFlows\.items\.length > 0 && <FlowList items=\{m2\.externalFlows\.items\} title="External flows, newest first" \/>\}\n/)
-  assert.match(page, /\n {10}\{report\.linkedWallets && <LinkedWalletsSection data=\{report\.linkedWallets\} \/>\}\n/)
-  assert.match(page, /external wallets active in the last \{after\.windowDays\} days\.\n {10}<\/p>\n {10}<p className="[^"]*">\{report\.afterProgram\.note\}<\/p>\n/)
+  assert.match(page, /\n {16}\{m1\.vaults\.owners && m1\.vaults\.items\.length > 0 && <VaultOwnersLine owners=\{m1\.vaults\.owners\} \/>\}\n/)
+  assert.match(page, /\n {16}\{m2\.externalChecks\.payers && m2\.externalChecks\.count > 0 && <PayersLine payers=\{m2\.externalChecks\.payers\} \/>\}\n/)
+  assert.match(page, /\n {16}\{m2\.externalFlows && \(\n/)
+  assert.match(page, /\n {20}\{m2\.externalFlows\.items\.length > 0 && <FlowList items=\{m2\.externalFlows\.items\} title="External flows, newest first" \/>\}\n/)
+  assert.match(page, /\n {12}\{report\.linkedWallets && <LinkedWalletsSection data=\{report\.linkedWallets\} \/>\}\n/)
+  assert.match(page, /external wallets active in the last \{after\.windowDays\} days\.\n {12}<\/p>\n {12}<p className="[^"]*">\{report\.afterProgram\.note\}<\/p>\n/)
   // What the trace read, what it found on our side and how far it goes are each on the page, and so is how strong a link is.
   assert.match(page, /\n {6}<p className="[^"]*">\{data\.reads\}<\/p>\n/)
   assert.match(page, /\n {8}\{data\.ourSide\.map\(\(item\) => \(\n/)
@@ -2822,5 +2822,5 @@ test('the page shows the wallet and party counts beside the numbers, and each li
   assert.match(page, /\n {8}\{w\.identity === 'not-identified' && <span className="[^"]*"> not identified<\/span>\}\n/)
   // A section the prerendered snapshot shows says where the numbers come from, and nothing about the backend being down.
   assert.doesNotMatch(page, /BACKEND_UNREACHABLE/)
-  assert.match(page, /load live from GET \/api\/arc\/season, and they have not loaded yet/)
+  assert.match(page, /These numbers are read live from our service, and they have not loaded yet\./)
 })

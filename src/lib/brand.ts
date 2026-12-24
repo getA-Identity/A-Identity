@@ -26,22 +26,23 @@ export const DOCS_URL = DOCS_ENV ? DOCS_ENV.replace(/\/$/, '') : 'https://a-iden
 export type NavLink = { label: string; href: string; external?: boolean }
 
 /**
- * The bar holds what a visitor needs first and nothing else: try it, ask about it, see that it
- * is real. Everything else is one press away in the menu, on every page and at every width.
+ * The bar holds what a visitor needs first and nothing else: understand it, try it, ask about it,
+ * see that it is real. Everything else, the docs too, is one press away in the menu, on every
+ * page and at every width.
  */
 export const NAV_MAIN: readonly NavLink[] = [
+  { label: 'How it works', href: '/how-it-works' },
   { label: 'Check', href: '/check' },
   { label: 'Questions', href: '/faq' },
   { label: 'Proof', href: '/proof' },
-  { label: 'Docs', href: DOCS_URL, external: true },
 ]
 
 /** The large links of the menu, each with the half-sentence that says why to press it. */
 export const MENU_MAIN: readonly (NavLink & { desc: string })[] = [
+  { label: 'How it works', href: '/how-it-works', desc: 'One question before every payment' },
   { label: 'Check a receiver', href: '/check', desc: 'Free, no account' },
   { label: 'Questions', href: '/faq', desc: 'Short answers first' },
   { label: 'Proof', href: '/proof', desc: 'Every payment, with its receipt' },
-  { label: 'Blog', href: '/blog', desc: 'Notes from the build' },
   { label: 'Contact', href: '/contact', desc: 'Write, or book a call' },
 ]
 
@@ -79,8 +80,9 @@ export const MENU_MORE: readonly NavMenuGroup[] = [
   {
     label: 'Company',
     items: [
-      { label: 'Manifesto', href: '/manifesto' },
+      { label: 'Who we are', href: '/manifesto' },
       { label: 'Roadmap', href: '/roadmap' },
+      { label: 'Blog', href: '/blog' },
       { label: 'Brand', href: '/brand' },
       { label: 'Privacy and terms', href: '/privacy' },
     ],
@@ -107,6 +109,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   {
     title: 'Product',
     links: [
+      { label: 'How it works', href: '/how-it-works' },
       { label: 'Check a receiver', href: '/check' },
       { label: 'Look up an agent', href: '/explorer' },
       // One link, not two. The footer used to carry a separate entry per proof surface,
@@ -129,7 +132,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   {
     title: 'Company',
     links: [
-      { label: 'Manifesto', href: '/manifesto' },
+      { label: 'Who we are', href: '/manifesto' },
       { label: 'Roadmap', href: '/roadmap' },
       { label: 'Blog', href: '/blog' },
       { label: 'Brand', href: '/brand' },

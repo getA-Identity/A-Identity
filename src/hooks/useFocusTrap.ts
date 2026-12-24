@@ -10,6 +10,10 @@ const FOCUSABLE =
  * Tab and Shift+Tab go round inside the panel, Escape calls `onClose`, and on closing the focus
  * goes back to what had it before. The page behind does not scroll meanwhile.
  *
+ * `back` takes the focus on closing instead of what had it before: Safari gives a pressed button
+ * no focus, so there the opener has to be named. `free` lets Tab go for as long as another
+ * window, a wallet's own, lies over this one.
+ *
  *   const panel = useRef<HTMLDivElement>(null)
  *   useFocusTrap(open, panel, { onClose })
  *   <div ref={panel} role="dialog" aria-modal="true" tabIndex={-1}>
@@ -17,18 +21,34 @@ const FOCUSABLE =
 export function useFocusTrap(
   open: boolean,
   panel: RefObject<HTMLElement | null>,
-  { onClose, first, lockScroll = true }: { onClose?: () => void; /** What takes the focus on opening. */ first?: RefObject<HTMLElement | null>; lockScroll?: boolean } = {},
+  {
+    onClose,
+    first,
+    back,
+    free = false,
+    lockScroll = true,
+  }: {
+    onClose?: () => void
+    /** What takes the focus on opening. */
+    first?: RefObject<HTMLElement | null>
+    /** What takes it on closing. */
+    back?: RefObject<HTMLElement | null>
+    free?: boolean
+    lockScroll?: boolean
+  } = {},
 ) {
   // Read through a ref, so a new onClose on every render does not close and open the trap again
   // and send the focus to the page behind.
   const close = useRef(onClose)
+  const loose = useRef(free)
   useEffect(() => {
     close.current = onClose
-  }, [onClose])
+    loose.current = free
+  }, [onClose, free])
 
   useEffect(() => {
     if (!open) return
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const before = back?.current ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     const stops = () => [...(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((n) => n.offsetParent !== null || n === document.activeElement)
     ;(first?.current ?? stops()[0] ?? panel.current)?.focus({ preventScroll: true })
 
@@ -38,7 +58,7 @@ export function useFocusTrap(
         close.current?.()
         return
       }
-      if (e.key !== 'Tab' || !panel.current) return
+      if (e.key !== 'Tab' || loose.current || !panel.current) return
       const all = stops()
       if (all.length === 0) {
         e.preventDefault()
@@ -60,6 +80,6 @@ export function useFocusTrap(
       if (lockScroll) document.body.style.overflow = overflow
       if (before?.isConnected) before.focus({ preventScroll: true })
     }
-    // `panel` and `first` are refs: they stay the same object for the life of the window.
-  }, [open, panel, first, lockScroll])
+    // `panel`, `first` and `back` are refs: they stay the same object for the life of the window.
+  }, [open, panel, first, back, lockScroll])
 }

@@ -352,5 +352,5 @@ test('the proof page shows a former agent apart from our agent, never green, and
   // What a retired address paid is internal, never external, and the build knows the list as well as the backend does.
   assert.match(page, /import \{ ARC_LEDGER_RETIRED \} from '\.\.\/lib\/arc-ledger'/)
   assert.equal(page.split('|| retired.has(s.payer.toLowerCase())').length - 1, 2, 'both EVM logs count a retired payer as internal')
-  assert.match(page, /s\.retired \? 'internal: retired payer, not ours' : 'internal'/)
+  assert.match(page, /s\.retired \? 'counted with ours: old address, not ours now' : 'our own'/)
 })

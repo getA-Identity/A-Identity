@@ -460,11 +460,11 @@ const failed = <T>(kind: ReadFailureKind, reason: string, more: { wallet?: Walle
 })
 
 export const READ_FAILURE_TITLE: Record<ReadFailureKind, string> = {
-  bad_address: 'That is not an EVM address',
-  no_usdc: 'The registry lists no USDC for this network',
-  no_contract: 'No contract at that address on this network',
-  not_a_vault: 'This contract does not answer like an AgentSpendPolicy vault',
-  wrong_chain: 'An RPC answered for a different chain',
+  bad_address: 'That is not an address on this network',
+  no_usdc: 'We list no USDC for this network',
+  no_contract: 'No vault at that address on this network',
+  not_a_vault: 'What is at this address does not answer like one of our vaults',
+  wrong_chain: 'The answer came from a different network',
   unreachable: 'The network did not answer',
   blocked: BLOCKED_TITLE,
 }
@@ -473,9 +473,9 @@ export const READ_FAILURE_NEXT: Record<ReadFailureKind, string> = {
   bad_address: 'A vault address is 0x followed by 40 hexadecimal characters. Paste it again.',
   no_usdc: 'This page reads Arc vaults only. Pick Arc Mainnet or Arc testnet.',
   no_contract:
-    'Check the network: a vault on Arc testnet does not exist on Arc Mainnet, and the other way round. A vault deployed seconds ago may need one more read.',
-  not_a_vault: 'Paste the vault contract address, not the owner, the operator or the USDC contract.',
-  wrong_chain: 'Nothing was read from that host. Press Refresh; if it persists, the registry entry for this chain needs a look.',
+    'Check the network: a vault on Arc testnet does not exist on Arc Mainnet, and the other way round. A vault created seconds ago may need one more read.',
+  not_a_vault: 'Paste the address of the vault itself, not of its owner, its agent or USDC.',
+  wrong_chain: 'Nothing was read. Press Refresh. If it comes back, tell us: our list of networks needs a look.',
   unreachable:
     'This says nothing about the vault: network nodes limit how fast a page can ask, and they may be busy. This page tries again by itself, and Refresh does the same. Nothing is shown in place of the values until a read succeeds.',
   // Shown through readFailureNext, which knows what the wallet did: this is the case with no wallet.

@@ -14,22 +14,22 @@ import type { TxFailure } from './send'
 
 /** The contract's custom errors, one sentence each. */
 const CONTRACT_ERROR_TEXT: Record<string, string> = {
-  NotOwner: 'Only the vault owner can make this call, and the connected account is not the owner.',
-  NotOperator: 'Only the operator key can call pay().',
+  NotOwner: "Only the vault's owner can do this, and the connected account is not the owner.",
+  NotOperator: "Only the agent's own key can pay this way.",
   IsFrozen: 'The vault is frozen, so the agent cannot pay.',
-  SessionKeyExpired: "The operator's session key has expired.",
-  PayeeNotAllowed: 'The allowlist is on and this payee is not on it.',
-  AboveAutoApprove: 'This single payment is above the largest amount the policy approves without the owner.',
-  DailyCapExceeded: "This payment would take today's spending over the daily cap.",
-  ZeroAddress: 'An address in this call is the zero address, which the contract refuses.',
-  InvalidPayee: 'The destination is the vault itself or the USDC contract, which the contract refuses.',
-  TransferFailed: 'The USDC transfer inside the call failed, usually because the vault does not hold that much.',
+  SessionKeyExpired: "The agent's key has passed its end date.",
+  PayeeNotAllowed: 'The vault pays only addresses on its approved list, and this one is not on it.',
+  AboveAutoApprove: 'This single payment is above the largest amount the vault lets the agent pay without the owner.',
+  DailyCapExceeded: "This payment would take today's spending over the daily limit.",
+  ZeroAddress: 'One of the addresses is empty (all zeros), and that is refused.',
+  InvalidPayee: 'The money would go to the vault itself or to the address of USDC, and that is refused.',
+  TransferFailed: 'The USDC could not move, usually because the vault does not hold that much.',
 }
 
 const CONTRACT_ERROR_NEXT: Record<string, string> = {
   NotOwner: `Pick the owner account in your wallet, then try again. If your wallet will not switch here, press ${USE_ANOTHER_ACCOUNT} at the top of this page.`,
   ZeroAddress: 'Check every address in the form.',
-  InvalidPayee: 'Send it to an account, not to the vault or the token contract.',
+  InvalidPayee: "Send it to a person's or a company's address, not to the vault or to USDC itself.",
   TransferFailed: 'Read the vault again and use an amount it holds.',
 }
 
@@ -40,14 +40,14 @@ export function explainFailure(f: TxFailure): { title: string; body?: string; ne
     case 'reverted_in_simulation': {
       const name = f.errorName ?? ''
       return {
-        title: `The contract would refuse this${name ? `: ${name}` : ''}.`,
-        body: `${CONTRACT_ERROR_TEXT[name] ?? f.message} This page tried it first in a free practice run, before your wallet opened, so nothing was sent and no fee was spent.`,
+        title: 'This would be refused.',
+        body: `${CONTRACT_ERROR_TEXT[name] ?? f.message} This page tried it first in a free practice run, before your wallet opened, so nothing was sent and no fee was spent.${name ? ` The vault calls this refusal ${name}.` : ''}`,
         next: CONTRACT_ERROR_NEXT[name] ?? 'Read the vault again; if the same refusal comes back, it names what to change.',
         tone: 'danger',
       }
     }
     case 'not_this_build':
-      return { title: 'Not a vault this page acts on.', body: f.message, next: 'Read the vault again. This page only builds calls for the vault build it deploys.', tone: 'danger' }
+      return { title: 'Not a vault this page acts on.', body: f.message, next: 'Read the vault again. This page only acts on vaults of the kind it creates.', tone: 'danger' }
     case 'funding_too_high':
       return {
         title: 'Not enough USDC for the amount you chose to put in.',
@@ -117,19 +117,19 @@ export function explainFailure(f: TxFailure): { title: string; body?: string; ne
         tone: 'danger',
       }
     case 'handoff_not_from_agent':
-      return { title: 'This page cannot show this came from your agent.', body: f.message, next: 'Do not send money because of it unless you know why. If you expect a payment from your agent, ask it to check the payee again with its own key.', tone: 'danger' }
+      return { title: 'This page cannot show this came from your agent.', body: f.message, next: 'Do not send money because of it unless you know why. If you expect a payment from your agent, ask it to check the receiver again with its own key.', tone: 'danger' }
     case 'handoff_key_stopped':
       return { title: 'The key that asked for this has been stopped.', body: f.message, next: 'Nothing was sent. If you still mean to pay this, give your agent a working key and ask it for a new check.', tone: 'danger' }
     case 'handoff_changed':
       return { title: 'What would be signed is not what was shown.', body: f.message, next: 'Nothing was sent. Read this page again, and look over whatever it shows then.', tone: 'danger' }
     case 'handoff_stale':
-      return { title: 'This check is too old to act on.', body: f.message, next: 'Nothing was sent. Ask your agent to check the payee again, which costs it 0.005 USDC, and approve the new request.', tone: 'warn' }
+      return { title: 'This check is too old to act on.', body: f.message, next: 'Nothing was sent. Ask your agent to check the receiver again, which costs it 0.005 USDC, and approve the new request.', tone: 'warn' }
     case 'handoff_ended':
       return { title: 'This payment is not waiting for you any more.', body: f.message, next: 'Nothing was sent. Read this page again to see where it stands.', tone: 'warn' }
     case 'handoff_no_balance':
       return { title: 'The vault does not hold enough USDC for this.', body: f.message, next: 'Nothing was sent. Add USDC to the vault below, then try again. The amount cannot be changed here. For a different amount, ask your agent for a new check.', tone: 'warn' }
     case 'handoff_held':
-      return { title: 'A payment for this is already on its way.', body: f.message, next: 'Nothing was sent. Wait for that one to have an answer: two sends pay twice, and the contract cannot tell them apart.', tone: 'warn' }
+      return { title: 'A payment for this is already on its way.', body: f.message, next: 'Nothing was sent. Wait for that one to have an answer: two sends pay twice, and the vault cannot tell them apart.', tone: 'warn' }
     case 'handoff_already_paid':
       return { title: 'This has already been paid.', body: f.message, next: 'Nothing was sent. If you really mean to pay it again, ask your agent for a new check.', tone: 'warn' }
     case 'handoff_unreadable':

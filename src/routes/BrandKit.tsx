@@ -81,10 +81,10 @@ function SmallOwls() {
           <li key={v} className="flex flex-col items-center gap-3 text-center text-small text-card-foreground/85">
             <span className="flex items-end gap-2">
               <span className="specimen-sand grid h-[72px] w-[72px] place-items-center rounded-full">
-                <OwlMark verdict={v} size={46} />
+                <OwlMark verdict={v} size={46} title={label} />
               </span>
               <span className="specimen-sand hidden h-7 w-7 place-items-center rounded-full sm:grid">
-                <OwlMark verdict={v} size={18} />
+                <OwlMark verdict={v} size={18} title={label} />
               </span>
             </span>
             {label}
@@ -133,7 +133,7 @@ export default function BrandKit() {
         <StopsNav stops={STOPS} />
 
         <Band id="scene" tone="cream">
-          <BandHead title="One picture explains us." lede="A token rolls along a rail. A gate stands in its way, and an owl looks at it first. Everything else on this page comes from that." />
+          <BandHead title="One picture explains us." lede="A token rolls along a track. A gate stands in its way, and an owl looks at it first. Everything else on this page comes from that." />
           <SceneMap />
         </Band>
 
@@ -171,12 +171,12 @@ export default function BrandKit() {
         </Band>
 
         <Band id="films" tone="sand">
-          <BandHead title="Three films and a GIF." lede="Silent, short and made to loop. A film never starts by itself for someone who asked for less motion." />
+          <BandHead title="Three films and a GIF." lede="Silent, short and made to loop. They stand still for anyone whose device asks for less motion." />
           <FilmShelf />
         </Band>
 
         <Band id="motion" tone="white">
-          <BandHead title="Things roll. They do not float." lede="Motion shows what is happening or it is not there. It plays once, or it loops in silence and stays still for anyone whose device asks for less motion." />
+          <BandHead title="Things roll. They do not float." lede="Motion shows what is happening or it is not there. It plays once or it loops in silence." />
           <Easings />
         </Band>
 
@@ -227,7 +227,7 @@ export default function BrandKit() {
           </Split>
         </Band>
       </main>
-      <SiteFooter owl={false} />
+      <SiteFooter call={{ title: 'Need more than pictures?', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
 }

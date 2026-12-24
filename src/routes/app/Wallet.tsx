@@ -12,6 +12,7 @@ import { paymentWord, walletNetwork, type OpenMarks } from '../../lib/payment-wo
 import { CircleWalletPanel } from '../../components/app/WalletPanels'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
+import { plainNote } from '../../components/app/plain'
 import Freshness from '../../components/app/Freshness'
 import TextLink from '../../components/app/TextLink'
 import { CopyButton } from '../../components/site/CopyButton'
@@ -195,12 +196,12 @@ export default function Wallet() {
       if (!stillShown()) return
       if (!res.ok) setStarterNote(explainError(res.status, d.error))
       else if (d.funded?.error) setStarterNote(d.funded.error)
-      else if (d.funded?.unconfirmed) setStarterNote(`${d.funded.amountUsd} test USDC was sent and is waiting for the chain to confirm.`)
-      else if (d.already) setStarterNote('This wallet already received its starter funding.')
+      else if (d.funded?.unconfirmed) setStarterNote(`${d.funded.amountUsd} test USDC was sent and is waiting for the network to confirm it.`)
+      else if (d.already) setStarterNote('This wallet already got its first test USDC.')
       else setStarterNote(`${d.funded?.amountUsd} test USDC arrived.`)
       await refresh(agent, stillShown)
     } catch {
-      if (stillShown()) setStarterNote('Could not send it just now. Try again in a moment, or use the faucet.')
+      if (stillShown()) setStarterNote('Could not send it just now. Try again in a moment, or use faucet.circle.com.')
     } finally {
       setStarterBusy(false)
     }
@@ -220,10 +221,10 @@ export default function Wallet() {
   const parts: { label: string; value: number | null; busy: boolean; note?: string }[] = [
     { label: `On ${net.name}`, value: bal, busy: reading },
     {
-      label: 'In Circle Gateway',
+      label: 'In a shared balance at Circle',
       value: gw?.available ?? null,
       busy: !gwRead,
-      note: gw && gw.pending > 0 ? `+${gw.pending.toFixed(2)} pending` : 'usable on any chain it supports',
+      note: gw && gw.pending > 0 ? `${gw.pending.toFixed(2)} more on its way` : 'It can be paid out on other networks too.',
     },
   ]
 
@@ -231,7 +232,7 @@ export default function Wallet() {
     <AppPage
       tone="sand"
       title="Wallet"
-      description={`Your agent's Arc wallet. The balance is read live from ${net.name}, and you set what it may spend in Limits.`}
+      description={`Your agent's own money${net.test ? ', in test USDC' : ''}. The balance is read live, and you set what it may spend in Limits.`}
       actions={<AgentSelect agents={agents} inline />}
     >
       {error && (
@@ -295,8 +296,8 @@ export default function Wallet() {
                         </>
                       )}
                     </div>
-                    {!reading && total == null && <p className="mt-3 text-body text-foreground/80">Arc did not answer, so there is no number to show. Press Refresh to ask again.</p>}
-                    {!reading && total != null && gwRead && !gw && <p className="mt-3 text-body text-foreground/80">Gateway did not answer, so this is the Arc wallet alone.</p>}
+                    {!reading && total == null && <p className="mt-3 text-body text-foreground/80">The network did not answer, so there is no number to show. Press Refresh to ask again.</p>}
+                    {!reading && total != null && gwRead && !gw && <p className="mt-3 text-body text-foreground/80">Circle did not answer, so this is the wallet alone, without the shared balance.</p>}
 
                     <dl className="mt-8 grid gap-x-6 border-t border-border sm:grid-cols-2">
                       {parts.map((x) => (
@@ -325,7 +326,7 @@ export default function Wallet() {
                     )}
                   </>
                 ) : (
-                  <p className="mt-4 max-w-[46ch] pb-8 text-lead">This agent has no wallet yet. Create a hosted one below: there is no key to save.</p>
+                  <p className="mt-4 max-w-[46ch] pb-8 text-lead">This agent has no wallet yet. Create one below. Circle keeps it, so there is no key to save.</p>
                 )}
               </div>
               {agent.walletAddress && (
@@ -348,7 +349,7 @@ export default function Wallet() {
               <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6 xl:col-span-4 xl:grid-rows-[auto_1fr]">
                 <Panel data-tour="tokens" role="region" aria-labelledby="tokens-title">
                   <DisplayHeading size="title" as="h2" id="tokens-title">
-                    Tokens
+                    Digital money
                   </DisplayHeading>
                   <dl className="mt-5 border-t border-border">
                     {(['USDC', 'EURC'] as const).map((t) => {
@@ -364,7 +365,7 @@ export default function Wallet() {
                     })}
                   </dl>
                   <p className="mt-4 text-small text-foreground/75">
-                    Read live from {net.name}.{net.test && ' Test tokens have no value in money.'}
+                    Read live from {net.name}.{net.test && ' This is test money. It is worth nothing.'}
                   </p>
                 </Panel>
                 <Panel data-tour="address" role="region" aria-labelledby="address-title" className="flex flex-col">
@@ -379,10 +380,10 @@ export default function Wallet() {
                   </div>
                   <div className="mt-auto flex flex-col items-start pt-4">
                     <TextLink href={`${CHAIN_BY_ID.arc.explorer}/address/${agent.walletAddress}`} className="min-h-11">
-                      View on the Arc explorer
+                      See its public record
                     </TextLink>
                     <TextLink href={FAUCET} className="min-h-11">
-                      Fund with testnet USDC
+                      Get free test USDC
                     </TextLink>
                   </div>
                 </Panel>
@@ -428,10 +429,10 @@ export default function Wallet() {
                       <span className="text-right text-body font-semibold tabular-nums xl:order-last">
                         -{sum < 0.01 ? sum.toFixed(4) : sum.toFixed(2)} <span className="text-small font-normal text-foreground/75">USDC</span>
                       </span>
-                      <span className="text-small leading-snug text-foreground/75">{tx.policyNote}</span>
+                      <span className="text-small leading-snug text-foreground/75">{plainNote(tx.policyNote)}</span>
                       {settled && tx.explorerUrl ? (
                         <TextLink href={tx.explorerUrl} className="justify-self-end xl:justify-self-start">
-                          Settled
+                          {paymentWord(tx)}
                         </TextLink>
                       ) : (
                         <span className="flex min-h-9 items-center justify-end text-right text-small text-foreground/80 xl:justify-start xl:text-left">{paymentWord(tx)}</span>

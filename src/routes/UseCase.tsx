@@ -6,6 +6,7 @@ import StoryGate from '../components/product/StoryGate'
 import { STORIES, type Story } from '../components/product/stories'
 import { Band, BandHead, nth, Split } from '../components/site/Band'
 import { Figures } from '../components/site/Figures'
+import { Fold } from '../components/site/Fold'
 import { Owl } from '../components/site/Owl'
 import PageStage from '../components/site/PageStage'
 import { Ring } from '../components/site/Ring'
@@ -18,9 +19,10 @@ import NotFound from './NotFound'
 /**
  * /use-cases/<slug>: one payment, told as a short story.
  *
- * All seven are built the same way: a picture of their own on the stage, the story to play at
+ * All seven are built the same way: a picture of their own on the stage, the story playing at
  * the gate, the words of it, three facts on the rail, and the way on. The words come from
- * lib/usecases.ts; the picture and the three beats at the gate from product/stories.ts.
+ * lib/usecases.ts; the picture and the three beats at the gate from product/stories.ts. The exact
+ * names of the standards stand behind the one fold for developers.
  */
 
 /** Who somebody is: the owl looking out of the ring. The one story without an object. */
@@ -74,7 +76,7 @@ function StoryBlock({ u }: { u: Case }) {
           Read it <ArrowRight size={17} aria-hidden="true" className={go} />
         </span>
         <span className="absolute inset-x-0 bottom-0 max-md:hidden">
-          <Face className="mx-auto w-[60%]" />
+          <Face className="mx-auto w-[56%]" />
         </span>
       </Block>
     )
@@ -86,10 +88,10 @@ export default function UseCase() {
   const { slug } = useParams()
   const uc = slug ? getUseCase(slug) : undefined
 
-  // Runs before the redirect below because a hook cannot be called conditionally. On an
-  // unknown slug the fallback values are never seen: the component redirects on this render.
+  // Runs before the return below because a hook cannot be called conditionally. An unknown slug
+  // shows the "not found" page, which sets its own title.
   usePageMeta({
-    title: uc ? `${uc.title} · A-Identity` : 'Use cases · A-Identity',
+    title: uc ? `${uc.title} · A-Identity` : 'Stories · A-Identity',
     description: uc?.teaser,
     canonical: uc ? `https://a-identity.xyz/use-cases/${uc.slug}` : undefined,
   })
@@ -130,7 +132,7 @@ export default function UseCase() {
         </Band>
 
         <Band>
-          <Split title="What it uses.">
+          <Split title="Read on, or try it.">
             <ul className="border-t border-border">
               {uc.products.map((p, i) => (
                 <li key={p.name} className="rise border-b border-border" style={nth(i)}>
@@ -138,19 +140,28 @@ export default function UseCase() {
                 </li>
               ))}
             </ul>
+            <div data-dev>
+              <Fold title="For developers">
+                {uc.dev.map((p) => (
+                  <p key={p} className="mb-4 last:mb-0">
+                    {p}
+                  </p>
+                ))}
+              </Fold>
+            </div>
           </Split>
         </Band>
 
         <Band tone="sand" stand>
           <BandHead title="Six more stories." />
-          <Shelf from="right" label="More use cases">
+          <Shelf from="right" label="More stories">
             {more.map((u) => (
               <StoryBlock key={u.slug} u={u} />
             ))}
           </Shelf>
         </Band>
       </main>
-      <SiteFooter call={{ title: 'Run this with your own agent.', text: 'Register it, set the permissions, and watch it in the marketplace. Arc testnet, real rails, and you decide.', to: '/login', label: 'Get an ID' }} />
+      <SiteFooter call={{ title: 'Put this check in your product.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
 }

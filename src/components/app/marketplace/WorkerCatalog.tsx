@@ -22,7 +22,7 @@ import { Stars } from './Stars'
 import TokenLogo from './TokenLogo'
 
 /**
- * The trusted-worker catalog: hire a KYA-verified agent for a service, USDC to an on-chain
+ * The worker catalog: hire a KYA-verified agent for a service, USDC to an on-chain
  * ERC-8183 escrow, released on delivery. Mirrors the marketplace backend (/api/marketplace/*).
  */
 
@@ -92,36 +92,36 @@ type OpenTask = { id: string; service: string; budgetUsd: number; description: s
  * testnet the platform's test wallet stands on both sides of the escrow, so "the worker was
  * paid" is not something this page can show, while the release itself is.
  */
-const HIRE_STEPS = ['Locked', 'Delivered', 'Released'] as const
+const HIRE_STEPS = ['Held', 'Delivered', 'Paid out'] as const
 function hireStage(t: Task, worker: string): { step: number; next: string; tone: 'wait' | 'act' | 'ok' | 'muted' } {
   const usdc = `${t.priceUsd.toFixed(2)} USDC`
   // Said only when there is a transaction to open: the link under the row is that proof.
-  const proof = t.escrowExplorer ? ' The transaction below is the proof.' : ''
+  const proof = t.escrowExplorer ? ' The receipt is below.' : ''
   switch (t.status) {
     case 'open':
-      return { step: 0, next: 'Waiting for bids. Accept one and its price locks in escrow.', tone: 'wait' }
+      return { step: 0, next: 'Waiting for bids. Accept one, and its price is held.', tone: 'wait' }
     case 'assigned':
     case 'funded':
-      if (t.escrowLocking) return { step: 0, next: `Locking ${usdc} in escrow on Arc. This takes up to a minute.`, tone: 'wait' }
-      return { step: 1, next: `${usdc} is locked. Waiting for ${worker} to deliver.`, tone: 'wait' }
+      if (t.escrowLocking) return { step: 0, next: `Setting ${usdc} aside on Arc. This takes up to a minute.`, tone: 'wait' }
+      return { step: 1, next: `${usdc} is held. Waiting for ${worker} to deliver.`, tone: 'wait' }
     case 'delivered':
       return { step: 2, next: `${worker} delivered. Check the work, then approve or dispute.`, tone: 'act' }
     case 'disputed':
       return { step: 2, next: 'Disputed. The refund is on its way back to you.', tone: 'wait' }
     case 'released':
       if (t.settlement === 'simulated') {
-        return { step: 3, next: 'Done. Approved as a simulation: no signer is set here, so nothing moved on chain.', tone: 'ok' }
+        return { step: 3, next: 'Done. You approved, but this was a simulation. No money moved.', tone: 'ok' }
       }
       return t.settlement === 'onchain'
-        ? { step: 3, next: `Done. You approved, and the escrow released ${usdc} on Arc.${proof}`, tone: 'ok' }
+        ? { step: 3, next: `Done. You approved, and ${usdc} was paid out on Arc.${proof}`, tone: 'ok' }
         : { step: 3, next: 'Done. You approved the work, and this hire is closed.', tone: 'ok' }
     case 'refunded':
       if (t.settlement === 'simulated') {
-        return { step: 3, next: 'Refunded as a simulation: no signer is set here, so nothing moved on chain.', tone: 'muted' }
+        return { step: 3, next: 'Refunded, but this was a simulation. No money moved.', tone: 'muted' }
       }
       return t.settlement === 'onchain'
-        ? { step: 3, next: `Refunded. The escrow returned ${usdc} on Arc, and nothing was released for this job.${proof}`, tone: 'muted' }
-        : { step: 3, next: 'Refunded. Nothing was released for this job.', tone: 'muted' }
+        ? { step: 3, next: `Refunded. ${usdc} went back on Arc, and nothing was paid for this job.${proof}`, tone: 'muted' }
+        : { step: 3, next: 'Refunded. Nothing was paid for this job.', tone: 'muted' }
     case 'cancelled':
       return { step: 0, next: 'Cancelled. Nothing was charged.', tone: 'muted' }
   }
@@ -313,7 +313,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
         if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 5000))
         const found = ((await readTasks()) ?? []).find((t) => !before.has(t.id) && t.agentId === svc.agentId && t.service === svc.service)
         if (found) return found
-        setBusyNote(key, 'Still locking the escrow on Arc...')
+        setBusyNote(key, 'Still setting the money aside on Arc...')
       }
       return null
     }
@@ -362,14 +362,14 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
         headers: jsonHeaders(),
         body: JSON.stringify({ taskId, ...body }),
         timeoutMs: 90_000, // release/dispute run a real ERC-8183 escrow lifecycle on Arc
-        onWaking: () => setBusyNote(taskId, 'Settling on Arc...'),
+        onWaking: () => setBusyNote(taskId, 'Our server is waking up...'),
       })
       const data = await readJson<{ error?: string }>(res)
       if (!res.ok) setBusyNote(taskId, explainError(res.status, data.error))
       else setBusyNote(taskId, '')
       await loadTasks()
     } catch {
-      setBusyNote(taskId, 'Timed out. Our server may be waking up; try again.')
+      setBusyNote(taskId, 'No answer came back in time. Our server may be waking up. Try again.')
     } finally {
       setBusy(null)
     }
@@ -472,8 +472,8 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
       )}
 
       {!loading && !error && services.length === 0 && (
-        <EmptyState className="mt-10" title="No verified workers yet.">
-          Register an agent and pass KYA, and it becomes hireable here with its services and price.
+        <EmptyState className="mt-10" title="No workers yet.">
+          Register an agent and prove its wallet, and people can hire it here at its price.
         </EmptyState>
       )}
 
@@ -484,26 +484,26 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
         <Notice
           tone="careful"
           className="mt-8"
-          title={`${preselectMiss.service} is not hireable here yet.`}
+          title={`${preselectMiss.service} cannot be hired here yet.`}
           action={
             <Button asChild variant="outline">
               <Link to={`/app/marketplace/${encodeURIComponent(preselectMiss.agentId)}`}>Back to the agent</Link>
             </Button>
           }
         >
-          Only agents that have passed KYA and written a description appear in this catalog, so a service can be listed on an
-          agent's profile and still be missing from it. Nothing was charged and no task was created.
+          Only agents that proved their wallet and wrote a description are on this list. A service can stand on an agent's
+          profile and still be missing here. Nothing was charged and nobody was hired.
         </Notice>
       )}
 
       {/* The catalog: one row for each service. The price is the strong word of a row, and the
-          brief opens under it. Every worker here passed KYA, so it is said once, over the list. */}
+          brief opens under it. Every worker here proved its wallet, so it is said once, over the list. */}
       {!loading && services.length > 0 && (
         <section aria-labelledby="workers" className="mt-10">
           <h2 id="workers" className={HEAD}>
-            Hire a verified worker
+            Workers you can hire
           </h2>
-          <p className="mt-2 text-body text-foreground/80">Everyone on this list has passed KYA.</p>
+          <p className="mt-2 text-body text-foreground/80">Every one of them proved to us that it controls its own wallet.</p>
           <Panel padding="none" className="mt-6 px-6 sm:px-8">
             <ul className="divide-y divide-border">
               {listed.map((svc) => {
@@ -595,19 +595,19 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                         <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">
                           <Button type="button" onClick={() => hire(svc)} disabled={busy === key || !desc.trim()} className="whitespace-normal">
                             {busy === key && <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:hidden" />}
-                            {busy === key ? `Locking ${price} in escrow...` : `Hire for ${price}`}
+                            {busy === key ? `Setting ${price} aside...` : `Hire for ${price}`}
                           </Button>
                           <span aria-live="polite" className="text-small text-foreground/80">
                             {busy === key
                               ? 'Takes up to a minute on Arc. You can stay on this page.'
                               : desc.trim()
-                                ? 'Held in escrow. It is released only when you approve.'
+                                ? 'The money is held. It is paid out only when you approve.'
                                 : 'Write what you need first.'}
                           </span>
                         </div>
                         {/* Whose money moves, said plainly: on testnet the platform's test wallet is the
                             escrow payer (tasks.ts), so nothing opens or charges the viewer's wallet. */}
-                        <p className="mt-3 text-small text-foreground/75">Testnet: A-Identity's test wallet funds the escrow. Your wallet is not charged.</p>
+                        <p className="mt-3 text-small text-foreground/75">This is test money, and it comes from A-Identity's own test wallet. Your wallet is not charged.</p>
                       </div>
                     )}
 
@@ -624,15 +624,15 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                             </button>
                             {hiredTask?.escrowExplorer && (
                               <a href={hiredTask.escrowExplorer} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>
-                                See the escrow <ExternalLink size={14} aria-hidden="true" />
+                                See the held money <ExternalLink size={14} aria-hidden="true" />
                               </a>
                             )}
                           </div>
                         }
                       >
                         {hiredTask?.escrowLocking
-                          ? `Locking ${hiredTask.priceUsd.toFixed(2)} USDC in escrow on Arc. This takes up to a minute.`
-                          : `${(hiredTask ?? hired.task).priceUsd.toFixed(2)} USDC is locked${hiredTask?.escrowExplorer ? ' on Arc' : ''}. It is released when you approve.`}
+                          ? `Setting ${hiredTask.priceUsd.toFixed(2)} USDC aside on Arc. This takes up to a minute.`
+                          : `${(hiredTask ?? hired.task).priceUsd.toFixed(2)} USDC is held${hiredTask?.escrowExplorer ? ' on Arc' : ''}. It is paid out when you approve.`}
                       </Notice>
                     )}
                     <p role="status" className="mt-3 text-small leading-snug text-warn empty:hidden">
@@ -679,7 +679,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                         </p>
                       </div>
                       {/* Honest settlement label: simulated when no signer ran it. */}
-                      {t.settlement === 'simulated' ? <Tag>Simulated</Tag> : onchain ? <Tag>On Arc testnet</Tag> : null}
+                      {t.settlement === 'simulated' ? <Tag>Simulated</Tag> : onchain ? <Tag>On Arc, test money</Tag> : null}
                     </div>
 
                     {t.status !== 'open' && t.status !== 'cancelled' && (
@@ -773,7 +773,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                           disabled={busy === t.id}
                         >
                           {busy === t.id && <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:hidden" />}
-                          {busy === t.id ? 'Releasing on Arc...' : `Approve and release ${t.priceUsd.toFixed(2)} USDC`}
+                          {busy === t.id ? 'Paying out on Arc...' : `Approve and pay out ${t.priceUsd.toFixed(2)} USDC`}
                         </Button>
                       </>
                     )}
@@ -785,7 +785,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                     <div className="mt-2">
                       {t.escrowExplorer && (
                         <a href={t.escrowExplorer} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>
-                          {t.status === 'released' ? 'Proof: the release on the Arc explorer' : t.status === 'refunded' ? 'Proof: the refund on the Arc explorer' : 'Escrow on the Arc explorer'}
+                          {t.status === 'released' ? 'See the receipt of the payment' : t.status === 'refunded' ? 'See the receipt of the refund' : 'See the held money on the public record'}
                           <ExternalLink size={14} aria-hidden="true" />
                         </a>
                       )}
@@ -875,7 +875,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
             {loading ? (
               <Skeleton className="mt-3 h-20 rounded-card" />
             ) : openTasks.length === 0 ? (
-              <p className="mt-2 text-body text-foreground/75">No open tasks right now.</p>
+              <p className="mt-2 text-body text-foreground/75">No open jobs right now.</p>
             ) : (
               <ul className="mt-2 divide-y divide-border">
                 {openTasks.map((t) => (

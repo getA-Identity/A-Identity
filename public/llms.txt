@@ -79,8 +79,9 @@ can still DENY on its limits.
   https://a-identity.xyz/api/stellar/tx/2d4cb917c415c68b2c9eb14079d6634f9b9f65432c7558a6e5d152231f2d6fe6?network=stellar:testnet.
   Why that account: https://a-identity.mintlify.site/chains/stellar-d3-selection.
   What losing the passkey means: https://a-identity.mintlify.site/chains/stellar-passkey-recovery.
-- Public policy counters currently read zero, because no live agent has produced a
-  production decision yet. We publish the zero rather than a number nobody can reproduce.
+- Public policy counters are still very small. Read them live at
+  https://a-identity-backend.onrender.com/api/traction. Our own monitoring runs are counted
+  apart there, under "ci".
 
 ## Endpoints an agent can use
 
@@ -115,6 +116,7 @@ Checks a payee before your agent pays and throws on DENY or WARN. Zero runtime d
 - Verify then pay on Arc Mainnet: `POST https://a-identity.xyz/api/x402/gateway/verify-then-pay`, `GET /api/x402/gateway/flows/<flowId>` (public record), `POST /api/x402/gateway/flows/<flowId>/receipt`. Never signs.
 - [SDK reference](https://a-identity.mintlify.site/developers/sdk)
 - [MCP server guide](https://a-identity.mintlify.site/developers/mcp-server)
+- [How it works](https://a-identity.xyz/how-it-works): for a company that wants our answer inside its own product. Its limits say how much an agent may spend, we say who gets the money; the three answers and the rule the company writes for each, what we look at, what happens when we do not answer, and four steps to begin.
 - [Architecture](https://a-identity.xyz/architecture): how the pieces fit together.
 - [Arc Mainnet](https://a-identity.xyz/arc): the featured network, live since it opened on 2026-09-16. A-Identity holds agent #0, the first identity minted on Arc Mainnet's ERC-8004 registry; every receipt is linked.
 - [Stellar passkey vault](https://a-identity.xyz/stellar): run the whole policy flow yourself. A WebAuthn passkey becomes an OpenZeppelin smart account, that account owns an AgentSpendPolicy vault and signs its limit, the risk engine answers ALLOW, WARN or DENY, and the vault refuses a payment to a payee that is not allowlisted. It opens on Stellar pubnet by default, in real USDC with dust amounts capped by the backend; add ?network=testnet (https://a-identity.xyz/stellar?network=testnet) to run it on testnet. Network fees are sponsored through OpenZeppelin Channels only while the deployment has a Channels key configured for that network; when it does not, the page says so and submits nothing. Read the recovery page before creating a passkey: losing every device that holds it loses the vault's owner for good.

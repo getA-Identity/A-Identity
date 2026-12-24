@@ -97,13 +97,13 @@ export function AddressField({
         </Button>
       </div>
       {hint && (
-        <p id={`${id}-hint`} className="mt-3 text-small leading-snug opacity-80">
+        <p id={`${id}-hint`} className="mt-3 text-small leading-snug opacity-85">
           {hint}
         </p>
       )}
       {examples && examples.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-small opacity-80">Try</span>
+          <span className="text-small opacity-85">Try</span>
           {examples.map((x) => (
             <button
               key={x.value}

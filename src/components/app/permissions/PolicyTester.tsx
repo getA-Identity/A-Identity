@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiFetch, readJson, explainError } from '../../../lib/api'
 import { authHeaders } from '../../../store/auth'
+import { plainNote } from '../plain'
 import { Gate, type GateState } from '../../site/Gate'
 import { Flood } from '../../site/Flood'
 import { Rail } from '../../site/Rail'
@@ -49,7 +50,7 @@ export default function PolicyTester({ agentId, onSpent, unsaved }: { agentId: s
       setResult({ status: ix.status ?? 'error', policyNote: ix.policyNote ?? ix.error ?? '' })
       onSpent()
     } catch {
-      setResult({ status: 'error', policyNote: 'Backend not reachable. It may be waking up, try again.' })
+      setResult({ status: 'error', policyNote: 'No answer from our server. It may be waking up, try again.' })
     } finally {
       setBusy(false)
     }
@@ -92,7 +93,7 @@ export default function PolicyTester({ agentId, onSpent, unsaved }: { agentId: s
           {shows && !busy && (
             <>
               <p className={`text-body font-semibold ${shows.state === 'ok' ? 'text-ok' : shows.state === 'careful' ? 'text-warn' : shows.state === 'stop' ? 'text-danger' : ''}`}>{shows.title}</p>
-              {result?.policyNote && <p className="mt-1 text-foreground/80">{result.policyNote}</p>}
+              {result?.policyNote && <p className="mt-1 text-foreground/80">{plainNote(result.policyNote)}</p>}
               {shows.state === 'careful' && (
                 <Link to="/app/settlements" className="mt-1 inline-flex min-h-9 items-center font-medium text-accent underline-offset-4 hover:underline">
                   Answer it in Payments

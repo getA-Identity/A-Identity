@@ -18,10 +18,10 @@ import { authHeaders } from '../../store/auth'
 import '../../styles/vault.css'
 
 /**
- * Checks: every agent check an Algorand account paid for, each with its on-chain receipt.
+ * Checks: every agent check an Algorand account paid for, each with its receipt.
  *
  * The addresses come from the signed-in person's own linked wallets. Payers are public on
- * the ledger, so any address can also be pasted and read; nothing here needs a key.
+ * the network, so any address can also be pasted and read; nothing here needs a key.
  */
 
 type Receipt = { ts: string; tool: string; amountUsd: number; tx?: string; explorerUrl?: string }
@@ -36,7 +36,7 @@ const ASKED: Record<string, string> = {
   reputation_score: 'How has it behaved?',
   agent_passport: 'Everything, in one answer',
   agent_batch_audit: 'A whole shortlist',
-  pay_check: 'Is it safe to pay this address?',
+  pay_check: 'Should I pay this address?',
 }
 
 const MCP_COMMAND = 'claude mcp add a-identity-trust \\\n  -e A_IDENTITY_ALGORAND_MNEMONIC="your 25 words" \\\n  -e A_IDENTITY_MAX_USD_PER_CALL=10 \\\n  -- npx -y @a-identity/trust-mcp'
@@ -87,7 +87,7 @@ export default function Checks() {
     setError(null)
     try {
       const res = await apiFetch(`/api/x402/algorand/receipts?payer=${encodeURIComponent(payer)}`)
-      if (!res.ok) throw new Error(res.status === 400 ? 'That is not an Algorand address.' : `The receipts could not be read (HTTP ${res.status}).`)
+      if (!res.ok) throw new Error(res.status === 400 ? 'That is not an Algorand address.' : `The receipts could not be read (${res.status}).`)
       setData((await res.json()) as Receipts)
     } catch (e) {
       setData(null)
@@ -147,7 +147,7 @@ export default function Checks() {
         id="checks-address"
         className="mt-6"
         label="Any Algorand address"
-        hint={<span role={fieldError ? 'alert' : undefined}>{fieldError ?? 'Payers are public on the ledger, so any address can be read.'}</span>}
+        hint={<span role={fieldError ? 'alert' : undefined}>{fieldError ?? 'Payments on Algorand are public, so you can read any address.'}</span>}
         placeholder="58 characters"
         button="Show"
         busy={loading}
@@ -212,14 +212,14 @@ export default function Checks() {
                 </p>
                 <ul className="mt-6 border-t border-border">
                   {data.receipts.map((r) => (
-                    <li key={r.tx ?? r.ts} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-border py-4">
+                    <li key={r.tx ?? r.ts} title={r.tool} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-border py-4">
                       <span className="text-body font-medium leading-snug">{ASKED[r.tool] ?? r.tool}</span>
                       <span className="justify-self-end text-body font-semibold tabular-nums">${r.amountUsd}</span>
                       <span className="mt-0.5 text-small text-foreground/75">
-                        {ago(r.ts)}, <span className="font-mono">{r.tool}</span>
+                        {ago(r.ts)}
                       </span>
                       {r.explorerUrl && (
-                        <TextLink href={r.explorerUrl} className="justify-self-end" title="The payment on the Algorand explorer">
+                        <TextLink href={r.explorerUrl} className="justify-self-end" title="The payment on Algorand's public record">
                           Receipt
                         </TextLink>
                       )}

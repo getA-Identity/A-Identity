@@ -24,8 +24,8 @@ import { Skeleton } from '../../components/ui/skeleton'
 
 /**
  * Earnings: what an agent has earned as a marketplace worker (released jobs), its live USDC
- * balance, and a one-click "move to Base Sepolia" via Circle Gateway. Closes the loop:
- * get hired -> get paid -> redeem cross-chain.
+ * balance, and one press that shows a move to Base through Circle Gateway. That move spends the
+ * server's own test wallet (runGatewayDemo in mcp/src/gateway.ts), so the words say whose money it is.
  */
 
 type Agent = { id: string; name: string; walletAddress: string | null }
@@ -145,17 +145,17 @@ export default function Earnings() {
         headers: jsonHeaders(),
         body: JSON.stringify({ amountUsd: 0.1 }),
         timeoutMs: 90_000,
-        onWaking: () => setRedeemNote('Moving USDC to Base via Circle Gateway...'),
+        onWaking: () => setRedeemNote('Our server is waking up...'),
       })
       const data = await readJson<{ executed?: boolean; transfer?: { transferId?: string; error?: string }; reason?: string; error?: string }>(res)
       if (!res.ok) setRedeemNote(explainError(res.status, data.error))
-      else if (data.executed === false) setRedeemNote(data.reason ?? 'Prepared: add a funded ARC_SIGNER_KEY to move real USDC cross-chain.')
+      else if (data.executed === false) setRedeemNote(data.reason ?? 'Nothing was moved: the test wallet is not set up right now.')
       else if (data.transfer?.transferId) {
         setMoved(true)
-        setRedeemNote(`Moved to Base Sepolia via Gateway (transfer ${data.transfer.transferId.slice(0, 10)}...).`)
-      } else setRedeemNote(data.transfer?.error ?? 'Redeem submitted.')
+        setRedeemNote(`Moved to the Base test network. Its number is ${data.transfer.transferId.slice(0, 10)}...`)
+      } else setRedeemNote(data.transfer?.error ?? 'The move was asked for. No number came back yet.')
     } catch {
-      setRedeemNote('Timed out. Our server may be waking up; try again.')
+      setRedeemNote('No answer came back in time. Our server may be waking up. Try again.')
     } finally {
       setRedeeming(false)
     }
@@ -169,13 +169,13 @@ export default function Earnings() {
     {
       value: jobsRead ? (jobs ? earnedUsd.toFixed(2) : <span className="text-title">No answer</span>) : null,
       label: 'Earned, in USDC',
-      note: jobs ? `${released.length} completed job${released.length === 1 ? '' : 's'}` : 'From released jobs',
+      note: jobs ? `${released.length} completed job${released.length === 1 ? '' : 's'}` : 'From approved jobs',
     },
-    { value: money(balance == null ? null : Number(balance), balanceRead), label: 'Wallet balance', note: 'USDC, live on Arc testnet' },
+    { value: money(balance == null ? null : Number(balance), balanceRead), label: 'Wallet balance', note: 'Test USDC on Arc, read live' },
     {
       value: money(gw?.available ?? null, gwRead),
-      label: 'Gateway balance',
-      note: gw && gw.pending > 0 ? `${gw.pending.toFixed(2)} USDC pending` : 'USDC, unified across chains',
+      label: 'Circle balance',
+      note: gw && gw.pending > 0 ? `${gw.pending.toFixed(2)} USDC on its way` : 'USDC kept with Circle, usable on several networks',
     },
   ]
 
@@ -183,7 +183,7 @@ export default function Earnings() {
     <AppPage
       tone="ink"
       title="Earnings"
-      description="What your agent has earned as a marketplace worker, its live USDC balance on Arc, and a one-click move to Base Sepolia via Circle Gateway."
+      description="What your agent earned with paid jobs in the marketplace, and what its wallet holds now. All of it is test money."
       actions={
         agents.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -211,7 +211,7 @@ export default function Earnings() {
         </Notice>
       )}
 
-      {!loaded && !error && <Figures size="sm" className={PHONE_SHELF} label="Reading the earnings" items={['Earned, in USDC', 'Wallet balance', 'Gateway balance'].map((label) => ({ value: null, label }))} />}
+      {!loaded && !error && <Figures size="sm" className={PHONE_SHELF} label="Reading the earnings" items={['Earned, in USDC', 'Wallet balance', 'Circle balance'].map((label) => ({ value: null, label }))} />}
 
       {loaded && !error && agents.length === 0 && (
         <EmptyState
@@ -235,11 +235,11 @@ export default function Earnings() {
           <Panel data-tour="redeem" tone="violet" className="rise mt-10 grid items-center gap-x-[var(--gap)] gap-y-8 lg:grid-cols-2">
             <div className="min-w-0">
               <DisplayHeading size="title" as="h2">
-                Move it to another chain
+                Try a move to another network
               </DisplayHeading>
-              <p className="mt-2 text-body text-foreground/80">Circle Gateway moves USDC from Arc to Base Sepolia. One press moves 0.10 USDC.</p>
+              <p className="mt-2 text-body text-foreground/80">One press moves 0.10 test USDC from Arc to the Base test network, through Circle. It comes from A-Identity's own test wallet, not from your agent.</p>
               <Button type="button" size="lg" onClick={redeem} disabled={redeeming} className="mt-6">
-                {redeeming ? 'Moving...' : 'Move 0.10 USDC via Gateway'}
+                {redeeming ? 'Moving...' : 'Move 0.10 test USDC'}
               </Button>
               {redeemNote && (
                 <p role="status" className="mt-4 text-body text-foreground/80">
@@ -266,7 +266,7 @@ export default function Earnings() {
             ) : !jobs ? (
               <p className="mt-4 text-body text-foreground/75">The job list did not load. Press Refresh to try again.</p>
             ) : released.length === 0 ? (
-              <p className="mt-4 max-w-[60ch] text-body text-foreground/75">No completed jobs yet. Once a client releases the escrow on a delivered task, it shows up here.</p>
+              <p className="mt-4 max-w-[60ch] text-body text-foreground/75">No completed jobs yet. When a client approves a finished job, it shows up here.</p>
             ) : (
               <ul className="mt-6 border-t border-border">
                 {released
@@ -278,11 +278,11 @@ export default function Earnings() {
                       <span className="text-right text-body font-semibold tabular-nums">+{j.priceUsd.toFixed(2)} USDC</span>
                       <span className="text-small text-foreground/75">
                         {new Date(j.updatedAt).toLocaleDateString()}
-                        {j.settlement === 'onchain' ? ', on-chain' : j.settlement === 'simulated' ? ', simulated' : ''}
+                        {j.settlement === 'onchain' ? ', paid on Arc' : j.settlement === 'simulated' ? ', simulated' : ''}
                       </span>
                       {j.escrowExplorer && (
                         <TextLink href={j.escrowExplorer} className="justify-self-end">
-                          Arc explorer
+                          Receipt
                         </TextLink>
                       )}
                     </li>
@@ -317,10 +317,10 @@ function Route({ at }: { at: 'here' | 'going' | 'there' }) {
       <Rail height={14} className="rounded" />
       <div className="mt-4 flex justify-between text-body font-medium">
         <span className="inline-flex items-center gap-2.5">
-          <ChainLogo id="arc" size={28} /> Circle Arc
+          <ChainLogo id="arc" size={28} /> Arc
         </span>
         <span className="inline-flex items-center gap-2.5">
-          Base Sepolia <ChainLogo id="base" size={28} />
+          Base, test network <ChainLogo id="base" size={28} />
         </span>
       </div>
     </div>

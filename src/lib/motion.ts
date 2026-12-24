@@ -7,7 +7,9 @@
  * Two rules every moving part of the site keeps:
  *  - Nothing in the first screen starts hidden. The saved page is what a visitor sees first,
  *    and hiding a title to fade it back in would blink.
- *  - A scene plays once, or shows a pause button. Nobody has to watch a loop they cannot stop.
+ *  - Films and scenes go round by themselves, without buttons (founder, 2026-12-24): only while
+ *    they are in view, with a rest between two rounds, and never for a visitor whose device asks
+ *    for less motion. Everything else plays once.
  */
 export const EASE_ENTER = [0.22, 1, 0.36, 1] as [number, number, number, number]
 export const EASE_GLIDE = [0.55, 0, 0.1, 1] as [number, number, number, number]

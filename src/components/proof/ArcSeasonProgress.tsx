@@ -11,11 +11,13 @@
  * backend, so the snapshot and a cold backend both say that the numbers load live and where
  * from, instead of an invented row or a claim about the backend that is not true when it is read.
  *
- * On the page each measure is one line: what was asked, how far it got, and a short rail with the
- * token as far along as the count is. The evidence is inside the line. Our own use and everybody
- * else's stand side by side above the measures, because that is the first question a reader has.
+ * The component reads the numbers once and hands the page two parts. `who` is for a buyer: our own
+ * use and everybody else's side by side, in plain words, because that is the first question a
+ * reader has. `measures` is for a reviewer and stands in the page's part for developers: each
+ * measure is one line, what was asked, how far it got, and a short rail with the token as far
+ * along as the count is, with the evidence inside the line.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { apiFetch } from '../../lib/api'
 import { short } from '../../lib/format'
@@ -27,7 +29,7 @@ import { RollingNumber } from '../site/RollingNumber'
 import { BLOCK_TONE, Shelf } from '../site/Shelf'
 import { Button } from '../ui/button'
 import { cn } from '../../lib/utils'
-import { Fact, OutLink, Stop, Waiting } from './parts'
+import { Fact, OutLink, Waiting } from './parts'
 
 // incomplete: a log this number reads could not be read, so the count is a lower limit.
 // mayIncludeTeamKeys: the flow log could not be read, so the agent key of a vault labeled team, or of the launch-day vault, could be in it: an upper limit.
@@ -229,11 +231,14 @@ function MetricRow({ label, metric, lead, detail, keepNote, children }: { label:
   )
 }
 
+/** What the page puts where a buyer looks, and what it puts in the part for developers. */
+export type SeasonParts = { who: ReactNode; measures: ReactNode }
+
 function MilestoneCard({ id, title, due, children }: { id: number; title: string; due: string; children: React.ReactNode }) {
   return (
     <div className="rise lg:col-span-6" style={nth(id - 1)}>
       {/* Both titles have room for two lines, so the two lists start on one line. */}
-      <h3 className="max-w-[26ch] text-title font-semibold lg:min-h-[2.3em]">{title}</h3>
+      <h3 className="max-w-[30ch] text-sub font-semibold lg:min-h-[2.4em]">{title}</h3>
       <p className="mt-3 text-small text-foreground/80">Milestone {id}, target date {due}</p>
       <Folds className="mt-6">{children}</Folds>
     </div>
@@ -463,10 +468,9 @@ function WeeklyTable({ weeks }: { weeks: WeekRow[] }) {
 
 function UsageCell({ title, caption, side, parties, tone }: { title: string; caption: string; side: UsageSide; parties?: number | null; tone: 'accent' | 'card' }) {
   const rows: [string, string][] = [
-    ['Checks by log', `Gateway ${side.byRail.gateway.checks}, facilitator ${side.byRail.facilitator.checks}`],
-    ['USD', usd(side.usd)],
-    ['Wallets', typeof parties === 'number' && parties < side.wallets.length ? `${side.wallets.length}, at most ${parties} parties` : String(side.wallets.length)],
-    ['Active days', String(side.activeDays.length)],
+    ['Paid in all', usd(side.usd)],
+    ['Wallets', typeof parties === 'number' && parties < side.wallets.length ? `${side.wallets.length}, of at most ${parties} payers` : String(side.wallets.length)],
+    ['Days with a payment', String(side.activeDays.length)],
   ]
   return (
     <li>
@@ -526,7 +530,13 @@ function WalletLine({ w }: { w: WalletRow }) {
   )
 }
 
-export default function ArcSeasonProgress() {
+/** The checks of each side by the log they came from, for whoever compares them with the raw logs. */
+const byLog = (side: UsageSide) => `Gateway ${side.byRail.gateway.checks}, facilitator ${side.byRail.facilitator.checks}`
+
+/** The two lists of payments, as a buyer would name them. */
+const LIST_NAME = { gateway: 'payments through Circle', facilitator: 'payments made to us directly' } as const
+
+export default function ArcSeasonProgress({ children }: { children: (parts: SeasonParts) => ReactNode }) {
   const [report, setReport] = useState<SeasonReport | null>(null)
   const [state, setState] = useState<LoadState>('loading')
 
@@ -564,32 +574,65 @@ export default function ArcSeasonProgress() {
   // The flow log is not a settlement log: what it holds is flows, and its being down can make the external numbers too high.
   const flowLogDown = Boolean(report?.logs.flows && !report.logs.flows.readable)
 
-  return (
-    <>
-      <Band id="season" stand={Boolean(report)}>
-        <BandHead id="arc-season" title="Arc Acceleration Season." lede="Progress against the success metrics Circle set on 2026-10-19, read from the settlement logs on every load." />
+  const waiting = state === 'loading' ? 'The numbers are read live. One moment.' : null
 
-        {!report && state === 'loading' && <Waiting>The measures load live from GET /api/arc/season.</Waiting>}
+  const who = (
+    <Band id="season" stand={Boolean(report)}>
+      <BandHead
+        id="arc-season"
+        title={(external?.checks ?? 0) > 0 ? 'Other people pay here too.' : 'Who pays here.'}
+        lede="The checks paid for on Arc since it opened, ours and everybody else's. They are counted again each time you open this page."
+      />
 
-        {!report && state !== 'loading' && (
-          <Notice
-            action={
-              state === 'unreachable' ? (
-                <Button variant="secondary" onClick={load}>
-                  Try again
-                </Button>
-              ) : undefined
-            }
-          >
-            {state === 'missing'
-              ? 'The backend answered without this endpoint, so it is running an older build. Nothing is shown rather than a copy that could be stale.'
-              : 'The numbers in this section load live from GET /api/arc/season, and they have not loaded yet. Nothing here is cached in the page, so until they load this section stays empty rather than showing old numbers.'}
-          </Notice>
-        )}
+      {!report && waiting && <Waiting>{waiting}</Waiting>}
 
-        {report && m2 && external && (
-          <>
+      {!report && !waiting && (
+        <Notice
+          action={
+            state === 'unreachable' ? (
+              <Button variant="secondary" onClick={load}>
+                Try again
+              </Button>
+            ) : undefined
+          }
+        >
+          {state === 'missing'
+            ? 'Our service answered without these numbers. We show none rather than old ones.'
+            : 'These numbers are read live from our service, and they have not loaded yet. Until they do we show none rather than old ones.'}
+        </Notice>
+      )}
+
+      {report && m2 && external && (
+        <>
           <div className="mb-[var(--head)] grid gap-3 empty:hidden">
+            {settlementLogsDown.length > 0 && (
+              <Notice tone="careful">
+                The list of {settlementLogsDown.map((l) => LIST_NAME[l]).join(' and the list of ')} could not be read just now, so what it holds is missing from the numbers below until it answers.
+              </Notice>
+            )}
+            {external.mayIncludeTeamKeys && (
+              <Notice tone="careful">One more list could not be read just now. Without it a wallet of ours could be counted as somebody else&apos;s, so the numbers for others could be too high.</Notice>
+            )}
+          </div>
+
+          <Shelf cols={2} label="Paid checks on Arc, ours and everybody else's">
+            <UsageCell tone="accent" title="Paid by others" caption={external.mayIncludeTeamKeys ? 'Wallets we do not control. Until our other list answers, one of our own could be among them.' : 'Wallets we do not control.'} side={external} parties={m2.externalChecks.incomplete ? undefined : m2.externalChecks.payers?.parties} />
+            <UsageCell tone="card" title="Paid by us" caption="Our own buying wallets. Marked, never hidden." side={report.usage.internal} />
+          </Shelf>
+        </>
+      )}
+    </Band>
+  )
+
+  const measures = (
+    <Fold size="sm" title="Arc Acceleration Season, measure by measure" className="[&>div]:max-w-none [&>div]:pr-0">
+      <p>
+        Progress against the success metrics Circle set on 2026-10-19, read from the settlement logs on every load
+        {report ? '.' : ' from GET /api/arc/season. They have not loaded yet.'}
+      </p>
+      {report && m1 && m2 && external && after && (
+        <>
+          <div className="mt-6 grid gap-3 empty:hidden">
             {settlementLogsDown.length > 0 && (
               <Notice tone="careful">
                 The {settlementLogsDown.join(' and ')} log could not be read on this request, so what it holds is missing from every
@@ -612,149 +655,141 @@ export default function ArcSeasonProgress() {
               </Notice>
             )}
           </div>
-
-          <Shelf cols={2} label="Paid checks on Arc Mainnet, ours and everybody else's">
-            <UsageCell tone="accent" title="Paid by others" caption={external.mayIncludeTeamKeys ? 'Wallets A-Identity does not control, and possibly the agent key of a vault labeled team, or of the launch-day vault, until the flow log answers.' : 'Wallets A-Identity does not control.'} side={external} parties={m2.externalChecks.incomplete ? undefined : m2.externalChecks.payers?.parties} />
-            <UsageCell tone="card" title="Paid by us" caption="Our own buyer wallets, labeled, never hidden." side={report.usage.internal} />
-          </Shelf>
-          </>
-        )}
-      </Band>
-
-      {report && m1 && m2 && external && after && (
-        <>
-        <Band tone="lilac" label="The measures of the season">
-          <div className="grid-12 items-start !gap-y-14">
-            <MilestoneCard id={1} title={m1.title} due={m1.due}>
-              {/* The note names the launch-day vault and why it is not counted, which stays true at any count. */}
-              {/* The lead says it first: how many vaults, how many owner wallets and how many of them are linked, without hiding the count. */}
-              <MetricRow label="Owner-held vaults deployed by the owner's own wallet" metric={m1.vaults} keepNote lead={m1.vaults.items.length > 0 ? m1.vaults.owners?.summary : undefined} detail={ownerActionsLine(m1.vaults.ownerActions)}>
-              {m1.vaults.owners && m1.vaults.items.length > 0 && <VaultOwnersLine owners={m1.vaults.owners} />}
-              {m1.vaults.items.length > 0 && (
-                <Fold size="sm" className="mt-5 border-t" title="Every vault" aside={String(m1.vaults.items.length)}>
-                  <ul>
-                    {m1.vaults.items.map((v) => (
-                      <li key={v.address} className="border-b border-border py-4 text-small leading-relaxed last:border-0 [overflow-wrap:anywhere]">
-                        <OutLink href={v.explorerUrl}>{short(v.address)}</OutLink> owner {short(v.owner)}
-                        {(v.ownerKind === 'team' || v.ownerKind === 'external') && <span className="font-semibold text-foreground"> ({v.ownerKind})</span>}
-                        {v.ownerKind === 'unstated' && <span className="font-semibold text-foreground"> (owner not identified)</span>}, deployed{' '}
-                        <OutLink href={v.deployExplorerUrl}>{v.deployedAt}</OutLink>
-                        {v.note && <div className="mt-1.5">{v.note}</div>}
-                        <VaultOwnerActions vault={v} />
-                      </li>
-                    ))}
-                  </ul>
-                </Fold>
-              )}
-              </MetricRow>
-              {m1.checks.linked ? (
-                // The note says these are our own runs and through which vault, which stays true at any count.
-                <MetricRow label="Verify-then-pay flows through Circle Gateway" metric={m1.checks} keepNote detail={flowDetail(m1.checks)}>
-                  {m1.checks.items && m1.checks.items.length > 0 && <FlowList items={m1.checks.items} />}
-                </MetricRow>
-              ) : (
-                <MetricRow
-                  label="Verify-then-pay checks through Circle Gateway"
-                  metric={m1.checks}
-                  detail={`${m1.checks.internal} internal, ${m1.checks.external} external`}
-                />
-              )}
-              <MetricRow
-                label="Refusals anyone can inspect, one of each kind"
-                metric={m1.refusals}
-                keepNote
-                detail={m1.refusals.byKind && !m1.refusals.incomplete ? `${m1.refusals.byKind['vault-policy-on-chain'] ?? 0} reverted on chain, ${m1.refusals.byKind['deny-before-signing'] ?? 0} DENY stopped before signing` : undefined}
-              >
-                {m1.refusals.items.length > 0 && (
-                  <ul className="mt-5 border-t border-border">
-                    {/* One of each kind reads as the commitment; the rest are in the flow list above. */}
-                    {m1.refusals.items.filter((r, i, all) => all.findIndex((x) => x.kind === r.kind) === i).map((r) => (
-                      <li key={`${r.kind}-${r.at}-${r.evidenceUrl ?? r.txHash ?? ''}`} className="border-b border-border py-4 text-small leading-relaxed last:border-0 [overflow-wrap:anywhere]">
-                        <span className="font-mono text-foreground">{r.kind}</span> {r.note}{' '}
-                        {r.payeeInternal && <span className="font-semibold text-foreground">Our own probe: {r.payeeInternal}. </span>}
-                        {r.explorerUrl ? (
-                          <OutLink href={r.explorerUrl}>{short(r.txHash ?? '')}</OutLink>
-                        ) : r.evidenceUrl ? (
-                          <OutLink href={r.evidenceUrl}>flow record</OutLink>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
+          <dl className="mt-6">
+            <Fact label="Internal checks by log">{byLog(report.usage.internal)}</Fact>
+            <Fact label="External checks by log">{byLog(external)}</Fact>
+          </dl>
+          <div className="mt-10">
+            <div className="grid-12 items-start !gap-y-14">
+              <MilestoneCard id={1} title={m1.title} due={m1.due}>
+                {/* The note names the launch-day vault and why it is not counted, which stays true at any count. */}
+                {/* The lead says it first: how many vaults, how many owner wallets and how many of them are linked, without hiding the count. */}
+                <MetricRow label="Owner-held vaults deployed by the owner's own wallet" metric={m1.vaults} keepNote lead={m1.vaults.items.length > 0 ? m1.vaults.owners?.summary : undefined} detail={ownerActionsLine(m1.vaults.ownerActions)}>
+                {m1.vaults.owners && m1.vaults.items.length > 0 && <VaultOwnersLine owners={m1.vaults.owners} />}
+                {m1.vaults.items.length > 0 && (
+                  <Fold size="sm" className="mt-5 border-t" title="Every vault" aside={String(m1.vaults.items.length)}>
+                    <ul>
+                      {m1.vaults.items.map((v) => (
+                        <li key={v.address} className="border-b border-border py-4 text-small leading-relaxed last:border-0 [overflow-wrap:anywhere]">
+                          <OutLink href={v.explorerUrl}>{short(v.address)}</OutLink> owner {short(v.owner)}
+                          {(v.ownerKind === 'team' || v.ownerKind === 'external') && <span className="font-semibold text-foreground"> ({v.ownerKind})</span>}
+                          {v.ownerKind === 'unstated' && <span className="font-semibold text-foreground"> (owner not identified)</span>}, deployed{' '}
+                          <OutLink href={v.deployExplorerUrl}>{v.deployedAt}</OutLink>
+                          {v.note && <div className="mt-1.5">{v.note}</div>}
+                          <VaultOwnerActions vault={v} />
+                        </li>
+                      ))}
+                    </ul>
+                  </Fold>
                 )}
-              </MetricRow>
-            </MilestoneCard>
+                </MetricRow>
+                {m1.checks.linked ? (
+                  // The note says these are our own runs and through which vault, which stays true at any count.
+                  <MetricRow label="Verify-then-pay flows through Circle Gateway" metric={m1.checks} keepNote detail={flowDetail(m1.checks)}>
+                    {m1.checks.items && m1.checks.items.length > 0 && <FlowList items={m1.checks.items} />}
+                  </MetricRow>
+                ) : (
+                  <MetricRow
+                    label="Verify-then-pay checks through Circle Gateway"
+                    metric={m1.checks}
+                    detail={`${m1.checks.internal} internal, ${m1.checks.external} external`}
+                  />
+                )}
+                <MetricRow
+                  label="Refusals anyone can inspect, one of each kind"
+                  metric={m1.refusals}
+                  keepNote
+                  detail={m1.refusals.byKind && !m1.refusals.incomplete ? `${m1.refusals.byKind['vault-policy-on-chain'] ?? 0} reverted on chain, ${m1.refusals.byKind['deny-before-signing'] ?? 0} DENY stopped before signing` : undefined}
+                >
+                  {m1.refusals.items.length > 0 && (
+                    <ul className="mt-5 border-t border-border">
+                      {/* One of each kind reads as the commitment; the rest are in the flow list above. */}
+                      {m1.refusals.items.filter((r, i, all) => all.findIndex((x) => x.kind === r.kind) === i).map((r) => (
+                        <li key={`${r.kind}-${r.at}-${r.evidenceUrl ?? r.txHash ?? ''}`} className="border-b border-border py-4 text-small leading-relaxed last:border-0 [overflow-wrap:anywhere]">
+                          <span className="font-mono text-foreground">{r.kind}</span> {r.note}{' '}
+                          {r.payeeInternal && <span className="font-semibold text-foreground">Our own probe: {r.payeeInternal}. </span>}
+                          {r.explorerUrl ? (
+                            <OutLink href={r.explorerUrl}>{short(r.txHash ?? '')}</OutLink>
+                          ) : r.evidenceUrl ? (
+                            <OutLink href={r.evidenceUrl}>flow record</OutLink>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </MetricRow>
+              </MilestoneCard>
 
-            <MilestoneCard id={2} title={m2.title} due={m2.due}>
-              {/* Every note stays: each says what its row means, which reads stronger than it is without it. */}
-              <MetricRow label="External teams live on Arc Mainnet" metric={m2.externalTeamsLive} keepNote />
-              {/* The note says who stands behind the checks and when a paying wallet also owns a vault, so it stays past 0. */}
-              <MetricRow label="Paid checks from wallets we do not control" metric={m2.externalChecks} keepNote lead={m2.externalChecks.count > 0 ? m2.externalChecks.payers?.summary : undefined}>
-              {m2.externalChecks.payers && m2.externalChecks.count > 0 && <PayersLine payers={m2.externalChecks.payers} />}
-              </MetricRow>
-              {/* The note states the dates, because two UTC dates can be hours apart. */}
-              <MetricRow label="External team active on several days" metric={m2.teamActiveOnSeveralDays} keepNote />
-              {/* The note says what the reference is, because a count with nothing to open reads stronger than it is. */}
-              <MetricRow label="External integration referenced in public" metric={m2.publicReference} keepNote />
-              {m2.externalFlows && (
-                <Fold size="sm" title="Verify-then-pay flows by others" aside={String(m2.externalFlows.count)}>
-                  <p>{m2.externalFlows.note}</p>
-                  {m2.externalFlows.items.length > 0 && <FlowList items={m2.externalFlows.items} title="External flows, newest first" />}
-                </Fold>
-              )}
-            </MilestoneCard>
+              <MilestoneCard id={2} title={m2.title} due={m2.due}>
+                {/* Every note stays: each says what its row means, which reads stronger than it is without it. */}
+                <MetricRow label="External teams live on Arc Mainnet" metric={m2.externalTeamsLive} keepNote />
+                {/* The note says who stands behind the checks and when a paying wallet also owns a vault, so it stays past 0. */}
+                <MetricRow label="Paid checks from wallets we do not control" metric={m2.externalChecks} keepNote lead={m2.externalChecks.count > 0 ? m2.externalChecks.payers?.summary : undefined}>
+                {m2.externalChecks.payers && m2.externalChecks.count > 0 && <PayersLine payers={m2.externalChecks.payers} />}
+                </MetricRow>
+                {/* The note states the dates, because two UTC dates can be hours apart. */}
+                <MetricRow label="External team active on several days" metric={m2.teamActiveOnSeveralDays} keepNote />
+                {/* The note says what the reference is, because a count with nothing to open reads stronger than it is. */}
+                <MetricRow label="External integration referenced in public" metric={m2.publicReference} keepNote />
+                {m2.externalFlows && (
+                  <Fold size="sm" title="Verify-then-pay flows by others" aside={String(m2.externalFlows.count)}>
+                    <p>{m2.externalFlows.note}</p>
+                    {m2.externalFlows.items.length > 0 && <FlowList items={m2.externalFlows.items} title="External flows, newest first" />}
+                  </Fold>
+                )}
+              </MilestoneCard>
+            </div>
           </div>
-        </Band>
+          <Folds className="mt-10">
+            <Fold title="Who paid: every outside wallet" aside={plural(external.byWallet.length, 'wallet', 'wallets')}>
+              {external.byWallet.length === 0 ? (
+                <p>
+                  {settlementsUnreadable
+                    ? 'None found in the logs that could be read on this request, which says nothing about the one that could not.'
+                    : 'No external payment yet: every check settled on Arc Mainnet so far came from our own wallets.'}
+                </p>
+              ) : (
+                <ul>
+                  {external.byWallet.map((w) => (
+                    <WalletLine key={w.wallet} w={w} />
+                  ))}
+                </ul>
+              )}
+              {m2.unattributed.wallets > 0 && <p className="mt-4 text-small">{m2.unattributed.note}</p>}
+            </Fold>
 
-        <Stop title="Who paid, and how it is counted." text={<p>Every outside wallet, the wallets we traced to each other, and the rules of the count.</p>}>
-          <Folds>
-          <Fold title="Who paid: every outside wallet" aside={plural(external.byWallet.length, 'wallet', 'wallets')}>
-            {external.byWallet.length === 0 ? (
-              <p>
-                {settlementsUnreadable
-                  ? 'None found in the logs that could be read on this request, which says nothing about the one that could not.'
-                  : 'No external payment yet: every check settled on Arc Mainnet so far came from our own wallets.'}
-              </p>
-            ) : (
-              <ul>
-                {external.byWallet.map((w) => (
-                  <WalletLine key={w.wallet} w={w} />
-                ))}
-              </ul>
+            {report.linkedWallets && <LinkedWalletsSection data={report.linkedWallets} />}
+
+            <Fold title="After the program" aside={`${countLabel(after)} of ${after.target}`}>
+            <p>
+              After the program: {countLabel(after)} / {after.target} external wallets active in the last {after.windowDays} days.
+            </p>
+            <p className="mt-4">{report.afterProgram.note}</p>
+            {weekly && (
+              <>
+                <h4 className="mt-7 font-semibold text-foreground">Weekly usage</h4>
+                <p className="mt-2">{weekly.note}</p>
+                {weekly.weeks.length > 0 && <WeeklyTable weeks={weekly.weeks} />}
+              </>
             )}
-            {m2.unattributed.wallets > 0 && <p className="mt-4 text-small">{m2.unattributed.note}</p>}
-          </Fold>
+            </Fold>
 
-          {report.linkedWallets && <LinkedWalletsSection data={report.linkedWallets} />}
-
-          <Fold title="After the program" aside={`${countLabel(after)} of ${after.target}`}>
-          <p>
-            After the program: {countLabel(after)} / {after.target} external wallets active in the last {after.windowDays} days.
-          </p>
-          <p className="mt-4">{report.afterProgram.note}</p>
-          {weekly && (
-            <>
-              <h4 className="mt-7 font-semibold text-foreground">Weekly usage</h4>
-              <p className="mt-2">{weekly.note}</p>
-              {weekly.weeks.length > 0 && <WeeklyTable weeks={weekly.weeks} />}
-            </>
-          )}
-          </Fold>
-
-          <Fold title="How these numbers are counted" aside={report.asOf.slice(0, 10)}>
-            <p>{report.note}</p>
-            <p className="mt-4 [overflow-wrap:anywhere]">{report.usage.basis}</p>
-            <dl className="mt-4">
-              <Fact label="Read at">{report.asOf}</Fact>
-              <Fact label="Deliverable 2 was due">{report.program.deliverable2Due}</Fact>
-              <Fact label="The same as JSON">
-                <OutLink href={SEASON_URL}>GET /api/arc/season</OutLink>
-              </Fact>
-            </dl>
-          </Fold>
+            <Fold title="How these numbers are counted" aside={report.asOf.slice(0, 10)}>
+              <p>{report.note}</p>
+              <p className="mt-4 [overflow-wrap:anywhere]">{report.usage.basis}</p>
+              <dl className="mt-4">
+                <Fact label="Read at">{report.asOf}</Fact>
+                <Fact label="Deliverable 2 was due">{report.program.deliverable2Due}</Fact>
+                <Fact label="The same as JSON">
+                  <OutLink href={SEASON_URL}>GET /api/arc/season</OutLink>
+                </Fact>
+              </dl>
+            </Fold>
           </Folds>
-        </Stop>
         </>
       )}
-    </>
+    </Fold>
   )
+
+  return <>{children({ who, measures })}</>
 }

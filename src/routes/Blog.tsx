@@ -57,7 +57,7 @@ export default function Blog() {
   return (
     <ThemeScope className="min-h-screen">
       <main lang={lang}>
-        <PageStage tone="sand" title={L.blogTitle} lede={L.blogIntro} prop={{ owl: 'down' }}>
+        <PageStage tone="sand" title={L.blogHead} lede={L.blogIntro} prop={{ owl: 'down' }}>
           <Button asChild variant="secondary">
             <Link to={lang === 'tr' ? '/blog' : '/tr/blog'} hrefLang={lang === 'tr' ? 'en' : 'tr'} lang={lang === 'tr' ? 'en' : 'tr'}>
               <Languages size={17} aria-hidden="true" />

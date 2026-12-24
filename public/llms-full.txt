@@ -736,9 +736,9 @@ https://a-identity.xyz/.well-known/ai-agent-manifest.json
 - Seven more mainnets carry settlements of their own: Arc Mainnet, Robinhood Chain,
   Arbitrum One, Base, Celo, Stellar pubnet and Algorand. Section 8 describes each, and every
   rail is counted on its own proof page rather than summed with the others.
-- Public policy counters currently read **zero**, because no live third-party
-  agent has produced a production decision yet. We publish the zero rather than a
-  number nobody can reproduce.
+- Public policy counters are still very small. Read them live at
+  https://a-identity-backend.onrender.com/api/traction. Our own monitoring runs are
+  counted apart there, under `ci`.
 - The Circle API account is in **sandbox**.
 
 We would rather be checked than believed. Everything above is either reproducible

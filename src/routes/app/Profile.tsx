@@ -139,7 +139,7 @@ export default function Profile() {
     <AppPage
       tone="sand"
       title="Profile"
-      description="Your account in this console: who you are signed in as, the photo shown on your avatar, and the wallets you have proven control of."
+      description="Your account in this console: who you are signed in as, the photo shown on your avatar, and the wallets you proved are yours."
     >
       <div className="grid gap-[var(--gap)] xl:grid-cols-12">
         {/* Who you are, and what this session is allowed to do. */}
@@ -152,7 +152,7 @@ export default function Profile() {
           {account && <p className="mt-1 text-body text-foreground/80 [overflow-wrap:anywhere]">{account}</p>}
           <Tag tone={verified ? 'live' : 'careful'} className="mt-4 w-fit gap-2 py-1">
             {verified ? <ShieldCheck size={16} aria-hidden="true" className="shrink-0" /> : <Lock size={16} aria-hidden="true" className="shrink-0" />}
-            {verified ? 'Verified session, so changes here save' : 'Guest session, read-only'}
+            {verified ? 'Signed in, so changes here are saved' : 'Guest, so you can only look'}
           </Tag>
         </Panel>
 
@@ -205,7 +205,7 @@ export default function Profile() {
         </Panel>
       </div>
 
-      {/* The wallets the account can be reached at, across chain families. */}
+      {/* The wallets the account can be reached at, on every network. */}
       <LinkedWallets isGuest={isGuest} />
     </AppPage>
   )

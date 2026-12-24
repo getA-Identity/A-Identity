@@ -15,8 +15,9 @@
  * role fields are newer than this endpoint; on a backend without them the row falls back to
  * its plain label and claims no role.
  *
- * A row is one line: whose vault, which network, what it holds. Anything a reader must not miss
- * (it is frozen, it could not be read, it has lapsed) stays on the line; the rest opens.
+ * A row is one line: whose vault, real or test money, what it holds. Anything a reader must not
+ * miss (it is frozen, it could not be read, it has lapsed) stays on the line; the rest opens. The
+ * addresses, the ledger and the service's own words for the row stand last, for developers.
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -26,6 +27,7 @@ import { Fold, Folds } from '../site/Fold'
 import { Notice } from '../site/Notice'
 import { cn } from '../../lib/utils'
 import { Chip, Fact, OutLink, linkClass } from './parts'
+import { plainOf } from './words'
 
 type VaultLive = { reachable: boolean; ledger?: number; checkedAt?: string; reason?: string }
 
@@ -88,18 +90,18 @@ function shortId(id: string): string {
 }
 
 const ROLE_CHIP: Record<VaultRole, { tone: Tone; text: string }> = {
-  flagship: { tone: 'muted', text: 'flagship' },
-  'wallet-owned': { tone: 'ok', text: 'wallet-owned' },
-  'device-passkey': { tone: 'ok', text: 'device passkey' },
+  flagship: { tone: 'muted', text: 'our main vault' },
+  'wallet-owned': { tone: 'ok', text: 'owned by a wallet in a browser' },
+  'device-passkey': { tone: 'ok', text: 'opens with a fingerprint, face or device code' },
   rehearsal: { tone: 'warn', text: 'rehearsal' },
 }
 
 /** Session key expiry in words. 0 is "no bound at all", never a date in 1970. */
 function sessionExpiry(expiry: number | undefined, nowMs: number): string {
   if (typeof expiry !== 'number') return '-'
-  if (expiry === 0) return 'none set'
+  if (expiry === 0) return 'no end date set'
   const day = new Date(expiry * 1000).toISOString().slice(0, 10)
-  return expiry * 1000 <= nowMs ? `expired ${day}` : `until ${day}`
+  return expiry * 1000 <= nowMs ? `ended ${day}` : `until ${day}`
 }
 
 /** "2026-10-02 14:03 UTC": the read stamp in one zone for every reader. */
@@ -150,11 +152,11 @@ export default function StellarVaultsLive({
       {heading && <h2 className="text-sub font-semibold">{heading}</h2>}
       {caption && <p className="mt-1.5 text-body leading-relaxed text-foreground/75">{caption}</p>}
 
-      {!data && !failed && <p className={cn('border-y border-border py-6 text-body text-foreground/75', (heading || caption) && 'mt-4')}>The vaults load live from GET /api/stellar/vaults.</p>}
+      {!data && !failed && <p className={cn('border-y border-border py-6 text-body text-foreground/75', (heading || caption) && 'mt-4')}>The vaults are read live. One moment.</p>}
 
       {failed && (
         <Notice tone="careful" className={heading || caption ? 'mt-4' : undefined}>
-          Could not read the Stellar vaults right now. Our server may be waking up; reload in a moment.
+          The vaults on Stellar could not be read just now. Our service may be waking up. Reload the page in a moment.
         </Notice>
       )}
 
@@ -176,7 +178,7 @@ export default function StellarVaultsLive({
                   v.live.reachable && typeof s?.balanceUsd === 'number' ? (
                     <span className="block text-right">
                       <span className="block text-sub font-semibold tabular-nums text-foreground">{usd(s.balanceUsd)}</span>
-                      balance
+                      in the vault
                     </span>
                   ) : undefined
                 }
@@ -184,50 +186,29 @@ export default function StellarVaultsLive({
                   <>
                     <span className="block first-letter:uppercase">{role?.text ?? v.label ?? 'vault'}</span>
                     <span className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <Chip tone={v.network === 'pubnet' ? 'ok' : 'warn'}>{v.network === 'pubnet' ? 'pubnet, real money' : 'testnet'}</Chip>
+                      <Chip tone={v.network === 'pubnet' ? 'ok' : 'warn'}>{v.network === 'pubnet' ? 'real money' : 'test money'}</Chip>
                       {v.live.reachable ? s?.frozen ? <Chip tone="danger">frozen</Chip> : <Chip tone="muted">not frozen</Chip> : <Chip tone="warn">could not be read</Chip>}
-                      {v.archived && <Chip tone="warn">lapsed record</Chip>}
+                      {v.archived && <Chip tone="warn">its record has lapsed</Chip>}
                     </span>
                   </>
                 }
               >
-                <p className={v.role === 'rehearsal' ? 'text-warn' : undefined}>{v.roleLabel ?? v.label}</p>
-                {v.archived && <p className="mt-3 text-warn">{v.archived}</p>}
-                {!(v.live.reachable && s) && <p className="mt-3">{v.live.reason ?? 'The RPC did not answer, so this row has no live state to show.'}</p>}
+                <p className={v.role === 'rehearsal' ? 'text-warn' : undefined}>{plainOf(v.roleLabel ?? v.label ?? '').say}</p>
+                {v.archived && <p className="mt-3 text-warn">The network keeps a record only for a time, and we found no current one for this vault. If its time is over, the next payment renews it and nothing in the vault is lost. If not, there is no vault at this address.</p>}
+                {!(v.live.reachable && s) && <p className="mt-3">The network did not answer, so there is nothing live to show for this vault.</p>}
 
                 <dl className="mt-3">
-                  <Fact label="Contract">{v.explorerUrl ? <OutLink href={v.explorerUrl}>{shortId(v.contract)}</OutLink> : <span className="font-mono">{shortId(v.contract)}</span>}</Fact>
                   {v.live.reachable && s && (
                     <>
-                      <Fact label="Daily cap">{usd(s.dailyCapUsd)}</Fact>
-                      <Fact label="Per payment">{usd(s.autoApproveUsd)}</Fact>
+                      <Fact label="Limit for one day">{usd(s.dailyCapUsd)}</Fact>
+                      <Fact label="Limit for one payment">{usd(s.autoApproveUsd)}</Fact>
                       <Fact label="Spent today">{usd(s.spentTodayUsd)}</Fact>
-                      <Fact label="Balance">{usd(s.balanceUsd)}</Fact>
-                      <Fact label="Allowlist">{s.allowlistEnabled === undefined ? '-' : s.allowlistEnabled ? 'enforced' : 'not enforced'}</Fact>
-                      <Fact label="Session key">{sessionExpiry(s.sessionKeyExpiry, Date.now())}</Fact>
-                      <Fact label="Owner">
-                        <span className="font-mono">{s.owner ?? '-'}</span>
-                        {v.ownerKind === 'smart-account' && ', a smart account'}
-                      </Fact>
-                      <Fact label="Operator">
-                        <span className="font-mono">{s.operator ?? '-'}</span>
-                      </Fact>
+                      <Fact label="In the vault">{usd(s.balanceUsd)}</Fact>
+                      <Fact label="Approved list">{s.allowlistEnabled === undefined ? '-' : s.allowlistEnabled ? 'on: it pays only the receivers on it' : 'off'}</Fact>
+                      <Fact label="The agent may pay">{sessionExpiry(s.sessionKeyExpiry, Date.now())}</Fact>
                     </>
                   )}
-                  {archives && (
-                    <Fact label="Archives around">
-                      {archives}
-                      {typeof v.ttl?.approxDays === 'number' ? ` (~${v.ttl.approxDays} days)` : ''}
-                      {typeof v.live.ledger === 'number' ? `, read at ledger ${v.live.ledger}` : ''}
-                    </Fact>
-                  )}
-                  {stamp && (
-                    <Fact label="Read">
-                      {v.live.reachable
-                        ? `${stamp} (${ago(v.live.checkedAt as string)})${typeof v.live.ledger === 'number' ? `, at ledger ${v.live.ledger}` : ''}`
-                        : `Tried ${stamp} and failed, so no value is shown rather than an old one.`}
-                    </Fact>
-                  )}
+                  {stamp && <Fact label="Read">{v.live.reachable ? `${stamp} (${ago(v.live.checkedAt as string)})` : `Tried ${stamp} and failed, so no value is shown rather than an old one.`}</Fact>}
                 </dl>
 
                 {/* A vault a passkey owns is one anyone can make for themselves, so the row
@@ -235,10 +216,38 @@ export default function StellarVaultsLive({
                 {v.ownerKind === 'smart-account' && (
                   <p className="mt-4">
                     <Link to="/stellar" className={linkClass}>
-                      Make one of these with your own passkey
+                      Set up one of these with your own fingerprint, face or device code
                     </Link>
                   </p>
                 )}
+
+                <div data-dev className="mt-6">
+                  <p className="text-small font-medium text-foreground">For developers</p>
+                  <dl className="mt-1">
+                    <Fact label="Role">{v.roleLabel ?? v.label ?? '-'}</Fact>
+                    <Fact label="Contract">{v.explorerUrl ? <OutLink href={v.explorerUrl}>{shortId(v.contract)}</OutLink> : <span className="font-mono">{shortId(v.contract)}</span>}</Fact>
+                    {v.live.reachable && s && (
+                      <>
+                        <Fact label="Owner">
+                          <span className="font-mono">{s.owner ?? '-'}</span>
+                          {v.ownerKind === 'smart-account' && ', a smart account'}
+                        </Fact>
+                        <Fact label="Operator">
+                          <span className="font-mono">{s.operator ?? '-'}</span>
+                        </Fact>
+                      </>
+                    )}
+                    {archives && (
+                      <Fact label="Archives around">
+                        {archives}
+                        {typeof v.ttl?.approxDays === 'number' ? ` (~${v.ttl.approxDays} days)` : ''}
+                      </Fact>
+                    )}
+                    {typeof v.live.ledger === 'number' && <Fact label="Read at ledger">{v.live.ledger}</Fact>}
+                    {v.archived && <Fact label="Lapsed record">{v.archived}</Fact>}
+                    {!(v.live.reachable && s) && <Fact label="Live read failed">{v.live.reason ?? 'The RPC did not answer.'}</Fact>}
+                  </dl>
+                </div>
               </Fold>
             )
           })}

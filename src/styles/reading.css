@@ -1,4 +1,4 @@
-/* The reading pages: blog, questions, manifesto, roadmap. Layered like index.css, so a utility
+/* The reading pages: blog, questions. Layered like index.css, so a utility
    in the markup still wins. */
 @layer components {
   /* ------------------------------------------------------------- blog covers ---
@@ -28,8 +28,6 @@
   .tone-violet .cover-ring { filter: drop-shadow(0 6px 22px rgba(24, 8, 70, 0.55)); }
   /* Its shadow stays on the wall behind it and does not fall over the rail. */
   .cover-scene-stage { clip-path: inset(-80px -80px -2px); }
-
-  /* A group of questions or terms stays in view below the bar with its row of stops. */
 
   /* Point at a cover and its token rolls on a little, and back when you leave. */
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -88,67 +86,7 @@
     background: linear-gradient(to right, var(--rail-edge) 0%, var(--rail-top) 8%, var(--rail-top) 24%, var(--rail-front) 38%, var(--rail-front) 86%, var(--rail-foot) 100%);
   }
   .reading-rail-dot { position: absolute; left: 13px; top: calc(50% - 7px); width: 14px; height: 14px; border-radius: 50%; background: var(--background); border: 3px solid var(--rail-foot); }
+  /* On the dark rail the stops would sink into it. */
+  .dark .reading-rail-dot { border-color: var(--rail-edge); }
   .reading-rail-token { position: absolute; left: 0; top: 0; display: block; width: 40px; height: 40px; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25)); transform: translate3d(0, 2px, 0); }
-
-  /* ------------------------------------------------------- four questions on the rail ---
-     A list down an upright rail; from 1024 px the same list lies down: the blocks stand side by
-     side on one rail and climb towards the gate. --lies tells the script which of the two it is. */
-  .pillars { --lies: 0; position: relative; }
-  .pillars-row { position: relative; display: grid; gap: 14px; padding-left: 50px; }
-  .pillars-row::before {
-    content: '';
-    position: absolute;
-    left: 10px;
-    top: 12px;
-    bottom: 0;
-    width: 14px;
-    border-radius: 4px;
-    background: linear-gradient(to right, var(--rail-edge) 0%, var(--rail-top) 8%, var(--rail-top) 24%, var(--rail-front) 38%, var(--rail-front) 86%, var(--rail-foot) 100%);
-  }
-  .pillars-action { position: relative; padding: 4px 0 10px; }
-  .pillars-action::before { content: ''; position: absolute; left: -50px; top: -4px; width: 34px; height: 34px; background: url('/scene/coin-128.webp') center / 100% no-repeat; }
-  .pillars-stop { position: relative; }
-  .pillars-block { border-radius: 24px; background: var(--card); padding: 22px 22px 24px; }
-  .pillars-gate { position: relative; overflow: hidden; border-radius: 26px; background: var(--block); color: var(--color-cream); }
-  .pillars-ring { position: relative; display: block; width: 176px; aspect-ratio: 1; margin: 26px auto -8px; }
-  .pillars-token, .pillars-rail { display: none; }
-
-  @media (min-width: 1024px) {
-    .pillars { --lies: 1; }
-    .pillars-row { grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.28fr) minmax(0, 1.06fr); align-items: end; padding: 0; }
-    .pillars-row::before, .pillars-action::before { display: none; }
-    .pillars-action { padding: 0 0 100px; }
-    .pillars-block { min-height: calc(334px + var(--rise, 0px)); padding: 24px 20px 104px; border-radius: 26px 26px 0 0; }
-    .pillars-gate { height: 452px; border-radius: 30px 30px 0 0; }
-    .pillars-ring { position: absolute; left: calc(50% - 88px); bottom: -20px; margin: 0; }
-    .pillars-token { position: absolute; left: 0; bottom: 18px; z-index: 2; display: block; width: 84px; height: 84px; }
-    .pillars-rail { position: relative; z-index: 1; display: block; }
-  }
-
-  /* --------------------------------------------------------------- the road in time ---
-     An upright rail. Ahead of today it is an outline, from today on it is laid. Each stop draws
-     its own length, down to the middle of the next mark. */
-  .road { --mark: 40px; --gap: 14px; --w: 14px; }
-  @media (min-width: 640px) {
-    .road { --mark: 64px; --gap: 32px; --w: 20px; }
-  }
-  .road-stop { position: relative; display: grid; grid-template-columns: var(--mark) minmax(0, 1fr); column-gap: var(--gap); padding-bottom: 64px; }
-  .road-stop:last-child { padding-bottom: 0; }
-  .road-stop::before {
-    content: '';
-    position: absolute;
-    left: calc((var(--mark) - var(--w)) / 2);
-    top: calc(var(--mark) / 2);
-    bottom: calc(var(--mark) / -2);
-    width: var(--w);
-    box-sizing: border-box;
-  }
-  .road-stop:last-child::before { bottom: 0; }
-  .road-ahead::before { border-inline: 2px dashed color-mix(in srgb, var(--foreground) 34%, transparent); }
-  .road-today::before, .road-done::before { background: linear-gradient(to right, var(--rail-edge) 0%, var(--rail-top) 8%, var(--rail-top) 24%, var(--rail-front) 38%, var(--rail-front) 86%, var(--rail-foot) 100%); }
-  .road-today:last-child::before { display: none; }
-  .road-mark { position: relative; z-index: 1; display: grid; place-items: center; width: var(--mark); height: var(--mark); }
-  .road-today > .road-mark { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.25)); }
-  .road-dot { width: 26px; height: 26px; border-radius: 50%; border: 3px dashed color-mix(in srgb, var(--foreground) 45%, transparent); background: var(--background); }
-  .road-done .road-dot { border: 0; background: var(--foreground); }
 }

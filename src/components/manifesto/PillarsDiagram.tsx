@@ -14,8 +14,8 @@ import { GATE, PILLARS } from './content'
  * The four pillars as the way one action takes, drawn on the rail: three questions stand before
  * the gate with the owl on it, and the receipt stands after it. It is a floor of its own.
  *
- * Every question is a button: the token rolls to it, the owl changes, and the gate shows the part
- * of the product that answers it. The three answers under the rail are buttons too. Press one and
+ * Every question is a button: the token rolls to it, the owl changes, and the gate shows what
+ * answers it. The three answers under the rail are buttons too. Press one and
  * the token shows what it means: it goes on to the receipt, it waits at the gate for a person, or
  * it goes back, and the floor takes the colour of the answer. The sentences are all in the page
  * from the start, so nothing is told by movement or colour alone.
@@ -86,7 +86,7 @@ export function PillarsDiagram({ title, lede }: { title: string; lede: string })
 
   const asked = press && 'question' in press ? press.question : null
   const now = ANSWERS.find((a) => a.id === shown)
-  const words = now?.word ?? (asked !== null ? PILLARS[asked].mechanism : 'Three answers')
+  const words = now?.word ?? (asked !== null ? PILLARS[asked].answer : 'Three answers')
   const pose: OwlPose = shown ?? (asked !== null ? ASKING[asked] : press ? 'down' : 'neutral')
 
   const question = (i: number) => {
@@ -108,9 +108,7 @@ export function PillarsDiagram({ title, lede }: { title: string; lede: string })
           )}
         >
           <span className="block text-sub font-semibold xl:min-h-[2.6em]">{p.question}</span>
-          <span className="mt-3 block text-small font-medium">
-            {p.title}: {p.mechanism.toLowerCase()}
-          </span>
+          <span className="mt-3 block text-small font-medium">{p.answer}</span>
           <span className="mt-2 block text-small opacity-85">{p.line}</span>
         </button>
       </li>
@@ -123,7 +121,7 @@ export function PillarsDiagram({ title, lede }: { title: string; lede: string })
       <div className="relative z-[1]">
         <BandHead title={title} lede={lede} />
         <p id="press-a-question" className="mb-5 text-body text-foreground/80 xl:mb-[-68px] xl:max-w-[54ch]">
-          <span className="font-medium text-foreground">An action is requested.</span> Press a question, or an answer under the rail.
+          <span className="font-medium text-foreground">An agent wants to act.</span> Press a question, or one of the answers below.
         </p>
         <div ref={scene} className="pillars">
           <ol className="pillars-row" aria-labelledby="press-a-question">
@@ -186,7 +184,7 @@ export function PillarsDiagram({ title, lede }: { title: string; lede: string })
         </div>
         <p className="mt-6 text-body text-foreground/85">{GATE.loop}</p>
         <p aria-live="polite" className="sr-only">
-          {now ? `${now.word}. ${now.text}` : asked !== null ? `${PILLARS[asked].question} ${PILLARS[asked].mechanism}. ${PILLARS[asked].line}` : ''}
+          {now ? `${now.word}. ${now.text}` : asked !== null ? `${PILLARS[asked].question} ${PILLARS[asked].answer}. ${PILLARS[asked].line}` : ''}
         </p>
       </div>
     </Band>

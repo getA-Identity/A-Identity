@@ -29,7 +29,6 @@ import { Lockup } from '../../components/brand/Logo'
 import { type Tone } from '../../components/site/Band'
 import { Rail } from '../../components/site/Rail'
 import MoodButton from '../../components/site/MoodButton'
-import { useTheme } from '../../components/ThemeProvider'
 import { Button } from '../../components/ui/button'
 import { Skeleton } from '../../components/ui/skeleton'
 import {
@@ -156,10 +155,10 @@ function ScreenLoading() {
 
 /** How our server is doing, in one line. The words carry it; the dot only helps. */
 const HEALTH: Record<McpStatus, { dot: string; words: string }> = {
-  online: { dot: 'bg-ok', words: 'Live on-chain data' },
-  waking: { dot: 'bg-warn', words: 'Backend waking up, ~30s' },
+  online: { dot: 'bg-ok', words: 'Live data' },
+  waking: { dot: 'bg-warn', words: 'Our server is waking up, about 30 seconds' },
   checking: { dot: 'bg-foreground/40', words: 'Connecting...' },
-  offline: { dot: 'bg-danger', words: 'Backend unreachable, trying again' },
+  offline: { dot: 'bg-danger', words: 'No answer from our server, trying again' },
 }
 
 function Health({ status, className }: { status: McpStatus; className?: string }) {
@@ -385,7 +384,7 @@ export default function AppLayout() {
     navigate('/')
   }
 
-  const { theme } = useTheme()
+  
 
   // Guided tours, one per screen. Only the Overview tour opens by itself, once, on the
   // first visit: a tour popping up on every screen was a wall between a person and the
@@ -486,7 +485,7 @@ export default function AppLayout() {
   )
 
   return (
-    <div className={cn('console-shell min-h-dvh w-full bg-background text-foreground lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]', theme === 'dark' && 'dark')}>
+    <div className="console-shell min-h-dvh w-full bg-background text-foreground lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
       <a
         href="#console-page"
         onClick={(e) => {
@@ -498,7 +497,7 @@ export default function AppLayout() {
       >
         Skip to the page
       </a>
-      <div className="tone tone-ink relative z-30 hidden lg:block">
+      <div className="console-side tone tone-ink relative z-30 hidden lg:block">
         <aside data-tour="rail" className="sticky top-0 flex h-dvh flex-col pb-5 pt-3">
           {menu}
           <SideRail where={`${location.pathname} ${moreOpen} ${Boolean(user)}`} />
@@ -513,7 +512,7 @@ export default function AppLayout() {
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="cn-drawer fixed inset-y-0 left-0 z-50 flex w-[min(19rem,calc(100vw-3.5rem))] tone tone-ink flex-col lg:hidden"
+            className="cn-drawer console-side tone tone-ink fixed inset-y-0 left-0 z-50 flex w-[min(19rem,calc(100vw-3.5rem))] flex-col lg:hidden"
             style={{
               paddingTop: 'calc(1rem + env(safe-area-inset-top))',
               paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
@@ -533,7 +532,7 @@ export default function AppLayout() {
       <div className="flex min-w-0 flex-col" inert={drawerOpen}>
         {/* A guest can look at everything and change nothing. Say it before they try. */}
         {isGuest && (
-          <div className="tone tone-ink relative z-[1] border-b border-border">
+          <div className="console-side tone tone-ink relative z-[1] border-b border-border">
             <p className="console-frame flex items-start gap-3 py-3 text-small leading-snug">
               <Lock size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
               <span>
@@ -548,7 +547,7 @@ export default function AppLayout() {
 
         {/* The backend may nap and take about 30 seconds to wake. */}
         {mcp === 'waking' && (
-          <div className="tone tone-ink relative z-[1] border-b border-border">
+          <div className="console-side tone tone-ink relative z-[1] border-b border-border">
             <p role="status" className="console-frame flex items-start gap-3 py-3 text-small leading-snug">
               <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warn" />
               Our server is waking up. Live data appears here in a moment, usually within 30 seconds.

@@ -1,8 +1,8 @@
 import { Stop } from '../proof/parts'
+import AgentCards from '../site/AgentCards'
 import { Band, BandHead } from '../site/Band'
 import { Figures } from '../site/Figures'
 import { Folds } from '../site/Fold'
-import AgentRing from './AgentRing'
 import SettlementTicker from './SettlementTicker'
 
 // Hand-maintained and therefore easy to let rot, so every number here is pinned by
@@ -12,7 +12,7 @@ import SettlementTicker from './SettlementTicker'
 // (mcp/src/asp/proof.ts names it), and the note says so.
 const STATS = [
   { n: 120, k: '120', v: 'payments on X Layer', sub: 'A closed record, all from our own buyer wallet' },
-  { n: null, k: '#0', v: 'first token of the registry', sub: 'Our agent on Robinhood Chain mainnet' },
+  { n: null, k: '#0', v: 'the first number on a public list', sub: 'Our agent on Robinhood Chain, with real money' },
   { n: 2853, k: '2853', v: 'tests, all green', sub: 'On our own code' },
 ] as const
 
@@ -26,12 +26,12 @@ export default function LiveProof() {
     <>
       <Band id="fixed" tone="ink" stand>
         <BandHead title="Numbers that stand still." lede="These are not live. They are fixed records, and each one can be checked." />
-        <Figures from="right" label="Fixed records" items={STATS.map((s, i) => ({ value: s.n === null ? s.k : s.n.toLocaleString('en-US'), label: s.v, note: s.sub, tone: i === 0 ? 'accent' : 'card' }))} />
+        <Figures from="right" label="Fixed records" items={STATS.map((s, i) => ({ value: s.n === null ? s.k : s.n.toLocaleString('en-US'), label: s.v, note: s.n === null ? <span data-names>{s.sub}</span> : s.sub, tone: i === 0 ? 'accent' : 'card' }))} />
       </Band>
-      <Stop id="records" tone="white" title="Open the records." text={<p>The closed list of payments, and the agents we hold.</p>}>
+      <AgentCards />
+      <Stop id="records" tone="white" title="Open the record." text={<p>The closed list of payments.</p>}>
         <Folds>
           <SettlementTicker total={STATS[0].n} />
-          <AgentRing />
         </Folds>
       </Stop>
     </>

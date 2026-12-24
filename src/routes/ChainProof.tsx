@@ -2,12 +2,12 @@ import '../styles/proof.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ChainLogo from '../components/app/ChainLogo'
-import ArcSeasonProgress from '../components/proof/ArcSeasonProgress'
+import ArcSeasonProgress, { type SeasonParts } from '../components/proof/ArcSeasonProgress'
 import StellarSow2Evidence, { type PublishedAccount, type Sow2Report } from '../components/proof/StellarSow2Evidence'
 import StellarVaultsLive from '../components/proof/StellarVaultsLive'
 import PaymentTrack, { type Payment } from '../components/proof/PaymentTrack'
-import { Chip, EveryNetwork, Fact, Limit, OutLink, Stop, Waiting, linkClass, tapRow } from '../components/proof/parts'
-import { plural, since } from '../components/proof/words'
+import { Chip, EveryNetwork, Fact, ForDevelopers, Limit, Net, OutLink, Stop, Waiting, linkClass, tapRow } from '../components/proof/parts'
+import { HERE, bought, plural, since } from '../components/proof/words'
 import SiteFooter from '../components/sections/SiteFooter'
 import { Band, nth } from '../components/site/Band'
 import { Figures } from '../components/site/Figures'
@@ -21,7 +21,7 @@ import { track } from '../lib/analytics'
 import { apiFetch } from '../lib/api'
 import { ARC_LEDGER_RETIRED } from '../lib/arc-ledger'
 import { ago } from '../lib/format'
-import { CHAINS, type ChainId } from '../lib/chains'
+import { CHAINS } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
 import { ownRailSplit, sumPaidChecks, type ByNetwork } from '../lib/paidChecks'
 
@@ -31,8 +31,9 @@ import { ownRailSplit, sumPaidChecks, type ByNetwork } from '../lib/paidChecks'
  * The page opens with three numbers standing on the rail (payments settled, the dollars behind
  * them, the latest one with its link). Straight after them comes what the page does not prove,
  * on a calm floor of its own, because a reader should meet the limits before the evidence. Then
- * the evidence: the latest payments as tokens on a rail, what is particular to the network, the
- * full ledger folded per network, and how to check it yourself. Every network has the same
+ * the evidence: the latest payments as tokens on a rail, what is particular to the network and
+ * how to check it yourself. Those floors are for a buyer and speak plainly; the full ledger, the
+ * records word for word and how each log counts stand in the one part for developers. Every network has the same
  * floors in the same order, so two pages can be compared. The numbers and the ledger come from the backend,
  * so the saved page holds neither and says they load live, with no claim about the backend
  * being down.
@@ -220,6 +221,8 @@ type Sale = {
   explorerUrl?: string
   ts?: string
   internal: boolean
+  /** The log says whose it was. Only then may a row that is not ours be called somebody else's. */
+  told: boolean
   /** Paid by an address A-Identity retired as compromised: internal, never external, and not ours. */
   retired?: boolean
   /** The rail, named only when it is not the chain's default one. */
@@ -232,6 +235,8 @@ type Sales = {
   source: string
   /** What a row had to pass to be counted, in the words of the logs that were read. */
   basis: string
+  /** The same for a buyer. */
+  plainBasis: string
   configured: boolean
   assetSymbol: string | null
   count: number | null
@@ -266,9 +271,19 @@ const OWN_RAIL_PROOF: Record<string, string> = {
  * Celo's log records a payment on its facilitator's word, so saying "we read it back" there
  * would claim a check this backend never makes.
  */
-const OWN_RAIL_BASIS: Record<string, string> = {
-  celo: "A payment counts once the facilitator Celo operates answers settled, and the row keeps the transaction hash it returned. We do not read that transfer back ourselves, so each hash links to the explorer for you to check.",
+const OWN_RAIL_BASIS: Record<string, { basis: string; plain: string }> = {
+  celo: {
+    basis: "A payment counts once the facilitator Celo operates answers settled, and the row keeps the transaction hash it returned. We do not read that transfer back ourselves, so each hash links to the explorer for you to check.",
+    plain: 'A payment counts once the payment service that Celo runs says it is paid. We do not check that a second time, so every row links to its receipt for you to check.',
+  },
 }
+
+/** How anybody can check a payment without us. */
+const CHECK_STEPS = [
+  { what: 'Open a receipt.', how: "Every payment with a receipt links to the network's own public record. We do not run that site." },
+  { what: 'Compare it with this page.', how: 'It shows the amount, the time, who paid and who got the money. A receipt from Circle can cover many payments at once.' },
+  { what: 'See whose money it was.', how: 'A payment of our own says so in its row, wherever our list can tell. The limits above say what these payments do not show.' },
+]
 
 /** Gateway rows the backend counts as paid: the money is Circle-held or already batched. */
 const GATEWAY_PAID = new Set(['credited', 'completed'])
@@ -281,25 +296,11 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T
 }
 
-/**
- * What each page can say before anything has loaded: the network's name, its mark, and what runs
- * there in one plain sentence.
- */
-const HERE: Record<string, { name: string; chain: ChainId; runs: string }> = {
-  arc: { name: 'Arc', chain: 'arc-mainnet', runs: 'Paid checks settle here in USDC, and a company can hold its own spend vault.' },
-  stellar: { name: 'Stellar', chain: 'stellar', runs: 'Paid checks settle here in USDC, and a spend vault refuses a payment over its limit.' },
-  algorand: { name: 'Algorand', chain: 'algorand', runs: 'Paid checks settle here in USDC, and none counts before we have read the transfer ourselves.' },
-  base: { name: 'Base', chain: 'base', runs: 'Paid checks settled here in USDC through a payment service of our own, paused here since 2026-11-11. Circle Gateway can still take one.' },
-  robinhood: { name: 'Robinhood Chain', chain: 'rhchain', runs: 'Paid checks settle here in USDG, through a payment service we run ourselves.' },
-  arbitrum: { name: 'Arbitrum One', chain: 'arbitrum', runs: 'Paid checks settled here in USDC through a payment service of our own, which has been paused here since 2026-11-11.' },
-  celo: { name: 'Celo', chain: 'celo', runs: 'Paid checks settle here in USDC, through the payment service Celo runs.' },
-}
-
 /** A testnet's chip says so: a green 'live' on it reads as real money. */
 const isTestnet = (net: Network) => CHAINS.find((c) => c.caip2 === net.caip2)?.testnet ?? false
 
 function NetworkChip({ net }: { net: Network }) {
-  return isTestnet(net) ? <Chip tone="warn">testnet</Chip> : <Chip tone={net.status === 'live' ? 'ok' : 'warn'}>{net.status}</Chip>
+  return isTestnet(net) ? <Chip tone="warn">test money</Chip> : <Chip tone={net.status === 'live' ? 'ok' : 'warn'}>{net.status === 'live' ? 'real money' : net.status}</Chip>
 }
 
 function ExplorerLink({ href, children, className }: { href: string | null | undefined; children: React.ReactNode; className?: string }) {
@@ -327,6 +328,7 @@ function AgentMatchChip({ agent, live }: { agent: { owner: string; tokenUri: str
 }
 
 const OWN_CHAIN_BASIS = 'A payment only counts once we have read the transfer back from the chain ourselves.'
+const OWN_CHAIN_PLAIN = "A payment counts only after we have seen it ourselves in the network's public record."
 
 const tsOf = (s: Sale) => (s.ts ? Date.parse(s.ts) || 0 : 0)
 
@@ -341,7 +343,7 @@ const units = (value: string, decimals: number) => Number(value) / 10 ** decimal
  * a transaction but no link (the Celo log), so the link derives from the registry rather than
  * being typed here.
  */
-function fromOwnRail(p: OwnRailProof, source: string, basis: string, explorer: string | null): Sales {
+function fromOwnRail(p: OwnRailProof, source: string, words: { basis: string; plain: string }, explorer: string | null): Sales {
   const sales = p.recent
     // A log without an outcome field records settled payments only; one with it also keeps
     // reverted and ambiguous rows, which are not payments.
@@ -354,10 +356,12 @@ function fromOwnRail(p: OwnRailProof, source: string, basis: string, explorer: s
       explorerUrl: s.explorerUrl ?? (s.tx && explorer ? `${explorer}/tx/${s.tx}` : undefined),
       ts: s.ts,
       internal: s.internal ?? false,
+      told: s.internal !== undefined,
     }))
   return {
     source,
-    basis,
+    basis: words.basis,
+    plainBasis: words.plain,
     configured: p.configured,
     assetSymbol: p.assetSymbol ?? null,
     count: p.totalSettlements,
@@ -401,6 +405,7 @@ function fromEvmRails(fac: FacilitatorProof, gw: GatewayProof | null, railNets: 
       explorerUrl: s.explorerUrl,
       ts: s.ts,
       internal: facMine.has(s.payer.toLowerCase()) || retired.has(s.payer.toLowerCase()),
+      told: facMine.size > 0,
       retired: isRetiredPayer(facMine, s.payer),
     })),
     // Several Gateway payments can share one batch hash, so the key is the authorization.
@@ -412,8 +417,9 @@ function fromEvmRails(fac: FacilitatorProof, gw: GatewayProof | null, railNets: 
       explorerUrl: s.outcome === 'completed' ? s.explorerUrl : undefined,
       ts: s.ts,
       internal: gwMine.has(s.payer.toLowerCase()) || retired.has(s.payer.toLowerCase()),
+      told: gwMine.size > 0,
       retired: isRetiredPayer(gwMine, s.payer),
-      via: 'Circle Gateway',
+      via: 'Circle',
       pending: s.outcome !== 'completed',
     })),
   ]
@@ -436,6 +442,9 @@ function fromEvmRails(fac: FacilitatorProof, gw: GatewayProof | null, railNets: 
     basis: gatewayHere
       ? "An EIP-3009 payment only counts once we have read the transfer back from the chain ourselves. A Circle Gateway payment counts once Circle's transfers API confirms it, and links its batch transaction once that lands on-chain."
       : OWN_CHAIN_BASIS,
+    plainBasis: gatewayHere
+      ? "A payment to us directly counts only after we have seen it ourselves in the network's public record. A payment through Circle counts once Circle confirms it, and its receipt follows when Circle writes it to the public record."
+      : OWN_CHAIN_PLAIN,
     configured: fac.configured || Boolean(gatewayHere && gw?.configured),
     assetSymbol: totals && totals.assetSymbols.length > 0 ? totals.assetSymbols.join(' and ') : null,
     count: totals?.count ?? null,
@@ -463,9 +472,9 @@ export default function ChainProof() {
   const ownRailPath = OWN_RAIL_PROOF[rail]
 
   usePageMeta({
-    title: proof ? `${proof.title}: every claim, with its transaction | A-Identity` : 'On-chain proof | A-Identity',
+    title: HERE[rail] ? `Payments on ${HERE[rail].name}, with receipts | A-Identity` : 'Payments, with receipts | A-Identity',
     description:
-      'The provenance ledger for one rail: the agent we minted, the contracts we verified and the transactions behind them. Agent ownership and contract code are re-read live from the chain on each load; payments come from the settlement logs.',
+      'Real payments on one network: how many, whose money it was, when, and a receipt for each that anyone can open. What they do not prove stands at the top.',
     canonical: `https://a-identity.xyz/proof/${rail}`,
   })
 
@@ -540,7 +549,7 @@ export default function ChainProof() {
       ? fromOwnRail(
           ownRail.data,
           `GET ${ownRailPath}`,
-          OWN_RAIL_BASIS[rail] ?? OWN_CHAIN_BASIS,
+          OWN_RAIL_BASIS[rail] ?? { basis: OWN_CHAIN_BASIS, plain: OWN_CHAIN_PLAIN },
           proof?.networks.find((n) => n.explorer)?.explorer ?? null,
         )
       : null
@@ -558,14 +567,15 @@ export default function ChainProof() {
     () => [
       ...(hasLimits ? [{ id: 'limits', label: 'Limits' }] : []),
       { id: 'payments', label: 'Payments' },
-      ...(rail === 'arc' ? [{ id: 'season', label: 'Arc season' }] : []),
-      ...(rail === 'stellar' ? [{ id: 'delivered', label: 'What was delivered' }, { id: 'vaults', label: 'Vaults' }] : []),
-      ...(hasLedger ? [{ id: 'ledger', label: 'Ledger' }, { id: 'check', label: 'Check it yourself' }] : []),
+      ...(rail === 'arc' ? [{ id: 'season', label: 'Who paid' }] : []),
+      ...(rail === 'stellar' ? [{ id: 'vaults', label: 'Vaults' }] : []),
+      { id: 'check', label: 'Check it yourself' },
+      ...(hasLedger ? [{ id: 'developers', label: 'For developers' }] : []),
     ],
     [rail, hasLimits, hasLedger],
   )
   const liveNet = proof?.networks.find((n) => n.status === 'live' && !isTestnet(n)) ?? proof?.networks[0]
-  const notLoaded = `The numbers on this page load live from GET /api/proof/${rail} and the settlement logs, and they have not loaded yet. Give it a few seconds, or use the button to try again.`
+  const notLoaded = 'The numbers on this page are read live from our service, and they have not loaded yet. Give it a few seconds, or press the button to try again.'
 
   const retry = (
     <Button variant="secondary" onClick={load}>
@@ -577,369 +587,414 @@ export default function ChainProof() {
     return (
       <ThemeScope className="min-h-screen">
         <main className="proof-page">
-          <PageStage tone="ink" above={<EveryNetwork />} title="There is no proof page here yet." lede={`No published proof for "${rail}" yet. This page reads the backend's own rail index, so it starts working the moment one is published.`} prop={{ owl: 'resting' }}>
+          <PageStage tone="ink" above={<EveryNetwork />} title="There is no proof page here yet." lede={`We have published nothing for "${rail}" yet. The page fills itself as soon as we do.`} prop={{ owl: 'resting' }}>
             <Button asChild size="lg">
               <Link to="/proof">See every network</Link>
             </Button>
           </PageStage>
         </main>
-        <SiteFooter call={{ title: 'Check an address before you pay it.', to: '/check', label: 'Check it' }} />
+        <SiteFooter call={{ title: 'Know who gets the money before you pay.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
       </ThemeScope>
     )
   }
 
-  const reg = here && CHAINS.find((c) => c.id === here.chain)
   const windowLimit = sales?.window
-    ? `This log keeps only its latest ${sales.window.keepsLatest.toLocaleString('en-US')} rows. ${sales.window.since ? `They reach back to ${sales.window.since.slice(0, 10)}. ` : ''}The count and the dollars on this page cover that window rather than every payment since the rail opened.`
+    ? `The count and the dollars on this page cover only the latest ${sales.window.keepsLatest.toLocaleString('en-US')} payments. They are not every payment since we started here.${sales.window.since ? ` The list reaches back to ${sales.window.since.slice(0, 10)}.` : ''}`
     : null
 
   /** The newest payments as the page shows them, on the rail and as rows. */
   const shown: Payment[] = (sales?.configured ? sales.sales : []).slice(0, 8).map((s) => ({
     key: s.key,
     amount: s.amountLabel,
-    what: `for ${s.tool}${s.via ? ` via ${s.via}` : ''}`,
+    what: `for ${bought(s.tool)}${s.via ? `, through ${s.via}` : ''}`,
     when: s.ts ? ago(s.ts) : null,
-    chips: (s.pending || s.internal) && (
+    chips: (s.pending || s.internal || s.told) && (
       <>
-        {s.pending && <Chip tone="muted">batch pending</Chip>}
-        {s.internal && <Chip tone="warn">{s.retired ? 'internal: retired payer, not ours' : 'internal'}</Chip>}
+        {s.pending && <Chip tone="muted">receipt to follow</Chip>}
+        {s.internal && <Chip tone="warn">{s.retired ? 'counted with ours: old address, not ours now' : 'our own'}</Chip>}
+        {!s.internal && s.told && <Chip tone="muted">from someone else</Chip>}
       </>
     ),
     link: s.tx ? (
-      <ExplorerLink href={s.explorerUrl} className={tapRow}>{s.tx.length > 20 ? `${s.tx.slice(0, 6)}...${s.tx.slice(-4)}` : s.tx}</ExplorerLink>
+      s.explorerUrl ? (
+        <OutLink href={s.explorerUrl} mono={false} className={tapRow} label={`Receipt: ${s.amountLabel} for ${bought(s.tool)}${s.ts ? `, ${ago(s.ts)}` : ''}`}>
+          Receipt
+        </OutLink>
+      ) : (
+        'No link to its receipt'
+      )
     ) : (
-      'No hash yet'
+      'No receipt yet'
     ),
-    said: `${s.amountLabel} for ${s.tool}${s.ts ? `, ${ago(s.ts)}` : ''}${s.internal ? ', from our own side' : ''}. Show its receipt.`,
+    said: `${s.amountLabel} for ${bought(s.tool)}${s.ts ? `, ${ago(s.ts)}` : ''}${s.internal ? ', from our own side' : ''}. Show its receipt.`,
   }))
 
-  return (
+  const said = (n: number) => n.toLocaleString('en-US')
+  /** Whose payments the count is made of, said before anything else about them. */
+  const ours = !sales?.count
+    ? null
+    : sales.allInternal || sales.split?.external === 0
+      ? sales.count === 1
+        ? 'The one payment counted on this page came from our own wallet.'
+        : `${sales.count === 2 ? 'Both' : `All ${said(sales.count)}`} payments counted on this page came from our own wallets.`
+      : sales.split
+        ? `${said(sales.split.internal)} of the ${said(sales.count)} payments counted on this page came from our own wallets.`
+        : null
+
+  /** The page, with what only the Arc page has: who paid there, and the measures of its season. */
+  const page = (season: SeasonParts | null) => (
     <ThemeScope className="min-h-screen">
       <main className="proof-page">
         <PageStage
           tone="ink"
-          title={`What we did on ${name}.`}
-          lede={`${here?.runs ?? `Real payments on ${name}.`} Open a transaction link on this page to see it on-chain.`}
+          title={/Chain/.test(name) ? <span data-names>{`Payments on ${name}.`}</span> : `Payments on ${name}.`}
+          lede={here?.runs ?? `Real payments on ${name}.`}
           above={<EveryNetwork />}
           prop={{ object: 'record' }}
         >
           {here && (
             <p className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 text-body">
               <ChainLogo id={here.chain} size={44} />
-              <span className="font-semibold">{reg?.name ?? here.name}</span>
+              <span className="font-semibold">
+                <Net name={here.name} />
+              </span>
               {liveNet && <NetworkChip net={liveNet} />}
             </p>
           )}
         </PageStage>
         <StopsNav stops={stops} />
 
-        <Band stand label={`${name} in numbers`}>
+        <Band stand label="The payments in numbers">
           {((failure && !proof) || (windowLimit && !hasLimits) || (!ownRailPath && gatewayUnread && !gateway)) && (
             <div className="mb-[var(--head)] grid gap-3">
               {failure && !proof && <Notice action={retry}>{notLoaded}</Notice>}
               {windowLimit && !hasLimits && <Notice>{windowLimit}</Notice>}
               {!ownRailPath && gatewayUnread && !gateway && (
                 <Notice tone="careful">
-                  The Circle Gateway log could not be read just now, so any Gateway payments on this chain are missing from
-                  these numbers until it answers.
+                  The list of payments through Circle could not be read just now. If there are any on this network, they are missing from these numbers until it answers.
                 </Notice>
               )}
             </div>
           )}
           <Figures
-            label={`${name} in numbers`}
+            label="The payments in numbers"
             items={[
               {
                 tone: 'accent',
                 value: sales ? (sales.count?.toLocaleString('en-US') ?? 'No answer') : noAnswer,
                 label: <>
-                  {sales?.count === 1 ? 'payment' : 'payments'} settled
-                  {sales?.window ? ` in the log's latest ${sales.window.keepsLatest.toLocaleString('en-US')} rows` : ''}
-                  {sales?.allInternal && sales.count ? ', all from our own wallets' : ''}
+                  {sales?.count === 1 ? 'payment' : 'payments'}
+                  {sales?.window ? `, the latest ${said(sales.window.keepsLatest)} on our list` : ''}
+                  {sales?.allInternal && sales.count ? (sales.count === 1 ? ', from our own wallet' : ', all from our own wallets') : ''}
                   {sales && !sales.allInternal && sales.count && sales.split ? `: ${sales.split.internal} from our own wallets, ${sales.split.external} from other wallets` : ''}
                 </>,
               },
               {
                 value: sales ? (sales.usd != null ? `$${sales.usd.toLocaleString('en-US', { maximumFractionDigits: 6 })}` : 'No answer') : noAnswer,
                 label: <>
-                  paid {sales?.assetSymbol ? `in ${sales.assetSymbol}` : 'on-chain'}
+                  paid{sales?.assetSymbol ? ` in ${sales.assetSymbol}` : ''}
                   {sales && !sales.allInternal && sales.split?.internalUsd != null ? `: $${sales.split.internalUsd} from our own wallets, $${sales.split.externalUsd} from other wallets` : ''}
                 </>,
               },
               {
                 ...(latest?.ts ? since(ago(latest.ts), 'the latest payment') : { value: sales ? '-' : noAnswer, label: 'the latest payment' }),
                 href: latest?.explorerUrl,
-                note: latest ? (latest.explorerUrl ? 'Open its transaction' : `${latest.amountLabel} for ${latest.tool}`) : undefined,
+                note: latest ? (latest.explorerUrl ? 'Open its receipt' : `${latest.amountLabel} for ${bought(latest.tool)}`) : undefined,
               },
             ]}
           />
         </Band>
 
-        <>
-          {/* What the ledger does not prove, in the open for every network: 'Not audited' and the rest are the
-              first thing a reader should not have to go looking for. The caveats come from GET /api/proof/:rail,
-              and chains/provenance.test.ts fails the build on an empty list. */}
-          {proof && proof.networks.some((n) => n.caveats.length > 0) && (
-            <Stop id="limits" tone="white" title="What this does not prove." text={<p>Read this before the good news. Each line is one limit, and opens to the whole of it.</p>}>
-              <div className="space-y-10">
-                {proof.networks.filter((n) => n.caveats.length > 0).map((net, at) => {
-                  const limits = (
-                    <div className="border-t border-border">
-                      {at === 0 && windowLimit && <Limit text={windowLimit} />}
-                      {net.caveats.map((c) => (
-                        <Limit key={c} text={c} />
-                      ))}
-                    </div>
-                  )
-                  // Where real money moved, the limits stand open. The testnet's own wait on one line.
-                  return isTestnet(net) && proof.networks.some((n) => !isTestnet(n) && n.caveats.length > 0) ? (
-                    <Fold key={net.chain} className="border-t [&>div]:max-w-none [&>div]:pr-0" title={`And on ${net.name}`} aside={plural(net.caveats.length, 'limit', 'limits')}>
-                      {limits}
-                    </Fold>
-                  ) : (
-                    <div key={net.chain}>
-                      {proof.networks.length > 1 && <h3 className="mb-4 text-sub font-semibold">{net.name}</h3>}
-                      {limits}
-                    </div>
-                  )
-                })}
-              </div>
-            </Stop>
-          )}
-
-          {/* The latest payments, from the log that actually carries this rail. */}
-          <Band id="payments" tone="ink">
-            <PaymentTrack
-              title="The latest payments."
-              text={
-                rail === 'celo' ? (
-                  <Link to="/celo-proof" className={linkClass}>
-                    Open the Celo payment log
-                  </Link>
-                ) : (
-                  shown.length > 1 && 'Press a token to open its receipt.'
+        {/* What the record does not prove, in the open for every network: 'not audited' and the rest are the
+            first thing a reader should not have to go looking for. The limits come from GET /api/proof/:rail,
+            chains/provenance.test.ts fails the build on an empty list, and Limit says them in plain words. */}
+        {proof && proof.networks.some((n) => n.caveats.length > 0) && (
+          <Stop
+            id="limits"
+            tone="white"
+            title="What this does not prove."
+            text={
+              <>
+                {ours && <p className="font-medium text-foreground">{ours}</p>}
+                <p>Read this first. Each line is one limit, and opens to the whole of it.</p>
+              </>
+            }
+          >
+            <div className="space-y-10">
+              {proof.networks.filter((n) => n.caveats.length > 0).map((net, at) => {
+                const limits = (
+                  <div className="border-t border-border">
+                    {at === 0 && windowLimit && <Limit text={windowLimit} />}
+                    {net.caveats.map((c) => (
+                      <Limit key={c} text={c} />
+                    ))}
+                  </div>
                 )
-              }
-              payments={shown}
-              empty={
-                !sales ? (
-                  <Waiting>{noAnswer ? 'The settlement log gave no answer just now. This page asks again every minute.' : 'The payments load live from the settlement log.'}</Waiting>
-                ) : !sales.configured ? (
-                  <Waiting>
-                    No payment rail is configured for this chain on the backend right now. This section fills
-                    itself in the moment one is, and shows real zeros until then.
-                  </Waiting>
-                ) : (
-                  <Waiting>No settled payment on this rail yet.</Waiting>
-                )
-              }
-            >
-              {sales?.configured && (
-                <Fold size="sm" title="What counts as a payment here">
-                  <p>
-                    Read from {sales.source}. {sales.basis} Payments from our own wallets are labeled internal where the
-                    log records them, and so are payments from an address A-Identity retired: not ours, and
-                    never counted as external.
-                  </p>
-                  {sales.counters.length > 0 && (
-                    <dl className="mt-3">
-                      {sales.counters.map((c) => (
-                        <Fact key={c.label} label={c.label}>
-                          {c.value}
-                        </Fact>
-                      ))}
-                    </dl>
-                  )}
-                </Fold>
-              )}
-            </PaymentTrack>
-          </Band>
-
-          {/* The measures Circle set for the season, each counted from the settlement logs on every
-              load. It reads its own endpoint and renders before the backend answers, so the page
-              says the numbers load live and where from. */}
-          {rail === 'arc' && <ArcSeasonProgress />}
-
-          {/* The dated SoW 2 section. Rendered even when the backend has not answered, so the page
-              says where the evidence comes from instead of leaving a hole where it should be. */}
-          {rail === 'stellar' && (
-            <StellarSow2Evidence
-              sow2={proof?.sow2}
-              networks={proof?.networks ?? []}
-              state={proof ? 'ready' : failure ? 'unreachable' : 'loading'}
-              onRetry={load}
-            />
-          )}
-
-          {/* The vaults that enforce the policy on this rail, re-read from the ledger. */}
-          {rail === 'stellar' && (
-            <Stop
-              id="vaults"
-              tone="violet"
-              title="The vaults, live."
-              text={
-                <>
-                  <p>Read from the ledger on every load, not copied from a deployment record.</p>
-                  <p>
-                    The flagship vaults are ours, and so are their owner keys. A vault whose owner is a passkey rather than a
-                    key we hold is what the testnet passkey page sets up:{' '}
-                    <Link to="/stellar?network=testnet" className={linkClass}>
-                      the passkey vault on testnet
-                    </Link>
-                    .
-                  </p>
-                </>
-              }
-            >
-              <StellarVaultsLive />
-            </Stop>
-          )}
-
-          {/* The full ledger, folded per network. It arrives from the backend, so it is not in the
-              saved page; the page itself stays short, and a reader opens it to see every row. */}
-          {proof && (
-            <Stop id="ledger" tone="white" title="The full ledger." text={<p>Everything we recorded: the agent, the contracts and every transaction. The agent and the contracts are read again from the chain on each load.</p>}>
-              <Folds>
-                <Fold size="sm" title="The story in short">
-                  <p>{proof.lede}</p>
-                </Fold>
-                {proof.networks.map((net) => (
-                  <Fold key={net.chain} className="[&>div]:max-w-none" title={<>Show the full ledger: {net.name}</>} aside={plural(net.artifactsLinked.length, 'transaction', 'transactions')}>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <NetworkChip net={net} />
-                        <span className="break-all font-mono text-small">{net.caip2}</span>
-                      </div>
-                    </div>
-                    <p className="mt-4">{net.summary}</p>
-
-                    {/* The agent, and whether the chain still agrees with what we recorded. */}
-                    {net.agent && (
-                      <div className="mt-8">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <h3 className="text-sub font-semibold text-foreground">Agent #{net.agent.tokenId}</h3>
-                          {net.live.reachable ? (
-                            <AgentMatchChip agent={net.agent} live={net.live} />
-                          ) : (
-                            <Chip tone="warn">chain unreachable right now</Chip>
-                          )}
-                        </div>
-                        <dl className="mt-2">
-                          <Fact label="CAIP id">{net.agent.caip}</Fact>
-                          <Fact label="Owner">
-                            <ExplorerLink href={net.explorer ? `${net.explorer}/address/${net.agent.owner}` : null}>{net.agent.owner}</ExplorerLink>
-                          </Fact>
-                          <Fact label="Token URI">{net.agent.tokenUri}</Fact>
-                          {net.live.reachable && net.live.tokenUri !== undefined && net.live.tokenUri !== net.agent.tokenUri && (
-                            <Fact label="Token URI, re-read live">{net.live.tokenUri}</Fact>
-                          )}
-                          {net.live.reachable && (
-                            <Fact label="Checked">
-                              block {net.live.blockNumber}, {ago(net.live.checkedAt)}
-                            </Fact>
-                          )}
-                          {!net.live.reachable && <Fact label="Live read failed">{net.live.reason}</Fact>}
-                        </dl>
-                      </div>
-                    )}
-
-                    {/* A former agent: registered by A-Identity, still held by a retired address, not ours. Who holds it
-                        is re-read live, and nothing here is a green chip or an owner link: we do not vouch for it. */}
-                    {net.formerAgent && (
-                      <div className="mt-8 rounded-card bg-warn/10 p-6">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <h3 className="text-sub font-semibold text-foreground">Former agent #{net.formerAgent.tokenId}</h3>
-                          <Chip tone="warn">not ours: held by a retired address</Chip>
-                        </div>
-                        <p className="mt-3 [overflow-wrap:anywhere]">{net.formerAgent.note}</p>
-                        <dl className="mt-2">
-                          <Fact label="CAIP id">{net.formerAgent.caip}</Fact>
-                          <Fact label="Held by, as recorded">{net.formerAgent.heldBy}</Fact>
-                          {net.live.reachable && net.live.formerAgent && (
-                            <Fact label="Re-read live">
-                              {net.live.formerAgent.owner === null
-                                ? `could not be read: ${net.live.formerAgent.reason ?? 'no answer'}`
-                                : net.live.formerAgent.heldByRetired
-                                  ? `still held by the retired address, block ${net.live.blockNumber}, ${ago(net.live.checkedAt)}`
-                                  : `now held by ${net.live.formerAgent.owner}, block ${net.live.blockNumber}, ${ago(net.live.checkedAt)}`}
-                            </Fact>
-                          )}
-                          {!net.live.reachable && <Fact label="Live read failed">{net.live.reason}</Fact>}
-                        </dl>
-                      </div>
-                    )}
-
-                    {/* Contracts, each with whether code is actually there right now. */}
-                    <Fold size="sm" className="mt-8 border-t" title="Contracts" aside={String(net.contractsLinked.length)}>
-                      <ul>
-                        {net.contractsLinked.map((c) => {
-                          const live = net.live.reachable
-                            ? net.live.contracts.find((x) => x.address.toLowerCase() === c.address.toLowerCase())
-                            : undefined
-                          return (
-                            <li key={c.address} className="border-b border-border py-4 text-small last:border-0">
-                              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                <span className="text-body font-medium text-foreground">{c.name}</span>
-                                {live && (
-                                  <Chip tone={live.archived ? 'warn' : live.deployed ? 'ok' : 'danger'}>{live.archived ? 'archived' : live.deployed ? 'code present' : 'no code'}</Chip>
-                                )}
-                              </span>
-                              <span className="mt-1 block">
-                                <ExplorerLink href={c.explorerUrl}>{c.address}</ExplorerLink>
-                              </span>
-                              {c.note && <p className="mt-1.5 leading-relaxed [overflow-wrap:anywhere]">{c.note}</p>}
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    </Fold>
-
-                    {/* The transactions. */}
-                    <Fold size="sm" title="Transactions" aside={String(net.artifactsLinked.length)}>
-                      <ul>
-                        {net.artifactsLinked.map((a) => (
-                          <li key={a.txHash} className="border-b border-border py-4 text-small last:border-0">
-                            <span className="block text-body font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{a.label}</span>
-                            <span className="mt-1 block">
-                              <ExplorerLink href={a.explorerUrl}>{a.txHash}</ExplorerLink>
-                            </span>
-                            <p className="mt-1.5 leading-relaxed [overflow-wrap:anywhere]">
-                              {a.kind}
-                              {a.date ? ` - ${a.date}` : ''}
-                              {a.deliverable ? ` - ${a.deliverable}` : ''}
-                              {a.blockNumber ? ` - block ${a.blockNumber}` : ''}
-                              {a.externalChain
-                                ? ` - on ${a.externalChain}, which we do not wire, so there is no link to derive`
-                                : a.onChain !== net.chain
-                                  ? ` - on ${a.onChain}`
-                                  : ''}
-                              {a.note ? ` - ${a.note}` : ''}
-                            </p>
-                          </li>
-                        ))}
-                      </ul>
-                    </Fold>
+                // Where real money moved, the limits stand open. The test network's own wait on one line.
+                return isTestnet(net) && proof.networks.some((n) => !isTestnet(n) && n.caveats.length > 0) ? (
+                  <Fold key={net.chain} className="border-t [&>div]:max-w-none [&>div]:pr-0" title={<>And on the <Net name={net.name} /></>} aside={plural(net.caveats.length, 'limit', 'limits')}>
+                    {limits}
                   </Fold>
-                ))}
-              </Folds>
-            </Stop>
-          )}
+                ) : (
+                  <div key={net.chain}>
+                    {proof.networks.length > 1 && (
+                      <h3 className="mb-4 text-sub font-semibold">
+                        <Net name={net.name} />, with real money
+                      </h3>
+                    )}
+                    {limits}
+                  </div>
+                )
+              })}
+            </div>
+          </Stop>
+        )}
 
-          {proof && (
-            <Stop id="check" tone="lilac" title="How to check this yourself." text={<p>You do not have to take our word for any of it.</p>}>
-              <ol className="grid gap-[var(--gap)]">
-                {proof.howToVerify.map((h, i) => (
-                  <li key={h} className="rise grid gap-x-6 gap-y-2 rounded-card bg-card p-6 text-body sm:grid-cols-[2.5rem_minmax(0,1fr)]" style={nth(Math.min(i, 3))}>
-                    <span aria-hidden="true" className="text-title font-semibold text-accent">{i + 1}</span>
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{h}</span>
-                  </li>
-                ))}
-              </ol>
-            </Stop>
-          )}
-        </>
+        {/* The latest payments, from the log that actually carries this rail. */}
+        <Band id="payments" tone="ink">
+          <PaymentTrack
+            title="The latest payments."
+            text={
+              rail === 'celo' ? (
+                <Link to="/celo-proof" className={linkClass}>
+                  See every payment on Celo
+                </Link>
+              ) : (
+                shown.length > 1 && 'Press a token to see its receipt.'
+              )
+            }
+            payments={shown}
+            empty={
+              !sales ? (
+                <Waiting>{noAnswer ? 'The list of payments gave no answer just now. This page asks again every minute.' : 'The payments are read live. One moment.'}</Waiting>
+              ) : !sales.configured ? (
+                <Waiting>Nobody can pay us on this network right now. This list fills itself as soon as that changes, and shows a real zero until then.</Waiting>
+              ) : (
+                <Waiting>No payment on this network yet.</Waiting>
+              )
+            }
+          >
+            {sales?.configured && (
+              <p className="mt-6 max-w-[68ch] text-small text-foreground/80">
+                {sales.plainBasis} Payments from our own wallets are marked as our own wherever the list can tell. So are payments from an address we gave up: it is not ours any more, and it never counts as somebody else.
+              </p>
+            )}
+          </PaymentTrack>
+        </Band>
+
+        {season?.who}
+
+        {/* The vaults that keep their limit on this network, read again on every load. */}
+        {rail === 'stellar' && (
+          <Stop
+            id="vaults"
+            tone="violet"
+            title="Vaults that keep a limit."
+            text={
+              <>
+                <p>A vault is a locked box for an agent&apos;s money. It pays only within the limits its owner has set. These are read live each time you open this page.</p>
+                <p>
+                  The two main vaults are ours, and we hold their owner keys. You can also{' '}
+                  <Link to="/stellar?network=testnet" className={linkClass}>
+                    set one up with test money
+                  </Link>{' '}
+                  that opens with your own fingerprint, face or device code. We never hold that key.
+                </p>
+              </>
+            }
+          >
+            <StellarVaultsLive />
+          </Stop>
+        )}
+
+        <Stop id="check" tone="lilac" title="Check any of it yourself." text={<p>You do not have to take our word for it.</p>}>
+          <ol className="grid gap-[var(--gap)]">
+            {CHECK_STEPS.map((step, i) => (
+              <li key={step.what} className="rise grid gap-x-6 gap-y-2 rounded-card bg-card p-6 text-body sm:grid-cols-[2.5rem_minmax(0,1fr)]" style={nth(i)}>
+                <span aria-hidden="true" className="text-title font-semibold text-accent">{i + 1}</span>
+                <span className="min-w-0">
+                  <span className="block font-semibold">{step.what}</span>
+                  <span className="mt-1 block text-foreground/80">{step.how}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Stop>
+
+        {/* Everything we recorded, word for word, and how each log counts. It arrives from the backend, so it
+            is not in the saved page. */}
+        {proof && (
+          <ForDevelopers aside="The full record">
+            <Folds>
+              <Fold size="sm" title="What counts as a payment here">
+                {sales?.configured ? (
+                  <>
+                    <p>
+                      Read from {sales.source}. {sales.basis} Payments from our own wallets are labeled internal where the
+                      log records them, and so are payments from an address A-Identity retired: not ours, and
+                      never counted as external.
+                    </p>
+                    {sales.counters.length > 0 && (
+                      <dl className="mt-3">
+                        {sales.counters.map((c) => (
+                          <Fact key={c.label} label={c.label}>
+                            {c.value}
+                          </Fact>
+                        ))}
+                      </dl>
+                    )}
+                  </>
+                ) : (
+                  <p>No payment rail is configured for this chain on the backend right now, or its settlement log has not answered yet.</p>
+                )}
+              </Fold>
+              {season?.measures}
+              {rail === 'stellar' && <StellarSow2Evidence sow2={proof.sow2} networks={proof.networks} state="ready" onRetry={load} />}
+              <Fold size="sm" id="ledger" title="The story in short">
+                <p>{proof.lede}</p>
+                <p className="mt-3">Agent ownership and contract code are re-read live from the chain on each load; payments come from the settlement logs.</p>
+              </Fold>
+              {proof.networks.map((net) => (
+                <Fold key={net.chain} size="sm" className="[&>div]:max-w-none" title={<>Show the full ledger: {net.name}</>} aside={plural(net.artifactsLinked.length, 'transaction', 'transactions')}>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <NetworkChip net={net} />
+                      <span className="break-all font-mono text-small">{net.caip2}</span>
+                    </div>
+                  </div>
+                  <p className="mt-4">{net.summary}</p>
+
+                  {/* The agent, and whether the chain still agrees with what we recorded. */}
+                  {net.agent && (
+                    <div className="mt-8">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <h3 className="text-sub font-semibold text-foreground">Agent #{net.agent.tokenId}</h3>
+                        {net.live.reachable ? (
+                          <AgentMatchChip agent={net.agent} live={net.live} />
+                        ) : (
+                          <Chip tone="warn">chain unreachable right now</Chip>
+                        )}
+                      </div>
+                      <dl className="mt-2">
+                        <Fact label="CAIP id">{net.agent.caip}</Fact>
+                        <Fact label="Owner">
+                          <ExplorerLink href={net.explorer ? `${net.explorer}/address/${net.agent.owner}` : null}>{net.agent.owner}</ExplorerLink>
+                        </Fact>
+                        <Fact label="Token URI">{net.agent.tokenUri}</Fact>
+                        {net.live.reachable && net.live.tokenUri !== undefined && net.live.tokenUri !== net.agent.tokenUri && (
+                          <Fact label="Token URI, re-read live">{net.live.tokenUri}</Fact>
+                        )}
+                        {net.live.reachable && (
+                          <Fact label="Checked">
+                            block {net.live.blockNumber}, {ago(net.live.checkedAt)}
+                          </Fact>
+                        )}
+                        {!net.live.reachable && <Fact label="Live read failed">{net.live.reason}</Fact>}
+                      </dl>
+                    </div>
+                  )}
+
+                  {/* A former agent: registered by A-Identity, still held by a retired address, not ours. Who holds it
+                      is re-read live, and nothing here is a green chip or an owner link: we do not vouch for it. */}
+                  {net.formerAgent && (
+                    <div className="mt-8 rounded-card bg-warn/10 p-6">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <h3 className="text-sub font-semibold text-foreground">Former agent #{net.formerAgent.tokenId}</h3>
+                        <Chip tone="warn">not ours: held by a retired address</Chip>
+                      </div>
+                      <p className="mt-3 [overflow-wrap:anywhere]">{net.formerAgent.note}</p>
+                      <dl className="mt-2">
+                        <Fact label="CAIP id">{net.formerAgent.caip}</Fact>
+                        <Fact label="Held by, as recorded">{net.formerAgent.heldBy}</Fact>
+                        {net.live.reachable && net.live.formerAgent && (
+                          <Fact label="Re-read live">
+                            {net.live.formerAgent.owner === null
+                              ? `could not be read: ${net.live.formerAgent.reason ?? 'no answer'}`
+                              : net.live.formerAgent.heldByRetired
+                                ? `still held by the retired address, block ${net.live.blockNumber}, ${ago(net.live.checkedAt)}`
+                                : `now held by ${net.live.formerAgent.owner}, block ${net.live.blockNumber}, ${ago(net.live.checkedAt)}`}
+                          </Fact>
+                        )}
+                        {!net.live.reachable && <Fact label="Live read failed">{net.live.reason}</Fact>}
+                      </dl>
+                    </div>
+                  )}
+
+                  {/* Contracts, each with whether code is actually there right now. */}
+                  <Fold size="sm" className="mt-8 border-t" title="Contracts" aside={String(net.contractsLinked.length)}>
+                    <ul>
+                      {net.contractsLinked.map((c) => {
+                        const live = net.live.reachable
+                          ? net.live.contracts.find((x) => x.address.toLowerCase() === c.address.toLowerCase())
+                          : undefined
+                        return (
+                          <li key={c.address} className="border-b border-border py-4 text-small last:border-0">
+                            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <span className="text-body font-medium text-foreground">{c.name}</span>
+                              {live && (
+                                <Chip tone={live.archived ? 'warn' : live.deployed ? 'ok' : 'danger'}>{live.archived ? 'archived' : live.deployed ? 'code present' : 'no code'}</Chip>
+                              )}
+                            </span>
+                            <span className="mt-1 block">
+                              <ExplorerLink href={c.explorerUrl}>{c.address}</ExplorerLink>
+                            </span>
+                            {c.note && <p className="mt-1.5 leading-relaxed [overflow-wrap:anywhere]">{c.note}</p>}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </Fold>
+
+                  {/* The limits as the service sends them. The page above says them in plain words. */}
+                  <Fold size="sm" title="What this does not prove, word for word" aside={String(net.caveats.length)}>
+                    <ul className="flex list-disc flex-col gap-3 pl-5 [overflow-wrap:anywhere]">
+                      {net.caveats.map((c) => (
+                        <li key={c}>{c}</li>
+                      ))}
+                    </ul>
+                  </Fold>
+
+                  {/* The transactions. */}
+                  <Fold size="sm" title="Transactions" aside={String(net.artifactsLinked.length)}>
+                    <ul>
+                      {net.artifactsLinked.map((a) => (
+                        <li key={a.txHash} className="border-b border-border py-4 text-small last:border-0">
+                          <span className="block text-body font-medium leading-snug text-foreground [overflow-wrap:anywhere]">{a.label}</span>
+                          <span className="mt-1 block">
+                            <ExplorerLink href={a.explorerUrl}>{a.txHash}</ExplorerLink>
+                          </span>
+                          <p className="mt-1.5 leading-relaxed [overflow-wrap:anywhere]">
+                            {a.kind}
+                            {a.date ? ` - ${a.date}` : ''}
+                            {a.deliverable ? ` - ${a.deliverable}` : ''}
+                            {a.blockNumber ? ` - block ${a.blockNumber}` : ''}
+                            {a.externalChain
+                              ? ` - on ${a.externalChain}, which we do not wire, so there is no link to derive`
+                              : a.onChain !== net.chain
+                                ? ` - on ${a.onChain}`
+                                : ''}
+                            {a.note ? ` - ${a.note}` : ''}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </Fold>
+                </Fold>
+              ))}
+              <Fold size="sm" title="How to check the record">
+                <ol className="grid list-decimal gap-3 pl-5">
+                  {proof.howToVerify.map((h) => (
+                    <li key={h} className="[overflow-wrap:anywhere]">{h}</li>
+                  ))}
+                </ol>
+              </Fold>
+            </Folds>
+          </ForDevelopers>
+        )}
       </main>
-      <SiteFooter call={{ title: 'Check an address before you pay it.', to: '/check', label: 'Check it', second: { href: '/proof', label: 'Every network' } }} />
+      <SiteFooter call={{ title: 'Know who gets the money before you pay.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
+
+  return rail === 'arc' ? <ArcSeasonProgress>{page}</ArcSeasonProgress> : page(null)
 }

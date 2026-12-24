@@ -56,7 +56,7 @@ export default function OwnerControls({
   )
 
   if (session.cover === 'checking')
-    return <p className={SAY}>Checking whether your session can prepare calls for this account...</p>
+    return <p className={SAY}>Checking whether you are signed in with this wallet...</p>
 
   if (session.cover !== 'covered')
     return (
@@ -81,11 +81,11 @@ export default function OwnerControls({
     <div className="space-y-5">
       {pending && (
         <p className={NOTE.careful}>
-          A transaction is still pending. The controls come back once it lands or fails, so nothing is signed twice.
+          Your last step is still on its way. The controls come back once it arrives or fails, so nothing is signed twice.
         </p>
       )}
       <p className="max-w-[70ch] text-body text-foreground/80">
-        Each action is one transaction from your own wallet. The network fee is a small amount of XLM, and your wallet prompt shows it before you sign anything.
+        You sign each step in your own wallet. The network fee is a small amount of XLM, and your wallet shows it before you sign anything.
       </p>
       <ActionList>
         <Action title="Freeze" about="Stops every payment by the agent, or lets the limits decide again. The money stays in the vault.">
@@ -153,7 +153,7 @@ function PolicyForm({
       return
     }
     if (c === 0n || a === 0n) {
-      setInvalid('A limit of 0 means NO LIMIT in this contract, not no spending, so this page refuses it. Set both above 0. To stop the agent, freeze the vault.')
+      setInvalid('A limit of 0 means NO LIMIT in this vault, not no spending, so this page refuses it. Set both above 0. To stop the agent, freeze the vault.')
       return
     }
     setInvalid(null)
@@ -166,7 +166,7 @@ function PolicyForm({
         args: { dailyCapUsd: Number(cap.trim()), autoApproveUsd: Number(ceiling.trim()), allowlistEnabled: allowlist },
         onStep,
       })
-      onReceipt(receiptOf('Policy change', vault.network, r))
+      onReceipt(receiptOf('Change of the limits', vault.network, r))
       clearCap()
       clearCeiling()
       clearAllowlist()
@@ -177,13 +177,13 @@ function PolicyForm({
   return (
     <details className="group py-4 last:pb-0">
       <summary className={SUMMARY}>
-        Change the policy (daily cap, per-payment ceiling, allowlist)
+        Change the limits and the approved list
         <OpenMark />
       </summary>
       <form onSubmit={submit} className="grid gap-x-5 gap-y-5 pb-4 pt-3 xl:grid-cols-3 xl:items-end">
         <div>
           <label htmlFor={`cap-${id}`} className={LABEL}>
-            Daily cap ({sym}, above 0)
+            Daily limit ({sym}, above 0)
           </label>
           <input
             id={`cap-${id}`}
@@ -195,7 +195,7 @@ function PolicyForm({
         </div>
         <div>
           <label htmlFor={`ceiling-${id}`} className={LABEL}>
-            Largest auto-approved payment ({sym}, above 0)
+            Largest payment without you ({sym}, above 0)
           </label>
           <input
             id={`ceiling-${id}`}
@@ -207,26 +207,26 @@ function PolicyForm({
         </div>
         <label className={`${TICK} min-h-[52px] items-center`}>
           <input type="checkbox" checked={allowlist} onChange={(e) => setAllowlist(e.target.checked)} className={`${TICK_BOX} mt-0`} />
-          Enforce the allowlist
+          Pay only receivers on the approved list
         </label>
         {!allowlist && vault.allowlistEnabled && (
           <p className={`${NOTE.careful} xl:col-span-3`}>
-            This turns the allowlist off: the agent key can then pay any address, within the cap and the ceiling. The list itself stays on the
-            contract, so turning it on again brings the same payees back.
+            This turns the approved list off: the agent can then pay anyone, within the two limits. The list itself stays in the vault, so
+            turning it on again brings the same receivers back.
           </p>
         )}
         <p className="max-w-[75ch] text-small text-foreground/75 xl:col-span-3">
-          The day resets at 00:00 UTC. Around that reset up to twice the cap can go within seconds, so set it to half the most you would accept
-          losing quickly. Lowering it does not undo what was already spent today, and the new cap applies again after 00:00 UTC. To stop the
-          agent now, freeze the vault. A payment you send as the owner (owner_pay) counts toward the agent's day and can stop the agent until
-          00:00 UTC, unless you raise the cap. A withdrawal does not count.
+          The day resets at 00:00 UTC. Around that reset up to twice the cap can go within seconds, so set the daily limit to half the most
+          you would accept losing quickly. Lowering it does not undo what was already spent today, and the new one applies again after 00:00
+          UTC. To stop the agent now, freeze the vault. A payment you send as the owner counts toward the agent's day and can stop the agent
+          until 00:00 UTC, unless you raise the daily limit. A withdrawal does not count.
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3 xl:col-span-3">
           <Button type="submit" variant="inverse" disabled={busy !== null || held}>
             {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
-            {busy ? `${step ? STEP_LABEL[step] : 'Working'}...` : 'Set the policy'}
+            {busy ? `${step ? STEP_LABEL[step] : 'Working'}...` : 'Save the limits'}
           </Button>
-          <span className="text-small text-foreground/75">Your wallet prompt shows the call and the fee before anything is signed.</span>
+          <span className="text-small text-foreground/75">Your wallet shows the change and the fee before anything is signed.</span>
         </div>
       </form>
       {invalid && (

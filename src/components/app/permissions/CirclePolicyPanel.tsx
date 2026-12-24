@@ -42,8 +42,8 @@ export default function CirclePolicyPanel({ agentId }: { agentId?: string }) {
   if (!agentId || !plan || plan.error) return null
 
   return (
-    <Panel padding="none" className="rise px-6 sm:px-8">
-      <Fold title={<span className="text-title font-semibold">In a Circle wallet</span>} aside="Commands to copy" className="border-b-0">
+    <Panel padding="none" className="rise px-6 sm:px-8" data-dev>
+      <Fold title={<span className="text-title font-semibold">For developers: the same limits in a Circle wallet</span>} aside="Commands to copy" className="border-b-0">
         <p>
           Circle's Agent Wallets enforce spend policy at the wallet layer too. These are the exact
           commands that reproduce the caps you already set, so one number is enforced in four

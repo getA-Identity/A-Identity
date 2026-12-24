@@ -56,14 +56,14 @@ export default function RegisterSuccess({
   proveKya: () => void
   onClose: () => void
 }) {
-  const facts: { id: string; text: ReactNode; title?: string }[] = [{ id: 'limits', text: 'Permissions set (daily cap, auto-approve).' }]
+  const facts: { id: string; text: ReactNode; title?: string }[] = [{ id: 'limits', text: 'Its limits are set.' }]
   if (hosted)
     facts.push({
       id: 'hosted',
       text:
         hosted.funded && 'txHash' in hosted.funded
           ? hosted.funded.unconfirmed
-            ? 'It has a hosted wallet. Its test USDC was sent and is waiting for the chain to confirm.'
+            ? 'It has a hosted wallet. Its test USDC was sent and has not arrived yet.'
             : 'It has a hosted wallet with test USDC, so it can pay within your limits.'
           : hosted.fundingUnknown
             ? 'It has a hosted wallet. Open Wallet to see whether its test USDC arrived.'
@@ -71,7 +71,7 @@ export default function RegisterSuccess({
     })
   if (hostedNote) facts.push({ id: 'no-wallet', text: `It has no wallet yet. ${hostedNote}` })
   if (wallet) {
-    facts.push({ id: 'kya', text: kya?.verified ? 'KYA verified: wallet control proven.' : 'KYA pending: prove the agent controls its wallet below.' })
+    facts.push({ id: 'kya', text: kya?.verified ? 'It proved that it controls its wallet.' : 'It has not proved its wallet yet. You can do that below.' })
     facts.push({ id: 'wallet', text: `Wallet ${wallet.address.slice(0, 10)}... is assigned to it.` })
     if (ownFunding && 'txHash' in ownFunding)
       facts.push({
@@ -79,15 +79,15 @@ export default function RegisterSuccess({
         text: (
           <>
             {ownFunding.unconfirmed
-              ? `${ownFunding.amountUsd} test USDC was sent to it and is waiting for the chain to confirm.`
+              ? `${ownFunding.amountUsd} test USDC was sent to it and has not arrived yet.`
               : `${ownFunding.amountUsd} test USDC arrived in it.`}{' '}
-            <TextLink href={ownFunding.explorerUrl}>View the transfer</TextLink>
+            <TextLink href={ownFunding.explorerUrl}>See the payment</TextLink>
           </>
         ),
       })
     if (ownFunding && 'error' in ownFunding) facts.push({ id: 'funding', text: ownFunding.error, title: ownFunding.detail })
   }
-  if (!anchored) facts.push({ id: 'anchor', text: 'On-chain anchor is queued. Anchor it on Arc to mint a real ERC-8004 identity.' })
+  if (!anchored) facts.push({ id: 'anchor', text: 'Its public ID is not written yet. Write it on Arc below, so that anyone can look it up.' })
 
   return (
     <div className="mt-8">
@@ -112,25 +112,25 @@ export default function RegisterSuccess({
       {/* The hosted wallet: its address, and whether the starter funding arrived. */}
       {hosted && (
         <div className="mt-7 rounded-card bg-foreground/[0.05] p-5">
-          <p className="text-body font-semibold">Hosted wallet on Arc testnet</p>
+          <p className="text-body font-semibold">Hosted wallet on Arc, with test money</p>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
             <span className="break-all font-mono text-small">{hosted.address}</span>
             <CopyButton value={hosted.address} what="the wallet address" className="-ml-4 sm:ml-0" />
           </div>
           {hosted.funded && 'txHash' in hosted.funded ? (
             <p className="mt-2 text-body text-ok">
-              {hosted.funded.unconfirmed ? `${hosted.funded.amountUsd} test USDC was sent and is waiting for the chain to confirm.` : `${hosted.funded.amountUsd} test USDC arrived.`}{' '}
-              <TextLink href={hosted.funded.explorerUrl}>View the transfer</TextLink>
+              {hosted.funded.unconfirmed ? `${hosted.funded.amountUsd} test USDC was sent and has not arrived yet.` : `${hosted.funded.amountUsd} test USDC arrived.`}{' '}
+              <TextLink href={hosted.funded.explorerUrl}>See the payment</TextLink>
             </p>
           ) : hosted.funded && 'error' in hosted.funded ? (
             <p className="mt-2 text-body text-warn" title={hosted.funded.detail}>
-              {hosted.funded.error} <TextLink href="https://faucet.circle.com">Open the faucet</TextLink>
+              {hosted.funded.error} <TextLink href="https://faucet.circle.com">Get free test USDC</TextLink>
             </p>
           ) : hosted.fundingUnknown ? (
             <p className="mt-2 text-body text-foreground/80">The answer about its starter funding did not come back. Open Wallet to see its balance.</p>
           ) : null}
           <p className="mt-3 max-w-[70ch] text-small text-foreground/75">
-            Circle holds this wallet's key and A-Identity moves funds only within the limits you set. It has no key of its own to prove, so this agent cannot be KYA verified or listed for hire. That needs an agent registered with your own key.
+            Circle holds this wallet's key and A-Identity moves funds only within the limits you set. The agent has no key of its own to sign with, so it cannot prove its wallet or be listed for hire. That needs an agent registered with your own key.
           </p>
         </div>
       )}
@@ -142,14 +142,14 @@ export default function RegisterSuccess({
           {anchored ? (
             <>
               <p className="flex items-center gap-2.5 text-body font-medium">
-                <BadgeCheck size={20} aria-hidden="true" className="shrink-0 text-ok" /> Anchored on Arc: ERC-8004 id #{anchored.onchainAgentId ?? '?'}
+                <BadgeCheck size={20} aria-hidden="true" className="shrink-0 text-ok" /> Its public ID on Arc is {anchored.onchainAgentId ?? 'written, but the number did not come back'}
               </p>
-              {anchored.onchainExplorer && <TextLink href={anchored.onchainExplorer}>View transaction on the Arc explorer</TextLink>}
+              {anchored.onchainExplorer && <TextLink href={anchored.onchainExplorer}>See the public record</TextLink>}
             </>
           ) : (
             <>
               <Button type="button" variant="secondary" onClick={anchorOnchain} disabled={anchorBusy}>
-                {anchorBusy ? 'Anchoring on Arc...' : 'Anchor on Arc (register on-chain)'}
+                {anchorBusy ? 'Writing its public ID...' : 'Write its public ID on Arc'}
               </Button>
               {anchorNote && <p className="mt-3 text-body text-warn">{anchorNote}</p>}
             </>
@@ -160,22 +160,22 @@ export default function RegisterSuccess({
             {kya?.verified ? (
               <>
                 <p className="flex items-center gap-2.5 text-body font-medium">
-                  <BadgeCheck size={20} aria-hidden="true" className="shrink-0 text-ok" /> KYA verified: wallet control proven
+                  <BadgeCheck size={20} aria-hidden="true" className="shrink-0 text-ok" /> It proved that it controls its wallet
                 </p>
                 {kya.onchainExplorer ? (
-                  <TextLink href={kya.onchainExplorer}>Attested on-chain: ERC-8004 ValidationRegistry (view tx)</TextLink>
+                  <TextLink href={kya.onchainExplorer}>See the public record of the proof</TextLink>
                 ) : (
-                  <p className="mt-1 text-small text-foreground/75">Anchor on Arc to also record this on the ERC-8004 ValidationRegistry.</p>
+                  <p className="mt-1 text-small text-foreground/75">This proof is kept with us. It is also written in public when the agent already has a public ID.</p>
                 )}
               </>
             ) : (
               <>
                 <Button type="button" variant="secondary" onClick={proveKya} disabled={kyaBusy}>
-                  {kyaBusy ? 'Proving wallet control...' : 'Prove wallet control (KYA)'}
+                  {kyaBusy ? 'Proving...' : 'Prove that it controls its wallet'}
                 </Button>
                 <p className="mt-3 text-small text-foreground/75">
-                  Signs a challenge with your agent's wallet key (in your browser)
-                  {anchored ? ' and records it on the ERC-8004 ValidationRegistry.' : '. Anchor first for an on-chain attestation.'}
+                  Your browser signs one message with your agent's key.
+                  {anchored ? ' The proof is also written in public.' : ' Write its public ID first if you want the proof written in public too.'}
                 </p>
                 {kyaNote && <p className="mt-2 text-body text-warn">{kyaNote}</p>}
               </>

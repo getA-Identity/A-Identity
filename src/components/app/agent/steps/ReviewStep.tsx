@@ -30,8 +30,8 @@ export default function ReviewStep({
     ['Allowed to do', caps.join(', ')],
     ['Daily cap', `$${Number(dailyCap) || 50}`],
     ['Auto-approve under', `$${Number(autoApprove) || 1}`],
-    ['Agent-to-agent', a2a ? 'Allowed' : 'Off'],
-    ['Agent-to-human', a2h ? 'Allowed' : 'Off'],
+    ['Pays other agents', a2a ? 'Allowed' : 'Off'],
+    ['Pays people', a2h ? 'Allowed' : 'Off'],
     ['Logo', logoUrl ? <img key="logo" src={logoUrl} alt="Agent logo preview" className="h-12 w-12 rounded-card object-cover" /> : 'None'],
     [
       'Card style',
@@ -51,7 +51,7 @@ export default function ReviewStep({
           {wallet.address}
         </span>
       ) : hostedWallet ? (
-        'Hosted wallet on Arc testnet, created when you register. No key to save.'
+        'Hosted wallet on Arc with test money, created when you register. No key to save.'
       ) : (
         'None. Go back to the Wallet step to create one, or add a hosted wallet later from Wallet.'
       ),
@@ -68,7 +68,7 @@ export default function ReviewStep({
         ))}
       </dl>
       <p className="mt-4 text-small leading-snug">
-        Registration writes to the A-Identity registry now; the on-chain anchor is queued and broadcast only after a human approves it.
+        Registering puts it on our own list now. Its public ID is written on Arc only after a person approves it.
       </p>
     </div>
   )

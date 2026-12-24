@@ -21,7 +21,7 @@ export function Chip({ tone, children }: { tone: Tone; children: React.ReactNode
 
 const LINK = 'rounded-md font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
 
-export function TxLink({ hash, url, label = 'transaction' }: { hash: string; url: string; label?: string }) {
+export function TxLink({ hash, url, label = 'receipt' }: { hash: string; url: string; label?: string }) {
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className={cn('inline-flex max-w-full items-center gap-1.5 text-small', LINK)}>
       <span className="truncate">
@@ -32,17 +32,17 @@ export function TxLink({ hash, url, label = 'transaction' }: { hash: string; url
   )
 }
 
-/** A whole hash, wrapped rather than truncated, with a copy button and its explorer link. */
-export function FullHash({ hash, url, label = 'Transaction' }: { hash: string; url: string; label?: string }) {
+/** A whole receipt number (the hash), wrapped rather than truncated, with a copy button and its public page. */
+export function FullHash({ hash, url, label = 'Receipt number' }: { hash: string; url: string; label?: string }) {
   return (
     <div className="min-w-0">
       <div className={LABEL}>{label}</div>
       <div className="flex items-start gap-2">
         <code className="mt-2.5 min-w-0 flex-1 break-all font-mono text-small text-foreground">{hash}</code>
-        <CopyButton value={hash} what={`the ${label.toLowerCase()} hash`} className="shrink-0" />
+        <CopyButton value={hash} what={`the ${label.toLowerCase()}`} className="shrink-0" />
       </div>
       <a href={url} target="_blank" rel="noopener noreferrer" className={cn('inline-flex min-h-11 items-center gap-1.5 text-small', LINK)}>
-        Open on stellar.expert <ArrowUpRight size={15} aria-hidden="true" />
+        Open the public receipt <ArrowUpRight size={15} aria-hidden="true" />
       </a>
     </div>
   )

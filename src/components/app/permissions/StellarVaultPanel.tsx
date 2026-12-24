@@ -111,12 +111,12 @@ export default function StellarVaultPanel({
     if (!revoke) {
       const h = Number(hours)
       if (!Number.isFinite(h) || h <= 0) {
-        keyRun.setFailure({ code: 'bad_request', message: 'Enter how many hours the session key should last.' })
+        keyRun.setFailure({ code: 'bad_request', message: "Enter how many hours the agent's key should work." })
         return
       }
       expiryUnix = now + Math.floor(h * 3600)
     }
-    const what = revoke ? 'Session key revoked' : 'Session key'
+    const what = revoke ? "Agent's key stopped" : "Agent's key"
     void keyRun.run('key', async (onStep) => {
       const r = await ownerAction({ network, contract, source: owner, action: 'set_session_key_expiry', args: { expiryUnix }, onStep })
       onReceipt(receiptOf(what, network, r))
@@ -135,7 +135,7 @@ export default function StellarVaultPanel({
       {receipt && <TxReceipt receipt={receipt} onUpdate={setReceipt} onSettled={() => void onDone()} />}
       {held && (
         <p role="status" className="text-small text-warn">
-          A transaction is still pending. The controls come back once it lands or fails, so nothing is signed twice.
+          Something you signed is still on its way. The controls come back once it is over, so nothing is signed twice.
         </p>
       )}
 
@@ -143,11 +143,11 @@ export default function StellarVaultPanel({
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <h4 className="text-body font-medium">Freeze it</h4>
           <Link to={fullPanel} className={`inline-flex min-h-9 items-center gap-1.5 text-small ${LINK}`}>
-            Open the live vault panel <ExternalLink size={14} aria-hidden="true" />
+            Open the vault page <ExternalLink size={14} aria-hidden="true" />
           </Link>
         </div>
         <p className="mb-4 mt-1 max-w-[68ch] text-small text-foreground/75">
-          You sign with your wallet; the server never holds your key. It prepares each call and broadcasts what your wallet signs.
+          You sign with your own wallet, and our server never holds your key. It prepares each change and passes on what your wallet signs.
         </p>
         <FreezeButton network={network} contract={contract} owner={owner} frozen={frozen} onReceipt={onReceipt} held={held} />
       </div>
@@ -174,7 +174,7 @@ export default function StellarVaultPanel({
             </button>{' '}
             or use the{' '}
             <Link to={fullPanel} className={LINK}>
-              live vault panel
+              vault page
             </Link>
             .
           </p>
@@ -197,16 +197,16 @@ export default function StellarVaultPanel({
             <Input id="stellar-vault-hours" type="number" min="0" step="1" value={hours} onChange={(e) => setHours(e.target.value)} className="mt-2 w-28 tabular-nums" />
           </div>
           <Button type="button" variant="inverse" onClick={() => grantKey(false)} disabled={keyRun.busy !== null || held} size="lg">
-            {keyLabel(keyActive ? 'Extend the key' : 'Set the end time')}
+            {keyLabel(keyActive ? 'Give it more time' : 'Set the end time')}
           </Button>
           {keyActive && (
             <Button type="button" variant="outline" onClick={() => grantKey(true)} disabled={keyRun.busy !== null || held} size="lg">
-              Revoke now
+              Stop the key now
             </Button>
           )}
         </div>
         <p className="mt-4 max-w-[68ch] text-small text-foreground/75">
-          Give the agent's spend authority a deadline. When it passes, the vault reverts the agent's payments until you extend it. A new date turns the current key back on, even after Revoke, because the date belongs to the vault and not to one key. If the key may have leaked, freeze the vault and keep it frozen: this page cannot replace the key, that takes a set_operator call signed by the owner key.
+          Give the agent's key an end time. After it, the vault refuses the agent's payments until you set a new one. A new date turns the current key back on, even after you stopped it, because the date belongs to the vault and not to one key. If the key may have leaked, freeze the vault and keep it frozen: this page cannot replace the key, that takes a request to the vault itself, signed by the owner.
         </p>
         {keyRun.failure && (
           <div className="mt-4">

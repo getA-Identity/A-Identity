@@ -2,37 +2,36 @@ import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
 import StopsNav from '../components/site/StopsNav'
-import { Band, BandHead } from '../components/site/Band'
+import { Band, BandHead, nth } from '../components/site/Band'
+import { PEOPLE } from '../components/company/people'
+import { ForDevelopers } from '../components/manifesto/ForDevelopers'
 import { PillarsDiagram } from '../components/manifesto/PillarsDiagram'
 import { Principles } from '../components/manifesto/Principles'
-import { MechanismMap } from '../components/manifesto/MechanismMap'
 import { Landscape } from '../components/manifesto/Landscape'
 import { Refusals } from '../components/manifesto/Refusals'
-import { REVISED } from '../components/manifesto/content'
-import { DOCS_URL } from '../lib/brand'
+import { REVISED, SOURCES_READ } from '../components/manifesto/content'
 import { usePageMeta } from '../lib/head'
 import '../styles/company.css'
 
 /**
- * /manifesto: the public reference for investors, grant programs, partners and researchers
- * as much as for developers. The argument runs in one direction: the question (how should
- * an agent earn the right to act), the four questions an action passes through, the ten laws
- * with the mechanism that keeps each one, the 2026 landscape read against dated sources,
- * what we refuse, and the closing statement. Copy lives in components/manifesto/content.ts.
+ * /manifesto: who we are, for a company that wants to know who stands behind the check before it
+ * builds on it. First the people, then what we believe: four questions, ten laws, who else works on
+ * this, and what we refuse. The words live in components/manifesto/content.ts, each with its exact
+ * technical wording beside it, and that wording stands behind the one fold at the foot of the page.
  */
 const STOPS = [
+  { id: 'people', label: 'The people' },
   { id: 'pillars', label: 'Four questions' },
   { id: 'principles', label: 'Ten laws' },
-  { id: 'mechanisms', label: 'Five parts' },
   { id: 'landscape', label: 'Who else is building' },
   { id: 'refusals', label: 'What we refuse' },
 ] as const
 
 export default function Manifesto() {
   usePageMeta({
-    title: 'Manifesto | A-Identity',
+    title: 'Who we are | A-Identity',
     description:
-      'How should autonomous agents earn the right to act? Four pillars, ten principles and the mechanism behind each: identity, authority, boundaries and accountability, placed in the 2026 landscape of agent trust and payments.',
+      'Before an agent pays, A-Identity checks who gets the money. The people behind it, the four questions we ask, the ten laws we keep and the four things we refuse to do.',
     canonical: 'https://a-identity.xyz/manifesto',
   })
 
@@ -41,66 +40,68 @@ export default function Manifesto() {
       <main>
         <PageStage
           tone="sand"
-          above={<p className="text-foreground/80">Manifesto, revised {REVISED}. One trust layer. Many ecosystems.</p>}
-          title="How should autonomous agents earn the right to act?"
-          lede="Identity enables autonomy. Authority defines its limits. Accountability makes it trustworthy."
+          above={<p className="text-foreground/80">Who we are. Last changed {REVISED}.</p>}
+          title="How should an agent earn the right to act?"
+          lede="By showing who it is, keeping to its limits and leaving a receipt. That is what we believe, and what we build."
           prop={{ owl: 'thinking' }}
         />
         <StopsNav stops={STOPS} />
 
-        <Band tone="cream" label="What this page is">
-          <div className="grid-12 items-end">
-            <p className="text-title font-medium lg:col-span-7">
-              Software now buys data, calls tools and pays for work on its own. The question is no longer whether agents will act. It is what gives an action standing: who did it, for whom, within what limits, and what remains once it is done.
-            </p>
-            <p className="text-body text-foreground/80 lg:col-span-4 lg:col-start-9">
-              This page is our answer, written for investors, grant programs, partners and researchers as much as for developers. The laws are short on purpose. The mechanism under each one is how we keep it, and the landscape section places us among the other answers being built in 2026.
-            </p>
-          </div>
+        <Band id="people" tone="cream">
+          <BandHead
+            title="We check who gets the money."
+            lede="Software now buys things and pays for work on its own. Before it pays, we tell you who is on the other side. You decide what happens next."
+          />
+          <ul className="grid gap-[var(--gap)] md:grid-cols-3">
+            {PEOPLE.map((p, i) => (
+              <li key={p.address}>
+                <a
+                  href={`mailto:${p.address}`}
+                  style={nth(i)}
+                  className="rise block-hit group flex h-full min-h-[176px] flex-col justify-between gap-6 rounded-panel bg-card p-6 text-card-foreground hover:bg-row focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:p-8"
+                >
+                  <span>
+                    <span className="block text-title font-semibold">{p.name}</span>
+                    <span className="mt-1 block text-body text-card-foreground/75">{p.role}</span>
+                  </span>
+                  <span className="break-hash text-body font-medium underline decoration-current/40 underline-offset-4 group-hover:decoration-current">{p.address}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </Band>
 
         <PillarsDiagram
-          title="An action passes through four questions."
-          lede="Identity, authority, boundaries and accountability. The gate in the middle answers ALLOW, WARN or DENY, and the receipt outlives the action that produced it."
+          title="Four questions, one check."
+          lede="Three questions come before the payment and one after it. Between them stands our check. It gives you one of three answers, with the reason."
         />
 
         <Band id="principles" tone="white">
-          <BandHead title="Ten laws, each with the part of the product that keeps it." lede="Written to last the way simple laws do, and tied to a mechanism so that none of them stays a slogan." />
+          <BandHead title="Ten laws we keep." lede="Each one with how the product keeps it." />
           <Principles />
-        </Band>
-
-        <Band id="mechanisms" tone="violet">
-          <BandHead title="Five words of the manifesto, five parts of the product." lede="Identity, authority, decision, evidence and network trust each name one thing you can call, read or verify today." />
-          <MechanismMap />
         </Band>
 
         <Band id="landscape" tone="cream">
           <BandHead
-            title="Different answers to the same question."
-            lede="Card networks, platforms, open rails and registries are each deciding how an agent proves who it is and how far it may go. Read this as a map, not a scoreboard: every row states what we could verify, with the date we read it."
+            title="We are not the only ones asking."
+            lede={`Others work on the same question from other sides, some of them very large. This is a map, not a ranking. We read their own pages on ${SOURCES_READ}.`}
           />
           <Landscape />
         </Band>
 
         <Band id="refusals" tone="sand" stand>
-          <BandHead title="Four things we will not do." lede="Each one is a line the code enforces, not a promise in a document." />
+          <BandHead title="Four things we will not do." lede="The product is built this way. These are not only words on a page." />
           <Refusals />
         </Band>
 
         <Band tone="white" label="In one sentence">
-          <blockquote className="rise max-w-[24ch] text-display font-semibold [text-wrap:balance]">
-            Autonomous systems should be free to act, but never free from identity, authority or accountability.
+          <blockquote className="rise max-w-[22ch] text-display font-semibold [text-wrap:balance]">
+            Let agents act. Never without a name, a limit and a receipt.
           </blockquote>
-          <p className="mt-8 max-w-[52ch] text-body text-foreground/75">
-            Chain changes. A-Identity remains. The long version is in{' '}
-            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-              the docs
-            </a>
-            .
-          </p>
+          <ForDevelopers />
         </Band>
       </main>
-      <SiteFooter call={{ title: 'See how it is built.', to: '/architecture', label: 'Architecture', second: { href: '/explorer', label: 'Open the explorer' } }} />
+      <SiteFooter call={{ title: 'Now tell us about you.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
 }

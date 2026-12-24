@@ -84,7 +84,7 @@ export default function LinkedWallets({ isGuest }: { isGuest: boolean }) {
     // The wallet chosen before, even after a reload, so switching does not ask to link again.
     const eth = getConnectedProvider() ?? currentEvmWallet()?.provider
     if (!eth) {
-      setError('Link an EVM wallet first, then switch its network from here.')
+      setError('Link a wallet that works on this network first, then switch it from here.')
       return
     }
     setSwitching(chain.id)
@@ -162,7 +162,7 @@ export default function LinkedWallets({ isGuest }: { isGuest: boolean }) {
             Wallets
           </DisplayHeading>
           <p className="mt-2 text-body text-foreground/80">
-            Every wallet this account has proven control of. Linking signs one message; nothing is sent and no key leaves your wallet.
+            Every wallet you proved is yours. Linking one signs a message. Nothing is sent, and no key leaves your wallet.
           </p>
         </div>
         {!isGuest && (
@@ -193,7 +193,7 @@ export default function LinkedWallets({ isGuest }: { isGuest: boolean }) {
           </div>
         )}
         {listing !== null && rows.length === 0 && (
-          <p className="py-5 text-body text-foreground/75">No wallet on this account yet. Link one to be reachable on its chains.</p>
+          <p className="py-5 text-body text-foreground/75">No wallet on this account yet. Link one to be reachable on its networks.</p>
         )}
         {rows.length > 0 && (
           <ul>
@@ -217,7 +217,7 @@ export default function LinkedWallets({ isGuest }: { isGuest: boolean }) {
                         {r.circle && (
                           <span
                             className="inline-flex min-h-7 items-center gap-1.5 rounded-full bg-foreground/[0.07] px-3 text-small font-medium text-foreground/80"
-                            title={`Circle agent wallet: its owner attested a Circle spending policy for agent ${r.circle.agentName} on ${r.circle.attestedAt.slice(0, 10)}, verified by ${r.circle.method === 'erc1271-signature' ? 'an ERC-1271 contract signature' : 'a wallet signature'}. Owner-attested, not enforcement we can see.`}
+                            title={`Circle agent wallet: its owner signed on ${r.circle.attestedAt.slice(0, 10)} that Circle keeps spending limits for agent ${r.circle.agentName}. We checked the signature${r.circle.method === 'erc1271-signature' ? ' of the wallet' : ''}. We cannot see whether the limits are kept.`}
                           >
                             <CheckCircle2 size={15} aria-hidden="true" /> Circle agent wallet
                           </span>
@@ -232,7 +232,7 @@ export default function LinkedWallets({ isGuest }: { isGuest: boolean }) {
                       {extra > 0 && <span className="ml-2 text-small text-foreground/75">+{extra}</span>}
                     </span>
                     <span className="flex items-center gap-x-4">
-                      {explorer && <TextLink href={explorer} className="min-h-11">Explorer</TextLink>}
+                      {explorer && <TextLink href={explorer} className="min-h-11">Public record</TextLink>}
                       {!r.session && (
                         <Button type="button" variant="ghost" size="sm" onClick={() => unlink(r.address)} disabled={isGuest || busy !== null} aria-label={`Unlink ${shortAddress(r.address)}`} className="-mr-3">
                           {busy === r.address ? 'Unlinking...' : 'Unlink'}
@@ -244,7 +244,7 @@ export default function LinkedWallets({ isGuest }: { isGuest: boolean }) {
                     <div className="mt-4">
                       <p className="text-small text-foreground/75">
                         {evmChainId != null
-                          ? `On ${EVM_WALLET_CHAINS.find((c) => c.chainId === evmChainId)?.shortName ?? `chain ${evmChainId}`}. Switch to:`
+                          ? `On ${EVM_WALLET_CHAINS.find((c) => c.chainId === evmChainId)?.shortName ?? `network ${evmChainId}`}. Switch to:`
                           : 'Switch its network to:'}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-2">

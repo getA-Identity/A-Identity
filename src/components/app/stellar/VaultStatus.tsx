@@ -4,7 +4,7 @@
  * The ink block answers "can my agent pay, and how much more today?" in one sentence, from the
  * same read as everything around it, with the balance, the day's limit, the owner and the ledger
  * and time of the read. Under it stand whatever the page puts there (`children`: the owner's
- * controls), the rules in words, and the contract's own identity.
+ * controls), the rules in words, and the part for developers.
  *
  * Amounts are compared in base units (BigInt over the raw strings), never as floats, so a
  * headline cannot round a balance that is a stroop short into "can spend".
@@ -15,7 +15,6 @@ import {
   isZero,
   localDateTime,
   money,
-  networkWord,
   relativeTo,
   stellarChainFor,
   viewerTimeZone,
@@ -23,10 +22,11 @@ import {
   type VaultRead,
 } from '../../../lib/stellar/vault-read'
 import { Fold, Folds } from '../../site/Fold'
+import { Notice } from '../../site/Notice'
 import AllowlistChecker from './AllowlistChecker'
 import ReadStamp from './ReadStamp'
 import VaultReading from './VaultReading'
-import { keyFigure, shareOf } from './look'
+import { keyFigure, moneyWord, shareOf } from './look'
 import { Chip, CopyButton, Field, Group, Mono, Out, Rows } from './bits'
 
 /** The share of the day's limit that is spent, or null with no limit. Amounts nothing can parse read as no share. */
@@ -62,7 +62,7 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
         }
         aside={
           !isZero(v.autoApproveMax) &&
-          !v.frozen && <>A single payment above {money(v.autoApproveMax, sym)} is refused by the contract unless the owner makes it.</>
+          !v.frozen && <>A single payment above {money(v.autoApproveMax, sym)} is refused by the vault, unless the owner makes it.</>
         }
         figures={[
           { label: real ? 'in the vault, real money' : 'in the vault, test money', value: v.balance.display, unit: sym },
@@ -74,7 +74,7 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
         spent={money(v.spentToday, sym)}
         spentLabel="Spent today (agent and owner payments, not withdrawals)"
         limit={isZero(v.dailyCap) ? 'No daily cap' : money(v.dailyCap, sym)}
-        limitLabel={isZero(v.dailyCap) ? 'In this contract 0 means no limit' : 'Daily limit'}
+        limitLabel={isZero(v.dailyCap) ? 'In this vault 0 means no limit' : 'Daily limit'}
         resets={
           <>
             The day resets at{' '}
@@ -94,16 +94,16 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
               <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Mono>{v.owner}</Mono>
                 <CopyButton text={v.owner} label="Copy" />
-                {ownerHref && <Out href={ownerHref}>Explorer</Out>}
-                {v.ownerKind === 'smart-account' && <Chip tone="accent">Passkey smart account</Chip>}
+                {ownerHref && <Out href={ownerHref}>Public record</Out>}
+                {v.ownerKind === 'smart-account' && <Chip tone="accent">Signs with a passkey</Chip>}
               </dd>
             </div>
             <div>
-              <dt className="text-foreground/75">Operator (the agent's key)</dt>
+              <dt className="text-foreground/75">The agent's key</dt>
               <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Mono>{v.operator}</Mono>
                 <CopyButton text={v.operator} label="Copy" />
-                {operatorHref && <Out href={operatorHref}>Explorer</Out>}
+                {operatorHref && <Out href={operatorHref}>Public record</Out>}
               </dd>
             </div>
           </dl>
@@ -113,31 +113,31 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
 
       {children}
 
-      <Group title="The rules, in words" stamp={stamp}>
+      <Group title="The rules of this vault" stamp={stamp}>
         <Rows>
-          <Field label="Largest auto-approved payment">
+          <Field label="Largest payment without the owner">
             {isZero(v.autoApproveMax)
-              ? 'No ceiling: 0 means the contract does not cap a single payment. The daily cap still applies.'
+              ? 'No limit: 0 means the vault does not limit a single payment. The daily limit still applies.'
               : `${money(v.autoApproveMax, sym)} per payment. Anything above it is refused unless the owner pays it.`}
           </Field>
-          <Field label="Session key">
+          <Field label="When the agent's key ends">
             {v.sessionKeyExpiry === 0 ? (
-              "None: the operator's authority has no time limit."
+              "Never: the agent's key has no time limit."
             ) : (
               <>
-                Expires {localDateTime(v.sessionKeyExpiry)} ({relativeTo(v.sessionKeyExpiry)}){' '}
+                It ends {localDateTime(v.sessionKeyExpiry)} ({relativeTo(v.sessionKeyExpiry)}){' '}
                 {v.sessionKeyExpired ? <Chip tone="danger">Expired</Chip> : <Chip tone="ok">Active</Chip>}
               </>
             )}
           </Field>
-          <Field label="Allowlist">
+          <Field label="Approved receivers">
             {v.allowlistEnabled ? (
               <>
-                <Chip tone="accent">Enforced</Chip> Only payees on the list can be paid.
+                <Chip tone="accent">On</Chip> Only receivers on the approved list can be paid.
               </>
             ) : (
               <>
-                <Chip tone="muted">Not enforced</Chip> Any payee passes this gate; the cap and ceiling still apply.
+                <Chip tone="muted">Off</Chip> Any receiver can be paid. The daily limit and the limit for one payment still apply.
               </>
             )}
             <AllowlistChecker network={v.network} contract={v.contract} />
@@ -145,8 +145,21 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
         </Rows>
       </Group>
 
+      {/* Two things an owner has to know even with the line below closed. */}
+      {!v.knownBuild && (
+        <Notice tone="careful" title="This vault was not made with our own code">
+          It answers like one of our vaults, but we did not publish what it runs. Do not put money in it on our word.
+        </Notice>
+      )}
+      {v.ttl.archived && (
+        <Notice tone="careful" title="Part of this vault is asleep">
+          Stellar puts a vault aside when nobody used it for a long time. Nothing in it is lost. The next payment or change wakes it, and that one costs a higher network fee.
+        </Notice>
+      )}
+
       <Folds>
-        <Fold title="The contract: its address, its build and its code" open={!v.knownBuild || v.ttl.archived}>
+        <Fold title="For developers" open={!v.knownBuild || v.ttl.archived}>
+          <div data-dev>
           <Rows>
             <Field label="Vault contract">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -156,8 +169,10 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
               </span>
             </Field>
             <Field label="Network">
-              Stellar {networkWord(v.network)} <span className="text-foreground/75">({v.network})</span>
+              Stellar, {moneyWord(v.network)} <span className="text-foreground/75">({v.network})</span>
             </Field>
+            <Field label="Read at">Ledger {v.ledger.toLocaleString('en-US')}</Field>
+            {v.roleLabel && <Field label="Its place in our registry">{v.roleLabel}</Field>}
             <Field label="Token contract">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Mono>{v.token}</Mono>
@@ -188,6 +203,7 @@ export default function VaultStatus({ v, refreshing, children }: { v: VaultRead;
             </Field>
           </Rows>
           {v.note && <p className="mt-5 text-small text-foreground/75">{v.note}</p>}
+          </div>
         </Fold>
       </Folds>
     </div>

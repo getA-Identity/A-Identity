@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { Pause, Play } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useReducedMotion } from 'framer-motion'
 import { Film, type FilmName } from '../site/Film'
 import { nth } from '../site/Band'
+import { driven } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 
 /*
@@ -30,7 +31,7 @@ const FILMS: readonly Card[] = [
     size: '1600 x 900, 6 seconds',
     note: "The ring lights up three times, not once, and the shape of the owl's head changes a little while it looks down.",
     shape: 'side',
-    label: 'A token rolls along a rail into the gate, the owl on top looks down at it, the ring lights up and the token rolls on.',
+    label: 'A token rolls along a track into the gate, the owl on top looks down at it, the ring lights up and the token rolls on.',
   },
   {
     name: 'owl-idle',
@@ -62,11 +63,22 @@ function Links({ name }: { name: FilmName }) {
   )
 }
 
-/** The GIF only loads when somebody asks for it: it weighs as much as two of the films. */
+/** The GIF weighs as much as two of the films, so it only loads when it is on screen. It goes round by
+ *  itself, and it stays the still picture for anyone whose device asks for less motion. */
 function Gif() {
-  const [on, setOn] = useState(false)
+  const [seen, setSeen] = useState(false)
+  const box = useRef<HTMLElement>(null)
+  const reduced = useReducedMotion() ?? false
+  useEffect(() => {
+    const el = box.current
+    if (!el || driven()) return
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.1 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  const on = seen && !reduced
   return (
-    <figure className="rise flex flex-col overflow-hidden rounded-panel bg-card" style={nth(1)}>
+    <figure ref={box} className="rise flex flex-col overflow-hidden rounded-panel bg-card" style={nth(1)}>
       <div className="specimen-light relative aspect-[4/3] overflow-hidden">
         <img
           src={on ? '/owl/owl-blink.gif' : '/owl/neutral-1040.webp'}
@@ -75,14 +87,6 @@ function Gif() {
           decoding="async"
           className={cn('h-full w-full', on ? 'object-cover object-[50%_60%]' : 'object-contain p-[6%] pt-[8%]')}
         />
-        <button
-          type="button"
-          onClick={() => setOn((v) => !v)}
-          aria-label={on ? 'Stop the picture' : 'Play the picture'}
-          className="absolute bottom-4 right-4 grid h-11 w-11 place-items-center rounded-full cursor-pointer bg-current/[0.08] transition-colors hover:bg-current/[0.15] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-current"
-        >
-          {on ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" className="translate-x-px" />}
-        </button>
       </div>
       <figcaption className="flex flex-1 flex-col p-6 sm:p-8">
         <h3 className="text-title font-semibold">The blink, as a GIF</h3>

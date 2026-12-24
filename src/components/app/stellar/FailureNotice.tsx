@@ -11,10 +11,10 @@
  */
 import type { ReactNode } from 'react'
 import type { VaultFailure } from '../../../lib/stellar/vault'
-import { FREIGHTER_URL, networkWord, txExplorerUrl } from '../../../lib/stellar/vault-read'
+import { FREIGHTER_URL, stellarChainFor, txExplorerUrl } from '../../../lib/stellar/vault-read'
 import { Notice } from '../../site/Notice'
 import { CopyButton, Mono, Out } from './bits'
-import { LINK } from './look'
+import { LINK, netPlace } from './look'
 
 /** Testnet XLM for fees. The person clicks it; this page never calls it. */
 const FRIENDBOT = 'https://friendbot.stellar.org/?addr='
@@ -22,29 +22,29 @@ const FRIENDBOT = 'https://friendbot.stellar.org/?addr='
 /** The contract's typed errors, one sentence each. */
 const CONTRACT_ERROR_TEXT: Record<string, string> = {
   Frozen: 'The vault is frozen, so the agent cannot spend. The owner can still unfreeze it, withdraw, or pay directly.',
-  SessionKeyExpired: "The operator's session key has expired, so the agent's payments revert until the owner extends it.",
-  PayeeNotAllowed: 'The allowlist is on and this payee is not on it.',
-  AboveAutoApprove: 'This single payment is above the largest amount the policy approves without the owner.',
-  DailyCapExceeded: "This payment would take today's spending over the daily cap.",
-  InvalidAmount: 'The amount is zero or negative. The contract only moves amounts above zero.',
-  InvalidPayee: 'The destination is the vault itself or the token contract, which would move nothing.',
-  MathOverflow: "The day's running total would overflow, so the contract refused rather than wrap around.",
+  SessionKeyExpired: "The agent's key has ended, so the vault refuses its payments until the owner extends it.",
+  PayeeNotAllowed: 'The approved list is on and this receiver is not on it.',
+  AboveAutoApprove: 'This payment is above the largest one the vault allows without the owner.',
+  DailyCapExceeded: "This payment would take today's spending over the daily limit.",
+  InvalidAmount: 'The amount is zero or negative. The vault only moves amounts above zero.',
+  InvalidPayee: 'The address is the vault itself or the address of the money, so nothing would move.',
+  MathOverflow: 'The amount is too large for the vault to count, so it refused.',
   InsufficientBalance: 'The vault does not hold enough to cover this amount.',
-  OwnerIsOperator: 'The owner and the operator would be the same key, which the contract never allows.',
+  OwnerIsOperator: 'The owner and the agent would have the same key, which the vault never allows.',
 }
 
 /** What to do after each contract refusal, for the owner reading it. */
 const CONTRACT_ERROR_NEXT: Record<string, string> = {
   Frozen: 'Unfreeze the vault first if you meant to let the agent pay again.',
-  SessionKeyExpired: 'Extend the session key, or pay from the owner side.',
-  PayeeNotAllowed: 'Add the payee to the allowlist, or turn the allowlist off in the policy.',
-  AboveAutoApprove: 'Raise the auto-approve ceiling in the policy, or pay it from the owner side.',
-  DailyCapExceeded: 'Wait for the daily reset at 00:00 UTC, or raise the daily cap.',
+  SessionKeyExpired: "Extend the agent's key, or make the payment as the owner.",
+  PayeeNotAllowed: 'Add the receiver to the approved list, or turn the list off.',
+  AboveAutoApprove: 'Raise the limit for one payment, or make the payment as the owner.',
+  DailyCapExceeded: 'Wait for the new day at 00:00 UTC, or raise the daily limit.',
   InvalidAmount: 'Enter an amount above zero.',
-  InvalidPayee: 'Send it to an account, not to the vault or the token contract.',
+  InvalidPayee: 'Send it to an account, not to the vault or the address of the money.',
   MathOverflow: 'Use a smaller amount.',
-  InsufficientBalance: 'Use a smaller amount (Max fills in the live balance), or fund the vault first.',
-  OwnerIsOperator: 'Pick an operator that is not the owner account.',
+  InsufficientBalance: 'Use a smaller amount (Max fills in what is there), or put money in the vault first.',
+  OwnerIsOperator: 'Pick a key for the agent that is not the owner account.',
 }
 
 type Props = {
@@ -79,12 +79,14 @@ function explain(
   f: VaultFailure,
   ctx: { owner?: string; network?: string; installUrl?: string; signIn?: ReactNode },
 ): { title: string; body?: ReactNode; next: ReactNode } {
-  const net = networkWord(f.targetNetwork ?? ctx.network)
+  const target = f.targetNetwork ?? ctx.network
+  const net = netPlace(target)
+  const testnet = stellarChainFor(target)?.testnet === true
   switch (f.code) {
     case 'no_wallet':
       return {
         title: 'No Stellar wallet extension is installed in this browser.',
-        body: 'Everything above is a public read and works without one. Owner actions need the owner key, in a wallet that reports which network it is on; a web wallet does not.',
+        body: 'You can read everything above without one. To act as the owner you need the owner key, in a wallet that says which network it is on. A web wallet does not.',
         next: (
           <>
             Install{' '}
@@ -99,32 +101,36 @@ function explain(
       return { title: 'No wallet is connected in this tab.', next: 'Press Connect wallet above and pick the owner account.' }
     case 'wallet_network_unknown':
       return {
-        title: 'This wallet does not report which network it is on.',
+        title: 'This wallet does not say which network it is on.',
         body: f.message,
-        next: 'Use Freighter, or a wallet that reports its network, then connect again.',
+        next: 'Use Freighter, or another wallet that says its network, then connect again.',
       }
     case 'wrong_network':
       return {
         title: `Your wallet is not on ${net}.`,
         body: f.message,
-        next: `Switch Freighter to ${net === 'testnet' ? 'Testnet' : 'Mainnet'}: Settings > Network. Then press the button again.`,
+        next: (
+          <>
+            In Freighter, open Settings, then Network, and choose <span data-names>{testnet ? 'Testnet' : 'Mainnet'}</span>. Then press the button again.
+          </>
+        ),
       }
     case 'not_owner':
       return {
         title: 'The connected account is not the owner of this vault.',
         body: f.message,
-        next: 'Pick the owner account inside the wallet and connect again. Only the owner can sign these calls.',
+        next: 'Pick the owner account inside the wallet and connect again. Only the owner can sign these steps.',
       }
     case 'not_your_wallet':
       return {
-        title: 'Your session has not proven this wallet is yours.',
+        title: 'You have not proved here that this wallet is yours.',
         body: f.message,
         next: ctx.signIn ?? 'Sign in with this wallet, or link it from your Profile page, then press the button again.',
       }
     case 'no_session':
       return {
-        title: 'Sign in with this wallet to prepare owner actions.',
-        body: 'Our backend builds and simulates each call for you to sign. It only does that for a signed-in session, and signing in is one message signature: no transaction, no fee.',
+        title: 'Sign in with this wallet to act as the owner.',
+        body: 'We prepare each step for you to sign, and we do that only for someone who is signed in. Signing in is one signed message: no payment, no fee.',
         next: ctx.signIn ?? 'Sign in with the owner wallet, then press the button again.',
       }
     case 'rejected':
@@ -139,21 +145,21 @@ function explain(
         body:
           f.availableXlm || f.neededXlm ? (
             <>
-              Available: {f.availableXlm ?? 'unknown'} XLM. Needed: about {f.neededXlm ?? 'unknown'} XLM. The owner account is the
-              transaction source, so it pays the fee.
+              It has {f.availableXlm ?? 'an unknown amount of'} XLM and needs about {f.neededXlm ?? 'an unknown amount of'} XLM. The owner
+              account pays the fee.
             </>
           ) : (
             f.message
           ),
         next:
-          net === 'testnet' && ctx.owner ? (
+          testnet && ctx.owner ? (
             <>
-              Fund it with{' '}
+              Get free test XLM from{' '}
               <a href={`${FRIENDBOT}${ctx.owner}`} target="_blank" rel="noopener noreferrer" className={LINK}>
-                Friendbot (testnet XLM)
+                Friendbot
               </a>
-              {' '}if the account does not exist yet (Friendbot only creates accounts); otherwise send it testnet XLM from another
-              testnet account. Then press the button again.
+              {' '}if the account is new (Friendbot only opens accounts). Otherwise send it test XLM from another test account. Then press
+              the button again.
             </>
           ) : (
             'Send XLM to the owner account, then press the button again.'
@@ -161,17 +167,17 @@ function explain(
       }
     case 'no_trustline':
       return {
-        title: 'The destination cannot receive this token yet.',
+        title: 'The receiver cannot take this money yet.',
         body: (
           <>
-            {f.destination ? <Mono>{f.destination}</Mono> : 'The destination'} has no trustline for{' '}
-            {f.asset ? <Mono>{f.asset}</Mono> : 'USDC'}, so the transfer would fail. Nothing was signed.
+            {f.destination ? <Mono>{f.destination}</Mono> : 'The receiver'} has not added{' '}
+            {f.asset ? <Mono>{f.asset}</Mono> : 'USDC'} to its account, so the payment would fail. Nothing was signed.
           </>
         ),
         next: (
           <>
-            The destination account must add the asset first. In Freighter: Manage assets, Add an asset, pick USDC with the issuer
-            shown above, and approve the change. Or send to an account that already holds USDC.
+            The receiver has to add it first. In Freighter: Manage assets, Add an asset, pick USDC with the issuer shown above, and approve
+            the change. Or send to an account that already holds USDC.
             {f.asset && (
               <span className="ml-1 inline-block align-middle">
                 <CopyButton text={f.asset} label="Copy asset" />
@@ -184,37 +190,48 @@ function explain(
       const name = f.errorName ?? ''
       const plain = CONTRACT_ERROR_TEXT[name]
       return {
-        title: name ? `The vault refused it: ${name}${typeof f.errorCode === 'number' ? ` (error ${f.errorCode})` : ''}.` : 'The vault refused it.',
+        title: 'The vault refused it.',
         body: (
           <>
             {plain ?? f.message}
+            {name && (
+              <span data-dev className="mt-1 block text-small">
+                For developers: {name}
+                {typeof f.errorCode === 'number' ? `, error ${f.errorCode}` : ''}
+              </span>
+            )}
             <Landed f={f} network={ctx.network} />
           </>
         ),
-        next: CONTRACT_ERROR_NEXT[name] ?? 'Read the vault again; the values above show what the contract will accept.',
+        next: CONTRACT_ERROR_NEXT[name] ?? 'Read the vault again. The values above show what it will accept.',
       }
     }
     case 'restore_needed':
       return {
-        title: 'Part of this vault is archived on the ledger.',
+        title: 'Part of this vault is asleep.',
         body: (
           <>
-            Soroban archives contract state whose rent lapsed. Nothing it holds is lost, but this call cannot be prepared until the
-            state is restored. {f.message}
+            Stellar puts a vault aside when nobody used it for a long time. Nothing in it is lost, but this step cannot be prepared until the
+            vault is woken. {f.message}
           </>
         ),
-        next: 'A separate restore transaction has to land first; this page does not send one. Any funded account can submit it, for example with the stellar CLI (stellar contract restore). Once it lands, press the button again.',
+        next: (
+          <>
+            Somebody has to wake it first, and this page does not do that. Anyone can, from any account that holds XLM. A developer does it with{' '}
+            <code className="font-mono text-small">stellar contract restore</code>. Then press the button again.
+          </>
+        ),
       }
     case 'pending': {
       const href = f.hash && ctx.network ? txExplorerUrl(ctx.network, f.hash) : null
       return {
-        title: 'Submitted, not in a ledger yet.',
-        body: f.hash ? <Mono>{f.hash}</Mono> : 'The transaction is waiting for a ledger.',
+        title: 'Sent, not confirmed yet.',
+        body: f.hash ? <Mono>{f.hash}</Mono> : 'It is waiting for the network.',
         next: (
           <>
-            Do not sign it again. It stays valid for its time bound and may still land; this page keeps checking.
+            Do not sign it again. It may still go through for a while, and this page keeps checking.
             {href && (
-              <Out href={href} className="ml-1">Explorer</Out>
+              <Out href={href} className="ml-1">See the public record</Out>
             )}
           </>
         ),
@@ -222,18 +239,18 @@ function explain(
     }
     case 'not_accepted':
       return {
-        title: 'The network did not accept the transaction right now.',
-        body: 'Nothing landed. The node answered TRY_AGAIN_LATER, which means it was not queued.',
-        next: 'It is safe to press the button again in a few seconds.',
+        title: 'The network did not take it right now.',
+        body: 'Nothing was sent on, and nothing moved.',
+        next: 'You can press the button again in a few seconds.',
       }
     case 'failed':
       return {
-        title: f.landed ? 'The transaction landed in a ledger and failed.' : 'The network rejected the transaction.',
+        title: f.landed ? 'It reached the network and failed.' : 'The network refused it.',
         body: (
           <>
             {f.resultCode ? (
               <>
-                Result code: <Mono>{f.resultCode}</Mono>. {f.message}
+                {f.message} The network's own code for it is <Mono>{f.resultCode}</Mono>.
               </>
             ) : (
               f.message
@@ -247,9 +264,9 @@ function explain(
       return { title: 'The request was not valid.', body: f.message, next: 'Check the amount and the address, then try again.' }
     case 'unknown_vault':
       return {
-        title: 'Our backend will not prepare calls for this vault.',
+        title: 'We do not prepare steps for this vault.',
         body: f.message,
-        next: 'Owner actions are prepared for registry vaults and for known AgentSpendPolicy builds owned by your signed-in or linked wallet.',
+        next: 'We do it for the vaults we list, and for vaults made with our own code that belong to a wallet you signed in with or linked.',
       }
     case 'unreachable':
       return { title: 'Our server did not answer.', body: f.message, next: 'Wait a few seconds, it may be waking up. Then read the vault again and retry.' }
@@ -269,11 +286,11 @@ function Landed({ f, network }: { f: VaultFailure; network?: string }) {
   const href = (network ? txExplorerUrl(network, f.hash) : null) ?? f.explorerUrl ?? null
   return (
     <span className="mt-2 block">
-      {f.landed && <span className="block">It landed in a ledger and the network fee was charged to your account; nothing in the vault moved.</span>}
+      {f.landed && <span className="block">It reached the network and the network fee was charged to your account. Nothing in the vault moved.</span>}
       <span className="mt-1 flex flex-wrap items-center gap-2">
         <Mono>{f.hash}</Mono>
         {href && (
-          <Out href={href}>Explorer</Out>
+          <Out href={href}>See the public record</Out>
         )}
       </span>
     </span>

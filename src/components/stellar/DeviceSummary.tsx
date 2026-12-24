@@ -9,8 +9,8 @@ export default function DeviceSummary({ device, label }: { device: DeviceMeta | 
   if (!device) {
     return (
       <p className="text-small text-foreground/75">
-        {label ? `You named this device "${label}". ` : ''}This browser did not record which authenticator made this passkey (it
-        was made elsewhere, or before the page recorded it). The chain does not know either.
+        {label ? `You named this device "${label}". ` : ''}This browser does not know which device made your key. It was made somewhere
+        else, or before this page kept a note of it. The network does not know either.
       </p>
     )
   }
@@ -18,15 +18,15 @@ export default function DeviceSummary({ device, label }: { device: DeviceMeta | 
   return (
     <div className="grid gap-1.5 text-small text-foreground/80">
       <p>
-        <span className="font-semibold text-foreground">Your passkey lives on {deviceClassLabel(device)}</span>
-        {label ? <span>, which you named "{label}"</span> : null}.
+        <span className="font-semibold text-foreground">Where your key is kept: {deviceClassLabel(device)}</span>
+        {label ? <span>. You named it "{label}"</span> : null}.
       </p>
-      <p>
-        Provider: {providerLabel(device)}. Attachment: {device.attachment ?? 'not reported'}. Transports:{' '}
+      <p data-dev>
+        For developers. Provider: {providerLabel(device)}. Attachment: {device.attachment ?? 'not reported'}. Transports:{' '}
         {device.transports.length ? device.transports.join(', ') : 'not reported'}.
         {f ? ` Flags: backup eligible ${f.BE ? 'yes' : 'no'}, backed up ${f.BS ? 'yes' : 'no'}, user verified ${f.UV ? 'yes' : 'no'}.` : ' Flags: not reported.'}
       </p>
-      <p className="text-foreground/75">As your device reported it at registration. Nothing here is attested, and the chain cannot see any of it.</p>
+      <p className="text-foreground/75">This is what your device told us when it made the key. Nobody has checked it, and the network cannot see it.</p>
     </div>
   )
 }

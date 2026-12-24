@@ -16,7 +16,7 @@
 .gate-floor-night .flood-ok { background: #0d4633; }
 .gate-floor-night .flood-careful { background: #5a3d0c; }
 .gate-floor-night .flood-stop { background: #5c2022; }
-.gate-floor-night { --disc: transparent; }
+.band.gate-floor.gate-floor-night { --disc: transparent; }
 /* What is picked on ink is lit: a pale violet block with ink words, in every theme. */
 .lit { background-color: color-mix(in srgb, var(--accent-text) 30%, white); color: var(--background); }
 .story-beat { transition: background-color 260ms, color 260ms; }
@@ -24,9 +24,9 @@
 .story-beat-off:hover { background-color: color-mix(in srgb, var(--foreground) 16%, transparent); }
 
 /* Six more stories: words over, picture at the foot, all equally high. */
-.story-block { min-height: 176px; }
+.story-block { min-height: 0; }
 @media (max-width: 767px) { .story-block > div:first-child { padding-bottom: 24px; } }
-@media (min-width: 768px) { .story-block { min-height: 440px; } }
+@media (min-width: 768px) { .story-block { min-height: 396px; } }
 .face { margin-bottom: -4%; }
 .bg-disc-face { background: #f2f2ee; box-shadow: none; }
 
@@ -127,11 +127,8 @@
 .score-rail-lg { --coin: 52px; --bar: 15px; }
 .score-rail::before { content: ''; position: absolute; inset: auto 0 0; height: var(--bar); background: color-mix(in srgb, var(--foreground) 9%, transparent); border-radius: 2px; }
 .score-rail-laid { position: absolute; left: 0; bottom: 0; width: calc(var(--to) * 1%); height: var(--bar); border-radius: 2px; background: linear-gradient(to bottom, var(--rail-edge) 0%, var(--rail-top) 8%, var(--rail-top) 24%, var(--rail-front) 38%, var(--rail-front) 84%, var(--rail-foot) 100%); }
+/* In the dark sets the rail itself is dark, so the laid part takes the pale clay of the light sets
+   and the rest stays a faint line: the length can be read at a glance. */
+.dark .score-rail-laid { background: linear-gradient(to bottom, #ffffff 0%, #ece7e3 8%, #ece7e3 24%, #cfc6c0 38%, #cfc6c0 84%, #a39891 100%); }
 .score-rail-coin { position: absolute; bottom: calc(var(--bar) - 1px); left: calc(var(--to) * 1%); width: var(--coin); height: var(--coin); margin-left: calc(var(--coin) / -2); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.22)); }
-
-/* --------------------------------------------------------------- the gate of the explorer --- */
-.explorer-gate { --u: 0.46px; }
-@media (min-width: 640px) { .explorer-gate { --u: 0.54px; } }
-@media (min-width: 1024px) { .explorer-gate { --u: 0.59px; } }
-@media (min-width: 1024px) and (max-height: 760px) { .explorer-gate { --u: 0.52px; } }
 }

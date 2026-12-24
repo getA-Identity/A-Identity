@@ -2,10 +2,6 @@
    their own, and the rows of a log. Everything is in the components layer, so a utility on the
    element still wins, and every colour is the ground's own (frame.css). */
 @layer components {
-/* The wheels of a rolling number sit on their first line, not on their last: as an inline-block
-   each one took the tenth line for its baseline and made the number ten lines tall. */
-.proof-page .digit { display: inline-flex; align-items: flex-start; }
-
 /* --t (0 to 1) is a network's height on the ruler. One payment is --sky-base high and
    --sky-range is what the busiest network adds to it. The block is always as tall as the
    tallest one can be and is pushed down behind the rail, so only a transform moves.

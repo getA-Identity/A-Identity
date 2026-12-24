@@ -103,7 +103,7 @@ export default function SiteMenu({ onFollow }: { onFollow: () => void }) {
           <span className="flex items-center">
             <MoodPicker className="-ml-0.5" />
             {/* Between a phone and a wide window the bar has no room for it. */}
-            <Link to="/login" onClick={onFollow} className="bar-link max-md:hidden lg:hidden">
+            <Link to="/login" onClick={onFollow} className="bar-link max-md:hidden min-[1120px]:hidden">
               Sign in
             </Link>
           </span>

@@ -34,7 +34,7 @@ export default function Networks({ at, frontDoor = false }: { at: string; /** /c
             )}
           >
             <ChainLogo id={n.id} size={28} className="lg:max-xl:hidden" />
-            {n.name}
+            <span data-names="">{n.name}</span>
             {n.paid && <span className="-ml-1 text-foreground/80">(paid)</span>}
           </Link>
         )

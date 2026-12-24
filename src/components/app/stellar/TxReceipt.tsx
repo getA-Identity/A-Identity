@@ -97,41 +97,42 @@ export default function TxReceipt({
         )}
         <span className="min-w-0">
           {receipt.outcome === 'settled'
-            ? `${receipt.what}: settled in ledger ${receipt.ledger?.toLocaleString('en-US') ?? '(not reported)'}.`
+            ? `${receipt.what}: done.`
             : receipt.outcome === 'failed'
-              ? `${receipt.what}: landed in ledger ${receipt.ledger?.toLocaleString('en-US') ?? '(not reported)'} and FAILED. Nothing in the vault changed; the network fee was still charged.`
-              : `${receipt.what}: submitted, not in a ledger yet.`}
+              ? `${receipt.what}: it FAILED. Nothing in the vault changed, but the network fee was still charged.`
+              : `${receipt.what}: sent, not confirmed yet.`}
         </span>
       </div>
       {receipt.summary && (
-        <div className="mt-1 text-small text-foreground/75">
+        <div data-dev className="mt-1 text-small text-foreground/75">
           {/* The backend's words about the call it prepared, before the wallet signed it, so a
               "NOT signed" here describes that preparation, not the settled transaction. */}
-          <span className="font-semibold text-foreground/75">The call as prepared, before your signature: </span>
+          <span className="font-semibold text-foreground/75">For developers, the call as prepared before your signature: </span>
           {receipt.summary}
         </div>
       )}
       {receipt.hash ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="text-small font-medium text-foreground/80">Transaction</span>
+          <span className="text-small font-medium text-foreground/80">Receipt</span>
           <Mono>{receipt.hash}</Mono>
-          <CopyButton text={receipt.hash} label="Copy hash" />
+          <CopyButton text={receipt.hash} label="Copy" />
           {href && (
             <Out href={href} className="text-small">
-              View on the explorer
+              See the public record
             </Out>
           )}
+          {receipt.ledger !== undefined && <span data-dev className="text-foreground/75">Ledger {receipt.ledger.toLocaleString('en-US')}</span>}
         </div>
       ) : (
-        <div className="mt-2 text-small text-foreground/75">The backend returned no transaction hash.</div>
+        <div className="mt-2 text-small text-foreground/75">No receipt number came back.</div>
       )}
       <div className="mt-2 text-small text-foreground/75">
-        Submitted at {localTime(receipt.submittedAt)} (local).
+        Sent at {localTime(receipt.submittedAt)}, your time.
         {receipt.outcome === 'pending' &&
           (gaveUp ? (
             <>
-              {' '}Still not seen in a ledger after {Math.round(POLL_FOR_MS / 60_000)} minutes. That is not a failure: it may still land
-              until its time bound passes. Do not sign it again.{' '}
+              {' '}Still not confirmed after {Math.round(POLL_FOR_MS / 60_000)} minutes. That is not a failure: it may still go through
+              for a while. Do not sign it again.{' '}
               <button
                 type="button"
                 onClick={() => {

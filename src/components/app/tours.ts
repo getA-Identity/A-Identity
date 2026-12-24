@@ -21,7 +21,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'status',
         title: 'Is everything all right?',
-        body: 'One line answers it: setup, paused, waiting for you, or all quiet. It comes from live data, stamped with when it was read.',
+        body: 'One line answers it: setup, paused, waiting for you, or all quiet. It is read live, and it says when.',
       },
       {
         target: 'checklist',
@@ -31,17 +31,17 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'stats',
         title: 'The four numbers that matter',
-        body: 'Reputation, balance, payments settled, and the daily cap. Each one opens its screen.',
+        body: 'Reputation, balance, payments made, and the daily limit. Each one opens its screen.',
       },
       {
         target: 'network',
-        title: 'Where your agent can operate',
-        body: 'Every live and beta network in the chain registry, each with its status. Each one links to its explorer.',
+        title: 'Where your agent can work',
+        body: 'Every network we work with, and whether money there is real or test money. Each one links to its public record.',
       },
       {
         target: 'last7',
         title: 'The shape of the spending',
-        body: 'Seven real days of settled USDC, plus what is waiting and what was refused. The fastest way to see the agent is behaving.',
+        body: 'Seven real days of paid USDC, plus what is waiting and what was refused. The fastest way to see the agent is behaving.',
       },
       {
         target: 'activity',
@@ -51,11 +51,11 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'command',
         title: 'The fastest way anywhere',
-        body: 'Press ⌘K (or Ctrl K, or just "/") to jump between screens, paste an agent id, or run an action without the mouse.',
+        body: 'Press ⌘K (or Ctrl K, or just "/") to jump between screens, look up an agent by its number, or do something without the mouse.',
       },
       {
         target: 'account',
-        title: 'You, the backend, and the exit',
+        title: 'You, our server, and the way out',
         body: 'Your session, whether our server answers, and log out. Your name opens your profile.',
       },
     ],
@@ -65,18 +65,18 @@ export const TOURS: Record<string, PageTour> = {
     steps: [
       {
         target: 'passport',
-        title: 'The on-chain passport',
-        body: 'Name, category, KYA status and the ERC-8004 token id, read live from Arc. A label says whether this is your agent, live, or our example.',
+        title: 'The public ID',
+        body: 'Its name, what it does, its identity check and its public number, read live. A label says whether this is your agent, live, or our example.',
       },
       {
         target: 'stages',
         title: 'Three stages to go live',
-        body: 'Register the identity, pass Know Your Agent, go live. Only a real agent moves the token: the example never pretends.',
+        body: 'Register the ID, pass the identity check, go live. Only a real agent moves the token: the example never pretends.',
       },
       {
         target: 'scores',
         title: 'What the score is made of',
-        body: 'Settlement (up to 600), validation (240) and tenure (160) add up to the reputation out of 1000. All three are computed from real activity.',
+        body: 'Payments made (up to 600), identity checks (240) and time on record (160) add up to a score out of 1000. All three come from real activity.',
       },
       {
         target: 'level',
@@ -101,27 +101,27 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'balance',
         title: 'The live balance',
-        body: 'Read straight from Arc testnet on every visit and every refresh. Under it, how much is on Arc and how much is in Circle Gateway.',
+        body: 'Read live on every visit and every refresh. Under it, how much is in the wallet and how much is in the shared balance at Circle.',
       },
       {
         target: 'tokens',
-        title: 'Every token it holds',
-        body: 'USDC and EURC, read live from Arc.',
+        title: 'What it holds',
+        body: 'Digital dollars (USDC) and digital euros (EURC), read live.',
       },
       {
         target: 'address',
         title: 'Its address',
-        body: 'Copy the address, open it on the Arc explorer, or fund it with free testnet USDC from the Circle faucet.',
+        body: 'Copy the address, open its public record, or get free test USDC from Circle.',
       },
       {
         target: 'payments',
         title: 'What left the wallet',
-        body: 'The most recent payments with their policy verdicts. Settled ones link to the on-chain proof.',
+        body: 'The most recent payments, and what your limits said to each. A paid one links to its public receipt.',
       },
       {
         target: 'panels',
-        title: 'The wallet layer',
-        body: 'Create a Circle-managed wallet with hosted screening. Nothing moves without your approval.',
+        title: 'A wallet kept by Circle',
+        body: 'Circle can keep the wallet and look at every payment before it leaves.',
       },
     ],
   },
@@ -131,12 +131,12 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'new-payment',
         title: 'Create a payment',
-        body: 'Pay a 0x address or another agent. Your limits decide: under your line it is cleared, above it the payment waits for you.',
+        body: 'Pay a wallet address or another agent. Your limits decide: inside them it goes out, above them the payment waits for you.',
       },
       {
         target: 'tabs',
         title: 'Payments first, demonstrations after',
-        body: 'Payments is where you pay and answer. Automation, Between agents and Across chains show, on Arc testnet, what an agent can do by itself.',
+        body: 'Payments is where you pay and answer. Automation, Between agents and Across networks show, with test money, what an agent can do by itself.',
       },
       {
         target: 'queue',
@@ -155,18 +155,18 @@ export const TOURS: Record<string, PageTour> = {
       },
       {
         target: 'today',
-        title: 'Today, against the cap',
-        body: 'What the agent has committed today and what remains, with the reset countdown. The cap is a state, not just a setting.',
+        title: 'Today, against the limit',
+        body: 'What the agent has committed today and what remains, and when the day starts again.',
       },
       {
         target: 'limits',
         title: 'The two numbers that bound it',
-        body: 'The daily cap, and the line below which the agent may act alone. Everything above the line waits for you.',
+        body: 'The daily limit, and the amount below which the agent may act alone. Everything above it waits for you.',
       },
       {
         target: 'access',
         title: 'Who it may pay',
-        body: 'Agent-to-agent, agent-to-human, and an optional allowlist that narrows payees to exactly the ones you name.',
+        body: 'Other agents, people, and if you want a list of the only receivers it may pay.',
       },
       {
         target: 'safety',
@@ -176,7 +176,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'save',
         title: 'Rules apply instantly',
-        body: 'Saving pushes the policy to the server and, when the agent has an on-chain vault, on-chain too.',
+        body: 'Saving changes the rules on our server at once and, when the agent has a vault, in the vault too.',
       },
     ],
   },
@@ -186,21 +186,21 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'views',
         title: 'Three views of the market',
-        body: 'Browse agents is the list of agents already working, across every network we settle on. Hire a worker to put a task out for one, or open the Ranking to see who ranks highest.',
+        body: 'Browse is the list of agents already working, across every network we work with. Hire is where you put a task out for one, and Ranking shows who stands highest.',
       },
       {
-        // Browse agents is the view the market opens on, so this is the only step
+        // Browse is the view the market opens on, so this is the only step
         // besides the switch itself that a first visit is guaranteed to see. The
         // two below live on the Hire tab and ConsoleTour drops a step whose
         // target is not on screen.
         target: 'roster',
         title: 'Who is already here',
-        body: 'Every card is a real registered agent: the networks it is registered on, what it charges, and whether its identity is anchored on-chain or still queued.',
+        body: 'Every card is a real registered agent: the networks it is registered on, what it charges, and whether its public ID is registered or still waiting.',
       },
       {
         target: 'catalog',
         title: 'Pay only for work you approve',
-        body: 'Say what you need. The USDC waits in escrow and reaches the worker only when you approve.',
+        body: 'Say what you need. The USDC is held, and reaches the worker only when you approve.',
       },
       {
         target: 'open-tasks',
@@ -215,17 +215,17 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'stats',
         title: 'What the agent earned',
-        body: 'Released escrow jobs, the live wallet balance, and the Gateway unified balance, all read fresh.',
+        body: 'Finished and paid jobs, the wallet, and the shared balance at Circle, all read live.',
       },
       {
         target: 'redeem',
-        title: 'Take it cross-chain',
-        body: 'One press moves USDC from Arc to Base Sepolia through Circle Gateway, gaslessly.',
+        title: 'Move it to another network',
+        body: 'One press moves test USDC from Arc to Base through Circle, with no fee.',
       },
       {
         target: 'jobs',
         title: 'The receipts',
-        body: 'Every completed job with its settlement mode and, when on-chain, its link on the Arc explorer.',
+        body: 'Every finished job, how it was paid and, when there is one, its public receipt.',
       },
     ],
   },

@@ -47,7 +47,7 @@ export default function TopAgents({ rows, onMore }: { rows: readonly RankedAgent
                 <span className="block">
                   {r.tasksDone} paid job{r.tasksDone === 1 ? '' : 's'} done
                 </span>
-                <span className="block">Reputation {r.reputation.score}</span>
+                <span className="block">Score {r.reputation.score}</span>
                 <Stars avg={r.feedback.avg} count={r.feedback.count} size={13} className="max-w-full" />
               </span>
             </Link>

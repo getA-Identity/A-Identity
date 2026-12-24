@@ -389,10 +389,10 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
       } else if (!res.ok) {
         setAnchorNote(explainError(res.status, data.error))
       } else {
-        setAnchorNote(data.result?.reason ?? data.error ?? 'Could not broadcast. The server needs a funded ARC_SIGNER_KEY.')
+        setAnchorNote(data.result?.reason ?? data.error ?? 'Its public ID could not be written right now. Nothing was changed. Try again later.')
       }
     } catch {
-      setAnchorNote('Anchoring timed out. It runs on-chain and can be slow, give it a moment and try again.')
+      setAnchorNote('No answer came back in time. Writing a public ID can be slow. Wait a moment, then try again.')
     } finally {
       setAnchorBusy(false)
     }
@@ -413,7 +413,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
         onWaking: () => setKyaNote('Our server is waking up...'),
       })
       const ch = await readJson<{ message?: string; error?: string }>(chRes)
-      if (!chRes.ok || !ch.message) { setKyaNote(explainError(chRes.status, ch.error) ?? 'Could not start the KYA challenge.'); return }
+      if (!chRes.ok || !ch.message) { setKyaNote(explainError(chRes.status, ch.error) ?? 'The proof could not be started.'); return }
       const { privateKeyToAccount } = await import('viem/accounts')
       const signature = await privateKeyToAccount(wallet.privateKey as `0x${string}`).signMessage({ message: ch.message })
       const vRes = await apiFetch('/api/agents/kya/verify', {
@@ -428,10 +428,10 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
         invalidatePlatformAgents() // KYA flipped to verified; refresh the roster/showcase
         setKya({ verified: true, onchainTx: v.onchain?.txHash, onchainExplorer: v.onchain?.explorerUrl })
       } else {
-        setKyaNote(explainError(vRes.status, v.error) ?? 'KYA verification failed.')
+        setKyaNote(explainError(vRes.status, v.error) ?? 'The proof did not work.')
       }
     } catch {
-      setKyaNote('KYA timed out. Our server may be waking up, try again in a moment.')
+      setKyaNote('No answer came back in time. Our server may be waking up. Try again in a moment.')
     } finally {
       setKyaBusy(false)
     }
@@ -584,10 +584,13 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
         }))}
       />
 
-      {/* Two ways in without the wizard, for an agent or for someone with a manifest. */}
+      {/* Two ways in without the wizard, for an agent or for someone with a manifest. Both are for
+          developers, so they share the one line that opens. */}
       <Folds className="mt-4">
-        <Fold size="sm" title="Are you an agent? Register yourself from a terminal" aside={<span className="hidden sm:inline">1 to 5 minutes</span>} className="[&>div]:max-w-none [&>div]:pr-0">
-          <div className="flex flex-col gap-4">
+        <Fold size="sm" title="For developers" aside={<span className="hidden sm:inline">Register from code</span>} className="[&>div]:max-w-none [&>div]:pr-0">
+          <div data-dev>
+          <h4 className="text-body font-semibold text-foreground">An agent can register itself from a terminal</h4>
+          <div className="mt-3 flex flex-col gap-4">
             <CopyBlock
               title="MCP server"
               subtitle="Add the A-Identity MCP server to any client (Claude Code shown), then call the register_agent tool with a Bearer token on the connection (see auth.md); without one it registers nothing."
@@ -599,8 +602,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
               text={REGISTER_CURL}
             />
           </div>
-        </Fold>
-        <Fold size="sm" title="Already have a metadata URL? Register from it" className="[&>div]:max-w-none [&>div]:pr-0">
+          <h4 className="mb-3 mt-8 text-body font-semibold text-foreground">Or register from a file you already publish</h4>
           <Field
             id="agent-manifest"
             label="The URL of your agent manifest"
@@ -649,6 +651,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
               </div>
             ))}
           </dl>
+          </div>
         </Fold>
       </Folds>
     </div>

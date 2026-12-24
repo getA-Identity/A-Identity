@@ -88,7 +88,7 @@ export default function ReportView({ bought, className }: { bought: Bought; clas
                     href={txUrl(p.txId)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label="View this payment on the explorer"
+                    aria-label="See this payment in the public record"
                     className="-my-1 grid h-11 w-8 shrink-0 place-items-center text-accent hover:opacity-80"
                   >
                     <ArrowUpRight size={17} />
@@ -108,7 +108,7 @@ export default function ReportView({ bought, className }: { bought: Bought; clas
           Paid {formatUsd(amountUsd)}. Receipt: <TxLink tx={tx} />
         </p>
         {typeof report.checkedAt === 'string' && (
-          <p className="mt-1 text-small text-foreground/75">Read live from the Algorand ledger, {ago(report.checkedAt)}.</p>
+          <p className="mt-1 text-small text-foreground/75">Read live from Algorand, {ago(report.checkedAt)}.</p>
         )}
       </div>
     </section>

@@ -317,7 +317,7 @@ test('an ALLOW on a payment only the owner can make can be approved, and says wh
   const f = await flow({ detail: 'owner_only_handoff', ownerOnly: 'AboveAutoApprove', verdict: { decision: 'ALLOW', effective: 'ALLOW', reasons: ['strong'] } })
   assert.equal(r.standingOf(f, live()).kind, 'approvable')
   assert.match(String(r.ownerOnlyLine(f.ownerOnly, AMOUNT, live())), /cannot pay this itself.*0\.25 USDC.*Only you can/)
-  assert.match(String(r.ownerOnlyLine('PayeeNotAllowed', AMOUNT, live())), /not on the vault's allowlist/)
+  assert.match(String(r.ownerOnlyLine('PayeeNotAllowed', AMOUNT, live())), /not on the vault's approved list/)
   assert.equal(r.ownerOnlyLine(null, AMOUNT, live()), null)
 })
 
@@ -387,7 +387,7 @@ test('on a vault this page builds no calls for, the card does not ask or talk of
   const page = repo('src/components/app/arc/OwnerApprovals.tsx')
   assert.match(page, /const cardState = \{ sent: record !== null && sentHere, held: hold\.held, paid: paid !== null, canAct \}/)
   assert.match(page, /const \{ heading, asks \} = cardHeading\(standing, cardState\)/)
-  assert.match(page, /\{asks && <span className="text-xs text-foreground\/65">It can be approved for 24 hours after the check\.<\/span>\}/)
+  assert.match(page, /\{asks && <span className="text-small text-foreground\/75">It can be approved for 24 hours after the check\.<\/span>\}/)
   assert.ok(page.indexOf('{asks && (') < page.indexOf('{FROZEN_LINE}'))
   // The sample it names is one click away, at the guide's own heading, and so is the way for a check from a separate key.
   assert.match(page, /\{offHere\} <GuideLink>See the sample<\/GuideLink>/)
@@ -978,7 +978,7 @@ test('the card stops asking for a prompt once the money left or the request ende
   assert.match(page, /decline=\{promptLine\(r, \{ paid: false \}\)\}/)
   assert.match(page, /\{noAnswerLine\(decline !== null\)\}/)
   assert.match(page, /I checked: my wallet shows nothing was sent/)
-  assert.match(page, /\{record\.tx \? "This payment landed under another transaction, most likely your wallet's speed-up\."/, 'a hash that never came back is no speed-up of it')
+  assert.match(page, /\{record\.tx \? "This payment went through under another receipt number, most likely your wallet's speed-up\."/, 'a hash that never came back is no speed-up of it')
 })
 
 test('a prompt with no answer keeps the read of the vault going, whatever a send it carried holds, and a payment from the owner key is kept', async () => {
@@ -1079,7 +1079,7 @@ test("the agent's key paying while the prompt is open is kept, and a prompt sign
   const now = () => stored() as Send
   assert.equal(now().agentPaid, AGENT_TX)
   assert.equal(r.moreThanOneSend(now()), true)
-  assert.match(r.severalLead(now()), /^Your agent's key paid this amount to this payee after this check, and your wallet sent a payment for it too\./)
+  assert.match(r.severalLead(now()), /^Your agent's key paid this amount to this receiver after this check, and your wallet sent a payment for it too\./)
   p.saveHandoff({ ...p.withTx(now(), txRecord('settled')), server: { state: 'settled', txHash: TX, flowId: FLOW, at: CHECKED } })
   assert.equal(r.moreThanOneSend(now()), true)
   assert.equal(r.followedHere(now(), { kind: 'settled' }), true, 'the paid card names one transaction')
@@ -1300,7 +1300,7 @@ test('the page writes through these, says when there is more than one, and offer
   assert.doesNotMatch(tracker, /It answered a prompt this page had stopped waiting on/, 'a send let go of, or a payment from another device, is not that')
   assert.match(tracker, /others\.map\(\(t\) => \(\s*<TxReceipt key=\{t\.hash\} record=\{t\} onUpdate=\{update\} onSettled=\{\(\) => onLanded\(\)\} serverJudges oneOfSeveral=\{several \|\| Boolean\(server\)\} \/>/)
   assert.match(tracker, /\{h\.held && h\.why === 'maybe' && \(/, 'a second send that may land can be let go of, with the first one paid')
-  assert.match(repo('src/components/app/arc/TxReceipt.tsx'), /as one of several transactions for one request/)
+  assert.match(repo('src/components/app/arc/TxReceipt.tsx'), /as one of several sends for one request/)
 })
 
 test('the server is who says settled: anything else is a retry or a refusal, and is never read as paid', async () => {
@@ -1375,7 +1375,7 @@ test('the owner is told a frozen vault still pays them, and what each verdict me
   const r = await rules()
   assert.match(r.FROZEN_LINE, /frozen/)
   assert.match(r.FROZEN_LINE, /You still can/)
-  assert.match(r.verdictMeaning('ALLOW'), /^ALLOW/)
+  assert.match(r.verdictMeaning('ALLOW'), /^OK to pay/)
   assert.equal(r.agePhrase(30n), 'under a minute')
   assert.equal(r.agePhrase(3600n), '1 hour')
   assert.equal(r.agePhrase(7200n), '2 hours')
@@ -1393,14 +1393,14 @@ test("what the page says a WARN means follows the scorer's own reasons, so it do
   const unknown = verdict({ onchainVerified: false, kyaVerified: false, reputationScore: 0, tenureDays: 0, revoked: false, onPlatform: false })
   assert.match(unknown, /does not mean it is bad, and it does not mean it is clean/)
   const adverse = verdict({ onchainVerified: true, kyaVerified: true, reputationScore: 400, tenureDays: 90, revoked: false, onPlatform: true, adverseRecord: true })
-  assert.match(adverse, /holds evidence against this payee/)
+  assert.match(adverse, /holds evidence against this receiver/)
   assert.doesNotMatch(adverse, /does not mean it is bad/)
   const sybil = verdict({ onchainVerified: true, kyaVerified: true, reputationScore: 800, tenureDays: 90, revoked: false, sybil: 'medium', onPlatform: true, adverseRecord: false })
   assert.doesNotMatch(sybil, /does not mean it is bad/)
   // A record with nothing against it and a score too low to vouch for: neither unknown nor evidence.
   const thin = verdict({ onchainVerified: true, kyaVerified: true, reputationScore: 100, tenureDays: 90, revoked: false, onPlatform: true, adverseRecord: false })
   assert.match(thin, /we do not vouch for this payment/)
-  assert.equal(r.verdictMeaning('DENY'), 'This check did not answer ALLOW or WARN.')
+  assert.equal(r.verdictMeaning('DENY'), 'This check did not answer OK to pay or Be careful.')
   // Evidence above the lines can sit on an ALLOW too, and the scorer says so in its reasons.
   const above = assessRisk({ onchainVerified: true, kyaVerified: true, reputationScore: 800, tenureDays: 90, revoked: false, onPlatform: true, adverseRecord: true }, { amountUsd: 1, payee: PAYEE })
   assert.equal(above.decision, 'ALLOW')
@@ -1599,7 +1599,7 @@ test('what the list cannot show is said as that, and a read that failed does not
   const page = repo('src/components/app/arc/OwnerApprovals.tsx')
   const { VAULT_FLOWS_LIMIT } = (await import('./verify-then-pay/core.js')) as typeof import('./verify-then-pay/core.js')
   // The list is newest first with no age bound, and neither age nor a no closes a flow, so it can stay truncated for good.
-  assert.match(page.replace(/\s+/g, ' '), new RegExp(`Only the newest ${VAULT_FLOWS_LIMIT} are listed, and saying no does not make room\\. If one you expect is missing, open the approval link your agent sent for it, which works until 24 hours after its check, or ask your agent to check that payee again\\.`))
+  assert.match(page.replace(/\s+/g, ' '), new RegExp(`Only the newest ${VAULT_FLOWS_LIMIT} are listed, and saying no does not make room\\. If one you expect is missing, open the approval link your agent sent for it, which works until 24 hours after its check, or ask your agent to check that receiver again\\.`))
   assert.doesNotMatch(page, /deal with these first/)
   assert.match(repo('docs/chains/arc-integration.mdx'), /saying no on the page records nothing, so neither age nor a no\s+makes room/)
   // A row past the list is still a flow the page reads by its link, as the card from a link shows.
@@ -1613,7 +1613,7 @@ test('what the list cannot show is said as that, and a read that failed does not
 
 test('a check from a separate key is said to get nothing here, with no way promised, and a refused card gives the check its reasons', () => {
   const page = repo('src/components/app/arc/OwnerApprovals.tsx')
-  assert.match(page, /A check your agent paid for from a separate key reads this way too, and this page offers nothing for it:\{' '\}\s+<GuideLink>the guide shows how to send ownerPay from the owner key<\/GuideLink> for one you know about\./)
+  assert.match(page, /A check your agent paid for from a separate key reads this way too, and this page offers nothing for it:\{' '\}\s+<GuideLink>the guide for developers shows how the owner can pay it<\/GuideLink> if you know about it\./)
   assert.doesNotMatch(page.slice(page.indexOf('other {others === 1'), page.indexOf('function Row(')), /Have it pay/)
   assert.match(page, /\{standing\.kind === 'refused' && <VerdictReasons reasons=\{flow\.verdict\?\.reasons \?\? \[\]\} \/>\}/)
 })

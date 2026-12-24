@@ -5,15 +5,14 @@ import { nth, Split } from '../site/Band'
 import { Button } from '../ui/button'
 
 /**
- * "Stated plainly": the limits of a network page, in the open. Both network pages end with it,
- * so a reader who scrolls to the end leaves with what is ours, what is not and what still runs
- * on a testnet. Whatever is longer than a sentence goes under the list, as lines that open.
+ * The limits of a network page, in the open. Both network pages end with it, so a reader who
+ * scrolls to the end leaves with what is ours, what is not and what still runs with test money. Whatever is longer than a sentence goes under the list, as lines that open.
  */
-export default function Plainly({ items, link, children }: { items: readonly { key: string; says: ReactNode }[]; link: { to: string; label: string }; children?: ReactNode }) {
+export default function Plainly({ title, items, link, children }: { title: string; items: readonly { key: string; says: ReactNode }[]; link: { to: string; label: string }; children?: ReactNode }) {
   return (
     <Split
       // The bar has a second floor on both pages, so the words that stay in view stay under it.
-      title="Stated plainly."
+      title={title}
       aside={
         <Button asChild variant="secondary">
           <Link to={link.to}>

@@ -21,14 +21,14 @@ const TOOLS = [
   {
     key: 'curl',
     label: 'curl',
-    where: 'No setup: a free first check, no key needed.',
+    where: 'No setup: a free first check, no account needed.',
     cmd: `curl -X POST https://a-identity-asp.onrender.com/tools/trust_preview \\
   -H 'Content-Type: application/json' -d '{"agentId": "849980"}'`,
   },
 ] as const
 
 /** One for each family of tools the server has. */
-const ASKS = ['Verify agent 849980 before I pay it', 'What is the reputation score of agent 849980?', 'Find a KYA-verified translation agent and hire it for $2'] as const
+const ASKS = ['Check agent 849980 before I pay it', 'What is the score of agent 849980?', 'Find a translation agent that proved its wallet and hire it for $2'] as const
 
 /** A command may only break between its words: "--" on one line and "transport" on the next cannot be read. */
 const words = (cmd: string) =>

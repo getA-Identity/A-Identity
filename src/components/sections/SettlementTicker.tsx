@@ -2,11 +2,12 @@ import { useCallback, useState } from 'react'
 import { ASP_BASE } from '../../lib/mcpBase'
 import { short } from '../../lib/format'
 import { OutLink, tapRow } from '../proof/parts'
+import { bought } from '../proof/words'
 import { Fold } from '../site/Fold'
 import { Button } from '../ui/button'
 
 /**
- * The Trust Oracle's settlements on X Layer mainnet, as rows that open on the explorer: a fixed
+ * The payments the Trust Oracle took on X Layer mainnet, as rows that open their receipt: a fixed
  * record, read once, when somebody opens this line.
  *
  * Nothing here is generated: the rows are the real USD₮0 transfers that paid for tool calls. If
@@ -28,9 +29,9 @@ function Rows({ rows }: { rows: readonly Settlement[] }) {
       {rows.map((s, i) => (
         <li key={s.txHash + i} className="proof-row flex min-h-14 flex-wrap items-center justify-between gap-x-5 gap-y-1 py-3 text-small">
           <span className="text-foreground">
-            {s.tool} <span className="ml-2 text-foreground/75 tabular-nums">${s.amountUsd.toFixed(3)}</span>
+            <span className="inline-block first-letter:uppercase">{bought(s.tool)}</span> <span className="ml-2 text-foreground/75 tabular-nums">${s.amountUsd.toFixed(3)}</span>
           </span>
-          <OutLink href={s.txUrl} className={tapRow}>{short(s.txHash, 6)}</OutLink>
+          <OutLink href={s.txUrl} mono={false} className={tapRow} label={`Receipt ${short(s.txHash, 6)}: ${bought(s.tool)}`}>Receipt</OutLink>
         </li>
       ))}
     </ul>
@@ -62,15 +63,15 @@ export default function SettlementTicker({ total }: { /** The number of rows the
   }, [])
 
   return (
-    <Fold className="[&>div]:max-w-none [&>div]:pr-0" title="Every X Layer payment, row by row" aside={`${total} rows`} onToggle={(open) => open && !feed && state !== 'loading' && load()}>
+    <Fold className="[&>div]:max-w-none [&>div]:pr-0" title="Every X Layer payment, row by row" aside={`${total} payments`} onToggle={(open) => open && !feed && state !== 'loading' && load()}>
       <p>
-        Real USD₮0 transfers on X Layer mainnet that paid for tool calls, newest first. The record is closed: nothing is added to it. All of them came from our own buyer wallet.
+        Real payments in USD₮0, a digital dollar, for our checks on X Layer, newest first. The list is closed: nothing is added to it. All of them came from our own buying wallet.
       </p>
       <div aria-live="polite" className="mt-4">
-        {!feed && state !== 'failed' && <p>Reading the record. It loads when this line is opened.</p>}
+        {!feed && state !== 'failed' && <p>Reading the list. One moment.</p>}
         {state === 'failed' && (
           <div className="flex flex-wrap items-center gap-4">
-            <p>The record did not load just now. The payments are still on-chain.</p>
+            <p>The list did not load just now. The payments are still in the public record.</p>
             <Button variant="secondary" onClick={load}>
               Try again
             </Button>
@@ -85,7 +86,7 @@ export default function SettlementTicker({ total }: { /** The number of rows the
               </Fold>
             )}
             <p className="mt-4 text-small">
-              {feed.total} settlements, ${feed.totalUsd.toFixed(3)} taken in total. Every row opens on OKLink.
+              {feed.total} payments, ${feed.totalUsd.toFixed(3)} in all. Every receipt opens on OKLink, a public record we do not run.
             </p>
           </>
         )}
@@ -95,7 +96,7 @@ export default function SettlementTicker({ total }: { /** The number of rows the
           The receiving wallet
         </OutLink>
         <OutLink href={PROOF_PAGE} mono={false}>
-          The record&apos;s own page
+          The list on its own page
         </OutLink>
       </p>
     </Fold>

@@ -21,7 +21,7 @@ import { cn } from '../../lib/utils'
  * The end of the line: the footer is the gate, as wide as the window.
  *
  * A page ends with one thing to do, said by the owl on a violet floor: its wing points at the
- * button. Under it, on ink, stand the links, on the same twelve columns as the page, and the
+ * button. A page that has just shown an owl says it in words alone (owl={false}). Under it, on ink, stand the links, on the same twelve columns as the page, and the
  * gate's round window. When a visitor reaches it, the token rolls into the window once and the
  * ring turns green: the page has been read.
  */
@@ -98,9 +98,11 @@ export type FooterCall = {
   second?: { href: string; label: string; external?: boolean }
 }
 
-function Call({ call }: { call: FooterCall }) {
+function Call({ call, owl }: { call: FooterCall; owl: boolean }) {
+  // Without the owl the second way has an edge of its own, so the two line up where they stack.
+  const second = { size: 'lg', variant: owl ? 'ghost' : 'outline', className: owl ? 'hidden sm:inline-flex' : 'max-sm:px-6' } as const
   return (
-    <section aria-label="Next" className="tone tone-violet relative overflow-x-clip pt-[var(--band)]">
+    <section aria-label="Next" className={cn('footer-end tone tone-violet relative overflow-x-clip pt-[var(--band)]', !owl && 'footer-end-plain')}>
       <div className="frame">
         <div className="footer-call">
           <div className="footer-call-head">
@@ -108,27 +110,29 @@ function Call({ call }: { call: FooterCall }) {
               <Words text={call.title} />
             </h2>
           </div>
-          <div className="footer-call-owl rise">
-            <Owl pose="pointing" decorative className="w-full" />
-          </div>
+          {owl && (
+            <div className="footer-call-owl rise">
+              <Owl pose="pointing" decorative className="w-full" />
+            </div>
+          )}
           <div className="footer-call-act">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               {/* Beside the owl on a phone there is room for about 14 letters: a longer label wraps. */}
-              <Button asChild size="lg" className="max-sm:whitespace-normal max-sm:px-6 max-sm:text-center max-sm:leading-tight">
+              <Button asChild size="lg" className={cn('max-sm:px-6', owl && 'max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight max-[359px]:min-w-[118px] max-[359px]:!px-3.5')}>
                 <Link to={call.to}>
                   {call.label}
-                  <ArrowRight size={18} aria-hidden="true" className="max-sm:hidden" />
+                  <ArrowRight size={18} aria-hidden="true" className={cn(owl && 'max-sm:hidden')} />
                 </Link>
               </Button>
               {call.second &&
                 (call.second.external ? (
-                  <Button asChild size="lg" variant="ghost" className="hidden sm:inline-flex">
+                  <Button asChild {...second}>
                     <a href={call.second.href} target="_blank" rel="noopener noreferrer">
                       {call.second.label}
                     </a>
                   </Button>
                 ) : (
-                  <Button asChild size="lg" variant="ghost" className="hidden sm:inline-flex">
+                  <Button asChild {...second}>
                     <Link to={call.second.href}>{call.second.label}</Link>
                   </Button>
                 ))}
@@ -137,28 +141,32 @@ function Call({ call }: { call: FooterCall }) {
           </div>
         </div>
       </div>
-      <RunRail height={24} />
+      <RunRail height={24} className="footer-end-rail" />
     </section>
   )
 }
 
+/**
+ * `call` ends the page with one action. `owl={false}` leaves the bird out, with a call and
+ * without one: for a page that has the same owl on its stage or right above.
+ */
 export default function SiteFooter({ owl = true, call }: { owl?: boolean; call?: FooterCall }) {
   return (
     <footer className="relative w-full overflow-x-clip text-foreground print:hidden">
       {call ? (
-        <Call call={call} />
+        <Call call={call} owl={owl} />
       ) : (
-        <div className="relative">
-          <div className={cn('frame flex justify-end', owl ? 'pt-10' : 'pt-6')}>
-            {owl && (
+        <div className={cn('relative', !owl && 'footer-bare')}>
+          {owl && (
+            <div className="frame flex justify-end pt-10">
               <span className="relative -mb-[3px] block w-[220px] sm:w-[280px]">
                 <span aria-hidden="true" className="absolute bottom-0 left-1/2 hidden aspect-[1/0.9] w-[92%] -translate-x-1/2 overflow-hidden dark:block">
                   <span className="absolute inset-x-0 top-0 aspect-square rounded-full bg-disc" />
                 </span>
                 <Owl pose="down" decorative className="z-[2] w-full" />
               </span>
-            )}
-          </div>
+            </div>
+          )}
           <RunRail height={24} />
         </div>
       )}

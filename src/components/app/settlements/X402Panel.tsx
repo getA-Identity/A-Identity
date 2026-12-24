@@ -60,11 +60,11 @@ export default function X402Panel() {
       // 1. Unpaid request -> expect 402 with payment requirements.
       setPhase('quoting')
       const quote = await apiFetch('/api/x402/data') // retries through a cold start; 402 is the expected quote
-      if (quote.status === 501) throw new Error('x402 is not configured on the server.')
-      if (quote.status !== 402) throw new Error(`Unexpected response: HTTP ${quote.status}`)
+      if (quote.status === 501) throw new Error('This demonstration is not switched on at our server.')
+      if (quote.status !== 402) throw new Error(`The service gave an answer we did not expect (${quote.status}).`)
       const reqs = (await quote.json()) as { accepts: Accepts[]; nonce?: string }
       const accepts = reqs.accepts?.[0]
-      if (!accepts) throw new Error('No payment requirements returned.')
+      if (!accepts) throw new Error('The service did not say what it costs.')
       // The server binds this redemption to a fresh single-use nonce; echo it back.
       const nonce = reqs.nonce ?? accepts.nonce
       setReq(accepts)
@@ -117,11 +117,11 @@ export default function X402Panel() {
         }
         await new Promise((r) => setTimeout(r, 2000))
       }
-      if (!paid) throw new Error('Payment not verified yet. Give it a moment and try again.')
+      if (!paid) throw new Error('The service has not seen the payment yet. Give it a moment and try again.')
       setResource(paid)
       setPhase('done')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'x402 call failed')
+      setError(e instanceof Error ? e.message : 'The payment did not work.')
       setPhase('error')
     }
   }
@@ -129,19 +129,19 @@ export default function X402Panel() {
   const busy = phase === 'quoting' || phase === 'wallet' || phase === 'paying' || phase === 'verifying'
   const label =
     phase === 'quoting'
-      ? 'Getting quote...'
+      ? 'Asking the price...'
       : phase === 'wallet'
         ? payStepLabel(payer.step, ARC.shortName, payer.wallet?.name)
       : phase === 'paying'
         ? 'Confirm in your wallet...'
         : phase === 'verifying'
-          ? 'Verifying payment on Arc...'
-          : `Pay ${priceUsdc} USDC and call`
+          ? 'Looking for the payment...'
+          : `Pay ${priceUsdc} USDC and ask`
 
   return (
     <DemoPanel
-      title="Pay for one call of an API (x402)"
-      says={`The server asks for ${priceUsdc} USDC, you pay it from your own wallet, it finds the payment on the chain and answers.`}
+      title="Pay for one answer from a service"
+      says={`The service asks for ${priceUsdc} USDC. You pay it from your own wallet, the service sees the payment and answers.`}
       more={
         <p>
           A real HTTP 402 rail: the server asks for payment, you pay USDC on Arc, it verifies on-chain and serves. One
@@ -173,24 +173,24 @@ export default function X402Panel() {
       {/* The 402 is the whole point: said on the screen, so the red "402" a browser writes to
           its console reads as intended and not as a fault. */}
       {req && phase !== 'done' && (
-        <Notice role="status" title="The server asked for payment (HTTP 402)." className="mt-5">
-          That is the rail working, not an error. Pay {priceUsdc} USDC on Arc to{' '}
+        <Notice role="status" title="The service asked for payment." className="mt-5">
+          That is how it should be, not an error. Pay {priceUsdc} USDC to{' '}
           <span className="font-mono text-small">
             {req.payTo.slice(0, 8)}...{req.payTo.slice(-4)}
           </span>{' '}
-          and the call unlocks.
+          and the answer comes.
         </Notice>
       )}
 
-      {tx && phase === 'verifying' && <p role="status" className="mt-3 font-mono text-tiny text-foreground/75">paid tx {tx.slice(0, 12)}..., verifying on Arc</p>}
+      {tx && phase === 'verifying' && <p role="status" className="mt-3 text-small text-foreground/75">Paid. The service is looking for the payment now.</p>}
       {error && <DemoError>{error}</DemoError>}
 
       {resource && (
         <Notice tone="good" role="status" title="Paid, and answered." className="mt-5">
           <p>{resource.resource.title}</p>
-          <p>Live Arc block: #{resource.resource.arcBlock ?? 'n/a'}</p>
+          
           <a href={resource.explorerUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-9 items-center gap-1.5 font-medium text-accent underline-offset-4 hover:underline">
-            View the payment on the explorer <ExternalLink size={14} aria-hidden="true" />
+            See the receipt <ExternalLink size={14} aria-hidden="true" />
           </a>
         </Notice>
       )}
