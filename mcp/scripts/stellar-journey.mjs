@@ -162,6 +162,10 @@ const ownerSecret = process.env[OWNER_ENV]?.trim()
 const agentSecret = process.env[AGENT_ENV]?.trim()
 const haveKeys = Boolean(ownerSecret && agentSecret)
 if (Boolean(ownerSecret) !== Boolean(agentSecret)) fail(`set both ${OWNER_ENV} and ${AGENT_ENV}, or neither`)
+// A malformed key is named, never echoed, and never reaches a stack trace.
+for (const [name, v] of [[OWNER_ENV, ownerSecret], [AGENT_ENV, agentSecret]]) {
+  if (v && !StrKey.isValidEd25519SecretSeed(v)) fail(`${name} is set but is not a Stellar secret seed (S...). Its value was not printed.`)
+}
 
 const preparedReasons = []
 if (!flag('execute')) preparedReasons.push('--execute was not passed')
@@ -481,6 +485,10 @@ try {
   const payTo = q.payTo
   const PRICE = q.amountRaw
   report.accounts.payTo = payTo
+  if (PRICE <= 0n) throw new Error('the challenge names a price that is not above 0. Nothing was submitted.')
+  // Steps 5 and 6 build their payments by simulation, which also reads the vault balance: one
+  // at the per-payment ceiling while the vault holds the deposit, one check after the first.
+  if (PER_PAYMENT > DEPOSIT || PRICE * 2n > DEPOSIT) throw new Error('the deposit does not cover the payments the journey builds (one at the per-payment ceiling, then a second check), so steps 5 and 6 could not build them once the vault is funded: raise --deposit or lower --per-payment. Nothing was submitted.')
   if (PRICE > PER_PAYMENT) throw new Error(`the check costs ${human(PRICE)}, above the per-payment limit ${human(PER_PAYMENT)}. Nothing was submitted.`)
   if (PRICE + PER_PAYMENT <= DAILY_CAP) throw new Error('the limits leave room for a second payment at the ceiling, so step 5 would not be refused: lower --daily-cap or raise --per-payment. Nothing was submitted.')
   if (PRICE * 2n > DAILY_CAP) throw new Error('the daily cap does not cover two checks, so step 6 could not build its payment. Nothing was submitted.')
@@ -500,6 +508,17 @@ try {
       const hash = body.hash ?? body.id ?? null
       row(report.setup, { step: `s1-${who}`, actor: 'friendbot', what: `Friendbot creates and funds the throwaway ${who} account`, status: 'SUCCESS', txHash: hash, explorerUrl: hash ? txUrl(chain, hash) : null, ledger: body.ledger ?? null, feeChargedStroops: null, createdAt: body.created_at ?? null })
     }
+  }
+  // Step 1 says READ, so both accounts are really read before anything is spent: an agent
+  // account that does not exist would otherwise stop the run after the vault is funded.
+  for (const [who, kp] of [['owner', owner], ['agent', agent]]) {
+    let lastError = null
+    for (let i = 0; i < 5; i += 1) {
+      lastError = await server.getAccount(kp.publicKey()).then(() => null, (e) => e)
+      if (!lastError) break
+      await sleep(2000)
+    }
+    if (lastError) throw new Error(`the ${who} account ${kp.publicKey()} could not be read from the ledger (${lastError instanceof Error ? lastError.message : String(lastError)}). It must exist and hold XLM for fees. No vault was created.`)
   }
   row(report.steps, { step: '1', actor: 'owner', what: THROWAWAY ? 'the owner key: a fresh throwaway key (in the browser this is the wallet)' : `the owner key, read from ${OWNER_ENV} (in the browser this is the wallet)`, status: 'READ', expected: 'an account that exists on the ledger', account: owner.publicKey(), accountUrl: addressUrl(chain, owner.publicKey()) })
 
@@ -580,15 +599,20 @@ try {
     await sleep(4000)
   }
   const settlement = served.body?.settlement ?? served.body?.result?._meta?.settlement ?? served.body?._meta?.settlement ?? null
-  const servedOk = served.httpStatus === 200
+  // HTTP 200 alone would also be the answer of a route that served for free. The step claims
+  // the check was paid from the vault, so the rail's own settlement has to name this hash and
+  // this vault as the payer.
+  const settledHere = String(settlement?.transaction ?? '').toLowerCase() === paid.txHash.toLowerCase() && settlement?.payer === vault
+  const servedOk = served.httpStatus === 200 && settledHere
+  const servedReason = servedOk ? null : served.httpStatus === 200 ? 'HTTP 200, but the answer carries no settlement naming this hash with the vault as payer' : (served.body?.reason ?? served.body?.error ?? null)
   row(report.steps, {
     step: '4b', actor: 'agent', what: `the agent redeems that payment on the x402 rail and is served the ${TOOL} check`,
-    status: servedOk ? 'SUCCESS' : 'UNEXPECTED', expected: 'HTTP 200', call: callOf('4b'),
-    http: { url: q.url, status: served.httpStatus, settlement, reason: servedOk ? null : (served.body?.reason ?? served.body?.error ?? null) },
+    status: servedOk ? 'SUCCESS' : 'UNEXPECTED', expected: 'HTTP 200 with a settlement naming the same hash and the vault as payer', call: callOf('4b'),
+    http: { url: q.url, status: served.httpStatus, settlement, reason: servedReason },
     txHash: paid.txHash, explorerUrl: paid.explorerUrl, ledger: paid.ledger, feeChargedStroops: null, createdAt: paid.createdAt,
     caption: null,
   })
-  if (!servedOk) throw new Error(`the rail answered ${served.httpStatus} for a payment that landed (${served.body?.reason ?? served.body?.error ?? 'no reason given'})`)
+  if (!servedOk) throw new Error(`the rail answered ${served.httpStatus} for a payment that landed (${servedReason ?? 'no reason given'})`)
 
   const simB = await simulateRefusal(agent.publicKey(), v.call('pay', addr(payTo), i128(PER_PAYMENT)), vault)
   await chainStep({
@@ -596,7 +620,7 @@ try {
     call: callOf('5'), calledContract: vault, tx: payB, expect: 'FAILED', expectError: 'DailyCapExceeded',
     caption: 'FAILED is the evidence here, not a bug: the ledger included the payment and the vault refused it with DailyCapExceeded. No USDC moved.',
   })
-  row(report.steps, { step: '5-sim', actor: 'agent', what: 'the same payment tried the plain way: refused in simulation, so no transaction exists', status: 'SIMULATED', expected: 'a simulation refusal with DailyCapExceeded', typedError: simB.refused ? { code: simB.code, name: simB.name, source: 'simulation only' } : null, note: 'Context only. A refusal that exists only in simulation is not evidence; the row above is.' })
+  row(report.steps, { step: '5-sim', actor: 'agent', what: 'the same payment tried the plain way: refused in simulation, so no transaction exists', status: simB.refused ? 'SIMULATED' : 'UNEXPECTED', expected: 'a simulation refusal with DailyCapExceeded', typedError: simB.refused ? { code: simB.code, name: simB.name, source: 'simulation only' } : null, note: 'Context only. A refusal that exists only in simulation is not evidence; the row above is.' })
 
   // ── step 6: the owner freezes, the agent's next payment is refused ─────────────
   const payC = await buildCall(agent, v.call('pay', addr(payTo), i128(PRICE)))
@@ -608,7 +632,7 @@ try {
   })
   const simC = await simulateRefusal(agent.publicKey(), v.call('pay', addr(payTo), i128(PRICE)), vault)
   const frozenRead = await view(vault, 'frozen')
-  row(report.steps, { step: '6-sim', actor: 'agent', what: 'a fresh payment while frozen: refused in simulation, so no transaction exists', status: 'SIMULATED', expected: 'a simulation refusal with Frozen', typedError: simC.refused ? { code: simC.code, name: simC.name, source: 'simulation only' } : null, frozenReadsAs: frozenRead, note: 'Context only.' })
+  row(report.steps, { step: '6-sim', actor: 'agent', what: 'a fresh payment while frozen: refused in simulation, so no transaction exists', status: simC.refused ? 'SIMULATED' : 'UNEXPECTED', expected: 'a simulation refusal with Frozen', typedError: simC.refused ? { code: simC.code, name: simC.name, source: 'simulation only' } : null, frozenReadsAs: frozenRead, note: 'Context only.' })
 
   // ── step 7: the owner unfreezes and withdraws the rest ─────────────────────────
   await chainStep({ step: '7a', actor: 'owner', what: 'the owner unfreezes the vault', call: callOf('7a'), tx: await buildCall(owner, v.call('set_frozen', nativeToScVal(false))), expect: 'SUCCESS', caption: 'SUCCESS: the unfreeze.' })
