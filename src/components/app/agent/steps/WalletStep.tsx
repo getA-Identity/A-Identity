@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { cn } from '../../../../lib/utils'
 import { Tag } from '../../../site/Tag'
 import { Button } from '../../../ui/button'
+import { usdc } from '../../money'
 import TextLink from '../../TextLink'
 
 /** What GET /api/agents/circle-wallet/status says before anything is created. */
@@ -57,7 +58,8 @@ export default function WalletStep({
   keySaved: boolean
   setKeySaved: (v: boolean) => void
   fundBusy: boolean
-  fundBal: number | null
+  /** Null until it was asked for; 'unread' when the balance did not come back. */
+  fundBal: number | 'unread' | null
   checkFunded: () => void
 }) {
   const hostedOffered = Boolean(hosted?.configured)
@@ -164,8 +166,8 @@ export default function WalletStep({
                 <Button type="button" variant="outline" size="sm" onClick={checkFunded} disabled={fundBusy}>
                   {fundBusy ? 'Checking...' : 'I sent it, check the balance'}
                 </Button>
-                <span aria-live="polite" className={cn('text-small font-medium', fundBal != null && fundBal > 0 && 'text-ok')}>
-                  {fundBal != null && (fundBal > 0 ? `It has ${fundBal.toFixed(4)} USDC` : 'Still 0 USDC. Give it a moment and check again.')}
+                <span aria-live="polite" className={cn('text-small font-medium', typeof fundBal === 'number' && fundBal > 0 && 'text-ok')}>
+                  {fundBal === 'unread' ? 'The balance could not be read. Try again in a moment.' : fundBal != null && (fundBal > 0 ? `It has ${usdc(fundBal)}` : 'Still 0 USDC. Give it a moment and check again.')}
                 </span>
               </div>
             </div>

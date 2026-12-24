@@ -49,7 +49,8 @@ const WORDS: readonly (readonly [RegExp, string])[] = [
 
 /** The day A-Identity checked the wallet's signature, from the agent's own activity. Null when the entry is not there. */
 export function proofDay(activity: readonly { at: string; text: string }[] | undefined): string | null {
-  const entry = (activity ?? []).filter((e) => /^(KYA passed|Claimed by the on-chain owner)/.test(e.text)).at(-1)
+  // The latest one: the marketplace sends this list newest first, the account's own agents oldest first.
+  const entry = (activity ?? []).filter((e) => /^(KYA passed|Claimed by the on-chain owner)/.test(e.text)).sort((a, b) => a.at.localeCompare(b.at)).at(-1)
   const at = entry ? new Date(entry.at) : null
   return at && !Number.isNaN(at.getTime()) ? at.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : null
 }

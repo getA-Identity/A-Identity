@@ -363,7 +363,7 @@ function Answer({ agentId, answer, from, onAgain }: { agentId: string; answer: P
   return (
     <AnswerFloor
       state={v?.state ?? 'unknown'}
-      title={`${v?.title ?? 'No clear answer'}.`}
+      title={`${v?.title ?? 'Could not check'}.`}
       lead={answer.decision ? null : 'You paid and an answer came back, but it does not say OK, careful or stop.'}
       under={
         <>
@@ -397,7 +397,7 @@ function Answer({ agentId, answer, from, onAgain }: { agentId: string; answer: P
           </Button>
         }
       >
-        {v?.next ?? 'Treat this as no answer, and not as an OK. The full answer is below.'}
+        {v?.next ?? 'Treat this like Be careful: a person should look first. The full answer is below.'}
       </NextStep>
       <NextStep tone="default" title="Your receipt">
         Paid {answer.amountUsd != null ? formatUsd(answer.amountUsd) : 'the published price'} in USDC from <AddrLink address={answer.payer ?? from} /> and
@@ -442,7 +442,7 @@ function gateOf(view: View): { state: GateState; words: string } {
   if (view.s === 'stopped') return { state: 'error', words: stoppedAs(view.stop).gate }
   if (view.s !== 'paid') return { state: 'looking', words: 'Checking' }
   const v = view.answer.decision ? VERDICT[view.answer.decision] : null
-  return v ? { state: v.state, words: v.title } : { state: 'unknown', words: 'No clear answer' }
+  return v ? { state: v.state, words: v.title } : { state: 'unknown', words: 'Could not check' }
 }
 
 const FIELD = 'check-celo-q'
@@ -656,7 +656,7 @@ export default function CeloCheck() {
     : view.s === 'stopped'
       ? stoppedAs(view.stop).title
       : view.s === 'paid'
-        ? `${view.answer.decision ? VERDICT[view.answer.decision].title : 'No clear answer'}. ${view.answer.reasons[0] ? plainPaidReason(view.answer.reasons[0]) : ''}`.trim()
+        ? `${view.answer.decision ? VERDICT[view.answer.decision].title : 'Could not check'}. ${view.answer.reasons[0] ? plainPaidReason(view.answer.reasons[0]) : ''}`.trim()
         : ''
 
   const stoppedAt = view.s === 'stopped' ? reached : null
@@ -820,7 +820,7 @@ export default function CeloCheck() {
           items={MEANINGS}
           lede={
             <>
-              If it names none of the three, we say <span className="font-medium text-foreground">No clear answer</span>. Never an OK.
+              If it names none of the three, we say <span className="font-medium text-foreground">Could not check</span>. That never counts as an OK: treat it like Be careful.
             </>
           }
         />

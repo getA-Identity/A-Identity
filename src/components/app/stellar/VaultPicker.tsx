@@ -48,12 +48,19 @@ export default function VaultPicker({
 
   useEffect(() => {
     let alive = true
-    void listVaults(() => alive && setWaking(true)).then((r) => {
-      if (!alive) return
-      setWaking(false)
-      if (r.ok) setRows(r.data)
-      else setFailure(r.failure)
-    })
+    void listVaults(() => alive && setWaking(true))
+      .then((r) => {
+        if (!alive) return
+        setWaking(false)
+        if (r.ok) setRows(r.data)
+        else setFailure(r.failure)
+      })
+      .catch(() => {
+        // An answer nobody can read ends the wait too: "Loading" for ever would not be true.
+        if (!alive) return
+        setWaking(false)
+        setFailure({ kind: 'read_failed', reason: 'our service answered, but not with a list', at: new Date().toISOString() })
+      })
     return () => {
       alive = false
     }

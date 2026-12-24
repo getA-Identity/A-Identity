@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { apiFetch } from '../../../lib/api'
 import { Button } from '../../ui/button'
+import { usdc } from '../money'
 import { authHeaders } from '../../../store/auth'
 import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
@@ -74,15 +75,15 @@ export default function GatewayPanel() {
       {result && result.executed === false && <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>}
       {result && result.executed && (
         <DemoLines>
-          <DemoLine aside={`${result.unifiedBalanceUsd.toFixed(4)} USDC`}>The balance on Arc was read.</DemoLine>
-          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>{result.deposit.amountUsd} USDC was put into the balance at Circle.</DemoLine>}
+          <DemoLine aside={usdc(result.unifiedBalanceUsd)}>The balance on Arc was read.</DemoLine>
+          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>{usdc(result.deposit.amountUsd)} was put into the balance at Circle.</DemoLine>}
           {result.transfer.error ? (
             <DemoLine state="fail">The transfer failed: {result.transfer.error}</DemoLine>
           ) : (
             <DemoLine
               aside={[result.transfer.forwardingFee && `fee about ${result.transfer.forwardingFee} USDC`].filter(Boolean).join(', ') || undefined}
             >
-              {result.amountUsd} USDC was sent on to {result.transfer.destination}.
+              {usdc(result.amountUsd)} was sent on to {result.transfer.destination}.
             </DemoLine>
           )}
           {result.baseMint && (

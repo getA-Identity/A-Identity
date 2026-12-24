@@ -4,15 +4,16 @@ import { ExternalLink, X } from 'lucide-react'
 import { authHeaders } from '../../store/auth'
 import AuditTrail from '../../components/app/permissions/AuditTrail'
 
-import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { apiFetch, readJson, explainError } from '../../lib/api'
-import { fetchPlatformAgents } from '../../lib/platformAgents'
+import { fetchPlatformAgents, noteRead } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { short } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { useSelectedAgent } from '../../store/agent'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
+import AgentsUnread from '../../components/app/agent/AgentsUnread'
+import { usdc } from '../../components/app/money'
 import { EmptyState } from '../../components/site/EmptyState'
 import { Notice } from '../../components/site/Notice'
 import { Button } from '../../components/ui/button'
@@ -78,6 +79,9 @@ export default function Permissions() {
   const [draft, setDraft] = useState<Permissions | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  /** The list of agents did not come back. That is not an account without one. */
+  const [unread, setUnread] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [vaultSync, setVaultSync] = useState<VaultSyncNote | null>(null)
@@ -89,19 +93,22 @@ export default function Permissions() {
     return () => clearInterval(t)
   }, [])
 
-  useEffect(() => {
-    ;(async () => {
-      try {
-        const data = await fetchPlatformAgents<Agent>()
-        setAgents(data.agents)
-        syncRoster(data.agents.map((a) => a.id), pickPrimaryAgent(data.agents)?.id)
-        if (!data.agents.length) setLoading(false)
-      } catch {
-        setError(BACKEND_UNREACHABLE)
-        setLoading(false)
-      }
-    })()
+  const loadAgents = useCallback(async () => {
+    try {
+      const data = await fetchPlatformAgents<Agent>()
+      setAgents(data.agents)
+      setUnread(false)
+      syncRoster(data.agents.map((a) => a.id), pickPrimaryAgent(data.agents)?.id)
+      if (!data.agents.length) setLoading(false)
+    } catch {
+      setUnread(true)
+      setLoading(false)
+    }
   }, [syncRoster])
+
+  useEffect(() => {
+    void loadAgents()
+  }, [loadAgents])
 
   // `isActive` guards setState so a late policy response for a previously-selected agent
   // can't overwrite the caps/limits now shown for a different one.
@@ -110,14 +117,20 @@ export default function Permissions() {
       const res = await apiFetch(`/api/agents/policy?agentId=${id}`)
       const p = (await res.json()) as Policy
       // An error body is not a policy: say it could not be read instead of showing an empty page.
-      if (!res.ok || !p.permissions) throw new Error('no policy')
+      if (!res.ok || !p?.permissions || typeof p.spentTodayUsd !== 'number' || typeof p.remainingTodayUsd !== 'number') throw new Error('no policy')
       if (isActive()) {
+        noteRead('limits', true)
         setPolicy(p)
         if (!keepDraft) setDraft(p.permissions)
         setError(null)
       }
     } catch {
-      if (isActive()) setError('Could not read the rules.')
+      if (isActive()) {
+        noteRead('limits', false)
+        setError('The rules of this agent could not be read. They still decide on every payment. Try again in a moment.')
+        // The rules of the agent chosen before must not stand under this one's name.
+        setPolicy((was) => (was?.agentId === id ? was : null))
+      }
     } finally {
       if (isActive()) setLoading(false)
     }
@@ -129,8 +142,18 @@ export default function Permissions() {
     return () => { active = false }
   }, [agentId, loadPolicy])
 
+  const retry = async () => {
+    setRetrying(true)
+    await loadAgents()
+    if (agentId) await loadPolicy(agentId)
+    setRetrying(false)
+  }
+
+  /** The rules on screen are still those of the agent chosen before this one. */
+  const switching = Boolean(policy && policy.agentId !== agentId)
+
   const save = async () => {
-    if (!draft || !agentId) return
+    if (!draft || !agentId || switching) return
     setSaving(true)
     setSaved(false)
     setVaultSync(null)
@@ -179,20 +202,20 @@ export default function Permissions() {
   // nothing, so the page says so for as long as it is true.
   const unsaved = Boolean(policy && draft && JSON.stringify(policy.permissions) !== JSON.stringify(draft))
   const fields = useId()
-  const usd = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2)} USDC`
 
   return (
     <AppPage
       title="Limits"
       description="What your agent may do without asking you. The rules below decide on every payment it asks for."
       tone="violet"
-      actions={policy && draft ? <AgentSelect agents={agents} inline /> : undefined}
+      actions={agents.length > 0 ? <AgentSelect agents={agents} inline /> : undefined}
     >
-      {error && !policy && (
-        <Notice tone="careful" role="alert">{error}</Notice>
+      {unread && !policy && <AgentsUnread busy={retrying} onRetry={retry} />}
+      {error && !policy && !unread && (
+        <Notice tone="careful" role="alert" action={<Button type="button" variant="secondary" onClick={retry} disabled={retrying}>{retrying ? 'Reading...' : 'Try again'}</Button>}>{error}</Notice>
       )}
 
-      {loading && !error && (
+      {loading && !error && !unread && (
         <div aria-label="Loading the limits" className="grid gap-[inherit]">
           <Skeleton className="h-[400px] w-full rounded-panel" />
           <Skeleton className="h-14 w-60 rounded-panel" />
@@ -200,7 +223,7 @@ export default function Permissions() {
         </div>
       )}
 
-      {!loading && !error && agents.length === 0 && (
+      {!loading && !error && !unread && agents.length === 0 && (
         <EmptyState
           title="No agent to set limits for."
           action={
@@ -243,7 +266,7 @@ export default function Permissions() {
                             <NumberField id={`${fields}-auto`} value={draft.autoApproveUnderUsd} onChange={(n) => set('autoApproveUnderUsd', n)} className="min-h-[52px] rounded-card pr-16 text-sub font-semibold" />
                           </Amount>
                           <p className="mt-2 text-small leading-snug text-pretty text-foreground/75">
-                            {draft.autoApproveUnderUsd > 0 ? `A payment above ${usd(draft.autoApproveUnderUsd)} waits for you.` : 'Every payment waits for you.'}
+                            {draft.autoApproveUnderUsd > 0 ? `A payment above ${usdc(draft.autoApproveUnderUsd)} waits for you.` : 'Every payment waits for you.'}
                           </p>
                         </div>
                         <div>
@@ -252,7 +275,7 @@ export default function Permissions() {
                             <NumberField id={`${fields}-cap`} value={draft.dailyCapUsd} onChange={(n) => set('dailyCapUsd', n)} className="min-h-[52px] rounded-card pr-16 text-sub font-semibold" />
                           </Amount>
                           <p className="mt-2 text-small leading-snug text-foreground/75">
-                            A payment that would take the day past {usd(draft.dailyCapUsd)} waits for you.
+                            A payment that would take the day past {usdc(draft.dailyCapUsd)} waits for you.
                           </p>
                         </div>
                       </div>
@@ -325,7 +348,7 @@ export default function Permissions() {
                         the screen protects nothing. On a small screen it stands above the feedback button. */}
                     <div className={cn(unsaved && 'sticky bottom-[76px] z-20 xl:bottom-3')}>
                       <div data-tour="save" className={cn('flex flex-wrap items-center gap-x-4 gap-y-3', unsaved && 'tone tone-ink rounded-panel px-6 py-4 shadow-[0_18px_36px_-16px_rgb(25_40_55/0.5)]')}>
-                        <Button type="button" onClick={save} disabled={saving} size="lg">
+                        <Button type="button" onClick={save} disabled={saving || switching} size="lg">
                           {saving ? 'Saving...' : 'Save the rules'}
                         </Button>
                         {unsaved && (

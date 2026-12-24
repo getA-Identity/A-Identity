@@ -137,7 +137,7 @@ export default function Filters(p: {
           Can be called directly
         </Switch>
         <Switch on={p.showAll} onClick={p.onShowAll}>
-          Show unproved ones too
+          Show the rest too
         </Switch>
         <Choice label="Order" value={p.sort} onChange={(v) => p.onSort(v as SortKey)} on={p.sort !== 'default'}>
           {SORT_KEYS.map((k) => (
@@ -193,7 +193,7 @@ export default function Filters(p: {
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <p aria-live="polite" className="text-small text-foreground/75">
+        <p aria-live="polite" className="min-w-0 max-w-[72ch] flex-1 basis-[280px] text-small text-foreground/75">
           {p.count}
         </p>
         <div className="flex items-center gap-1">

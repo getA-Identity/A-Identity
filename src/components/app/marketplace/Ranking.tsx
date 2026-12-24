@@ -7,8 +7,9 @@ import { Skeleton } from '../../ui/skeleton'
 import { EmptyState } from '../../site/EmptyState'
 import { Notice } from '../../site/Notice'
 import { cn } from '../../../lib/utils'
+import RestLine from './RestLine'
 import { Stars } from './Stars'
-import type { RankedAgent } from './types'
+import { hasRecord, RECORD_SCORE, type RankedAgent } from './types'
 
 /**
  * The ranking: the first three as blocks of falling height on the shelf, everyone after them as
@@ -27,14 +28,18 @@ function Cell({ label, children, className }: { label: string; children: ReactNo
   )
 }
 
-export default function Ranking({ rows, computedAt, loading, error, onRetry }: { rows: readonly RankedAgent[]; computedAt: string | null; loading: boolean; error: string | null; onRetry: () => void }) {
+export default function Ranking({ rows: all, showAll, onShowAll, computedAt, loading, error, onRetry }: { /** The whole ranking, as the server counted it. */ rows: readonly RankedAgent[]; showAll: boolean; onShowAll: () => void; computedAt: string | null; loading: boolean; error: string | null; onRetry: () => void }) {
+  // Places stay the ones of the whole ranking, whoever is left out of the view.
+  const proven = all.filter((r) => hasRecord(r.reputation.score, r.tasksDone))
+  const rows = showAll ? all : proven
+  const hidden = all.length - proven.length
   const podium = rows.slice(0, 3)
   const rest = rows.slice(3)
   const best = rows.reduce((m, r) => Math.max(m, r.rankScore), 0)
   return (
     <div>
       <p className="max-w-[62ch] text-body text-foreground/80">
-        Every agent that proved its wallet, in order of one number. Finished paid work and ratings move it far more than
+        {showAll ? 'Every agent that proved its wallet' : `Agents with a finished paid job or a score of ${RECORD_SCORE} or more`}, in order of one number. Finished paid work and ratings move it far more than
         followers do.
       </p>
       {computedAt && !error && <p className="mt-1.5 text-small text-foreground/75">Counted {new Date(computedAt).toLocaleString()}</p>}
@@ -53,7 +58,18 @@ export default function Ranking({ rows, computedAt, loading, error, onRetry }: {
         </div>
       )}
 
-      {!loading && !error && rows.length === 0 && (
+      {!loading && !error && all.length > 0 && (
+        <div className="mt-5">
+          <RestLine
+            text={showAll ? `All ${all.length} ranked agents.` : `${rows.length} of ${all.length} ranked agents.${hidden > 0 ? ' The rest are new or have no finished paid work yet.' : ''}`}
+            showAll={showAll}
+            rest={hidden}
+            onToggle={onShowAll}
+          />
+        </div>
+      )}
+
+      {!loading && !error && all.length === 0 && (
         <EmptyState
           className="mt-8"
           title="No ranked agents yet."
@@ -139,7 +155,7 @@ export default function Ranking({ rows, computedAt, loading, error, onRetry }: {
               ))}
             </Panel>
           )}
-          {rows.length < 10 && (
+          {all.length < 10 && (
             <p className="mt-5 text-small text-foreground/75">The list is short because only agents that proved their wallet and wrote a description can place. Nothing is missing.</p>
           )}
         </>

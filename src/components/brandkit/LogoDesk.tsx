@@ -18,11 +18,11 @@ import { cn } from '../../lib/utils'
  * made for in every theme: a logo for a light place cannot be judged on a dark one.
  */
 const FORMS = [
-  { name: 'Horizontal', on: 'light', file: '/brand/lockup-horizontal-full-ink.png', show: '/brand/lockup-horizontal-full-ink-604.webp', cls: 'max-h-20', w: 604, h: 160 },
-  { name: 'Horizontal, for dark', on: 'dark', file: '/brand/lockup-horizontal-full-cream.png', show: '/brand/lockup-horizontal-full-cream-604.webp', cls: 'max-h-20', w: 604, h: 160 },
+  { name: 'Horizontal', on: 'light', file: '/brand/lockup-horizontal-full-ink.png', show: '/brand/lockup-horizontal-full-ink-160.webp', cls: 'max-h-20', w: 607, h: 160 },
+  { name: 'Horizontal, for dark', on: 'dark', file: '/brand/lockup-horizontal-full-cream.png', show: '/brand/lockup-horizontal-full-cream-160.webp', cls: 'max-h-20', w: 607, h: 160 },
   { name: 'Mark', on: 'light', file: '/logo/mark-1024.png', show: '/logos/mark-256.webp', cls: 'max-h-28', w: 256, h: 256 },
-  { name: 'Stacked', on: 'light', file: '/brand/lockup-vertical-full-ink.png', show: '/logos/lockup-vertical-full-ink-400.webp', cls: 'max-h-36', w: 400, h: 417 },
-  { name: 'Stacked, for dark', on: 'dark', file: '/brand/lockup-vertical-full-cream.png', show: '/logos/lockup-vertical-full-cream-400.webp', cls: 'max-h-36', w: 400, h: 417 },
+  { name: 'Stacked', on: 'light', file: '/brand/lockup-vertical-full-ink.png', show: '/logos/lockup-vertical-full-ink-400.webp', cls: 'max-h-36', w: 400, h: 427 },
+  { name: 'Stacked, for dark', on: 'dark', file: '/brand/lockup-vertical-full-cream.png', show: '/logos/lockup-vertical-full-cream-400.webp', cls: 'max-h-36', w: 400, h: 427 },
 ] as const
 
 const TINTS: readonly { key: string; name: string; hex: string }[] = [
@@ -71,7 +71,7 @@ export default function LogoDesk() {
           <p className="max-w-[56ch] text-small opacity-80">For print, engraving and places that cannot carry the gradient. Next to a network, use the cut in that network&apos;s colour.</p>
         </div>
         <div className="grid min-h-[200px] place-items-center py-10">
-          <img key={tint.key} src={`/brand/lockup-horizontal-${tint.key}.png`} alt={`A-Identity logo in ${tint.name}`} width={1812} height={480} loading="lazy" decoding="async" className="h-auto max-h-24 w-auto max-w-full" />
+          <img key={tint.key} src={`/brand/lockup-horizontal-${tint.key}.png`} alt={`A-Identity logo in ${tint.name}`} width={1820} height={480} loading="lazy" decoding="async" className="h-auto max-h-24 w-auto max-w-full" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-5">
           <ul className="-ml-2 flex flex-wrap gap-1">

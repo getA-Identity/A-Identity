@@ -12,10 +12,10 @@ import ThemeScope from '../components/ThemeScope'
  * The home page: one line of track, read from left to right and top to bottom.
  *
  * What we do (the first screen, which you can press), our answer inside a product like yours,
- * the networks, what happens to one payment (six stops), your own address (one field), the
- * public IDs we hold (cards that turn), the doubts a careful person has (five questions), and one
- * way to talk to us. Everything else the project has lives one press away in the menu, so this page
- * can stay this short.
+ * the networks our checks are paid for on, what happens to one payment (six stops), your own
+ * address (one field), the public IDs we hold (cards that turn), the doubts a careful person has
+ * (six questions), and one way to talk to us. Everything else the project has lives one press
+ * away in the menu, so this page can stay this short.
  */
 export default function Landing() {
   return (

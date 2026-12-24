@@ -1,9 +1,6 @@
-import { Stop } from '../proof/parts'
 import AgentCards from '../site/AgentCards'
 import { Band, BandHead } from '../site/Band'
 import { Figures } from '../site/Figures'
-import { Folds } from '../site/Fold'
-import SettlementTicker from './SettlementTicker'
 
 // Hand-maintained and therefore easy to let rot, so every number here is pinned by
 // mcp/src/frontend-stats.test.ts against the code that produces it. The settlement count is the
@@ -17,9 +14,10 @@ const STATS = [
 ] as const
 
 /**
- * The part of the record that does not change from minute to minute: a closed list of payments,
- * the agents we hold, and how many tests stand behind the code. It sits under the live numbers
- * on /proof, so that a fixed number is never taken for a live one.
+ * The part of the record that does not change from minute to minute: how long the closed list of
+ * payments is, the agents we hold, and how many tests stand behind the code. It sits under the
+ * live numbers on /proof, so that a fixed number is never taken for a live one. The closed list
+ * itself opens at the foot of the page (SettlementTicker).
  */
 export default function LiveProof() {
   return (
@@ -29,11 +27,6 @@ export default function LiveProof() {
         <Figures from="right" label="Fixed records" items={STATS.map((s, i) => ({ value: s.n === null ? s.k : s.n.toLocaleString('en-US'), label: s.v, note: s.n === null ? <span data-names>{s.sub}</span> : s.sub, tone: i === 0 ? 'accent' : 'card' }))} />
       </Band>
       <AgentCards />
-      <Stop id="records" tone="white" title="Open the record." text={<p>The closed list of payments.</p>}>
-        <Folds>
-          <SettlementTicker total={STATS[0].n} />
-        </Folds>
-      </Stop>
     </>
   )
 }

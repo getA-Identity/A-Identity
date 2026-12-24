@@ -4,6 +4,7 @@ import { Button } from '../../ui/button'
 import { authHeaders } from '../../../store/auth'
 import { Notice } from '../../site/Notice'
 import { Rail } from '../../site/Rail'
+import { digits, usdc } from '../money'
 import { RollingToken } from './RollingToken'
 import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
@@ -137,7 +138,7 @@ export default function AutopilotPanel() {
               size={52}
               beside={
                 <span className="block leading-tight">
-                  <span className="block text-body font-semibold tabular-nums">{spent.toFixed(3)}</span>
+                  <span className="block text-body font-semibold tabular-nums">{digits(spent)}</span>
                   <span className="block text-tiny text-foreground/75">spent</span>
                 </span>
               }
@@ -148,22 +149,22 @@ export default function AutopilotPanel() {
             <span>
               {revealing
                 ? `Paying ${short(executed.service)}, ${revealed} of ${executed.payments.length}`
-                : `Paid ${short(executed.service)} ${executed.settledCount} times, ${executed.volumeUsd} USDC in all`}
+                : `Paid ${short(executed.service)} ${executed.settledCount} times, ${usdc(executed.volumeUsd)} in all`}
             </span>
-            <span className="tabular-nums">Budget: {executed.budgetUsd.toFixed(3)} USDC</span>
+            <span className="tabular-nums">Budget: {usdc(executed.budgetUsd)}</span>
           </p>
 
           <DemoLines>
             {revealedPayments.map((p) => (
               <DemoLine key={p.n} state={p.ok ? 'done' : 'fail'}>
-                Payment {p.n}: {p.amountUsd.toFixed(3)} USDC, {p.cumulativeUsd.toFixed(3)} so far.
+                Payment {p.n}: {usdc(p.amountUsd)}, {digits(p.cumulativeUsd)} so far.
                 {p.reason && <span className="block text-danger">{p.reason}</span>}
               </DemoLine>
             ))}
             {revealing && <DemoLine state="wait">The agent looks whether the next one still fits the budget.</DemoLine>}
             {allRevealed && (
               <DemoLine state={executed.protocolFee.settled ? 'done' : 'wait'}>
-                Our fee of {executed.protocolFee.accruedUsd} USDC ({executed.feeBps / 100} percent) to {short(executed.treasury)}
+                Our fee of {usdc(executed.protocolFee.accruedUsd)} ({executed.feeBps / 100} percent) to {short(executed.treasury)}
                 {executed.protocolFee.settled ? ', paid.' : executed.protocolFee.note ? `: ${executed.protocolFee.note}` : ', not paid.'}
               </DemoLine>
             )}
@@ -171,7 +172,7 @@ export default function AutopilotPanel() {
 
           {allRevealed && executed.pausedForHuman && (
             <Notice tone="careful" title="It stopped itself." className="mt-4">
-              The next payment would have gone past your {executed.budgetUsd} USDC budget. Spending more now needs a person.
+              The next payment would have gone past budget of {usdc(executed.budgetUsd)}. Spending more now needs a person.
             </Notice>
           )}
         </div>

@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CircleAlert, CircleCheck, OctagonX, RefreshCw } from 'lucide-react'
 import { authHeaders } from '../../../store/auth'
+import { noteRead } from '../../../lib/platformAgents'
 import { apiFetch, readJson, explainError } from '../../../lib/api'
 import { CopyButton } from '../../site/CopyButton'
 import { EmptyState } from '../../site/EmptyState'
@@ -155,12 +156,18 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
       ])
       if (!logRes.ok) {
         const j = await readJson<{ error?: string }>(logRes)
-        if (isActive()) setError(explainError(logRes.status, j.error))
+        if (isActive()) {
+          setError(`The decisions could not be read. ${explainError(logRes.status, j.error)}`)
+          noteRead('decisions', false)
+        }
         return
       }
       const log = (await logRes.json()) as { audits: AuditEntry[]; summary: Summary }
+      // Without the list this is no answer, and "no decisions yet" would be made up.
+      if (!Array.isArray(log?.audits)) throw new Error('no decisions')
       if (isActive()) {
-        setAudits(log.audits ?? [])
+        noteRead('decisions', true)
+        setAudits(log.audits)
         setSummary(log.summary ?? null)
         setError(null)
       }
@@ -175,7 +182,10 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
         }
       }
     } catch {
-      if (isActive()) setError('Could not read the decisions.')
+      if (isActive()) {
+        setError('The decisions could not be read. Try again in a moment.')
+        noteRead('decisions', false)
+      }
     } finally {
       if (isActive()) setLoading(false)
     }
@@ -184,6 +194,10 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
   useEffect(() => {
     let active = true
     setLoading(true)
+    // Never one agent's decisions under another one's name.
+    setAudits([])
+    setSummary(null)
+    setError(null)
     if (agentId) void load(agentId, () => active)
     return () => {
       active = false
@@ -334,7 +348,7 @@ function Decision({ a }: { a: AuditEntry }) {
     <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-3 py-6 sm:grid-cols-[9rem_minmax(0,1fr)_auto]">
       <div>
         <p className={`flex items-center gap-2 text-body font-semibold ${v.cls}`}>
-          <v.Icon size={18} aria-hidden="true" /> {v.word}
+          <v.Icon size={18} aria-hidden="true" className="shrink-0" /> {v.word}
         </p>
         {a.unverifiable && <p className="mt-1 text-tiny text-warn">Could not be checked</p>}
       </div>

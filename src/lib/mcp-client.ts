@@ -11,16 +11,16 @@ import { wakeBackend } from './api'
 let _reqId = 1
 
 /**
- * Cold-start-resilient fetch for this module's READ-ONLY calls (the tools called here
- * never mutate, so retrying the POST is safe). Mirrors the GET posture in lib/api.ts:
- * a 502/503/504 from the Vercel proxy or a network throw during Render's ~50s free-tier
- * wake is retried with a wake ping between attempts, instead of surfacing a false
- * "MCP server offline" on the public Explorer.
+ * The fetch of this module's READ-ONLY calls (the tools called here never mutate, so retrying the
+ * POST is safe). A 502/503/504 from the Vercel proxy or a network throw is tried once more, with a
+ * wake ping in between. Two tries of 12 seconds and no more, as on the pages of payments
+ * (TWO_TRIES in shape.ts): somebody is waiting for the answer, and after half a minute "could not
+ * check, try again" helps them more than "Reading" does.
  * Credentials ride along like every other backend call (harmless on public reads).
  */
 const RETRY_STATUS = new Set([502, 503, 504])
 
-async function fetchWithWake(url: string, init: RequestInit, timeoutMs: number, retries = 4): Promise<Response> {
+async function fetchWithWake(url: string, init: RequestInit, timeoutMs = 12_000, retries = 1): Promise<Response> {
   let lastErr: unknown = null
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0) {
@@ -60,7 +60,7 @@ async function callTool<T>(
         method: 'tools/call',
         params: { name, arguments: args },
       }),
-    }, 8000)
+    })
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` }
     const json = (await res.json()) as {
       result?: { content?: { type: string; text: string }[] }
@@ -185,27 +185,22 @@ export async function readPayee(query: string): Promise<{ identity: AgentIdentit
   return { identity, reputation, read, unreachable: !idRes.ok && !repRes.ok }
 }
 
-export type FeedAgent = {
+export type RankedAgent = {
   id: string
   name: string
   category: string
   kya?: 'verified' | 'unverified' | 'revoked'
-  onchain?: string
   onchainAgentId?: string | null
-  reputation?: { score: number; breakdown?: { settlement: number; validation: number; tenure: number; behavior?: number } }
-  walletAddress?: string | null
-  followers?: number
-  /** Guardrail standing. Only populated when the owner published their badge (Phase 1.5
-   *  made that opt-in), so `published: false` is the normal case, not an error. */
-  guardrails?: { published: boolean; level?: string; label?: string; surfaces?: string[] }
+  /** settledOnchain counts the agent's payments that arrived, on test networks too. */
+  reputation?: { score: number; settledOnchain?: number }
 }
 
-/** The public Agent House feed: KYA-verified agents ranked by trust. Backs the leaderboard. */
-export async function getLeaderboard(): Promise<{ ok: true; data: FeedAgent[] } | { ok: false; error: string }> {
+/** The public ranking of the marketplace: agents that proved their wallet, with the score of each. */
+export async function getRanking(): Promise<{ ok: true; data: RankedAgent[] } | { ok: false; error: string }> {
   try {
-    const res = await fetchWithWake(`${BASE}/api/marketplace`, {}, 8000)
+    const res = await fetchWithWake(`${BASE}/api/marketplace/leaderboard`, {})
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` }
-    const json = (await res.json()) as { agents?: FeedAgent[] }
+    const json = (await res.json()) as { agents?: RankedAgent[] }
     return { ok: true, data: json.agents ?? [] }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)

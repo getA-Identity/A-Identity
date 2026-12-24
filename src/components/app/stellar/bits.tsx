@@ -39,7 +39,8 @@ const TONE: Record<Tone, string> = {
   ok: 'bg-ok/10 text-ok',
   warn: 'bg-warn/12 text-warn',
   danger: 'bg-danger/10 text-danger',
-  accent: 'bg-row text-accent',
+  // The violet word fell just under 4.5:1 on this tint in the sand set. The tint alone tells it apart.
+  accent: 'bg-row text-foreground',
   muted: 'bg-foreground/[0.07] text-foreground/80',
 }
 

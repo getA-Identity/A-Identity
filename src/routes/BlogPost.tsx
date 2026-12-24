@@ -46,7 +46,7 @@ const MARKED = /(`[^`]+`|\b0x[0-9a-fA-F]{16,}\b|\b[A-Z0-9]{40,}\b|\ba-identity\.
 function words(text: string): ReactNode[] {
   return text.split(MARKED).map((part, i) =>
     i % 2 && part.startsWith('a-identity.xyz') ? (
-      <Link key={i} to={part.slice('a-identity.xyz'.length)} className="whitespace-nowrap underline decoration-foreground/40 underline-offset-4 hover:decoration-current">
+      <Link key={i} to={part.slice('a-identity.xyz'.length)} data-names className="whitespace-nowrap underline decoration-foreground/40 underline-offset-4 hover:decoration-current">
         {part}
       </Link>
     ) : i % 2 ? (
@@ -73,8 +73,8 @@ export default function BlogPost() {
   // redirect: duplicate content under two languages is the exact thing hreflang
   // exists to prevent, and it costs both pages their standing.
   usePageMeta({
-    title: post ? `${localized(post, lang).title} · ${t(lang).metaSuffix}` : t(lang).blogTitle,
-    description: post ? localized(post, lang).excerpt : undefined,
+    title: post ? `${localized(post, lang).title} | ${t(lang).metaSuffix}` : t(lang).blogTitle,
+    description: post ? localized(post, lang).description : undefined,
     canonical: post ? `https://a-identity.xyz${postPath(post.slug, lang)}` : undefined,
     lang,
     alternates: post ? alternatesFor(post) : undefined,
@@ -88,7 +88,7 @@ export default function BlogPost() {
           '@context': 'https://schema.org',
           '@type': 'BlogPosting',
           headline: localized(post, lang).title,
-          description: localized(post, lang).excerpt,
+          description: localized(post, lang).description,
           inLanguage: lang,
           ...(Number.isFinite(new Date(post.date).getTime())
             ? { datePublished: new Date(post.date).toISOString().slice(0, 10) }

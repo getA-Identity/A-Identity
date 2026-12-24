@@ -50,7 +50,7 @@ export default function Manifesto() {
         <Band id="people" tone="cream">
           <BandHead
             title="We check who gets the money."
-            lede="Software now buys things and pays for work on its own. Before it pays, we tell you who is on the other side. You decide what happens next."
+            lede="Software now buys things and pays for work on its own. Before it pays, we look up the receiver and tell you what we found. You decide what happens next."
           />
           <ul className="grid gap-[var(--gap)] md:grid-cols-3">
             {PEOPLE.map((p, i) => (

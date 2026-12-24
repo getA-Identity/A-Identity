@@ -32,7 +32,7 @@ export function RingPictures({ tone, tones = TONES, sizes = '320px', eager = fal
           aria-hidden="true"
           draggable={false}
           decoding="async"
-          loading={eager && t === 'violet' ? 'eager' : 'lazy'}
+          loading={eager && t === tone ? 'eager' : 'lazy'}
           data-on={t === tone || undefined}
           className="ring-tone pointer-events-none absolute inset-0 h-full w-full select-none"
         />

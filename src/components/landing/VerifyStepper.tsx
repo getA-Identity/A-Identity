@@ -128,7 +128,7 @@ export default function VerifyStepper({ identity, reputation, recordRead, query,
         {unreadable ? (
           <>This failed just now, so we do not know whether we hold a record of this agent.</>
         ) : !onPlatform ? (
-          <>We hold no record of this agent, so there is no history to score. That says nothing bad about it.</>
+          <>We hold no record of how it behaved, so there is no history to score. That says nothing bad about it.</>
         ) : (
           <>
             <b className={strong}>{score}</b> of 1000, from its real record

@@ -23,6 +23,7 @@ export default function VaultPicker({
   network,
   contract,
   mustChoose,
+  start = false,
   onPick,
   onDeploy,
   onTyping,
@@ -33,6 +34,8 @@ export default function VaultPicker({
   contract: string | null
   /** Nothing is on screen to read, or the link named something this page refused. */
   mustChoose: boolean
+  /** No vault is named and none is refused: the page begins with what a vault does. */
+  start?: boolean
   onPick: (network: string, contract: string) => void
   onDeploy: (network: string) => void
   /** The person has started on an address of their own, so nothing should move the page for them. */
@@ -76,9 +79,17 @@ export default function VaultPicker({
     <Chooser
       current={network && contract ? `${network}:${contract.toLowerCase()}` : null}
       mustChoose={mustChoose || invalid !== null}
+      start={
+        start
+          ? {
+              title: 'Your agent pays from a box that keeps your limits.',
+              about: 'You put USDC in a vault, and your agent can pay from it only up to the limits you set. You hold the account that owns it, so you can freeze it or take the money back at any time.',
+            }
+          : undefined
+      }
       action={
         <Button onClick={() => onDeploy(net)}>
-          <Plus size={17} aria-hidden="true" /> Set up a vault you own
+          <Plus size={17} aria-hidden="true" /> Set up your own
         </Button>
       }
       aside={

@@ -72,15 +72,16 @@ export function ledgerKnownVaults(): { vaults: { network: string; address: `0x${
 }
 
 /**
- * Which listed vault a link with no vault opens. The ledger's own, which is labelled for what it is
- * (the launch-day vault A-Identity deployed, retired since 2026-11-11) and offers no fund form, or
- * the connected account's own. Never someone else's owner-held vault: a first-time visitor would
- * land on a stranger's vault and a form to send it money.
+ * Which listed vault a link with no vault opens: the connected account's own, and no other. Never
+ * someone else's owner-held vault: a first-time visitor would land on a stranger's vault and a form to
+ * send it money. Not the ledger's own either: the only one is the launch-day vault, retired since
+ * 2026-11-11 and empty, and a company that opens the page for the first time took its red warnings for
+ * the state of the product. With nothing of the visitor's own, the page says what a vault does for them.
  */
 export function autoLandVault<T extends { network: string; kind: string; owner?: string }>(rows: readonly T[], network: string, account: string | null): T | null {
   const here = rows.filter((v) => v.network === network)
   const mine = account ? here.find((v) => v.kind === 'owner-held' && v.owner && sameAddress(v.owner, account)) : undefined
-  return mine ?? here.find((v) => v.kind === 'ours') ?? null
+  return mine ?? null
 }
 
 /** What sending USDC to a vault means, said the same way wherever funding is offered. */

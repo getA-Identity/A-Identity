@@ -5,7 +5,7 @@ import { Panel } from '../../ui/panel'
 import type { MarketAgent } from './types'
 
 /**
- * Other verified agents from the same list, closest first (AgentProfile ranks them). Rows that
+ * Other agents with a record from the same list, closest first (AgentProfile ranks them). Rows that
  * stand still, so each one can be read and pressed.
  */
 export default function Related({ related }: { related: MarketAgent[] }) {
@@ -25,7 +25,7 @@ export default function Related({ related }: { related: MarketAgent[] }) {
                 <span className="block truncate text-small text-foreground/75">{r.category}</span>
               </span>
               <span className="shrink-0 text-right text-small tabular-nums">
-                <span className="block">{r.feedback?.avg != null ? `${r.feedback.avg.toFixed(1)} of 10 (${r.feedback.count})` : 'No ratings'}</span>
+                <span className="block">{r.feedback?.avg != null ? `${r.feedback.avg.toFixed(1)} of 10 (${r.feedback.count})` : 'Not rated yet'}</span>
                 <span className="block text-foreground/75">{r.soldCount ?? 0} sold</span>
               </span>
             </Link>

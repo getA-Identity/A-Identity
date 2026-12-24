@@ -1,5 +1,6 @@
 import { ObjectPicture } from '../../site/ObjectPicture'
 import { Rail } from '../../site/Rail'
+import { digits, usdc } from '../money'
 import { RollingToken } from '../settlements/RollingToken'
 
 /**
@@ -14,8 +15,6 @@ import { RollingToken } from '../settlements/RollingToken'
  * lever is one picture lit on ink: its base has to stand on the rail, so its place follows from
  * its width (--w). The base starts 23% into the picture and its foot is 79% down.
  */
-const money = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
-
 export default function LimitsStage({
   name,
   cap,
@@ -47,8 +46,8 @@ export default function LimitsStage({
             : auto <= 0
               ? `Every payment ${name} asks for waits for you.`
               : narrowed
-                ? `On its own, ${name} may pay up to ${money(auto)} USDC at a time and ${money(cap)} USDC a day, and only to the receivers in your rules. Everything else waits for you.`
-                : `On its own, ${name} may pay up to ${money(auto)} USDC at a time and ${money(cap)} USDC a day. Anything above that waits for you.`}
+                ? `On its own, ${name} may pay up to ${usdc(auto)} at a time and ${usdc(cap)} a day, and only to the receivers in your rules. Everything else waits for you.`
+                : `On its own, ${name} may pay up to ${usdc(auto)} at a time and ${usdc(cap)} a day. Anything above that waits for you.`}
         </p>
       </div>
 
@@ -61,7 +60,7 @@ export default function LimitsStage({
             className="-mb-[2px]"
             beside={
               <span className="block leading-tight">
-                <span className="block text-sub font-semibold tabular-nums">{spent.toFixed(2)}</span>
+                <span className="block text-sub font-semibold tabular-nums">{digits(spent)}</span>
                 <span className="block text-small text-foreground/80">spent<span className="hidden @min-[380px]:inline"> today</span></span>
               </span>
             }
@@ -72,7 +71,7 @@ export default function LimitsStage({
       <dl className="relative z-10 flex flex-wrap justify-between gap-x-4 gap-y-1 px-6 pb-7 pt-6 text-small text-foreground/85 @xl:px-8">
         <div className="flex gap-1.5">
           <dt>Left today:</dt>
-          <dd className="font-semibold tabular-nums text-foreground">{left.toFixed(2)} USDC</dd>
+          <dd className="font-semibold tabular-nums text-foreground">{usdc(left)}</dd>
         </div>
         <div className="flex gap-1.5">
           <dt>Starts again:</dt>
@@ -80,7 +79,7 @@ export default function LimitsStage({
         </div>
         <div className="flex gap-1.5">
           <dt>Daily limit:</dt>
-          <dd className="font-semibold tabular-nums text-foreground">{money(cap)} USDC</dd>
+          <dd className="font-semibold tabular-nums text-foreground">{usdc(cap)}</dd>
         </div>
       </dl>
     </section>

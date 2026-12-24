@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import { type BlogPost, type Lang } from '../../lib/blog'
+import { cn } from '../../lib/utils'
 import { Shelf } from '../site/Shelf'
+import { Button } from '../ui/button'
 import { PostBlock, type CoverSize } from './PostBlock'
 
 /**
@@ -33,22 +36,47 @@ function rows(n: number): Row[] {
   return [...top, ...Array.from({ length: (n - used) / 3 }, () => THIRDS)]
 }
 
+/** How many covers a phone shows before the button (reading.css hides the others). */
+const FIRST = 8
+
+const MORE: Record<Lang, (n: number) => string> = {
+  en: (n) => `Show all ${n} posts`,
+  tr: (n) => `${n} yazının hepsini göster`,
+}
+
 export function Wall({ posts, lang, label, newest, again }: { posts: readonly BlogPost[]; lang: Lang; label: string; /** Said on the first cover when it is the newest post of all. */ newest?: string; /** The visitor chose a topic: the covers come up from the rail again. */ again: boolean }) {
+  const [all, setAll] = useState(false)
+  const wall = useRef<HTMLDivElement>(null)
+  // One post alone is not worth a press.
+  const cut = !all && posts.length > FIRST + 1
+  // The button is gone once it is pressed, so the first cover it brought takes the focus.
+  useEffect(() => {
+    if (all) wall.current?.querySelectorAll('a')[FIRST]?.focus({ preventScroll: true })
+  }, [all])
   let at = 0
   return (
-    <div className="flex flex-col gap-[var(--head)]">
+    <div ref={wall} className="flex flex-col gap-[var(--head)]">
       {rows(posts.length).map((row, r) => {
         const from = at
         at += row.length
         return (
-          <Shelf key={r} cols={1} from={r % 2 ? 'right' : 'left'} label={label} className="md:grid-cols-2 lg:grid-cols-12">
-            {row.map(({ size, span }, i) => {
-              const post = posts[from + i]
-              return <PostBlock key={post.slug} post={post} lang={lang} size={size} className={span} label={from + i === 0 ? newest : undefined} linkClassName={again ? 'wall-again' : undefined} />
-            })}
-          </Shelf>
+          <div key={r} className={cut && from >= FIRST ? 'wall-rest' : undefined}>
+            <Shelf cols={1} from={r % 2 ? 'right' : 'left'} label={label} className="md:grid-cols-2 lg:grid-cols-12">
+              {row.map(({ size, span }, i) => {
+                const post = posts[from + i]
+                return <PostBlock key={post.slug} post={post} lang={lang} size={size} low={from + i > 0} className={cn(span, cut && from + i >= FIRST && 'wall-rest')} label={from + i === 0 ? newest : undefined} linkClassName={again ? 'wall-again' : undefined} />
+              })}
+            </Shelf>
+          </div>
         )
       })}
+      {cut && (
+        <div className="wall-more">
+          <Button type="button" variant="secondary" className="w-full" onClick={() => setAll(true)}>
+            {MORE[lang](posts.length)}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

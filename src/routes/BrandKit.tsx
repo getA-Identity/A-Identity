@@ -120,7 +120,7 @@ function Objects() {
 
 export default function BrandKit() {
   usePageMeta({
-    title: `Brand · ${APP_NAME}`,
+    title: `Brand | ${APP_NAME}`,
     description:
       'The A-Identity brand: the logo files, the owl in every pose, the token, the ring, six objects, three films, colours, type and motion, each with its file and its rule.',
     canonical: 'https://a-identity.xyz/brand',

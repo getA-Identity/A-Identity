@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useInView, useReducedMotion } from 'framer-motion'
 import { nth } from '../site/Band'
 import { type GateState } from '../site/Gate'
+import { useOnStage } from '../site/useOnStage'
 import { DisplayHeading } from '../ui/display'
-import { driven } from '../../lib/motion'
+import { driven, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import GateFloor from './GateFloor'
 import { type Story } from './stories'
@@ -15,7 +15,7 @@ import { type Story } from './stories'
  * it plays by itself, rests on its ending for five seconds and starts again. A beat that is
  * pressed stays, until the visitor leaves the floor and comes back. The beats are printed in full
  * from the start, so nobody has to press or wait to read them. For a visitor who asked for less
- * motion nothing plays by itself.
+ * motion nothing plays by itself: the scene stands on its ending.
  */
 const LOOK_AT = 1400
 const ANSWER_AT = 3800
@@ -26,12 +26,15 @@ export default function StoryGate({ story }: { story: Story }) {
   /** True from a press until the floor is out of view: the scene waits, and the ending is said aloud. */
   const [held, setHeld] = useState(false)
   const list = useRef<HTMLOListElement>(null)
-  const seen = useInView(list, { amount: 0.4 })
+  const seen = useOnStage(list, 0.4)
   const reduced = useReducedMotion() ?? false
 
   useEffect(() => {
     if (!seen) setHeld(false)
   }, [seen])
+  useEffect(() => {
+    if (reduced) setAt(2)
+  }, [reduced])
   useEffect(() => {
     if (!seen || held || reduced || driven()) return
     let timers: number[] = []
@@ -48,7 +51,7 @@ export default function StoryGate({ story }: { story: Story }) {
     <GateFloor
       tone="ink"
       state={state}
-      words={at === 2 ? story.end.words : undefined}
+      words={at === 0 ? story.asks : at === 2 ? story.end.words : undefined}
       head={
         <>
           <DisplayHeading>Watch it happen.</DisplayHeading>

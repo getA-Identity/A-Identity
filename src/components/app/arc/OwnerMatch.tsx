@@ -28,7 +28,7 @@ export default function OwnerMatch({
     return (
       <p className={SAY}>
         {ownerIsRetired
-          ? "The owner of this vault is a retired address: it is not A-Identity's, and A-Identity does not vouch for it, so nobody can act on this vault here. Reading it needs no wallet."
+          ? 'The owner of this vault is a retired address, so nobody can act on it here. Reading it needs no wallet.'
           : ownerIsOurKey
             ? 'The owner of this vault is one of our own keys, so no visitor can act on it here. Reading it needs no wallet.'
             : 'Connect your wallet above to see whether you own this vault. Reading it needs no wallet.'}

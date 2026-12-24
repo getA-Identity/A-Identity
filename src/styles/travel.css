@@ -1,0 +1,37 @@
+/*
+ * From one page to the next along the rail (site/usePageTravel.ts).
+ *
+ * The browser holds a picture of the old page and shows the new one live. The new one comes in
+ * from the side the visitor is going to and pushes the old one out; the bar and the round button
+ * in the corner belong to both pages, so they stay. --way is 1 forward and -1 back.
+ *
+ * The veil behind the open menu is a picture of its own and only on the old side, so that it fades
+ * out over both pages. Its blur is left out: the browser would lay that over them, menu or not.
+ */
+html[data-travel='page']::view-transition { background: var(--background); }
+html[data-travel='page']::view-transition-group(root) { animation: none; }
+html[data-travel='page']::view-transition-image-pair(root) { isolation: auto; }
+html[data-travel='page']::view-transition-old(root),
+html[data-travel='page']::view-transition-new(root) { mix-blend-mode: normal; height: 100%; animation: 620ms cubic-bezier(0.55, 0, 0.1, 1) both; }
+html[data-travel='page']::view-transition-old(root) { animation-name: travel-out; }
+html[data-travel='page']::view-transition-new(root) { animation-name: travel-in; }
+html[data-travel='page'] .bar { view-transition-name: site-bar; }
+html[data-travel='page'] .bar-scrim { view-transition-name: site-veil; }
+html[data-travel='page'][data-leg='in'] .bar-scrim { display: none; }
+html[data-travel='page'] [data-corner] { view-transition-name: site-corner; }
+html[data-travel='page']::view-transition-group(site-bar) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); z-index: 2; }
+html[data-travel='page']::view-transition-old(site-bar),
+html[data-travel='page']::view-transition-new(site-bar) { animation-duration: 260ms; height: 100%; object-fit: none; object-position: top; overflow: clip; }
+html[data-travel='page']::view-transition-group(site-corner),
+html[data-travel='page']::view-transition-group(site-veil) { z-index: 1; }
+
+/* Only the name goes: the picture inside takes its length and its end from this box. */
+html[data-travel='page']::view-transition-group(site-veil) { animation-name: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+@keyframes travel-out { to { transform: translateX(calc(var(--way, 1) * -100%)); } }
+@keyframes travel-in { from { transform: translateX(calc(var(--way, 1) * 100%)); } }
+
+@media (max-width: 639px) {
+  html[data-travel='page']::view-transition-old(root),
+  html[data-travel='page']::view-transition-new(root) { animation-duration: 480ms; }
+}

@@ -20,23 +20,35 @@ type Cmd = {
   id: string
   label: string
   hint: string
-  to: string
   keywords: string
+  /** Where it goes, or what it does. */
+  to?: string
+  run?: () => void
 }
 
-const COMMANDS: Cmd[] = [
+/** Things to do, each on the screen where it is done. The screens themselves come from the menu. */
+const TASKS: Cmd[] = [
   { id: 'pay', label: 'New payment', hint: 'Payments', to: '/app/settlements', keywords: 'pay send transfer usdc payment new' },
   { id: 'approve', label: 'Review what is waiting', hint: 'Payments', to: '/app/settlements', keywords: 'approve pending queue waiting review' },
   { id: 'limits', label: 'Change limits', hint: 'Limits', to: '/app/permissions', keywords: 'limit cap permission policy allow spend daily' },
   { id: 'freeze', label: 'Freeze all activity', hint: 'Limits', to: '/app/permissions', keywords: 'freeze stop pause halt emergency panic' },
-  { id: 'overview', label: 'Overview', hint: 'Screen', to: '/app', keywords: 'home dashboard overview status' },
-  { id: 'checks', label: 'Checks my agent paid for', hint: 'Checks', to: '/app/checks', keywords: 'checks receipts algorand paid verify risk history' },
-  { id: 'identity', label: 'Agent ID', hint: 'Screen', to: '/app/agent-id', keywords: 'identity passport erc-8004 kya register verify reputation' },
-  { id: 'wallet', label: 'Wallet', hint: 'Screen', to: '/app/wallet', keywords: 'wallet balance usdc fund faucet' },
-  { id: 'market', label: 'Marketplace', hint: 'Screen', to: '/app/marketplace', keywords: 'marketplace hire agent worker' },
-  { id: 'profile', label: 'Your profile', hint: 'Screen', to: '/app/profile', keywords: 'profile account photo avatar picture me you' },
-  { id: 'earnings', label: 'Earnings', hint: 'Screen', to: '/app/earnings', keywords: 'earnings revenue paid jobs gateway' },
 ]
+
+/** Other words people type for a screen, by its address. A screen without a line here is still
+ *  found by its name. */
+const ALSO: Record<string, string> = {
+  '/app': 'home dashboard overview status start',
+  '/app/checks': 'checks receipts algorand paid verify risk history',
+  '/app/agent-id': 'identity passport erc-8004 kya register verify reputation score picture',
+  '/app/permissions': 'rules cap permission policy decisions spend daily',
+  '/app/marketplace': 'marketplace hire agent worker ranking',
+  '/app/wallet': 'balance usdc fund faucet address money',
+  '/app/settlements': 'pay send transfer receipts settlements history',
+  '/app/earnings': 'revenue income paid jobs gateway',
+  '/app/vault/stellar': 'locked box freeze withdraw owner',
+  '/app/vault/arc': 'locked box freeze withdraw owner',
+  '/app/profile': 'account photo avatar picture me you wallets sign in',
+}
 
 /** An agent id (#849980, eip155:...), or a 0x wallet address. */
 function looksLikeAgent(q: string): boolean {
@@ -44,12 +56,39 @@ function looksLikeAgent(q: string): boolean {
   return /^#?\d{3,}$/.test(s) || /^0x[0-9a-fA-F]{6,}$/.test(s) || /^eip155:/.test(s)
 }
 
-export default function CommandBar({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function CommandBar({
+  open,
+  onClose,
+  pages,
+  onTour,
+  onLogout,
+}: {
+  open: boolean
+  onClose: () => void
+  /** The screens of the menu, by the names they have there. */
+  pages: readonly { to: string; label: string }[]
+  /** Shows the open screen around. Left out on a screen without a tour. */
+  onTour?: () => void
+  /** Left out when nobody is signed in. */
+  onLogout?: () => void
+}) {
   const navigate = useNavigate()
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+
+  const commands = useMemo<Cmd[]>(
+    () => [
+      ...TASKS,
+      ...pages.map((p) => ({ id: p.to.slice(1).replace(/\W+/g, '-'), label: p.label, hint: 'Screen', to: p.to, keywords: ALSO[p.to] ?? '' })),
+      ...(onTour ? [{ id: 'tour', label: 'Show me around this screen', hint: 'Help', run: onTour, keywords: 'help tour guide how explain' }] : []),
+      { id: 'faq', label: 'Questions and answers', hint: 'Help', to: '/faq', keywords: 'help faq support how' },
+      { id: 'contact', label: 'Write to us', hint: 'Help', to: '/contact', keywords: 'help contact support problem mail' },
+      ...(onLogout ? [{ id: 'logout', label: 'Log out', hint: 'Account', run: onLogout, keywords: 'logout sign out leave exit' }] : []),
+    ],
+    [pages, onTour, onLogout],
+  )
 
   const results = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -62,9 +101,12 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
           keywords: '',
         }]
       : []
-    if (!s) return [...lookup, ...COMMANDS]
-    return [...lookup, ...COMMANDS.filter((c) => `${c.label} ${c.hint} ${c.keywords}`.toLowerCase().includes(s))]
-  }, [q])
+    if (!s) return [...lookup, ...commands]
+    const found = commands.filter((c) => `${c.label} ${c.hint} ${c.keywords}`.toLowerCase().includes(s))
+    // What is called that comes before what only has to do with it.
+    const named = (c: Cmd) => (c.label.toLowerCase().includes(s) ? 0 : 1)
+    return [...lookup, ...found.sort((a, b) => named(a) - named(b))]
+  }, [q, commands])
 
   useEffect(() => setActive(0), [q])
 
@@ -85,7 +127,8 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
     (c: Cmd | undefined) => {
       if (!c) return
       onClose()
-      navigate(c.to)
+      if (c.run) c.run()
+      else if (c.to) navigate(c.to)
     },
     [navigate, onClose],
   )
@@ -138,7 +181,7 @@ export default function CommandBar({ open, onClose }: { open: boolean; onClose: 
         </div>
 
         <ul ref={listRef} id="command-list" role="listbox" aria-label="Where to go" className="max-h-[56vh] overflow-y-auto overscroll-contain p-2.5">
-          {results.length === 0 && <li className="px-4 py-8 text-center text-body text-foreground/75">Nothing matches that. Try "pay", "limits" or an agent's number.</li>}
+          {results.length === 0 && <li className="px-4 py-8 text-center text-body text-foreground/75">Nothing matches that. Try "pay", "vault", "help" or an agent's number.</li>}
           {results.map((c, i) => (
             <li
               key={c.id}

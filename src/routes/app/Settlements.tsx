@@ -2,9 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNo
 import { Link } from 'react-router-dom'
 import { authHeaders } from '../../store/auth'
 
-import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { apiFetch, readJson, explainError } from '../../lib/api'
-import { fetchPlatformAgents } from '../../lib/platformAgents'
+import { fetchPlatformAgents, noteRead } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { cn } from '../../lib/utils'
 import { type Chain, type ChainId } from '../../lib/chains'
@@ -12,6 +11,7 @@ import { chainLabel, isUnconfirmed, receiptChain, settlementOpen, walletNetwork 
 import { useSelectedAgent } from '../../store/agent'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
+import AgentsUnread from '../../components/app/agent/AgentsUnread'
 import { DEMO_DETAILS } from '../../components/app/settlements/details'
 import { Fold } from '../../components/site/Fold'
 import ChainLogo from '../../components/app/ChainLogo'
@@ -68,6 +68,11 @@ export default function Settlements() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  /** The payments of this agent were read at least once. Without it an empty list means nothing. */
+  const [read, setRead] = useState(false)
+  /** The list of agents did not come back. That is not an account without one. */
+  const [unread, setUnread] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const [tab, setTab] = useState<Tab>('payments')
   // Which chain's receipts the finished list shows. The choices are built from the chains the
   // rows themselves settled on.
@@ -76,19 +81,22 @@ export default function Settlements() {
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState<{ amount: string; payee: string } | null>(null)
 
-  useEffect(() => {
-    ;(async () => {
-      try {
-        const data = await fetchPlatformAgents<Agent>()
-        setAgents(data.agents)
-        syncRoster(data.agents.map((a) => a.id), pickPrimaryAgent(data.agents)?.id)
-        if (!data.agents.length) setLoading(false)
-      } catch {
-        setError(BACKEND_UNREACHABLE)
-        setLoading(false)
-      }
-    })()
+  const loadAgents = useCallback(async () => {
+    try {
+      const data = await fetchPlatformAgents<Agent>()
+      setAgents(data.agents)
+      setUnread(false)
+      syncRoster(data.agents.map((a) => a.id), pickPrimaryAgent(data.agents)?.id)
+      if (!data.agents.length) setLoading(false)
+    } catch {
+      setUnread(true)
+      setLoading(false)
+    }
   }, [syncRoster])
+
+  useEffect(() => {
+    void loadAgents()
+  }, [loadAgents])
 
   // `isActive` guards setState so a late response for a previously-selected agent can't
   // overwrite the settlements now shown for a different one.
@@ -107,9 +115,9 @@ export default function Settlements() {
       const sorted = [...data.instructions].sort(
         (a, b) => rank(a.status) - rank(b.status) || b.createdAt.localeCompare(a.createdAt),
       )
-      if (isActive()) { setItems(sorted); setError(null) }
+      if (isActive()) { setItems(sorted); setRead(true); setError(null); noteRead('payments', true) }
     } catch {
-      if (isActive()) setError('Could not load the payments.')
+      if (isActive()) { setError('The payments of this agent could not be read. What waits for you still waits.'); noteRead('payments', false) }
     } finally {
       if (isActive()) setLoading(false)
     }
@@ -117,9 +125,22 @@ export default function Settlements() {
 
   useEffect(() => {
     let active = true
-    if (agentId) load(agentId, () => active)
+    // Never one agent's payments under another one's name.
+    setItems([])
+    setRead(false)
+    if (agentId) {
+      setLoading(true)
+      load(agentId, () => active)
+    }
     return () => { active = false }
   }, [agentId, load])
+
+  const retry = async () => {
+    setRetrying(true)
+    await loadAgents()
+    if (agentId) await load(agentId)
+    setRetrying(false)
+  }
 
   const createPayment = async () => {
     if (!agentId) return
@@ -326,12 +347,23 @@ export default function Settlements() {
       description="Every payment goes through your limits before any money moves. Each one says what really happened to it."
       actions={<AgentSelect agents={agents} inline />}
     >
-      {error && <Notice tone="careful" role="alert">{error}</Notice>}
+      {error && !(unread && tab === 'payments') && (
+        <Notice tone="careful" role="alert" action={!read && !loading ? <Button type="button" variant="secondary" onClick={retry} disabled={retrying}>{retrying ? 'Reading...' : 'Try again'}</Button> : undefined}>
+          {error}
+        </Notice>
+      )}
 
       <TabRow tabs={TABS} active={tab} onSelect={setTab} label="Payments and demonstrations" name="pay" tour="tabs" />
 
       <div id={paneId('pay', tab)} role="tabpanel" aria-labelledby={tabId('pay', tab)}>
-        {tab === 'payments' && !loading && agents.length === 0 && !error && (
+        {tab === 'payments' && unread && agents.length === 0 && <AgentsUnread busy={retrying} onRetry={retry} className="mt-10" />}
+        {tab === 'payments' && loading && agents.length === 0 && !unread && (
+          <div aria-label="Loading the payments" className="grid gap-4 sm:gap-6 xl:grid-cols-12">
+            <Skeleton className="h-[340px] rounded-panel xl:col-span-7" />
+            <Skeleton className="h-[340px] rounded-panel xl:col-span-5" />
+          </div>
+        )}
+        {tab === 'payments' && !loading && agents.length === 0 && !unread && (
           <EmptyState
             title="No agent to pay with."
             className="mt-10"
@@ -382,7 +414,7 @@ export default function Settlements() {
                 </p>
               </Panel>
               <div className="xl:col-span-5">
-                <WaitingRail waiting={pending.map((p) => ({ id: p.id, amount: p.amountUsd * p.count }))} prepared={prepared.length} unconfirmed={unconfirmed.length} loading={loading} />
+                <WaitingRail waiting={pending.map((p) => ({ id: p.id, amount: p.amountUsd * p.count }))} prepared={prepared.length} unconfirmed={unconfirmed.length} loading={loading} unread={!loading && !read} />
               </div>
             </div>
 
@@ -436,7 +468,7 @@ export default function Settlements() {
                 </p>
               )}
 
-              {!loading && items.length === 0 && (
+              {!loading && read && items.length === 0 && (
                 <EmptyState title="No payments yet." className="mt-12">
                   Make one above and see what your limits say to it.
                 </EmptyState>

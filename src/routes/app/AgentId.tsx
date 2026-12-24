@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { useAgentReputation, useMcpHealth, useResolveAgent } from '../../hooks/useMcp'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { CHAIN_BY_ID } from '../../lib/chains'
-import { fetchPlatformAgents, subscribePlatformAgents } from '../../lib/platformAgents'
+import { fetchPlatformAgents, noteRead, subscribePlatformAgents } from '../../lib/platformAgents'
 import { kyaPresentation, type KyaStatus } from '../../lib/kya'
 import { apiFetch } from '../../lib/api'
 import { useSelectedAgent } from '../../store/agent'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
+import AgentsUnread from '../../components/app/agent/AgentsUnread'
 import AvatarCard from '../../components/app/agent/AvatarCard'
 import Passport from '../../components/app/agent/Passport'
 import PassportPicture from '../../components/app/agent/PassportPicture'
@@ -53,8 +54,11 @@ type RealAgent = {
 
 export default function AgentId() {
   const [showReg, setShowReg] = useState(false)
+  /** Where the form stood when it was opened. It stays there until it is closed: moving it would
+   *  throw away what was typed, or the private key that is shown only once. */
+  const [openedOnTop, setOpenedOnTop] = useState(false)
 
-  const mcpOnline = useMcpHealth() === 'online'
+  const health = useMcpHealth()
 
   // The user's first real agent (from the platform), when available. Drives the
   // identity card below; falls back to the live example agent (#849980) only when there are none.
@@ -64,6 +68,8 @@ export default function AgentId() {
   const syncRoster = useSelectedAgent((s) => s.syncRoster)
   const [realAgent, setRealAgent] = useState<RealAgent | null>(null)
   const [realChecked, setRealChecked] = useState(false)
+  /** The last read of the list failed. Then nobody knows whether there is an agent. */
+  const [failed, setFailed] = useState(false)
   const [realRep, setRealRep] = useState<{
     score: number
     breakdown: { settlement: number; validation: number; tenure: number }
@@ -79,17 +85,26 @@ export default function AgentId() {
     try {
       const list = await fetchPlatformAgents<RealAgent>({ force: opts.force })
       setAgents(list.agents)
+      setFailed(false)
       if (opts.select && list.agents.some((a) => a.id === opts.select)) {
         setSelectedId(opts.select)
       } else {
         syncRoster(list.agents.map((a) => a.id), pickPrimaryAgent(list.agents)?.id)
       }
     } catch {
-      /* keep the fallbacks */
+      // Not the same as an empty list: the example must not stand in for an agent we failed to read.
+      setFailed(true)
     } finally {
       setRealChecked(true)
     }
   }, [setSelectedId, syncRoster])
+
+  const [retrying, setRetrying] = useState(false)
+  const retry = async () => {
+    setRetrying(true)
+    await loadAgents({ force: true })
+    setRetrying(false)
+  }
 
   useEffect(() => {
     loadAgents()
@@ -110,9 +125,13 @@ export default function AgentId() {
     ;(async () => {
       try {
         const rep = await apiFetch(`/api/agents/reputation?agentId=${a.id}`).then((r) => r.json())
-        if (!cancelled && rep && !('error' in rep)) setRealRep({ score: rep.score, breakdown: rep.breakdown })
+        if (cancelled) return
+        const ok = typeof rep?.score === 'number' && Boolean(rep.breakdown)
+        noteRead('score', ok)
+        if (ok) setRealRep({ score: rep.score, breakdown: rep.breakdown })
       } catch {
-        /* leave reputation null */
+        // The score stays unknown, and the page says so.
+        if (!cancelled) noteRead('score', false)
       } finally {
         if (!cancelled) setRepSettled(true)
       }
@@ -125,18 +144,23 @@ export default function AgentId() {
   // Only resolve the live example agent (#849980, a real ERC-8004 token read on-chain) as a
   // fallback, and only once we've confirmed the account has no real agent. Avoids two throwaway
   // requests on every mount when a real agent already exists.
-  const useExampleFallback = realChecked && !realAgent
-  const { agent: liveAgent, source } = useResolveAgent(DEMO_AGENT_ID, useExampleFallback)
-  const { reputation: liveRep, loading: repLoading } = useAgentReputation(DEMO_AGENT_ID, useExampleFallback)
+  const isSample = realChecked && !failed && agents.length === 0
+  const { agent: liveAgent, source, loading: exampleLoading, error: exampleError } = useResolveAgent(DEMO_AGENT_ID, isSample)
+  const { reputation: liveRep, loading: repLoading } = useAgentReputation(DEMO_AGENT_ID, isSample)
 
   // Real reputation when available; no fabricated fallback (show '-' if we have none).
   // The cards were stuck on skeletons for real agents: `repLoading` belongs to the
   // sample fallback hook, which never runs when a real agent exists.
   const scoreLoading = realAgent ? !repSettled : repLoading || !realChecked
-  const score = realRep?.score ?? liveRep?.score ?? null
-  const breakdown = realRep?.breakdown ?? liveRep?.breakdown ?? { settlement: 0, validation: 0, tenure: 0 }
+  // One or the other, never mixed: the example's score is not a stand-in for one we could not read.
+  const rep = isSample ? liveRep : realRep
+  const score = rep?.score ?? null
+  const breakdown = rep?.breakdown ?? { settlement: 0, validation: 0, tenure: 0 }
 
   // Identity-card fields: prefer the real agent, else the live example resolve / placeholders.
+  /** Nothing is known about this account's agents, so nothing is said about them. */
+  const unread = failed && agents.length === 0
+  const reading = isSample ? exampleLoading || (!liveAgent && !exampleError) : !realAgent
   const agentName = realAgent?.name ?? `${liveAgent?.domain?.split('.')[0] || 'Example'} Agent`
   const agentIdLabel = realAgent?.onchainAgentId
     ? `Public ID ${realAgent.onchainAgentId}`
@@ -155,20 +179,21 @@ export default function AgentId() {
   const networkLabel = `${CHAIN_BY_ID.arc.shortName}, ${CHAIN_BY_ID.arc.testnet ? 'test money' : 'real money'}`
   // Honest progress: only a REAL agent advances the stepper. The illustrative sample
   // (shown when the account has no agent yet) sits at stage 0: the user hasn't
-  // registered anything, so nothing is "done".
+  // registered anything, so nothing is "done". A registered agent with a proven wallet has
+  // nothing left to do: all three are done and the token has left the rail.
   const stageIndex = !realAgent
     ? 0
     : realAgent.onchain === 'registered' && realAgent.kya === 'verified'
-      ? 2
+      ? STAGES.length
       : realAgent.kya === 'verified' || realAgent.onchain === 'registered'
         ? 1
         : 0
-  // The passport is the user's own agent when there is one. Otherwise it is a REAL example agent,
-  // resolved live from Arc's ERC-8004 registry and named as an example.
-  const isSample = realChecked && !realAgent
-
   const owner = realAgent?.name ?? 'the example agent'
-  const sourceWord = !mcpOnline ? 'Offline' : realAgent ? 'Live' : 'Example'
+  const live = Boolean(realAgent) && !failed && health !== 'offline' && health !== 'waking'
+  const registerOnTop = showReg ? openedOnTop : isSample
+  // Nobody is asked to register before we know whether there is an agent already.
+  const mayRegister = showReg || (realChecked && !unread)
+  const sourceWord = isSample ? 'Example' : live ? 'Live' : 'Read earlier'
 
   const register = (
     <Panel data-tour="register" id="register" tone={showReg ? 'default' : 'violet'} className="rise">
@@ -181,7 +206,7 @@ export default function AgentId() {
             Give it a name, limits and a wallet. Its public ID is written on Arc, where anyone can see it, only after you approve that.
           </p>
         </div>
-        <Button type="button" size={showReg ? 'default' : 'lg'} variant={showReg ? 'outline' : 'default'} aria-expanded={showReg} onClick={() => setShowReg((v) => !v)}>
+        <Button type="button" size={showReg ? 'default' : 'lg'} variant={showReg ? 'outline' : 'default'} aria-expanded={showReg} onClick={() => { setOpenedOnTop(isSample); setShowReg((v) => !v) }}>
           {showReg ? 'Cancel' : 'New agent'}
         </Button>
       </div>
@@ -196,40 +221,49 @@ export default function AgentId() {
       description="Who your agent is, on a public list. Anyone who is about to pay it can look it up and see who holds it."
       actions={agents.length > 1 ? <AgentSelect agents={agents} /> : undefined}
     >
-      {isSample && (
-        <Notice title="This is a real example agent, not yours">
-          Public ID 849980 on Arc, with test money, read live just now. A-Identity registered it and holds it. You have no agent yet. Register one below and it gets a passport of its own.
+      {unread && <AgentsUnread busy={retrying} onRetry={retry} />}
+      {failed && agents.length > 0 && (
+        <Notice tone="careful" role="alert" title="Your agents could not be read again" action={<Button type="button" variant="secondary" onClick={retry} disabled={retrying}>{retrying ? 'Reading...' : 'Try again'}</Button>}>
+          What you see here is from the last time they were read.
         </Notice>
       )}
 
-      <Passport
-        tour="passport"
-        name={agentName}
-        id={realChecked ? <span className="break-all">{agentIdLabel}</span> : <Skeleton className="h-5 w-44" />}
-        tags={
-          <>
-            <Tag tone={kya.tone === 'ok' ? 'live' : kya.tone === 'danger' ? 'stop' : 'onInk'} className="gap-1.5">
-              <kya.Icon size={16} aria-hidden="true" />
-              {kya.label}
-            </Tag>
-            <Tag tone={mcpOnline && realAgent ? 'live' : 'onInk'}>{sourceWord}</Tag>
-          </>
-        }
-        about={proved ? `${kya.detail} Checked on ${proved}.` : kya.detail}
-        picture={<PassportPicture src={realAgent?.logoUrl} verdict={kya.verdict} />}
-        facts={[
-          ['Category', category],
-          ['Registered', realChecked ? registeredLabel : null],
-          ['Network', networkLabel],
-          ['Registered by', 'A-Identity'],
-        ]}
-      />
+      {isSample && (
+        <Notice title="This is a real example agent, not yours">
+          Public ID 849980 on Arc, with test money{liveAgent ? ', read live just now' : exampleError ? '. It could not be read right now' : ''}. A-Identity registered it and holds it. You have no agent yet. Register one below and it gets a passport of its own.
+        </Notice>
+      )}
 
-      {isSample && register}
+      {!unread && !(isSample && exampleError && !liveAgent) && (
+        <Passport
+          tour="passport"
+          name={reading ? <Skeleton className="h-12 w-64 max-w-full" /> : agentName}
+          id={reading ? <Skeleton className="h-5 w-44" /> : <span className="break-all">{agentIdLabel}</span>}
+          tags={reading ? <Skeleton className="h-7 w-40 rounded-full" /> : (
+            <>
+              <Tag tone={kya.tone === 'ok' ? 'live' : kya.tone === 'danger' ? 'stop' : 'onInk'} className="gap-1.5">
+                <kya.Icon size={16} aria-hidden="true" />
+                {kya.label}
+              </Tag>
+              <Tag tone={live ? 'live' : 'onInk'}>{sourceWord}</Tag>
+            </>
+          )}
+          about={reading ? 'Reading who this agent is.' : proved ? `${kya.detail} Checked on ${proved}.` : kya.detail}
+          picture={<PassportPicture src={realAgent?.logoUrl} verdict={kya.verdict} />}
+          facts={[
+            ['Category', reading ? null : category],
+            ['Registered', reading ? null : registeredLabel],
+            ['Network', networkLabel],
+            ['Registered by', 'A-Identity'],
+          ]}
+        />
+      )}
 
-      <Reputation score={score} breakdown={breakdown} loading={scoreLoading} missing={`The score of ${owner} did not load. Reload the page to try again.`} />
+      {registerOnTop && mayRegister && register}
 
-      <div className={realAgent ? 'grid gap-[var(--gap)] xl:grid-cols-2' : ''}>
+      {!unread && <Reputation score={score} breakdown={breakdown} loading={scoreLoading} missing={`The score of ${owner} did not load. Reload the page to try again.`} />}
+
+      {!unread && <div className={realAgent ? 'grid gap-[var(--gap)] xl:grid-cols-2' : ''}>
         <Panel data-tour="stages" className="rise">
           <DisplayHeading size="title" as="h2">
             Registration
@@ -241,10 +275,11 @@ export default function AgentId() {
             steps={STAGES.map(({ key, label, desc }, i) => ({
               id: `stage-${key}`,
               title: label,
-              state: i < stageIndex ? 'done' : i === stageIndex ? 'now' : 'next',
+              state: !realChecked ? 'next' : i < stageIndex ? 'done' : i === stageIndex ? 'now' : 'next',
               children: desc,
             }))}
           />
+          {stageIndex === STAGES.length && <p className="mt-6 text-body text-foreground/80">All three are done. Nothing is left to do here.</p>}
         </Panel>
         {/* Only for an agent you own: the example has no owner here, so nothing to change. */}
         {realAgent && (
@@ -257,9 +292,9 @@ export default function AgentId() {
             onChanged={() => loadAgents({ force: true, select: realAgent.id })}
           />
         )}
-      </div>
+      </div>}
 
-      {!isSample && register}
+      {!registerOnTop && mayRegister && register}
 
       {(realAgent?.onchainAgentId || liveAgent) && (
         <p data-dev className="max-w-[80ch] text-small text-foreground/75">

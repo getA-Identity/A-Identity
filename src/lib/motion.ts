@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 /**
  * The site's motion, in one place.
  *
@@ -24,3 +26,22 @@ export const DUR = { quick: 0.15, base: 0.24, block: 0.6, scene: 0.9 } as const
  * effect, never while rendering: the first render has to match the saved page.
  */
 export const driven = () => typeof navigator !== 'undefined' && navigator.webdriver === true
+
+const LESS = '(prefers-reduced-motion: reduce)'
+const watchLess = (tell: () => void) => {
+  const q = window.matchMedia(LESS)
+  q.addEventListener('change', tell)
+  return () => q.removeEventListener('change', tell)
+}
+
+/**
+ * True while the visitor's device asks for less motion. Use this one, not framer-motion's: that
+ * one already knows the answer in the first render, where a saved page still shows the scene as
+ * everybody gets it, and React then threw the saved page away. This one says false once and
+ * the truth before anything is painted.
+ */
+const lessNow = () => window.matchMedia(LESS).matches
+export const useReducedMotion = () => useSyncExternalStore(watchLess, lessNow, () => false)
+
+/** How a jump inside a page moves: a short ride, or at once for a visitor who asked for less motion. */
+export const ride = (): ScrollBehavior => (lessNow() ? 'instant' : 'smooth')

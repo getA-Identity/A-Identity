@@ -6,7 +6,7 @@
  * network whose log did not answer has no count, never a zero.
  */
 import { CHAINS, type ChainId } from '../../lib/chains'
-import { SETTLEMENT_LOGS, type LogKey, type LogResults } from '../../lib/settlement-logs'
+import { type LogKey, type LogResults } from '../../lib/settlement-logs'
 import { SPLIT_RAILS, type NetworkSplit } from '../../lib/settlement-networks'
 
 /** The page of each network, so a block is a link before the rail index has answered. */
@@ -44,8 +44,6 @@ export type Tower = {
 type Reads = { logs: LogResults; split: NetworkSplit | null; railsAsked: boolean; pages?: { slug: string; chains: string[] }[] | null }
 
 export function towersOf({ logs, split, railsAsked, pages }: Reads): Tower[] {
-  // Until one log has answered there is no telling a slow start from a log that is silent.
-  const anyAnswer = split !== null || SETTLEMENT_LOGS.some((s) => logs[s.key]?.status === 'ok')
   const towers = CHAINS.filter((c) => c.status === 'live' && !c.testnet).map((c): Tower => {
     const base = {
       chain: c.id,
@@ -60,11 +58,11 @@ export function towersOf({ logs, split, railsAsked, pages }: Reads): Tower[] {
     if (own) {
       const r = logs[own]
       if (!r) return { ...base, state: 'wait' }
-      if (r.status === 'failed') return { ...base, state: anyAnswer ? 'none' : 'wait' }
+      if (r.status === 'failed') return { ...base, state: 'none' }
       const { count, internal, cappedAt } = r.read
       return { ...base, state: 'ok', count, external: internal === null ? null : count - internal, cappedAt }
     }
-    if (!split) return { ...base, state: railsAsked && anyAnswer ? 'none' : 'wait' }
+    if (!split) return { ...base, state: railsAsked ? 'none' : 'wait' }
     const readable = SPLIT_RAILS.filter((rail) => split.logs[rail].readable)
     if (readable.length === 0) return { ...base, state: 'none' }
     const cells = split.rows.filter((r) => r.chain === c.id).flatMap((r) => readable.map((rail) => r.byRail[rail]))

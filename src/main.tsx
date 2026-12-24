@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import ErrorBoundary from './components/layout/ErrorBoundary'
 import { ThemeProvider } from './components/ThemeProvider'
+import { driven } from './lib/motion'
 import './index.css'
 
 const root = document.getElementById('root')!
@@ -51,4 +52,20 @@ if (root.firstElementChild) {
   void App.load(window.location.pathname).then(takeOver, takeOver)
 } else {
   ReactDOM.createRoot(root).render(app)
+}
+
+/**
+ * This page as React draws it before anything has run, for scripts/prerender.mjs. Only this can be
+ * taken over: it carries the marks React leaves between its parts, and nothing an effect or an
+ * answer from the network has added since. The build used to copy the finished page instead, so
+ * React found a difference on every address, emptied the page and drew it a second time.
+ * Only a browser that a program drives gets the function, and no visitor loads the file behind it.
+ */
+if (driven()) {
+  Object.assign(window, {
+    firstRender: async () => {
+      const [{ renderToString }] = await Promise.all([import('react-dom/server'), App.load(window.location.pathname)])
+      return renderToString(app)
+    },
+  })
 }

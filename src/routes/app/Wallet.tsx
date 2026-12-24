@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { RefreshCw } from 'lucide-react'
-import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { apiFetch, readJson, explainError } from '../../lib/api'
 import { authHeaders } from '../../store/auth'
-import { fetchPlatformAgents, subscribePlatformAgents } from '../../lib/platformAgents'
+import { fetchPlatformAgents, noteRead, subscribePlatformAgents } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { short } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { paymentWord, walletNetwork, type OpenMarks } from '../../lib/payment-words'
 import { CircleWalletPanel } from '../../components/app/WalletPanels'
 import AgentSelect from '../../components/app/AgentSelect'
+import AgentsUnread from '../../components/app/agent/AgentsUnread'
 import AppPage from '../../components/app/AppPage'
+import { amount, usdc } from '../../components/app/money'
 import { plainNote } from '../../components/app/plain'
 import Freshness from '../../components/app/Freshness'
 import TextLink from '../../components/app/TextLink'
 import { CopyButton } from '../../components/site/CopyButton'
 import { EmptyState } from '../../components/site/EmptyState'
-import { Notice } from '../../components/site/Notice'
 import { Rail } from '../../components/site/Rail'
 import { RollingNumber } from '../../components/site/RollingNumber'
 import { Tag } from '../../components/site/Tag'
@@ -54,6 +54,9 @@ const TOKEN_ICON: Record<string, string> = {
   EURC: '/tokens/eurc.svg',
 }
 
+/** A USDC amount without its unit, where the coin and its name stand beside it. */
+const figure = (n: number) => usdc(n).replace(/ USDC$/, '')
+
 function TokenIcon({ symbol, size = 22 }: { symbol: string; size?: number }) {
   const src = TOKEN_ICON[symbol]
   // No silent fallback shape: an unknown symbol renders nothing rather than a
@@ -81,8 +84,12 @@ export default function Wallet() {
   const [gw, setGw] = useState<Gateway | null>(null)
   const [txs, setTxs] = useState<Instruction[]>([])
   const [txsLoaded, setTxsLoaded] = useState(false)
+  /** The payments did not come back, which is not the same as having none. */
+  const [txsFailed, setTxsFailed] = useState(false)
   const [loadingBal, setLoadingBal] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  /** The list of agents did not come back. That is not an account without one. */
+  const [unread, setUnread] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [loaded, setLoaded] = useState(false)
   // Whether each read has come back, so a silent source reads "No answer" and not a loading bar
   // that never ends.
@@ -97,9 +104,9 @@ export default function Wallet() {
       const data = await fetchPlatformAgents<Agent>({ force })
       setAgents(data.agents)
       syncRoster(data.agents.map((a) => a.id), pickPrimaryAgent(data.agents)?.id)
-      setError(null)
+      setUnread(false)
     } catch {
-      setError(BACKEND_UNREACHABLE)
+      setUnread(true)
     } finally {
       setLoaded(true)
     }
@@ -111,6 +118,12 @@ export default function Wallet() {
     return subscribePlatformAgents(() => loadAgents(true))
   }, [loadAgents])
 
+  const askAgain = async () => {
+    setAsking(true)
+    await loadAgents(true)
+    setAsking(false)
+  }
+
   const agent = agents.find((a) => a.id === agentId)
 
   // `isActive` guards every setState so a late response for a previously-selected agent
@@ -119,23 +132,34 @@ export default function Wallet() {
     if (!a) return
     // Real recent payments for this agent.
     apiFetch(`/api/instructions?agentId=${a.id}`)
-      .then((r) => r.json())
-      .then((d: { instructions: Instruction[] }) => { if (isActive()) setTxs([...d.instructions].reverse().slice(0, 8)) })
-      .catch(() => { if (isActive()) setTxs([]) })
+      .then(async (r) => {
+        const d = await readJson<{ instructions?: Instruction[] } | null>(r)
+        if (!r.ok || !d || !Array.isArray(d.instructions)) throw new Error('unread')
+        if (!isActive()) return
+        setTxs([...d.instructions].reverse().slice(0, 8))
+        setTxsFailed(false)
+        noteRead('payments', true)
+      })
+      .catch(() => {
+        if (!isActive()) return
+        setTxs([])
+        setTxsFailed(true)
+        noteRead('payments', false)
+      })
       .finally(() => { if (isActive()) setTxsLoaded(true) })
     // Live USDC and EURC balances read from Arc via the treasury read.
     apiFetch(`/api/agents/treasury?agentId=${a.id}`)
-      .then((r) => readJson<{ balances?: AssetBalances; error?: string }>(r))
-      .then((d) => { if (isActive()) setAssets(d.balances ?? null) })
+      .then((r) => readJson<{ balances?: AssetBalances; error?: string } | null>(r))
+      .then((d) => { if (isActive()) setAssets(typeof d?.balances?.usdcUsd === 'number' && typeof d.balances.eurcUsd === 'number' ? d.balances : null) })
       .catch(() => { if (isActive()) setAssets(null) })
       .finally(() => { if (isActive()) setAssetsRead(true) })
     if (a.walletAddress) {
       // Circle Gateway unified balance: the chain-abstracted USDC this wallet can
       // mint on any supported chain. Read live; absent when Gateway has nothing.
       apiFetch(`/api/arc/gateway-balance?address=${a.walletAddress}`)
-        .then((r) => readJson<{ available?: number; pending?: number }>(r))
+        .then((r) => readJson<{ available?: number; pending?: number } | null>(r))
         .then((d) => {
-          if (isActive()) setGw(typeof d.available === 'number' ? { available: d.available, pending: d.pending ?? 0 } : null)
+          if (isActive()) setGw(typeof d?.available === 'number' ? { available: d.available, pending: d.pending ?? 0 } : null)
         })
         .catch(() => { if (isActive()) setGw(null) })
         .finally(() => { if (isActive()) setGwRead(true) })
@@ -143,13 +167,19 @@ export default function Wallet() {
       if (isActive()) setLoadingBal(true)
       try {
         const r = await apiFetch(`/api/wallet-balance?address=${a.walletAddress}`)
-        const b = await readJson<Balance>(r)
+        const b = await readJson<Balance | null>(r)
         if (isActive()) {
-          setBalance(b)
-          setReadAt(b.balance != null ? Date.now() : null)
+          // An answer that is not a number is no answer, and it must never become one.
+          const read = b?.balance != null && b.balance !== '' && Number.isFinite(Number(b.balance))
+          setBalance(read ? b : null)
+          setReadAt(read ? Date.now() : null)
+          noteRead('balance', read)
         }
       } catch {
-        if (isActive()) setBalance(null)
+        if (isActive()) {
+          setBalance(null)
+          noteRead('balance', false)
+        }
       } finally {
         if (isActive()) {
           setLoadingBal(false)
@@ -224,7 +254,7 @@ export default function Wallet() {
       label: 'In a shared balance at Circle',
       value: gw?.available ?? null,
       busy: !gwRead,
-      note: gw && gw.pending > 0 ? `${gw.pending.toFixed(2)} more on its way` : 'It can be paid out on other networks too.',
+      note: gw && gw.pending > 0 ? `${usdc(gw.pending)} more on its way` : 'It can be paid out on other networks too.',
     },
   ]
 
@@ -235,15 +265,11 @@ export default function Wallet() {
       description={`Your agent's own money${net.test ? ', in test USDC' : ''}. The balance is read live, and you set what it may spend in Limits.`}
       actions={<AgentSelect agents={agents} inline />}
     >
-      {error && (
-        <Notice tone="careful" title="The wallet could not be read" role="alert">
-          {error}
-        </Notice>
-      )}
+      {unread && agents.length === 0 && <AgentsUnread busy={asking} onRetry={() => void askAgain()} />}
 
       {!loaded && !agent && <Skeleton className="h-[480px] w-full rounded-panel" />}
 
-      {loaded && agents.length === 0 && !error && (
+      {loaded && agents.length === 0 && !unread && (
         <EmptyState
           title="No agent yet, so no wallet"
           action={
@@ -287,7 +313,7 @@ export default function Wallet() {
                       ) : (
                         <>
                           <span className="text-figure font-semibold tabular-nums">
-                            <RollingNumber value={total.toFixed(2)} />
+                            <RollingNumber value={figure(total)} />
                           </span>
                           <span className="inline-flex items-center gap-2 text-sub font-medium">
                             <TokenIcon symbol="USDC" size={28} /> USDC
@@ -303,7 +329,7 @@ export default function Wallet() {
                       {parts.map((x) => (
                         <div key={x.label} className="grid content-start gap-y-1 border-b border-border py-4 last:border-b-0 sm:border-b-0">
                           <dt className="text-small text-foreground/80">{x.label}</dt>
-                          <dd className="text-sub font-semibold tabular-nums">{x.busy ? <Skeleton className="h-6 w-16" /> : x.value == null ? 'No answer' : x.value.toFixed(2)}</dd>
+                          <dd className="text-sub font-semibold tabular-nums">{x.busy ? <Skeleton className="h-6 w-16" /> : x.value == null ? 'No answer' : usdc(x.value)}</dd>
                           {x.note && <dd className="text-small text-foreground/80">{x.note}</dd>}
                         </div>
                       ))}
@@ -359,7 +385,7 @@ export default function Wallet() {
                           <dt className="flex items-center gap-3 text-body font-medium">
                             <TokenIcon symbol={t} size={28} /> {t}
                           </dt>
-                          <dd className="text-body font-semibold tabular-nums">{v == null ? assetsRead ? <span className="font-normal text-foreground/75">No answer</span> : <Skeleton className="h-6 w-16" /> : `$${v.toFixed(2)}`}</dd>
+                          <dd className="text-body font-semibold tabular-nums">{v == null ? assetsRead ? <span className="font-normal text-foreground/75">No answer</span> : <Skeleton className="h-6 w-16" /> : amount(v, t)}</dd>
                         </div>
                       )
                     })}
@@ -419,15 +445,17 @@ export default function Wallet() {
               <ul className="console-list mt-6">
                 {txs.map((tx) => {
                   const sum = tx.amountUsd * tx.count
+                  // Only what left the wallet gets a minus. A refused or a waiting payment took nothing out of it.
                   const settled = tx.status === 'executed_onchain'
                   // Who, why, what became of it, how much. Two lines on a phone, one from there on.
                   return (
-                    <li key={tx.id} className="grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 xl:grid-cols-[10rem_minmax(0,1fr)_10rem_9rem]">
+                    <li key={tx.id} className="grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1 xl:grid-cols-[10rem_minmax(0,1fr)_10rem_11rem]">
                       <span className="truncate font-mono text-small font-medium" title={tx.payee}>
                         {short(tx.payee)}
                       </span>
-                      <span className="text-right text-body font-semibold tabular-nums xl:order-last">
-                        -{sum < 0.01 ? sum.toFixed(4) : sum.toFixed(2)} <span className="text-small font-normal text-foreground/75">USDC</span>
+                      <span className={cn('text-right text-body tabular-nums xl:order-last', settled ? 'font-semibold' : 'text-foreground/75')}>
+                        {settled && '-'}
+                        {usdc(sum)}
                       </span>
                       <span className="text-small leading-snug text-foreground/75">{plainNote(tx.policyNote)}</span>
                       {settled && tx.explorerUrl ? (
@@ -441,6 +469,8 @@ export default function Wallet() {
                   )
                 })}
               </ul>
+            ) : txsFailed ? (
+              <p className="mt-4 text-body text-foreground/80">The payments could not be read just now. This says nothing about whether there are any. {agent.walletAddress ? 'Press Refresh to ask again.' : 'Reload the page to ask again.'}</p>
             ) : (
               <p className="mt-4 text-body text-foreground/80">No payments yet. Make one in Payments.</p>
             )}

@@ -13,15 +13,18 @@ import {
   FEEDBACK_KINDS,
   FEEDBACK_MESSAGE_MAX,
   FEEDBACK_MESSAGE_MIN,
+  feedbackFloatsOnPhones,
   feedbackMailto,
   hidesFeedbackWidget,
+  onOpenFeedback,
   submitFeedback,
   type FeedbackDraft,
   type FeedbackKind,
 } from '../../lib/feedback'
 
 /**
- * The feedback button in the bottom-right corner of every page, and the dialog it opens.
+ * The feedback button in the bottom-right corner of every page, and the dialog it opens. Under
+ * 768 px the public pages have a line in the menu and in the footer instead (openFeedback).
  *
  * Mounted once in App, inside the router (it reads the location to place itself) and
  * outside the routes, so the console gets it too. It lies over every ground a page has, so it
@@ -50,7 +53,8 @@ export default function FeedbackWidget() {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<FeedbackDraft>(EMPTY)
   const [phase, setPhase] = useState<Phase>({ name: 'idle' })
-  const triggerRef = useRef<HTMLButtonElement>(null)
+  // What opened the dialog, the corner button or a line elsewhere: it gets the focus back.
+  const openerRef = useRef<HTMLElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const firstFieldRef = useRef<HTMLInputElement>(null)
   const messageRef = useRef<HTMLTextAreaElement>(null)
@@ -71,9 +75,15 @@ export default function FeedbackWidget() {
     }
   }, [phase.name])
 
+  const show = useCallback((from: HTMLElement | null) => {
+    openerRef.current = from
+    setOpen(true)
+  }, [])
+  useEffect(() => onOpenFeedback(show), [show])
+
   // Focus on the first field, Tab inside the panel, Escape, no scrolling behind it, and the focus
-  // back on the button at the end.
-  useFocusTrap(open, panelRef, { onClose: close, first: firstFieldRef, back: triggerRef })
+  // back on what opened it at the end.
+  useFocusTrap(open, panelRef, { onClose: close, first: firstFieldRef, back: openerRef })
 
   // React applies autoFocus only to form controls, not to a link, so the fallback's mailto
   // link is focused by hand.
@@ -121,20 +131,20 @@ export default function FeedbackWidget() {
 
   return (
     <>
-      {/* The trigger, bottom right on every page. It sits at z-30, under the z-40 scrims of the
+      {/* The trigger, bottom right. It sits at z-30, under the z-40 scrims of the
           console drawer and the spotlight dialog, so an open overlay covers it; the dialog below
           is z-[70] so it covers them in turn. Hidden in print, because /deck?print=1 is the PDF
           source. */}
       {(cornerShown || open) && (
-      <div className="print:hidden">
+      <div className={cn('print:hidden', !feedbackFloatsOnPhones(pathname) && 'max-md:hidden')}>
         <Button
-          ref={triggerRef}
           type="button"
           variant="inverse"
+          data-corner
           aria-label="Send feedback"
           aria-haspopup="dialog"
           aria-expanded={open}
-          onClick={() => setOpen(true)}
+          onClick={(e) => show(e.currentTarget)}
           className="group fixed right-6 z-30 h-11 min-w-11 gap-0 px-[13px] shadow-[0_0_0_1.5px_rgba(255,255,255,0.42),0_12px_26px_-8px_rgba(10,18,28,0.55)]"
           style={{ bottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
         >

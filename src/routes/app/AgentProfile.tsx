@@ -13,6 +13,7 @@ import ProfileHero from '../../components/app/profile/ProfileHero'
 import { Facts, RecentActivity, Signals } from '../../components/app/profile/Record'
 import Related from '../../components/app/profile/Related'
 import Services from '../../components/app/profile/Services'
+import { hasRecord, type RankedAgent } from '../../components/app/marketplace/types'
 import type { CatalogService, FeedbackData, MarketAgent } from '../../components/app/profile/types'
 import { EmptyState } from '../../components/site/EmptyState'
 import { Fold } from '../../components/site/Fold'
@@ -34,7 +35,10 @@ export default function AgentProfile() {
   const [agent, setAgent] = useState<MarketAgent | null>(null)
   const [allAgents, setAllAgents] = useState<MarketAgent[]>([])
   const [services, setServices] = useState<CatalogService[] | null>(null)
+  const [servicesFailed, setServicesFailed] = useState(false)
+  const [proven, setProven] = useState<ReadonlySet<string>>(new Set())
   const [feedback, setFeedback] = useState<FeedbackData | null>(null)
+  const [feedbackRead, setFeedbackRead] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -54,10 +58,16 @@ export default function AgentProfile() {
 
   useEffect(() => {
     let cancelled = false
+    setServices(null)
+    setServicesFailed(false)
+    setFeedback(null)
+    setFeedbackRead(false)
     ;(async () => {
       try {
         const res = await apiFetch(`/api/marketplace?viewer=${encodeURIComponent(viewer)}&all=1`)
-        const data = (await res.json()) as { agents: MarketAgent[] }
+        const data = (await res.json()) as { agents?: MarketAgent[] } | null
+        // An error has no list in it, and reading one from it took the whole page down.
+        if (!res.ok || !data || !Array.isArray(data.agents)) throw new Error('unread')
         if (cancelled) return
         setAllAgents(data.agents)
         setAgent(data.agents.find((a) => a.id === agentId) ?? null)
@@ -70,20 +80,35 @@ export default function AgentProfile() {
     })()
     // Services and feedback load alongside; each fails soft on its own.
     apiFetch('/api/marketplace/catalog')
-      .then((r) => readJson<{ services?: CatalogService[] }>(r))
-      .then((d) => {
-        if (!cancelled) setServices((d.services ?? []).filter((sv) => sv.agentId === agentId))
+      .then(async (r) => {
+        const d = await readJson<{ services?: CatalogService[] } | null>(r)
+        // "No services" may only be said after a list was read.
+        if (!r.ok || !d || !Array.isArray(d.services)) throw new Error('unread')
+        if (!cancelled) setServices(d.services.filter((sv) => sv.agentId === agentId))
       })
       .catch(() => {
-        if (!cancelled) setServices([])
+        if (!cancelled) setServicesFailed(true)
+      })
+    // Whom to name under "More agents": only the ranked ones with a record, so nobody is sent from
+    // here to a try that never worked or to an agent that is retired.
+    apiFetch('/api/marketplace/leaderboard')
+      .then((r) => readJson<{ agents?: RankedAgent[] } | null>(r))
+      .then((d) => {
+        if (!cancelled && Array.isArray(d?.agents)) setProven(new Set(d.agents.filter((a) => hasRecord(a.reputation?.score, a.tasksDone)).map((a) => a.id)))
+      })
+      .catch(() => {
+        /* no list, no section */
       })
     apiFetch(`/api/marketplace/feedback?agentId=${encodeURIComponent(agentId ?? '')}`)
-      .then((r) => readJson<FeedbackData>(r))
+      .then((r) => readJson<FeedbackData | null>(r))
       .then((d) => {
-        if (!cancelled && typeof d.count === 'number') setFeedback(d)
+        if (!cancelled && typeof d?.count === 'number' && Array.isArray(d.entries)) setFeedback(d)
       })
       .catch(() => {
         /* feedback stays null, and its section says it could not load */
+      })
+      .finally(() => {
+        if (!cancelled) setFeedbackRead(true)
       })
     return () => {
       cancelled = true
@@ -129,7 +154,7 @@ export default function AgentProfile() {
       const fb = await apiFetch(`/api/marketplace/feedback?agentId=${encodeURIComponent(agent.id)}`).then((r) =>
         readJson<FeedbackData>(r),
       )
-      if (typeof fb.count === 'number') setFeedback(fb)
+      if (typeof fb.count === 'number' && Array.isArray(fb.entries)) setFeedback(fb)
     } catch {
       setRateNote('Could not send the rating. Our server may be waking up; try again.')
     } finally {
@@ -156,12 +181,12 @@ export default function AgentProfile() {
       (a.soldCount ?? 0) * 15
     const mine = scoreOf(agent)
     return allAgents
-      .filter((a) => a.id !== agent.id && a.kya === 'verified')
+      .filter((a) => a.id !== agent.id && proven.has(a.id))
       .map((a) => ({ a, diff: Math.abs(scoreOf(a) - mine), sameCat: a.category === agent.category }))
       .sort((x, y) => (x.sameCat === y.sameCat ? x.diff - y.diff : x.sameCat ? -1 : 1))
       .slice(0, 8)
       .map((r) => r.a)
-  }, [allAgents, agent])
+  }, [allAgents, agent, proven])
 
   // Quality signals: every flag derives from a real field, nothing is invented.
   const quality = agent
@@ -169,8 +194,8 @@ export default function AgentProfile() {
         { ok: agent.kya === 'verified', label: 'Controls its wallet: proved', detail: 'It signed for us with that wallet.', miss: 'Not yet: it has not signed with its wallet for us.' },
         { ok: agent.onchain === 'registered', label: 'Has a public ID', detail: 'Written on Arc, where anyone can look it up.', miss: 'Its public ID is not written yet.' },
         { ok: Boolean(agent.walletAddress), label: 'Has a wallet', detail: 'It can be paid on Arc.', miss: 'No wallet: the agent cannot receive payments.' },
-        { ok: (services?.length ?? 0) > 0, label: 'Services listed', detail: 'It can be hired here.', miss: 'No services listed yet.' },
-        { ok: fbCount > 0, label: 'Has ratings', detail: `${fbCount} rating${fbCount === 1 ? '' : 's'} recorded.`, miss: 'Nobody has rated it yet.' },
+        { ok: (services?.length ?? 0) > 0, label: 'Services listed', unread: services == null || servicesFailed, detail: 'It can be hired here.', miss: servicesFailed ? 'The list did not load just now.' : services == null ? 'Reading the list.' : 'No services listed yet.' },
+        { ok: fbCount > 0, label: 'Has ratings', detail: `${fbCount} rating${fbCount === 1 ? '' : 's'} recorded.`, miss: 'No client has rated it yet.' },
         { ok: (rep?.score ?? 0) >= 100, label: 'Score of 100 or more', detail: 'Past the first level.', miss: 'Below the first level.' },
       ]
     : []
@@ -221,7 +246,7 @@ export default function AgentProfile() {
         <>
           <ProfileHero agent={agent} chainInfo={chainInfo} fbAvg={fbAvg} fbCount={fbCount} soldCount={soldCount} toggleFollow={toggleFollow} onHire={openServices} />
 
-          <Services services={services} payments={payments} />
+          <Services services={services} failed={servicesFailed} payments={payments} />
 
           <Reputation
             score={rep?.score ?? null}
@@ -261,6 +286,7 @@ export default function AgentProfile() {
             setMyComment={setMyComment}
             submitRating={submitRating}
             feedback={feedback}
+            read={feedbackRead}
             fbAvg={fbAvg}
             fbCount={fbCount}
             breakdown={agent.feedbackBreakdown}

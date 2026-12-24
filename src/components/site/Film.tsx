@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from 'framer-motion'
 import { cn } from '../../lib/utils'
-import { driven } from '../../lib/motion'
+import { driven, useReducedMotion } from '../../lib/motion'
 
 /**
  * A short silent film that goes round by itself.
  *
- * The poster is the page's own picture until the film is worth loading: nothing is fetched
- * before it is near the screen, and it plays only while it is on screen and the tab is in front.
- * It loops without an end and has no button (founder, 2026-12-24). A visitor whose device asks
- * for less motion gets the poster, a still picture, and the film never starts. WebM first because
- * it is the smaller file, MP4 for the browsers that want it.
+ * Its first picture stands there until the film runs: nothing is fetched before it is near the
+ * screen, and it plays only while it is on screen and the tab is in front. It loops without an end
+ * and has no button (founder, 2026-12-24). A visitor whose device asks for less motion keeps the
+ * still picture, and the film never starts. WebM first because it is the smaller file, MP4 for the
+ * browsers that want it.
  *
- * `first` is for a film in the first screen of a page: its poster is then a picture of its own
- * that the browser fetches before everything else, because the poster of a video element waits
- * in the queue behind every other picture and leaves an empty box meanwhile.
+ * The picture is one of its own and not the poster of the video: a poster is fetched with the page
+ * however far down it stands, in one size for every screen, and in the first screen it waits
+ * behind every other picture. `first` is for a film in the first screen: its picture comes before
+ * everything else.
  */
 export type FilmName = 'owl-idle' | 'gate' | 'track'
 
@@ -50,7 +50,7 @@ export function Film({
 
   useEffect(() => {
     const el = box.current
-    if (!el) return
+    if (!el || driven()) return
     setSmall(!!f.small && window.innerWidth < 900)
     const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && (setNear(true), io.disconnect()), { rootMargin: '400px' })
     io.observe(el)
@@ -79,21 +79,22 @@ export function Film({
   const stem = `/film/${name}${small ? '-960' : ''}`
   return (
     <div ref={box} className={cn('relative', className)}>
-      {first && (
+      <picture className="contents">
+        {f.small && <source media="(max-width: 899px)" srcSet={`/film/${name}-960.webp`} />}
         <img
           src={`/film/${name}.webp`}
           alt=""
           aria-hidden="true"
           width={f.w}
           height={f.h}
-          loading="eager"
-          fetchPriority="high"
-          decoding="sync"
+          loading={first ? 'eager' : 'lazy'}
+          fetchPriority={first ? 'high' : undefined}
+          decoding={first ? 'sync' : 'async'}
           draggable={false}
           className={cn('absolute inset-0 block h-full w-full', videoClassName, on && 'invisible')}
         />
-      )}
-      <video ref={video} key={stem} muted loop playsInline preload="none" poster={first ? undefined : `/film/${name}.webp`} onPlaying={first ? () => setOn(true) : undefined} width={f.w} height={f.h} aria-label={label} className={cn('relative block h-full w-full', videoClassName)}>
+      </picture>
+      <video ref={video} key={stem} muted loop playsInline preload="none" onPlaying={() => setOn(true)} width={f.w} height={f.h} aria-label={label} className={cn('relative block h-full w-full', videoClassName)}>
         {near && (
           <>
             <source src={`${stem}.webm`} type="video/webm" />

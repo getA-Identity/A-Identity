@@ -66,7 +66,7 @@ export const OUR_AGENTS: OnchainAgent[] = [
     note: 'Meridian, our showcase research agent.',
     does: 'A research agent we made as a showcase. Its name is Meridian.',
     mission:
-      "Meridian, the research agent we made as a showcase, was registered on 2026-07-10. It moved to our founder's wallet on 2026-11-17 from an address we gave up. The move cleared the wallet the agent had named as its own, so its identity check of 2026-07-10 is about a wallet it no longer names. The same day we took back the first score we ever gave, 542 of 1000 from 2026-07-22. No score of ours stands for it now.",
+      "Meridian, the research agent we made as a showcase, was registered on 2026-07-10. It moved to our founder's wallet on 2026-11-17 from an address we gave up. The move cleared the wallet the agent had named as its own, so its identity check of 2026-07-10 is about a wallet it no longer names. The same day we took back the first score we ever gave, 542 of 1000 from 2026-07-22. No score of ours stands in public for it now. The score you see when you look it up is worked out live from our own record.",
     technical: 'Arc testnet, eip155:5042002. The identity check is the KYA attestation in the ValidationRegistry; the score was revoked with revokeFeedback.',
     anchor: {
       score: 542,

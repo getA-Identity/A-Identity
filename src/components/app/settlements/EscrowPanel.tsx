@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { apiFetch } from '../../../lib/api'
 import { authHeaders } from '../../../store/auth'
 import { Button } from '../../ui/button'
+import { usdc } from '../money'
 import { Tag } from '../../site/Tag'
 import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
@@ -107,10 +108,10 @@ export default function EscrowPanel() {
         <div aria-live="polite" className="mt-6">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-body">
             <span className="font-medium">
-              Job #{result.jobId}, {result.budgetUsd} USDC
+              Job #{result.jobId}, {usdc(result.budgetUsd)}
             </span>
             <Tag tone={!okOutcome ? 'careful' : refunded ? 'plain' : 'live'}>{STATUS_SAYS[result.status] ?? result.status}</Tag>
-            {refunded && okOutcome && <span className="text-small text-foreground/80">{result.refundedUsd ?? result.budgetUsd} USDC went back to the client.</span>}
+            {refunded && okOutcome && <span className="text-small text-foreground/80">{usdc(result.refundedUsd ?? result.budgetUsd)} went back to the client.</span>}
           </p>
           <DemoLines>
             {LIFECYCLE[outcome].map((name) => {

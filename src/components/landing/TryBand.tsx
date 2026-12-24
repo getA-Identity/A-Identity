@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import { AddressField } from '../site/AddressField'
 import { Film } from '../site/Film'
+import { travelTo } from '../site/usePageTravel'
 import { DisplayHeading } from '../ui/display'
 
 /*
@@ -11,6 +13,9 @@ import { DisplayHeading } from '../ui/display'
  * through. Its left side is empty studio wall, so the field stands there, on the wall's own
  * colour, and the wall is the ground of the whole floor. The form is a plain GET to /check, so
  * it works before any script has arrived; once it has, the page changes without a reload.
+ *
+ * This check does not read past payments, so most addresses a visitor knows get "Be careful".
+ * The hint says so before the press, and the link under it leads to the check that does read them.
  */
 export default function TryBand() {
   const navigate = useNavigate()
@@ -18,7 +23,8 @@ export default function TryBand() {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const q = value.trim()
-    navigate(q ? `/check?q=${encodeURIComponent(q)}` : '/check')
+    const to = q ? `/check?q=${encodeURIComponent(q)}` : '/check'
+    if (!travelTo(to)) navigate(to)
   }
   return (
     <section aria-labelledby="try-title" className="try-band relative w-full overflow-hidden text-ink">
@@ -37,12 +43,19 @@ export default function TryBand() {
               id="try-q"
               action="/check"
               label="Address, agent number or payment link"
-              hint="It reads Arbitrum One. The next page has the other networks."
+              hint="It reads the coin and the public list of agents on Arbitrum One. An address on no list gets Be careful."
               value={value}
               onChange={setValue}
               onSubmit={submit}
               className="mt-8"
             />
+            <Link
+              to="/check/algorand"
+              className="group mt-1 inline-flex min-h-11 items-center gap-2 rounded-md text-small font-medium text-ink underline decoration-1 underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              See a check with a real history
+              <ArrowRight size={16} aria-hidden="true" className="transition-transform duration-200 ease-[var(--ease-enter)] group-hover:translate-x-1 motion-reduce:transition-none" />
+            </Link>
           </div>
         </div>
       </div>

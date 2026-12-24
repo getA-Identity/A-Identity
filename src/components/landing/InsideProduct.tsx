@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useInView } from 'framer-motion'
 import { ArrowRight, Check, Clock } from 'lucide-react'
-import { DUR, EASE_ENTER, driven } from '../../lib/motion'
+import { DUR, EASE_ENTER, driven, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { type Answer } from '../site/Flood'
 import { OwlSwitch, type OwlPose } from '../site/Owl'
@@ -18,7 +18,9 @@ import { DisplayHeading } from '../ui/display'
  * service, a shopping agent, company spending, a tool that builds agents. They are not six
  * audiences with six stories. The dark strip in the middle is our answer and it never moves; the
  * product around it changes, and with it the first half of one sentence. Each product does
- * something different with the same answer, because that part is theirs to decide.
+ * something different with the same answer, because that part is theirs to decide. After "Be
+ * careful" the strong button in the picture is the careful one: a product should not push its own
+ * customer past the warning.
  *
  * It goes round by itself while it is on screen. Pressing a product takes over, and pointing at
  * the picture holds it. The saved page and a visitor who asked for less motion get the first
@@ -62,8 +64,8 @@ const KINDS: readonly Kind[] = [
     foot: (
       <>
         <span className="flex gap-2">
-          <Press>Not now</Press>
-          <Press strong>Pay anyway</Press>
+          <Press strong>Not now</Press>
+          <Press>Pay anyway</Press>
         </span>
         <span className="inside-note">Your customer decides.</span>
       </>
@@ -135,7 +137,7 @@ const KINDS: readonly Kind[] = [
   {
     id: 'shopping',
     name: 'A shopping agent',
-    before: 'Before the order is placed,',
+    before: 'Before it pays a new seller,',
     app: 'Your shopping agent',
     answer: 'careful',
     reason: 'Never used before today.',
@@ -150,8 +152,8 @@ const KINDS: readonly Kind[] = [
       <>
         <span className="inside-says">This seller is new. Shall I go on?</span>
         <span className="flex gap-2">
-          <Press>Look for another</Press>
-          <Press strong>Yes</Press>
+          <Press strong>Look for another</Press>
+          <Press>Yes</Press>
         </span>
       </>
     ),
@@ -163,10 +165,10 @@ const KINDS: readonly Kind[] = [
     app: 'Your spending tool',
     answer: 'ok',
     reason: 'Paid by 140 wallets since 2024.',
-    told: 'Company spending: an invoice of $1,450.00 is inside the budget and approved. Our answer is OK to pay, paid by 140 wallets since 2024. The payment goes out.',
+    told: 'Company spending: an invoice of $1,450.00, to be paid in USDC to a wallet address, is inside the budget and approved. Our answer is OK to pay, paid by 140 wallets since 2024. The payment goes out.',
     top: (
       <>
-        <span className="inside-note">Invoice 218, data supplier</span>
+        <span className="inside-note">Invoice 218, to be paid in USDC</span>
         <Sum>$1,450.00</Sum>
         <Row>
           <Done /> Budget <b>Approved</b>
@@ -187,7 +189,7 @@ const KINDS: readonly Kind[] = [
     app: 'Your agent builder',
     answer: 'stop',
     reason: 'It asks for a copy of a dollar coin.',
-    told: "A tool that builds agents: the third step pays the seller. Our answer is don't pay, it asks for a copy of a dollar coin. The step stops and the reason is in the log.",
+    told: "A tool that builds agents: the third step pays the seller. Our answer is don't pay, it asks for a copy of a dollar coin. The step stops and the reason is in the record.",
     top: (
       <>
         <Row faint>
@@ -232,6 +234,9 @@ const End = ({ className }: { className?: string }) => (
       The dark strip is our answer.
       <br />
       The screen around it is yours.
+    </p>
+    <p className="inside-reach text-small leading-snug text-foreground/85 [text-wrap:pretty]">
+      Today we check wallet addresses, agent numbers and payment links. <span className="block [text-wrap:pretty]">Not yet: card shops, bank accounts and company names.</span>
     </p>
   </div>
 )
@@ -288,7 +293,7 @@ export default function InsideProduct() {
       <div className="frame">
         <div className="grid-12 inside-room">
           <div className="inside-words lg:col-span-5">
-            <DisplayHeading id="inside-title">One answer, inside your product.</DisplayHeading>
+            <DisplayHeading id="inside-title" className="lg:max-xl:-mr-20">One answer, inside your product.</DisplayHeading>
             <p className="inside-line mt-6 text-title font-medium">
               <span className="inside-turn">
                 <AnimatePresence initial={false}>
@@ -359,7 +364,7 @@ export default function InsideProduct() {
                 <span key={said.words + at} className={cn('gate-words block text-section font-semibold leading-none', said.lit)}>
                   {said.words}
                 </span>
-                <span className="inside-reason text-body">{answered ? k.reason : 'Who gets the money?'}</span>
+                <span className="inside-reason text-body max-[379px]:text-small">{answered ? k.reason : 'Who gets the money?'}</span>
               </span>
             </div>
             <span className="inside-owl">
@@ -379,7 +384,7 @@ export default function InsideProduct() {
       <div className="frame pb-12 pt-8 lg:hidden">
         <End />
       </div>
-      <p className="frame pb-6 text-small text-foreground/80 lg:py-4 lg:text-right">Example, made-up data</p>
+      <p className="frame pb-6 text-small text-foreground/80 lg:py-4 lg:text-right">Example, made-up data. Today only our check on Algorand reads who has paid an address before.</p>
     </section>
   )
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react'
 import { Band, BandHead } from '../site/Band'
 import { Block, Shelf } from '../site/Shelf'
@@ -87,6 +88,8 @@ const SERVICES: Service[] = [
   { tool: 'agent_batch_audit', question: 'Check a whole list of AI agents', detail: 'One of the three answers for each agent on your list.', tone: 'card' },
 ]
 
+const otherPrices = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
+
 function priceLabel(tool: PaidTool, p: Prices): string {
   if (tool === 'agent_batch_audit') return `${formatUsd(p.batch.perAgentUsd)} per agent`
   return formatUsd(p[tool])
@@ -127,7 +130,20 @@ export default function PaidChecks({
       <BandHead
         id="paid-checks-title"
         title="Paying an AI agent? Ask more."
-        lede="These checks are paid, in USDC on Algorand from your own wallet. Network fees are covered. If an answer cannot be produced, nothing is charged."
+        lede={
+          <>
+            These checks are paid, in USDC on Algorand from your own wallet. Network fees are covered. If an answer cannot be produced, nothing is charged. These are the prices on
+            Algorand. The same questions about one agent cost less on{' '}
+            <Link to="/arc#pay" className={otherPrices}>
+              Arc
+            </Link>{' '}
+            and{' '}
+            <Link to="/check/celo" className={otherPrices}>
+              Celo
+            </Link>
+            .
+          </>
+        }
         aside={<WalletBar />}
       />
       {price.s === 'failed' && (
@@ -143,7 +159,7 @@ export default function PaidChecks({
           Paid checks are not available right now.
         </p>
       )}
-      <Shelf label="Paid checks" from="right">
+      <Shelf label="Paid checks" from="right" className="md:[&_h3]:min-h-[2lh]">
         {SERVICES.map((s) => (
           <ServiceRow key={s.tool} service={s} prices={prices} pricesLoading={price.s === 'loading'} boxValue={boxValue} checked={checked} reportAddress={reportAddress} />
         ))}
@@ -382,7 +398,7 @@ function ServiceRow({
         type="button"
         variant="secondary"
         aria-expanded={open}
-        aria-controls={`${id}-body`}
+        aria-controls={open ? `${id}-body` : undefined}
         aria-label={`${open ? 'Close' : 'Buy'}: ${service.question}`}
         disabled={open ? busyHere : !prices}
         onClick={() => setOpen((o) => !o)}

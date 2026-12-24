@@ -27,7 +27,7 @@ const ROWS: readonly { from: string; to: string; reason: string; ends: Ending; a
   { from: 'Shopping agent', to: 'New supplier', reason: 'We know nothing about it yet', ends: 'careful', amount: '$60.00', end: 'Waits for a person' },
   { from: 'Translator', to: 'Proofreader', reason: 'Work delivered, wallet proven', ends: 'ok', amount: '$2.00', end: 'Paid in USDC on Arc' },
   { from: 'Marketing agent', to: 'Review bot', reason: 'Built its score by paying itself', ends: 'stop', amount: '$18.40', end: 'No money moved' },
-  { from: 'Support agent', to: 'AI model', reason: 'Wallet proven, under the $5 line', ends: 'ok', amount: '$0.05', end: 'Paid in USDC on Arc' },
+  { from: 'Support agent', to: 'AI model', reason: 'Wallet proven, below the amount that needs a person', ends: 'ok', amount: '$0.05', end: 'Paid in USDC on Arc' },
 ]
 
 export default function VerifyPayFlow() {

@@ -187,7 +187,7 @@ type View =
 const TROUBLE: Record<Exclude<CheckOutcome['kind'], 'ok'>, { gate: string; title: string }> = {
   bad_input: { gate: 'Cannot read that', title: 'We cannot read that.' },
   rate_limited: { gate: 'One moment', title: 'Too many checks in a row.' },
-  failed: { gate: 'No answer this time', title: 'No answer this time.' },
+  failed: { gate: 'Could not check', title: 'Could not check.' },
 }
 
 function errorText(o: Exclude<CheckOutcome, { kind: 'ok' }>): string {
@@ -299,7 +299,7 @@ function Answer({ view, onRetry, onAgain, below }: { view: Exclude<View, { s: 'i
 const MEANINGS: readonly Meaning[] = [
   { answer: 'ok', label: SAID.safe, text: 'At least 30 days old, paid by at least 3 different wallets, and nothing found against it.' },
   { answer: 'careful', label: SAID.careful, text: 'Less than 7 days old, or most of its money came from one wallet or from its own. A person should look.' },
-  { answer: 'stop', label: SAID.dont_pay, text: 'Blocked by the payment service Algorand sellers use, never used on Algorand, or not able to receive USDC, so a payment would fail.' },
+  { answer: 'stop', label: SAID.dont_pay, text: 'Blocked by the payment service sellers there use. Or a payment would fail: it cannot receive USDC yet, for example because it was never used.' },
 ]
 
 const RULES: { tone: Tone; label: string; text: string }[] = [
@@ -610,7 +610,7 @@ export default function Check() {
             items={MEANINGS}
             lede={
               <>
-                For everything else we say <span className="font-medium text-foreground">{SAID.unknown}</span>. We do not know this receiver well yet. New is not bad, and it is not an OK.
+                For everything else we say <span className="font-medium text-foreground">{SAID.unknown}</span>. New is not bad, but it never counts as an OK: treat it like Be careful.
               </>
             }
           />
@@ -667,12 +667,13 @@ export default function Check() {
           </Band>
 
           <ForAgents
+            title="The detailed report, inside your product."
             object="plug"
             steps={[
               { title: 'You ask', text: 'Who gets the money: the address or the web address of the service.' },
               {
                 title: 'We answer',
-                text: hasPrice ? `The detailed report, for ${formatUsd(reportPrice)} each time. It is paid from the agent's own wallet.` : "The detailed report, paid each time from the agent's own wallet.",
+                text: hasPrice ? `The detailed report on that address. It costs ${formatUsd(reportPrice)} each time, paid from the agent's own wallet.` : "The detailed report on that address. It costs money each time, paid from the agent's own wallet.",
               },
               { title: 'You decide', text: 'You set the most it may spend on one check. Above that it stops before anything is signed. What happens after the answer is your own rule.' },
             ]}

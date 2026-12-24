@@ -1,13 +1,14 @@
 import '../styles/proof.css'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ChainLogo from '../components/app/ChainLogo'
 import Skyline, { type SkyView } from '../components/proof/Skyline'
-import { Chip, ForDevelopers, Net, OutLink, Stop, Waiting, linkClass } from '../components/proof/parts'
+import { Chip, ForDevelopers, Net, OutLink, Stop, Waiting, linkClass, tapRow } from '../components/proof/parts'
 import { mergeNewest, newestOf, type Newest, type RawDoc } from '../components/proof/newest'
 import { towersOf, type Tower } from '../components/proof/sky'
 import { HERE, bought, networkName, plural, since } from '../components/proof/words'
 import LiveProof from '../components/sections/LiveProof'
+import SettlementTicker from '../components/sections/SettlementTicker'
 import SiteFooter from '../components/sections/SiteFooter'
 import { Band, BandHead, nth } from '../components/site/Band'
 import { Fold, Folds } from '../components/site/Fold'
@@ -23,6 +24,8 @@ import { ArrowRight } from 'lucide-react'
 import { CHAINS } from '../lib/chains'
 import { ago } from '../lib/format'
 import { usePageMeta } from '../lib/head'
+import { TWO_TRIES, isList, isNum, isObj, isStr, maybe, readShape, useSteadyRead } from '../lib/shape'
+import { cn } from '../lib/utils'
 import { keepLastGoodSplit, readNetworkSplit, type NetworkSplit } from '../lib/settlement-networks'
 import {
   SETTLEMENT_LOGS,
@@ -76,12 +79,16 @@ type Rail = {
 }
 
 const REFRESH_MS = 60_000
+/** How long the two figures over all lists wait for a slow one. */
+const PATIENCE_MS = 6_000
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await apiFetch(path)
-  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
-  return (await res.json()) as T
-}
+const isRails = (v: unknown) =>
+  isObj(v) &&
+  isList(v.rails, (r) => isObj(r) && isStr(r.slug) && maybe(r.chains, (c) => isList(c, isStr)) && maybe(r.networks, (n) => isList(n)) && maybe(r.totals, isObj))
+
+/** A settlement log names its total in one of four ways (lib/settlement-logs.ts). A body with none of them is not a log, and must not be counted as zero. */
+const isLog = (v: unknown): v is RawDoc =>
+  isObj(v) && (isNum(v.totalSettlements) || isNum(v.credited) || isObj(v.byNetwork) || (isObj(v.realOnchainRevenue) && isNum(v.realOnchainRevenue.totalSettlements)))
 
 /**
  * Tolerate the older, thinner rail index.
@@ -133,7 +140,8 @@ function LiveFact({ value, children }: { value: React.ReactNode | null; children
     <div>
       <dt className="sr-only">{children}</dt>
       <dd>
-        <span className="block text-title font-semibold tabular-nums">
+        {/* As high while it waits as with its number, so the stage does not grow. */}
+        <span className="flex min-h-[1lh] items-center text-title font-semibold tabular-nums">
           {value === null ? <span aria-label="Loading" className="block h-[0.8em] w-[2.2ch] animate-pulse rounded-md bg-current opacity-15 motion-reduce:animate-none" /> : value}
         </span>
         <span aria-hidden="true" className="mt-1.5 block max-w-[17ch] text-small leading-snug text-foreground/80">
@@ -178,7 +186,7 @@ function NewestList({ rows }: { rows: readonly Newest[] }) {
           <span className="hidden text-small text-foreground/75 lg:col-span-3 lg:block">{who(r)}</span>
           <span className="col-start-3 row-start-1 text-small lg:col-span-2 lg:col-start-auto lg:row-start-auto lg:text-right">
             {r.href ? (
-              <OutLink href={r.href} mono={false}>
+              <OutLink href={r.href} mono={false} className={tapRow}>
                 Receipt
               </OutLink>
             ) : (
@@ -243,54 +251,48 @@ export default function ProofIndex() {
   const [split, setSplit] = useState<NetworkSplit | null>(null)
   const [railsAsked, setRailsAsked] = useState(false)
   const [failure, setFailure] = useState(false)
+  /** Every list has answered or failed, or the slow ones have had their time. */
+  const [allRead, setAllRead] = useState(false)
   const [view, setView] = useState<SkyView>('all')
-  const loadSeq = useRef(0)
 
   usePageMeta({
     title: 'Real payments, with receipts | A-Identity',
     description:
-      'Every payment we can show, network by network: how many, whose money it was, and a receipt for each that anyone can open. Most of them are our own, and we say which.',
+      'Real payments, network by network: how many, whose money it was, and receipts anyone can open. Most of them are our own, and we say which.',
     canonical: 'https://a-identity.xyz/proof',
   })
 
-  const load = useCallback(() => {
-    const seq = loadSeq.current + 1
-    loadSeq.current = seq
-    getJson<{ rails: Partial<Rail>[]; settlementsByNetwork?: unknown }>('/api/proof/rails')
+  const read = useCallback((live: () => boolean) => {
+    const index = readShape<{ rails: Partial<Rail>[]; settlementsByNetwork?: unknown }>('/api/proof/rails', isRails)
       .then((data) => {
-        if (seq !== loadSeq.current) return
-        setRails(normalize(data.rails ?? []))
+        if (!live()) return
+        setRails(normalize(data.rails))
         // Like the logs: a refresh that loses a log keeps the last split that had them all.
         setSplit((prev) => keepLastGoodSplit(prev, readNetworkSplit(data.settlementsByNetwork)))
         setRailsAsked(true)
         setFailure(false)
       })
       .catch(() => {
-        if (seq !== loadSeq.current) return
+        if (!live()) return
         setRailsAsked(true)
         setFailure(true)
       })
+    // The rows are in the same document as the count, so the newest payments are read off a copy
+    // of it and nothing is asked for twice. A body that is no log counts as no answer.
+    const whole = async (res: Response, path?: string) => {
+      if (!res.ok) return res
+      const doc: unknown = await res.clone().json()
+      if (!isLog(doc)) throw new Error('The answer is not a log')
+      if (path && live()) setNewest((prev) => ({ ...prev, [path]: newestOf(doc) }))
+      return res
+    }
     // Every log, through the shared spec, each landing on its own. A refresh that fails
     // keeps the last good read; only a log never read says so.
-    void fetchSettlementLogs({
-      backend: async (path) => {
-        const res = await apiFetch(path)
-        // The rows are in the same document, so the newest payments are read off a copy of it
-        // and nothing is asked for twice.
-        if (res.ok)
-          void res
-            .clone()
-            .json()
-            .then((doc: RawDoc) => {
-              if (seq === loadSeq.current) setNewest((prev) => ({ ...prev, [path]: newestOf(doc) }))
-            })
-            .catch(() => {
-              /* the log itself reports a document it cannot read */
-            })
-        return res
-      },
+    const lists = fetchSettlementLogs({
+      backend: async (path) => whole(await apiFetch(path, TWO_TRIES), path),
+      fetcher: async (url) => whole(await fetch(url, { signal: AbortSignal.timeout(12_000) })),
       onEach: (result) => {
-        if (seq !== loadSeq.current) return
+        if (!live()) return
         setLogs((prev) => {
           const last = prev[result.spec.key]
           if (result.status === 'failed' && last?.status === 'ok') return prev
@@ -298,22 +300,22 @@ export default function ProofIndex() {
         })
         setLogsReadAt(result.readAt)
       },
+    }).then(() => {
+      if (live()) setAllRead(true)
     })
     // The season document counts Arc Mainnet checks from the same two logs; shown only
     // when it was actually read, never from a copy.
-    void fetchSeason((path) => apiFetch(path)).then((s) => {
-      if (seq === loadSeq.current && s) setSeason(s)
+    const counted = fetchSeason((path) => apiFetch(path, TWO_TRIES)).then((s) => {
+      if (live() && s && (s.internalChecks !== null || s.externalChecks !== null)) setSeason(s)
     })
+    return Promise.all([index, lists, counted])
   }, [])
+  const load = useSteadyRead(read, REFRESH_MS)
 
   useEffect(() => {
-    load()
-    const id = window.setInterval(load, REFRESH_MS)
-    return () => {
-      loadSeq.current += 1
-      window.clearInterval(id)
-    }
-  }, [load])
+    const enough = window.setTimeout(() => setAllRead(true), PATIENCE_MS)
+    return () => window.clearTimeout(enough)
+  }, [])
 
   /**
    * Live chains the published pages do not cover. Computed rather than listed, so the
@@ -328,9 +330,11 @@ export default function ProofIndex() {
   /** Registry mainnets with a settled payment in any log. A count of networks, not of payments,
    *  so it can span logs without adding one log's payments to another's. X Layer is not one of
    *  them: its log is a fixed record, not a network we run on. */
-  const read = okReads(logs)
+  const answered = okReads(logs)
+  /** Every list has answered or failed: from here on nothing is still on its way. */
+  const asked = SETTLEMENT_LOGS.every((s) => logs[s.key] !== undefined)
   const settledMainnets = [
-    ...new Set(read.flatMap((l) => l.networks).filter((caip) => CHAINS.some((c) => c.caip2 === caip && !c.testnet))),
+    ...new Set(answered.flatMap((l) => l.networks).filter((caip) => CHAINS.some((c) => c.caip2 === caip && !c.testnet))),
   ]
   const towers = useMemo(() => towersOf({ logs, split, railsAsked, pages: rails }), [logs, split, railsAsked, rails])
   const latest = useMemo(() => mergeNewest(Object.values(newest)), [newest])
@@ -346,9 +350,11 @@ export default function ProofIndex() {
       <main className="proof-page">
         <PageStage tone="ink" title="Real payments, with receipts." lede="How many payments there are on each network, whose money it was, and a receipt you can open." prop={{ object: 'record' }}>
           <dl className="grid max-w-[560px] grid-cols-3 gap-x-5 sm:gap-x-8">
-            <LiveFact value={settledMainnets.length > 0 || towers.some((t) => t.state === 'ok') ? settledMainnets.length : silent}>networks with payments</LiveFact>
-            <LiveFact value={newestSaid ? newestSaid.value : silent}>{newestSaid?.label ?? 'newest payment'}</LiveFact>
-            <LiveFact value={read.length === 0 ? null : `${read.length} of ${SETTLEMENT_LOGS.length}`}>payment lists read just now</LiveFact>
+            {/* Two figures over all lists. From one or two of them they would be wrong, so they wait;
+                the third counts up in the open and says how many lists they rest on. */}
+            <LiveFact value={!allRead ? null : settledMainnets.length > 0 || towers.some((t) => t.state === 'ok') ? settledMainnets.length : silent ?? (asked ? 'Not known' : null)}>networks with payments</LiveFact>
+            <LiveFact value={!allRead ? null : newestSaid ? newestSaid.value : (silent ?? (asked ? 'Not known' : null))}>{(allRead && newestSaid?.label) || 'newest payment'}</LiveFact>
+            <LiveFact value={answered.length === 0 && !asked ? null : `${answered.length} of ${SETTLEMENT_LOGS.length}`}>payment lists read just now</LiveFact>
           </dl>
         </PageStage>
 
@@ -358,14 +364,13 @@ export default function ProofIndex() {
             view={view}
             onView={setView}
             newest={latest}
+            asked={asked}
             who={who}
             title={<DisplayHeading>Taller means more payments.</DisplayHeading>}
             text={<Lede className="mt-3">Press a block to see whose payments they were.</Lede>}
           />
 
           {failure && !rails && (
-            // True at any read, the saved page included (made with no backend to read): the index
-            // loads live and has not loaded yet. Nothing about the backend being down.
             <Notice
               className="mt-8"
               action={
@@ -374,8 +379,8 @@ export default function ProofIndex() {
                 </Button>
               }
             >
-              The numbers on this page are read live from our service, and they have not loaded yet. Give it a few
-              seconds, or press the button to try again.
+              The numbers on this page are read live from our service, and it gave no full answer just now. This page asks
+              again every minute, or press the button to ask now.
             </Notice>
           )}
         </Band>
@@ -412,8 +417,8 @@ export default function ProofIndex() {
         </Stop>
 
         <Band id="newest" tone="ink">
-          <BandHead title="The newest payment on each network." lede="Read a moment ago. A receipt opens on the network's own public record, which we do not run." />
-          {latest.length > 0 ? <NewestList rows={latest} /> : <Waiting>{silent ? 'The lists of payments gave no answer just now. This page asks again every minute.' : 'The payments are read live. One moment.'}</Waiting>}
+          <BandHead title="The newest payment on each network." lede={`${latest.length > 0 ? 'Read a moment ago. ' : ''}A receipt opens on the network's own public record, which we do not run.`} />
+          {latest.length > 0 ? <NewestList rows={latest} /> : <Waiting>{silent || asked ? 'The lists of payments gave no answer just now. This page asks again every minute.' : 'The payments are read live. One moment.'}</Waiting>}
         </Band>
 
         <Stop id="pages" title="Open one network." text={<p>Its limits, its latest payments, whose money it was, and a receipt for each.</p>}>
@@ -438,8 +443,8 @@ export default function ProofIndex() {
             })}
           </ul>
           <p className="mt-6">
-            <Link to="/celo-proof" className={linkClass}>
-              See every payment on Celo, one by one
+            <Link to="/celo-proof" className={cn(linkClass, tapRow)}>
+              See the payments on Celo, one by one
             </Link>
           </p>
           {uncovered.length > 0 && (
@@ -451,8 +456,12 @@ export default function ProofIndex() {
 
         <LiveProof />
 
-        <ForDevelopers id="logs" aside="How it is counted">
-          <LogsReadLine readAt={logsReadAt} answered={read.length} total={SETTLEMENT_LOGS.length} />
+        <ForDevelopers id="logs" aside="How it is counted" before={<SettlementTicker />}>
+          {asked && answered.length === 0 ? (
+            <p className="text-small leading-relaxed text-foreground/75">The settlement logs gave no answer just now. This page asks again every minute.</p>
+          ) : (
+            <LogsReadLine readAt={logsReadAt} answered={answered.length} total={SETTLEMENT_LOGS.length} />
+          )}
           <p className="mt-2">
             <Link to="/architecture" className={linkClass}>
               How the rails are built
@@ -461,7 +470,7 @@ export default function ProofIndex() {
           <Folds className="mt-6">
             <Fold size="sm" title="What a payment has to pass before it counts" aside={plural(SETTLEMENT_LOGS.length, 'log', 'logs')} className="[&>div]:max-w-none">
               <p>
-                Mainnets we run on where a payment has actually cleared: {settledMainnets.map(chainName).join(', ') || (read.length === 0 ? 'reading' : 'none yet')}.
+                Mainnets we run on where a payment has actually cleared: {settledMainnets.map(chainName).join(', ') || (answered.length > 0 ? 'none yet' : asked ? 'no answer just now' : 'reading')}.
               </p>
               <ul className="mt-3">
                 {SETTLEMENT_LOGS.map((spec) => (
@@ -502,6 +511,8 @@ export default function ProofIndex() {
                     </li>
                   ))}
                 </ul>
+              ) : failure ? (
+                <p>The rail index gave no answer just now. This page asks again every minute.</p>
               ) : (
                 <p>The rail index on this page loads live from GET /api/proof/rails and the settlement logs, and it has not loaded yet.</p>
               )}

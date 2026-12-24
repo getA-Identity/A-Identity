@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from 'framer-motion'
 import { cn } from '../../lib/utils'
 import { Coin } from '../site/Rail'
+import { useReducedMotion } from '../../lib/motion'
 
 /**
  * The headings of an article as stops on an upright rail beside it. The token rests at the stop

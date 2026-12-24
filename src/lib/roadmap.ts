@@ -240,13 +240,13 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     plain: { title: 'Member of the Circle Alliance Program', text: 'The site names only the programs that have admitted us.' },
     title: 'Member of the Circle Alliance Program',
     summary:
-      'The landing\'s Member of band and the footer line read one memberships list, and only programs that have admitted us are on it.',
+      'The home page and the footer read one memberships list, and only programs that have admitted us are on it.',
     status: 'shipped',
     track: 'ecosystem',
     date: '2026-10-19',
     evidence: [
       { label: 'The program', href: 'https://www.circle.com/alliance-program' },
-      { label: 'The band on the landing', href: '/' },
+      { label: 'The line on the home page', href: '/' },
     ],
   },
   {
@@ -782,7 +782,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
   // ── Committed: program milestones with the due dates in the agreement ─────────────
   {
     id: 'arc-season-m1',
-    plain: { title: 'Arc program, part one: vaults that belong to their owners', text: 'Five vaults with real money that owners set up in the browser with a key we never hold, 100 paid checks, and two refusals that anybody can look up. The checks and the refusals are done, on our own wallets. The vaults are counted live on the Arc page.' },
+    plain: { title: 'Arc program, part one: vaults that belong to their owners', text: 'The goal was five vaults with real money that owners set up in the browser with a key we never hold, 100 paid checks, and two refusals that anybody can look up. The date has passed. The checks and the refusals ran on our own wallets. The numbers so far stand on the Arc page.' },
     title: 'Arc Acceleration Season M1: owner-held vaults from the browser, and verifyThenPay',
     summary:
       'Five AgentSpendPolicy vaults on Arc Mainnet deployed from the browser with an owner key A-Identity never holds, 100 verify-then-pay checks settled through Circle Gateway nanopayments, and two refusals anyone can inspect: a vault-policy revert with a hash, and a DENY that stopped a payment before signing.',
@@ -800,7 +800,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
   },
   {
     id: 'arc-season-m2',
-    plain: { title: 'Arc program, part two: the first teams from outside', text: 'Two outside teams, 30 paid checks from wallets that are not ours, one team active on more than one day, and one we may name in public. The Arc page has the live count.' },
+    plain: { title: 'Arc program, part two: the first teams from outside', text: 'The goal was two outside teams, 30 paid checks from wallets that are not ours, one team active on more than one day, and one we may name in public. The date has passed. The numbers so far stand on the Arc page.' },
     title: 'Arc Acceleration Season M2: the first external agents verifying and paying on Arc Mainnet',
     summary:
       'Two external teams live, 30 paid checks from wallets we do not control, one team active on more than one day, and one integration we may reference in public.',

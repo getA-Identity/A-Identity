@@ -7,8 +7,8 @@ import { Band, BandHead, Split } from '../components/site/Band'
 import { Skyline } from '../components/company/Skyline'
 import { Filters, Items, Months, Stretch } from '../components/company/RoadList'
 import { ChainList, EvidenceLink } from '../components/roadmap/RoadItem'
-import { CHAIN_STATUS_LABEL, CHAIN_STATUS_ORDER, type StatusFilter, type TrackFilter } from '../components/roadmap/roadmap-ui'
-import { CHAINS } from '../lib/chains'
+import { type StatusFilter, type TrackFilter } from '../components/roadmap/roadmap-ui'
+import { CHAINS, CHAIN_SETTLEMENT_PAUSED, type Chain } from '../lib/chains'
 import {
   ROADMAP_INFLUENCE,
   ROADMAP_ITEMS,
@@ -30,6 +30,8 @@ import '../styles/company.css'
  * with a partner program, with their due dates; and what comes next, without a date on purpose.
  * The data is lib/roadmap.ts, which also generates the ROADMAP.md on GitHub. This page shows its
  * plain words and keeps the exact ones, which that document prints, behind "For developers".
+ * The dates of both promised goals have passed. The page says so and says nothing about the outcome:
+ * the numbers stand on /proof/arc, which counts them. A third goal needs new words over that list.
  * Counts and the state of each network are derived at render time, never typed.
  */
 const ROADMAP_MD: { label: string; href: string } = { label: 'ROADMAP.md on GitHub', href: `${ROADMAP_REPO}/blob/main/ROADMAP.md` }
@@ -132,11 +134,11 @@ export default function Roadmap() {
                 <Stretch
                   id="committed"
                   heading="Promised"
-                  lede="Goals we signed with a partner program, with the day they were due. How far we got is counted live from the payment records."
+                  lede="Two goals we signed with a partner program. Both dates have passed. The numbers so far stand on our page about Arc, counted from the payment records."
                 >
                   <Items items={of('committed')} empty={nothing('committed')} />
                   <div className="mt-4 flex flex-wrap gap-x-6">
-                    <EvidenceLink link={{ label: 'See how far we got on Arc', href: '/proof/arc' }} />
+                    <EvidenceLink link={{ label: 'See the numbers on Arc', href: '/proof/arc' }} />
                   </div>
                 </Stretch>
               )}
@@ -217,22 +219,41 @@ export default function Roadmap() {
   )
 }
 
-/** Every network by its status in the generated registry mirror. */
+/**
+ * Every network by what a buyer asks about it: does real money go there? The registry calls a network
+ * live when our own agent or payment has been there, and that is also true of a test network and of
+ * the one where we have stopped selling. Read from the generated registry mirror, never typed.
+ */
+const PLACES: readonly { name: string; is: (c: Chain) => boolean }[] = [
+  { name: 'Real money', is: (c) => !c.testnet && c.status === 'live' && !CHAIN_SETTLEMENT_PAUSED[c.id] },
+  { name: 'Free check only', is: (c) => !c.testnet && c.status === 'live' && Boolean(CHAIN_SETTLEMENT_PAUSED[c.id]) },
+  { name: 'Test money', is: (c) => c.testnet && (c.status === 'live' || c.status === 'beta') },
+  { name: 'In testing', is: (c) => !c.testnet && c.status === 'beta' },
+  { name: 'Planned', is: (c) => c.status === 'planned' },
+  { name: 'Ended', is: (c) => c.status === 'deprecated' },
+]
+
 function Networks() {
-  const groups = CHAIN_STATUS_ORDER.map((status) => ({ status, chains: CHAINS.filter((c) => c.status === status) })).filter((g) => g.chains.length > 0)
+  const groups = PLACES.map((p) => ({ name: p.name, chains: CHAINS.filter(p.is) })).filter((g) => g.chains.length > 0)
+  const paused = CHAINS.flatMap((c) => (CHAIN_SETTLEMENT_PAUSED[c.id] ? [{ name: c.name, since: CHAIN_SETTLEMENT_PAUSED[c.id]?.since }] : []))
   return (
-    <Fold title="Which networks are live" aside={groups.map((g) => `${g.chains.length} ${CHAIN_STATUS_LABEL[g.status].toLowerCase()}`).join(', ')}>
+    <Fold title="Which networks take real money" aside={<span className="hidden sm:inline">{groups.map((g) => `${g.chains.length} ${g.name.toLowerCase()}`).join(', ')}</span>}>
       <dl className="space-y-4">
         {groups.map((g) => (
-          <div key={g.status} className="grid gap-x-6 gap-y-2 sm:grid-cols-[7.5rem_1fr]">
-            <dt className="font-medium text-foreground">{CHAIN_STATUS_LABEL[g.status]}</dt>
+          <div key={g.name} className="grid gap-x-6 gap-y-2 sm:grid-cols-[8.5rem_1fr]">
+            <dt className="font-medium text-foreground">{g.name}</dt>
             <dd>
-              <ChainList chains={g.chains} label={`${CHAIN_STATUS_LABEL[g.status]}: networks`} />
+              <ChainList chains={g.chains} label={`${g.name}: networks`} />
             </dd>
           </div>
         ))}
       </dl>
-      <p className="mt-4">We call a network live only after our own agent is on its public list and a payment of ours has arrived there.</p>
+      <p className="mt-4">Real money means that our paid checks are sold there. On Base that is only through a service Circle runs, and no payment is recorded that came that way yet.</p>
+      {paused.map((p) => (
+        <p key={p.name} className="mt-3">
+          On {p.name} we have sold nothing since {p.since}. The free check still reads it.
+        </p>
+      ))}
     </Fold>
   )
 }

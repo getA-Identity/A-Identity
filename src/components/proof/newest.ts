@@ -6,6 +6,7 @@
  * wallets the log publishes. An address we retired is named as such and never as an outsider.
  */
 import { CHAINS, type ChainId } from '../../lib/chains'
+import { isObj, isStr } from '../../lib/shape'
 
 export type Newest = {
   chain: ChainId
@@ -38,18 +39,22 @@ export type RawDoc = { network?: string; assetSymbol?: string; internalPayers?: 
 /** Outcomes that are payments. A row without one comes from a log that records payments only. */
 const PAID = new Set(['settled', 'credited', 'completed'])
 
+const list = <T,>(v: readonly T[] | undefined): readonly T[] => (Array.isArray(v) ? v : [])
+
+/** Never throws: what it cannot read in a log is left out. */
 export function newestOf(doc: RawDoc): Newest[] {
-  const ours = new Set((doc.internalPayers ?? []).map((a) => a.toLowerCase()))
-  const retired = new Set((doc.retiredPayers ?? []).map((r) => r.address.toLowerCase()))
+  if (!isObj(doc)) return []
+  const ours = new Set(list(doc.internalPayers).filter(isStr).map((a) => a.toLowerCase()))
+  const retired = new Set(list(doc.retiredPayers).filter((r) => isStr(r?.address)).map((r) => r.address.toLowerCase()))
   const who = (r: RawRow): Newest['payer'] => {
-    const a = r.payer?.toLowerCase()
+    const a = isStr(r.payer) ? r.payer.toLowerCase() : undefined
     if (a && !ours.has(a) && retired.has(a)) return 'retired'
     if (typeof r.internal === 'boolean') return r.internal ? 'own' : 'other'
     return a && ours.size > 0 ? (ours.has(a) ? 'own' : 'other') : null
   }
   const byChain = new Map<ChainId, Newest>()
-  for (const r of doc.recent ?? []) {
-    if (!r.ts || !Number.isFinite(Date.parse(r.ts)) || !PAID.has(r.outcome ?? 'settled')) continue
+  for (const r of list(doc.recent)) {
+    if (!isObj(r) || !r.ts || !Number.isFinite(Date.parse(r.ts)) || !PAID.has(r.outcome ?? 'settled')) continue
     const chain = CHAINS.find((c) => c.caip2 === (r.network ?? doc.network))
     if (!chain) continue
     const held = byChain.get(chain.id)

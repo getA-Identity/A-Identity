@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { apiFetch } from '../../../lib/api'
 import { authHeaders } from '../../../store/auth'
 import { Button } from '../../ui/button'
+import { usdc } from '../money'
 import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
 type Step = { name: string; state: string; txHash?: string; explorerUrl?: string }
@@ -80,7 +81,7 @@ export default function CctpPanel() {
       {result && result.executed && (
         <>
           <p className="mt-6 text-small text-foreground/80">
-            {result.amountUsd} USDC, from Arc to Base. {result.state === 'success' ? 'Done.' : 'Not finished yet.'}
+            {usdc(result.amountUsd)}, from Arc to Base. {result.state === 'success' ? 'Done.' : 'Not finished yet.'}
           </p>
           <DemoLines>
             {result.steps.length === 0 && <DemoLine state="wait">Sent. Waiting for the steps to be confirmed.</DemoLine>}

@@ -7,7 +7,9 @@ import { Button } from '../ui/button'
  *
  * It looks the same wherever it stands, so a visitor who has used it once knows it. The form
  * has a real target, so it works before any script does; a page that answers in place calls
- * preventDefault in onSubmit. The font is mono because what goes in is data.
+ * preventDefault in onSubmit. The font is mono because what goes in is data. The field is white in
+ * every colour set, so its button keeps the violet of the light grounds: on a dark ground a button
+ * is white, and that would be white on white here.
  */
 export type FieldExample = { label: string; value: string }
 
@@ -67,7 +69,7 @@ export function AddressField({
       <label htmlFor={id} className="text-small font-medium">
         {label}
       </label>
-      <div className="mt-2 flex items-center gap-1.5 rounded-full bg-white p-1.5 text-ink shadow-[0_1px_0_rgba(25,40,55,0.12),0_14px_34px_-14px_rgba(25,40,55,0.4)] focus-within:ring-[3px] focus-within:ring-accent dark:focus-within:ring-[#a884ff]">
+      <div className="mt-2 flex items-center gap-1.5 rounded-full bg-white p-1.5 text-ink [--action-hover:#4f2fa8] [--action-words:#ffffff] [--action:#7342e2] shadow-[0_1px_0_rgba(25,40,55,0.12),0_14px_34px_-14px_rgba(25,40,55,0.4)] focus-within:ring-[3px] focus-within:ring-accent dark:focus-within:ring-[#a884ff]">
         <input
           id={id}
           name={name}
@@ -110,7 +112,7 @@ export function AddressField({
               type="button"
               disabled={disabled}
               onClick={() => (onExample ? onExample(x.value) : onChange(x.value))}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground/[0.07] pl-2 pr-4 text-small font-medium transition-colors duration-200 hover:bg-accent hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-foreground/[0.07] pl-2 pr-4 text-small font-medium transition-colors duration-200 hover:bg-foreground/[0.15] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <img src="/scene/coin-128.webp" alt="" aria-hidden="true" width={28} height={28} className="h-7 w-7 rounded-full" />
               {x.label}

@@ -54,6 +54,9 @@
     -webkit-backface-visibility: hidden; backface-visibility: hidden; transform: translateZ(4px);
   }
   .agent-face-back { transform: rotateY(180deg) translateZ(4px); padding-block: 20px; }
+  /* The side that is turned away is gone by the time the card stands on edge, so a browser that
+     draws the backs of things in space (one test engine does) never shows it in mirror writing. */
+  .agent-face[inert] { visibility: hidden; transition: visibility 0s 260ms; }
   .agent-core { position: absolute; inset: 0; border-radius: 28px 28px 0 0; background: var(--thick); transform: translateZ(2px); }
   .agent-core-2 { transform: translateZ(-2px); }
   .agent-side { position: absolute; top: 28px; bottom: 0; left: calc(50% - 4px); width: 8px; background: var(--thick); transform: rotateY(90deg) translateZ(calc(var(--agent-w) / 2 - 1px)); }

@@ -4,8 +4,7 @@ import { useAuth } from '../../store/auth'
 import { CHAINS } from '../../lib/chains'
 import { networkSays, onNetworkList } from '../../lib/network-rows'
 import { apiFetch } from '../../lib/api'
-import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
-import { fetchPlatformAgents, subscribePlatformAgents } from '../../lib/platformAgents'
+import { fetchPlatformAgents, noteRead, subscribePlatformAgents } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { ago } from '../../lib/format'
 import { isUnconfirmed, plainName, walletNetwork } from '../../lib/payment-words'
@@ -13,6 +12,7 @@ import { levelIndexOf, REPUTATION_LEVELS } from '../../lib/reputation-bands'
 import { cn } from '../../lib/utils'
 import { useSelectedAgent } from '../../store/agent'
 import AppPage from '../../components/app/AppPage'
+import { amount, digits, usdc } from '../../components/app/money'
 import { plainActivity } from '../../components/app/plain'
 import { StatusLine, StatusOwl, statusTitle, type AgentState } from '../../components/app/dashboard/AgentStatusBar'
 import ChainLogo from '../../components/app/ChainLogo'
@@ -20,6 +20,7 @@ import SetupChecklist, { SetupDone, SetupLoading, type Step } from '../../compon
 import SpendSummary, { type Ix } from '../../components/app/dashboard/SpendSummary'
 import TextLink from '../../components/app/TextLink'
 import { nth } from '../../components/site/Band'
+import { Fold } from '../../components/site/Fold'
 import { Figures, type Figure } from '../../components/site/Figures'
 import { Notice } from '../../components/site/Notice'
 import { Tag } from '../../components/site/Tag'
@@ -61,12 +62,13 @@ export default function Dashboard() {
   const [txTotal, setTxTotal] = useState<number | null>(null)
   /** How many marketplace hires this account has made. Null until read. */
   const [hires, setHires] = useState<number | null>(null)
+  const [hiresFailed, setHiresFailed] = useState(false)
   const [instructions, setInstructions] = useState<Ix[] | null>(null)
   const [policy, setPolicy] = useState<Policy | null>(null)
   const [agentTotal, setAgentTotal] = useState<number | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  /** Wall-clock ms of the last successful read, so every figure can say how old it is. */
+  /** Wall-clock ms at which the reads of this agent came back, each with a figure or without one. */
   const [readAt, setReadAt] = useState<number | null>(null)
 
   const agentId = useSelectedAgent((s) => s.agentId)
@@ -75,15 +77,15 @@ export default function Dashboard() {
   const loadRoster = useCallback(async () => {
     try {
       const list = await fetchPlatformAgents<Agent>()
-      const roster = Array.isArray(list.agents) ? list.agents : []
+      const roster = list.agents
       setAgents(roster)
       setAgentTotal(roster.length)
       syncRoster(roster.map((a) => a.id), pickPrimaryAgent(roster)?.id)
       setError(null)
     } catch {
-      // Say the backend is unreachable instead of falling through to "no agent yet":
-      // an offline console claiming the account is empty is the one wrong answer here.
-      setError(BACKEND_UNREACHABLE)
+      // Say the read failed instead of falling through to "no agent yet": a console that
+      // claims the account is empty when it could not look is the one wrong answer here.
+      setError('Our server gave no clear answer. This does not mean that you have none. Try again in a moment.')
     } finally {
       setLoaded(true)
     }
@@ -104,10 +106,14 @@ export default function Dashboard() {
     let active = true
     apiFetch('/api/marketplace/tasks')
       .then((r) => r.json())
-      .then((d: { tasks?: unknown[] }) => {
-        if (active) setHires(Array.isArray(d?.tasks) ? d.tasks.length : 0)
+      .then((d: { tasks?: unknown[] } | null) => {
+        // An answer without the list is no answer. It must not read as "never hired anyone".
+        if (!Array.isArray(d?.tasks)) throw new Error('hires could not be read')
+        if (active) setHires(d.tasks.length)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) setHiresFailed(true)
+      })
     return () => {
       active = false
     }
@@ -136,7 +142,12 @@ export default function Dashboard() {
         apiFetch(`/api/agents/policy?agentId=${agent.id}`).then((r) => r.json()).catch(() => null),
       ])
       if (!active) return
-      if (repRes && !('error' in repRes) && typeof repRes.score === 'number') setRep(repRes.score)
+      const repOk = typeof repRes?.score === 'number'
+      const polOk = typeof polRes?.spentTodayUsd === 'number' && typeof polRes?.remainingTodayUsd === 'number' && typeof polRes?.permissions?.dailyCapUsd === 'number'
+      noteRead('score', repOk)
+      noteRead('payments', Array.isArray(ixRes?.instructions))
+      noteRead('limits', polOk)
+      if (repOk) setRep(repRes.score)
       if (Array.isArray(ixRes?.instructions)) {
         const ix = ixRes.instructions as Ix[]
         setInstructions(ix)
@@ -146,13 +157,15 @@ export default function Dashboard() {
         setUnconfirmed(ix.filter(isUnconfirmed).length)
         setTxTotal(ix.length)
       }
-      if (polRes && typeof polRes.spentTodayUsd === 'number') setPolicy(polRes as Policy)
+      if (polOk) setPolicy(polRes as Policy)
       if (agent.walletAddress) {
         const bal = await apiFetch(`/api/wallet-balance?address=${agent.walletAddress}`)
           .then((r) => r.json())
           .catch(() => null)
-        if (active && bal?.balance != null) setBalance(Number(bal.balance))
-        if (active && typeof bal?.chain === 'string') setWalletChain(bal.chain)
+        if (!active) return
+        noteRead('balance', bal?.balance != null)
+        if (bal?.balance != null) setBalance(Number(bal.balance))
+        if (typeof bal?.chain === 'string') setWalletChain(bal.chain)
       }
       if (active) setReadAt(Date.now())
     })()
@@ -163,8 +176,8 @@ export default function Dashboard() {
   }, [agent?.id, agent?.walletAddress])
 
   const p = agent?.permissions
-  const activity = agent?.activity ? [...agent.activity].slice(-6).reverse() : []
-  const lastActedAt = agent?.activity?.length ? agent.activity[agent.activity.length - 1].at : null
+  const activity = [...(agent?.activity ?? [])].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6)
+  const lastActedAt = activity[0]?.at ?? null
   /** The first read of this agent is still on its way. */
   const reading = !loaded || (Boolean(agent) && readAt == null)
 
@@ -213,10 +226,12 @@ export default function Dashboard() {
   if (state === 'tosend') clauses.push(`${toSend === 1 ? 'It is' : 'They are'} cleared and not sent yet, so no money has moved.`)
   if (state === 'unread') clauses.push('So we cannot say whether something is waiting for you. Reload the page to try again.')
   if (state === 'ready' && balance != null) clauses.push('The agent can pay within your limits.')
-  if (policy && !reading) clauses.push(`$${policy.spentTodayUsd.toFixed(2)} of your $${policy.permissions.dailyCapUsd} daily limit used today.`)
+  if (policy && !reading) clauses.push(`${usdc(policy.spentTodayUsd)} of your daily limit of ${usdc(policy.permissions.dailyCapUsd)} is used today.`)
 
   const statusAction =
-    state === 'unconfirmed' || state === 'tosend'
+    state === 'unreachable'
+      ? { label: 'Try again', onPress: () => { setLoaded(false); setError(null); void loadRoster() } }
+      : state === 'unconfirmed' || state === 'tosend'
       ? { label: 'See the payments', to: '/app/settlements' }
       : state === 'waiting'
       ? { label: pending === 1 ? 'Review the payment' : 'Review the payments', to: '/app/settlements' }
@@ -225,7 +240,8 @@ export default function Dashboard() {
         : undefined
 
   // The onboarding path, with real completion state. Stays until every step is done,
-  // because the stall is usually between "registered" and "paid", not at zero.
+  // because the stall is usually between "registered" and "paid", not at zero. A step whose
+  // read did not come back is neither done nor left to do: null, and the list says so.
   const steps: Step[] = [
     {
       label: 'Claim an Agent ID',
@@ -244,7 +260,7 @@ export default function Dashboard() {
     {
       label: 'Fund it with test USDC',
       detail: 'A hosted wallet is sent test USDC when it is created, while the daily allowance lasts. Otherwise use faucet.circle.com.',
-      done: (balance ?? 0) > 0,
+      done: agent?.walletAddress && balance == null ? null : (balance ?? 0) > 0,
       to: '/app/wallet',
       blockedBy: agent?.walletAddress ? undefined : 'after step 2',
     },
@@ -258,14 +274,14 @@ export default function Dashboard() {
     {
       label: 'Make the first payment',
       detail: 'Watch your limits decide, then pay.',
-      done: (txTotal ?? 0) > 0,
+      done: agent && txTotal == null ? null : (txTotal ?? 0) > 0,
       to: '/app/settlements',
-      blockedBy: (balance ?? 0) > 0 ? undefined : 'after step 3',
+      blockedBy: agent?.walletAddress && (balance == null || balance > 0) ? undefined : 'after step 3',
     },
     {
       label: 'Hire a skill',
       detail: 'Pick a worker in the marketplace. The price is held until you approve the result.',
-      done: (hires ?? 0) > 0,
+      done: hiresFailed ? null : (hires ?? 0) > 0,
       // The marketplace opens on its showcase; this step is about the hire list.
       to: '/app/marketplace?tab=hire',
     },
@@ -273,8 +289,8 @@ export default function Dashboard() {
   // Shrink the list only once it is genuinely finished, and never flash it while the first read is
   // still on its way.
   const setupSettled = loaded && !error && (!agent || readAt != null)
-  const showChecklist = setupSettled && steps.some((s) => !s.done)
-  const setupFinished = setupSettled && !showChecklist
+  const showChecklist = setupSettled && steps.some((s) => s.done === false)
+  const setupFinished = setupSettled && steps.every((s) => s.done)
 
   /** A number that was read, a bar while it is being read, or the words for why there is none. */
   const figure = (value: string | null): Figure['value'] => (error ? 'No answer' : value ?? (reading ? null : agent ? 'No answer' : 'None yet'))
@@ -282,15 +298,23 @@ export default function Dashboard() {
   // Each number stands on the ground of the screen it opens.
   const figures: Figure[] = [
     { value: inWords(figure(rep != null ? String(rep) : null)), label: 'Reputation', note: rep != null ? `${REPUTATION_LEVELS[levelIndexOf(rep)].name}, ${rep} of 1000` : 'From real activity', href: '/app/agent-id' },
-    { value: inWords(figure(balance != null ? balance.toFixed(2) : agent && !agent.walletAddress && !reading ? 'None yet' : null)), label: 'Wallet balance', note: `${net.test ? 'Test USDC' : 'USDC'} on ${net.name}`, href: '/app/wallet', tone: 'sand' },
+    { value: inWords(figure(balance != null ? digits(balance) : agent && !agent.walletAddress && !reading ? 'None yet' : null)), label: 'Wallet balance', note: `${net.test ? 'Test USDC' : 'USDC'} on ${net.name}`, href: '/app/wallet', tone: 'sand' },
     { value: inWords(figure(settlements != null ? String(settlements) : null)), label: 'Payments', note: 'Paid, each with a receipt', href: '/app/settlements', tone: 'ink' },
     {
-      value: inWords(figure(p ? `$${p.dailyCapUsd}` : null)),
-      label: 'Daily limit', note: policy ? `$${policy.remainingTodayUsd.toFixed(2)} left today` : p ? `Up to $${p.autoApproveUnderUsd} without asking` : 'Set your limits',
+      value: inWords(figure(p ? digits(p.dailyCapUsd) : null)),
+      label: 'Daily limit',
+      note: policy ? `${usdc(policy.remainingTodayUsd)} left today` : p ? `Up to ${usdc(p.autoApproveUnderUsd)} without asking` : error ? 'What it may spend in a day' : 'Set your limits',
       href: '/app/permissions',
       tone: 'accent',
     },
   ]
+
+  /** Where the visitor's own agent stands. A new one is made on Arc, so that is the word for none. */
+  const here = error
+    ? 'We could not read where your agent works.'
+    : reading
+      ? 'Reading where your agent works.'
+      : `${agent ? 'Your agent works' : 'A new agent starts'} on ${net.name}, with ${net.test ? 'test' : 'real'} money.`
 
   return (
     <AppPage
@@ -299,7 +323,7 @@ export default function Dashboard() {
           {statusTitle(state, agent?.name ?? 'Your agent', about)}
         </span>
       }
-      description={<StatusLine loading={state === 'loading'} clauses={clauses} agentName={agent?.name ?? ''} lastActedAt={reading ? null : lastActedAt} readAt={reading ? null : readAt} action={statusAction} />}
+      description={<StatusLine loading={state === 'loading'} clauses={clauses} agentName={agent?.name ?? ''} lastActedAt={reading ? null : lastActedAt} readAt={reading || instructions == null ? null : readAt} action={statusAction} />}
       prop={<StatusOwl state={state} />}
     >
       {/* Someone who signed in with an Algorand wallet came for the Algorand product, which
@@ -336,8 +360,8 @@ export default function Dashboard() {
         <SetupDone
           facts={[
             { label: `${agent.onchain === 'registered' ? 'Public ID registered' : 'Public ID not registered yet'}, identity check ${agent.kya === 'verified' ? 'passed' : agent.kya === 'revoked' ? 'taken back' : 'to do'}`, to: '/app/agent-id' },
-            ...(balance != null ? [{ label: `${balance.toFixed(4)} ${net.usdc} on ${net.name}`, to: '/app/wallet' }] : []),
-            ...(p ? [{ label: p.frozen ? 'Frozen, all activity paused' : `Daily limit $${p.dailyCapUsd}`, to: '/app/permissions' }] : []),
+            ...(balance != null ? [{ label: `${amount(balance, net.usdc)} on ${net.name}`, to: '/app/wallet' }] : []),
+            ...(p ? [{ label: p.frozen ? 'Frozen, all activity paused' : `Daily limit ${usdc(p.dailyCapUsd)}`, to: '/app/permissions' }] : []),
           ]}
         />
       )}
@@ -352,42 +376,59 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* One row per live or beta network (onNetworkList in lib/network-rows). Arc leads with its
-          real agent count; every other row names only what the chain registry lists for that
-          chain, so none of them can claim more than the registry knows. */}
-      <Panel tone="lilac" className={cn('rise', !(showChecklist && agent && !reading) && 'console-part')} data-tour="network">
-        <DisplayHeading size="title" as="h2">
-          Networks
-        </DisplayHeading>
-        <ul className="console-list mt-6 xl:auto-rows-fr xl:grid-cols-2 xl:gap-x-6">
-          {CHAINS.filter(onNetworkList).map((c, i) => (
-            <li key={c.id} className="rise" style={nth(i % 4)}>
-              <div className="grid grid-cols-[44px_minmax(0,1fr)] items-start gap-x-3 sm:grid-cols-[44px_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4">
-                <ChainLogo id={c.id} size={44} />
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-body font-medium">
-                    <span data-names>{plainName(c)}</span>
-                    <Tag tone={c.testnet ? 'plain' : 'live'} className="min-h-6 px-2.5">
-                      {c.testnet ? 'Test money' : 'Real money'}
-                    </Tag>
-                    {c.status === 'beta' && !c.testnet && <Tag className="min-h-6 px-2.5">Early</Tag>}
-                  </p>
-                  <p className="mt-0.5 text-small leading-snug text-foreground/80">
-                    {c.id !== 'arc' ? networkSays(c) : agentTotal != null ? `${agentTotal} agent${agentTotal === 1 ? ' is' : 's are'} live here.` : loaded ? 'No answer about its agents.' : 'Reading its agents'}
-                  </p>
+      {/* Where the agent works, in one line. The list of every network is the same each day, so it
+          is behind the line: the overview is opened to see whether something needs doing. */}
+      <Panel tone="lilac" padding="none" className={cn('rise px-6 sm:px-8', !(showChecklist && agent && !reading) && 'console-part')} data-tour="network">
+        <Fold
+          className="border-b-0 [&>div]:max-w-none [&>div]:pr-0"
+          title={
+            <>
+              <span className="block text-title font-semibold [text-wrap:balance]">Networks we work with</span>
+              <span className="mt-1 block text-body font-normal text-foreground/80">{here}</span>
+            </>
+          }
+        >
+          {/* One row per live or beta network (onNetworkList in lib/network-rows). Arc leads with how
+              many of the visitor's own agents are there; every other row names only what the chain
+              registry lists for that chain, so none of them can claim more than the registry knows. */}
+          <ul className="console-list xl:auto-rows-fr xl:grid-cols-2 xl:gap-x-6">
+            {CHAINS.filter(onNetworkList).map((c, i) => (
+              <li key={c.id} className="rise" style={nth(i % 4)}>
+                <div className="grid grid-cols-[44px_minmax(0,1fr)] items-start gap-x-3 sm:grid-cols-[44px_minmax(0,1fr)_auto] sm:items-center sm:gap-x-4">
+                  <ChainLogo id={c.id} size={44} />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-body font-medium text-foreground">
+                      <span data-names>{plainName(c)}</span>
+                      <Tag tone={c.testnet ? 'plain' : 'live'} className={cn('min-h-6 px-2.5', c.testnet && 'text-foreground')}>
+                        {c.testnet ? 'Test money' : 'Real money'}
+                      </Tag>
+                      {c.status === 'beta' && !c.testnet && <Tag className="min-h-6 px-2.5 text-foreground">Early</Tag>}
+                    </p>
+                    <p className="mt-0.5 text-small leading-snug text-foreground/80">
+                      {c.id !== 'arc'
+                        ? networkSays(c)
+                        : error
+                          ? 'No answer about your agents.'
+                          : agentTotal == null
+                            ? 'Reading your agents'
+                            : agentTotal === 0
+                              ? 'You have no agent here yet.'
+                              : `${agentTotal} of your agents ${agentTotal === 1 ? 'is' : 'are'} here.`}
+                    </p>
+                  </div>
+                  {c.explorer && (
+                    <TextLink href={c.explorer} className="col-start-2 justify-self-start sm:col-start-3">
+                      <span className="sr-only" data-names>
+                        {plainName(c)},{' '}
+                      </span>
+                      Public record
+                    </TextLink>
+                  )}
                 </div>
-                {c.explorer && (
-                  <TextLink href={c.explorer} className="col-start-2 justify-self-start sm:col-start-3">
-                    <span className="sr-only" data-names>
-                      {plainName(c)},{' '}
-                    </span>
-                    Public record
-                  </TextLink>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </Fold>
       </Panel>
     </AppPage>
   )

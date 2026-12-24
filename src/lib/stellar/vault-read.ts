@@ -87,14 +87,6 @@ export type ReadFailure = { kind: ReadFailureKind; reason: string; at: string; w
 
 export type ReadResult<T> = { ok: true; data: T } | { ok: false; failure: ReadFailure }
 
-/** A registry role, as a short name. The backend's roleLabel carries the longer story. */
-export const ROLE_NAME: Record<VaultRole, string> = {
-  flagship: 'Flagship vault',
-  'wallet-owned': 'Wallet-owned vault',
-  'device-passkey': 'Device-passkey vault',
-  rehearsal: 'Rehearsal vault',
-}
-
 /** One row of GET /api/stellar/vaults, the fields this panel needs. */
 export type VaultListRow = {
   chain: string
@@ -235,7 +227,7 @@ export function readIsAllowed(network: string, contract: string, address: string
 export async function listVaults(onWaking?: () => void): Promise<ReadResult<VaultListRow[]>> {
   const r = await publicRead<{ vaults?: VaultListRow[] }>('/api/stellar/vaults', onWaking)
   if (!r.ok) return r
-  return { ok: true, data: Array.isArray(r.data.vaults) ? r.data.vaults : [] }
+  return { ok: true, data: Array.isArray(r.data?.vaults) ? r.data.vaults : [] }
 }
 
 /** Plain words for a failed read, by kind. The backend's own reason follows it. */

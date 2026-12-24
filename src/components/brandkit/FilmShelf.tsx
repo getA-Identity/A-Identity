@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useReducedMotion } from 'framer-motion'
 import { Film, type FilmName } from '../site/Film'
 import { nth } from '../site/Band'
-import { driven } from '../../lib/motion'
+import { driven, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 
 /*

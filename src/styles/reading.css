@@ -6,6 +6,10 @@
   .cover-scene { --s: 208px; position: relative; display: block; height: var(--s); }
   .cover-scene-large { --s: 224px; }
   .cover-scene-stage { --s: min(224px, 58vw); }
+  /* The small picture in the corner of a low cover. */
+  @media (max-width: 639px) {
+    .cover-scene.cover-scene-low { --s: 104px; }
+  }
   @media (min-width: 640px) {
     .cover-scene-large { --s: 256px; }
     .cover-scene-stage { --s: 300px; }
@@ -40,6 +44,15 @@
   @keyframes wall-again { from { opacity: 0; translate: 0 56px; } }
   @media (prefers-reduced-motion: no-preference) {
     .wall-again { animation: wall-again 620ms var(--ease-enter) backwards; animation-delay: calc(var(--i, 0) * 80ms); }
+  }
+
+  /* On a phone the wall shows its first eight covers and a button for the rest. The others stay in
+     the page, and only a browser that runs scripts hides them, so nobody is left without a way to
+     a post. A browser too old for the question shows them all and no button. */
+  .wall-more { display: none; }
+  @media (max-width: 639px) and (scripting: enabled) {
+    .wall-rest { display: none; }
+    .wall-more { display: block; padding-bottom: var(--band); }
   }
 
   /* The topics are stops along a length of rail. The token stands at the one you chose and rolls

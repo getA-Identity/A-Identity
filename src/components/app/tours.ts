@@ -36,12 +36,12 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'network',
         title: 'Where your agent can work',
-        body: 'Every network we work with, and whether money there is real or test money. Each one links to its public record.',
+        body: 'Where it works now, and whether money there is real. Open this line for every network we work with: each one links to its public record.',
       },
       {
         target: 'last7',
         title: 'The shape of the spending',
-        body: 'Seven real days of paid USDC, plus what is waiting and what was refused. The fastest way to see the agent is behaving.',
+        body: 'Seven real days of paid USDC, what was refused in them, and what waits for you now. The fastest way to see the agent is behaving.',
       },
       {
         target: 'activity',
@@ -71,12 +71,12 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'stages',
         title: 'Three stages to go live',
-        body: 'Register the ID, pass the identity check, go live. Only a real agent moves the token: the example never pretends.',
+        body: 'Register the ID, pass the identity check, go live. When all three have a check mark, nothing is left to do.',
       },
       {
         target: 'scores',
         title: 'What the score is made of',
-        body: 'Payments made (up to 600), identity checks (240) and time on record (160) add up to a score out of 1000. All three come from real activity.',
+        body: 'Payments made (up to 600), a clean record (240) and time here (160) add up to a score out of 1000. All three come from real activity.',
       },
       {
         target: 'level',
@@ -115,7 +115,7 @@ export const TOURS: Record<string, PageTour> = {
       },
       {
         target: 'payments',
-        title: 'What left the wallet',
+        title: 'What it paid, or tried to pay',
         body: 'The most recent payments, and what your limits said to each. A paid one links to its public receipt.',
       },
       {
@@ -195,7 +195,7 @@ export const TOURS: Record<string, PageTour> = {
         // target is not on screen.
         target: 'roster',
         title: 'Who is already here',
-        body: 'Every card is a real registered agent: the networks it is registered on, what it charges, and whether its public ID is registered or still waiting.',
+        body: 'Every card is a real registered agent. At first you see those with a finished paid job or a score of 300 or more. A button brings back the rest.',
       },
       {
         target: 'catalog',

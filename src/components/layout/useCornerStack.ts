@@ -1,9 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /** The room the corner button takes, measured up from the bottom edge of the window. */
 const CORNER_PX = 96
 /** A window this low has no room to spare: the button would lie on the last lines of the page. */
 const LOW_PX = 480
+
+function cornerIsFree(): boolean {
+  const kept = [...document.querySelectorAll<HTMLElement>('[data-keeps-corner]')].some((el) => {
+    const r = el.getBoundingClientRect()
+    return r.top < window.innerHeight && r.bottom > window.innerHeight - CORNER_PX
+  })
+  const { scrollHeight } = document.documentElement
+  // Only after a scroll: a page that is still loading is short, and its top is no end.
+  const atEnd = window.innerHeight < LOW_PX && window.scrollY > 0 && window.scrollY + window.innerHeight > scrollHeight - CORNER_PX
+  return !kept && !atEnd
+}
 
 /**
  * Whether the bottom-right corner of the window is free for the feedback button right now.
@@ -17,23 +28,25 @@ const LOW_PX = 480
  * very end of a page, where nothing can be scrolled out from under it any more.
  *
  * The home page starts with such a section, so there the button starts hidden and an effect
- * brings it in: the first render is the same in the saved page and in the browser.
+ * brings it in: the first render is the same in the saved page and in the browser. From page to
+ * page it is measured before the new page is painted: taken away a moment later it would cut the
+ * movement between the two short (lib/travel.ts).
  */
 export function useCornerStack(pathname: string): boolean {
   const [free, setFree] = useState(pathname !== '/')
+  const drawn = useRef(pathname)
+
+  useLayoutEffect(() => {
+    if (drawn.current === pathname) return
+    drawn.current = pathname
+    setFree(cornerIsFree())
+  }, [pathname])
 
   useEffect(() => {
     let frame = 0
     const measure = () => {
       frame = 0
-      const kept = [...document.querySelectorAll<HTMLElement>('[data-keeps-corner]')].some((el) => {
-        const r = el.getBoundingClientRect()
-        return r.top < window.innerHeight && r.bottom > window.innerHeight - CORNER_PX
-      })
-      const { scrollHeight } = document.documentElement
-      // Only after a scroll: a page that is still loading is short, and its top is no end.
-      const atEnd = window.innerHeight < LOW_PX && window.scrollY > 0 && window.scrollY + window.innerHeight > scrollHeight - CORNER_PX
-      setFree(!kept && !atEnd)
+      setFree(cornerIsFree())
     }
     const soon = () => {
       if (!frame) frame = window.requestAnimationFrame(measure)

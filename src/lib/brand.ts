@@ -23,7 +23,19 @@ export const MEETING_URL = 'https://calendar.app.google/V4ZWdcrRSn3aTfro7'
 
 export const DOCS_URL = DOCS_ENV ? DOCS_ENV.replace(/\/$/, '') : 'https://a-identity.mintlify.site'
 
-export type NavLink = { label: string; href: string; external?: boolean }
+/** The page for AI programs in the docs. The menu and the footer both lead here. */
+export const AI_READERS_URL = `${DOCS_URL}/developers/agent-manifest`
+
+export type NavLink = {
+  label: string
+  href: string
+  external?: boolean
+  /** Opens the feedback dialog over the page. Under 768 px only: above that the round button floats. */
+  feedback?: boolean
+}
+
+/** What the round button in the corner says on a wide window, said in the lists on a phone. */
+const SEND_FEEDBACK: NavLink = { label: 'Send feedback', href: '/contact?topic=feedback', feedback: true }
 
 /**
  * The bar holds what a visitor needs first and nothing else: understand it, try it, ask about it,
@@ -65,7 +77,9 @@ export const MENU_MORE: readonly NavMenuGroup[] = [
       { label: 'Arc', href: '/arc' },
       { label: 'Stellar', href: '/stellar' },
       { label: 'Celo', href: '/check/celo' },
+      { label: 'Base', href: '/proof/base' },
       { label: 'Algorand', href: '/check/algorand' },
+      { label: 'All networks', href: '/proof' },
     ],
   },
   {
@@ -73,8 +87,8 @@ export const MENU_MORE: readonly NavMenuGroup[] = [
     items: [
       { label: 'Docs', href: DOCS_URL, external: true },
       { label: 'Quickstart', href: `${DOCS_URL}/developers/quickstart`, external: true },
-      { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, external: true },
-      { label: 'For AI readers', href: `${DOCS_URL}/developers/agent-manifest`, external: true },
+      { label: 'Our package', href: `${DOCS_URL}/developers/sdk`, external: true },
+      { label: 'For AI readers', href: AI_READERS_URL, external: true },
     ],
   },
   {
@@ -85,11 +99,12 @@ export const MENU_MORE: readonly NavMenuGroup[] = [
       { label: 'Blog', href: '/blog' },
       { label: 'Brand', href: '/brand' },
       { label: 'Privacy and terms', href: '/privacy' },
+      SEND_FEEDBACK,
     ],
   },
 ]
 
-export type FooterLink = { label: string; href: string; external?: boolean }
+export type FooterLink = NavLink
 export type FooterColumn = { title: string; links: FooterLink[] }
 
 /**
@@ -125,7 +140,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     links: [
       { label: 'Docs', href: DOCS_URL, external: true },
       { label: 'Connect your agent', href: '/intro' },
-      { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, external: true },
+      { label: 'Our package', href: `${DOCS_URL}/developers/sdk`, external: true },
       { label: 'How it is built', href: '/architecture' },
     ],
   },
@@ -137,6 +152,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Blog', href: '/blog' },
       { label: 'Brand', href: '/brand' },
       { label: 'Contact', href: '/contact' },
+      SEND_FEEDBACK,
       { label: 'Privacy and terms', href: '/privacy' },
     ],
   },
@@ -198,6 +214,3 @@ export const CONTACT = {
   hello: 'hello@a-identity.xyz',
   ceo: 'ceo@a-identity.xyz',
 } as const
-
-/** Shared cubic-bezier easing used by the entry + sheet animations. */
-export const EASE_OUT_EXPO = [0.22, 1, 0.36, 1] as [number, number, number, number]

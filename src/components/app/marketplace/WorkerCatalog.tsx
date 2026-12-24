@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ChevronDown, ExternalLink, Loader2 } from 'lucide-react'
 import { authHeaders } from '../../../store/auth'
 import { apiFetch, readJson, explainError } from '../../../lib/api'
+import { noteRead } from '../../../lib/platformAgents'
 import { BACKEND_UNREACHABLE } from '../../../lib/mcpBase'
 import { cn } from '../../../lib/utils'
 import { EmptyState } from '../../site/EmptyState'
@@ -15,11 +16,14 @@ import { Input } from '../../ui/input'
 import { Panel } from '../../ui/panel'
 import { Skeleton } from '../../ui/skeleton'
 import { categoryDescription, hireBriefPlaceholder } from '../agent/register-constants'
+import { usdc } from '../money'
 import { RollingToken } from '../settlements/RollingToken'
 import { ChainRow } from './AgentCardChrome'
 import HireStage from './HireStage'
+import RestLine from './RestLine'
 import { Stars } from './Stars'
 import TokenLogo from './TokenLogo'
+import { RECORD_SCORE } from './types'
 
 /**
  * The worker catalog: hire a KYA-verified agent for a service, USDC to an on-chain
@@ -94,7 +98,7 @@ type OpenTask = { id: string; service: string; budgetUsd: number; description: s
  */
 const HIRE_STEPS = ['Held', 'Delivered', 'Paid out'] as const
 function hireStage(t: Task, worker: string): { step: number; next: string; tone: 'wait' | 'act' | 'ok' | 'muted' } {
-  const usdc = `${t.priceUsd.toFixed(2)} USDC`
+  const sum = usdc(t.priceUsd)
   // Said only when there is a transaction to open: the link under the row is that proof.
   const proof = t.escrowExplorer ? ' The receipt is below.' : ''
   switch (t.status) {
@@ -102,8 +106,8 @@ function hireStage(t: Task, worker: string): { step: number; next: string; tone:
       return { step: 0, next: 'Waiting for bids. Accept one, and its price is held.', tone: 'wait' }
     case 'assigned':
     case 'funded':
-      if (t.escrowLocking) return { step: 0, next: `Setting ${usdc} aside on Arc. This takes up to a minute.`, tone: 'wait' }
-      return { step: 1, next: `${usdc} is held. Waiting for ${worker} to deliver.`, tone: 'wait' }
+      if (t.escrowLocking) return { step: 0, next: `Setting ${sum} aside on Arc. This takes up to a minute.`, tone: 'wait' }
+      return { step: 1, next: `${sum} is held. Waiting for ${worker} to deliver.`, tone: 'wait' }
     case 'delivered':
       return { step: 2, next: `${worker} delivered. Check the work, then approve or dispute.`, tone: 'act' }
     case 'disputed':
@@ -113,14 +117,14 @@ function hireStage(t: Task, worker: string): { step: number; next: string; tone:
         return { step: 3, next: 'Done. You approved, but this was a simulation. No money moved.', tone: 'ok' }
       }
       return t.settlement === 'onchain'
-        ? { step: 3, next: `Done. You approved, and ${usdc} was paid out on Arc.${proof}`, tone: 'ok' }
+        ? { step: 3, next: `Done. You approved, and ${sum} was paid out on Arc.${proof}`, tone: 'ok' }
         : { step: 3, next: 'Done. You approved the work, and this hire is closed.', tone: 'ok' }
     case 'refunded':
       if (t.settlement === 'simulated') {
         return { step: 3, next: 'Refunded, but this was a simulation. No money moved.', tone: 'muted' }
       }
       return t.settlement === 'onchain'
-        ? { step: 3, next: `Refunded. ${usdc} went back on Arc, and nothing was paid for this job.${proof}`, tone: 'muted' }
+        ? { step: 3, next: `Refunded. ${sum} went back on Arc, and nothing was paid for this job.${proof}`, tone: 'muted' }
         : { step: 3, next: 'Refunded. Nothing was paid for this job.', tone: 'muted' }
     case 'cancelled':
       return { step: 0, next: 'Cancelled. Nothing was charged.', tone: 'muted' }
@@ -162,7 +166,18 @@ const jsonHeaders = () => ({ 'Content-Type': 'application/json', ...authHeaders(
 /** A row named by a link from somewhere else, e.g. the Hire button on an agent profile. */
 export type HirePreselect = { agentId: string; service: string }
 
-export default function WorkerCatalog({ preselect = null }: { preselect?: HirePreselect | null }) {
+export default function WorkerCatalog({
+  preselect = null,
+  proven,
+  showAll,
+  onShowAll,
+}: {
+  preselect?: HirePreselect | null
+  /** The agents with a record (types.ts hasRecord): undefined while that is being read, null when it could not be. */
+  proven: ReadonlySet<string> | null | undefined
+  showAll: boolean
+  onShowAll: () => void
+}) {
   const [services, setServices] = useState<CatalogService[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [everyone, setEveryone] = useState(false)
@@ -187,6 +202,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
   const [reviewDraft, setReviewDraft] = useState<Record<string, { rating?: number; review?: string }>>({})
   const [disputeReason, setDisputeReason] = useState<Record<string, string>>({})
   const [openTasks, setOpenTasks] = useState<OpenTask[]>([])
+  const [openTasksRead, setOpenTasksRead] = useState<'no' | 'yes' | 'failed'>('no')
   const [postSvc, setPostSvc] = useState('')
   const [postBudget, setPostBudget] = useState('2')
   const [postDesc, setPostDesc] = useState('')
@@ -196,7 +212,8 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
   // they just clicked, which is the same dead end as arriving with no information at all.
   const [preselectMiss, setPreselectMiss] = useState<HirePreselect | null>(null)
   useEffect(() => {
-    if (!preselect || loading) return
+    // A list that did not load says nothing about what is on it.
+    if (!preselect || loading || error) return
     const key = `${preselect.agentId}::${preselect.service}`
     const found = services.some((s) => `${s.agentId}::${s.service}` === key)
     if (!found) { setPreselectMiss(preselect); return }
@@ -206,7 +223,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
     requestAnimationFrame(() => {
       document.getElementById(rowDomId(key))?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     })
-  }, [preselect, services, loading])
+  }, [preselect, services, loading, error])
   // Mirrors the server's spam floor in mcp/src/marketplace.ts. The server stays the
   // authority; this only stops the round trip that would refuse the same input.
   const canPost = postSvc.trim().length >= MIN_SERVICE && postDesc.trim().length >= MIN_DESCRIPTION
@@ -217,11 +234,15 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
   const loadCatalog = useCallback(async () => {
     try {
       const res = await apiFetch('/api/marketplace/catalog')
-      const data = await readJson<{ services: CatalogService[] }>(res)
-      setServices(data.services ?? [])
+      const data = await readJson<{ services?: CatalogService[] }>(res)
+      // Read as an empty list, an error told people that nobody can be hired here.
+      if (!res.ok || !Array.isArray(data.services)) throw new Error('no list')
+      setServices(data.services)
       setError(null)
+      noteRead('services', true)
     } catch {
       setError(BACKEND_UNREACHABLE)
+      noteRead('services', false)
     } finally {
       setLoading(false)
     }
@@ -241,9 +262,12 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
     try {
       const res = await apiFetch('/api/marketplace/open-tasks')
       const data = await readJson<{ tasks?: OpenTask[] }>(res)
-      setOpenTasks(Array.isArray(data.tasks) ? data.tasks : [])
+      if (!res.ok || !Array.isArray(data.tasks)) throw new Error('no list')
+      setOpenTasks(data.tasks)
+      setOpenTasksRead('yes')
     } catch {
-      /* public read; ignore if unavailable */
+      // What was on screen stays; with nothing read yet the list says so instead of "none".
+      setOpenTasksRead((r) => (r === 'yes' ? r : 'failed'))
     }
   }, [])
 
@@ -447,7 +471,13 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
 
   // The first rows only, unless the reader asked for all of them. A link can name a row further
   // down, and then the list is whole from the start, so the row is there to scroll to.
-  const listed = everyone || services.slice(FIRST).some((s) => `${s.agentId}::${s.service}` === hiringKey) ? services : services.slice(0, FIRST)
+  // The agents with a record come first and alone. When who has one could not be read, nobody is left out.
+  const hasOne = (s: CatalogService) => !proven || proven.has(s.agentId) || s.completed > 0
+  const named = (s: CatalogService) => `${s.agentId}::${s.service}` === hiringKey
+  const withRecord = services.filter(hasOne)
+  const offered = showAll || services.some((s) => named(s) && !hasOne(s)) ? services : withRecord
+  const left = services.length - withRecord.length
+  const listed = everyone || offered.slice(FIRST).some(named) ? offered : offered.slice(0, FIRST)
   const goToHires = () => document.getElementById('my-hires')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   const ended = (t: Task) => t.status === 'released' || t.status === 'refunded' || t.status === 'cancelled'
   const locking = services.some((s) => busy === `${s.agentId}::${s.service}`)
@@ -463,7 +493,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
         </Notice>
       )}
 
-      {loading && !error && (
+      {(loading || proven === undefined) && !error && (
         <div role="status" aria-label="Reading the workers" className="mt-10 grid gap-3">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-28 rounded-panel" />
@@ -498,18 +528,31 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
 
       {/* The catalog: one row for each service. The price is the strong word of a row, and the
           brief opens under it. Every worker here proved its wallet, so it is said once, over the list. */}
-      {!loading && services.length > 0 && (
+      {!loading && proven !== undefined && services.length > 0 && (
         <section aria-labelledby="workers" className="mt-10">
           <h2 id="workers" className={HEAD}>
             Workers you can hire
           </h2>
           <p className="mt-2 text-body text-foreground/80">Every one of them proved to us that it controls its own wallet.</p>
+          <div className="mt-4">
+            <RestLine
+              text={
+                offered.length < services.length
+                  ? `${offered.length} of ${services.length} services, from agents with a finished paid job or a score of ${RECORD_SCORE} or more. The rest come from agents that are new or have no finished paid work yet.`
+                  : `All ${services.length} services.`
+              }
+              showAll={offered.length === services.length}
+              rest={left}
+              onToggle={onShowAll}
+            />
+          </div>
+          {listed.length > 0 && (
           <Panel padding="none" className="mt-6 px-6 sm:px-8">
             <ul className="divide-y divide-border">
               {listed.map((svc) => {
                 const key = `${svc.agentId}::${svc.service}`
                 const open = hiringKey === key
-                const price = `${svc.priceUsd.toFixed(2)} USDC`
+                const price = `${usdc(svc.priceUsd)}`
                 const hint = hireBriefPlaceholder(svc.agentName, svc.category)
                 return (
                   <li key={key} id={rowDomId(key)} className="scroll-mt-24 py-6">
@@ -631,8 +674,8 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                         }
                       >
                         {hiredTask?.escrowLocking
-                          ? `Setting ${hiredTask.priceUsd.toFixed(2)} USDC aside on Arc. This takes up to a minute.`
-                          : `${(hiredTask ?? hired.task).priceUsd.toFixed(2)} USDC is held${hiredTask?.escrowExplorer ? ' on Arc' : ''}. It is paid out when you approve.`}
+                          ? `Setting ${usdc(hiredTask.priceUsd)} aside on Arc. This takes up to a minute.`
+                          : `${usdc((hiredTask ?? hired.task).priceUsd)} is held${hiredTask?.escrowExplorer ? ' on Arc' : ''}. It is paid out when you approve.`}
                       </Notice>
                     )}
                     <p role="status" className="mt-3 text-small leading-snug text-warn empty:hidden">
@@ -643,10 +686,11 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
               })}
             </ul>
           </Panel>
-          {listed.length < services.length && (
+          )}
+          {listed.length < offered.length && (
             <div className="mt-6">
               <Button type="button" variant="secondary" size="lg" onClick={() => setEveryone(true)}>
-                Show {services.length - listed.length} more
+                Show {offered.length - listed.length} more
               </Button>
             </div>
           )}
@@ -675,7 +719,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                         <h3 className="text-sub font-semibold first-letter:uppercase">{t.service}</h3>
                         <p className="text-small text-foreground/75">
                           {worker !== 'the worker' ? `${worker}, ` : ''}
-                          <span className="tabular-nums">{t.priceUsd.toFixed(2)} USDC</span>
+                          <span className="tabular-nums">{usdc(t.priceUsd)}</span>
                         </p>
                       </div>
                       {/* Honest settlement label: simulated when no signer ran it. */}
@@ -717,7 +761,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                         {(t.bids ?? []).map((b) => (
                           <li key={b.agentId} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 py-3 text-body">
                             <span>
-                              {b.agentName}, <span className="font-semibold tabular-nums">{b.priceUsd.toFixed(2)} USDC</span>
+                              {b.agentName}, <span className="font-semibold tabular-nums">{usdc(b.priceUsd)}</span>
                             </span>
                             <Button type="button" variant="inverse" onClick={() => acceptOpenBid(t.id, b.agentId)} disabled={busy === t.id} aria-label={`Accept the bid of ${b.agentName}`}>
                               Accept
@@ -773,7 +817,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                           disabled={busy === t.id}
                         >
                           {busy === t.id && <Loader2 size={17} aria-hidden="true" className="animate-spin motion-reduce:hidden" />}
-                          {busy === t.id ? 'Paying out on Arc...' : `Approve and pay out ${t.priceUsd.toFixed(2)} USDC`}
+                          {busy === t.id ? 'Paying out on Arc...' : `Approve and pay out ${usdc(t.priceUsd)}`}
                         </Button>
                       </>
                     )}
@@ -814,7 +858,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                           <Aside title="Taking too long? Cancel and get a refund">
                             <Button type="button" variant="outline" onClick={() => taskAction(t.id, '/api/marketplace/dispute', { reason: 'Cancelled before delivery' })} disabled={busy === t.id}>
                               {busy === t.id && <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:hidden" />}
-                              {busy === t.id ? 'Working on Arc...' : `Cancel and refund ${t.priceUsd.toFixed(2)} USDC`}
+                              {busy === t.id ? 'Working on Arc...' : `Cancel and refund ${usdc(t.priceUsd)}`}
                             </Button>
                           </Aside>
                           {/* The worker's side lives in the same list only for someone who hired
@@ -872,8 +916,10 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
             </p>
 
             <h3 className="mt-9 text-sub font-semibold">Jobs that wait for bids</h3>
-            {loading ? (
+            {openTasksRead === 'no' ? (
               <Skeleton className="mt-3 h-20 rounded-card" />
+            ) : openTasksRead === 'failed' ? (
+              <p className="mt-2 text-body text-foreground/75">The open jobs did not load just now. Reload the page to ask again.</p>
             ) : openTasks.length === 0 ? (
               <p className="mt-2 text-body text-foreground/75">No open jobs right now.</p>
             ) : (
@@ -884,7 +930,7 @@ export default function WorkerCatalog({ preselect = null }: { preselect?: HirePr
                       <div className="min-w-0">
                         <h4 className="text-body font-medium first-letter:uppercase">{t.service}</h4>
                         <p className="text-small tabular-nums text-foreground/75">
-                          Budget {t.budgetUsd.toFixed(2)} USDC, {t.bids} bid{t.bids === 1 ? '' : 's'}
+                          Budget {usdc(t.budgetUsd)}, {t.bids} bid{t.bids === 1 ? '' : 's'}
                         </p>
                       </div>
                       <Button

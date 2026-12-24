@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { useInView, useReducedMotion } from 'framer-motion'
+import { useInView } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ChainLogo from '../app/ChainLogo'
 import { nth } from '../site/Band'
 import { Coin, Rail } from '../site/Rail'
 import { Button } from '../ui/button'
-import { driven } from '../../lib/motion'
+import { driven, useReducedMotion } from '../../lib/motion'
 import { ago } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { type Newest } from './newest'
-import { Net, OutLink, Toggle } from './parts'
+import { Net, OutLink, Toggle, tapRow } from './parts'
 import { marksOf, onRuler, type Tower } from './sky'
 import { bought, networkName } from './words'
 
@@ -114,7 +114,7 @@ function Part({ value, children }: { value: string; children: ReactNode }) {
 }
 
 /** What is behind the block that is lit. */
-function Behind({ tower: t, newest, who }: { tower: Tower; newest?: Newest; who: (n: Newest) => string }) {
+function Behind({ tower: t, newest, asked, who }: { tower: Tower; newest?: Newest; asked: boolean; who: (n: Newest) => string }) {
   const ok = t.state === 'ok'
   const none = t.state === 'none' ? 'No answer' : '...'
   const others = ok ? (t.external === null ? 'Not told apart' : nf.format(t.external)) : none
@@ -140,13 +140,17 @@ function Behind({ tower: t, newest, who }: { tower: Tower; newest?: Newest; who:
               <>
                 Newest: {newest.amount} for {bought(newest.tool)}, {ago(newest.ts)}, {who(newest).toLowerCase()}.{' '}
                 {newest.href && (
-                  <OutLink href={newest.href} mono={false}>
+                  <OutLink href={newest.href} mono={false} className={tapRow}>
                     Open its receipt
                   </OutLink>
                 )}
               </>
             ) : t.state === 'none' ? (
               'Its list gave no answer just now, which is not a zero. This page asks again every minute.'
+            ) : ok && t.count === 0 ? (
+              'Nobody has paid on this network yet.'
+            ) : asked ? (
+              'Its newest payment could not be read just now. This page asks again every minute.'
             ) : (
               'Its newest payment is read live. One moment.'
             )}
@@ -164,7 +168,7 @@ function Behind({ tower: t, newest, who }: { tower: Tower; newest?: Newest; who:
   )
 }
 
-export default function Skyline({ towers, view, onView, title, text, newest, who }: { towers: readonly Tower[]; view: SkyView; onView: (view: SkyView) => void; title: ReactNode; text: ReactNode; newest: readonly Newest[]; who: (n: Newest) => string }) {
+export default function Skyline({ towers, view, onView, title, text, newest, asked, who }: { towers: readonly Tower[]; view: SkyView; onView: (view: SkyView) => void; title: ReactNode; text: ReactNode; newest: readonly Newest[]; /** Every list has answered or failed, so nothing more is on its way. */ asked: boolean; who: (n: Newest) => string }) {
   const top = Math.max(1, ...towers.map((t) => t.count))
   const [picked, setPicked] = useState<Tower['chain'] | null>(null)
   const at = Math.max(0, towers.findIndex((t) => t.chain === picked))
@@ -221,7 +225,7 @@ export default function Skyline({ towers, view, onView, title, text, newest, who
         </div>
       </div>
 
-      {lit && <Behind tower={lit} newest={newest.find((n) => n.chain === lit.chain)} who={who} />}
+      {lit && <Behind tower={lit} newest={newest.find((n) => n.chain === lit.chain)} asked={asked} who={who} />}
 
       <p className="mt-6 max-w-[68ch] text-small text-foreground/80">
         <span aria-live="polite">{view === 'all' ? 'The payments we made ourselves are in here too.' : 'Our own payments are taken away. A flat block is a real zero.'}</span> Each dashed line is ten times the one under it, and a single payment is the shortest block. Zero lies flat. A dashed outline means a list gave no answer, which is not a zero.

@@ -35,7 +35,7 @@ export const T = {
     blogHead: 'Ödeme yapan ajanlar hakkında öğrendiklerimiz.',
     blogIntro: 'Ne yaptık, kaça mal oldu ve ne ters gitti; sade sözlerle.',
     inShort: 'Kısaca',
-    forDevelopers: 'Yazının geri kalanı geliştiriciler için, kullanılan adların kendisiyle yazıldı.',
+    forDevelopers: 'Yazının geri kalanı geliştiriciler için; teknik adlar olduğu gibi bırakıldı.',
     whatYoullLearn: 'Bu yazıda ne var',
     author: 'Yazar',
     share: 'Paylaş',

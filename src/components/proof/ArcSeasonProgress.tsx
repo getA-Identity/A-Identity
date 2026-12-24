@@ -17,9 +17,8 @@
  * measure is one line, what was asked, how far it got, and a short rail with the token as far
  * along as the count is, with the evidence inside the line.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
-import { apiFetch } from '../../lib/api'
 import { short } from '../../lib/format'
 import { Band, BandHead, nth } from '../site/Band'
 import { Fold, Folds } from '../site/Fold'
@@ -28,6 +27,7 @@ import { Coin, Rail } from '../site/Rail'
 import { RollingNumber } from '../site/RollingNumber'
 import { BLOCK_TONE, Shelf } from '../site/Shelf'
 import { Button } from '../ui/button'
+import { isList, isNum, isObj, isStr, maybe, readShape, useSteadyRead } from '../../lib/shape'
 import { cn } from '../../lib/utils'
 import { Fact, OutLink, Waiting } from './parts'
 
@@ -172,6 +172,34 @@ type SeasonReport = {
 }
 
 type LoadState = 'loading' | 'unreachable' | 'missing' | 'ready'
+
+const isMetric = (m: unknown) => isObj(m) && isNum(m.count) && isNum(m.target)
+const isSide = (s: unknown) =>
+  isObj(s) && isNum(s.checks) && isNum(s.usd) && isList(s.wallets, isStr) && isList(s.activeDays, isStr) && isObj(s.byRail) && isObj(s.byRail.gateway) && isObj(s.byRail.facilitator)
+const isFlows = (l: unknown) => isList(l, (f) => isObj(f) && isStr(f.at) && isStr(f.payee))
+/** Every part the two blocks draw. A report without one of them counts as a read that failed. */
+const isSeason = (v: unknown) => {
+  if (!isObj(v) || !isStr(v.asOf) || !isObj(v.program) || !isObj(v.logs) || !isObj(v.usage) || !isObj(v.milestone1) || !isObj(v.milestone2) || !isObj(v.afterProgram)) return false
+  const { logs, usage, milestone1: m1, milestone2: m2, afterProgram: after } = v
+  return (
+    isObj(logs.gateway) &&
+    isObj(logs.facilitator) &&
+    maybe(logs.flows, (f) => isObj(f) && maybe(f.skipped, isList)) &&
+    isSide(usage.internal) &&
+    isSide(usage.external) &&
+    isList((usage.external as { byWallet?: unknown }).byWallet, (w) => isObj(w) && isStr(w.wallet) && isList(w.activeDays, isStr)) &&
+    [m1.vaults, m1.checks, m1.refusals, m2.externalTeamsLive, m2.externalChecks, m2.teamActiveOnSeveralDays, m2.publicReference, after.activeExternalWallets].every(isMetric) &&
+    isList((m1.vaults as { items?: unknown }).items, (i) => isObj(i) && isStr(i.address) && isStr(i.owner)) &&
+    maybe((m1.vaults as { owners?: unknown }).owners, (o) => isObj(o) && isList(o.linked) && isList(o.alsoPaid)) &&
+    maybe((m1.checks as { items?: unknown }).items, isFlows) &&
+    isList((m1.refusals as { items?: unknown }).items) &&
+    maybe((m2.externalChecks as { payers?: unknown }).payers, (p) => isObj(p) && isList(p.linked)) &&
+    isObj(m2.unattributed) &&
+    maybe(m2.externalFlows, (f) => isObj(f) && isFlows(f.items)) &&
+    maybe(v.linkedWallets, (l) => isObj(l) && isList(l.groups) && isList(l.ourSide) && isList(l.limits, isStr)) &&
+    maybe(after.weekly, (w) => isObj(w) && isList(w.weeks))
+  )
+}
 
 const SEASON_PATH = '/api/arc/season'
 const SEASON_URL = `https://a-identity.xyz${SEASON_PATH}`
@@ -469,7 +497,7 @@ function WeeklyTable({ weeks }: { weeks: WeekRow[] }) {
 function UsageCell({ title, caption, side, parties, tone }: { title: string; caption: string; side: UsageSide; parties?: number | null; tone: 'accent' | 'card' }) {
   const rows: [string, string][] = [
     ['Paid in all', usd(side.usd)],
-    ['Wallets', typeof parties === 'number' && parties < side.wallets.length ? `${side.wallets.length}, of at most ${parties} payers` : String(side.wallets.length)],
+    ['Wallets', typeof parties === 'number' && parties < side.wallets.length ? `${side.wallets.length}, held by at most ${parties} payers` : String(side.wallets.length)],
     ['Days with a payment', String(side.activeDays.length)],
   ]
   return (
@@ -540,28 +568,23 @@ export default function ArcSeasonProgress({ children }: { children: (parts: Seas
   const [report, setReport] = useState<SeasonReport | null>(null)
   const [state, setState] = useState<LoadState>('loading')
 
-  const load = useCallback(() => {
-    apiFetch(SEASON_PATH)
-      .then(async (res) => {
-        if (res.status === 404 || res.status === 501) {
-          setState('missing')
-          return
-        }
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        setReport((await res.json()) as SeasonReport)
-        setState('ready')
-      })
-      .catch(() => {
-        // A failed refresh keeps the last good report on screen; only a first read fails.
-        setState((s) => (s === 'ready' ? s : 'unreachable'))
-      })
-  }, [])
-
-  useEffect(() => {
-    load()
-    const id = window.setInterval(load, REFRESH_MS)
-    return () => window.clearInterval(id)
-  }, [load])
+  const read = useCallback(
+    (live: () => boolean) =>
+      readShape<SeasonReport>(SEASON_PATH, isSeason)
+        .then((data) => {
+          if (!live()) return
+          setReport(data)
+          setState('ready')
+        })
+        .catch((e: unknown) => {
+          if (!live()) return
+          const code = (e as { status?: number }).status
+          // A failed refresh keeps the last good report on screen; only a page with none says so.
+          setState((s) => (s === 'ready' ? s : code === 404 || code === 501 ? 'missing' : 'unreachable'))
+        }),
+    [],
+  )
+  const load = useSteadyRead(read, REFRESH_MS)
 
   const m1 = report?.milestone1
   const m2 = report?.milestone2
@@ -598,7 +621,7 @@ export default function ArcSeasonProgress({ children }: { children: (parts: Seas
         >
           {state === 'missing'
             ? 'Our service answered without these numbers. We show none rather than old ones.'
-            : 'These numbers are read live from our service, and they have not loaded yet. Until they do we show none rather than old ones.'}
+            : 'These numbers could not be read just now. This page asks again every minute, and until then we show none rather than old ones.'}
         </Notice>
       )}
 
@@ -628,7 +651,7 @@ export default function ArcSeasonProgress({ children }: { children: (parts: Seas
     <Fold size="sm" title="Arc Acceleration Season, measure by measure" className="[&>div]:max-w-none [&>div]:pr-0">
       <p>
         Progress against the success metrics Circle set on 2026-10-19, read from the settlement logs on every load
-        {report ? '.' : ' from GET /api/arc/season. They have not loaded yet.'}
+        {report ? '.' : ` from GET /api/arc/season. ${state === 'loading' ? 'They have not loaded yet.' : 'They could not be read just now.'}`}
       </p>
       {report && m1 && m2 && external && after && (
         <>

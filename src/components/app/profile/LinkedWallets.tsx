@@ -104,12 +104,13 @@ export default function LinkedWallets({ isGuest }: { isGuest: boolean }) {
   const load = useCallback(async () => {
     try {
       const res = await apiFetch('/api/user/wallets', { headers: authHeaders() })
-      const data = await readJson<Listing & { error?: string }>(res)
-      if (!res.ok) {
-        setError(data.error ?? 'Could not load your wallets.')
+      const data = await readJson<Partial<Listing> | null>(res)
+      // Without a list in it an answer says nothing, least of all that there is no wallet.
+      if (!res.ok || !data || !Array.isArray(data.wallets)) {
+        setError('Your wallets could not be read just now. This does not mean that you have none. Try again in a moment.')
         return
       }
-      setListing({ session: data.session ?? null, wallets: data.wallets ?? [], sessionCircleAgentWallet: data.sessionCircleAgentWallet ?? null })
+      setListing({ session: data.session ?? null, wallets: data.wallets, sessionCircleAgentWallet: data.sessionCircleAgentWallet ?? null })
       setError(null)
     } catch {
       setError(BACKEND_UNREACHABLE)

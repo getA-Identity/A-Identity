@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
-import { LayoutGroup, motion, useReducedMotion } from 'framer-motion'
+import { LayoutGroup, motion } from 'framer-motion'
 import { ArrowRight, Eye, Pause } from 'lucide-react'
-import { EASE_GLIDE } from '../../lib/motion'
+import { EASE_GLIDE, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { type Answer } from '../site/Flood'
 import { Coin } from '../site/Rail'
@@ -14,6 +14,11 @@ import { Ring } from '../site/Ring'
  * once: each rolls into the lane its answer now leads to. A visitor learns in one press that the
  * answer is ours and the consequence is theirs, which no sentence says as well.
  *
+ * Below 1024 px the board stands under the rules and would be off the screen while a finger is on
+ * a rule. So the same six tokens lie once more in a small strip that stays under the bar as long
+ * as the rules are in view. It is a picture of the board and nothing else: the board has the
+ * names and the sums, and its last line is the only one that is announced.
+ *
  * It opens on the rule our own package starts with, only OK goes on, except that a careful
  * answer asks a person here instead of simply stopping.
  */
@@ -23,11 +28,11 @@ type Rule = Record<Answer, Act>
 const ACTS: readonly { id: Act; name: string; lane: string; Icon: typeof Eye }[] = [
   { id: 'go', name: 'Let it through', lane: 'Goes out', Icon: ArrowRight },
   { id: 'ask', name: 'Ask a person', lane: 'A person looks', Icon: Eye },
-  { id: 'hold', name: 'Hold it', lane: 'Waits', Icon: Pause },
+  { id: 'hold', name: 'Hold it', lane: 'Held', Icon: Pause },
 ]
 const ANSWERS: readonly { id: Answer; says: string; means: string; lit: string }[] = [
-  { id: 'ok', says: 'OK to pay', means: 'We found nothing against the receiver.', lit: 'text-ok' },
-  { id: 'careful', says: 'Be careful', means: 'It is new, unusual, or we know too little.', lit: 'text-warn' },
+  { id: 'ok', says: 'OK to pay', means: 'The receiver has a record, and we found nothing against it.', lit: 'text-ok' },
+  { id: 'careful', says: 'Be careful', means: 'It is new or unusual, or we know too little. A person should look first.', lit: 'text-warn' },
   { id: 'stop', says: "Don't pay", means: 'There is a clear reason to stop.', lit: 'text-danger' },
 ]
 const PAYMENTS: readonly { id: string; sum: string; what: string; answer: Answer }[] = [
@@ -47,10 +52,13 @@ const asides: Partial<Record<Answer, Partial<Record<Act, string>>>> = {
   careful: { go: 'New receivers are paid at once.' },
 }
 
+const laneOf = (rule: Rule, answer: Answer) => ACTS.findIndex((a) => a.id === rule[answer])
 const count = (n: number, one: string, many: string) => `${n === 0 ? 'None' : n} ${n === 1 ? one : many}`
 
 export default function RuleBoard() {
   const [rule, setRule] = useState<Rule>(START)
+  /** The rule before this one: a payment that changes lanes is drawn anew there, and rolls from where it was. */
+  const [before, setBefore] = useState<Rule>(START)
   const reduced = useReducedMotion() ?? false
   const id = useId()
   const lanes = ACTS.map((a) => ({ ...a, items: PAYMENTS.filter((p) => rule[p.answer] === a.id) }))
@@ -59,6 +67,25 @@ export default function RuleBoard() {
   return (
     <div className="grid-12 items-stretch !gap-y-8">
       <div className="flex flex-col gap-3 lg:col-span-5">
+        <div aria-hidden="true" className="rule-strip tone tone-ink">
+          <LayoutGroup id={`${id}-strip`}>
+            {lanes.map((l) => (
+              <span key={l.id} className="min-w-0">
+                <span className="block text-tiny font-medium text-foreground/85">{l.lane}</span>
+                <span className="rule-strip-coins">
+                  {l.items.map((p) => (
+                    <motion.span key={p.id} layout layoutId={`${id}-strip-${p.id}`} transition={{ duration: reduced ? 0 : 0.6, ease: EASE_GLIDE }} className="block">
+                      <Ring whole tone={p.answer} sizes="28px" className="w-7" windowClassName="shadow-none">
+                        <Coin size={26} className="absolute left-[8%] top-[8%] h-[84%] w-[84%]" />
+                      </Ring>
+                    </motion.span>
+                  ))}
+                  {l.items.length === 0 && <span className="text-small text-foreground/75">None</span>}
+                </span>
+              </span>
+            ))}
+          </LayoutGroup>
+        </div>
         {ANSWERS.map((a) => (
           <fieldset key={a.id} className="rise rule rounded-panel bg-card p-5 text-card-foreground sm:p-6">
             <legend className="sr-only">What happens after {a.says}</legend>
@@ -74,7 +101,7 @@ export default function RuleBoard() {
             <span className="rule-row mt-5">
               {ACTS.map((x) => (
                 <label key={x.id} className="rule-pick">
-                  <input type="radio" name={`${id}-${a.id}`} value={x.id} checked={rule[a.id] === x.id} onChange={() => setRule((r) => ({ ...r, [a.id]: x.id }))} className="sr-only" />
+                  <input type="radio" name={`${id}-${a.id}`} value={x.id} checked={rule[a.id] === x.id} onChange={() => { setBefore(rule); setRule({ ...rule, [a.id]: x.id }) }} className="sr-only" />
                   <span>{x.name}</span>
                 </label>
               ))}
@@ -100,8 +127,8 @@ export default function RuleBoard() {
                 <ul>
                   {l.items.map((p) => (
                     <motion.li key={p.id} layout layoutId={`${id}-${p.id}`} transition={{ duration: reduced ? 0 : 0.7, ease: EASE_GLIDE }} className="pay">
-                      <Ring whole tone={p.answer} sizes="40px" className="w-8 shrink-0 sm:w-10" windowClassName="shadow-none">
-                        <motion.span className="absolute left-[8%] top-[8%] block h-[84%] w-[84%]" initial={false} animate={{ rotate: reduced ? 0 : n * 360 }} transition={{ duration: 0.7, ease: EASE_GLIDE }}>
+                      <Ring whole tone={p.answer} sizes="40px" className="w-8 shrink-0 sm:w-10 lg:max-xl:w-8" windowClassName="shadow-none">
+                        <motion.span className="absolute left-[8%] top-[8%] block h-[84%] w-[84%]" initial={{ rotate: reduced ? 0 : laneOf(before, p.answer) * 360 }} animate={{ rotate: reduced ? 0 : n * 360 }} transition={{ duration: 0.7, ease: EASE_GLIDE }}>
                           <Coin size={36} className="h-full w-full" />
                         </motion.span>
                       </Ring>

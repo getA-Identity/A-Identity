@@ -11,8 +11,12 @@
  * is copied here unchanged. Dashboard and Explorer agreed verbatim on the credit
  * grade scale (200/350/500/650/800), which is deliberately a different reading of
  * the same score: a grade answers "how much does this score show now", a level
- * answers "what has this agent unlocked". Both scales live here so neither pair
- * can drift again, and every consumer renders exactly what it rendered before.
+ * answers "how far has this agent come". Both scales live here so neither pair can drift again.
+ *
+ * A LEVEL SAYS ONLY WHAT ITS SCORE PROVES (mcp/src/reputation.ts). A public ID and time alone
+ * reach 100, so that level may not speak of payments, and it may not be called verified: that is
+ * the word for the separate identity check, which is no part of the score. No level changes what
+ * an agent may spend, because owners set limits by hand.
  */
 
 export type ReputationLevel = {
@@ -25,32 +29,32 @@ export type ReputationLevel = {
   info: string
 }
 
-/** The reputation ladder: milestone names, level names, and what each unlocks. */
+/** The reputation ladder: milestone names, level names, and what each one tells a reader. */
 export const REPUTATION_LEVELS: readonly ReputationLevel[] = [
   { threshold: 0, name: 'Newcomer', milestone: '', info: '' },
   {
     threshold: 100,
-    name: 'Verified',
-    milestone: 'First verified agent',
-    info: 'Score 100 and up. The agent has proved its identity and has its first real payments behind it.',
+    name: 'Started',
+    milestone: 'First steps',
+    info: 'Score 100 and up. The agent has been here for a while, often with a public ID. It may not have paid anything yet.',
   },
   {
     threshold: 300,
     name: 'Known',
     milestone: 'Known agent',
-    info: 'Score 300 and up. A real payment record has started. Below 500 our check still says be careful.',
+    info: 'Score 300 and up. Usually its first payments have arrived, with test money or real money. Below 500 our check never says OK to pay.',
   },
   {
     threshold: 500,
     name: 'Established',
     milestone: 'Established agent',
-    info: 'Score 500 and up. A payment record long enough to raise the daily limit.',
+    info: 'Score 500 and up. From here our check can say OK to pay, if the agent also proved its wallet and we found nothing against it.',
   },
   {
     threshold: 900,
     name: 'Elite',
     milestone: 'Elite agent',
-    info: 'Score 900 and up. The highest level: wide limits with little supervision.',
+    info: 'Score 900 and up. The highest level. It takes recent payments that arrived, few that were refused, and time.',
   },
 ]
 

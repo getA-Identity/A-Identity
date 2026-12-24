@@ -62,8 +62,23 @@
   .inside-reason { display: block; margin-top: 8px; line-height: 1.3; color: rgb(242 242 238 / 0.86); }
   .inside-coin { position: absolute; inset: 8%; display: block; }
   .inside-owl { position: absolute; right: -16px; bottom: calc(var(--strip-y) + var(--strip-h) - 4px); width: 112px; }
+  /* A narrow phone: the window and the owl share the width, so the owl stands beside the window and
+     never on its words, and the window's own content comes closer together. */
+  @media (max-width: 379px) {
+    .inside { --win: calc(50vw + 56px); }
+    .inside-owl { width: calc(50vw - 88px); right: -20px; }
+    .inside-head { padding-inline: 16px; }
+    .inside-strip { gap: 11px; padding-inline: 12px; }
+    .inside-ring { width: calc(25vw - 16px); }
+    .inside-top, .inside-foot { inset-inline: 14px; }
+    .inside-sum { font-size: 2.375rem; }
+    .inside-row { gap: 7px; padding-inline: 9px; }
+    .inside-row > i { width: 54px; }
+    .inside-press { padding-inline: 9px; }
+  }
   /* The way on. Wide, it stands beside the scene; on a phone it follows under the rail. */
   .inside-end { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+  .inside-reach { flex-basis: 100%; }
   .inside-foot { opacity: 0; }
   .inside-foot-on { opacity: 1; }
 
@@ -81,7 +96,8 @@
   @media (min-width: 1024px) {
     .inside-room { grid-template-rows: 1fr auto; row-gap: 0; }
     .inside-words { grid-column: 1 / span 5; grid-row: 1; }
-    .inside-end { grid-column: 1 / span 5; grid-row: 2; padding-block: 40px 72px; }
+    /* The room below is taller than the token that rolls along the rail, so it never crosses a line. */
+    .inside-end { grid-column: 1 / span 5; grid-row: 2; padding-block: 36px 96px; }
     .inside-scene { grid-column: 6 / -1; grid-row: 1 / span 2; align-self: end; max-width: none; }
     .inside-list { flex-direction: column; gap: 0; margin: 36px 0 0; padding: 0 0 0 64px; overflow: visible; }
     .inside-track { position: absolute; left: 17px; top: calc(var(--pick) / 2); bottom: calc(var(--pick) / 2); display: block; width: 10px; border-radius: 5px; background: linear-gradient(to right, var(--rail-edge), var(--rail-top) 25%, var(--rail-front) 60%, var(--rail-foot)); }

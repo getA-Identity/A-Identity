@@ -79,7 +79,6 @@ export default function PageStage({
   /** On a page that gives an answer: its colour fills the stage. Null while there is none. */
   answer?: Answer | null
   answerAt?: { x: string; y: string }
-  width?: 'default' | 'prose'
   className?: string
   style?: CSSProperties
 }) {

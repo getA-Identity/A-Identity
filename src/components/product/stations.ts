@@ -21,7 +21,7 @@ export const STATIONS: readonly Station[] = [
     asks: 'Who is it, and is the wallet really its own?',
     happens: 'We look the agent up in a public list, live. Then we see whether it proved that it controls its wallet, and how it has behaved so far.',
     kept: "The ID and its owner stand in a public list, not in our database. The wallet proof is on Arc's test network only.",
-    stops: 'A wallet proof that was taken back, or a score the agent built by paying itself. If we know nothing about it, the payment waits for a person.',
+    stops: 'A wallet proof that was taken back, or a score the agent built by paying itself. If we know nothing about it, the answer is Be careful.',
     ref: 'ERC-8004 registry on Arc testnet: 0x8004A8...BD9e',
     parts: [
       { name: 'IdentityRegistry', meta: 'ownerOf, tokenURI', text: 'A live on-chain read. Real token, real owner, no database.' },
@@ -33,7 +33,7 @@ export const STATIONS: readonly Station[] = [
     id: 'limits',
     name: 'Limits',
     asks: 'How much may this agent spend, and who can stop it?',
-    happens: 'The payment is held against the limits you set: an amount per day, a line above which a person has to say yes, an approved list.',
+    happens: 'The payment is compared with the limits you set: an amount per day, an amount above which a person has to approve, and an approved list.',
     kept: "Your limits. They are with us and, if you use one, in a vault, a locked box that keeps your limits. Each decision is in the agent's activity.",
     stops: 'Our service, the vault and the hosted wallet can each say no. The vault still refuses when our service is wrong or switched off. You can freeze it at any time.',
     ref: 'AgentSpendPolicy: one vault per agent',

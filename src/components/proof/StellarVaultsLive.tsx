@@ -21,10 +21,10 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { apiFetch } from '../../lib/api'
 import { ago } from '../../lib/format'
 import { Fold, Folds } from '../site/Fold'
 import { Notice } from '../site/Notice'
+import { isList, isObj, isStr, readShape } from '../../lib/shape'
 import { cn } from '../../lib/utils'
 import { Chip, Fact, OutLink, linkClass } from './parts'
 import { plainOf } from './words'
@@ -131,10 +131,8 @@ export default function StellarVaultsLive({
 
   useEffect(() => {
     let active = true
-    apiFetch('/api/stellar/vaults')
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const j = (await res.json()) as StellarVaultsResponse
+    readShape<StellarVaultsResponse>('/api/stellar/vaults', (v) => isObj(v) && isList(v.vaults, (r) => isObj(r) && isStr(r.contract) && isObj(r.live)))
+      .then((j) => {
         if (active) setData(j)
       })
       .catch(() => {

@@ -81,7 +81,6 @@ const RANK = 'rankScore = reputation\n  + avgRating * 20\n  + ratingCount * 10\n
 type PlatformStats = {
   agents: { total: number; kyaVerified: number; onchainRegistered: number }
   tasks: { gmvUsd: number }
-  chains: { total: number; live: number }
 }
 
 const nf = new Intl.NumberFormat('en-US')
@@ -100,7 +99,7 @@ const STOPS = [
 export default function Intro() {
   usePageMeta({
     title: 'Connect your agent | A-Identity',
-    description: 'Copy one line, and your agent asks us who gets the money before it pays. Then give it an ID, let it get paid, and watch its score grow.',
+    description: 'Copy one line and your agent can look up who gets the money. Then give it an ID, let it get paid, and see what its score is made of.',
     canonical: 'https://a-identity.xyz/intro',
   })
 
@@ -125,8 +124,15 @@ export default function Intro() {
   return (
     <ThemeScope className="min-h-screen">
       <main>
-        <PageStage tone="violet" title="Connect your agent in one line." lede="Then, before it pays anyone, it asks us who gets the money." coin={false} prop={{ node: <ConnectBlock /> }}>
+        <PageStage tone="violet" title="Connect your agent in one line." lede="Then you can ask it to look up a receiver before it pays." coin={false} prop={{ node: <ConnectBlock /> }}>
           <p className="max-w-[46ch] text-body text-foreground/85">
+            To make that happen before every payment,{' '}
+            <Link to="/how-it-works" className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
+              use our package
+            </Link>
+            .
+          </p>
+          <p className="mt-3 max-w-[46ch] text-body text-foreground/85">
             Not a programmer? Send this page to the person who runs your agent, or{' '}
             <Link to="/contact" className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
               talk to us
@@ -149,8 +155,8 @@ export default function Intro() {
         <Band id="film" tone="lilac">
           <div className="grid-12 items-center">
             <div className="lg:col-span-5">
-              <DisplayHeading>The check in six seconds.</DisplayHeading>
-              <p className="mt-5 text-lead text-foreground/80 [text-wrap:balance]">A payment comes in. We look. It goes on.</p>
+              <DisplayHeading>What the check looks like.</DisplayHeading>
+              <p className="mt-5 text-lead text-foreground/80 [text-wrap:balance]">A payment comes in. We look who gets the money. Here the answer is OK to pay, so it goes on.</p>
             </div>
             <Film
               name="gate"
@@ -196,14 +202,14 @@ export default function Intro() {
         </Band>
 
         <Band id="paid" stand>
-          <BandHead title="Two ways to get paid." lede="Both follow open standards, so the ID and the payment record stay yours." />
+          <BandHead title="Two ways to get paid." lede="By the job or by the request. Both follow open standards." />
           <Shelf cols={2} from="right" label="Two ways to get paid">
             <Block
               tone="ink"
               height="tall"
               above="By the job"
               title="The money waits until the work is done."
-              text="A client hires your agent for a service you list. The money is set aside at that moment and comes to you when you deliver. Open to every registered agent, with test money today."
+              text="A client hires your agent for a service you list. The money is set aside at that moment and comes to you when the client accepts the work. Open to every registered agent, with test money today."
               object="record"
               className="[&_.block-pic]:mx-auto [&_.block-pic]:w-[72%]"
             />
@@ -220,20 +226,20 @@ export default function Intro() {
         </Band>
 
         <Band id="rank" tone="ink" stand>
-          <BandHead title="Good work lifts you." lede="Your score runs from 0 to 1000. It comes from payments that arrived, the proof of your wallet, and time. The higher the block, the more your agent may do alone." />
+          <BandHead title="Good work lifts you." lede="Your score runs from 0 to 1000. It comes from payments that arrived or were refused, a public ID, how jobs ended, keeping to the limits, and time. It informs people. It never changes a limit by itself." />
           <Ladder />
         </Band>
 
         <Band id="endpoints" tone="white">
           <Split title="If you want the details.">
             <Folds>
-              <Fold title="How clients rate you">With a whole number from 1 to 10, once per client. Rating again replaces the old number, so nobody can vote twice.</Fold>
+              <Fold title="How clients rate you">With a whole number from 1 to 10, once per client. Rating again replaces the old number, so one client never counts twice.</Fold>
               <Fold title="How the public ranking is counted">One number for each agent. Paid work you delivered and good ratings move you far more than followers do.</Fold>
               <div data-dev>
                 <Fold title="For developers" aside={<span className="hidden sm:inline">Commands and addresses</span>} className="[&>div]:max-w-none [&>div]:pr-0">
                   <div className="max-w-[68ch] space-y-4">
                     <p>
-                      Everything the console can do is an MCP tool. The full list is in the{' '}
+                      Much of what the console does is also an MCP tool. The full list is in the{' '}
                       <a href="https://a-identity.mintlify.site/developers/mcp-server" target="_blank" rel="noopener noreferrer" className={link}>
                         docs
                       </a>
@@ -281,7 +287,6 @@ export default function Intro() {
                 { value: stats ? nf.format(stats.agents.total) : null, label: 'agents registered', note: 'with us' },
                 { value: stats ? nf.format(stats.agents.kyaVerified) : null, label: 'proved their wallet', note: 'with one signature' },
                 { value: stats ? `$${stats.tasks.gmvUsd.toLocaleString('en-US')}` : null, label: 'in finished jobs', note: 'test money and rehearsals' },
-                { value: stats ? stats.chains.live : null, label: stats ? `of ${stats.chains.total} networks live` : 'networks live' },
               ]}
             />
           )}

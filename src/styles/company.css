@@ -8,7 +8,8 @@
   .owl-window { position: relative; width: 268px; aspect-ratio: 1; margin-bottom: -12px; }
   .owl-window::before { content: ''; position: absolute; inset: 9%; border-radius: 50%; background: #f1f1ee; }
   .owl-window-film { position: absolute; inset: 9%; }
-  .owl-window-film video { border-radius: 50%; }
+  /* The still picture stands here before the film plays, and all the time for less motion. */
+  .owl-window-film :is(img, video) { border-radius: 50%; }
   @media (min-width: 640px) { .owl-window { width: 330px; margin-bottom: -15px; } }
   @media (min-width: 1024px) { .owl-window { width: calc(var(--stage-h) * 0.9); margin-right: calc(var(--stage-h) * -0.012); margin-bottom: calc(var(--stage-h) * -0.0415); } }
 
@@ -16,7 +17,6 @@
      A logo file is made for a light or for a dark place and has to be shown on one, whatever the
      theme of the page is. The same goes for the pictures that carry their own backdrop. */
   .specimen-light { background: #f2f2ee; color: #192837; }
-  .specimen-white { background: #ffffff; color: #192837; }
   .specimen-sand { background: #dcd5d0; }
   .specimen-dark { background: #192837; color: #f2f2ee; }
   .swatch-light { color: #192837; }
@@ -76,27 +76,27 @@
   /* -------------------------------------------------------------- the road in one look ---
      How high a block is says how certain it is: what is done stands tall and solid, what is
      further out is lower and only an outline. */
-  .sky { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; gap: 0 6px; }
-  .sky-done { grid-column: 1 / -1; }
-  .sky-rest { grid-column: span 3; }
-  @media (max-width: 359px) { .sky-rest { grid-column: span 6; } }
-  .sky-block { height: var(--tall); }
-  .sky-block.sky-on { height: calc(var(--tall) + 32px); }
+  .road { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; gap: 0 6px; }
+  .road-done { grid-column: 1 / -1; }
+  .road-rest { grid-column: span 3; }
+  @media (max-width: 359px) { .road-rest { grid-column: span 6; } }
+  .road-block { height: var(--tall); }
+  .road-block.road-on { height: calc(var(--tall) + 32px); }
   @media (prefers-reduced-motion: no-preference) {
-    .sky-block { transition: height 420ms var(--ease-enter), translate 420ms var(--ease-enter), background-color 200ms; }
+    .road-block { transition: height 420ms var(--ease-enter), translate 420ms var(--ease-enter), background-color 200ms; }
   }
   /* The word beside the token stands on the floor and not on the block, so it takes the floor's colour. */
-  .sky { --sky-words: var(--foreground); }
-  .sky-today { color: var(--sky-words); }
-  .sky-token { position: absolute; bottom: calc(100% - 4px); left: 12px; width: 48px; height: 48px; }
+  .road { --road-words: var(--foreground); }
+  .road-today { color: var(--road-words); }
+  .road-token { position: absolute; bottom: calc(100% - 4px); left: 12px; width: 48px; height: 48px; }
   @media (min-width: 640px) {
-    .sky { column-gap: var(--gap); }
-    .sky-token { left: 24px; width: 64px; height: 64px; }
+    .road { column-gap: var(--gap); }
+    .road-token { left: 24px; width: 64px; height: 64px; }
   }
   @media (min-width: 1024px) {
-    .sky-done { grid-column: span 4; }
-    .sky-rest { grid-column: span 2; }
-    .sky-token { width: 84px; height: 84px; }
+    .road-done { grid-column: span 4; }
+    .road-rest { grid-column: span 2; }
+    .road-token { width: 84px; height: 84px; }
   }
 
   /* ------------------------------------------------------------- the end of the line ---

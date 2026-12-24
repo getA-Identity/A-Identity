@@ -6,6 +6,7 @@
 @import './styles/cards.css';
 @import './styles/how.css';
 @import './styles/bar.css';
+@import './styles/travel.css';
 
 /*
  * Self-hosted webfonts: one family for words, its mono sister for data.
@@ -155,10 +156,8 @@
 }
 
 /*
- * Theme-aware semantic tokens (shadcn-style). In LIGHT mode they resolve to the
- * exact same colors the landing already used (background=cream, foreground=ink,
- * card=white), so the default look is pixel-identical. The `.dark` scope (applied
- * to the landing wrapper) flips them for dark mode, purely additive.
+ * The semantic tokens, in their first values: the cream mood. styles/moods.css gives every ground
+ * of every mood its own, and `.dark` stands on <html> while a dark mood is on.
  */
 :root {
   --background: #f2f2ee;   /* was bg-cream */
@@ -310,9 +309,21 @@ body,
   height: 100%;
 }
 
-/* A jump inside a page is a short ride and not a cut. */
-html {
-  scroll-behavior: smooth;
+/* A jump inside a page is a short ride and not a cut, unless the device asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Windows contrast mode takes every background away, and with it the only sign of which choice is
+   on. There, and only there, the one that is on gets a line around it. */
+@media (forced-colors: active) {
+  :is([aria-pressed='true'], [aria-selected='true'], [aria-current]:not([aria-current='false'])),
+  input:checked + span {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 /* The bar is always there, and a long page adds its row of stops to it: a heading that is
@@ -542,31 +553,35 @@ select {
 .footer-call {
   display: grid;
   grid-template-columns: var(--w) minmax(0, 1fr);
-  grid-template-areas: 'head head' 'owl act';
+  grid-template-areas: 'head head' 'text text' 'second second' 'owl act';
   column-gap: 10px;
   align-items: end;
 }
 .footer-call-head { grid-area: head; padding-bottom: 26px; }
 .footer-call-owl { grid-area: owl; position: relative; width: var(--w); margin-bottom: -10px; z-index: 2; }
 .footer-call-act { grid-area: act; position: relative; z-index: 1; padding-bottom: calc(var(--w) * 0.529 - 36px); }
-.footer-call-text { display: none; }
+.footer-call-text { grid-area: text; padding-bottom: 14px; }
+.footer-call-second { grid-area: second; padding-bottom: 14px; }
 @media (min-width: 640px) {
   .footer-end { --w: 280px; }
   .footer-call { column-gap: 20px; }
+  .footer-call-text { padding-bottom: 26px; }
+  .footer-call-second { display: none; }
 }
 @media (min-width: 1024px) {
   /* The owl has columns 1 to 4, the words start on column 5. */
   .footer-end { --w: calc((min(100vw - 2 * var(--gutter), var(--frame)) - 11 * var(--gap)) / 3 + 3 * var(--gap)); }
   .footer-call { grid-template-areas: 'owl head' 'owl act'; column-gap: var(--gap); }
   .footer-call-head { padding-bottom: 30px; }
-  .footer-call-text { display: block; position: absolute; top: calc(100% - (var(--w) * 0.529 - 36px) + 18px); left: 2px; }
+  /* The sentence fills the room between the button and the rail, which the wing's height leaves. */
+  .footer-call-text { grid-area: act; position: relative; z-index: 2; height: calc(var(--w) * 0.529 - 36px); padding: 18px 0 0 2px; }
 }
 
 /* The same call without the owl: the words on columns 1 to 7, what to press on 8 to 12, both on
    one line at the foot. */
 .footer-end-plain .footer-call { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'act'; padding-bottom: var(--band); }
 .footer-end-plain .footer-call-act { display: flex; flex-direction: column; gap: 24px; padding-bottom: 0; }
-.footer-end-plain .footer-call-text { display: block; position: static; order: -1; }
+.footer-end-plain .footer-call-text { height: auto; padding: 0; order: -1; }
 @media (min-width: 1024px) {
   .footer-end-plain .footer-call { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-areas: none; }
   .footer-end-plain .footer-call-head { grid-area: 1 / 1 / auto / span 7; padding-bottom: 0; }

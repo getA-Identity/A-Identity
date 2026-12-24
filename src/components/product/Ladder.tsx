@@ -7,7 +7,7 @@ import '../../styles/product.css'
 /**
  * The five levels of a reputation score as a staircase on the rail: a block is as tall as the
  * score it asks for. Press one and the token climbs to it, and the words beside the stairs say
- * what it opens. The levels come from the same module the console uses, so this page cannot
+ * what that score tells you. The levels come from the same module the console uses, so this page cannot
  * promise a line the product does not draw.
  */
 const TOP = 1000

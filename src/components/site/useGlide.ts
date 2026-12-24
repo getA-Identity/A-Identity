@@ -7,12 +7,14 @@ import { useCallback, useEffect, useRef, type FocusEvent, type PointerEvent } fr
  * page you are on when you leave, so the eye follows a single thing. Coming from nothing it
  * appears in place; it only slides when it was already somewhere.
  *
+ * In a list the highlight is an item of its own, because a list may hold nothing else (L).
+ *
  * `home` is anything that changes when the marked link does. The highlight is written straight
  * to the element: it follows the pointer, and React has nothing to decide about it.
  */
-export function useGlide<T extends HTMLElement>(home: unknown) {
+export function useGlide<T extends HTMLElement, L extends HTMLElement = HTMLSpanElement>(home: unknown) {
   const row = useRef<T>(null)
-  const light = useRef<HTMLSpanElement>(null)
+  const light = useRef<L>(null)
   const on = useRef<Element | null>(null)
 
   const to = useCallback((el: Element | null | undefined, still = false) => {

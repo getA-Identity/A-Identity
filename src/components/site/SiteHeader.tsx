@@ -80,10 +80,12 @@ export default function SiteHeader() {
     return () => window.removeEventListener('scroll', read)
   }, [])
 
-  // A link of the menu was followed: the menu goes, and the keyboard continues in the new page.
+  // A link of the menu was followed: the menu goes, and ScrollToTop puts the keyboard on the title
+  // of the new page. On the page you are already on nothing takes it, so the button gets it back.
   const followed = useCallback(() => {
+    const link = document.activeElement
+    if (link instanceof HTMLAnchorElement && link.pathname === window.location.pathname) trigger.current?.focus()
     setOpen(false)
-    document.getElementById('page')?.focus({ preventScroll: true })
   }, [])
   useEffect(() => setOpen(false), [pathname])
 
@@ -116,7 +118,8 @@ export default function SiteHeader() {
   }, [open])
 
   return (
-    <header ref={bar} data-shape={open ? 'open' : down ? 'pill' : 'rest'} className="bar">
+    // The bar and the pages it leads to are English, also over a page of the Turkish blog.
+    <header ref={bar} lang="en" data-shape={open ? 'open' : down ? 'pill' : 'rest'} className="bar">
       <div aria-hidden="true" className="bar-scrim" onClick={() => setOpen(false)} />
       <div className="bar-box">
         <a href="#page" className="bar-skip">

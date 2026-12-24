@@ -36,7 +36,7 @@ export default function Blog() {
   const topic = picked && topics.includes(picked) ? picked : null
 
   usePageMeta({
-    title: `${L.blogTitle} · A-Identity`,
+    title: `${L.blogTitle} | A-Identity`,
     description: L.blogIntro,
     canonical: `https://a-identity.xyz${lang === 'tr' ? '/tr/blog' : '/blog'}`,
     lang,

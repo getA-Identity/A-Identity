@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { animate, motion, useInView, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
-import { EASE_ENTER, EASE_GLIDE, driven } from '../../lib/motion'
+import { animate, motion, useInView, useMotionValue, useTransform } from 'framer-motion'
+import { EASE_ENTER, EASE_GLIDE, driven, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { type Answer } from './Flood'
 import { OwlSwitch, type OwlPose } from './Owl'
@@ -49,7 +49,8 @@ export default function GateScene({ className, onAnswer }: { className?: string;
   const origin = useRef<HTMLSpanElement>(null)
   const spots = useRef<(HTMLSpanElement | null)[]>([])
   const reduced = useReducedMotion() ?? false
-  const seen = useInView(stage, { amount: 0.6 })
+  // A third is enough: on a phone held sideways more of it is never in the window at once.
+  const seen = useInView(stage, { amount: 0.35 })
   const near = useInView(stage, { amount: 0.15 })
 
   const [phase, setPhase] = useState<Phase>('rest')

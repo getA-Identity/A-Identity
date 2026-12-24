@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { ROADMAP_TRACKS, shippedByMonth, statusMeta, trackMeta, type RoadmapItem, type RoadmapTrackId } from '../../lib/roadmap'
 import { cn } from '../../lib/utils'
@@ -32,6 +32,35 @@ export function Items({ items, outline = false, empty }: { items: readonly Roadm
   )
 }
 
+/** So many entries of an open month stand there at once. The rest is one press away. */
+const FIRST = 4
+
+/** The entries of one month. A long month would otherwise push the end of the page far down on a
+ *  phone. All of them are in the page from the start, so a search in it finds them. */
+function Entries({ items, all }: { items: readonly RoadmapItem[]; all: boolean }) {
+  const [more, setMore] = useState(false)
+  const rest = items.length - FIRST
+  // One hidden entry would cost as much room as the button that brings it back.
+  const short = !all && !more && rest > 1
+  return (
+    <div className="mx-5 border-t border-border pb-2 sm:mx-8">
+      {items.slice(0, FIRST).map((item) => (
+        <RoadItem key={item.id} item={item} />
+      ))}
+      <div hidden={short}>
+        {items.slice(FIRST).map((item) => (
+          <RoadItem key={item.id} item={item} />
+        ))}
+      </div>
+      {short && (
+        <Button type="button" variant="link" className="my-2 px-0" onClick={() => setMore(true)}>
+          Show {rest} more
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** What is done, by month, the newest open. The items are folds themselves, and a Fold inside a
  *  Fold would show the outer one's sign, so the month has its own named group. */
 export function Months({ items, open, empty }: { items: readonly RoadmapItem[]; /** Open every month, because a filter left only a few items. */ open: boolean; empty: ReactNode }) {
@@ -49,11 +78,7 @@ export function Months({ items, open, empty }: { items: readonly RoadmapItem[]; 
               <span className="absolute h-3.5 w-[2px] rounded bg-current transition-[rotate] duration-300 ease-[var(--ease-enter)] group-open/month:rotate-90 motion-reduce:transition-none" />
             </span>
           </summary>
-          <div className="mx-5 border-t border-border pb-2 sm:mx-8">
-            {m.items.map((item) => (
-              <RoadItem key={item.id} item={item} />
-            ))}
-          </div>
+          <Entries items={m.items} all={open} />
         </details>
       ))}
     </div>

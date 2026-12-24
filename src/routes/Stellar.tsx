@@ -1181,8 +1181,9 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
               This side uses real USDC from Circle. Our service keeps the amounts tiny
               {caps ? (
                 <>
-                  : we put {money(caps.seedUsdDefault)} in your vault, the limit for a day is at most {money(caps.dailyCapMaxUsd)}, a payment is at
-                  most {money(caps.agentPayMaxUsd)}, and we give out {money(caps.sharedDailyCeilingUsd)} a day for all visitors together
+                  : we put {money(caps.seedUsdDefault)} in your vault. You can set a limit of at most {money(caps.dailyCapMaxUsd)} a day and{' '}
+                  {money(caps.perPaymentMaxUsd)} for one payment, and our service never pays more than {money(caps.agentPayMaxUsd)} at once. We give out{' '}
+                  {money(caps.sharedDailyCeilingUsd)} a day for all visitors together
                 </>
               ) : null}
               .

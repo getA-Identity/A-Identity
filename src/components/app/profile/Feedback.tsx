@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { Button } from '../../ui/button'
 import { DisplayHeading } from '../../ui/display'
 import { Panel } from '../../ui/panel'
+import { Skeleton } from '../../ui/skeleton'
 import TextLink from '../TextLink'
 import { short } from '../../../lib/format'
 import { cn } from '../../../lib/utils'
@@ -21,6 +22,7 @@ export default function Feedback({
   setMyComment,
   submitRating,
   feedback,
+  read,
   fbAvg,
   fbCount,
   breakdown,
@@ -34,6 +36,8 @@ export default function Feedback({
   setMyComment: Dispatch<SetStateAction<string>>
   submitRating: () => void
   feedback: FeedbackData | null
+  /** The read has ended, one way or the other. */
+  read: boolean
   fbAvg: number | null
   fbCount: number
   breakdown: MarketAgent['feedbackBreakdown']
@@ -51,12 +55,15 @@ export default function Feedback({
             </span>
           )}
         </div>
-        {breakdown && breakdown.positive + breakdown.neutral + breakdown.negative > 0 && (
+        {/* With no client among the raters the entries below say it all: a count of them would read as praise. */}
+        {breakdown && fbCount > 0 && breakdown.positive + breakdown.neutral + breakdown.negative > 0 && (
           <p className="mt-1.5 text-small tabular-nums text-foreground/75">
             {breakdown.positive} positive, {breakdown.neutral} neutral, {breakdown.negative} negative
           </p>
         )}
-        {feedback == null ? (
+        {feedback == null && !read ? (
+          <Skeleton className="mt-4 h-7 w-full max-w-[320px]" />
+        ) : feedback == null ? (
           <p className="mt-4 text-body text-foreground/75">Could not load feedback right now.</p>
         ) : feedback.entries.length > 0 ? (
           <ul className="mt-4 border-t border-border">

@@ -1,5 +1,5 @@
 import '../styles/proof.css'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import ChainLogo from '../components/app/ChainLogo'
 import PaymentTrack, { PaymentRow, type Payment } from '../components/proof/PaymentTrack'
@@ -15,10 +15,11 @@ import StopsNav, { type PageStop } from '../components/site/StopsNav'
 import ThemeScope from '../components/ThemeScope'
 import { Button } from '../components/ui/button'
 import { RollingNumber } from '../components/site/RollingNumber'
-import { apiFetch } from '../lib/api'
 import { CHAIN_BY_ID } from '../lib/chains'
 import { ago, short } from '../lib/format'
 import { usePageMeta } from '../lib/head'
+import { isList, isNum, isObj, isStr, maybe, readShape, useSteadyRead } from '../lib/shape'
+import { cn } from '../lib/utils'
 
 /**
  * /celo-proof: the Celo settlement log, verbatim, for judges who verify before they trust.
@@ -38,11 +39,10 @@ import { usePageMeta } from '../lib/head'
  * floors are for a buyer and speak plainly. The configuration, the raw answers and how a row is
  * counted stand in the part for developers.
  *
- * While loading the numbers show placeholders. Fetches go through apiFetch, which retries a
- * sleeping free-tier backend through its cold start with wake pings, so the first
- * snapshot is usually only delayed; if nothing ever arrives the page says so instead of
- * inventing numbers. A sequence guard drops late responses from older polls, so a slow
- * retried fetch can never overwrite a newer snapshot.
+ * While loading the numbers show placeholders. Every read ends within half a minute (lib/shape.ts),
+ * and then each part of the page that has nothing says so in words instead of inventing numbers.
+ * The next read, a minute later, takes those words away again. There is never more than one read
+ * open, so a slow one can never overwrite a newer snapshot.
  */
 
 type CeloStatus = {
@@ -97,16 +97,18 @@ const usd = (n: number, maxFrac = 6) =>
 const toDate = (ts: string | number) =>
   new Date(typeof ts === 'number' ? (ts < 1e12 ? ts * 1000 : ts) : ts)
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await apiFetch(path)
-  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
-  return (await res.json()) as T
-}
+const isProof = (v: unknown) =>
+  isObj(v) &&
+  isNum(v.totalSettlements) &&
+  isList(v.recent, (r) => isObj(r) && isStr(r.tool)) &&
+  maybe(v.byTool, (b) => isObj(b) && Object.values(b).every((n) => isNum(n) || (isObj(n) && isNum(n.count) && isNum(n.usd)))) &&
+  maybe(v.previousPayTo, (l) => isList(l, (a) => isObj(a) && isStr(a.address) && isStr(a.until)))
+const isStatus = (v: unknown) => isObj(v) && typeof v.configured === 'boolean'
 
 /** An address that opens on the Celo explorer, because "you can open it" is the whole page. */
 function AddrLink({ addr }: { addr: string }) {
   if (!CELO_EXPLORER) return <span className="break-all font-mono">{addr}</span>
-  return <OutLink href={`${CELO_EXPLORER}/address/${addr}`}>{addr}</OutLink>
+  return <OutLink href={`${CELO_EXPLORER}/address/${addr}`} className="inline-flex min-h-11 items-center sm:-my-3">{addr}</OutLink>
 }
 
 const isAddress = (v: string) => /^0x[0-9a-fA-F]{40}$/.test(v)
@@ -116,7 +118,7 @@ const FIRST_ROWS = 8
 
 const STOPS: PageStop[] = [
   { id: 'whose', label: 'Whose money' },
-  { id: 'log', label: 'Every payment' },
+  { id: 'log', label: 'Latest payments' },
   { id: 'rail', label: 'Where the money goes' },
   { id: 'elsewhere', label: 'Check us elsewhere' },
   { id: 'developers', label: 'For developers' },
@@ -165,9 +167,9 @@ function Elsewhere({ link, i = 0, children }: { link: ReactNode; i?: number; chi
 
 export default function CeloProof() {
   usePageMeta({
-    title: 'Every payment on Celo, with receipts | A-Identity',
+    title: 'Payments on Celo, one by one | A-Identity',
     description:
-      'Every payment for our checks on Celo, one by one: how much, when, whose money it was, and a receipt anyone can open. Our own payments are marked, not hidden.',
+      'The payments for our checks on Celo: how much, when, whose money it was, and a receipt anyone can open. Our own are marked, not hidden.',
     canonical: 'https://a-identity.xyz/celo-proof',
   })
 
@@ -176,51 +178,41 @@ export default function CeloProof() {
   // 'missing' means the backend answered but these endpoints are not deployed yet, which
   // deserves honest copy of its own rather than a generic "unreachable".
   const [failure, setFailure] = useState<null | 'unreachable' | 'missing'>(null)
+  const [statusFailed, setStatusFailed] = useState(false)
   const [checkedAt, setCheckedAt] = useState<number | null>(null)
   // Read in an effect, never while rendering: the saved page carries no clock.
   const [now, setNow] = useState(0)
-  // Stale-response guard, same idiom as /proof: every load() takes the next ticket and
-  // only the newest ticket may touch state. apiFetch can spend over a minute retrying
-  // through a cold start, longer than the 60s poll, so a slow old fetch must never
-  // clobber a newer poll's result; unmount bumps the ticket so nothing applies after
-  // cleanup either.
-  const loadSeq = useRef(0)
 
-  const load = useCallback(() => {
-    const seq = loadSeq.current + 1
-    loadSeq.current = seq
-    getJson<CeloProofData>('/api/celo/proof')
-      .then((data) => {
-        if (seq !== loadSeq.current) return
-        setProof(data)
-        setFailure(null)
-        setCheckedAt(Date.now())
-      })
-      .catch((e: unknown) => {
-        if (seq !== loadSeq.current) return
-        // Keep the last good snapshot if there is one; the freshness caption stays
-        // honest about how old it is. Only a page that never loaded shows the note.
-        const code = (e as { status?: number }).status
-        setFailure(code === 404 || code === 501 ? 'missing' : 'unreachable')
-      })
-    getJson<CeloStatus>('/api/celo/status')
-      .then((data) => {
-        if (seq !== loadSeq.current) return
-        setStatus(data)
-      })
-      .catch(() => {
-        // The proof fetch owns the failure state; status just stays unknown.
-      })
-  }, [])
-
-  useEffect(() => {
-    load()
-    const id = window.setInterval(load, REFRESH_MS)
-    return () => {
-      window.clearInterval(id)
-      loadSeq.current += 1
-    }
-  }, [load])
+  const read = useCallback(
+    (live: () => boolean) =>
+      Promise.all([
+        readShape<CeloProofData>('/api/celo/proof', isProof)
+          .then((data) => {
+            if (!live()) return
+            setProof(data)
+            setFailure(null)
+            setCheckedAt(Date.now())
+          })
+          .catch((e: unknown) => {
+            if (!live()) return
+            // Keep the last good snapshot if there is one; the freshness caption stays
+            // honest about how old it is. Only a page that never loaded shows the note.
+            const code = (e as { status?: number }).status
+            setFailure(code === 404 || code === 501 ? 'missing' : 'unreachable')
+          }),
+        readShape<CeloStatus>('/api/celo/status', isStatus)
+          .then((data) => {
+            if (!live()) return
+            setStatus(data)
+            setStatusFailed(false)
+          })
+          .catch(() => {
+            if (live()) setStatusFailed(true)
+          }),
+      ]),
+    [],
+  )
+  const load = useSteadyRead(read, REFRESH_MS)
 
   // The freshness caption ("checked Ns ago") needs a clock tick, not a data change.
   useEffect(() => {
@@ -244,7 +236,7 @@ export default function CeloProof() {
         <PageStage
           tone="ink"
           title="Celo payments, one by one."
-          lede="Every payment for our checks on Celo, read live. Our own are marked, not hidden, and a zero is a real zero."
+          lede="The payments for our checks on Celo, read live. Our own are marked, not hidden, and a zero is a real zero."
           above={<EveryNetwork />}
           prop={{ object: 'record' }}
         >
@@ -314,7 +306,7 @@ export default function CeloProof() {
                     <RollingNumber value={nf.format(split.others)} />
                   </dt>
                   <dd className="mt-4 text-body text-foreground/80">
-                    came from a wallet that is not ours{typeof p?.externalUsd === 'number' ? `, ${usd(p.externalUsd)} in all` : ''}.
+                    came from wallets that are not ours{typeof p?.externalUsd === 'number' ? `, ${usd(p.externalUsd)} in all` : ''}.
                   </dd>
                 </div>
               </dl>
@@ -322,14 +314,14 @@ export default function CeloProof() {
           ) : (
             <p className="text-lead">
               Real payments from our own wallets are in this list, and each one is marked as our own.
-              {p ? ' Our service did not split the total this time, so look at the mark on each row.' : ' How many there are of each is read live. One moment.'}
+              {p ? ' Our service did not split the total this time, so look at the mark on each row.' : failure ? ' How many there are of each could not be read just now.' : ' How many there are of each is read live. One moment.'}
             </p>
           )}
         </Stop>
 
         <Band id="log" tone="ink">
           <PaymentTrack
-            title="Every payment, newest first."
+            title="The latest payments, newest first."
             text={<p>Our own payments and tests are marked. Each row links to its receipt in the public record.</p>}
             payments={payments.slice(0, FIRST_ROWS)}
             empty={
@@ -370,7 +362,7 @@ export default function CeloProof() {
                   ))}
                 </dl>
               ) : (
-                <p>Nothing yet. It appears with the first payment.</p>
+                <p>{p ? 'Nothing yet. It appears with the first payment.' : failure ? 'This could not be read just now. This page asks again every minute.' : 'This is read live. One moment.'}</p>
               )}
             </Fold>
           </Folds>
@@ -380,7 +372,7 @@ export default function CeloProof() {
         {/* Where the money goes now, and the old address nobody should pay any more. Read live, never typed. */}
         <Stop id="rail" tone="white" title="Where the money goes." text={<p>The wallet that is paid for our checks on Celo, read live from our service.</p>}>
           {!st ? (
-            <Waiting>This is read live. One moment.</Waiting>
+            <Waiting>{statusFailed ? 'No answer just now. This page asks again every minute.' : 'This is read live. One moment.'}</Waiting>
           ) : (
             <>
               {!st.configured && (
@@ -404,12 +396,12 @@ export default function CeloProof() {
 
         <Stop id="elsewhere" tone="lilac" title="Check us somewhere else." text={<p>A proof that lives only on its own page is not much of a proof.</p>}>
           <ul className="border-t border-border">
-            <Elsewhere link={<OutLink href="https://a-identity-asp.onrender.com/proof" mono={false}>Our payments on X Layer</OutLink>}>A closed list of our 120 payments on another network, each with its receipt.</Elsewhere>
-            <Elsewhere i={1} link={<Link to="/explorer" className={linkClass}>Look up any agent</Link>}>Who an agent is, how it has behaved and what speaks against it. No account needed, and nothing is made up.</Elsewhere>
-            <Elsewhere i={2} link={<OutLink href="https://github.com/getA-Identity/A-Identity" mono={false}>Our code on GitHub</OutLink>}>Every line of this page and of the service behind it, open to read.</Elsewhere>
+            <Elsewhere link={<OutLink href="https://a-identity-asp.onrender.com/proof" mono={false} className={tapRow}>Our payments on X Layer</OutLink>}>A closed list of our 120 payments on another network, each with its receipt.</Elsewhere>
+            <Elsewhere i={1} link={<Link to="/explorer" className={cn(linkClass, tapRow)}>Look up any agent</Link>}>Who an agent is, how it has behaved and what speaks against it. No account needed, and nothing is made up.</Elsewhere>
+            <Elsewhere i={2} link={<OutLink href="https://github.com/getA-Identity/A-Identity" mono={false} className={tapRow}>Our code on GitHub</OutLink>}>Every line of this page and of the service behind it, open to read.</Elsewhere>
           </ul>
           <p className="mt-8 text-small leading-relaxed text-foreground/75">
-            {checkedAt ? `Read ${Math.max(0, Math.round((now - checkedAt) / 1000))}s ago. ` : 'Waiting for the first answer. '}
+            {checkedAt ? `Read ${Math.max(0, Math.round((now - checkedAt) / 1000))}s ago. ` : failure ? 'No answer just now. ' : 'Waiting for the first answer. '}
             This page reads everything again every 60 seconds.
           </p>
         </Stop>

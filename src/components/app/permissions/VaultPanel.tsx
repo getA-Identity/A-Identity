@@ -4,8 +4,10 @@ import { ExternalLink } from 'lucide-react'
 import { apiFetch, readJson, explainError } from '../../../lib/api'
 import { CHAINS, CHAIN_BY_ID } from '../../../lib/chains'
 import { plainName } from '../../../lib/payment-words'
+import { noteRead } from '../../../lib/platformAgents'
 import { authHeaders, useAuth } from '../../../store/auth'
 import { shortAddress as short } from '../../../lib/utils'
+import { usdc } from '../money'
 import { Fold, Folds } from '../../site/Fold'
 import { Notice } from '../../site/Notice'
 import { Tag } from '../../site/Tag'
@@ -100,12 +102,17 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
       // and say what failed, instead of rendering the error body as an empty vault.
       if (!res.ok) {
         setErr(explainError(res.status, body.error))
+        noteRead('vault', false)
         return
       }
+      // The server always says which vault, or null for none. Anything else is no answer.
+      if (!body || !('vaultAddress' in body)) throw new Error('no vault answer')
       setVault(body)
       setErr(null)
+      noteRead('vault', true)
     } catch {
-      setErr('Could not read the vault.')
+      setErr('The vault could not be read. Try again in a moment.')
+      noteRead('vault', false)
     } finally {
       setLoading(false)
     }
@@ -170,6 +177,8 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
   }
 
   const has = !!vault?.vaultAddress
+  /** The read failed, so nobody knows whether there is a vault: no offer to set up a second one. */
+  const unread = !vault && !loading
   const keyActive = has && (vault?.sessionKeyExpiry ?? 0) > 0 && !vault?.sessionKeyExpired
   const stellarVault = has && (vault?.ecosystem === 'stellar' || (vault?.chain ?? '').startsWith('stellar:'))
   // Owner-only calls are signed by the human's wallet, so the controls for them live here
@@ -182,7 +191,8 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
       ? `/app/vault/arc?network=${encodeURIComponent(vault.chain)}&contract=${encodeURIComponent(vault.vaultAddress)}`
       : null
 
-  const usd = (n?: number) => `${(n ?? 0).toFixed(2)} USDC`
+  /** A figure the server left out was not read, and it never shows as 0. */
+  const usd = (n?: number) => (n == null ? 'No answer' : usdc(n))
 
   return (
     <Panel className="rise">
@@ -191,7 +201,7 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <DisplayHeading size="title" as="h3">In a vault of its own</DisplayHeading>
         {has && <Tag tone="live">{liveLabel(vault!)}</Tag>}
-        {!has && !loading && <Tag>Not set up</Tag>}
+        {!has && !loading && <Tag>{unread ? 'Could not be read' : 'Not set up'}</Tag>}
       </div>
       <p className="mt-3 max-w-[62ch] text-body text-foreground/75">
         {has
@@ -218,8 +228,8 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
               [
                 ['In the vault', usd(vault!.balanceUsd)],
                 ['Spent today', usd(vault!.spentTodayUsd)],
-                ['One payment', `${vault!.autoApproveUsd} USDC`],
-                ['One day', `${vault!.dailyCapUsd} USDC`],
+                ['One payment', usd(vault!.autoApproveUsd)],
+                ['One day', usd(vault!.dailyCapUsd)],
               ] as const
             ).map(([k, v]) => (
               <div key={k}>
@@ -292,6 +302,12 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
             </div>
           )}
         </div>
+      ) : unread ? (
+        <div className="xl:col-span-6">
+          <Button type="button" size="lg" variant="secondary" onClick={() => void load()}>
+            Try again
+          </Button>
+        </div>
       ) : (
         <div className="xl:col-span-6">
           <div className="flex flex-wrap items-end gap-3">
@@ -324,7 +340,7 @@ export default function VaultPanel({ agentId }: { agentId: string }) {
         </div>
       )}
       </div>
-      {!has && !loading && (
+      {!has && !loading && !unread && (
         <div data-dev>
           <Folds className="mt-8 -mb-3 [&>details:last-child]:border-b-0">
             <Fold size="sm" title="For developers">

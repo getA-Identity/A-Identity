@@ -3,6 +3,7 @@ import { Ban, CircleCheck, CircleDashed, CircleEllipsis, Clock, ExternalLink, Ra
 import { short } from '../../../lib/format'
 import { chainLabel, isUnconfirmed, PAYMENT_WORDS, receiptChain, settlementOpen, UNCONFIRMED, type PaymentStatus } from '../../../lib/payment-words'
 import ChainLogo from '../ChainLogo'
+import { digits } from '../money'
 import { plainNote } from '../plain'
 import { Tag } from '../../site/Tag'
 import { Button } from '../../ui/button'
@@ -142,7 +143,7 @@ export default function PaymentRow({
 
       <div className="min-[360px]:col-start-2 min-[360px]:row-start-1 min-[360px]:text-right sm:col-start-3">
         <p className="text-sub font-semibold tabular-nums">
-          {(ix.amountUsd * ix.count).toFixed(ix.amountUsd < 0.01 ? 4 : 2)} <span className="text-small font-medium">USDC</span>
+          {digits(ix.amountUsd * ix.count)} <span className="text-small font-medium">USDC</span>
         </p>
         <p className="mt-1 text-small text-foreground/75">
           {new Date(ix.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}

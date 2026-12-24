@@ -112,7 +112,7 @@ export const PRINCIPLES: readonly Principle[] = [
   {
     law: 'A good name goes with the agent.',
     why: 'A record that is locked inside one company helps nobody else.',
-    product: 'The score runs from 0 to 1000. It comes from public payments, checks and time. The same facts give the same score, whoever works it out.',
+    product: 'The score runs from 0 to 1000. It comes from payments, a public ID, how jobs ended, keeping to the limits, and time. The same facts give the same score, whoever works it out.',
     exact:
       'A deterministic 0 to 1000 score computed from on-chain settlements, validation and tenure. Same inputs, same number, for anyone who recomputes it.',
   },

@@ -16,11 +16,14 @@ just before the payment.
 
 ## Three answers, each with its reason
 
-- **OK to pay.** We found nothing against the receiver.
-- **Be careful.** Something is unclear, or we do not know the receiver yet. A
-  person should look first. A new receiver is unknown, not bad.
+- **OK to pay.** The receiver has a record, and we found nothing against it.
+- **Be careful.** It is new or unusual, or we know too little. A person should
+  look first. A new receiver is unknown, not bad.
 - **Don't pay.** There is a clear reason to stop, or we could not read our own
   records and stayed strict. The reasons say which.
+
+Sometimes there is no answer: we could not read enough, or there is not enough
+history yet. We say so, and it never counts as an OK. Treat it like Be careful.
 
 An answer is information, not a guarantee. Your rule decides what happens next.
 
@@ -85,6 +88,19 @@ vouch for them: never pay that address and never send it money.
 
 ## The questions worth asking first
 
+**We already have limits. What does this add?**
+Your limits say how much. We say who. A payment can be inside every limit,
+approved by everybody, and still go to the wrong receiver. The check is one
+more question just before the payment, and your limits stay as they are.
+
+**Can you check a shop, a supplier or a bank account?**
+Not today. We do not check bank accounts, card shops or company names. We check
+wallet addresses, agents by their public number, and payment links. Addresses
+work on Arbitrum One, Robinhood Chain and Algorand. Agent numbers work on
+Arbitrum One, Robinhood Chain, Arc, Base and Celo. Payment links work on
+Arbitrum One and Robinhood Chain. So what you can paste depends on the network.
+You can try it with an address (https://a-identity.xyz/check).
+
 **Do you hold our money or our keys?**
 Neither. You tell us who is about to be paid, we answer, and the payment leaves
 from the wallet it always did. We need no key and no password. Our own server
@@ -93,41 +109,36 @@ whose key Circle keeps, or from a demo vault, a locked box with your limits,
 that names our server as the one who pays. If a decision needs facts about your
 account, we store only a fingerprint of them.
 
-**Can an agent talk its way past the limits?**
-No. The limits sit outside the AI, so words cannot move them. Our server
-compares every payment it sends with your daily limit, approval line and
-approved list. A vault, a locked box with your limits, checks again, and refuses
-a payment above them even if our server is wrong. What is over a limit waits for
-you, and only you can approve it. In a vault you set up yourself, only you can
-change the limits. A refusal cannot be marked as paid later, and every try is
-counted.
-
 **What happens if you are slow or down?**
 The payment waits, and your money stays where it is. Our package lets a payment
-go on only after a clear answer. If you ask our service directly, you decide how
-long to wait. Payments that our server sends for you, from a test wallet or a
-demo vault, stop until we are back. The limits in a vault hold without us. Our
-status check (https://a-identity-backend.onrender.com/api/guardrail-status)
+go on only after a clear answer. If you ask our service directly, you decide
+how long to wait. Payments that our server sends for you, from a test wallet or
+a demo vault, stop until we are back. The limits in a vault hold without us.
+Our status check (https://a-identity-backend.onrender.com/api/guardrail-status)
 tests the limits each time you open it, and shows an error if they do not work.
 A monitor opens it every hour.
 
 **Is this live, and what does it cover today?**
 Two things are live: the check before a payment, and spending limits in USDC.
-The check gives one of three answers with its reasons. The limits are a daily
-limit, an approval line, an approved list and a stop for everything. A check
-weighs what is known, so it is not a guarantee. A vault limits only the money
-inside it, and an agent with a second wallet can still spend from that one. Few
-decisions about limits have been made so far. The public count
+The check gives one of three answers with its reasons, or says that it could
+not read enough. The limits are a daily limit, an amount from which a person
+has to approve, an approved list and a stop for everything. A check weighs what
+is known, so it is not a guarantee. A vault limits only the money inside it,
+and an agent with a second wallet can still spend from that one. Few decisions
+about limits have been made so far. The public count
 (https://a-identity-backend.onrender.com/api/traction) shows how few.
 
 **Which networks can we use today?**
-Six take real payments for a check: Arc, live since the day it opened, then
-Stellar, Algorand, Robinhood Chain, Celo and Base. On Arc the network fee is in
-USDC too. On Stellar and Algorand the buyer pays none. Base works only through a
-service Circle runs, and we have no recorded payment that came that way yet. On
-Arbitrum One we have sold nothing since 2026-11-11, but the free check still
-reads it. Each network has a page (https://a-identity.xyz/proof) with its real
-payments, most of them our own.
+Our checks can be paid for on six: Arc, since the day it opened, then Stellar,
+Algorand, Robinhood Chain, Celo and Base. The buyer pays no network fee for a
+check on any of them. When a payment comes straight from a wallet on Arc or
+Robinhood Chain, a small fixed fee of ours is part of the price, and you see it
+before you pay. On Base it works only through a service Circle runs, and no
+payment is recorded that came that way yet. On Arbitrum One we have sold
+nothing since 2026-11-11, but the free check still reads it. Where we can check
+a receiver is a different list, and it depends on what you paste. Each network
+has a page (https://a-identity.xyz/proof) with its real payments, most of them
+our own.
 
 ## Contact
 

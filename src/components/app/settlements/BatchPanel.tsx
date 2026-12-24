@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { apiFetch } from '../../../lib/api'
 import { authHeaders } from '../../../store/auth'
 import { Button } from '../../ui/button'
+import { usdc } from '../money'
 import { Input } from '../../ui/input'
 import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
@@ -74,7 +75,7 @@ export default function BatchPanel() {
       {result && result.executed && (
         <DemoLines>
           <DemoLine href={result.explorerUrl}>
-            {result.count} payments, {result.totalUsd} USDC in all, paid in one go from the same wallet.
+            {result.count} payments, {usdc(result.totalUsd)} in all, paid in one go from the same wallet.
           </DemoLine>
         </DemoLines>
       )}

@@ -2,248 +2,275 @@
 
 The React app that serves **two surfaces out of one bundle**.
 
-1. The **public marketing site** (landing, blog, FAQ, use cases, manifesto, brand kit)
-   plus the logged-out product surfaces anyone can use without an account: the Agent Trust
-   Explorer and the per-chain proof pages.
-2. The **`/app` console**, the authenticated side where a human registers an agent, funds
-   it, sets its limits, and watches what it spends.
+1. The **public site**: the home page, the checks, the proof pages, the network pages, the blog and the company pages.
+   Anyone can use it without an account.
+2. The **`/app` console**, where a human registers an agent, funds it, sets its limits, and watches what it spends.
 
-React 19 + Vite 8, react-router-dom 7, Tailwind v4, framer-motion, viem for the wallet
-sign-in, zustand for the two stores. There is no server component and no meta-framework:
-the browser gets a single-page app, and crawlers get a committed prerendered snapshot of
-every public route (see [Build pipeline](#build-pipeline)).
+React 19 + Vite 8, react-router-dom 7, Tailwind v4, framer-motion, viem, zustand. There is no server component and no
+meta-framework: the browser gets a single-page app, and crawlers get a committed prerendered snapshot of the public
+routes in the sitemap (see [Build pipeline](#build-pipeline)).
 
-Everything the app reads comes from the backend in `../mcp`. In production the calls are
-same-origin (`/health`, `/api/*`, `/mcp`) and `vercel.json` proxies them, so an ad blocker
-that drops `*.onrender.com` cannot make a live backend look offline. See
-[`lib/mcpBase.ts`](lib/mcpBase.ts).
+Live data comes from the backend in `../mcp`, and on a few pages straight from a chain's RPC. In production the backend
+calls are same-origin and `vercel.json` proxies them, so an ad blocker that drops `*.onrender.com` cannot make a live
+backend look offline. See [`lib/mcpBase.ts`](lib/mcpBase.ts).
 
-## Route table
+## Routes
 
-Every route is declared in one place, [`App.tsx`](App.tsx). `Landing` is imported eagerly
-because it is the page almost everyone arrives on; **every other route is `lazy()`**, which
-is what keeps the console, the explorer and viem out of the homepage's first chunk.
+Every route is declared in one place, [`App.tsx`](App.tsx). `Landing` is imported eagerly because it is the page
+almost everyone arrives on. Every other page goes through [`lib/lazyPage.tsx`](lib/lazyPage.tsx): it has its own file,
+like `React.lazy`, but a page whose file is already here renders at once, without the empty fallback.
 
-### Marketing and public product
+`App.tsx` also answers two questions about an address:
+
+- `App.load(pathname)` fetches the file of the page there. [`main.tsx`](main.tsx) waits for it before it hydrates a
+  saved page, so the page does not go empty for a moment.
+- `pageAt(pathname)` gives the page movement the way to fetch a public page before it moves there. It returns null for
+  the console, the sign-in, a redirect and an unknown address.
+
+### Public site
+
+All of these stand inside [`SiteFrame`](components/site/SiteFrame.tsx), which mounts the one bar
+([`SiteHeader`](components/site/SiteHeader.tsx)) once, so the bar stays while pages change.
 
 | Path | File | Notes |
 | --- | --- | --- |
-| `/` | [`routes/Landing.tsx`](routes/Landing.tsx) | The only route in the entry chunk |
-| `/login` | [`routes/Login.tsx`](routes/Login.tsx) | A thin wrapper; renders `components/auth/AuthScreen`, one screen for new and returning people |
-| `/auth/callback` | [`routes/AuthCallback.tsx`](routes/AuthCallback.tsx) | Lands the email magic link |
-| `/manifesto` | [`routes/Manifesto.tsx`](routes/Manifesto.tsx) | |
-| `/roadmap` | [`routes/Roadmap.tsx`](routes/Roadmap.tsx) | Data from `lib/roadmap.ts`, which also generates the root `ROADMAP.md` (`npm run roadmap`, guarded by `check:roadmap`) |
-| `/intro` | [`routes/Intro.tsx`](routes/Intro.tsx) | The agent-facing front door: everything a crawling agent needs on one page, carried on static copy so the prerender is complete |
-| `/brand` | [`routes/BrandKit.tsx`](routes/BrandKit.tsx) | `/brand-kit` is a `<Navigate replace>` to it, so old links still land |
-| `/contact` | [`routes/Contact.tsx`](routes/Contact.tsx) | One form, emailed to the team, plus the booking link and the direct addresses. `?topic=feedback` opens it on Feedback |
-| `/faq` | [`routes/Faq.tsx`](routes/Faq.tsx) | Renders all of `lib/faq.ts`, then appends the landing cut. Every question has its own address (`/faq#what-does-it-cost`) |
-| `/privacy` | [`routes/Privacy.tsx`](routes/Privacy.tsx) | Privacy and terms on one page. It says what the code does, so a change to what we send or store changes it too |
-| `/start`, `/connect`, `/feedback`, `/company`, `/signup`, `/stats`, `/algorand`, `/pricing`, `/terms` and two moved content pages | redirects in [`App.tsx`](App.tsx) | Each goes in one hop to the page that answers it: `/contact` for the first four, then `/login`, `/proof`, `/check/algorand`, the cost question on `/faq` and the terms on `/privacy`. The same list is in `vercel.json`; `lib/short-addresses.test.ts` holds the two to each other |
-| `/blog`, `/blog/:slug` | [`routes/Blog.tsx`](routes/Blog.tsx), [`routes/BlogPost.tsx`](routes/BlogPost.tsx) | Content from `lib/blog.ts` |
-| `/tr/blog`, `/tr/blog/:slug` | the same two files | Turkish lives under a locale prefix, so each translation has its own crawlable URL |
-| `/use-cases/:slug` | [`routes/UseCase.tsx`](routes/UseCase.tsx) | Content from `lib/usecases.ts` |
-| `/explorer` | [`routes/Explorer.tsx`](routes/Explorer.tsx) | The public Agent Trust Explorer. No login |
-| `/check` | [`routes/ChainCheck.tsx`](routes/ChainCheck.tsx) | The front door to the checks: the per-chain check on Arbitrum One, under its own title. An old link that carries an Algorand address or a bare domain goes on to `/check/algorand` (`lib/check-query.ts`) |
-| `/check/arbitrum`, `/check/robinhood` | the same file | The free check on one chain, from `GET /api/:chain/check` |
+| `/` | [`routes/Landing.tsx`](routes/Landing.tsx) | The only page in the entry chunk |
+| `/check`, `/check/arbitrum`, `/check/robinhood` | [`routes/ChainCheck.tsx`](routes/ChainCheck.tsx) | The free check on one chain. `/check` is the front door: Arbitrum One until a network is picked. `?q=` runs it on load. An old link with an Algorand address or a bare domain moves to `/check/algorand` (`lib/check-query.ts`) |
 | `/check/celo` | [`routes/CeloCheck.tsx`](routes/CeloCheck.tsx) | The paid check on Celo mainnet: the visitor's own wallet signs one x402 payment |
-| `/check/algorand` | [`routes/Check.tsx`](routes/Check.tsx) | The Algorand check, with the commands that add it to an agent. Not in the menus |
-| `/celo-proof` | [`routes/CeloProof.tsx`](routes/CeloProof.tsx) | The Celo x402 settlement log, `GET /api/celo/proof` verbatim |
-| `/proof/:rail` | [`routes/ChainProof.tsx`](routes/ChainProof.tsx) | Provenance per rail (mints, deploys, addresses) from `GET /api/proof/:rail`. Deliberately not a copy of `/celo-proof`: that one is a settlement log, this one is the artifact ledger |
-| `/proof` | [`routes/ProofIndex.tsx`](routes/ProofIndex.tsx) | The index over every rail, with every settlement log on its own tile, built from `components/stats/` and `lib/settlement-logs.ts` |
-| `/architecture` | [`routes/Architecture.tsx`](routes/Architecture.tsx) | |
-| `*` | [`routes/NotFound.tsx`](routes/NotFound.tsx) | A real 404 page. It used to be a silent redirect home, which made a dead link look like a working one |
+| `/check/algorand` | [`routes/Check.tsx`](routes/Check.tsx) | The Algorand check and its paid checks |
+| `/stellar` | [`routes/Stellar.tsx`](routes/Stellar.tsx) | The passkey vault, run by the visitor. `?network=testnet` picks the test side |
+| `/proof`, `/proof/:rail` | [`routes/ProofIndex.tsx`](routes/ProofIndex.tsx), [`routes/ChainProof.tsx`](routes/ChainProof.tsx) | The index over every rail; the artifact ledger of one rail (mints, deploys, addresses) |
+| `/celo-proof`, `/celo-payment` | [`routes/CeloProof.tsx`](routes/CeloProof.tsx), [`routes/CeloPayment.tsx`](routes/CeloPayment.tsx) | The Celo x402 settlement log; Celo payments. The second is not in the sitemap, so not prerendered |
+| `/faq` | [`routes/Faq.tsx`](routes/Faq.tsx) | All of `lib/faq.ts` plus the home page's questions. Every question has its own address (`/faq#what-does-it-cost`) |
+| `/blog`, `/blog/:slug`, `/tr/blog`, `/tr/blog/:slug` | [`routes/Blog.tsx`](routes/Blog.tsx), [`routes/BlogPost.tsx`](routes/BlogPost.tsx) | Content from `lib/blog.ts`. Each translation has its own crawlable URL |
+| `/roadmap` | [`routes/Roadmap.tsx`](routes/Roadmap.tsx) | Data from `lib/roadmap.ts`, which also generates the root `ROADMAP.md` |
+| `/privacy` | [`routes/Privacy.tsx`](routes/Privacy.tsx) | Privacy and terms. It says what the code does, so a change to what we send or store changes it too |
+
+The other public pages have the name of their address: `/how-it-works`, `/explorer` (look up an agent), `/arc`,
+`/architecture`, `/intro` (connect an agent), `/manifesto`, `/contact`, `/use-cases/:slug` (`routes/UseCase.tsx`) and
+`/brand` (`routes/BrandKit.tsx`). An unknown address gets `routes/NotFound.tsx`, not a silent redirect home.
+
+Short and old addresses (`/start`, `/pricing`, `/terms` and others) are `<Navigate>` routes in `App.tsx` and redirects
+in `vercel.json`. `lib/short-addresses.test.ts` holds the two lists to each other.
+
+Three pages stand outside the frame and have no bar: `/login` ([`routes/Login.tsx`](routes/Login.tsx)),
+`/auth/callback` ([`routes/AuthCallback.tsx`](routes/AuthCallback.tsx), where the emailed link lands) and `/deck`
+([`routes/Deck.tsx`](routes/Deck.tsx), the pitch deck, unlinked and noindex, with its own colours).
 
 ### The `/app` console
 
-The whole tree sits behind [`components/auth/ProtectedRoute.tsx`](components/auth/ProtectedRoute.tsx) and
-inside [`routes/app/AppLayout.tsx`](routes/app/AppLayout.tsx), which owns the sidebar, the
-command bar, the per-screen tour and the `.dark` scope for the console.
+Its screens are in `routes/app/`, one file each, inside [`AppLayout`](routes/app/AppLayout.tsx): the menu, the top
+bar, the "Go to" command bar and the tours. Each screen stands in [`AppPage`](components/app/AppPage.tsx), whose
+coloured head follows the same grounds as the public site. Most files have the name of their address. The ones that do
+not: `/app` is [`Dashboard.tsx`](routes/app/Dashboard.tsx) ("Overview" in the menu), `/app/permissions` is called
+"Limits" and `/app/settlements` "Payments" there, `/app/marketplace/:agentId` is
+[`AgentProfile.tsx`](routes/app/AgentProfile.tsx), and [`Profile.tsx`](routes/app/Profile.tsx) is the person's
+account. `/app/vault/arc`, `/app/vault/stellar` and `/app/vault/near` are [`ArcVault.tsx`](routes/app/ArcVault.tsx),
+[`StellarVault.tsx`](routes/app/StellarVault.tsx) and [`NearVault.tsx`](routes/app/NearVault.tsx).
 
-| Path | File | Screen |
-| --- | --- | --- |
-| `/app` | [`routes/app/Dashboard.tsx`](routes/app/Dashboard.tsx) | Overview: reputation, balance, settlements, today's cap, activity |
-| `/app/agent-id` | [`routes/app/AgentId.tsx`](routes/app/AgentId.tsx) | Register an ERC-8004 passport and pass KYA |
-| `/app/wallet` | [`routes/app/Wallet.tsx`](routes/app/Wallet.tsx) | USDC and EURC balances, Circle Agent Wallet |
-| `/app/settlements` | [`routes/app/Settlements.tsx`](routes/app/Settlements.tsx) | Every payment rail, one panel each |
-| `/app/permissions` | [`routes/app/Permissions.tsx`](routes/app/Permissions.tsx) | The policy: caps, allowlist, freeze, vault |
-| `/app/marketplace` | [`routes/app/Marketplace.tsx`](routes/app/Marketplace.tsx) | Hire a worker, Agent House, Leaderboard |
-| `/app/marketplace/:agentId` | [`routes/app/AgentProfile.tsx`](routes/app/AgentProfile.tsx) | One agent's public record |
-| `/app/earnings` | [`routes/app/Earnings.tsx`](routes/app/Earnings.tsx) | What the agent has been paid |
+The vault pages use the same shell but sit outside the sign-in gate: a vault's state is a public read. The NEAR one is
+static text. Everything else is behind [`ProtectedRoute`](components/auth/ProtectedRoute.tsx). It lets a **browse-only
+guest** in on purpose and only bounces a session with no user at all. It waits for `restored` before it redirects,
+because on a hard reload the persisted store can be empty while a valid HttpOnly cookie is still being checked.
 
-The vault pages, `/app/vault/arc`, `/app/vault/stellar` and `/app/vault/near`, use the same
-shell but sit outside the sign-in gate: a vault's state is a public read. The NEAR one is
-static text on how an owner freezes a vault and withdraws from the command line.
+## Components
 
-`ProtectedRoute` lets a **browse-only guest** in on purpose and only bounces a session with
-no user at all. It also waits for `restored` before redirecting, because on a hard reload of
-`/app` the persisted store can be empty while a valid HttpOnly cookie is still being
-checked, and bouncing early would sign out a signed-in user.
+`components/site/` holds the pieces the public pages are built from, and the console uses many of them too. Look there
+before you draw something new.
 
-## Component tree
+- **Floors.** `Band` (with `BandHead` and `Split`) is one floor of a page. `PageStage` is the first floor of an inner
+  page: title, one paragraph, one thing standing on the rail.
+- **The rail.** `Rail` and its token `Coin`; `RailSteps` for steps in a real order; `Shelf` and `Figures` for blocks
+  and numbers that stand on it.
+- **The gate.** `Gate`, its window `Ring`, `Flood` (the colour of an answer over the stage) and `Owl` (one pose per
+  state). `GateScene` is the playing gate of the home page; its data is made up, and it says so.
+- **Content.** `AddressField` (an address, an agent number or a payment link), `AgentCards` (the agents we hold),
+  `Fold` (a line that opens, on the browser's own `<details>`), `Film`, `ObjectPicture`, `Tag`, `Notice`,
+  `EmptyState`, `CodeBlock`, `CopyButton`, `RollingNumber`.
+- **The bar.** `SiteHeader`, `SiteMenu`, `MoodButton`, `MoodPicker`, and `StopsNav`, the row of stops of a long page.
 
-- **`components/` (root)** holds only what belongs to no single group: `PageHeader`,
-  `AgentAvatar`, `BlogCover`, and the three theme files (`ThemeProvider`, `ThemeScope`,
-  `ThemeToggle`) described below.
-- **`components/layout/`** is the chrome every page shares and the app-wide behavior:
-  `Navbar`, `MobileMenu`, `ScrollTopButton`, `ErrorBoundary` (mounted in `main.tsx`),
-  `ScrollToTop` (back to the top on every path change, hash links left alone) and
-  `PageViews` (one page view per client-side navigation).
-- **`components/brand/`** is the logo and the owl: `Logo`, `OwlMark`, `OwlMascot`.
-- **`components/icons/`** is the four social icons (Discord, LinkedIn, X, YouTube).
-- **`components/feedback/`** is the feedback button on every page but the deck (`FeedbackWidget`).
-- **`components/ui/`** is the primitive layer. The five Radix-backed shadcn-style pieces
-  (`accordion`, `dropdown-menu`, `navigation-menu`, `tooltip`, and `button`, which uses
-  `Slot` for `asChild`) sit next to the plain ones (`input`, `badge`, `skeleton`) and the
-  house primitives that own a decision nobody should re-make per page: `section` (vertical rhythm, deliberately two sizes), `display` (the heading scale),
-  `section-backdrop`, `panel` (the console card surface, extracted from fourteen panels that
-  had each spelled it out), `stat`, `data-row`, `step-row` and `number-field`.
-- **`components/sections/`** holds the landing's narrative blocks in page order, after the
-  hero: `ArcSpotlight`, `MemberOf`, `VerifyCta`, `VerifyPayFlow`, `LiveProof`, `QuickStart`,
-  `LandingFaq`, `CloseCta`, `SiteFooter`. `AgentRing` and `SettlementTicker` live here too,
-  but they are parts of `LiveProof` rather than blocks the page places itself.
-  Two sections are not landing-only: `SiteFooter` is imported by 22 route files, and `LandingFaq` by both `/` and `/faq`.
-- **`components/landing/`** is the opposite: pieces bound to a single page. `Hero`,
-  `MouseDither` and `TrustSpotlight` belong to `/`; `TractionPanel` and `VerifyStepper`
-  belong to `/explorer`.
-- **`components/auth/`** is `AuthScreen` (the one sign-in screen),
-  `WalletModal` (the EIP-6963 multi-wallet picker with the WalletConnect path behind
-  `VITE_WALLETCONNECT_PROJECT_ID`), `AuthButtons` (the sign-in buttons in the header and the
-  mobile menu) and `ProtectedRoute`, the guard around `/app` described above.
-- **`components/stats/`** is the settlement figures on `/proof`: `LogTile`, `NetworkSplitTable`
-  and a local `format.ts`.
-- **`components/app/`** is the console. At the top level sit the shell parts:
-  `AppPage` (the single page shell that owns the measure and the entrance rows),
-  `CommandBar` and `ConsoleTour` + `tours.ts` (per-screen tours, replayable, and steps whose
-  target is off screen are skipped so a tour never points at nothing), `AgentSelect` (used by
-  five screens, so choosing an agent in one does not snap back in the next), `ChainLogo`,
-  `CopyBlock`, `DotField`, `Freshness`, `WalletPanels`, `consoleAmbient.ts`.
-  Below it, one folder per screen:
+The other folders:
 
-  | Folder | Serves |
-  | --- | --- |
-  | `app/agent/` (+ `agent/steps/`) | `AgentId.tsx`: the register wizard (identity, wallet, capabilities, permissions, review) |
-  | `app/dashboard/` | `Dashboard.tsx`: `AgentStatusBar`, `SetupChecklist`, `SpendSummary` |
-  | `app/marketplace/` | `Marketplace.tsx`, and also `Dashboard` and `AgentProfile`, which reuse `AgentCard` |
-  | `app/permissions/` | `Permissions.tsx`: the toggles, the vault, the policy tester, the audit trail |
-  | `app/profile/` | `AgentProfile.tsx`: the hero and the six panes |
-  | `app/settlements/` | `Settlements.tsx`: one panel per rail (x402, Nanopay, Gateway, CCTP, escrow, batch, AppKit, autopilot, gas, trust oracle) |
+- `landing/`, `how/`, `arc/`, `stellar/`, `manifesto/`, `roadmap/`, `brandkit/`: the parts of the page they are named
+  after. `landing/` also holds `TractionPanel` and `VerifyStepper`, which belong to `/explorer`.
+- `check/`: the check pages. `CheckStage` is the first screen they share. `network/`: `Plainly`, the limits of a
+  network page, on `/arc` and `/stellar`.
+- `product/`: parts of `/architecture`, `/explorer`, `/intro` and the use cases.
+- `proof/` and `stats/`: the proof pages. `blog/`: the list and the posts.
+- `company/`: the roadmap's skyline and lists, the people, and `Named`, which marks a network's own name.
+- `sections/`: [`SiteFooter`](components/sections/SiteFooter.tsx) (the closing call of a page and the footer),
+  `LandingFaq`, `QuickStart` (on `/intro`), `VerifyPayFlow` (on `/architecture`), `LiveProof` with `SettlementTicker`
+  (on `/proof`), and `AgentRing`, which is only the list `AgentCards` shows.
+- `auth/`: `Door` is the stage of the sign-in page and of the page an emailed link opens. `AuthScreen` is the sign-in
+  itself, `WalletModal` the wallet picker.
+- `feedback/`: the feedback dialog and its round button, mounted once in `App.tsx`. Under 768 px the public pages have
+  no round button; the menu and the footer open the dialog with `openFeedback` from
+  [`lib/feedback.ts`](lib/feedback.ts). `/deck` and `/login` have no button.
+- `ui/`: the primitives, with `display` (the heading scale) and `panel` (the console's surface). `layout/`: app-wide
+  behaviour. `brand/`: the logo and the flat owl mark. `icons/`: four social icons.
+- `app/`: the console. Shared parts are at the top level; the folders below it are named after the screen or the vault
+  they serve, and some of their parts are used by other screens too.
 
-## Theme system
+## Styles
 
-Two kinds of token, and the difference is the thing to understand before touching color.
+[`index.css`](index.css) holds the fonts, the fixed brand tokens and the type scale (`@theme`), the semantic tokens
+(`:root`, `.dark`, bound by `@theme inline`), and the rail, the shelf, the fold and the closing call. It imports eight
+files from `styles/`, in this order:
 
-**Fixed brand tokens** live in the plain `@theme` block in [`index.css`](index.css):
-`--color-ink`, `--color-accent`, `--color-cream`, `--color-sand`, the two font families, the
-Radix animations. Tailwind v4 generates `bg-accent`, `text-ink`, `font-heading` from them.
-**These never change between light and dark.** `--accent` deliberately has no dark override,
-because it has to keep matching the `bg-accent` utility, which is pinned to one value.
+1. [`frame.css`](styles/frame.css): the frame, the grounds, the floors, the stage, arrivals.
+2. [`moods.css`](styles/moods.css): the five colour sets and the button that changes them.
+3. [`home.css`](styles/home.css): the home page (first screen, payment panorama, film).
+4. [`inside.css`](styles/inside.css): `landing/InsideProduct`.
+5. [`cards.css`](styles/cards.css): `site/AgentCards`.
+6. [`how.css`](styles/how.css): `/how-it-works`.
+7. [`bar.css`](styles/bar.css): the bar and its three shapes (rest, pill, open).
+8. [`travel.css`](styles/travel.css): the movement from page to page.
 
-**Theme-aware semantic tokens** are declared as raw CSS variables on `:root` (`--background`,
-`--foreground`, `--card`, `--border`, `--ring`, `--secondary`, `--sheet`, plus the meaning
-tokens `--ok` / `--warn` / `--danger`, `--usdc`, the six `--cat-*` category tints and the
-`--term-*` terminal roles), overridden in a `.dark` block, and bound into Tailwind by a
-second `@theme inline` block that maps them through `var()`. The `inline` matters: it keeps
-them as live references, which is what lets a runtime `.dark` class flip them at all.
+The others are imported by the pages or components that need them, so they load with those:
+[`arc.css`](styles/arc.css) (`/arc`), [`check.css`](styles/check.css) (check pages),
+[`company.css`](styles/company.css) (manifesto, roadmap, contact, brand, 404), [`entry.css`](styles/entry.css)
+(sign-in), [`product.css`](styles/product.css) (architecture, explorer, intro, use cases),
+[`proof.css`](styles/proof.css) (proof pages), [`reading.css`](styles/reading.css) (blog, questions, privacy),
+[`vault.css`](styles/vault.css) (vault and Checks screens) and [`console.css`](console.css) (`AppLayout`).
 
-`@custom-variant dark (&:where(.dark, .dark *))` points Tailwind's `dark:` variant at that
-class. **The theme is a scoped `.dark` class, not `prefers-color-scheme` and not a class on
-`<html>`.** [`ThemeProvider`](components/ThemeProvider.tsx) only holds the preference (state
-plus `localStorage`), and hands it down; it forces nothing onto the document.
+Component rules go in `@layer components`, so a utility class on the element wins over them. `travel.css` is unlayered
+as a whole. `frame.css`, `moods.css`, `bar.css` and `console.css` have a few rules outside that layer; put a new one
+there only when it has to beat a layered rule.
 
-The consequence is sharp and worth stating plainly: **a page that does not sit inside a
-`.dark` scope is permanently light, no matter how many `text-foreground` classes it uses.**
-The token simply resolves to its `:root` value. That already happened once, which is why
-[`ThemeScope`](components/ThemeScope.tsx) exists: it applies the class and the
-`bg-background text-foreground` base in one wrapper, so a new page gets dark mode by
-wrapping rather than by remembering three lines. Use it. Four routes still apply the class
-inline instead, and each has its own root to attach it to: `Landing`, `Explorer`,
-`Architecture`, and `AppLayout` (whose shell also drives a theme-flip transition).
+### Grounds
 
-`ThemeScope` takes a `surface` prop: `background` is the page tint, `card` is the raised
-sheet the long-form pages sit on, which stays a step lighter than the page in dark mode too.
+`frame.css` sets the measures (`--frame` the width, `--gutter` the side room, `--band` the room above and below a
+floor, `--head` the room under a heading) and the six grounds. A ground sets every colour inside it, so a button or a
+line is right on all of them. Choose it by meaning, not for variety:
 
-[`console.css`](console.css) is loaded by `AppLayout` alone and is the console's motion
-system. Its rule: React decides *when* (phase classes, direction attributes, index
-variables), the stylesheet decides *what* (keyframes, staggers, easings). No JS tweens.
-Every color in it is one of the tokens above.
+- `tone-cream` and `tone-white`: reading. `tone-lilac`: checking. `tone-ink`: records.
+- `tone-violet`: building and acting, and the closing call. `tone-sand`: the company.
+
+### Colour sets
+
+The site has five colour sets, called moods: cream, violet, sand, night and plum. [`lib/moods.ts`](lib/moods.ts) lists
+them and `moods.css` paints them. A mood changes what a ground is painted with, never what it means.
+
+The mood is `data-mood` on `<html>`. The two dark ones, night and plum, also put the class `dark` there. A small
+script in `../index.html` sets both before the first paint, from `localStorage`; its list of names has to match
+`lib/moods.ts`. The system's own dark setting is not read. `MoodButton` gives another mood at random, but all five
+come by before one repeats. [`ThemeProvider`](components/ThemeProvider.tsx) offers `useTheme` and `putMood`, and
+[`ThemeScope`](components/ThemeScope.tsx) paints a page with the current background and words. It does not set
+`.dark`.
+
+### Adding a public page
+
+1. Add a `lazyPage` and a route inside the `SiteFrame` route in `App.tsx`.
+2. Wrap the page in `ThemeScope`. Without it the page inherits the fixed ink of `body`, which cannot be read in a dark
+   mood.
+3. Build it from `PageStage` and `Band`, end it with `SiteFooter`, and call `usePageMeta` (`lib/head.ts`).
+4. Use grounds and semantic tokens (`bg-card`, `text-foreground`, `text-ok`). Do not name a colour, and look at the
+   page in all five moods.
+5. Add it to `STATIC` in `../scripts/gen-sitemap.mjs` and run `npm run sitemap`, which is also what gets it
+   prerendered. Add it to the list in `../scripts/smoke.mjs`.
+
+## Motion
+
+- [`lib/motion.ts`](lib/motion.ts) has the three easings (enter, glide, draw), the durations and `driven()`, which is
+  true in a browser that a program drives. Scenes do not start by themselves there, so the snapshot holds the resting
+  picture. Read it in an effect, never while rendering: the first render has to match the saved page.
+  `useReducedMotion` is there too, and is the one to use: framer-motion's own knows the answer in the first render,
+  where the saved page does not.
+- [`Arrivals`](components/site/Arrivals.tsx) plays `.rise`, `.words` and `.draw-line` once, when the element
+  comes into view. What is in the window when a page opens is simply there.
+- [`useOnStage`](components/site/useOnStage.ts) says whether a scene should be playing: enough of it is on
+  screen and the tab is in front.
+- [`lib/travel.ts`](lib/travel.ts) runs one view transition at a time, for a page or for a mood, and a press ends it
+  at once. [`site/usePageTravel.ts`](components/site/usePageTravel.ts) uses it for plain links between public pages:
+  forward goes right, back goes left. Links with an anchor, the browser's own back, and browsers without view
+  transitions change pages the plain way.
+- [`lib/fresh.ts`](lib/fresh.ts) notices that a newer version was published while a tab was away for a minute or more.
+  The page then reloads if nothing of the visitor's is on it; otherwise the next link between public pages loads the
+  new version.
+
+Films and scenes go round by themselves and have no button (founder's decision, 2026-12-24). They play only while they
+are in view. For a visitor who asks for less motion they do not start by themselves, and a film stays a still picture.
+`MotionConfig` in `App.tsx` covers framer-motion; a CSS animation or a loop of your own needs its own check.
+
+## Words
+
+The three answers are always **OK to pay**, **Be careful** and **Don't pay**. The codes (ALLOW, WARN, DENY) are for
+machines.
+
+- [`check/plain.ts`](components/check/plain.ts) turns the reasons of a check into plain sentences. A code it does not
+  know shows the service's own sentence.
+- [`lib/payment-words.ts`](lib/payment-words.ts) names the state of a payment. Cleared is not sent, and a practice run
+  says that no money moved.
+- `components/app/plain.ts` and `components/proof/words.ts` do the same for the console and the proof pages.
+
+Technical words belong in a part for developers, usually a "For developers" `Fold`. Mark that element with `data-dev`.
+A proper name that contains such a word is marked with `data-names`.
 
 ## `src/lib`
 
 ### The copy lives here
 
-These modules are content, not plumbing. Edit the copy here rather than in a component, so
-the same words cannot drift between two surfaces.
+Edit the copy here rather than in a component, so the same words cannot drift between two surfaces.
 
-- [`brand.ts`](lib/brand.ts) is the single source for brand-level constants (app name,
-  `DOCS_URL`, the shared easing curve, the background video) used by the landing,
-  auth, the console and the agent manifest.
-- [`faq.ts`](lib/faq.ts) is every question the site answers. `/faq` renders all of it; the
-  landing renders a cut.
-- [`blog.ts`](lib/blog.ts) is the blog, English and Turkish in one object per post, with
-  [`blog-strings.ts`](lib/blog-strings.ts) for the chrome (a typed record, not an i18n
-  runtime, because two languages and one section do not justify one).
-- [`usecases.ts`](lib/usecases.ts) is the use-case stories.
-- [`roadmap.ts`](lib/roadmap.ts) is the roadmap: every item with its status, track, date
-  (shipped items only), evidence links and chains. `/roadmap` renders it and
-  `scripts/gen-roadmap.mjs` generates the root `ROADMAP.md` from it, so the page and the
-  GitHub document cannot drift.
-- [`reputation-bands.ts`](lib/reputation-bands.ts) is the 0-1000 banding, in one copy. Four
-  hand-synced copies used to live in the routes.
+- [`brand.ts`](lib/brand.ts): the app name, the links of the bar, the menu and the footer, the contact addresses,
+  `DOCS_URL`.
+- [`faq.ts`](lib/faq.ts): the questions of `/faq`. The home page's own are in `LandingFaq`.
+- [`blog.ts`](lib/blog.ts): the posts, English and Turkish in one object, with
+  [`blog-strings.ts`](lib/blog-strings.ts) for the words around them.
+- [`usecases.ts`](lib/usecases.ts), [`roadmap.ts`](lib/roadmap.ts), [`memberships.ts`](lib/memberships.ts) (also
+  written by hand in `../index.html`) and [`reputation-bands.ts`](lib/reputation-bands.ts) (the 0-1000 banding, in one
+  copy).
 
 ### Generated. Do not hand-edit
 
-- [`chains.ts`](lib/chains.ts) is **generated from `mcp/src/chains/registry.ts`**.
-  Regenerate with `cd mcp && npm run gen:chains`. Editing it by hand fails
-  `cd mcp && npm test` (`mcp/src/chains/frontend-sync.test.ts`). Add or change a chain in
-  the registry, then regenerate, so the backend, the REST surface and the UI cannot
-  disagree.
+- [`chains.ts`](lib/chains.ts), from `mcp/src/chains/registry.ts`: `cd mcp && npm run gen:chains`.
+- [`arc-ledger.ts`](lib/arc-ledger.ts), from `provenance.ts` and `retired.ts` in `mcp/src/chains/`: the same command.
+- [`contracts/agent-spend-policy.ts`](lib/contracts/agent-spend-policy.ts), from `mcp/contracts/AgentSpendPolicy.sol`:
+  `cd mcp && npm run compile && npm run gen:contracts`.
+
+Editing one by hand fails `cd mcp && npm test`. Add or change a chain in the registry, then regenerate, so the
+backend, the REST surface and the UI cannot disagree.
 
 ### Regex-locked. Changing the SHAPE breaks the build
 
-These files are read as **text** by build scripts, not imported. The formatting is part of
-the contract, and the scripts fail loudly rather than silently dropping content.
+These files are read as **text** by build scripts, not imported, so the formatting is part of the contract.
 
-- [`blog.ts`](lib/blog.ts) is scraped by `scripts/gen-sitemap.mjs`. It matches
-  `slug: '...'` at a **four-space indent** and detects a translation by a `tr: {` key at the
-  same indent, splitting posts on a two-space `{`. Re-indent the array, rename `slug`, or
-  restructure the objects and the sitemap loses pages. That matters twice over, because
-  `scripts/prerender.mjs` reads its route list back out of `public/sitemap.xml`: a page that
-  falls out of the sitemap also stops being prerendered, and a crawler without JavaScript
-  sees an empty shell. `usecases.ts` is scraped by the same `slug:` rule.
-- [`roadmap.ts`](lib/roadmap.ts) is read by `scripts/gen-roadmap.mjs`, which slices each
-  `export const NAME ... = <literal>` out of the source and evaluates the literal as plain
-  JavaScript. The contract is stated at the top of the file: single-quoted strings, no
-  template literals or references to other constants inside the exported literals, and each
-  exported array closing on its own line at column 0. The script also enforces the roadmap's
-  own rules (a shipped item has a date and evidence, a committed item a due date, nothing
-  else carries a date) and fails loudly on either kind of breach.
+- [`blog.ts`](lib/blog.ts) is scraped by `scripts/gen-sitemap.mjs`. It matches `slug: '...'` at a **four-space
+  indent** and detects a translation by a `tr: {` key at the same indent, splitting posts on a two-space `{`. Break
+  that and the sitemap loses pages, and `scripts/prerender.mjs` reads its route list from `public/sitemap.xml`, so
+  those pages also stop being prerendered. `usecases.ts` is scraped by the same `slug:` rule.
+- [`roadmap.ts`](lib/roadmap.ts) is read by `scripts/gen-roadmap.mjs`, which slices each exported
+  `const NAME ... = <literal>` out of the source and evaluates it as plain JavaScript. The contract is at the top of the file:
+  single-quoted strings, no template literals or references to other constants, each exported array closing on its own
+  line at column 0. The script also enforces the roadmap's own rules (a shipped item has a date and evidence, a
+  committed item a due date, nothing else carries a date).
 - [`components/sections/LandingFaq.tsx`](components/sections/LandingFaq.tsx) is scraped by
-  `scripts/check-structured-data.mjs`, which matches `q:` / `plain:` pairs at a four-space
-  indent and compares them against the `FAQPage` JSON-LD inlined in `index.html`. Change a
-  question, an answer, or the shape, and `npm run build` fails until `index.html` is updated
-  to match. That is the point: the schema is a promise about what the page shows, and a
-  drifted promise is worse than none. `forceMount` on the accordion is also load-bearing:
-  every answer stays in the DOM while collapsed, so an agent reading the markup gets them
-  without simulating clicks.
+  `scripts/check-structured-data.mjs`, which matches `q:` / `plain:` pairs at a four-space indent and compares them
+  against the `FAQPage` JSON-LD in `index.html` and the questions in `public/index.md`. Change a question or an answer
+  and `npm run build` fails until both match. `forceMount` on the accordion is also load-bearing: every answer stays
+  in the DOM while collapsed, so an agent reading the markup gets them without simulating clicks.
 
 ### Everything else
 
-`api.ts` (cold-start-resilient backend access: reads retry, mutations wait for `/health`
-and then send exactly once), `mcpBase.ts` (where the backend is, per environment),
-`mcp-client.ts` (JSON-RPC to `POST /mcp`), `platformAgents.ts` (one cached, deduped
-`GET /api/platform-agents` shared by every console screen), `pickAgent.ts`, `head.ts`
-(per-page title, description, canonical and JSON-LD for a client-rendered SPA; it overwrites
-rather than appends, because two canonicals is worse than none), `analytics.ts`
-(credential-gated, and never sends an email, wallet address or agent id), `wallets.ts`
-(EIP-6963 discovery plus WalletConnect, all returning a plain EIP-1193 provider),
-`webmcp.ts` (hands a browser-driving agent the same **free, read-only** tools a person gets
-from the page), `format.ts`, `time.ts`, `utils.ts` (`cn`).
+`api.ts` (cold-start-resilient backend access: reads retry, mutations wait for `/health` and then send exactly once),
+`mcp-client.ts` (JSON-RPC to `POST /mcp`), `platformAgents.ts` (the shared `GET /api/platform-agents`), `head.ts`
+(title, description, canonical and JSON-LD per page), `analytics.ts` (loads only when configured), `wallets.ts`
+(wallet discovery and connection), `webmcp.ts` (**free, read-only** tools for an agent that drives the browser), and
+one folder each for `algorand/`, `arc/`, `celo/` and `stellar/` (wallets, payments, vault reads and writes).
 
-`store/` is two zustand stores: [`auth.ts`](store/auth.ts) (the real credential is an
-HttpOnly cookie; a Bearer copy lives in memory for this tab only and is never persisted) and
-[`agent.ts`](store/agent.ts) (the selected agent, in memory only, so a persisted id can
-never point at an agent that no longer exists). `hooks/` holds `useMcp`,
-`useScreenTransition`, `useTabCarousel`, `useTypewriter`.
+`store/` is three zustand stores: [`auth.ts`](store/auth.ts) (the real credential is an HttpOnly cookie; a Bearer copy
+lives in memory for this tab only and is never persisted), [`agent.ts`](store/agent.ts) (the selected agent, in memory
+only) and [`wallets.ts`](store/wallets.ts) (connected wallet addresses, never a key). `hooks/` holds `useFocusTrap`,
+`useHashScroll`, `useMcp` and `useScreenTransition`.
+
+## Tests that read this folder
+
+- `npm test` at the root runs the `*.test.ts` files under `src/` (now four, all in `lib/`) with Node's own test
+  runner. There is no compile step, so what they import must run under Node's type stripping.
+- `cd mcp && npm test` builds the backend and runs its suite. Several of its tests read the source text of this folder
+  or import modules from `lib/`: `mcp/src/frontend-*.test.ts`, `arc-season.test.ts`, `settlement-networks.test.ts`,
+  `verify-then-pay/core.test.ts`, `http/stellar-passkey-routes.test.ts`, and `retired`, `provenance`, `public-copy`
+  and `frontend-sync` in `mcp/src/chains/`. They match exact sentences, so run them also when you only changed copy. `ascii-punctuation.test.ts` refuses non-ASCII punctuation.
 
 ## Build pipeline
 
@@ -252,36 +279,31 @@ npm run dev          # Vite dev server
 npm run dev:all      # UI + backend + docs together
 npx tsc --noEmit     # typecheck
 npm run lint         # eslint over src/**/*.{ts,tsx}
+npm test             # the tests under src/
 npm run prerender    # refresh the committed snapshot (needs Playwright's Chromium)
 npm run build        # check + tsc --noEmit + vite build + apply the snapshot
-npm run smoke        # build, serve, and render every route against the live backend
+npm run smoke        # build, serve, and render the routes it lists against the live backend
 ```
 
-`npm run build` runs `npm run check` first, which is seven guards: `check:seo` (the FAQ
-schema above), `check:skills`, `check:oauth`, `check:sitemap`, `check:prerender`,
-`check:roadmap` (the root `ROADMAP.md` must match `lib/roadmap.ts`; `npm run roadmap`
-regenerates it) and `check:contracts` (the browser's copy of the vault build must match the
-backend's).
+`npm run build` runs `npm run check` first, which is seven guards: `check:seo` (the FAQ schema above, and advertised
+prices), `check:skills`, `check:oauth`, `check:sitemap`, `check:prerender`, `check:roadmap` (the root `ROADMAP.md`
+must match `lib/roadmap.ts`; `npm run roadmap` regenerates it) and `check:contracts` (the browser's copy of the vault
+build must match the backend's).
 
-**The one thing to remember when working in `src/`:** the prerendered HTML in
-`prerendered/` is **committed**, and `scripts/prerender-hash.mjs` fingerprints every
-`.ts`, `.tsx`, `.css`, `.html` and `.xml` file under `src/`, plus `index.html` and
-`public/sitemap.xml`, **by path and by content**. So **any** change under `src/` makes the
-snapshot stale and `npm run build` fails by design:
+**The one thing to remember when working in `src/`:** the HTML in `prerendered/` is **committed**, and
+`scripts/prerender-hash.mjs` fingerprints every `.ts`, `.tsx`, `.css`, `.html` and `.xml` file under `src/`, plus
+`index.html` and `public/sitemap.xml`, **by path and by content**. A change to any of them makes the snapshot stale
+and `npm run build` fails by design. Run `npm run prerender` once before `npm run build` and commit the result. The
+snapshot is committed so that a deploy does not depend on a browser starting on the build machine. A stale one would
+fail silently: the pages are there, they are full of text, and the text is last week's.
 
-```
-the prerendered HTML is stale: source files have changed since it was taken.
-Run: npm run prerender
-```
+`scripts/prerender.mjs` renders every route in `public/sitemap.xml` except `/app*` and `/login`. What it saves is the
+**first render** (`window.firstRender` in `main.tsx`, which only a driven browser gets), because React can take over
+nothing else. So what a component draws the first time has to be the same for everybody: no clock, no chance, no window
+size, no stored value, no answer from the network. Read those in an effect, or with `useSyncExternalStore` and the
+saved page's value as its third argument. The script then opens every saved page the way a visitor does, at 1280 and at
+390 px, and fails if React threw one away and drew it again.
 
-Run `npm run prerender` once before `npm run build` and commit the result. The snapshot is
-committed rather than generated at deploy time because Vercel's build container cannot
-launch Chromium; the cost of that trade is exactly this staleness, and the check is how it
-is paid for. Shipping a stale snapshot is the worst outcome available here, because it fails
-silently and looks like success: the pages are there, they are full of text, and the text is
-last week's.
-
-`scripts/prerender.mjs` renders every route in `public/sitemap.xml` except `/app*`
-and `/login`. [`main.tsx`](main.tsx) hydrates when the container arrives full and
-mounts fresh when it does not, so `vite dev` (which serves an empty shell) needs no special
-case.
+[`main.tsx`](main.tsx) hydrates when the container arrives full and mounts fresh when it does not, so `vite dev`
+(which serves an empty shell) needs no special case. An address without a saved page gets `shell.html`, the empty page
+the build writes.

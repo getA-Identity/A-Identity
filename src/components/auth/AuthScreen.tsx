@@ -120,7 +120,8 @@ export default function AuthScreen() {
       corner={
         <Button type="button" variant="secondary" onClick={goBack} aria-label={magicSent ? 'Back to the sign-in form' : 'Go back'} title="Back (Esc)">
           <ArrowLeft size={17} aria-hidden="true" />
-          Back
+          {/* On the smallest phones the logo and the colour button leave room for the arrow only. */}
+          <span className="max-[359px]:sr-only">Back</span>
         </Button>
       }
       overlay={
@@ -143,7 +144,7 @@ export default function AuthScreen() {
         </p>
       }
     >
-      <h1 className="text-section font-semibold [text-wrap:balance]">Sign in or get started</h1>
+      <h1 className="door-title font-semibold [text-wrap:balance]">Sign in or get started</h1>
       <p className="mt-3 text-body text-foreground/75">Inside are your agents, the limits you set for them, and every check with its receipt. New here or coming back, it is the same step.</p>
 
       <Button type="button" size="lg" onClick={() => setWalletOpen(true)} className="mt-7 w-full">

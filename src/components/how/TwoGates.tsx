@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { animate, AnimatePresence, motion, useInView, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
-import { DUR, EASE_ENTER, EASE_GLIDE, driven } from '../../lib/motion'
+import { animate, AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
+import { DUR, EASE_ENTER, EASE_GLIDE, driven, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { type Answer } from '../site/Flood'
 import { type OwlPose } from '../site/Owl'
 import { Coin } from '../site/Rail'
 import { type RingTone } from '../site/Ring'
+import { useOnStage } from '../site/useOnStage'
 import { GateBlock, u } from './GateBlock'
 
 /**
@@ -57,9 +58,8 @@ export default function TwoGates() {
   const room = useRef<HTMLDivElement>(null)
   const first = useRef<HTMLSpanElement>(null)
   const second = useRef<HTMLSpanElement>(null)
-  const seen = useInView(room, { amount: 0.5 })
+  const seen = useOnStage(room)
   const reduced = useReducedMotion() ?? false
-  const [awake, setAwake] = useState(true)
   const [show, setShow] = useState<Show>(() => still(0))
   const at = useRef(0)
   const radius = useRef(46)
@@ -70,14 +70,7 @@ export default function TwoGates() {
   const inFirst = useTransform(x, (v) => v + apart.current)
 
   useEffect(() => {
-    const look = () => setAwake(document.visibilityState === 'visible')
-    look()
-    document.addEventListener('visibilitychange', look)
-    return () => document.removeEventListener('visibilitychange', look)
-  }, [])
-
-  useEffect(() => {
-    if (!seen || !awake || reduced || driven()) return
+    if (!seen || reduced || driven()) return
     let off = false
     let timer = 0
     let run: ReturnType<typeof animate> | undefined
@@ -127,7 +120,7 @@ export default function TwoGates() {
       run?.stop()
       window.clearTimeout(timer)
     }
-  }, [seen, awake, reduced, x])
+  }, [seen, reduced, x])
 
   const p = PAYS[show.i]
   const answered = show.who !== 'idle' && show.who !== 'looking'

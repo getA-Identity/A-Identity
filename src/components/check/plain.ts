@@ -117,7 +117,16 @@ const CHECK_REASONS: Record<string, (r: CheckFacts) => string | null> = {
   PAYEE_IS_TOKEN_CONTRACT: () => 'The link pays the address of a coin, not a wallet. Money sent there is usually stuck.',
 }
 
-export const plainReason = (r: CheckFacts, x: { code: string; text: string }): string => CHECK_REASONS[x.code]?.(r) ?? x.text
+/** The flagged addresses are old wallets of ours. Said so, or it reads like an accusation of a stranger. */
+function plainFlagged(r: CheckFacts, text: string): string | null {
+  const m = /(0x[0-9a-f]{4}\.\.\.[0-9a-f]{4}) is .+ A-Identity retired this address on (\d{4}-\d{2}-\d{2})/i.exec(text)
+  if (!m) return null
+  const who = r.kind === 'agent' ? `This agent is held by ${m[1]}, an` : isLink(r) ? `The link pays ${m[1]}, an` : 'This is an'
+  return `${who} old wallet of ours. We stopped using it on ${m[2]}, and it is not ours any more. Do not pay it.`
+}
+
+export const plainReason = (r: CheckFacts, x: { code: string; text: string }): string =>
+  (x.code === 'KNOWN_COMPROMISED' ? plainFlagged(r, x.text) : CHECK_REASONS[x.code]?.(r)) ?? x.text
 
 /** The service's one line over the reasons. Only the one that carries a word of the trade is said again. */
 export function plainHeadline(text: string): string {
@@ -132,7 +141,9 @@ export function plainTrouble(text: string): string {
   const to = /^That link redirects to (\S+), and/.exec(text)
   if (to) return `That link leads on to ${to[1]}. Open it, copy the address you end up at, and paste that one.`
   if (/^That link redirects/.test(text)) return 'That link leads on to another one. Paste the one it leads to.'
-  if (/^That link answered \d+,/.test(text)) return 'That link does not ask for a payment, so there is nothing to check. Paste the link that asks for the money.'
+  // A page of a shop comes back as one of these two: an ordinary answer, or a page too large to be a request.
+  if (/^That link answered (\d+,|with more than)/.test(text)) return 'That link does not ask for a payment in a way we can read. A web shop that takes cards cannot be checked here yet. If the seller gave you a wallet address or a payment link, paste that.'
+  if (/^The link (could not be|did not answer)/.test(text) || /^\S+ does not resolve\.$/.test(text)) return 'We could not open that link. If the seller gave you a wallet address or a payment link, paste that.'
   if (/carries no x402 challenge/.test(text)) return 'That link asks for a payment, but not in a way we can read. Paste the address it wants you to pay.'
   if (/^That agent id is on chain/.test(text)) return 'That agent is on a network this page does not read. Choose its network above, or send us the number.'
   const seller = /^No Algorand x402 seller is listed for (\S+)\. /.exec(text)

@@ -18,11 +18,12 @@ import StopsNav, { type PageStop } from '../components/site/StopsNav'
 import ThemeScope from '../components/ThemeScope'
 import { Button } from '../components/ui/button'
 import { track } from '../lib/analytics'
-import { apiFetch } from '../lib/api'
 import { ARC_LEDGER_RETIRED } from '../lib/arc-ledger'
 import { ago } from '../lib/format'
 import { CHAINS } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
+import { isList, isNum, isObj, isStr, maybe, readShape, useSteadyRead } from '../lib/shape'
+import { cn } from '../lib/utils'
 import { ownRailSplit, sumPaidChecks, type ByNetwork } from '../lib/paidChecks'
 
 /**
@@ -290,11 +291,28 @@ const GATEWAY_PAID = new Set(['credited', 'completed'])
 
 const REFRESH_MS = 60_000
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await apiFetch(path)
-  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
-  return (await res.json()) as T
-}
+const isAgent = (a: unknown) => isObj(a) && isStr(a.owner) && isStr(a.tokenUri)
+const isLive = (v: unknown) => isObj(v) && (v.reachable === false || (v.reachable === true && isList(v.contracts, (c) => isObj(c) && isStr(c.address))))
+const isNetwork = (n: unknown) =>
+  isObj(n) &&
+  [n.chain, n.name, n.caip2].every(isStr) &&
+  isList(n.caveats, isStr) &&
+  isList(n.artifactsLinked) &&
+  isList(n.contractsLinked, (c) => isObj(c) && isStr(c.address)) &&
+  maybe(n.accountsLinked, isList) &&
+  maybe(n.agent, isAgent) &&
+  isLive(n.live)
+const isSow2 = (s: unknown) => isObj(s) && isList(s.deliverables, (d) => isObj(d) && isList(d.links)) && isList(s.caveats, isStr)
+const isRailProof = (v: unknown) => isObj(v) && isList(v.networks, isNetwork) && isList(v.howToVerify, isStr) && maybe(v.sow2, isSow2)
+
+/** The two EVM logs: rows that name who paid, and the wallets that are ours. */
+const isEvmLog = (v: unknown) =>
+  isObj(v) &&
+  isList(v.recent, (r) => isObj(r) && isStr(r.payer) && isStr(r.tool)) &&
+  isList(v.internalPayers, isStr) &&
+  maybe(v.retiredPayers, (l) => isList(l, (r) => isObj(r) && isStr(r.address))) &&
+  maybe(v.byNetwork, (b) => isObj(b) && Object.values(b).every((n) => isObj(n) && isNum(n.count) && isNum(n.usd)))
+const isOwnRailLog = (v: unknown) => isObj(v) && isNum(v.totalSettlements) && isNum(v.totalUsd) && isList(v.recent, (r) => isObj(r) && isStr(r.tool)) && maybe(v.window, isObj)
 
 /** A testnet's chip says so: a green 'live' on it reads as real money. */
 const isTestnet = (net: Network) => CHAINS.find((c) => c.caip2 === net.caip2)?.testnet ?? false
@@ -468,64 +486,56 @@ export default function ChainProof() {
   const [ownRail, setOwnRail] = useState<{ path: string; data: OwnRailProof } | null>(null)
   const [failure, setFailure] = useState<null | 'unreachable' | 'missing'>(null)
   const [, setTick] = useState(0)
-  const loadSeq = useRef(0)
   const ownRailPath = OWN_RAIL_PROOF[rail]
 
   usePageMeta({
     title: HERE[rail] ? `Payments on ${HERE[rail].name}, with receipts | A-Identity` : 'Payments, with receipts | A-Identity',
-    description:
-      'Real payments on one network: how many, whose money it was, when, and a receipt for each that anyone can open. What they do not prove stands at the top.',
+    description: `Real payments on ${HERE[rail]?.name ?? 'one network'}: how many, whose money it was, when, and receipts anyone can open. What they do not prove stands near the top.`,
     canonical: `https://a-identity.xyz/proof/${rail}`,
   })
 
-  const load = useCallback(() => {
-    const seq = loadSeq.current + 1
-    loadSeq.current = seq
-    getJson<RailProof>(`/api/proof/${rail}`)
-      .then((data) => {
-        if (seq !== loadSeq.current) return
-        setProof(data)
-        setFailure(null)
-      })
-      .catch((e: unknown) => {
-        if (seq !== loadSeq.current) return
-        const code = (e as { status?: number }).status
-        setFailure(code === 404 || code === 501 ? 'missing' : 'unreachable')
-      })
-    if (ownRailPath) {
-      getJson<OwnRailProof>(ownRailPath)
+  const read = useCallback(
+    (live: () => boolean) => {
+      const ledger = readShape<RailProof>(`/api/proof/${rail}`, isRailProof)
         .then((data) => {
-          if (seq !== loadSeq.current) return
-          setOwnRail({ path: ownRailPath, data })
-          setLogDown(false)
+          if (!live()) return
+          setProof(data)
+          setFailure(null)
         })
-        .catch(() => {
-          if (seq === loadSeq.current) setLogDown(true)
+        .catch((e: unknown) => {
+          if (!live()) return
+          const code = (e as { status?: number }).status
+          setFailure(code === 404 || code === 501 ? 'missing' : 'unreachable')
         })
-      return
-    }
-    // Both EVM logs are read together, so the headline never flashes one rail's count
-    // before the other's arrives. A failed read keeps whatever the last good one said.
-    void Promise.allSettled([
-      getJson<FacilitatorProof>('/api/facilitator/proof'),
-      getJson<GatewayProof>('/api/x402/gateway/proof'),
-    ]).then(([fac, gw]) => {
-      if (seq !== loadSeq.current) return
-      if (fac.status === 'fulfilled') setFacilitator(fac.value)
-      setLogDown(fac.status === 'rejected')
-      if (gw.status === 'fulfilled') setGateway(gw.value)
-      setGatewayUnread(gw.status === 'rejected')
-    })
-  }, [rail, ownRailPath])
-
-  useEffect(() => {
-    load()
-    const id = window.setInterval(load, REFRESH_MS)
-    return () => {
-      loadSeq.current += 1
-      window.clearInterval(id)
-    }
-  }, [load])
+      if (ownRailPath) {
+        const own = readShape<OwnRailProof>(ownRailPath, isOwnRailLog)
+          .then((data) => {
+            if (!live()) return
+            setOwnRail({ path: ownRailPath, data })
+            setLogDown(false)
+          })
+          .catch(() => {
+            if (live()) setLogDown(true)
+          })
+        return Promise.all([ledger, own])
+      }
+      // Both EVM logs are read together, so the headline never flashes one rail's count
+      // before the other's arrives. A failed read keeps whatever the last good one said.
+      const logs = Promise.allSettled([
+        readShape<FacilitatorProof>('/api/facilitator/proof', isEvmLog),
+        readShape<GatewayProof>('/api/x402/gateway/proof', isEvmLog),
+      ]).then(([fac, gw]) => {
+        if (!live()) return
+        if (fac.status === 'fulfilled') setFacilitator(fac.value)
+        setLogDown(fac.status === 'rejected')
+        if (gw.status === 'fulfilled') setGateway(gw.value)
+        setGatewayUnread(gw.status === 'rejected')
+      })
+      return Promise.all([ledger, logs])
+    },
+    [rail, ownRailPath],
+  )
+  const load = useSteadyRead(read, REFRESH_MS)
 
   // One proof_opened per visit to this page, with the rail as its only label: a slug from a
   // closed list, never an address. The ref keeps a re-render or a rail change from
@@ -575,7 +585,7 @@ export default function ChainProof() {
     [rail, hasLimits, hasLedger],
   )
   const liveNet = proof?.networks.find((n) => n.status === 'live' && !isTestnet(n)) ?? proof?.networks[0]
-  const notLoaded = 'The numbers on this page are read live from our service, and they have not loaded yet. Give it a few seconds, or press the button to try again.'
+  const notLoaded = 'The numbers on this page are read live from our service, and it gave no full answer just now. This page asks again every minute, or press the button to ask now.'
 
   const retry = (
     <Button variant="secondary" onClick={load}>
@@ -686,15 +696,13 @@ export default function ChainProof() {
                   {sales?.count === 1 ? 'payment' : 'payments'}
                   {sales?.window ? `, the latest ${said(sales.window.keepsLatest)} on our list` : ''}
                   {sales?.allInternal && sales.count ? (sales.count === 1 ? ', from our own wallet' : ', all from our own wallets') : ''}
-                  {sales && !sales.allInternal && sales.count && sales.split ? `: ${sales.split.internal} from our own wallets, ${sales.split.external} from other wallets` : ''}
                 </>,
+                note: sales && !sales.allInternal && sales.count && sales.split ? `${sales.split.internal} from our own wallets, ${sales.split.external} from other wallets` : undefined,
               },
               {
                 value: sales ? (sales.usd != null ? `$${sales.usd.toLocaleString('en-US', { maximumFractionDigits: 6 })}` : 'No answer') : noAnswer,
-                label: <>
-                  paid{sales?.assetSymbol ? ` in ${sales.assetSymbol}` : ''}
-                  {sales && !sales.allInternal && sales.split?.internalUsd != null ? `: $${sales.split.internalUsd} from our own wallets, $${sales.split.externalUsd} from other wallets` : ''}
-                </>,
+                label: `paid${sales?.assetSymbol ? ` in ${sales.assetSymbol}` : ''}`,
+                note: sales && !sales.allInternal && sales.split?.internalUsd != null ? `$${sales.split.internalUsd} from our own wallets, $${sales.split.externalUsd} from other wallets` : undefined,
               },
               {
                 ...(latest?.ts ? since(ago(latest.ts), 'the latest payment') : { value: sales ? '-' : noAnswer, label: 'the latest payment' }),
@@ -756,8 +764,8 @@ export default function ChainProof() {
             title="The latest payments."
             text={
               rail === 'celo' ? (
-                <Link to="/celo-proof" className={linkClass}>
-                  See every payment on Celo
+                <Link to="/celo-proof" className={cn(linkClass, tapRow)}>
+                  See more payments on Celo
                 </Link>
               ) : (
                 shown.length > 1 && 'Press a token to see its receipt.'

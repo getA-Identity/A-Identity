@@ -152,9 +152,7 @@ export default function Reputation({
           </div>
           {!loading && score != null && (
             <p className="text-body sm:text-right">
-              <span className="font-medium">
-                Level {levelIdx + 1}, {level.name}
-              </span>
+              <span className="font-medium">{level.name}</span>
               {topPct != null && (
                 <span className="block text-small text-foreground/75">
                   Top {topPct}% of {n} listed agents
@@ -171,7 +169,7 @@ export default function Reputation({
 
         {owned && !loading && next && score != null && (
           <p className="mt-4 max-w-[62ch] text-body text-foreground/80">
-            <b className="font-semibold text-foreground">{next.threshold - score} points</b> to level {levelIdx + 2}, {next.name}.
+            <b className="font-semibold text-foreground">{next.threshold - score} points</b> to the next level, {next.name}.
             {passCount > 0 && ` That run passes ${passCount} more agent${passCount === 1 ? '' : 's'}.`}
             {projectedTop != null && (topPct == null || projectedTop < topPct) && ` It puts this agent in the top ${projectedTop}%.`} It climbs as payments arrive and falls when payments are refused.
           </p>

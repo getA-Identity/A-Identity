@@ -1,17 +1,13 @@
-import type { Chain, ChainStatus } from '../../lib/chains'
+import type { Chain } from '../../lib/chains'
 import { resolveEvidence, type RoadmapItem, type RoadmapLink, type RoadmapStatus, type RoadmapTrackId } from '../../lib/roadmap'
 
 export type StatusFilter = RoadmapStatus | 'all'
 export type TrackFilter = RoadmapTrackId | 'all'
 
-/** The registry's lifecycle statuses, in the order the page lists them. */
-export const CHAIN_STATUS_ORDER: readonly ChainStatus[] = ['live', 'beta', 'planned', 'deprecated']
-
-export const CHAIN_STATUS_LABEL: Record<ChainStatus, string> = { live: 'Live', beta: 'In testing', planned: 'Planned', deprecated: 'Ended' }
-
 /** A network as a visitor knows it: its name, and whether the money on it is real. */
 export function networkName(c: Chain): string {
-  const name = c.shortName.replace(/ (Mainnet|Testnet|test|Sepolia)$/, '')
+  // This one goes by its whole name on every page of the site.
+  const name = c.id === 'arbitrum' ? c.name : c.shortName.replace(/ (Mainnet|Testnet|test|Sepolia)$/, '')
   return c.testnet ? `${name}, test money` : name
 }
 
@@ -28,7 +24,7 @@ const PAGES: Record<string, string> = {
   '/proof/arbitrum': 'The record on Arbitrum One',
   '/proof/robinhood': 'The record on Robinhood Chain',
   '/proof/celo': 'The record on Celo',
-  '/celo-proof': 'Every payment on Celo',
+  '/celo-proof': 'Payments on Celo, one by one',
   '/arc': 'Our page about Arc',
   '/stellar': 'Our page about Stellar',
   '/stellar?network=testnet': 'Try it with test money',

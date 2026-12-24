@@ -258,8 +258,9 @@
 /* A page without a stage of its own keeps clear of the bar here. */
 #page:not(:has(.stage)) > :first-child { padding-top: 67px; }
 
-/* On a dark stage the bar at rest is written in the stage's own light words. */
-html:is(:has(.stage.tone-ink, .stage.tone-violet), [data-mood='violet']:has(.stage.tone-lilac)) .bar[data-shape='rest'] {
+/* On a dark stage the bar at rest is written in the stage's own light words. The page for an
+   unknown address has no stage: there the whole page is the lilac ground. */
+html:is(:has(.stage.tone-ink, .stage.tone-violet), [data-mood='violet']:has(.stage.tone-lilac, #page > .tone-lilac)) .bar[data-shape='rest'] {
   --foreground: #ffffff; --ring: #ffffff;
   .bar-ring-read { stroke: #ffffff; }
   .bar-logo .on-page { display: none; }

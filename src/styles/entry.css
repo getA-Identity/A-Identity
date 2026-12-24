@@ -10,6 +10,7 @@
 .door-gate-place { position: relative; z-index: 2; display: flex; justify-content: center; }
 .door-card { position: relative; z-index: 1; width: 100%; max-width: 480px; margin: 32px auto 0; padding: 32px 24px 28px; border-radius: 28px; }
 .door-rail-end { display: none; }
+.door-title { font-size: var(--text-section); line-height: var(--text-section--line-height); letter-spacing: var(--text-section--letter-spacing); }
 @media (min-width: 640px) {
   .door-gate { --u: 0.46px; }
   .door-card { padding: 40px 40px 32px; }
@@ -18,9 +19,15 @@
   .door-gate { --u: min(0.92px, calc((100svh - 76px - 100px - 24px) / 690)); margin-right: calc(-48 * var(--u)); }
   .door-stage { flex: 1; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap); align-items: end; }
   .door-gate-place { grid-column: 7 / -1; grid-row: 1; justify-content: flex-end; }
-  .door-card { grid-column: 1 / span 6; grid-row: 1; margin: 24px 0 0; border-radius: 28px 28px 0 0; }
+  .door-card { grid-column: 1 / span 6; grid-row: 1; margin: 16px 0 0; padding-bottom: 24px; border-radius: 28px 28px 0 0; }
   .door-rail-near { display: none; }
   .door-rail-end { display: block; }
+}
+/* The window of a small laptop: the title takes one line and the card gives up some air, so the
+   last way in is seen without scrolling. */
+@media (min-width: 1024px) and (max-height: 800px) {
+  .door-card { padding-block: 26px 18px; }
+  .door-title { font-size: 34px; line-height: 1.15; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .door-card { animation: door-card 800ms var(--ease-enter) backwards; }

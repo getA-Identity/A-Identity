@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useInView, useReducedMotion } from 'framer-motion'
-import { driven } from '../../lib/motion'
+import { useInView } from 'framer-motion'
+import { driven, useReducedMotion } from '../../lib/motion'
 
 /**
  * A number whose digits roll to their place the first time it is seen, like the wheels of a

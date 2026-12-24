@@ -23,29 +23,36 @@ type GasStory = {
  */
 export default function GasPanel() {
   const [gas, setGas] = useState<GasStory | null>(null)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let alive = true
     apiFetch('/api/arc/gas')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => alive && d && setGas(d as GasStory))
-      .catch(() => {})
+      .then((d: GasStory | null) => {
+        if (typeof d?.gasPaidIn !== 'string') throw new Error('no fee')
+        if (alive) setGas(d)
+      })
+      .catch(() => alive && setFailed(true))
     return () => {
       alive = false
     }
   }, [])
 
+  // The server adds a technical note in brackets after the name of the money. It stays below, for developers.
+  const money = gas?.gasPaidIn.replace(/\s*\(.*\)$/, '')
+
   return (
     <DemoPanel
       title="What a payment costs to send"
-      says={gas ? `Every network charges a small fee. Here it is paid in ${gas.gasPaidIn}, so your agent needs no second currency just to pay fees.` : 'Asking the network...'}
+      says={gas ? `Every network charges a small fee. Here it is paid in ${money}, so your agent needs no second currency just to pay fees.` : failed ? 'The network gave no answer about its fee. Open this tab again in a moment.' : 'Asking the network...'}
       where={null}
       moreTitle={gas ? `Circle Paymaster: ${(gas.paymasterRelevant ? (gas.paymasterDeployed ? 'Deployed and useful here' : 'Published, but no contract at the address') : 'Not needed on this chain').replace(/^./, (c) => c.toLowerCase())}` : undefined}
       more={
         gas ? (
           <>
             <p>
-              On {gas.chain}: {gas.note}
+              On {gas.chain}, fees are paid in {gas.gasPaidIn}. {gas.note}
             </p>
             <p className="mt-3">
               An agent that has to hold a second token just to pay fees is not really autonomous. The paymaster's job is

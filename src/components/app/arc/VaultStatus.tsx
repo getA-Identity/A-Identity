@@ -20,7 +20,7 @@ import { Loader2 } from 'lucide-react'
 import { isAddress } from 'viem'
 import type { Chain } from '../../../lib/chains'
 import { AGENT_SPEND_POLICY_COMPILER, AGENT_SPEND_POLICY_SOURCE_SHA256 } from '../../../lib/contracts/agent-spend-policy'
-import { OURS_DETAIL, OURS_LABEL } from '../../../lib/arc/known-vaults'
+import { OURS_LABEL } from '../../../lib/arc/known-vaults'
 import { earlierBuildLine, NAMES_OUR_KEY, NAMES_RETIRED_KEY, operatorRetiredLine, retiredKeyOf } from '../../../lib/arc/ours'
 import {
   addressUrl,
@@ -99,7 +99,7 @@ export default function VaultStatus({
         state={
           <>
             <Chip tone={h.tone}>{h.state}</Chip>
-            {ownerRetired && <Chip tone="danger">Retired owner: do not fund it</Chip>}
+            {ownerRetired && !ours && <Chip tone="danger">Retired owner: do not fund it</Chip>}
           </>
         }
         aside={
@@ -141,7 +141,7 @@ export default function VaultStatus({
                 <CopyButton text={v.owner} label="Copy" />
                 <Explorer href={addressUrl(chain, v.owner)} />
                 {ownerIsOurKey && <Chip tone="warn">One of our keys</Chip>}
-                {ownerRetired && <Chip tone="danger">Retired: not A-Identity's</Chip>}
+                {ownerRetired && <Chip tone="danger">Retired address</Chip>}
               </dd>
             </div>
             <div>
@@ -153,7 +153,7 @@ export default function VaultStatus({
                 <Explorer href={addressUrl(chain, v.operator)} />
                 {sameAddress(v.operator, v.owner) && <Chip tone="danger">Same key as the owner</Chip>}
                 {operatorIsOurKey && <Chip tone="warn">One of our keys</Chip>}
-                {operatorRetired && <Chip tone="danger">Retired: not A-Identity's</Chip>}
+                {operatorRetired && <Chip tone="danger">Retired address</Chip>}
               </dd>
             </div>
           </dl>
@@ -161,21 +161,19 @@ export default function VaultStatus({
         stamp={<ReadStamp v={v} refreshing={refreshing} />}
       />
 
-      {(ownerRetired || ours) && (
-        <div className={`${ownerRetired ? NOTE.stop : NOTE.plain} space-y-2`}>
-          {ownerRetired && (
-            <p>
-              <span className="font-semibold">Retired owner. </span>
-              {NAMES_RETIRED_KEY}
-            </p>
-          )}
-          {ours && (
-            <p>
-              <span className="font-semibold">Launch-day vault, retired. </span>
-              {OURS_LABEL} {OURS_DETAIL}
-            </p>
-          )}
-        </div>
+      {/* One warning, once. The list of vaults tells the whole story of the launch-day vault. */}
+      {ours && (
+        <p className={ownerRetired ? NOTE.stop : NOTE.plain}>
+          <span className="font-semibold">Launch-day vault. </span>
+          {OURS_LABEL}
+          {ownerRetired && " Its owner is an address that is not A-Identity's, and a vault can never change its owner, so do not put money in it."}
+        </p>
+      )}
+      {!ours && ownerRetired && (
+        <p className={NOTE.stop}>
+          <span className="font-semibold">Retired owner. </span>
+          {NAMES_RETIRED_KEY}
+        </p>
       )}
       {!ours && ownerIsOurKey && (
         <p className={NOTE.careful}>
@@ -183,7 +181,7 @@ export default function VaultStatus({
           {NAMES_OUR_KEY}
         </p>
       )}
-            {!v.knownBuild && !earlierBuild && (
+      {!v.knownBuild && !earlierBuild && (
         <p className={NOTE.careful}>
           <span className="font-semibold">Not one of our vaults. </span>
           It answers like one, but it is not built like ours, so the owner shown here may not be the one it obeys. This page offers no controls for it and no way to put money in.

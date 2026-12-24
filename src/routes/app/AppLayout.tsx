@@ -45,6 +45,7 @@ import { cn } from '../../lib/utils'
 import { useMcpHealth, type McpStatus } from '../../hooks/useMcp'
 import { useScreenTransition } from '../../hooks/useScreenTransition'
 import { apiFetch, wakeBackend } from '../../lib/api'
+import { forgetReads, useReadFailed } from '../../lib/platformAgents'
 import { analyticsActive, track } from '../../lib/analytics'
 import '../../console.css'
 
@@ -95,6 +96,10 @@ const OFF_MENU = [
 
 /** Every screen, for the name in the top bar. */
 const ALL_NAV: readonly { to: string; label: string }[] = [...NAV, ...NAV_MORE, ...OFF_MENU]
+
+/** What "Go to" can find by name: the menu's own lists, so the two cannot drift apart, and your
+ *  profile. The NEAR page is opened by its address only. */
+const FINDABLE: readonly { to: string; label: string }[] = [...NAV, ...NAV_MORE, OFF_MENU[0]]
 
 /**
  * Broadcast that the signed-in person's photo changed, so the shell's disc updates the
@@ -154,15 +159,18 @@ function ScreenLoading() {
 }
 
 /** How our server is doing, in one line. The words carry it; the dot only helps. */
-const HEALTH: Record<McpStatus, { dot: string; words: string }> = {
+const HEALTH: Record<McpStatus | 'unread', { dot: string; words: string }> = {
   online: { dot: 'bg-ok', words: 'Live data' },
+  // It answers, but something the open screen asked for did not come back.
+  unread: { dot: 'bg-warn', words: 'Some of your data could not be read' },
   waking: { dot: 'bg-warn', words: 'Our server is waking up, about 30 seconds' },
   checking: { dot: 'bg-foreground/40', words: 'Connecting...' },
   offline: { dot: 'bg-danger', words: 'No answer from our server, trying again' },
 }
 
 function Health({ status, className }: { status: McpStatus; className?: string }) {
-  const h = HEALTH[status]
+  const failed = useReadFailed()
+  const h = HEALTH[status === 'online' && failed ? 'unread' : status]
   return (
     <p className={cn('flex items-center gap-3 text-small text-foreground/80', className)}>
       <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', h.dot)} />
@@ -219,6 +227,9 @@ export default function AppLayout() {
   // An unverified (guest) session is browse-only: reads work, but the backend rejects
   // its writes. Surface it up front so an action never fails silently.
   const isGuest = Boolean(user) && !verified
+
+  // Each screen reads for itself, so a failed read counts until you leave the screen it was on.
+  useEffect(() => forgetReads(), [location.pathname])
 
   // Pre-warm the free-tier backend the moment the console opens, so it is already awake
   // by the time the user clicks Anchor / Execute / Provision.
@@ -536,10 +547,11 @@ export default function AppLayout() {
             <p className="console-frame flex items-start gap-3 py-3 text-small leading-snug">
               <Lock size={17} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
               <span>
-                You're browsing read-only as a guest. Registering, approving, and paying won't save.{' '}
+                You are looking around as a guest. Nothing you change is saved.{' '}
                 <Link to="/login" className="font-medium underline underline-offset-4">
-                  Sign in with your wallet to act
-                </Link>
+                  Sign in
+                </Link>{' '}
+                to register, approve and pay.
               </span>
             </p>
           </div>
@@ -626,7 +638,7 @@ export default function AppLayout() {
                     {isGuest && (
                       <DropdownMenuItem className={ITEM} onSelect={() => navigate('/login')}>
                         <Lock size={17} aria-hidden="true" className="text-warn" />
-                        Sign in to act (guest is read-only)
+                        Sign in to change things
                       </DropdownMenuItem>
                     )}
                     {pageTour && (
@@ -656,7 +668,13 @@ export default function AppLayout() {
         </main>
       </div>
 
-      <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <CommandBar
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        pages={FINDABLE}
+        onTour={pageTour ? replayTour : undefined}
+        onLogout={user ? onLogout : undefined}
+      />
       {pageTour && <ConsoleTour open={tourOpen} onClose={() => setTourOpen(false)} steps={pageTour.steps} storageKey={pageTour.storageKey} />}
     </div>
   )

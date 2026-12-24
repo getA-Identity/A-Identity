@@ -149,6 +149,7 @@
     transition: translate 280ms var(--bar-ease), rotate 280ms var(--bar-ease);
   }
   .bar-line + .bar-line { translate: 0 3px; }
+  @media (forced-colors: active) { .bar-line { forced-color-adjust: none; background-color: ButtonText; } }
   .bar-ring[aria-expanded='true'] .bar-line { translate: 0 0; rotate: 45deg; }
   .bar-ring[aria-expanded='true'] .bar-line + .bar-line { rotate: -45deg; }
 
@@ -218,4 +219,4 @@
 
 /* The page's first floor runs up behind the row and keeps its words clear of it (.stage in
    frame.css). */
-#page { outline: none; }
+#page, #page h1 { outline: none; }

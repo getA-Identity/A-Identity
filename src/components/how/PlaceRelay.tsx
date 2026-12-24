@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useInView, useReducedMotion } from 'framer-motion'
 import { Check, Clock } from 'lucide-react'
-import { driven } from '../../lib/motion'
+import { driven, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { nth } from '../site/Band'
 import { type OwlPose } from '../site/Owl'
 import { Coin } from '../site/Rail'
 import { type RingTone } from '../site/Ring'
+import { useOnStage } from '../site/useOnStage'
 import { GateBlock } from './GateBlock'
 
 /**
@@ -28,8 +28,9 @@ const ROUND: readonly { beat: Beat; ms: number }[] = [
   { beat: 'to-us', ms: 1200 },
   { beat: 'looking', ms: 1000 },
   { beat: 'ok', ms: 1700 },
-  { beat: 'out', ms: 1150 },
-  { beat: 'paid', ms: 2600 },
+  // As long as the token needs to be gone (how.css): "Paid" stands only once the money has left.
+  { beat: 'out', ms: 1700 },
+  { beat: 'paid', ms: 2050 },
   { beat: 'back', ms: 80 },
 ]
 const LIMITS: readonly RingTone[] = ['ink', 'ok']
@@ -48,7 +49,7 @@ function Slip({ top, foot, tone }: { top: string; foot: ReactNode; tone?: string
 
 export default function PlaceRelay() {
   const list = useRef<HTMLOListElement>(null)
-  const seen = useInView(list, { amount: 0.35 })
+  const seen = useOnStage(list, 0.35)
   const reduced = useReducedMotion() ?? false
   const [at, setAt] = useState(0)
   const [live, setLive] = useState(false)
@@ -67,6 +68,7 @@ export default function PlaceRelay() {
   const within = at >= 2 && at <= 7
   const answered = at >= 5 && at <= 7
   const paid = beat === 'paid'
+  const says = answered ? 'OK to pay' : beat === 'looking' ? 'Checking' : 'Who?'
 
   const token = (
     <span className="relay-token">
@@ -83,7 +85,7 @@ export default function PlaceRelay() {
     <ol ref={list} className="shelf relay sm:grid-cols-2 lg:grid-cols-4" data-beat={beat}>
       <li>
         <div className="place rise bg-card text-card-foreground" style={nth(0)}>
-          <h3 className="text-title font-semibold">An agent wants to pay.</h3>
+          <h3 className="text-title font-semibold [text-wrap:balance]">An agent wants to pay.</h3>
           <p className="mt-3 text-body leading-snug text-card-foreground/80">It has a receiver and an amount.</p>
           <span aria-hidden="true" className="place-pic">
             <Slip top="An agent pays" foot="for research data" />
@@ -93,8 +95,8 @@ export default function PlaceRelay() {
       </li>
       <li>
         <div className="place rise bg-card text-card-foreground" style={nth(1)}>
-          <h3 className="text-title font-semibold">Your limits.</h3>
-          <p className="mt-3 text-body leading-snug text-card-foreground/80">How much, how often, who approves. They stay as they are.</p>
+          <h3 className="text-title font-semibold [text-wrap:balance]">Your limits.</h3>
+          <p className="mt-3 text-body leading-snug text-card-foreground/80">How much, how often, who approves. Nothing changes.</p>
           <span aria-hidden="true" className="place-pic">
             {token}
             <GateBlock light ring={within ? 'ok' : 'ink'} rings={LIMITS} words={<span className={cn('gate-words gate-say', within ? 'text-[#046b4c]' : 'text-ink')} key={String(within)}>{within ? 'Within limits' : 'How much?'}</span>} className="place-gate">
@@ -105,7 +107,7 @@ export default function PlaceRelay() {
       </li>
       <li>
         <div className="place rise tone tone-violet" style={nth(2)}>
-          <h3 className="text-title font-semibold">Our answer.</h3>
+          <h3 className="text-title font-semibold [text-wrap:balance]">Our answer.</h3>
           <p className="mt-3 text-body leading-snug text-foreground/85">Who gets the money, with the reason.</p>
           <span aria-hidden="true" className="place-pic">
             {token}
@@ -114,7 +116,7 @@ export default function PlaceRelay() {
               rings={OURS}
               pose={answered ? 'ok' : beat === 'looking' ? 'down' : 'neutral'}
               poses={POSES}
-              words={<span key={answered ? 'ok' : 'who'} className={cn('gate-words gate-say', answered ? 'text-[#4ade9f]' : 'text-cream/90')}>{answered ? 'OK to pay' : 'Who?'}</span>}
+              words={<span key={says} className={cn('gate-words gate-say', answered ? 'text-[#4ade9f]' : 'text-cream/90')}>{says}</span>}
               className="place-gate"
             >
               {inWindow}
@@ -124,7 +126,7 @@ export default function PlaceRelay() {
       </li>
       <li>
         <div className="place rise bg-card text-card-foreground" style={nth(3)}>
-          <h3 className="text-title font-semibold">It goes out, or it waits.</h3>
+          <h3 className="text-title font-semibold [text-wrap:balance]">It goes out, or it waits.</h3>
           <p className="mt-3 text-body leading-snug text-card-foreground/80">Your rule decides. The money leaves from your own wallet.</p>
           <span aria-hidden="true" className="place-pic">
             <Slip

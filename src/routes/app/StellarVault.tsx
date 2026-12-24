@@ -39,6 +39,7 @@ import {
   readVault,
   stellarChainFor,
   type ReadFailure,
+  type ReadResult,
   type VaultRead,
 } from '../../lib/stellar/vault-read'
 
@@ -81,9 +82,14 @@ export default function StellarVault() {
     if (!network || !contract) return
     const k = `${network}:${contract}`
     setRead((prev) => (prev.key === k ? { ...prev, loading: true, waking: false } : { ...EMPTY, key: k, loading: true }))
-    const r = await readVault(network, contract, () => {
+    const answer = await readVault(network, contract, () => {
       if (latestKey.current === k) setRead((prev) => (prev.key === k ? { ...prev, waking: true } : prev))
     })
+    // An answer without a vault in it is a failed read, not a vault with nothing in it.
+    const r: ReadResult<VaultRead> =
+      answer.ok && !(answer.data?.balance && answer.data.dailyCap && answer.data.owner)
+        ? { ok: false, failure: { kind: 'read_failed', reason: 'our service answered, but not with a vault', at: new Date().toISOString() } }
+        : answer
     if (latestKey.current !== k) return
     track('stellar_vault_read', { network: networkWord(network), outcome: r.ok ? 'ok' : r.failure.kind })
     setRead((prev) => {

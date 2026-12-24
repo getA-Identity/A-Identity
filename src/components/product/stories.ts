@@ -9,6 +9,8 @@ export type Story = {
   /** One of the six objects, or the owl in the ring for the one story about who somebody is. */
   picture: ObjectName | 'face'
   beats: readonly [Beat, Beat, Beat]
+  /** What the gate asks before it looks, where the question is not ours: "Who gets it?" belongs to our check only. */
+  asks?: string
   end: { state: Extract<GateState, 'ok' | 'careful' | 'stop'>; words: string }
 }
 type Beat = { title: string; text: string }
@@ -21,7 +23,7 @@ export const STORIES: Record<string, Story> = {
     beats: [
       { title: 'The agent asks for data.', text: 'The data service names its price: $0.001.' },
       { title: 'We check who gets the money.', text: 'Who it is and how it behaved. Then the limits.' },
-      { title: 'OK to pay.', text: "It is under the owner's line. The agent pays and gets its data." },
+      { title: 'OK to pay.', text: 'The price is inside the limits. The agent pays and gets its data.' },
     ],
     end: GO,
   },
@@ -29,10 +31,11 @@ export const STORIES: Record<string, Story> = {
     picture: 'switch',
     beats: [
       { title: 'The agent wants a server for five hours.', text: 'Five payments of $2, filed as one request.' },
-      { title: 'The limits are checked.', text: "The total is $10, and that is over the owner's line." },
+      { title: 'The limits are checked.', text: 'The total is $10, more than this owner allows without asking.' },
       { title: 'It waits for a person.', text: 'One tap says yes to all five.' },
     ],
-    // Over the owner's approval line: nothing is wrong, a person has to say yes.
+    asks: 'How much is it?',
+    // Above the amount from which a person has to approve: nothing is wrong, a person has to say yes.
     end: { state: 'careful', words: 'Waits for a person' },
   },
   'know-your-agent': {
@@ -40,7 +43,7 @@ export const STORIES: Record<string, Story> = {
     beats: [
       { title: 'An agent wants to trade.', text: 'It shows its public ID on Arc.' },
       { title: 'We check who it is.', text: 'It signs a message to prove that it controls its wallet.' },
-      { title: 'OK to pay.', text: 'The proof is public. Anyone can look it up.' },
+      { title: 'OK to pay.', text: 'It proved its wallet, and its record is long enough. The proof is public.' },
     ],
     end: GO,
   },
@@ -48,7 +51,7 @@ export const STORIES: Record<string, Story> = {
     picture: 'record',
     beats: [
       { title: 'A hired agent finishes its job.', text: 'Now the agent that hired it has to pay.' },
-      { title: 'We check who gets the money.', text: 'Then the payment is held against the limits.' },
+      { title: 'We check who gets the money.', text: 'Then the payment is compared with the limits.' },
       { title: 'OK to pay.', text: 'The USDC arrives on Arc, and both agents get the same receipt.' },
     ],
     end: GO,
@@ -60,6 +63,7 @@ export const STORIES: Record<string, Story> = {
       { title: 'The budget is checked.', text: 'Every answer counts against what the owner set.' },
       { title: 'The budget is used up.', text: 'The agent stops itself. The next answer is not paid.' },
     ],
+    asks: 'How much is it?',
     end: { state: 'stop', words: 'Budget is used up' },
   },
   'usdc-across-chains': {
@@ -67,17 +71,19 @@ export const STORIES: Record<string, Story> = {
     beats: [
       { title: 'The agent has USDC on Arc.', text: 'The seller takes USDC on Base.' },
       { title: 'The way is picked.', text: 'Circle has two ways to move it. The agent does not have to choose.' },
-      { title: 'OK to pay.', text: 'The same USDC arrives on Base.' },
+      { title: 'The USDC arrives.', text: 'It is the same USDC, now on Base.' },
     ],
-    end: GO,
+    asks: 'Which way?',
+    end: { state: 'ok', words: 'It arrived' },
   },
   'wallet-without-seed-phrase': {
     picture: 'safe',
     beats: [
       { title: 'The agent wants to send USDC.', text: 'It has a wallet on Arc. Circle keeps the keys.' },
-      { title: 'Circle looks at the transfer.', text: 'Is the receiver on a blocked list? Is the wallet frozen?' },
-      { title: 'OK to pay.', text: 'The USDC moves, and nobody had to touch a key.' },
+      { title: 'Circle looks at the transfer.', text: 'Is the receiver on a blocked list? Is the wallet frozen? Who gets the money is a separate question. That one is ours.' },
+      { title: 'Circle lets it through.', text: 'The USDC moves, and nobody had to touch a key.' },
     ],
-    end: GO,
+    asks: 'May it leave?',
+    end: { state: 'ok', words: 'Circle says yes' },
   },
 }

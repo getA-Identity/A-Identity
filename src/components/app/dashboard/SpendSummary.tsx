@@ -3,6 +3,7 @@ import { nth } from '../../site/Band'
 import { Rail } from '../../site/Rail'
 import { RollingNumber } from '../../site/RollingNumber'
 import { cn } from '../../../lib/utils'
+import { amount, digits } from '../money'
 import { DisplayHeading } from '../../ui/display'
 import { Panel } from '../../ui/panel'
 import { Skeleton } from '../../ui/skeleton'
@@ -75,10 +76,13 @@ export default function SpendSummary({ instructions, loading, usdc, className }:
   const weekTotal = days.reduce((s, d) => s + d.total, 0)
   const settledWeek = instructions.filter((ix) => onchainOnly(ix.status) && new Date(ix.createdAt).getTime() >= weekFrom)
   const word = moneyWord(settledWeek, usdc)
+  // Paid and refused belong to the week the block is about. What waits is counted whole: an old
+  // payment that still needs a yes is not over because its week is.
+  const thisWeek = (ix: Ix) => new Date(ix.createdAt).getTime() >= weekFrom
   const counts = [
-    { k: 'Paid', v: instructions.filter((ix) => ix.status === 'executed_onchain').length },
-    { k: 'Waiting', v: instructions.filter((ix) => ix.status === 'pending_approval' && !settlementOpen(ix)).length },
-    { k: 'Refused', v: instructions.filter((ix) => ix.status === 'rejected').length },
+    { k: 'Paid', v: settledWeek.length },
+    { k: 'Waiting now', v: instructions.filter((ix) => ix.status === 'pending_approval' && !settlementOpen(ix)).length },
+    { k: 'Refused', v: instructions.filter((ix) => ix.status === 'rejected' && thisWeek(ix)).length },
   ]
 
   return (
@@ -92,30 +96,30 @@ export default function SpendSummary({ instructions, loading, usdc, className }:
 
       <p className="mt-4 flex flex-wrap items-baseline gap-x-3 text-body text-foreground/80">
         <span className="text-section font-semibold text-foreground tabular-nums">
-          <RollingNumber value={weekTotal.toFixed(weekTotal > 0 && weekTotal < 1 ? 4 : 2)} />
+          <RollingNumber value={digits(weekTotal)} />
         </span>
         {word} paid
       </p>
       {simulatedWeek > 0 && (
         <p className="mt-1.5 text-small text-foreground/80">
-          Plus {simulatedWeek.toFixed(simulatedWeek < 1 ? 4 : 2)} USDC in practice runs, which moved no money.
+          Plus {amount(simulatedWeek, 'USDC')} in practice runs, which moved no money.
         </p>
       )}
 
       <div
         className="mt-8 flex flex-1 flex-col"
         role="img"
-        aria-label={`Paid per day over the last seven days, ${weekTotal.toFixed(2)} ${word} in total. ${days
+        aria-label={`Paid per day over the last seven days, ${amount(weekTotal, word)} in total. ${days
           .filter((d) => d.total > 0)
-          .map((d) => `${d.label} ${d.total.toFixed(2)}`)
+          .map((d) => `${d.label} ${digits(d.total)}`)
           .join(', ')}`}
       >
         <div className="flex min-h-[180px] flex-1 items-stretch gap-2 px-1 sm:gap-4 sm:px-3">
           {days.map((d, i) => (
-            <div key={d.from} className="flex flex-1 flex-col justify-end" title={`${new Date(d.from).toLocaleDateString()}: ${d.total.toFixed(2)} USDC`}>
+            <div key={d.from} className="flex flex-1 flex-col justify-end" title={`${new Date(d.from).toLocaleDateString()}: ${amount(d.total, 'USDC')}`}>
               {d.total > 0 && peak > 0 && (
                 <>
-                  <span className="mb-1.5 text-center text-tiny font-medium tabular-nums">{d.total < 0.01 ? d.total.toFixed(4) : d.total.toFixed(2)}</span>
+                  <span className="mb-1.5 text-center text-tiny font-medium tabular-nums">{digits(d.total < 0.01 ? d.total : Math.round(d.total * 100) / 100)}</span>
                   {/* The tallest day leaves room for its own number over it. */}
                   <span className={cn('console-bar block w-full rounded-t-card forced-colors:bg-[CanvasText]', i === 6 ? 'bg-ring' : 'bg-foreground')} style={{ ...nth(i), height: `${Math.max(6, (d.total / peak) * 86)}%` }} />
                 </>
@@ -133,7 +137,7 @@ export default function SpendSummary({ instructions, loading, usdc, className }:
         </div>
       </div>
 
-      <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-1 border-t border-border pt-5 text-body">
+      <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-1 max-sm:gap-x-4 border-t border-border pt-5 text-body">
         {counts.map(({ k, v }) => (
           <div key={k} className="flex items-baseline gap-2">
             <dt className="text-foreground/80">{k}</dt>

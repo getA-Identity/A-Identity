@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { animate, motion, useMotionValue, useReducedMotion } from 'framer-motion'
+import { animate, motion, useMotionValue } from 'framer-motion'
 import ThemeScope from '../components/ThemeScope'
 import { OwlOnDisc, OwlSwitch } from '../components/site/Owl'
 import { Coin, Rail } from '../components/site/Rail'
 import { Button } from '../components/ui/button'
 import { DisplayHeading, Lede } from '../components/ui/display'
-import { EASE_DRAW } from '../lib/motion'
+import { EASE_DRAW, useReducedMotion } from '../lib/motion'
 import { usePageMeta } from '../lib/head'
 import '../styles/company.css'
 
@@ -98,7 +98,7 @@ export default function NotFound() {
   // from index.html, which tells both the tab bar and any crawler that the page is
   // fine. A 404 in an SPA cannot send a status code, so noindex is the next best
   // signal, and the title should say what actually happened.
-  usePageMeta({ title: 'Page not found | A-Identity', noindex: true })
+  usePageMeta({ title: 'Page not found | A-Identity', description: 'There is no page at this address. The link is old or has a typo in it.', noindex: true })
 
   return (
     <ThemeScope className="tone tone-lilac flex min-h-screen flex-col">

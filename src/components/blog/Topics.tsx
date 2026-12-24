@@ -1,5 +1,5 @@
-import { motion, useReducedMotion } from 'framer-motion'
-import { EASE_GLIDE } from '../../lib/motion'
+import { motion } from 'framer-motion'
+import { EASE_GLIDE, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { Coin } from '../site/Rail'
 

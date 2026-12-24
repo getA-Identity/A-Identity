@@ -35,7 +35,7 @@ export function statusTitle(state: AgentState, agentName: string, n: number): Re
     case 'loading':
       return 'Looking at your agent.'
     case 'unreachable':
-      return 'No answer from our server.'
+      return 'Your agents could not be read.'
     case 'none':
       return 'You have no agent yet.'
     case 'setup':
@@ -82,7 +82,8 @@ export function StatusLine({
   lastActedAt?: string | null
   /** When we last read this from the backend. */
   readAt: number | null
-  action?: { label: string; to: string }
+  /** A way to a screen, or something to do right here. */
+  action?: { label: string; to: string } | { label: string; onPress: () => void }
   loading?: boolean
 }) {
   if (loading)
@@ -108,16 +109,21 @@ export function StatusLine({
       )}
       {(lastActedAt || readAt != null) && (
         <p className="mt-1.5 text-small text-foreground/75">
-          {lastActedAt && <Freshness at={new Date(lastActedAt).getTime()} prefix={`${agentName} last acted`} />}
+          {lastActedAt && <Freshness at={new Date(lastActedAt).getTime()} prefix={`${agentName} last acted`} className="whitespace-normal [overflow-wrap:anywhere]" />}
           {lastActedAt && readAt != null && ', '}
           <Freshness at={readAt} prefix="read" />
         </p>
       )}
-      {action && (
-        <Button asChild size="lg" className="mt-5">
-          <Link to={action.to}>{action.label}</Link>
-        </Button>
-      )}
+      {action &&
+        ('to' in action ? (
+          <Button asChild size="lg" className="mt-5">
+            <Link to={action.to}>{action.label}</Link>
+          </Button>
+        ) : (
+          <Button type="button" size="lg" onClick={action.onPress} className="mt-5">
+            {action.label}
+          </Button>
+        ))}
     </>
   )
 }

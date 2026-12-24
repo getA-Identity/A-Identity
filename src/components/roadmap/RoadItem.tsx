@@ -17,7 +17,7 @@ export function RoadItem({ item }: { item: RoadmapItem }) {
   const links = plainLinks(item)
   const when =
     item.status === 'shipped' && item.date ? <time dateTime={item.date}>{item.date}</time>
-    : item.status === 'committed' && item.due ? <>Due <time dateTime={item.due}>{item.due}</time></>
+    : item.status === 'committed' && item.due ? <>Was due <time dateTime={item.due}>{item.due}</time></>
     : null
   return (
     <Fold
@@ -99,7 +99,9 @@ export function ChainList({ chains, label, className }: { chains: readonly Chain
       {chains.map((c) => (
         <li key={c.id} className="inline-flex items-center gap-2 text-small text-foreground/80">
           <ChainLogo id={c.id} size={22} />
-          <Named text={networkName(c)} />
+          <span>
+            <Named text={networkName(c)} />
+          </span>
         </li>
       ))}
     </ul>

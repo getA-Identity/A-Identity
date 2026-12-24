@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { animate, useInView, useReducedMotion } from 'framer-motion'
-import { EASE_DRAW, EASE_ENTER, EASE_GLIDE, driven } from '../../lib/motion'
+import { animate, useInView } from 'framer-motion'
+import { EASE_DRAW, EASE_ENTER, EASE_GLIDE, driven, useReducedMotion } from '../../lib/motion'
 import { Panel } from '../ui/panel'
 import { Coin, Rail } from '../site/Rail'
 

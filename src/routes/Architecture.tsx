@@ -42,14 +42,14 @@ const CALL = `POST /tools/risk_check  { "agentId": "0x..." }
 const STATS = [
   { k: '120', v: 'payments on X Layer', mono: 'a closed record, all from our own buyer wallet' },
   { k: '2853', v: 'automatic tests', mono: 'all passed' },
-  { k: '7', v: 'checks, one of them free', mono: '$0 to $0.01 for each' },
-  { k: '8', v: 'networks read live', mono: 'public lists of agents' },
+  { k: '7', v: 'kinds of checks', mono: 'six are paid, one is free' },
+  { k: '8', v: 'lists of agents, read live', mono: 'public, three of them on test networks' },
 ]
 
 /** What each answer means. The lines are the ones in mcp/src/asp/risk.ts, in plain words. */
 const ANSWERS = [
-  { says: 'OK to pay', tag: 'live', text: 'The receiver is on a public list, proved that it controls its wallet, and has a score of 500 or more.' },
-  { says: 'Be careful', tag: 'careful', text: 'We know nothing about the receiver, or not enough, or the amount is large. The payment waits for a person, unless your rule says otherwise.' },
+  { says: 'OK to pay', tag: 'live', text: 'The receiver is on a public list, proved that it controls its wallet, has a score of 500 or more, and we found nothing against it.' },
+  { says: 'Be careful', tag: 'careful', text: 'We know nothing about the receiver, or not enough, or the amount is large. A person should look first. Your rule decides whether the payment waits.' },
   { says: "Don't pay", tag: 'stop', text: 'We hold evidence against the receiver, or we could not read our record and stay strict. The reasons say which.' },
 ] as const
 
@@ -57,7 +57,7 @@ const link = 'font-medium text-accent underline underline-offset-4 hover:no-unde
 
 export default function Architecture() {
   usePageMeta({
-    title: 'How it is built · A-Identity',
+    title: 'How it is built | A-Identity',
     description: 'One payment goes through four stations: who gets the money, your limits, the payment and the receipt. See what happens at each one, and what can stop it.',
     canonical: 'https://a-identity.xyz/architecture',
   })
@@ -91,7 +91,7 @@ export default function Architecture() {
         </Band>
 
         <Band stand>
-          <BandHead title="Numbers you can check." lede="Checks are sold one at a time. Six kinds are paid and one is free." />
+          <BandHead title="Numbers you can check." lede="Checks are sold one at a time. You see the price before you pay." />
           <Figures label="Numbers you can check" items={STATS.map((s) => ({ value: s.k, label: s.v, note: s.mono }))} />
         </Band>
 
@@ -100,7 +100,7 @@ export default function Architecture() {
             <div className="lg:col-span-6 lg:pb-[var(--band)]">
               <DisplayHeading>A person keeps the last word.</DisplayHeading>
               <p className="mt-5 max-w-[46ch] text-lead text-foreground/80">
-                Anything that holds a key, sets up a vault or moves real money waits for a person. Agents act inside the limits you set.
+                You set the limits, and the agent acts inside them. A payment above them waits for you or is turned down. You can stop the agent at any time.
               </p>
             </div>
             <div className="rise max-lg:ml-auto max-lg:w-3/5 lg:col-span-6">
@@ -118,7 +118,7 @@ export default function Architecture() {
                   <div className="max-w-[52ch] space-y-4 lg:col-span-5">
                     <p>A buyer calls a paid tool on Arc Mainnet, gets a 402 with the price, pays in USDC without gas, and gets an answer with its reasons. Fixed rules decide it.</p>
                     <p>
-                      A counterparty we hold evidence against is denied before any money moves, and so is one where we could not read our record, with reasons that say which. One we know nothing about gets WARN, which holds the payment for a person.
+                      A counterparty we hold evidence against gets DENY before any money moves, and so does one where we could not read our record, with reasons that say which. One we know nothing about gets WARN, which holds the payment for a person.
                     </p>
                     <p>
                       You can use it as{' '}

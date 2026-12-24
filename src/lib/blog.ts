@@ -14,6 +14,8 @@ export type BlogAuthor = { name: string; role: string }
 export type BlogTranslation = {
   title: string
   excerpt: string
+  /** What search results and shared links show: whole sentences, at most 155 characters. */
+  description: string
   chain: string
   readingTime: string
   sections: BlogSection[]
@@ -23,6 +25,8 @@ export type BlogPost = {
   slug: string
   title: string
   excerpt: string
+  /** What search results and shared links show: whole sentences, at most 155 characters. */
+  description: string
   /** Topic label shown as a chip. */
   chain: string
   /** Not drawn any more: a cover takes its ground from components/blog/covers.ts. */
@@ -51,6 +55,7 @@ export function localized(post: BlogPost, lang: Lang): BlogTranslation {
   return {
     title: post.title,
     excerpt: post.excerpt,
+    description: post.description,
     chain: post.chain,
     readingTime: post.readingTime,
     sections: post.sections,
@@ -104,6 +109,8 @@ export const POSTS: BlogPost[] = [
     title: 'Day one on Arc: an agent, a budget, real money',
     excerpt:
       'Arc is Circle\'s network where the payment and the network fee are both in digital dollars (USDC). It opened to everyone on September 16, 2026. The same day we registered our agent there, gave it a small vault with real money and took the first payments for our checks. Those first payments were our own, and two parts of the product still ran on test money.',
+    description:
+      'On the day Arc opened we gave our agent a small vault with real money and took the first payments for our checks. Those payments were our own.',
     chain: 'Arc',
     accent: '#3B1B6E',
     date: 'Sep 16, 2026',
@@ -155,6 +162,8 @@ export const POSTS: BlogPost[] = [
       title: 'Arc\'ta ilk gün: bir ajan, bir bütçe, gerçek para',
       excerpt:
         'Arc, Circle\'ın ağı. Hem ödeme hem ağ ücreti orada dijital dolarla (USDC) yapılıyor. 16 Eylül 2026\'da herkese açıldı. Aynı gün ajanımızı oraya kaydettik, içinde gerçek para olan küçük bir kasa verdik ve kontrollerimiz için ilk ödemeleri aldık. O ilk ödemeler bizimdi ve ürünün iki parçası hâlâ deneme parasıyla çalışıyordu.',
+      description:
+        'Arc\'ın açıldığı gün ajanımıza içinde gerçek para olan küçük bir kasa verdik ve kontrollerimiz için ilk ödemeleri aldık. O ödemeler bizimdi.',
       chain: 'Arc',
       readingTime: '5 dk okuma',
       sections: [
@@ -204,6 +213,8 @@ export const POSTS: BlogPost[] = [
     title: 'Algorand: pay without a network fee',
     excerpt:
       'On Algorand an agent can buy one of our checks and pay no network fee: it signs the payment, and a payment service carries the fee. We bought each of our four checks once with real money to show that it works. Both sides of those first payments were ours, so they show that paying works, not that anybody wants to buy.',
+    description:
+      'On Algorand an agent can buy our checks without paying a network fee. We tried all four with real money. Both sides of those payments were ours.',
     chain: 'Algorand',
     accent: '#3B4149',
     date: 'Aug 30, 2026',
@@ -254,6 +265,8 @@ export const POSTS: BlogPost[] = [
       title: 'Algorand: ağ ücreti olmadan ödeme',
       excerpt:
         'Algorand\'da bir ajan kontrollerimizden birini ağ ücreti ödemeden satın alabiliyor: ödemeyi imzalıyor, ücreti bir ödeme servisi üstleniyor. Çalıştığını göstermek için dört kontrolümüzün her birini gerçek parayla birer kez satın aldık. O ilk ödemelerin iki tarafı da bizdik; yani ödemenin çalıştığını gösteriyorlar, birinin satın almak istediğini değil.',
+      description:
+        'Algorand\'da bir ajan kontrollerimizi ağ ücreti ödemeden satın alabiliyor. Dördünü de gerçek parayla denedik. Ödemelerin iki tarafı da bizdik.',
       chain: 'Algorand',
       readingTime: '6 dk okuma',
       sections: [
@@ -302,6 +315,8 @@ export const POSTS: BlogPost[] = [
     title: 'Give an agent a budget it cannot go over',
     excerpt:
       'An agent that can pay can also pay too much. So we put its money in a vault: a locked box with a limit for the day, a limit for one payment and a list of who may be paid. The Stellar network holds the agent to those limits, not our server. This post shows the vault refusing payments with test money. The vault with real money is small on purpose, and it has not been audited.',
+    description:
+      'A vault is a locked box with limits for an agent\'s money. Here it refuses payments with test money. The one with real money has not been audited.',
     chain: 'Stellar',
     accent: '#E0B23C',
     date: 'Aug 24, 2026',
@@ -378,7 +393,9 @@ export const POSTS: BlogPost[] = [
     tr: {
       title: 'Ajana aşamayacağı bir bütçe verin',
       excerpt:
-        'Ödeme yapabilen bir ajan fazla ödeme de yapabilir. Bu yüzden parasını bir kasaya koyduk: günlük limiti, tek ödeme limiti ve kime ödeme yapılabileceğinin listesi olan kilitli bir kutu. Ajanı bu limitlerde bizim sunucumuz değil, Stellar ağı tutuyor. Bu yazı kasanın deneme parasıyla ödemeleri nasıl reddettiğini gösteriyor. Gerçek para olan kasa bilerek küçük ve bağımsız bir denetimden geçmedi.',
+        'Ödeme yapabilen bir ajan fazla ödeme de yapabilir. Bu yüzden parasını bir kasaya koyduk: günlük limiti, tek ödeme limiti ve kime ödeme yapılabileceğinin listesi olan kilitli bir kutu. Bu limitleri bizim sunucumuz değil, Stellar ağı uyguluyor. Bu yazı kasanın deneme parasıyla ödemeleri nasıl reddettiğini gösteriyor. Gerçek para olan kasa bilerek küçük ve bağımsız bir denetimden geçmedi.',
+      description:
+        'Kasa, ajanın parası için limitleri olan kilitli bir kutu. Burada deneme parasıyla ödemeleri reddediyor. Gerçek para olan kasa denetimden geçmedi.',
       chain: 'Stellar',
       readingTime: '6 dk okuma',
       sections: [
@@ -454,6 +471,8 @@ export const POSTS: BlogPost[] = [
     title: 'How an agent can pay a tenth of a cent',
     excerpt:
       'If sending money costs more than the money you send, small payments make no sense. There is a way out: the buyer only signs, the seller is credited at once, and thousands of payments are moved together later, so they share one fee. In exchange, the money itself arrives later, and you trust a company in the middle to move it.',
+    description:
+      'The buyer only signs, and thousands of small payments are moved together later for one fee. In exchange, you trust a company in the middle.',
     chain: 'Payments',
     accent: '#41616B',
     date: 'Jul 31, 2026',
@@ -524,6 +543,8 @@ export const POSTS: BlogPost[] = [
       title: 'Bir ajan sentin onda birini nasıl öder',
       excerpt:
         'Para göndermek gönderilen paradan pahalıysa küçük ödemelerin anlamı kalmaz. Bir çıkış yolu var: alıcı yalnızca imzalar, satıcının hesabına hemen yazılır ve binlerce ödeme daha sonra topluca taşınır, böylece tek bir ücreti paylaşırlar. Karşılığında paranın kendisi daha geç ulaşır ve onu taşıyacak aradaki şirkete güvenirsiniz.',
+      description:
+        'Alıcı yalnızca imzalar, binlerce küçük ödeme sonra tek ücretle topluca taşınır. Karşılığında aradaki bir şirkete güvenirsiniz.',
       chain: 'Ödemeler',
       readingTime: '6 dk okuma',
       sections: [
@@ -592,6 +613,8 @@ export const POSTS: BlogPost[] = [
     title: 'When an agent pays itself to look good',
     excerpt:
       'The cheapest way to make an agent look trustworthy is to build two of them and let them pay each other. Looked at alone, each one seems fine. You only see it when you look at both sides of the payment together.',
+    description:
+      'The cheapest way to make an agent look trustworthy is to let two of your own pay each other. You only see it when you look at both sides.',
     chain: 'Checking',
     accent: '#7342E2',
     date: 'Jul 31, 2026',
@@ -662,6 +685,8 @@ export const POSTS: BlogPost[] = [
       title: 'Bir ajan iyi görünmek için kendine ödeme yapınca',
       excerpt:
         'Bir ajanı güvenilir göstermenin en ucuz yolu, iki tane yapıp birbirine ödeme yaptırmaktır. Tek başına bakınca ikisi de iyi görünür. Bunu ancak ödemenin iki tarafına birden bakınca görürsünüz.',
+      description:
+        'Bir ajanı güvenilir göstermenin en ucuz yolu, iki ajan yapıp birbirine ödeme yaptırmaktır. Bunu ancak iki tarafa birden bakınca görürsünüz.',
       chain: 'Kontrol',
       readingTime: '3 dk okuma',
       sections: [
@@ -731,6 +756,8 @@ export const POSTS: BlogPost[] = [
     title: 'Who to pay and how much are two questions',
     excerpt:
       'Two open standards do two different jobs. One says who an agent is, the other says how much it asks for. Neither of them checks that the money goes to the agent you meant. So look at who gets the money first, and pay only after that.',
+    description:
+      'One open standard says who an agent is, another how much it asks for. Neither checks that the money goes to the agent you meant. Check that first.',
     chain: 'Identity',
     accent: '#6B5A2E',
     date: 'Jul 31, 2026',
@@ -807,6 +834,8 @@ export const POSTS: BlogPost[] = [
       title: 'Kime ve ne kadar: bunlar iki ayrı soru',
       excerpt:
         'İki açık standart iki farklı iş yapıyor. Biri bir ajanın kim olduğunu, diğeri ne kadar istediğini söylüyor. Hiçbiri paranın gerçekten düşündüğünüz ajana gittiğini kontrol etmiyor. Bu yüzden önce parayı kimin alacağına bakın, ancak ondan sonra ödeyin.',
+      description:
+        'Bir standart ajanın kim olduğunu, diğeri ne kadar istediğini söyler. Paranın doğru ajana gittiğini ikisi de kontrol etmez. Önce buna bakın.',
       chain: 'Kimlik',
       readingTime: '7 dk okuma',
       sections: [
@@ -881,6 +910,8 @@ export const POSTS: BlogPost[] = [
     title: 'What our 120 test payments look like',
     excerpt:
       '120 real payments went through our checks, and every one of them came from our own wallet. They show that paying for one check at a time works. They do not show what other people\'s agents want to buy.',
+    description:
+      'We paid for our own checks 120 times with real money. It shows that paying for one check at a time works, not what other people want to buy.',
     chain: 'Our numbers',
     accent: '#2B4A7E',
     date: 'Jul 31, 2026',
@@ -930,11 +961,12 @@ export const POSTS: BlogPost[] = [
         ],
       },
       {
-        heading: 'The number that is zero',
+        heading: 'The number that was zero',
         body: [
-          'Our public count of decisions about spending rules says zero. Not a small number, zero.',
-          'It counts decisions made for agents of other people who really use the product, and there has not been one yet. The rules work, but nothing has gone through them that we could honestly count.',
-          'We publish that zero beside the 120. It would be easy to fill it with our own tests. But a number you cannot check is worth less than an honest zero, and being checkable is what we sell.',
+          '(Added 2026-12-24: this was true in July. Since 7 November the count is no longer zero. It is still very small, and you can read it live at a-identity.xyz/explorer.)',
+          'When we wrote this in July, our public count of decisions about spending rules said zero. Not a small number, zero.',
+          'It counts decisions made for agents of other people who really use the product, and there had not been one yet. The rules worked, but nothing had gone through them that we could honestly count.',
+          'We published that zero beside the 120. It would have been easy to fill it with our own tests. But a number you cannot check is worth less than an honest zero, and being checkable is what we sell.',
         ],
       },
       {
@@ -949,6 +981,8 @@ export const POSTS: BlogPost[] = [
       title: '120 deneme ödememiz nasıl görünüyor',
       excerpt:
         'Kontrollerimiz için 120 gerçek ödeme yapıldı ve hepsi kendi cüzdanımızdan geldi. Tek tek kontrol için ödemenin çalıştığını gösteriyorlar. Başkalarının ajanlarının ne satın almak istediğini göstermiyorlar.',
+      description:
+        'Kendi kontrollerimiz için 120 kez gerçek parayla ödeme yaptık. Bu, ödemenin çalıştığını gösterir, başkalarının ne satın almak istediğini değil.',
       chain: 'Rakamlarımız',
       readingTime: '3 dk okuma',
       sections: [
@@ -994,18 +1028,19 @@ export const POSTS: BlogPost[] = [
           ],
         },
         {
-          heading: 'Sıfır olan sayı',
+          heading: 'O gün sıfır olan sayı',
           body: [
-            'Harcama kuralları hakkındaki kararların herkese açık sayacı sıfır gösteriyor. Küçük bir sayı değil, sıfır.',
-            'Bu sayaç, ürünü gerçekten kullanan başkalarının ajanları için verilen kararları sayıyor ve henüz bir tane olmadı. Kurallar çalışıyor ama içinden dürüstçe sayabileceğimiz bir şey geçmedi.',
-            'Bu sıfırı 120\'nin yanında yayınlıyoruz. Onu kendi denemelerimizle doldurmak kolay olurdu. Ama kontrol edemediğiniz bir sayı dürüst bir sıfırdan daha değersizdir ve biz kontrol edilebilir olmayı satıyoruz.',
+            '(2026-12-24 notu: bu, temmuzda doğruydu. 7 Kasım\'dan beri sayaç sıfır değil. Sayı hâlâ çok küçük ve a-identity.xyz/explorer adresinde canlı görülebiliyor.)',
+            'Bu yazıyı temmuzda yazdığımızda, harcama kurallarıyla ilgili kararların herkese açık sayacı sıfır gösteriyordu. Küçük bir sayı değil, sıfır.',
+            'Bu sayaç, ürünü gerçekten kullanan başkalarının ajanları için verilen kararları sayıyor ve o gün henüz bir tane yoktu. Kurallar çalışıyordu ama dürüstçe sayabileceğimiz hiçbir karar verilmemişti.',
+            'O sıfırı 120\'nin yanında yayınladık. Onu kendi denemelerimizle doldurmak kolay olurdu. Ama kontrol edemediğiniz bir sayı dürüst bir sıfırdan daha değersizdir ve biz kontrol edilebilir olmayı satıyoruz.',
           ],
         },
         {
           heading: 'Kendiniz bakın',
           body: [
             'Bu yazıdaki her ödeme makbuzuyla a-identity.xyz/proof adresinde. Bir puanı nasıl hesapladığımız da yayında; aynı bilgiler hep aynı puanı verir, yani kendiniz yeniden hesaplayabilirsiniz.',
-            'Bir hata bulursanız lütfen bize söyleyin. Kontrol edilmek meselenin kendisi.',
+            'Bir hata bulursanız lütfen bize söyleyin. Zaten istediğimiz de bu: kontrol edilmek.',
           ],
         },
       ],
@@ -1016,6 +1051,8 @@ export const POSTS: BlogPost[] = [
     title: 'Your agent has two budgets. Only one is money.',
     excerpt:
       'One budget is what you pay for the AI to think. The other is the money the agent can send to somebody else. If the first goes wrong, you get a larger bill. If the second goes wrong, your money is with somebody else and does not come back.',
+    description:
+      'One budget pays for the AI to think. The other is money the agent can send to somebody else. If the second goes wrong, it does not come back.',
     chain: 'Limits',
     accent: '#8A4A3C',
     date: 'Jul 31, 2026',
@@ -1086,6 +1123,8 @@ export const POSTS: BlogPost[] = [
       title: 'Ajanınızın iki bütçesi var, sadece biri para',
       excerpt:
         'Bütçelerden biri, yapay zekanın düşünmesi için ödediğinizdir. Diğeri, ajanın başkasına gönderebileceği paradır. Birincisi ters giderse faturanız büyür. İkincisi ters giderse paranız başkasındadır ve geri gelmez.',
+      description:
+        'Bütçelerden biri yapay zekanın düşünmesi için, diğeri ajanın başkasına gönderebileceği para. İkincisi ters giderse para geri gelmez.',
       chain: 'Limitler',
       readingTime: '3 dk okuma',
       sections: [
@@ -1107,7 +1146,7 @@ export const POSTS: BlogPost[] = [
           ],
         },
         {
-          heading: 'Bir ödeme limiti neye dayanmalı',
+          heading: 'Bir ödeme limiti nelere karşı dayanıklı olmalı',
           body: [
             'Yapay zeka faturasındaki limit, sizi kendi programınızın dönüp durmasından korur. Ödeme limitinin işi daha zordur: ajanın kendisi onu aşmaya çalıştığında da dayanmalıdır.',
             'Yapay zeka modelleri iyi konuşur. Limit, ajanın talimatlarındaki bir cümleyse yalnızca bir öneridir. İzin isteyip istemeyeceğine ajan karar veriyorsa yine bir öneridir.',
@@ -1115,7 +1154,7 @@ export const POSTS: BlogPost[] = [
           ],
         },
         {
-          heading: 'Bir limitin sızdırdığı dört yol',
+          heading: 'Bir limit dört yerden delinir',
           body: [
             'Ajan fazlasını ister. Bunu her limit yakalar.',
             'Ajan başka bir kapıdan girer. Ekip satın almaları durdurur ama düzenli ödemeleri unutur; ya da para göndermeyi durdurur ama bir ayarı değiştirmenin de para kaybettirebileceğini unutur.',
@@ -1155,6 +1194,8 @@ export const POSTS: BlogPost[] = [
     title: 'How to check an agent before you pay it',
     excerpt:
       'Your agent is about to send money to another agent. Look at four things first: is it registered, has it proved that its wallet is its own, what has it done before, and does this payment itself look odd. Then look at your own limits.',
+    description:
+      'Four things to look at before your agent pays another one: is it registered, is the wallet its own, what has it done before, is this payment odd.',
     chain: 'Checking',
     accent: '#2F6F4F',
     date: 'Jul 31, 2026',
@@ -1228,6 +1269,8 @@ export const POSTS: BlogPost[] = [
       title: 'Bir ajana ödeme yapmadan önce nasıl kontrol edilir',
       excerpt:
         'Ajanınız başka bir ajana para göndermek üzere. Önce dört şeye bakın: kayıtlı mı, cüzdanının kendisine ait olduğunu kanıtlamış mı, daha önce ne yapmış ve bu ödemenin kendisi tuhaf görünüyor mu. Sonra kendi limitlerinize bakın.',
+      description:
+        'Ajanınız başka bir ajana ödeme yapmadan önce dört şeye bakın: kayıtlı mı, cüzdan onun mu, daha önce ne yapmış, bu ödeme tuhaf mı?',
       chain: 'Kontrol',
       readingTime: '3 dk okuma',
       sections: [
@@ -1300,6 +1343,8 @@ export const POSTS: BlogPost[] = [
     title: 'When agents get wallets',
     excerpt:
       'Jeremy Allaire, who leads Circle, describes an internet where AI agents hold wallets and pay on their own. Before an agent pays somebody it has never met, it needs a way to ask who that is. That is the part we build.',
+    description:
+      'Jeremy Allaire of Circle describes AI agents that hold wallets and pay on their own. Before they pay a stranger, they need to ask who that is.',
     chain: 'Payments',
     accent: '#7342E2',
     date: 'Jul 17, 2026',
@@ -1342,6 +1387,8 @@ export const POSTS: BlogPost[] = [
     title: 'Arc: pay the network fee in dollars',
     excerpt:
       'On most networks an agent needs a second kind of money, with a price that moves, only to pay the fee. On Arc the fee is paid in USDC, the same digital dollars the agent is already sending. That is one thing less that can run out.',
+    description:
+      'On most networks an agent needs a second kind of money to pay the fee. On Arc the fee is in USDC, the same digital dollars it is sending.',
     chain: 'Arc',
     accent: '#2775CA',
     date: 'Jun 16, 2026',
@@ -1384,6 +1431,8 @@ export const POSTS: BlogPost[] = [
     title: 'One balance, many networks',
     excerpt:
       'Your agent\'s money should not be stuck on the network where it happened to arrive. A service from Circle adds it up to one balance that the agent can spend where it needs to.',
+    description:
+      'A service from Circle adds up USDC from several networks to one balance that an agent can spend. With us this works with test money today.',
     chain: 'Arc',
     accent: '#2775CA',
     date: 'Jun 12, 2026',
@@ -1408,7 +1457,7 @@ export const POSTS: BlogPost[] = [
       {
         heading: 'How it works here',
         body: [
-          'You add money from a supported network to the balance, and the agent spends it on Arc or Base. We show where each part came from.',
+          'With us this works with test money today. You add money from a supported network to the balance, and the agent spends it on Arc or Base. We show where each part came from.',
           'It reads like a bank account that happens to span five networks.',
         ],
       },
@@ -1426,6 +1475,8 @@ export const POSTS: BlogPost[] = [
     title: 'Base: where the digital dollars already are',
     excerpt:
       'Base is the network that Coinbase started. It holds a lot of digital dollars and its fees are low. That makes it a natural place for agents to pay each other.',
+    description:
+      'Base is the network that Coinbase started. It holds a lot of digital dollars and its fees are low. That suits agents that pay each other.',
     chain: 'Base',
     accent: '#0052FF',
     date: 'Jun 9, 2026',
@@ -1468,6 +1519,8 @@ export const POSTS: BlogPost[] = [
     title: 'Pay for one request at a time',
     excerpt:
       'For thirty years the web has had a message that means "payment required", and hardly anyone used it. Now an agent can get that message, pay a small amount and get what it asked for, with no account and no invoice.',
+    description:
+      'An agent asks for something, hears the price, pays a small amount and gets it, with no account and no invoice.',
     chain: 'Base',
     accent: '#0052FF',
     date: 'Jun 5, 2026',
@@ -1499,7 +1552,7 @@ export const POSTS: BlogPost[] = [
       {
         heading: 'Try it',
         body: [
-          'With our package a developer can put a price on a tool that agents use, in a few lines. The same works on Arc, where the network fee is in USDC too.',
+          'Our own checks are sold this way: an agent asks, sees the price, pays in USDC and gets the answer. The same works on Arc, where the network fee is in USDC too.',
         ],
       },
     ],
@@ -1509,6 +1562,8 @@ export const POSTS: BlogPost[] = [
     title: 'An agent on Stellar: what works, what does not',
     excerpt:
       'Stellar moves dollars quickly and for very small fees. But our agent\'s public ID lives on another network, so on Stellar we can only point to it. What does work there today is a vault with spending limits.',
+    description:
+      'Stellar moves dollars quickly and for very small fees. Our agent\'s public ID lives on another network. What works there today is a vault with limits.',
     chain: 'Stellar',
     accent: '#E0B23C',
     date: 'May 30, 2026',
@@ -1561,6 +1616,8 @@ export const POSTS: BlogPost[] = [
     title: 'Monad: a network built for many payments at once',
     excerpt:
       'If very many agents pay at the same moment, the network under them has to keep up. Monad tries to do that by handling payments side by side. We are watching it. We do not use it yet.',
+    description:
+      'Monad tries to keep up with very many payments by handling them side by side. We are watching it. We do not use it yet.',
     chain: 'Monad',
     accent: '#836EF9',
     date: 'May 18, 2026',
@@ -1603,6 +1660,8 @@ export const POSTS: BlogPost[] = [
     title: 'First who it is, then the money',
     excerpt:
       'You would not send money to a name you cannot check, and an agent should not either. Find out who the other side is first. After that, paying is the easy part.',
+    description:
+      'You would not send money to a name you cannot check, and an agent should not either. Find out who the other side is first.',
     chain: 'Identity',
     accent: '#7342E2',
     date: 'May 12, 2026',

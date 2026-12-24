@@ -30,10 +30,10 @@ export const WHAT_IS_A_VAULT =
   'A vault is a locked box that holds USDC for your agent. It is a small program on the network, not an account with us. Your agent can spend from it only within the limits you set here. While you hold the account that owns it, you can freeze it or take the USDC back at any time.'
 
 /**
- * Said at the second confirmation and at step 2 of the setup, the place an owner can stop: why a deploy alone never counts.
+ * Said at the second confirmation and at step 2 of the setup, the place an owner can stop: why a vault that is only created never counts.
  * GET /api/arc/season says the same on the count (VAULT_COUNTS_ONCE in mcp/src/arc-season.ts). Held together in arc-season.test.ts.
  */
-export const COUNTS_ONCE_END_DATE = 'A vault counts on /proof/arc only on Arc Mainnet, and only once this end date is set: a deploy alone does not count.'
+export const COUNTS_ONCE_END_DATE = 'We add your vault to our public list only when it is a vault for real money and this end date is set.'
 
 /** The three confirmations, in order. Your wallet asks for each one separately. */
 export const CONFIRMATIONS: readonly { title: string; does: string; cost: string }[] = [
@@ -94,7 +94,7 @@ export const REVIEW_LINE = "The vault's code has had internal reviews and no out
 export const IF_A_STEP_FAILS: readonly { when: string; then: string }[] = [
   { when: 'You pressed decline', then: 'Nothing was sent and nothing was spent. Press the button again when you are ready.' },
   { when: 'Your wallet showed an error', then: "Look at its activity list first. If nothing is there, nothing was sent, and this page offers a way to try again. If the transaction is there, do not send it again. Wait for it: this page checks every few seconds and carries on when it lands." },
-  { when: 'You reloaded the page or closed the tab', then: 'Your place is saved in this browser. Open this page again. If your setup does not show, press Set up a vault you own and it carries on. A phone wallet may need connecting again.' },
+  { when: 'You reloaded the page or closed the tab', then: 'Your place is saved in this browser. Open this page again. If your setup does not show, press Set up your own and it carries on. A phone wallet may need connecting again.' },
   { when: 'The page keeps waiting and nothing seems to happen', then: "Open your wallet and look at its activity list. Do not sign a new transaction until you have looked: the first one may still go through." },
   { when: 'A transaction failed on the network', then: 'Its network fee is spent. The USDC you meant to send is still in your wallet. The page says what to do next.' },
   { when: 'Your vault exists but you stopped before step 2', then: "Come back and finish step 2 before you put USDC in. Until then the agent's key has no end date, and the vault does not count on /proof/arc." },

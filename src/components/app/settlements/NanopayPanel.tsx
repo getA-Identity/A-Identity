@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { apiFetch } from '../../../lib/api'
 import { Button } from '../../ui/button'
+import { usdc } from '../money'
 import { authHeaders } from '../../../store/auth'
 import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
@@ -84,11 +85,11 @@ export default function NanopayPanel() {
       )}
       {result && result.executed && (
         <DemoLines>
-          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>{result.deposit.amountUsd} USDC was put into the balance at Circle first.</DemoLine>}
+          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>{usdc(result.deposit.amountUsd)} was put into the balance at Circle first.</DemoLine>}
           <DemoLine>The payer signed. That cost nothing.</DemoLine>
           {/* What was signed for, not yet a payment: the last line says whether it was paid. */}
           <DemoLine state={settled ? 'done' : 'wait'}>
-            {result.amountUsd} USDC to {short(result.payTo)}, from the balance at Circle.
+            {usdc(result.amountUsd)} to {short(result.payTo)}, from the balance at Circle.
           </DemoLine>
           <DemoLine
             state={settled ? 'done' : 'fail'}

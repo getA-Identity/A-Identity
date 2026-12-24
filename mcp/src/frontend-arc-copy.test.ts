@@ -271,8 +271,8 @@ test('the failure list does not promise a clean slate to a wallet error, and nam
   assert.match(errored.then, /activity list/)
   assert.match(errored.then, /do not send it again/)
   const reload = c.IF_A_STEP_FAILS.find((f) => /reloaded/.test(f.when))
-  assert.match(reload?.then ?? '', /press Set up a vault you own/)
-  assert.match(repo('src/components/app/arc/VaultPicker.tsx'), /Set up a vault you own/, 'the button that sentence names')
+  assert.match(reload?.then ?? '', /press Set up your own and it carries on/)
+  assert.match(repo('src/components/app/arc/VaultPicker.tsx'), /<Plus[^>]*\/> Set up your own\s*<\/Button>/, 'the button that sentence names')
 })
 
 test('a wallet error with no hash is followed on the chain at steps 2 and 3, so the page does carry on', async () => {
@@ -842,14 +842,16 @@ test('the public docs state the five vault behaviours, without calling the contr
 })
 
 test('the prerendered /proof never claims that no settlement log answered, or that the backend is down', () => {
-  // The snapshot is made with no backend to read (scripts/prerender.mjs), so whatever a failed read prints is
-  // baked into the static page. It used to print "0 of 6 answering" and the free-tier outage line, and a reader
-  // of the static page took both for an outage that was not happening.
+  // The snapshot used to be a page that had tried to read with no backend there, so whatever a failed read
+  // prints was baked into the static page: "0 of 6 answering" and the free-tier outage line, and a reader
+  // of the static page took both for an outage that was not happening. Now it is the first render, in which
+  // no read has failed yet, so the words of a failed read may say what happened, but only behind one.
+  assert.match(repo('scripts/prerender.mjs'), /window\.firstRender\(\)/, 'the saved page is the first render')
   const tile = repo('src/components/stats/LogTile.tsx')
   assert.match(tile, /\{readAt && answered > 0\s*\?\s*`Settlement logs last read at/, 'the count of logs answering is shown only once one has answered')
   assert.match(tile, /: 'Settlement logs: checking live sources\.'\}/)
-  assert.doesNotMatch(tile, /did not answer just now/)
-  assert.match(tile, /\? `Checking this log live\. \$\{spec\.basis\}`/)
+  assert.match(tile, /\{failed\s*\?\s*`This log gave no answer just now\. \$\{spec\.basis\}`/)
+  assert.equal(tile.split('no answer just now').length, 2, 'said once, behind a failed read')
   const text = repo('src/routes/ProofIndex.tsx')
   assert.doesNotMatch(text, /BACKEND_UNREACHABLE/)
   assert.match(text.replace(/\s+/g, ' '), /loads live from GET \/api\/proof\/rails and the settlement logs, and it has not loaded yet\./)

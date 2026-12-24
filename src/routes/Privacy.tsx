@@ -70,11 +70,15 @@ const PRIVACY: readonly Group[] = [
       },
       {
         label: 'Paid checks',
-        text: 'A paid check leaves a payment on a public network, where anyone can see it and nobody can delete it, us included. We also write down which check it was, the amount, the paying wallet and the payment, and show recent ones on our record pages.',
+        text: (
+          <>
+            A paid check leaves a payment on a public network, where anyone can see it and nobody can delete it, us included. We also write down which check it was, the amount, the paying wallet and the payment, and show recent ones on our record pages. These lists do not show who you asked about. If you pay straight from a wallet on Arc or <span data-names>Robinhood Chain</span>, we also keep a code made from your question, so that nobody can use your payment for another one. We do not publish that code.
+          </>
+        ),
       },
       {
         label: 'Vaults',
-        text: "A vault is a locked box that keeps your limits. We publish a list of the vaults with real money on Arc, with their owners' wallets. A check bought for a payment from a vault is published too, with its wallets, the amount and our answer.",
+        text: "A vault is a locked box that keeps your limits. We publish a list of the vaults with real money on Arc, with their owners' wallets. A check bought for a payment from a vault is published too, and here anyone can see who it was about: the record shows the receiver, the other wallets, the amount and our answer.",
       },
     ],
   },

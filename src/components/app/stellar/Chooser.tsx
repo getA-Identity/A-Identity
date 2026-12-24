@@ -3,10 +3,14 @@
  *
  * Reading the vault on screen is what the page is for, so the list stays closed while there is one,
  * and opens by itself when there is nothing to read or the link named something the page refused.
+ * A page that has nothing of the visitor's to open begins with `start` instead: what a vault does for
+ * them, with the same two buttons, and the list behind the first one.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '../../../lib/utils'
+import { StandingObject } from '../../site/ObjectPicture'
+import { Rail } from '../../site/Rail'
 import { Button } from '../../ui/button'
 import { Panel } from '../../ui/panel'
 
@@ -15,6 +19,7 @@ export function Chooser({
   mustChoose,
   aside,
   action,
+  start,
   children,
 }: {
   /** The vault on screen. When it changes, the choice is made and the list closes. */
@@ -23,6 +28,8 @@ export function Chooser({
   /** A short fact beside the button: what is still loading, what could not be. */
   aside?: ReactNode
   action?: ReactNode
+  /** With no vault on screen: what one is good for, said before anything is asked. */
+  start?: { title: ReactNode; about: ReactNode }
   children: ReactNode
 }) {
   const [choice, setChoice] = useState<boolean | null>(null)
@@ -40,16 +47,39 @@ export function Chooser({
     setChoice(null)
   }, [current])
 
+  const buttons = (
+    <>
+      <Button ref={button} variant="secondary" aria-expanded={open} aria-controls={id} onClick={() => setChoice(!open)}>
+        {current && !mustChoose ? 'Read another vault' : 'Choose a vault to read'}
+        <ChevronDown size={17} aria-hidden="true" className={cn('transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
+      </Button>
+      {action}
+    </>
+  )
+
   return (
     <section aria-label="Pick a vault">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button ref={button} variant="secondary" aria-expanded={open} aria-controls={id} onClick={() => setChoice(!open)}>
-          {current && !mustChoose ? 'Read another vault' : 'Choose a vault'}
-          <ChevronDown size={17} aria-hidden="true" className={cn('transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
-        </Button>
-        {action}
-        {aside && <p className="basis-full text-small leading-snug text-foreground/75 xl:basis-0 xl:grow">{aside}</p>}
-      </div>
+      {start ? (
+        <Panel tone="ink" padding="none" className="overflow-hidden">
+          <div className="grid gap-x-[var(--gap)] gap-y-8 lg:grid-cols-12">
+            <div className="relative z-10 min-w-0 px-6 pt-7 sm:px-8 sm:pt-10 lg:col-span-7 lg:pb-10">
+              <h2 className="max-w-[18ch] text-section font-semibold [text-wrap:balance]">{start.title}</h2>
+              <p className="mt-4 max-w-[48ch] text-body text-foreground/85">{start.about}</p>
+              <div className="mt-7 flex flex-wrap items-center gap-3">{buttons}</div>
+              {aside && <p className="mt-5 max-w-[52ch] text-small leading-snug text-foreground/75">{aside}</p>}
+            </div>
+            <div className="mx-auto w-full max-w-[420px] self-end px-6 lg:col-span-5 lg:max-w-none lg:pl-0 lg:pr-8">
+              <StandingObject name="safe" size={0.8} eager decorative sizes="(min-width: 1024px) 640px, 120vw" />
+            </div>
+          </div>
+          <Rail height={16} />
+        </Panel>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          {buttons}
+          {aside && <p className="basis-full text-small leading-snug text-foreground/75 xl:basis-0 xl:grow">{aside}</p>}
+        </div>
+      )}
       <Panel ref={body} id={id} hidden={!open} className="mt-4">
         {children}
       </Panel>

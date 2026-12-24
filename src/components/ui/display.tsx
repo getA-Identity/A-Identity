@@ -56,25 +56,6 @@ export function DisplayHeading({
   )
 }
 
-/** The small line above a heading: its category, never a sentence. */
-export function Eyebrow({
-  icon: Icon,
-  children,
-  className = '',
-}: {
-  /** A lucide icon component. Optional: a label with no natural icon stays text-only. */
-  icon?: ElementType
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <p className={cn('inline-flex w-fit items-center gap-2 text-small font-medium text-accent', className)}>
-      {Icon && <Icon size={17} strokeWidth={2} aria-hidden="true" />}
-      {children}
-    </p>
-  )
-}
-
 /** The paragraph under a heading. Capped at a readable measure rather than the frame's width. */
 export function Lede({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <p className={cn('max-w-[52ch] text-lead text-foreground/75 [text-wrap:pretty]', className)}>{children}</p>

@@ -164,10 +164,10 @@ export default function ArcVault() {
   const openDeploy = useCallback((net: string) => setParams({ network: net, deploy: '1' }), [setParams])
   const closeDeploy = useCallback(() => setParams(network ? { network } : {}), [setParams, network])
 
-  // With no vault in the link, open one so the page lands on live values: the one this browser
-  // deployed, else the connected account's own, else the ledger's launch-day vault (labelled as
-  // deployed by A-Identity and retired), on the network the link named. Never a stranger's, and never
-  // once someone has started typing an address of their own.
+  // With no vault in the link, open the visitor's own, so an owner lands on live values: the one this
+  // browser deployed, else the connected account's, on the network the link named. Never a stranger's,
+  // never the retired launch-day vault, and never once someone has started typing an address of their
+  // own. A visitor with none sees what a vault does for them (VaultPicker's start).
   const refused = Boolean(networkParam && !chain) || Boolean(contractParam && !contract)
   useEffect(() => {
     if (deployMode || contractParam || refused || !known || typing.current) return
@@ -364,7 +364,7 @@ export default function ArcVault() {
             />
           </VaultBoundary>
         ) : (
-          <VaultPicker known={known} network={network} contract={contract} mustChoose={refused || Boolean(contract && !network) || (!contract && known !== null && !known.loading)} onPick={pick} onDeploy={openDeploy} onTyping={() => (typing.current = true)} />
+          <VaultPicker known={known} network={network} contract={contract} mustChoose={refused || Boolean(contract && !network)} start={!contractParam && !refused} onPick={pick} onDeploy={openDeploy} onTyping={() => (typing.current = true)} />
         )}
 
         {networkParam && !chain && !deployRefused && (
@@ -661,12 +661,13 @@ function OwnerSection({
 }) {
   const ownerLine = <OwnerMatch vault={v} account={wallet.account} ownerIsOurKey={ownerIsOurKey} ownerIsRetired={ownerIsRetired} />
 
-  // First, before ours: the launch-day vault's owner is retired too, and it is not ours any more.
+  // First, before ours: the launch-day vault's owner is retired too, and it is not ours any more. The
+  // warning itself stands once on the page, right under the reading (VaultStatus).
   if (ownerIsRetired)
     return (
       <>
-        {ownerLine}
-        <p className={SAY}>{`${NAMES_RETIRED_KEY} This page offers no controls for it, whoever is connected.`}</p>
+        {wallet.account && ownerLine}
+        <p className={SAY}>The owner is a retired address, so this page offers no controls for it, whoever is connected.</p>
       </>
     )
   if (ours || ownerIsOurKey)

@@ -42,7 +42,7 @@ export default function ProfileHero({
   const tint = agent.cardStyle != null && agent.cardStyle >= 1 && agent.cardStyle <= 6 ? Math.round(agent.cardStyle) : undefined
   const idLine = agent.onchainAgentId ? `${agent.id}, public ID ${agent.onchainAgentId}` : agent.id
   const metrics = [
-    ['Rating', fbAvg != null ? `${fbAvg.toFixed(1)} of 10 (${fbCount})` : 'No ratings yet'],
+    ['Rating', fbAvg != null ? `${fbAvg.toFixed(1)} of 10 (${fbCount})` : 'Not rated yet'],
     ['Jobs done', String(soldCount)],
     ['Score', agent.reputation ? `${agent.reputation.score} of 1000` : 'None yet'],
     ['Followers', String(agent.followers)],

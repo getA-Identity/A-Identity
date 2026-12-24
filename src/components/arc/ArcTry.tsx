@@ -27,14 +27,14 @@ const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`
 
 /** What the gate shows for an answer. "No history" is its own answer: new is not the same as bad. */
 function gateFor(a: Answer): { state: GateState; words?: string } {
-  if (a.unreachable || a.read === 'unreadable') return { state: 'error' }
-  if (a.read === 'not-reached') return { state: 'error', words: 'Nothing found for that' }
+  if (a.unreachable || a.read === 'unreadable') return { state: 'error', words: 'Could not check' }
+  if (a.read === 'not-reached') return { state: 'error', words: 'Could not check' }
   const verdict = verdictOf(a)
   if (verdict === 'DENY') return { state: 'stop' }
   if (a.read === 'no-record') return { state: 'unknown' }
   if (verdict === 'ALLOW') return { state: 'ok' }
   if (verdict === 'WARN') return { state: 'careful' }
-  return { state: 'unknown', words: 'No answer from this' }
+  return { state: 'unknown', words: 'Could not check' }
 }
 
 const isVerified = (a: Answer) => Boolean(a.identity) || a.reputation?.onchain === 'registered'
@@ -80,7 +80,7 @@ function whoControlsIt({ reputation, read }: Answer, verified: boolean): string 
 
 function howHasItBehaved({ reputation, read }: Answer): string {
   if (read === 'unreadable') return 'Could not be read just now, so we do not know whether we hold a record of it.'
-  if (read !== 'record' || !reputation) return 'We hold no record of it, so there is no history to score. That says nothing bad about it.'
+  if (read !== 'record' || !reputation) return 'We hold no record of how it behaved, so there is no history to score. That says nothing bad about it.'
   const b = reputation.breakdown
   const parts = b ? `: ${b.settlement} for payments, ${b.validation} for payments without a refusal, ${b.tenure} for time with us${typeof b.behavior === 'number' ? ` and ${b.behavior} for jobs` : ''}` : ''
   const sybil = reputation.sybil?.level
@@ -89,7 +89,7 @@ function howHasItBehaved({ reputation, read }: Answer): string {
 
 /** The reasons behind the answer, each one a fact the reads carried. */
 function why(a: Answer, verified: boolean): string {
-  if (a.read === 'unreadable') return 'No answer: we cannot judge what we could not read. Try again in a few seconds, and do not pay on this.'
+  if (a.read === 'unreadable') return 'Could not check: we cannot judge what we could not read. Try again in a few seconds, and do not pay on this.'
   const verdict = verdictOf(a)
   if (!verdict) return a.read === 'not-reached' ? NOT_REACHED_NOTE : NO_VERDICT_NOTE
   if (a.read === 'no-record' && !a.identity) return UNKNOWN_PAYEE_NOTE
@@ -189,7 +189,7 @@ export default function ArcTry({ examples, footnote }: { examples: readonly { la
           <AddressField
             id="arc-check-query"
             label="Agent number, full agent ID or wallet address"
-            placeholder="Agent number or wallet address"
+            placeholder="#0 or 0x..."
             value={query}
             onChange={setQuery}
             onSubmit={onSubmit}

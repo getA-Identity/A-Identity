@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { apiFetch } from '../../../lib/api'
 import { Button } from '../../ui/button'
+import { usdc } from '../money'
 import { authHeaders } from '../../../store/auth'
 import { Input } from '../../ui/input'
 import { Notice } from '../../site/Notice'
@@ -98,7 +99,7 @@ export default function TrustOraclePanel() {
         <>
           <DemoLines>
             <DemoLine>
-              Paid {result.payment.amountUsd} USDC for the check, with no fee, to {short(result.payTo)}.
+              Paid {usdc(result.payment.amountUsd)} for the check, with no fee, to {short(result.payTo)}.
             </DemoLine>
           </DemoLines>
           <Notice tone={SAID[decision].tone} title={SAID[decision].word} className="mt-4">

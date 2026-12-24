@@ -26,7 +26,7 @@ export const linkClass =
   'font-medium text-accent underline decoration-1 underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring'
 
 /** For a link that stands alone in a row: as tall as a finger, without moving the row. */
-export const tapRow = '-my-3 py-3'
+export const tapRow = '-my-3 inline-flex min-h-11 items-center'
 
 /** Something on another site, usually a network's public record. An address is set in mono. `label` is what a screen reader hears where the word alone says too little. */
 export function OutLink({ href, children, mono = true, className, label }: { href: string; children: ReactNode; mono?: boolean; className?: string; label?: string }) {
@@ -89,7 +89,7 @@ export function Net({ name }: { name: string }) {
  * lists. It is closed for everybody else. An address that leads to something inside it, such as
  * one that was sent out in a report, opens it.
  */
-export function ForDevelopers({ id = 'developers', tone = 'white', aside, children }: { id?: string; tone?: Tone; aside?: ReactNode; children: ReactNode }) {
+export function ForDevelopers({ id = 'developers', tone = 'white', aside, before, children }: { id?: string; tone?: Tone; aside?: ReactNode; /** A line for everybody that stands over this one, in the same list. */ before?: ReactNode; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const led = useRef('')
   useEffect(() => {
@@ -113,13 +113,14 @@ export function ForDevelopers({ id = 'developers', tone = 'white', aside, childr
   })
   return (
     <Band id={id} tone={tone} size="tight">
-      <div ref={box} data-dev>
-        <Folds>
+      <Folds>
+        {before}
+        <div ref={box} data-dev>
           <Fold title={<h2>For developers</h2>} aside={aside} className="[&>div]:max-w-none [&>div]:pr-0">
             {children}
           </Fold>
-        </Folds>
-      </div>
+        </div>
+      </Folds>
     </Band>
   )
 }

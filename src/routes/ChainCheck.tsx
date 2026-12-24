@@ -82,6 +82,7 @@ type Outcome =
 
 type View = { s: 'idle' } | { s: 'loading'; q: string } | { s: 'done'; q: string; outcome: Outcome }
 
+/** Asks for money on Robinhood Chain and Arc, so it is offered as an example on Robinhood Chain only. */
 const OUR_LINK = 'https://a-identity.xyz/api/x402/tools/verify_agent'
 
 type Try = { label: string; q: string; shown?: string }
@@ -115,11 +116,12 @@ const PAGES: Record<PayCheckSlug, { name: string; symbol: string; tokens: readon
     name: 'Arbitrum One',
     symbol: 'USDC',
     tokens: [
-      // Together with the real token these three show the three answers (read 2026-12-24).
+      // Together with the real token these three show the three answers (read 2026-12-24). The
+      // flagged one was ours, and says so: nobody should take it for a stranger we accuse.
       { label: 'An unused address', q: '0x53dbe4d2b0a5f7b0f0f0a1f5a6b0be1d0b3c0b0a' },
-      { label: 'A flagged agent', q: '#1259' },
+      { label: 'Our old agent, flagged', q: '#1259' },
     ],
-    more: [{ label: 'our payment link', q: OUR_LINK }],
+    more: [],
     problem: {
       title: 'Anyone can name a coin USDC',
       text: 'An agent that pays by name can pay in the wrong dollar. So look at two things first: the coin, and who gets the money.',
@@ -170,12 +172,12 @@ const NEXT: Record<Verdict, string> = {
   safe: 'Compare the amount and the address with what you agreed, then pay from your own wallet. The decision is yours.',
   careful: 'Read the reasons and have a person decide. Ask the receiver to confirm the address in a second way before any money moves.',
   dont_pay: 'Stop this payment. Ask the receiver for the right address or link, and check that one here before you pay.',
-  unknown: 'We could not read enough to answer. Wait a minute and check again. Until then you have no answer, and that is not an OK.',
+  unknown: 'We could not read enough to answer. Wait a minute and check again. Until then, treat it like Be careful.',
 }
 
 /** What to do next. It never says more than what was looked at: a real token says nothing about who is paid. */
 function nextOf(r: Result): string {
-  if (r.reasons.some((x) => x.code === 'CHALLENGE_OTHER_CHAIN')) return 'This link asks for payment on another network. Choose that network above and check it there.'
+  if (r.reasons.some((x) => x.code === 'CHALLENGE_OTHER_CHAIN')) return 'We read payment links on Arbitrum One and Robinhood Chain. If this one asks on the other of the two, choose that network above and check it there.'
   if (r.verdict === 'safe' && r.kind === 'token')
     return 'This tells you the coin is the real one. It does not tell you who gets the money. Now check the receiver: paste their address, agent number or payment link.'
   if (r.verdict === 'safe' && r.kind === 'agent')
@@ -292,7 +294,7 @@ function InCodes({ r }: { r: Result }) {
 const TROUBLE: Record<Exclude<Outcome['kind'], 'ok'>, { gate: string; title: string }> = {
   bad_input: { gate: 'Cannot read that', title: 'We cannot read that.' },
   rate_limited: { gate: 'One moment', title: 'Too many checks in a row.' },
-  failed: { gate: 'No answer this time', title: 'No answer this time.' },
+  failed: { gate: SAID.unknown, title: `${SAID.unknown}.` },
 }
 
 function errorText(o: Exclude<Outcome, { kind: 'ok' }>): string {
@@ -366,6 +368,14 @@ function Answer({ slug, view, onRetry, onAgain }: { slug: PayCheckSlug; view: Ex
           <p className="mt-4 text-small text-foreground/80">
             Read live from {named(r.chain.name)}, {ago(r.checkedAt)}.
           </p>
+          {/* Somebody who asks about a receiver they know has to see why the answer is not OK to pay. */}
+          <p className="mt-2 text-small text-foreground/80">
+            This check does not read past payments.{' '}
+            <Link to="/check/algorand" className={link}>
+              The one on Algorand
+            </Link>{' '}
+            does.
+          </p>
         </>
       }
     >
@@ -385,7 +395,7 @@ function Answer({ slug, view, onRetry, onAgain }: { slug: PayCheckSlug; view: Ex
           </>
         }
       >
-        {nextOf(r)}
+        {named(nextOf(r))}
       </NextStep>
       <TheRealOne r={r} />
     </AnswerFloor>
@@ -416,7 +426,7 @@ const RULES: { tone: Tone; label: string; text: (sym: string) => string }[] = [
     text: (sym) =>
       `the coin calls itself ${sym} but is not at the real address. The payment link asks for another coin, or its payment details are not those of the real one. The agent number is on no list. The address is flagged, or belongs to nobody.`,
   },
-  { tone: 'neutral', label: SAID.unknown, text: () => 'we could not read the network or the list of agents, or could not confirm the coin. We never call that an OK.' },
+  { tone: 'neutral', label: SAID.unknown, text: () => 'we could not read the network or the list of agents, or could not confirm the coin. It never counts as an OK.' },
 ]
 
 const curlFor = (slug: PayCheckSlug, q: string) => `curl -sG https://a-identity.xyz/api/${slug}/check \\
@@ -558,7 +568,7 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
             maxLength={500}
             onSubmit={onSubmit}
             busy={busy}
-            placeholder="0x..., #0 or https://..."
+            placeholder="0x... or #0"
           />
           <Networks at={`/check/${slug}`} frontDoor={frontDoor} />
         </CheckStage>
@@ -587,7 +597,8 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
           items={MEANINGS(page.symbol)}
           lede={
             <>
-              When we cannot read enough, we say <span className="font-medium text-foreground">{SAID.unknown}</span>. Never an OK.
+              This page says <span className="font-medium text-foreground">{SAID.safe}</span> instead of OK to pay, because it does not see past payments. When we cannot
+              read enough, we say <span className="font-medium text-foreground">{SAID.unknown}</span>: treat that like Be careful.
             </>
           }
         />
@@ -618,7 +629,7 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
                   for that.
                 </>,
               ]}
-              more={page.more.map((ex) => (
+              more={page.more.length > 0 && page.more.map((ex) => (
                 <Button key={ex.q} type="button" variant="secondary" aria-disabled={busy || undefined} onClick={() => !busy && submit(ex.q)}>
                   {`Try ${ex.label}`}
                 </Button>

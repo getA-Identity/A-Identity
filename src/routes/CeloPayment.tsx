@@ -9,7 +9,7 @@ import {
   type Hex,
 } from 'viem'
 import '../styles/proof.css'
-import { Toggle } from '../components/proof/parts'
+import { Toggle, Waiting } from '../components/proof/parts'
 import { bought, since } from '../components/proof/words'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
@@ -23,10 +23,10 @@ import { Notice } from '../components/site/Notice'
 import { Coin } from '../components/site/Rail'
 import { Tag } from '../components/site/Tag'
 import { Button } from '../components/ui/button'
-import { apiFetch } from '../lib/api'
 import { CHAIN_BY_ID, CHAIN_RPC_URLS, CHAIN_USDC } from '../lib/chains'
 import { ago, short } from '../lib/format'
 import { usePageMeta } from '../lib/head'
+import { isList, isNum, isObj, isStr, maybe, readShape } from '../lib/shape'
 import { cn } from '../lib/utils'
 
 /**
@@ -77,6 +77,16 @@ type Proof = {
   /** Newer backends send the latest outside payments on their own; older ones do not. */
   recentExternal?: Row[]
 }
+
+const isRow = (r: unknown) => isObj(r) && isStr(r.tool) && isNum(r.amountUsd) && maybe(r.tx, isStr) && maybe(r.payer, isStr)
+const isProof = (v: unknown) =>
+  isObj(v) &&
+  isNum(v.totalSettlements) &&
+  isList(v.recent, isRow) &&
+  maybe(v.recentExternal, (l) => isList(l, isRow)) &&
+  maybe(v.payTo, isStr) &&
+  maybe(v.previousPayTo, (l) => isList(l, (a) => isObj(a) && isStr(a.address) && isStr(a.until))) &&
+  maybe(v.retiredPayers, (l) => isList(l, (a) => isObj(a) && isStr(a.address)))
 
 type ChainCheck = 'checking' | 'confirmed' | 'mined' | 'waiting' | 'unreachable' | 'mismatch' | 'unknown'
 
@@ -221,7 +231,7 @@ export default function CeloPayment() {
   usePageMeta({
     title: 'Celo payments, live | A-Identity',
     description:
-      'Every paid A-Identity check on Celo as it arrives: read every 10 seconds, our own payments marked, and each payment from outside compared with the public record.',
+      'Paid A-Identity checks on Celo as they arrive. Our own payments are marked, and each one from outside is compared with the public record.',
     canonical: 'https://a-identity.xyz/celo-payment',
     noindex: true,
   })
@@ -241,7 +251,8 @@ export default function CeloPayment() {
   const asked = useRef<Set<string>>(new Set())
   /** Outside rows whose chain check is still open, asked again on their own timer. */
   const open = useRef<Map<string, { row: Row; recipient: string | null }>>(new Map())
-  const client = useMemo(() => createPublicClient({ transport: http(RPC) }), [])
+  /** Two short tries, so a network that says nothing is reported within half a minute. The timer below asks again. */
+  const client = useMemo(() => createPublicClient({ transport: http(RPC, { timeout: 10_000, retryCount: 1 }) }), [])
 
   const load = useCallback(async () => {
     if (inFlight.current !== null) return
@@ -249,9 +260,7 @@ export default function CeloPayment() {
     seq.current = mine
     inFlight.current = mine
     try {
-      const res = await apiFetch('/api/celo/proof', { retries: 1 })
-      if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
-      const data = (await res.json()) as Proof
+      const data = await readShape<Proof>('/api/celo/proof', isProof)
       if (mine !== seq.current) return
       const outside = Array.isArray(data.recentExternal)
         ? data.recentExternal
@@ -369,7 +378,7 @@ export default function CeloPayment() {
   ) : !proof ? (
     failure ? (
       <>
-        <LiveDot tone="bg-danger" /> Not connected yet
+        <LiveDot tone="bg-[var(--danger-text)]" /> Not connected yet
       </>
     ) : (
       <>
@@ -378,11 +387,11 @@ export default function CeloPayment() {
     )
   ) : failure ? (
     <>
-      <LiveDot tone="bg-warn" /> The last refresh failed, trying again
+      <LiveDot tone="bg-[var(--warn-text)]" /> The last refresh failed, trying again
     </>
   ) : (
     <>
-      <LiveDot tone="bg-ok" /> Live
+      <LiveDot tone="bg-[var(--ok-text)]" /> Live
     </>
   )
 
@@ -494,7 +503,9 @@ export default function CeloPayment() {
           />
 
           {!proof ? (
-            failure ? null : (
+            failure ? (
+              <Waiting>The list of payments gave no answer just now. This page asks again every 10 seconds.</Waiting>
+            ) : (
               <div aria-hidden="true" className="space-y-6">
                 {[0, 1, 2].map((i) => (
                   <div key={i} className="h-6 animate-pulse rounded-full bg-foreground/[0.09] motion-reduce:animate-none" />
@@ -509,9 +520,9 @@ export default function CeloPayment() {
               {onlyOutside ? (
                 hiddenOutside ? (
                   <>
-                    {outsideCount} outside payment{outsideCount === 1 ? ' is' : 's are'} on the list, none among the latest 50. The full list is on the{' '}
+                    {outsideCount} outside payment{outsideCount === 1 ? ' is' : 's are'} on the list, none among the latest 50. How many there are, and what was paid in all, is on the{' '}
                     <Link to="/celo-proof" className={link}>
-                      page with every payment on Celo
+                      page with our numbers on Celo
                     </Link>
                     .
                   </>
@@ -585,7 +596,7 @@ export default function CeloPayment() {
               </p>
               <p className="mt-3">
                 <Link to="/celo-proof" className={link}>
-                  See every payment on Celo
+                  See our numbers on Celo
                 </Link>
               </p>
             </Fold>

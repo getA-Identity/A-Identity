@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2, Lock, ShieldCheck } from 'lucide-react'
 import AppPage from '../../components/app/AppPage'
 import { apiFetch, explainError, readJson } from '../../lib/api'
+import { noteRead } from '../../lib/platformAgents'
 import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { authHeaders, useAuth } from '../../store/auth'
 import { LOGO_PX, logoErrorText, resizeLogoToDataUrl } from '../../components/app/agent/logo-image'
@@ -58,16 +59,21 @@ export default function Profile() {
     let alive = true
     apiFetch('/api/user/profile')
       .then(async (res) => {
-        const data = await readJson<{ profile?: { avatarUrl?: string } | null }>(res)
+        const data = await readJson<{ profile?: { avatarUrl?: string } | null } | null>(res)
         if (!alive) return
-        if (!res.ok) {
-          setError(explainError(res.status))
+        // The server always names the profile, or null for none. Without it "no photo yet" is a guess.
+        const ok = res.ok && data?.profile !== undefined
+        noteRead('profile', ok)
+        if (!ok) {
+          setError('Your photo could not be read. Try again in a moment.')
           return
         }
         setAvatar(data.profile?.avatarUrl ?? null)
       })
       .catch(() => {
-        if (alive) setError(BACKEND_UNREACHABLE)
+        if (!alive) return
+        noteRead('profile', false)
+        setError(BACKEND_UNREACHABLE)
       })
       .finally(() => {
         if (alive) setLoaded(true)

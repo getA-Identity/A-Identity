@@ -41,7 +41,8 @@ export function AgentFacts({ a, className }: { a: MarketAgent; className?: strin
   const lines: [string, ReactNode][] = [
     ['Rating', <Stars key="r" avg={a.feedback?.avg ?? null} count={a.feedback?.count ?? 0} size={13} />],
   ]
-  if (pct != null) lines.push(['All ratings', `${pct}% positive`])
+  // Counted over everyone who rated it. With no client among them it is not a number to show.
+  if (pct != null && (a.feedback?.count ?? 0) > 0) lines.push(['All ratings', `${pct}% positive`])
   if (sold > 0) lines.push(['Sold', String(sold)])
   lines.push(['Score', `${a.reputation ? a.reputation.score : '-'} of 1000`])
   lines.push(['Network', <ChainRow key="c" chains={a.chains ?? [a.chain]} />])

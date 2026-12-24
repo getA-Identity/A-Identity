@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
-import { EASE_ENTER, EASE_GLIDE } from '../../lib/motion'
+import { animate, motion, useMotionValue, useTransform } from 'framer-motion'
+import { EASE_ENTER, EASE_GLIDE, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { OwlSwitch, type OwlPose } from './Owl'
 import { Coin } from './Rail'
@@ -30,7 +30,7 @@ const SHOW: Record<GateState, { pose: OwlPose; tone: RingTone; words: string; li
   careful: { pose: 'careful', tone: 'careful', words: 'Be careful', lit: 'text-[#fbbf24]' },
   stop: { pose: 'stop', tone: 'stop', words: "Don't pay", lit: 'text-[#ff8f8f]' },
   unknown: { pose: 'thinking', tone: 'violet', words: 'Not enough history yet', lit: 'text-cream' },
-  error: { pose: 'resting', tone: 'violet', words: 'No answer this time', lit: 'text-cream/85' },
+  error: { pose: 'resting', tone: 'violet', words: 'Could not check', lit: 'text-cream/85' },
   seen: { pose: 'neutral', tone: 'violet', words: 'In the public record', lit: 'text-cream' },
 }
 const POSES: readonly OwlPose[] = ['neutral', 'down', 'ok', 'careful', 'stop', 'thinking', 'resting']

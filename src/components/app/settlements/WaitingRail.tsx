@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { EASE_ENTER, EASE_GLIDE } from '../../../lib/motion'
 import { Coin, Rail } from '../../site/Rail'
+import { digits, usdc } from '../money'
 
 /**
  * The payments that wait for a person, as tokens standing in line on the rail. The oldest is in
@@ -18,6 +19,7 @@ export default function WaitingRail({
   prepared,
   unconfirmed,
   loading,
+  unread = false,
 }: {
   waiting: readonly { id: string; amount: number }[]
   /** Approved and not sent yet. */
@@ -25,6 +27,8 @@ export default function WaitingRail({
   /** Sent, with no receipt yet. */
   unconfirmed: number
   loading: boolean
+  /** The list did not come back, so nobody can say that nothing waits. */
+  unread?: boolean
 }) {
   const reduced = useReducedMotion() ?? false
   const n = waiting.length
@@ -33,11 +37,11 @@ export default function WaitingRail({
   return (
     <section aria-label="Waiting for you" className="tone tone-violet flex h-full min-h-[340px] flex-col overflow-hidden rounded-panel">
       <div className="px-6 pt-6 sm:px-8 sm:pt-8" aria-live="polite">
-        <h2 className="text-title font-semibold">
-          {loading ? 'Reading your payments' : n === 0 ? 'Nothing waits for you.' : n === 1 ? '1 payment waits for you.' : `${n} payments wait for you.`}
+        <h2 className="text-title font-semibold [text-wrap:balance]">
+          {loading ? 'Reading your payments' : unread ? 'We could not see what waits.' : n === 0 ? 'Nothing waits for you.' : n === 1 ? '1 payment waits for you.' : `${n} payments wait for you.`}
         </h2>
         {!loading && (
-          <p className="mt-2 text-body text-foreground/90">{n === 0 ? 'A payment above a limit stops here first.' : `${total.toFixed(2)} USDC, not sent before you say yes.`}</p>
+          <p className="mt-2 text-body text-foreground/90">{unread ? 'The list of payments did not come back. A payment that needs your yes still waits for it.' : n === 0 ? 'A payment above a limit stops here first.' : `${usdc(total)}, not sent before you say yes.`}</p>
         )}
         {prepared > 0 && (
           <p className="mt-1.5 text-small text-foreground/90">
@@ -62,7 +66,7 @@ export default function WaitingRail({
               transition={{ duration: 0.6, ease: EASE_ENTER }}
               className="flex min-w-0 flex-col items-center gap-2"
             >
-              <span className="text-small font-medium tabular-nums">{w.amount < 0.01 ? w.amount.toFixed(4) : w.amount.toFixed(2)}</span>
+              <span className="text-small font-medium tabular-nums">{digits(w.amount)}</span>
               <motion.span className="-mb-[3px] block max-w-full" exit={reduced ? undefined : { rotate: 900, transition: { duration: 0.9, ease: EASE_GLIDE } }}>
                 <Coin size={SIZE} eager className="h-auto max-w-full" />
               </motion.span>

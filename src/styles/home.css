@@ -35,6 +35,12 @@
   @media (min-width: 640px) and (max-width: 1023px) {
     .gate-scene-coin { width: 92px; height: 92px; }
   }
+  /* The gate stands in the middle here, so each payment stands in the middle of its own column:
+     the second one right under the ring. */
+  @media (max-width: 1023px) {
+    .gate-scene-coin, .gate-scene-label > span { margin-inline: auto; }
+    .gate-scene-label { text-align: center; }
+  }
 
   @media (min-width: 1024px) {
     .hero {
@@ -85,8 +91,9 @@
      An ink room with one rail running through it. The six objects stand on the rail; the token
      rolls along it and brings the light with it. From 1024 px the room holds still while the
      page is scrolled and the rail moves past, half a frame per stop, so two stops are always
-     whole and always on the grid. On a phone it is a row to swipe. With reduced motion it is
-     two plain rows of three. */
+     whole and always on the grid. The rail moves faster than the page, or the six stops would
+     take more than four screens; a stop still gets 300 px of scrolling at the least. On a phone it
+     is a row to swipe. With reduced motion it is two plain rows of three. */
   .story { --stop: min(84vw, 380px); position: relative; padding-block: var(--band) calc(var(--band) * 0.6); overflow-x: clip; }
   .story-view { position: relative; }
   .story-intro { padding-inline: var(--gutter); }
@@ -117,7 +124,7 @@
       --names: 104px;
       --half: calc((min(100vw - 2 * var(--gutter), var(--frame)) - var(--gap)) / 2);
       --step: calc(var(--half) + var(--gap));
-      height: calc(100svh + 5 * var(--step));
+      height: calc(100svh + max(2.9 * var(--step), 1500px));
       padding: 0;
     }
     .story-view { position: sticky; top: 0; height: 100svh; overflow: clip; }
@@ -144,7 +151,7 @@
   @media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
     .story { padding-bottom: 0; }
     .story-view { max-width: calc(var(--frame) + 2 * var(--gutter)); margin-inline: auto; }
-    .story-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 72px var(--gap); overflow: visible; }
+    .story-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 72px var(--gap); margin-top: var(--head); overflow: visible; }
     .story-stop { position: relative; width: auto; padding-bottom: 20px; }
     .story-stop::after {
       content: '';

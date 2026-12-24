@@ -8,6 +8,7 @@ import { Button } from '../ui/button'
 import MoodPicker from './MoodPicker'
 import { Coin } from './Rail'
 import { useGlide } from './useGlide'
+import { openFeedback } from '../../lib/feedback'
 import { MENU_MAIN, MENU_MORE, SOCIALS, type NavLink } from '../../lib/brand'
 
 /**
@@ -26,7 +27,24 @@ const SOCIAL = [
 const ring = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
 
 function Small({ link, onFollow }: { link: NavLink; onFollow: () => void }) {
-  const cls = `inline-flex min-h-10 items-center gap-1 rounded-md pr-2 text-[15px] text-foreground/75 transition-colors duration-150 hover:text-foreground md:min-h-[34px] ${ring}`
+  // Close together for a mouse in a wide window, a full 44 px for a finger at any width.
+  const cls = `inline-flex min-h-11 min-w-11 items-center gap-1 rounded-md pr-2 text-[15px] text-foreground/75 transition-colors duration-150 hover:text-foreground md:pointer-fine:min-h-[34px] ${ring}`
+  if (link.feedback)
+    return (
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => {
+          // The menu closes under the dialog and takes this line with it, so the focus goes back
+          // to the button that opens the menu.
+          onFollow()
+          openFeedback(document.querySelector<HTMLElement>('[aria-controls="site-menu"]'))
+        }}
+        className={`cursor-pointer ${cls}`}
+      >
+        {link.label}
+      </button>
+    )
   return link.external ? (
     <a href={link.href} target="_blank" rel="noopener noreferrer" className={cls}>
       {link.label} <ArrowUpRight size={14} aria-hidden="true" className="text-foreground/45" />
@@ -40,7 +58,7 @@ function Small({ link, onFollow }: { link: NavLink; onFollow: () => void }) {
 
 export default function SiteMenu({ onFollow }: { onFollow: () => void }) {
   const { pathname } = useLocation()
-  const { row, light, follow } = useGlide<HTMLUListElement>(pathname)
+  const { row, light, follow } = useGlide<HTMLUListElement, HTMLLIElement>(pathname)
 
   return (
     <div className="bar-menu no-scrollbar">
@@ -48,7 +66,7 @@ export default function SiteMenu({ onFollow }: { onFollow: () => void }) {
         <div className="grid gap-x-6 md:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-x-8">
           <nav aria-label="Pages">
             <ul ref={row} className="relative" {...follow}>
-              <span ref={light} aria-hidden="true" className="glide !rounded-[18px]" />
+              <li ref={light} aria-hidden="true" className="glide !rounded-[18px]" />
               {MENU_MAIN.map((l) => (
                 <li key={l.label}>
                   <Link
@@ -88,7 +106,7 @@ export default function SiteMenu({ onFollow }: { onFollow: () => void }) {
                 <h2 className="text-sm font-medium text-foreground/65">{g.label}</h2>
                 <ul className="mt-1">
                   {g.items.map((l) => (
-                    <li key={l.label}>
+                    <li key={l.label} className={l.feedback ? 'md:hidden' : undefined}>
                       <Small link={l} onFollow={onFollow} />
                     </li>
                   ))}
@@ -103,7 +121,7 @@ export default function SiteMenu({ onFollow }: { onFollow: () => void }) {
           <span className="flex items-center">
             <MoodPicker className="-ml-0.5" />
             {/* Between a phone and a wide window the bar has no room for it. */}
-            <Link to="/login" onClick={onFollow} className="bar-link max-md:hidden min-[1120px]:hidden">
+            <Link to="/login" onClick={onFollow} className="bar-link max-md:hidden min-[1120px]:hidden pointer-coarse:min-h-11">
               Sign in
             </Link>
           </span>
@@ -115,7 +133,7 @@ export default function SiteMenu({ onFollow }: { onFollow: () => void }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={label}
-                className={`grid h-11 w-10 place-items-center rounded-full text-foreground/65 transition-colors duration-150 hover:text-foreground ${ring}`}
+                className={`grid h-11 w-10 place-items-center pointer-coarse:w-11 rounded-full text-foreground/65 transition-colors duration-150 hover:text-foreground ${ring}`}
               >
                 <Icon size={17} />
               </a>

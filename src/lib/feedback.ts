@@ -107,6 +107,33 @@ export function feedbackMailto(draft: FeedbackDraft): string {
 }
 
 /**
+ * The dialog lives in the widget, outside the pages. A line in the menu or in the footer opens it
+ * from here and says what takes the focus when it closes.
+ */
+type Opener = (back: HTMLElement | null) => void
+let opener: Opener | null = null
+
+export function openFeedback(back: HTMLElement | null): void {
+  opener?.(back)
+}
+
+/** For the widget alone, which is mounted once. Returns how to stop listening. */
+export function onOpenFeedback(open: Opener): () => void {
+  opener = open
+  return () => {
+    if (opener === open) opener = null
+  }
+}
+
+/**
+ * On a phone the button would lie on the ends of the lines, so on the public pages it floats from
+ * 768 px up only. The console has no footer to hold it and keeps it at every width.
+ */
+export function feedbackFloatsOnPhones(pathname: string): boolean {
+  return pathname === '/app' || pathname.startsWith('/app/')
+}
+
+/**
  * Pages where the corner button stays away. The deck is presented full screen, live, and the
  * button would sit on every slide. The sign-in page has one thing to do.
  */

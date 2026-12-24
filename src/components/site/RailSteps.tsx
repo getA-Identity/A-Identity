@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Check } from 'lucide-react'
-import { EASE_GLIDE } from '../../lib/motion'
+import { EASE_GLIDE, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { Coin } from './Rail'
 

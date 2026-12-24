@@ -26,7 +26,7 @@ import { CHAINS, CHAIN_BY_ID, type ChainId } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
 import { short } from '../lib/format'
 import { gradeOf } from '../lib/reputation-bands'
-import { readPayee, getLeaderboard, type AgentIdentity, type Reputation, type FeedAgent } from '../lib/mcp-client'
+import { readPayee, getRanking, type AgentIdentity, type Reputation, type RankedAgent } from '../lib/mcp-client'
 import { adverseRecordOf, emptyReadMessage, NO_VERDICT_NOTE, previewVerdict, rosterVerdict, type RecordRead } from '../lib/trust-preview'
 import { cn } from '../lib/utils'
 import { track } from '../lib/analytics'
@@ -38,7 +38,7 @@ import { track } from '../lib/analytics'
  * two reads run and then says what they came to. Under it stand the reasons, four live reads, and
  * then the score, as a length of rail. A lookup starts by itself with the agent in ?q=, or with
  * one of ours, and says that it is an example, so the page is never an empty form. Below are the
- * agents with the highest score and the guardrail's own numbers.
+ * agents with a payment behind them, by score, and the guardrail's own numbers.
  */
 
 /** The agent the page opens with: Meridian on Arc testnet, one of our own. */
@@ -230,10 +230,10 @@ function ScoreFloor({ reputation, verdict, recordRead }: { reputation: Reputatio
   )
 }
 
-function BoardRow({ a, place, active, onPick }: { a: FeedAgent; place: number; active: boolean; onPick: (q: string) => void }) {
+function BoardRow({ a, place, active, onPick }: { a: RankedAgent; place: number; active: boolean; onPick: (q: string) => void }) {
   const s = a.reputation?.score ?? 0
   const v = rosterVerdict(s, a.kya)
-  // The list does not carry what a record holds against an agent, so under 200 it says nothing:
+  // Under 200 the score alone cannot tell careful from stop, so the list gives no answer there:
   // pressing the row runs the full read.
   const answer = v ? answerOf(v, 'record') : null
   return (
@@ -266,9 +266,7 @@ function BoardRow({ a, place, active, onPick }: { a: FeedAgent; place: number; a
           {s}
         </span>
         <span className="col-span-2 row-start-3 text-small lg:col-span-1 lg:row-start-auto lg:pl-3">
-          <span className={cn('font-medium', answer ? answer.tone : 'text-foreground/80')}>{answer ? answer.words : 'Open to check'}</span>
-          {/* Shown only for agents whose owner published their badge; the rest say nothing here. */}
-          {a.guardrails?.published && <span className="block text-foreground/80">Limits: {a.guardrails.label ?? a.guardrails.level}</span>}
+          <span className={cn('font-medium', answer ? answer.tone : 'text-foreground/80')}>{answer ? answer.words : 'Press to look it up'}</span>
         </span>
       </button>
     </li>
@@ -277,7 +275,7 @@ function BoardRow({ a, place, active, onPick }: { a: FeedAgent; place: number; a
 
 export default function Explorer() {
   usePageMeta({
-    title: `Look up an agent · ${APP_NAME}`,
+    title: `Look up an agent | ${APP_NAME}`,
     description:
       'Look up an AI agent by its number or its address. See who holds it, whether it proved its wallet, how it has behaved, and whether to pay it. Read live, free, no account.',
     canonical: 'https://a-identity.xyz/explorer',
@@ -292,7 +290,7 @@ export default function Explorer() {
   const [reputation, setReputation] = useState<Reputation | null>(null)
   const [recordRead, setRecordRead] = useState<RecordRead>('no-record')
   const [shown, setShown] = useState('')
-  const [board, setBoard] = useState<FeedAgent[]>([])
+  const [board, setBoard] = useState<RankedAgent[]>([])
   const [boardLoading, setBoardLoading] = useState(true)
   /** The newest lookup. A slower, older one must not put its answer over it. */
   const turn = useRef(0)
@@ -324,8 +322,16 @@ export default function Explorer() {
   }, [initialQ])
 
   useEffect(() => {
-    void getLeaderboard().then((r) => {
-      if (r.ok) setBoard(r.data.filter((a) => (a.reputation?.score ?? 0) > 0).slice(0, 12))
+    void getRanking().then((r) => {
+      // Anybody can add an agent and give it any name. Only one with a payment that arrived stands here,
+      // so a name somebody typed never looks like a customer of ours.
+      if (r.ok)
+        setBoard(
+          r.data
+            .filter((a) => (a.reputation?.settledOnchain ?? 0) > 0)
+            .sort((x, y) => (y.reputation?.score ?? 0) - (x.reputation?.score ?? 0))
+            .slice(0, 12),
+        )
       setBoardLoading(false)
     })
   }, [])
@@ -357,7 +363,7 @@ export default function Explorer() {
     setQuery(q)
     void lookup(q, true)
   }
-  const row = (a: FeedAgent, i: number) => <BoardRow key={a.id} a={a} place={i + 1} active={activeKey != null && (a.onchainAgentId === activeKey || a.id === activeKey)} onPick={pick} />
+  const row = (a: RankedAgent, i: number) => <BoardRow key={a.id} a={a} place={i + 1} active={activeKey != null && (a.onchainAgentId === activeKey || a.id === activeKey)} onPick={pick} />
 
   return (
     <ThemeScope className="min-h-screen">
@@ -424,11 +430,15 @@ export default function Explorer() {
               </div>
               <Folds>
                 <Fold title="Does the amount matter?" size="sm">
-                  It does, and this page does not ask for one. The paid check{' '}
-                  <Link to="/check/algorand" className={link}>
-                    Should I pay this AI agent?
+                  It does, and this page does not ask for one. The paid check takes your amount into account. See the prices{' '}
+                  <Link to="/arc#pay" className={link}>
+                    on Arc
                   </Link>{' '}
-                  takes your amount into account.
+                  or{' '}
+                  <Link to="/check/algorand" className={link}>
+                    on Algorand
+                  </Link>
+                  . They cost less on Arc.
                 </Fold>
                 <Fold title="For developers" size="sm">
                   <div data-dev="" className="space-y-3 [overflow-wrap:anywhere]">
@@ -462,10 +472,10 @@ export default function Explorer() {
 
         {(boardLoading || board.length > 0) && (
           <Band tone="white">
-            <BandHead title="Highest scores." lede="The longer the line, the more real history an agent has with us. Press one to look it up." />
+            <BandHead title="Agents with payments on record, by score." lede="The score comes from our own record of payments that went through, test money included. Press one to look it up." />
             {board.length === 0 ? (
               <ul aria-hidden="true" className="border-t border-border">
-                {[0, 1, 2, 3, 4, 5].map((i) => (
+                {[0, 1, 2, 3].map((i) => (
                   <li key={i} className="flex min-h-[84px] items-center gap-4 border-b border-border">
                     <span className="h-11 w-11 animate-pulse rounded-full bg-foreground/[0.08] motion-reduce:animate-none" />
                     <span className="h-5 w-40 animate-pulse rounded-full bg-foreground/[0.08] motion-reduce:animate-none" />
@@ -493,7 +503,7 @@ export default function Explorer() {
                 'A bank account or a card shop.',
                 <>
                   A plain address, a coin or a payment link.{' '}
-                  <Link to="/check" className={link}>
+                  <Link to="/check" className={cn(link, '-my-3 inline-flex min-h-11 items-center')}>
                     Check it here
                   </Link>
                   , free and without an account.

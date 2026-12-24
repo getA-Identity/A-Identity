@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { usePageMeta } from '../lib/head'
+import { useReducedMotion } from '../lib/motion'
 
 /**
  * The pitch deck: the final Demo Day deck (A-Identity, Final, 13 November 2026), eleven slides on a
@@ -283,7 +284,7 @@ function LiveDeck() {
 
 export default function Deck() {
   usePageMeta({
-    title: 'A-Identity · Pitch Deck',
+    title: 'Pitch deck | A-Identity',
     description: 'Verify before AI agents pay: A-Identity checks who an AI agent is about to pay and enforces spend limits before money moves.',
     noindex: true,
   })

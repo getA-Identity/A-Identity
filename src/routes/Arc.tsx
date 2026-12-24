@@ -15,12 +15,13 @@ import { Ring } from '../components/site/Ring'
 import { Block, Shelf } from '../components/site/Shelf'
 import StopsNav, { type PageStop } from '../components/site/StopsNav'
 import ThemeScope from '../components/ThemeScope'
+import ChainLogo from '../components/app/ChainLogo'
 import { Button } from '../components/ui/button'
 import { DisplayHeading, Lede } from '../components/ui/display'
 import { CHAIN_BY_ID } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
 import { sumPaidChecks, type ByNetwork, type PaidChecks } from '../lib/paidChecks'
-import { getJson } from '../lib/rail'
+import { isList, isNum, isObj, isStr, maybe, readShape } from '../lib/shape'
 import '../styles/arc.css'
 
 /**
@@ -46,8 +47,20 @@ type Artifact = { kind: string; label: string; txHash: string; blockNumber?: num
 type Live = { reachable: boolean; blockNumber?: string; matchesLedger?: boolean }
 type ProofNetwork = { chain: string; status: string; agent?: { tokenId: string; owner?: string }; artifactsLinked: Artifact[]; live?: Live }
 type ProofRail = { networks: ProofNetwork[] }
-type GatewayStatus = { prices?: Record<string, number> }
-type DirectStatus = { configured?: boolean; price?: { settlementFeeUsd: number } }
+type PaidLog = { byNetwork: ByNetwork }
+type GatewayStatus = { prices: Record<string, number> }
+type DirectStatus = { price: { settlementFeeUsd: number } }
+
+/** How long after a failed read the page asks again. */
+const AGAIN_MS = 30_000
+
+const isProofRail = (v: unknown) =>
+  isObj(v) &&
+  isList(v.networks, (n) => isObj(n) && isList(n.artifactsLinked, (a) => isObj(a) && isStr(a.kind) && isStr(a.label) && isStr(a.txHash)) && maybe(n.agent, isObj) && maybe(n.live, isObj)) &&
+  (v.networks as { chain?: unknown }[]).some((n) => n.chain === ARC.id)
+const isPaidLog = (v: unknown) => isObj(v) && isObj(v.byNetwork) && Object.values(v.byNetwork).every((n) => isObj(n) && isNum(n.count) && isNum(n.usd))
+const isGatewayStatus = (v: unknown) => isObj(v) && isObj(v.prices) && isNum(v.prices.risk_check) && Object.values(v.prices).every(isNum)
+const isDirectStatus = (v: unknown) => isObj(v) && v.configured === true && isObj(v.price) && isNum(v.price.settlementFeeUsd)
 
 /** Our agent on Arc Mainnet, by its CAIP id, so the read cannot land on another chain. */
 const MAINNET_AGENT = `${NETWORK}:8004/0`
@@ -99,37 +112,44 @@ function useArcData() {
 
   useEffect(() => {
     let alive = true
-    const miss = (what: 'proof' | 'checks' | 'gateway' | 'direct') => setFailed((f) => ({ ...f, [what]: true }))
-    void getJson<ProofRail>('/api/proof/arc').then((r) => {
-      if (!alive) return
-      const net = r?.networks.find((n) => n.chain === ARC.id) ?? null
-      if (net) setProof(net)
-      else miss('proof')
-    })
+    const timers = new Set<number>()
+    // Each read stands alone. One that failed is asked again until it answers, and its answer
+    // then takes the place of the words that said there was none.
+    const ask = <T,>(what: keyof typeof failed, read: () => Promise<T>, keep: (value: T) => void) => {
+      const go = () => {
+        read()
+          .then((value) => {
+            if (!alive) return
+            keep(value)
+            setFailed((f) => (f[what] ? { ...f, [what]: false } : f))
+          })
+          .catch(() => {
+            if (!alive) return
+            setFailed((f) => ({ ...f, [what]: true }))
+            const id = window.setTimeout(() => {
+              timers.delete(id)
+              go()
+            }, AGAIN_MS)
+            timers.add(id)
+          })
+      }
+      go()
+    }
+    ask('proof', () => readShape<ProofRail>('/api/proof/arc', isProofRail), (r) => setProof(r.networks.find((n) => n.chain === ARC.id) ?? null))
     // Paid checks on Arc Mainnet from BOTH rails, each read from its own ledger and
     // summed only for this one network, never across chains. /proof/arc sums the same
-    // two ledgers with the same helper, so the two pages report the same payments.
-    void Promise.all([
-      getJson<{ byNetwork?: ByNetwork }>('/api/x402/gateway/proof'),
-      getJson<{ byNetwork?: ByNetwork }>('/api/facilitator/proof'),
-    ]).then(([gateway, direct]) => {
-      if (!alive) return
-      const sum = sumPaidChecks([gateway, direct], new Set([NETWORK]))
-      if (sum) setPaidChecks(sum)
-      else miss('checks')
-    })
-    void getJson<GatewayStatus>('/api/x402/gateway/status').then((s) => {
-      if (!alive) return
-      if (s?.prices) setGatewayPrices(s.prices)
-      else miss('gateway')
-    })
-    void getJson<DirectStatus>(`/api/facilitator/status?network=${NETWORK}`).then((s) => {
-      if (!alive) return
-      if (s?.configured && s.price) setDirectFee(s.price.settlementFeeUsd)
-      else miss('direct')
-    })
+    // two ledgers with the same helper, so the two pages report the same payments. One
+    // ledger alone would be a smaller number with nothing to say so, so both have to answer.
+    ask(
+      'checks',
+      () => Promise.all([readShape<PaidLog>('/api/x402/gateway/proof', isPaidLog), readShape<PaidLog>('/api/facilitator/proof', isPaidLog)]),
+      (logs) => setPaidChecks(sumPaidChecks(logs, new Set([NETWORK]))),
+    )
+    ask('gateway', () => readShape<GatewayStatus>('/api/x402/gateway/status', isGatewayStatus), (s) => setGatewayPrices(s.prices))
+    ask('direct', () => readShape<DirectStatus>(`/api/facilitator/status?network=${NETWORK}`, isDirectStatus), (s) => setDirectFee(s.price.settlementFeeUsd))
     return () => {
       alive = false
+      timers.forEach((id) => window.clearTimeout(id))
     }
   }, [])
 
@@ -206,6 +226,9 @@ function AgentWindow({ proof, failed }: { proof: ProofNetwork | null; failed: bo
   )
 }
 
+/** The list has answered or failed: a receipt that is not there now is not on its way. */
+const settled = (proof: ProofNetwork | null, failed: boolean) => failed || proof !== null
+
 function WhatRuns({ proof, paidChecks, failed }: { proof: ProofNetwork | null; paidChecks: PaidChecks | null; failed: { proof: boolean; checks: boolean } }) {
   // One sentence on who paid, so our own test payments are never read as demand. It names the
   // row for a screen reader; the three blocks say the same with one number each.
@@ -213,13 +236,14 @@ function WhatRuns({ proof, paidChecks, failed }: { proof: ProofNetwork | null; p
     ? `checks paid with real money: ${paidChecks.split.internal} from our own wallets, ${paidChecks.split.external} from other wallets`
     : 'checks paid with real money'
   const one = receipt(proof, 'settlement', /Gateway/)
+  const listRead = settled(proof, failed.proof)
   // A log that does not say who paid leaves the split unknown, and unknown is not zero.
   const part = (n: number | undefined) => (paidChecks ? (n ?? <span className="text-title">Not known</span>) : failed.checks ? <span className="text-title">Not read</span> : null)
   const figures: Figure[] = [
     {
       value: paidChecks ? paidChecks.count : failed.checks ? <span className="text-title">No answer just now</span> : null,
       label: 'checks paid with real money',
-      note: one?.explorerUrl ? 'Open one receipt' : failed.proof ? 'See the full list' : 'Reading a receipt',
+      note: one?.explorerUrl ? 'Open one receipt' : listRead ? 'See the full list' : 'Reading a receipt',
       href: one?.explorerUrl ?? '/proof/arc',
       tone: 'accent',
     },
@@ -237,15 +261,15 @@ function WhatRuns({ proof, paidChecks, failed }: { proof: ProofNetwork | null; p
       <div className="mt-[var(--head)]">
         <Shelf cols={3} label="What is on Arc's public record" from="right" className="md:grid-cols-3">
           <Block tone="ink" height="tall" object="agent" title="A public ID" text="Our agent is #0, the first entry in this public list of agents. We added it the day Arc opened.">
-            <Receipt artifact={receipt(proof, 'mint')} label="See the entry" failed={failed.proof} />
+            <Receipt artifact={receipt(proof, 'mint')} label="See the entry" failed={listRead} />
           </Block>
-          <Block tone="ink" height="tall" object="record" title="A public score" text="We wrote our agent's score where anyone can look it up, so nobody has to take our word for it.">
-            <Receipt artifact={receipt(proof, 'attestation')} label="See the score" failed={failed.proof} />
+          <Block tone="ink" height="tall" object="record" title="A public score" text="We wrote 60 of 1000 for our own agent. That counts its registration, not how it behaved. Anyone can look it up.">
+            <Receipt artifact={receipt(proof, 'attestation')} label="See the score" failed={listRead} />
           </Block>
           <Block tone="ink" height="tall" object="safe" title="A vault that held" text="A locked box for real USDC, at most $1 a day. It paid, and it refused too large a payment. Retired 11 November 2026.">
             <div className="flex flex-wrap gap-x-5">
-              <Receipt artifact={receipt(proof, 'settlement', /vault/i)} label="A payment" failed={failed.proof} />
-              <Receipt artifact={receipt(proof, 'settlement', /refused by the contract/i)} label="A refusal" failed={failed.proof} />
+              <Receipt artifact={receipt(proof, 'settlement', /vault/i)} label="A payment" failed={listRead} />
+              <Receipt artifact={receipt(proof, 'settlement', /refused by the contract/i)} label="A refusal" failed={listRead} />
             </div>
           </Block>
         </Shelf>
@@ -277,7 +301,7 @@ function Longer({ proof, failed }: { proof: ProofNetwork | null; failed: boolean
           On 2026-11-11 the founder emptied the vault and it is retired. Its owner is our former wallet, an address we stopped using that day, and a vault cannot be handed to a new owner.
         </p>
         <p className="mt-2 text-foreground">
-          <Receipt artifact={receipt(proof, 'deploy')} label="See where it was set up" failed={failed} />
+          <Receipt artifact={receipt(proof, 'deploy')} label="See where it was set up" failed={settled(proof, failed)} />
         </p>
       </Fold>
       <div data-dev>
@@ -302,7 +326,7 @@ function Longer({ proof, failed }: { proof: ProofNetwork | null; failed: boolean
             The daily cap was enforced by the contract on chain. On launch day a payment over the limit came back as AboveAutoApprove in simulation, with nothing broadcast. On 2026-11-01 a 0.50 payment was mined and the contract reverted it on chain with the same error (tx 0x134de0b2...). The contract has no owner transfer.
           </p>
           <p className="mt-1 text-foreground">
-            <Receipt artifact={receipt(proof, 'deploy')} label="The deploy" digits={10} failed={failed} />
+            <Receipt artifact={receipt(proof, 'deploy')} label="The deploy" digits={10} failed={settled(proof, failed)} />
           </p>
           <h3 className={DEV_HEAD}>Reading the explorer from a script</h3>
           <p className="mt-2">Arc's public explorer opens in a browser with no sign-in. Only its JSON API turns scripts away with a bot check.</p>
@@ -336,8 +360,8 @@ export default function Arc() {
           tone="lilac"
           above={
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
-              {/* The pale plate is there only on a dark ground, where the mark would be lost. */}
-              <img src="/chains/arc.svg" width={28} height={28} alt="" aria-hidden="true" className="h-7 w-7 rounded-lg bg-disc" />
+              {/* The mark is dark, and the stage is dark in more sets than the night ones: it always stands on its white disc. */}
+              <ChainLogo id="arc" size={28} />
               Arc
               <span className="font-normal text-foreground/75">with real money since 16 September 2026</span>
             </span>
@@ -377,7 +401,13 @@ export default function Arc() {
           <ul className="shelf lg:grid-cols-12" aria-label="How to add it">
             <li className="min-w-0 pb-[var(--head)] lg:col-span-5">
               <DisplayHeading>Add it to your agent.</DisplayHeading>
-              <Lede className="mt-4">One line lets Claude ask us for free. Cursor and other agents use the same address. When money is about to move, the agent can buy the full answer.</Lede>
+              <Lede className="mt-4">
+                One line lets Claude look up an agent for free, when you ask it to. Cursor and other agents use the same address. To ask before every payment,{' '}
+                <Link to="/how-it-works#begin" className="font-medium underline underline-offset-4 hover:no-underline">
+                  use our package
+                </Link>
+                .
+              </Lede>
             </li>
             <li className="min-w-0 self-end lg:col-span-7">
               <CodeBlock stands title="Paste this line to add it to Claude" note="The free checks work right away" code={MCP_COMMAND} className="rise" />

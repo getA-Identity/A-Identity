@@ -86,7 +86,7 @@ const groupOf = (g: Group): Section => ({
   entries: g.items.map((item) => ({ id: faqSlug(item.q), q: item.q, body: <Answer item={item} />, text: `${item.q} ${plainAnswer(item)}`.toLowerCase() })),
 })
 
-/** The home page's own five come second; what developers ask comes last, after everything the others came for. */
+/** The home page's own questions come second; what developers ask comes last, after everything the others came for. */
 const SECTIONS: readonly Section[] = [
   ...GROUPS.slice(0, 1).map(groupOf),
   {
@@ -285,22 +285,19 @@ export default function Faq() {
           </Band>
         )}
 
-        {floors.map(({ section: s, here, tone }) => {
-          const ink = s.id === INK
-          return (
-            <Band key={s.id} id={s.id} tone={tone} className={here === 0 ? 'hidden' : undefined}>
-              <div data-dev={s.dev || undefined}>
-              <Split title={s.title} lede={searching ? `${here} of ${s.entries.length}` : say(s.entries.length)}>
-                <Folds>
-                  {s.entries.map((e, i) => (
-                    <Question key={e.id} entry={e} hit={hits.has(e.id)} words={words} large={ink} i={i} open={e === SECTIONS[0].entries[0]} />
-                  ))}
-                </Folds>
-              </Split>
-              </div>
-            </Band>
-          )
-        })}
+        {floors.map(({ section: s, here, tone }) => (
+          <Band key={s.id} id={s.id} tone={tone} className={here === 0 ? 'hidden' : undefined}>
+            <div data-dev={s.dev || undefined}>
+            <Split title={s.title} lede={searching ? `${here} of ${s.entries.length}` : say(s.entries.length)}>
+              <Folds>
+                {s.entries.map((e, i) => (
+                  <Question key={e.id} entry={e} hit={hits.has(e.id)} words={words} i={i} open={e === SECTIONS[0].entries[0]} />
+                ))}
+              </Folds>
+            </Split>
+            </div>
+          </Band>
+        ))}
 
         {/* The close: six questions that should have an answer before money moves. */}
         <Band id="principle" stand label={PRINCIPLE.title}>
@@ -308,9 +305,9 @@ export default function Faq() {
           <Shelf cols={3} from="right" label={PRINCIPLE.intro}>
             {PRINCIPLE.questions.map((q) => (
               <li key={q}>
-                <div className="asked rise tone tone-lilac flex h-full items-center justify-between gap-6 rounded-t-panel p-6 sm:min-h-[240px] sm:flex-col sm:items-start sm:p-8">
+                <div className="asked rise tone tone-lilac flex h-full items-center justify-between gap-6 rounded-t-panel p-6 sm:min-h-[260px] sm:flex-col sm:items-start sm:px-8 sm:pb-0 sm:pt-8">
                   <h3 className="max-w-[16ch] text-title font-semibold [text-wrap:balance]">{q}</h3>
-                  <Ring whole sizes="112px" className="w-20 shrink-0 sm:w-28">
+                  <Ring whole sizes="112px" className="w-20 shrink-0 sm:w-28 sm:self-center">
                     <span className="asked-token block">
                       <Coin size={112} className="h-full w-full" />
                     </span>
@@ -355,10 +352,10 @@ function Marked({ text, words }: { text: string; words: readonly string[] }) {
 }
 
 /** One line that opens. The very first one is open from the start, so that a visitor sees what an answer looks like. */
-function Question({ entry, hit, words, large, i, open }: { entry: Entry; hit: boolean; words: readonly string[]; large: boolean; i: number; open: boolean }) {
+function Question({ entry, hit, words, i, open }: { entry: Entry; hit: boolean; words: readonly string[]; i: number; open: boolean }) {
   return (
     <div data-hit={hit && words.length > 0 ? 'yes' : undefined} className={cn('rise', !hit && 'hidden')} style={nth(Math.min(i, 5))}>
-      <Fold id={entry.id} open={open || undefined} size={large ? 'default' : 'sm'} title={<Marked text={entry.q} words={words} />}>
+      <Fold id={entry.id} open={open || undefined} size="sm" title={<Marked text={entry.q} words={words} />}>
         {entry.body}
       </Fold>
     </div>

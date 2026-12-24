@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Github } from 'lucide-react'
-import { animate, motion, useInView, useMotionValue, useReducedMotion } from 'framer-motion'
+import { animate, motion, useInView, useMotionValue } from 'framer-motion'
 import { Lockup } from '../brand/Logo'
 import DiscordIcon from '../icons/DiscordIcon'
 import XIcon from '../icons/XIcon'
@@ -12,9 +12,10 @@ import { Coin, Rail, RunRail } from '../site/Rail'
 import { Button } from '../ui/button'
 import { Words } from '../ui/display'
 import { Ring } from '../site/Ring'
-import { APP_NAME, ASK_AI_LINKS, FOOTER_COLUMNS, SOCIALS, type FooterLink } from '../../lib/brand'
+import { openFeedback } from '../../lib/feedback'
+import { AI_READERS_URL, APP_NAME, ASK_AI_LINKS, FOOTER_COLUMNS, SOCIALS, type FooterLink } from '../../lib/brand'
 import { MEMBERSHIPS } from '../../lib/memberships'
-import { DUR, EASE_GLIDE, driven } from '../../lib/motion'
+import { DUR, EASE_GLIDE, driven, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 
 /**
@@ -38,6 +39,12 @@ const legal = `rounded-sm underline-offset-4 hover:text-foreground hover:underli
 
 function FooterItem({ link }: { link: FooterLink }) {
   const className = cn('inline-flex min-h-11 items-center rounded-md text-small text-foreground/80 sm:min-h-9 transition-colors hover:text-foreground', onInk)
+  if (link.feedback)
+    return (
+      <button type="button" aria-haspopup="dialog" onClick={(e) => openFeedback(e.currentTarget)} className={cn(className, 'cursor-pointer')}>
+        {link.label}
+      </button>
+    )
   return link.external ? (
     <a href={link.href} target="_blank" rel="noopener noreferrer" className={className}>
       {link.label}
@@ -90,13 +97,17 @@ function Arrival() {
 /** The last word of a page, said by the owl on the footer: its wing points at the button. */
 export type FooterCall = {
   title: string
-  /** One sentence under the button. */
+  /** One sentence: under the button on a wide window, under the heading on a small one. */
   text?: string
   to: string
   label: string
   /** A second, quieter way to do the same thing. */
   second?: { href: string; label: string; external?: boolean }
 }
+
+/** The second way on as a line of text, a full 44 px high. */
+const wayOn =
+  'inline-flex min-h-11 items-center rounded-sm text-body font-medium text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
 
 function Call({ call, owl }: { call: FooterCall; owl: boolean }) {
   // Without the owl the second way has an edge of its own, so the two line up where they stack.
@@ -110,6 +121,21 @@ function Call({ call, owl }: { call: FooterCall; owl: boolean }) {
               <Words text={call.title} />
             </h2>
           </div>
+          {owl && call.text && <p className="footer-call-text max-w-[40ch] text-body text-foreground/85">{call.text}</p>}
+          {/* Beside the owl a phone has room for one button, so the second way on has a line of its own. */}
+          {owl && call.second && (
+            <div className="footer-call-second">
+              {call.second.external ? (
+                <a href={call.second.href} target="_blank" rel="noopener noreferrer" className={wayOn}>
+                  {call.second.label}
+                </a>
+              ) : (
+                <Link to={call.second.href} className={wayOn}>
+                  {call.second.label}
+                </Link>
+              )}
+            </div>
+          )}
           {owl && (
             <div className="footer-call-owl rise">
               <Owl pose="pointing" decorative className="w-full" />
@@ -118,7 +144,7 @@ function Call({ call, owl }: { call: FooterCall; owl: boolean }) {
           <div className="footer-call-act">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               {/* Beside the owl on a phone there is room for about 14 letters: a longer label wraps. */}
-              <Button asChild size="lg" className={cn('max-sm:px-6', owl && 'max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight max-[359px]:min-w-[118px] max-[359px]:!px-3.5')}>
+              <Button asChild size="lg" className={cn('max-sm:px-6', owl && 'max-sm:whitespace-normal max-sm:text-center max-sm:leading-tight max-[389px]:!px-4 max-[359px]:min-w-[118px] max-[359px]:!px-3.5')}>
                 <Link to={call.to}>
                   {call.label}
                   <ArrowRight size={18} aria-hidden="true" className={cn(owl && 'max-sm:hidden')} />
@@ -137,7 +163,7 @@ function Call({ call, owl }: { call: FooterCall; owl: boolean }) {
                   </Button>
                 ))}
             </div>
-            {call.text && <p className="footer-call-text max-w-[40ch] text-body text-foreground/85">{call.text}</p>}
+            {!owl && call.text && <p className="footer-call-text max-w-[40ch] text-body text-foreground/85">{call.text}</p>}
           </div>
         </div>
       </div>
@@ -171,9 +197,10 @@ export default function SiteFooter({ owl = true, call }: { owl?: boolean; call?:
         </div>
       )}
 
-      <div className="tone tone-ink relative overflow-hidden">
+      {/* English everywhere, also under a page of the Turkish blog, whose closing call above is Turkish. */}
+      <div lang="en" className="tone tone-ink relative overflow-hidden">
         <div className="frame relative">
-          <div className="grid-12 pt-14 sm:pt-20">
+          <div className="grid-12 pt-10 sm:pt-20">
             <div className="lg:col-span-4">
               <Lockup height={46} on="colour" className="-ml-1.5" />
               <p className="mt-5 max-w-[24ch] text-lead leading-snug text-foreground/85">Before an agent pays, we check who gets the money.</p>
@@ -194,13 +221,14 @@ export default function SiteFooter({ owl = true, call }: { owl?: boolean; call?:
               </div>
             </div>
 
-            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-[var(--gap)] gap-y-8 sm:grid-cols-3 lg:col-span-6 lg:pb-16">
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-[var(--gap)] gap-y-7 max-md:pb-8 sm:gap-y-8 sm:grid-cols-3 lg:col-span-6 lg:pb-16">
               {FOOTER_COLUMNS.map((col) => (
-                <div key={col.title}>
+                // The longest list stands alone under the other two on a phone: there it takes both columns.
+                <div key={col.title} className={cn(col.title === 'Company' && 'max-sm:col-span-2')}>
                   <h3 className="text-small font-medium text-foreground/65">{col.title}</h3>
-                  <ul className="mt-2">
+                  <ul className={cn('mt-2', col.title === 'Company' && 'max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-[var(--gap)]')}>
                     {col.links.map((l) => (
-                      <li key={l.label}>
+                      <li key={l.label} className={cn(l.feedback && 'md:hidden')}>
                         <FooterItem link={l} />
                       </li>
                     ))}
@@ -209,7 +237,7 @@ export default function SiteFooter({ owl = true, call }: { owl?: boolean; call?:
               ))}
             </nav>
 
-            <div className="flex items-end justify-end lg:col-span-2">
+            <div className="flex items-end justify-end max-md:hidden lg:col-span-2">
               <div className="w-[200px] lg:w-full lg:shrink-0 xl:-ml-10 xl:w-[208px]">
                 <Arrival />
               </div>
@@ -219,11 +247,13 @@ export default function SiteFooter({ owl = true, call }: { owl?: boolean; call?:
         <div className="relative z-[1] mt-[-9px]">
           <Rail height={20} />
         </div>
-        {/* The right-hand room is the feedback button's: it sits in that corner of the window. */}
+        {/* From 768 px up the room at the foot and on the right is the feedback button's: it sits in
+            that corner of the window. */}
         <div className="frame">
-          <div className="flex flex-col gap-x-10 gap-y-3 pb-24 pt-9 text-small text-foreground/75 lg:flex-row lg:flex-wrap lg:pb-10 lg:pr-[88px]">
+          <div className="flex flex-col gap-x-10 gap-y-3 pb-9 pt-7 text-small text-foreground/75 md:pb-24 md:pt-9 lg:flex-row lg:flex-wrap lg:pb-10 lg:pr-[88px]">
             <p>
-              © {new Date().getFullYear()} {APP_NAME}
+              {/* A page saved in December is still read in January, and only this one word may differ. */}
+              © <span suppressHydrationWarning>{new Date().getFullYear()}</span> {APP_NAME}
             </p>
             {MEMBERSHIPS.length > 0 && (
               <p>
@@ -236,7 +266,7 @@ export default function SiteFooter({ owl = true, call }: { owl?: boolean; call?:
               </p>
             )}
             <p>
-              <a href="/.well-known/ai-agent-manifest.json" className={legal}>
+              <a href={AI_READERS_URL} target="_blank" rel="noopener noreferrer" className={legal}>
                 For AI readers
               </a>
             </p>

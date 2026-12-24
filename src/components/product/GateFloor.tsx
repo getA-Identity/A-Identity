@@ -10,8 +10,8 @@ import '../../styles/product.css'
  * A floor with the gate on it: what can be pressed on columns 1 to 7, the gate on columns 8 to
  * 12, and under both the rail that ends the floor.
  *
- * The token rolls in from the left edge of the window, behind the words, and the colour of the
- * answer fills the whole floor. On a phone the gate comes before the things to press, on a
+ * The token rolls in from the left edge of the window, under the things to press and never
+ * through them, and the colour of the answer fills the whole floor. On a phone the gate comes before the things to press, on a
  * length of rail of its own, so a press and its answer are on screen together.
  */
 export default function GateFloor({
@@ -39,7 +39,7 @@ export default function GateFloor({
           <Gate state={state} words={words} eager={false} />
         </div>
         <Rail height={22} className="rail-bleed lg:hidden" />
-        <div className="relative z-[3] pb-[var(--band)] pt-10 lg:col-span-7 lg:row-start-2 lg:pb-[var(--head)]">{children}</div>
+        <div className="relative z-[3] pb-[var(--band)] pt-10 lg:col-span-7 lg:row-start-2 lg:pb-[128px]">{children}</div>
       </div>
       <Rail height={24} className="rail-bleed relative z-[1] max-lg:hidden" />
     </Band>

@@ -69,7 +69,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
   const [submitPhase, setSubmitPhase] = useState<'agent' | 'wallet' | 'funding'>('agent')
   const [copiedAddr, setCopiedAddr] = useState(false)
   const [fundBusy, setFundBusy] = useState(false)
-  const [fundBal, setFundBal] = useState<number | null>(null)
+  const [fundBal, setFundBal] = useState<number | 'unread' | null>(null)
   const [walletBusy, setWalletBusy] = useState(false)
   const [submitBusy, setSubmitBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
@@ -197,9 +197,10 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
     try {
       const r = await apiFetch(`/api/wallet-balance?address=${wallet.address}`)
       const d = await readJson<{ balance?: string | null }>(r)
-      setFundBal(d.balance != null ? Number(d.balance) : 0)
+      // A balance that did not come back is not an empty wallet.
+      setFundBal(r.ok && d.balance != null ? Number(d.balance) : 'unread')
     } catch {
-      setFundBal(null)
+      setFundBal('unread')
     } finally {
       setFundBusy(false)
     }

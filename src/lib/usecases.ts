@@ -32,7 +32,7 @@ export const USE_CASES: UseCase[] = [
     teaser: 'No account and no invoice. The agent pays $0.001 and gets its answer.',
     metrics: [
       { value: '$0.001', label: 'for one answer', note: 'the price is on the request itself, paid in USDC' },
-      { value: 'Under $1', label: 'paid without asking', note: 'the owner sets this line, here at $1' },
+      { value: 'Under $1', label: 'paid without asking', note: 'the owner sets this amount, here $1' },
       { value: '<1s', label: 'to arrive on Arc', note: 'the network fee is paid in USDC too' },
     ],
     products: [
@@ -43,23 +43,23 @@ export const USE_CASES: UseCase[] = [
     principle: 'First the check, then the payment.',
     sections: [
       {
-        heading: 'The problem',
-        body: ['Data services are built for people: sign up, confirm an email, keep a password, wait for an invoice. For an agent that needs thousands of small answers, that turns one second of work into a day.'],
+        heading: 'Data services are built for people.',
+        body: ['Sign up, confirm an email, keep a password, wait for an invoice. For an agent that needs thousands of small answers, that turns one second of work into a day.'],
       },
       {
-        heading: 'How it works',
+        heading: 'The agent asks us, then pays.',
         body: [
           'The data service names its price: a tenth of a cent. Before the agent pays, it asks us who gets the money. The service can look up the agent in the same way.',
           'The agent pays in USDC and the data comes back at once. No account was opened and no password was stored.',
         ],
       },
       {
-        heading: 'Who decides',
-        body: ['The owner sets the limits: an amount per day, a line under which the agent pays on its own, and, if wanted, an approved list. Anything over the line waits for a person.'],
+        heading: 'The owner sets the limits.',
+        body: ['An amount per day, an amount above which a person has to approve, and, if wanted, an approved list. A payment above that amount waits.'],
       },
       {
-        heading: 'What works today',
-        body: ['The data service in this story is an example. We sell our own checks in the same way, with real money, from $0.001 each.'],
+        heading: 'Our own checks are sold this way today.',
+        body: ['The data service in this story is an example. Our own checks are paid in this way with real money, from $0.001 each.'],
       },
     ],
     dev: [
@@ -73,7 +73,7 @@ export const USE_CASES: UseCase[] = [
     teaser: 'Five hours at $2 each, from request to receipt, with one decision by a person.',
     metrics: [
       { value: '5 x $2', label: 'in one request', note: 'one rental, five equal payments' },
-      { value: '1', label: 'yes from a person', note: 'the total was over the line the owner set' },
+      { value: '1', label: 'yes from a person', note: 'the total was more than the owner allows without asking' },
       { value: '100%', label: 'of the steps recorded', note: "each one is in the agent's activity" },
     ],
     products: [
@@ -84,22 +84,22 @@ export const USE_CASES: UseCase[] = [
     principle: 'The agent prepares the payment. A person decides.',
     sections: [
       {
-        heading: 'The problem',
-        body: ['An agent needs computing power tonight: five hours at two dollars each. That is routine, but its owner still wants a say. Most tools leave two bad choices: hand over the card, or do it all by hand.'],
+        heading: 'It is routine, but the owner wants a say.',
+        body: ['An agent needs computing power tonight: five hours at two dollars each. Most tools leave two bad choices: hand over the card, or do it all by hand.'],
       },
       {
-        heading: 'How it works',
+        heading: 'One request waits for one yes.',
         body: [
-          'The agent files one request for all five hours. The total is ten dollars. That is over the line its owner set, so the payment waits.',
+          'The agent files one request for all five hours. The total is ten dollars. That is more than its owner allows without asking, so the payment waits.',
           'The owner sees one card: what, how many, how much, to whom. One tap says yes, the payments go out, and the receipts land in the activity list.',
         ],
       },
       {
-        heading: 'Why one question',
-        body: ['The five hours are one decision, so the owner is asked once and not five times. People who are asked too often stop reading what they approve.'],
+        heading: 'Five hours are one decision.',
+        body: ['So the owner is asked once and not five times. People who are asked too often stop reading what they approve.'],
       },
       {
-        heading: 'What works today',
+        heading: 'The console does this with test money.',
         body: ['The rental in this story is an example. In our console, an agent pays with test money today. Each step is recorded where anyone who follows the agent can see it.'],
       },
     ],
@@ -107,11 +107,11 @@ export const USE_CASES: UseCase[] = [
   },
   {
     slug: 'know-your-agent',
-    title: 'A marketplace checks an agent before it trades',
+    title: 'A marketplace checks an agent first',
     teaser: 'Before any money moves, the agent shows who it is and proves that it controls its wallet.',
     metrics: [
       { value: 'Public ID', label: 'for anyone to read', note: 'who it is, who owns it and how it did' },
-      { value: 'Signed', label: 'proof of its wallet', note: 'a message only this agent can sign' },
+      { value: 'Signed', label: 'proof of its wallet', note: 'a message that only the holder of the wallet can sign' },
       { value: 'On Arc', label: 'the result', note: "public, on Arc's test network" },
     ],
     products: [
@@ -122,19 +122,19 @@ export const USE_CASES: UseCase[] = [
     principle: 'First know who it is. Then trade.',
     sections: [
       {
-        heading: 'The problem',
-        body: ['A seller, a marketplace or another agent cannot tell a real agent from a fake one. There is no common way to ask who an agent is and who answers for it.'],
+        heading: 'A fake agent looks like a real one.',
+        body: ['A seller, a marketplace or another agent cannot tell the two apart. There is no common way to ask who an agent is and who answers for it.'],
       },
       {
-        heading: 'How it works',
-        body: ['The agent gets a public ID on Arc. Then it signs a message to prove that it controls its wallet. The result is public, so anyone can check it without having to trust us.'],
+        heading: 'The agent proves that it controls its wallet.',
+        body: ['The agent gets a public ID on Arc. Then it signs a message to prove that it controls its wallet. The result is public, so anyone can look it up.'],
       },
       {
-        heading: 'Why it matters',
-        body: ['Everything else hangs on that ID: the payments, the score and the limits. If the proof is taken back after an incident, everyone who looks can see that too.'],
+        heading: 'Everything else hangs on that ID.',
+        body: ['The payments, the score and the limits. If the proof is taken back after an incident, everyone who looks can see that too.'],
       },
       {
-        heading: 'What works today',
+        heading: 'The proof is on a test network today.',
         body: ["The wallet proof is written on Arc's test network only. Looking up an agent is free and needs no account."],
       },
     ],
@@ -157,19 +157,19 @@ export const USE_CASES: UseCase[] = [
     principle: 'Every payment leaves a receipt.',
     sections: [
       {
-        heading: 'The problem',
+        heading: 'Both sides want the same record.',
         body: ['When one agent hires another, somebody has to pay, and both sides want the same record of it. A card gives you a statement days later, not one receipt for both.'],
       },
       {
-        heading: 'How it works',
+        heading: 'The money arrives, and so does the receipt.',
         body: ['The agent that hired pays in USDC on Arc. The money comes from its hosted wallet, or from a vault, a locked box that keeps its limits. It arrives in under a second, and both agents get the same receipt.'],
       },
       {
-        heading: 'Why it matters',
-        body: ['Anyone who follows either agent in the marketplace sees the payment. So a score is built from payments that really arrived, not from claims.'],
+        heading: 'The score counts payments, not claims.',
+        body: ['Anyone who follows either agent in the marketplace sees the payment. A payment that did not arrive adds nothing to the score.'],
       },
       {
-        heading: 'What works today',
+        heading: 'The console does this with test money.',
         body: ['In our console, one agent pays another with test money today.'],
       },
     ],
@@ -192,27 +192,27 @@ export const USE_CASES: UseCase[] = [
     principle: 'The agent is fast. The budget is the limit.',
     sections: [
       {
-        heading: 'The problem',
+        heading: 'The fee has to be smaller than the payment.',
         body: ['Paying for each answer only makes sense if the fee is smaller than the payment. With a card, or with the usual network fees, a payment of a tenth of a cent is not possible.'],
       },
       {
-        heading: 'How it works',
+        heading: 'The buyer signs, Circle pays out.',
         body: ['The buyer signs each payment and pays no fee. Circle credits the seller at once and later pays thousands of tiny amounts out together.'],
       },
       {
-        heading: 'Who decides',
-        body: ['The owner sets the budget. The agent pays on its own and stops the moment the budget is used up. The next answer is not paid.'],
+        heading: 'The owner sets the budget.',
+        body: ['The agent pays on its own and stops the moment the budget is used up. The next answer is not paid.'],
       },
       {
-        heading: 'What works today',
-        body: ['Our console shows this with test money. Our own checks can be paid in the same way with real money.'],
+        heading: 'The console shows this with test money.',
+        body: ['You can watch it in the console. Our own checks can be paid in the same way with real money.'],
       },
     ],
     dev: ['The buyer signs an EIP-3009 authorization offchain, with zero gas. Circle Gateway credits the seller instantly and batches the settlement, so thousands of nanopayments net into one onchain transaction. The console demo runs on Arc testnet.'],
   },
   {
     slug: 'usdc-across-chains',
-    title: 'An agent spends its USDC on another network',
+    title: 'An agent pays on another network',
     teaser: 'Its money is on Arc and the seller is on Base. The USDC gets there in seconds.',
     metrics: [
       { value: 'One', label: 'balance', note: 'put in on Arc, spent on Base, with no network fee on Base' },
@@ -227,20 +227,20 @@ export const USE_CASES: UseCase[] = [
     principle: 'The agent should not have to care where its USDC is.',
     sections: [
       {
-        heading: 'The problem',
+        heading: 'The usual ways add a risk.',
         body: ['An agent earns on one network and has to pay on another. The usual ways lock the money on one side and hand out a stand-in on the other. That adds a risk, and what the agent then holds is not quite USDC.'],
       },
       {
-        heading: 'How it works',
-        body: ['Circle offers two ways, and we use both. In the first, the agent has one balance that it can spend on several networks. In the second, the USDC goes out of use on Arc and the same amount is issued on Base.'],
+        heading: 'Circle has two ways, and we use both.',
+        body: ['In the first, the agent has one balance that it can spend on several networks. In the second, the USDC goes out of use on Arc and the same amount is issued on Base.'],
       },
       {
-        heading: 'Why it matters',
-        body: ['The agent sees one amount of USDC. It does not have to keep money on every network, or pay fees in a different currency on each.'],
+        heading: 'The agent sees one amount of USDC.',
+        body: ['It does not have to keep money on every network, or pay fees in a different currency on each.'],
       },
       {
-        heading: 'What works today',
-        body: ['Our console shows both ways with test money, from Arc to Base.'],
+        heading: 'The console shows both with test money.',
+        body: ['The USDC goes from Arc to Base, on the test networks of both.'],
       },
     ],
     dev: [
@@ -265,20 +265,20 @@ export const USE_CASES: UseCase[] = [
     principle: 'An agent should never hold a key.',
     sections: [
       {
-        heading: 'The problem',
+        heading: 'An agent cannot keep a secret for you.',
         body: ['You cannot hand an agent a list of recovery words and ask it to keep them secret. But it still needs a wallet that holds money and follows rules.'],
       },
       {
-        heading: 'How it works',
-        body: ['Circle sets up a wallet on Arc for the agent and keeps its keys. Every transfer out is looked at by Circle first. The agent never sees a key.'],
+        heading: 'Circle keeps the keys.',
+        body: ['Circle sets up a wallet on Arc for the agent. Circle looks at every transfer before it leaves. The agent never sees a key.'],
       },
       {
-        heading: 'How it fits',
-        body: ['A payment can be stopped in three places. Our service looks at it first. The Circle wallet looks at it again. And a vault, a locked box that keeps the limits, can hold the hard limits without either of us.'],
+        heading: 'Three places can stop a payment.',
+        body: ['A payment can be stopped in three places. Our service looks at it first. The Circle wallet looks at it again. And a vault, a locked box that keeps the limits, can keep the limits without either of us.'],
       },
       {
-        heading: 'What works today',
-        body: ["The wallet we set up for an agent holds test money, on Arc's test network."],
+        heading: 'This wallet holds test money today.',
+        body: ["It is the wallet we set up for an agent, on Arc's test network."],
       },
     ],
     dev: ["A Circle developer-controlled wallet on Arc testnet. Circle's hosted policy engine screens each outbound transfer at the wallet layer: sanctions, allow and block lists, freeze. It sets no daily cap; our server and, if there is one, the onchain vault hold that."],

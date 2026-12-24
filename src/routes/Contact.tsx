@@ -41,7 +41,7 @@ const ABOUT: Record<Topic, { ask: string; note: string; /** What we need to know
   'Check who we pay': {
     ask: 'Tell us about it',
     note: 'Three things help us to understand you.',
-    points: ['What does your product do?', 'Who do your agents pay today?', 'What worries you about it?'],
+    points: ['What does your product do?', 'Who do your agents pay today? Paste up to ten addresses, agent numbers or payment links.', 'What worries you about it?'],
     quick: { before: 'Only one address?', label: 'Check it yourself', to: '/check' },
   },
   Developers: {
@@ -186,7 +186,7 @@ function Topics({ topic, onPick, disabled }: { topic: Topic; onPick: (t: Topic) 
 
 export default function Contact() {
   usePageMeta({
-    title: 'Contact · A-Identity',
+    title: 'Contact | A-Identity',
     description:
       'Tell us what your product does, who your agents pay today and what worries you. A person on the A-Identity team reads it and answers by email.',
     canonical: 'https://a-identity.xyz/contact',
@@ -280,7 +280,7 @@ export default function Contact() {
           title="Talk to a human."
           lede={
             <>
-              Tell us how your agents pay today. Write below, or send an email to{' '}
+              Send us ten receivers your agents pay, and we go through our answers with you. Write below, or send an email to{' '}
               <a href={`mailto:${CONTACT.hello}`} className={linkClass}>
                 {CONTACT.hello}
               </a>
@@ -316,11 +316,11 @@ export default function Contact() {
                     {about.points && (
                       <ol className="grid gap-3 text-foreground">
                         {about.points.map((p, i) => (
-                          <li key={p} className="flex items-center gap-3 font-medium">
+                          <li key={p} className="flex items-start gap-3 font-medium">
                             <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-small tabular-nums">
                               {i + 1}
                             </span>
-                            {p}
+                            <span className="pt-0.5">{p}</span>
                           </li>
                         ))}
                       </ol>
@@ -450,7 +450,9 @@ export default function Contact() {
           </ul>
         </Band>
 
-        <Band tone="cream" size="tight">
+        {/* The token on the rail under this floor is 64 px high, 84 on a wide window: it rolls past
+            below the words. */}
+        <Band tone="cream" size="tight" className="pb-[76px] lg:pb-[100px]">
           <p className="text-lead text-foreground/80">
             You can also look somebody up yourself, without an account.{' '}
             <Link to="/explorer" className={cn(linkClass, 'whitespace-nowrap')}>

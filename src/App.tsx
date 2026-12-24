@@ -1,5 +1,5 @@
 import { isValidElement, Suspense, useEffect } from 'react'
-import { BrowserRouter, createRoutesFromElements, matchRoutes, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, createRoutesFromElements, matchRoutes, Navigate, Route, Routes, type RouteObject } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import ScrollToTop from './components/layout/ScrollToTop'
 import PageViews from './components/layout/PageViews'
@@ -71,11 +71,28 @@ const ArcVault = lazyPage(() => import('./routes/app/ArcVault'))
 // command line. Static text, no wallet code.
 const NearVault = lazyPage(() => import('./routes/app/NearVault'))
 
+let pages: RouteObject[] | undefined
+const pathTo = (pathname: string) => matchRoutes((pages ??= createRoutesFromElements(ROUTES)), pathname) ?? []
+const fileOf = (element: unknown) => (isValidElement(element) ? (element.type as { load?: () => Promise<unknown> }).load : undefined)
+
+/**
+ * How to fetch the public page at an address, so that the frame can have it here before it moves
+ * there. Null for the console, the sign-in, an address that only sends on and one that is not there.
+ */
+function pageAt(pathname: string) {
+  const found = pathTo(pathname)
+  const page = found.at(-1)?.route
+  if (!page || page.path === '*' || !isValidElement(page.element) || page.element.type === Navigate) return null
+  const frame = found[0].route.element
+  if (!isValidElement(frame) || frame.type !== SiteFrame) return null
+  return () => fileOf(page.element)?.() ?? Promise.resolve()
+}
+
 /** Every address of the site. Outside the component, so main.tsx can ask which page it is on. */
 const ROUTES = (
   <>
     {/* Every public page stands in one frame, which holds the bar. */}
-    <Route element={<SiteFrame />}>
+    <Route element={<SiteFrame pageAt={pageAt} />}>
       <Route path="/" element={<Landing />} />
       {/* Where a company reads how our answer goes into its own product. Every other page ends with a link to it. */}
       <Route path="/how-it-works" element={<HowItWorks />} />
@@ -212,15 +229,14 @@ export default function App() {
       <Arrivals />
       {/* One switch honors prefers-reduced-motion for EVERY framer-driven animation
           (transforms and layout stop, opacity still fades), instead of each component
-          opting in by hand: before this, Hero, QuickStart
-          and every shared `reveal` ran full motion for users who asked for stillness.
-          Bespoke rAF/interval loops still carry their own checks; the console's CSS
+          opting in by hand. Bespoke rAF/interval loops still carry their own checks; the console's CSS
           animations are crushed by its own media rule in console.css. */}
       <MotionConfig reducedMotion="user">
       <Suspense fallback={null}>
       <Routes>{ROUTES}</Routes>
       </Suspense>
-      {/* The feedback button in the corner of every page, the console included: inside the
+      {/* The feedback dialog of every page, and its button in the corner (under 768 px only in
+          the console, a public page opens it from the menu and the footer there): inside the
           router so it can say which page a note came from, outside the routes so no page
           has to remember to mount it, and inside MotionConfig so its dialog honors
           prefers-reduced-motion like everything else. */}
@@ -231,9 +247,4 @@ export default function App() {
 }
 
 /** Fetches the file of the page at this address, so that the first render can already show it. */
-App.load = (pathname: string) =>
-  Promise.all(
-    (matchRoutes(createRoutesFromElements(ROUTES), pathname) ?? []).map(({ route }) =>
-      isValidElement(route.element) ? (route.element.type as { load?: () => Promise<unknown> }).load?.() : undefined,
-    ),
-  )
+App.load = (pathname: string) => Promise.all(pathTo(pathname).map(({ route }) => fileOf(route.element)?.()))

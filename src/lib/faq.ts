@@ -4,9 +4,9 @@
  * Written for somebody who thinks about putting the check into their own product (2026-12-24):
  * the first group is what a product lead asks before anything else, the last one is the only
  * place where the exact technical names stand. Every answer starts with the answer itself.
- * The home page's own five live in LandingFaq (they carry links and markup), and /faq shows
- * them as its second group, so nothing they answer is asked again here. How many there are is read off LANDING_FAQ.length and never restated here,
- * because a restated count has already gone stale once.
+ * The home page's own questions live in LandingFaq (they carry links and markup), and /faq shows
+ * them as its second group, so nothing they answer is asked again here. How many there are is read
+ * off LANDING_FAQ.length and never restated here, because a restated count has already gone stale once.
  *
  * This file is the single source for /faq and for the count the home page shows.
  */
@@ -31,7 +31,7 @@ const GROUPS: Group[] = [
     items: [
       {
         q: `What do you say about a receiver you have never seen?`,
-        a: `Be careful. If we know nothing about a receiver, we never say OK to pay. That is not a bad mark: it only means that nobody has left a record yet. Your rule decides whether a person looks first.`,
+        a: `Usually Be careful, or that there is not enough history yet. If we know nothing about a receiver, we never say OK to pay. That is not a bad mark: it only means that there is no record yet. Many receivers are new, so at first many answers are Be careful. Your rule decides whether a person looks first.`,
       },
       {
         q: `What do you look at?`,
@@ -43,16 +43,11 @@ const GROUPS: Group[] = [
           `Is the same person on both sides of the payment`,
           `Is it the real digital dollar, or one that only uses the name`,
         ],
-        after: `Not every check reads all of this. The free check on Arbitrum One and Robinhood Chain reads the public list and the coin, not the past payments. So a listed agent can look right there without any history. Every answer says what it found.`,
+        after: `Not every check reads all of this. The free check on Arbitrum One and Robinhood Chain reads the coin, the address and the public list of agents, not past payments. So a listed agent can look right there without any history. Only the check on Algorand reads who has paid an address before. Every answer says what it found.`,
       },
       {
-        q: `Can you check a shop, a supplier or a bank account?`,
-        a: `Not today. We check a wallet address, an agent's public number and a payment link, on Arbitrum One, Robinhood Chain, Algorand and Celo. What you can paste depends on the network. We do not check bank accounts, card shops or company names.`,
-        more: { to: '/check', label: 'Try it with an address' },
-      },
-      {
-        q: `We already have limits. What does this add?`,
-        a: `Your limits say how much. We say who. A payment can be inside every limit, approved by everybody, and still go to the wrong receiver. The check is one more question just before the payment, and your limits stay as they are.`,
+        q: `Do we have to ask before every payment?`,
+        a: `No. You choose when to ask. Good moments are a new receiver, a changed address or an unusual amount. Many small payments to the same receiver do not each need a question. An answer describes the moment you asked, so ask again from time to time.`,
       },
       {
         q: `How long does an answer take?`,
@@ -64,19 +59,27 @@ const GROUPS: Group[] = [
       },
       {
         q: `How much work is it to add?`,
-        a: `One question before each payment, and one rule for each of the three answers. A developer adds our package or asks our service directly. You do not move your money, change your wallet or replace your limits.`,
+        a: `One question before a payment, and one rule for each of the three answers. If there is no answer, treat it like Be careful. A developer adds our package or asks our service directly. You do not move your money, change your wallet or replace your limits.`,
         more: { to: '/how-it-works', label: 'See how it works' },
       },
+      // The exception stays in the same string: /how-it-works shows `a` alone.
       {
         q: `What do you see, and what do you keep?`,
-        a: `We see what you send us: the address, number or link, and the amount if you add it. We never ask for a password, recovery words or a key. A free check is not stored in our database. For a paid check we keep which check it was, the amount, the paying wallet and the payment, and we show recent ones in public.`,
+        a: `We see what you send us: the address, number or link, and the amount if you add it. We never ask for a password, recovery words or a key. A free check is not stored in our database. For a paid check we keep which check it was, the amount, the paying wallet and the payment, and recent ones are public. The public list does not show who you asked about, with one exception. A check bought for a payment from a vault, a locked box that keeps your limits, is published with the receiver, the amount and our answer.`,
         more: { to: '/privacy', label: 'Read what we keep' },
+      },
+      // The numbers are the budgets of the free checks in mcp/src/rate-budget.ts, per visitor. The two
+      // networks named together share one budget there.
+      {
+        q: `Can you look at all our sellers at once?`,
+        a: `Not in one go with the free check. Start with ten: send us their addresses, and we go through the answers with you. After that your product can ask about each new seller. The free check answers a limited number of questions a minute, 30 on Arbitrum One and Robinhood Chain together and 20 on Algorand. So for a long list, write to us first.`,
+        more: { to: '/contact', label: 'Talk to us' },
       },
       // /pricing lands here, at /faq#what-does-it-cost. A new wording is a new address, so the
       // redirects in vercel.json and App.tsx have to follow it (short-addresses.test.ts).
       {
         q: `What does it cost?`,
-        a: `Looking up an agent on this site is free, and so are the quick checks on Arbitrum One, Robinhood Chain and Algorand. A check that costs money, such as the one on Celo, shows its price before you pay. For a company: write to us, and we agree on it together.`,
+        a: `Looking up an agent on this site is free, and so are the quick checks on Arbitrum One, Robinhood Chain and Algorand. A check that costs money, such as the one on Celo, shows its price before you pay, and you pay no network fee. For a company: write to us, and we agree on it together.`,
         more: { to: '/contact', label: 'Talk to us' },
       },
     ],
@@ -97,15 +100,15 @@ const GROUPS: Group[] = [
         q: `What are the three answers?`,
         a: `Each one says what we found and why:`,
         bullets: [
-          `OK to pay: we found nothing against it.`,
-          `Be careful: a person should look first.`,
+          `OK to pay: the receiver has a record, and we found nothing against it.`,
+          `Be careful: it is new or unusual, or we know too little. A person should look first.`,
           `Don't pay: there is a clear reason to stop.`,
         ],
-        after: `If we cannot read enough, we say so. No answer is never an OK.`,
+        after: `Sometimes there is no answer: we could not read enough, or there is not enough history yet. We say so, and it never counts as an OK. Treat it like Be careful. The free check on Arbitrum One and Robinhood Chain says Looks right instead of OK to pay, because it reads the coin, the address and the public list of agents, not past payments.`,
       },
       {
         q: `Does OK to pay mean that nothing can go wrong?`,
-        a: `No. It means that we found nothing against the receiver. We do not know whether the work will be good or the goods will arrive. Compare the amount and the address with what was agreed, and then decide.`,
+        a: `No. It means that the receiver has a record, and that we found nothing against it. We do not know whether the work will be good or the goods will arrive. Compare the amount and the address with what was agreed, and then decide.`,
       },
       {
         q: `Is A-Identity a wallet?`,
@@ -120,6 +123,10 @@ const GROUPS: Group[] = [
         q: `Who sets the limits?`,
         a: `The owner of the agent, or their company. With our limits you can set:`,
         bullets: [`How much the agent may spend in a day`, `From which amount a person has to approve`, `Who may be paid at all`, `A stop for every payment`],
+      },
+      {
+        q: `Can an agent talk its way past the limits?`,
+        a: `No. The limits sit outside the AI, so words cannot move them. Our server compares every payment it sends with your daily limit, the amount from which a person has to approve, and your approved list. A vault, a locked box with your limits, checks again, and refuses a payment above them even if our server is wrong. What is over a limit waits for you, and only you can approve it. In a vault you set up yourself, only you can change the limits. A refusal cannot be marked as paid later, and every try is counted.`,
       },
       {
         q: `When should a person decide?`,
@@ -178,7 +185,7 @@ const GROUPS: Group[] = [
         q: `How do developers connect it?`,
         a: `There are three ways:`,
         bullets: [
-          `The package @a-identity/trust-guard: one line before the payment. It buys one paid check per call.`,
+          `The package @a-identity/trust-guard: one line before the payment. The service it asks by default answers for free. On Arc and Algorand each check is paid, from your own wallet.`,
           `The MCP server, for agents that use tools through MCP.`,
           `The HTTP API. The free check is GET /api/arbitrum/check?q= or /api/robinhood/check?q=.`,
         ],
@@ -190,7 +197,7 @@ const GROUPS: Group[] = [
       },
       {
         q: `How is a single check paid?`,
-        a: `Over x402, mostly in USDC, starting at $0.001 per call. The service answers with the price first, the agent signs, and the check runs. There is no subscription and no account.`,
+        a: `Over x402, in USDC, or in USDG on Robinhood Chain. The cheapest check is $0.001 per call. Algorand has its own price list, in whole dollars. The service answers with the price first, the agent signs, and the check runs. The buyer pays no network fee. When a payment comes straight from a wallet on Arc or Robinhood Chain, a small fixed fee of ours is part of that price. There is no subscription and no account.`,
       },
       {
         q: `Which technical names will I meet?`,
@@ -212,7 +219,7 @@ const GROUPS: Group[] = [
       },
       {
         q: `What role does Arc play?`,
-        a: `Arc is the network we build for first. The network fee is in USDC, and a payment is final in under a second. KYA records and escrow still run on Arc testnet.`,
+        a: `Arc is the network we build for first. Network fees there are in USDC, the buyer of a check pays none, and a payment is final in under a second. KYA records and escrow still run on Arc testnet.`,
       },
       {
         q: `Can new payment providers be added?`,

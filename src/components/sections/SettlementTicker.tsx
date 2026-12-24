@@ -20,6 +20,9 @@ import { Button } from '../ui/button'
 // origin because it is the service's own document, not ours.
 const PROOF_PAGE = 'https://a-identity-asp.onrender.com/proof'
 
+/** How many rows the closed list holds. mcp/src/frontend-stats.test.ts compares it with the ledger. */
+const TOTAL = 120
+
 type Settlement = { round: number; tool: string; amountUsd: number; txHash: string; txUrl: string }
 type Feed = { settlements: Settlement[]; total: number; totalUsd: number; payToUrl?: string }
 
@@ -38,13 +41,13 @@ function Rows({ rows }: { rows: readonly Settlement[] }) {
   )
 }
 
-export default function SettlementTicker({ total }: { /** The number of rows the record is known to hold. */ total: number }) {
+export default function SettlementTicker() {
   const [feed, setFeed] = useState<Feed | null>(null)
   const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle')
 
   const load = useCallback(() => {
     setState('loading')
-    fetch(`${ASP_BASE}/proof.json`)
+    fetch(`${ASP_BASE}/proof.json`, { signal: AbortSignal.timeout(30_000) })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: { realOnchainRevenue?: Record<string, unknown> }) => {
         const rev = d.realOnchainRevenue
@@ -63,7 +66,7 @@ export default function SettlementTicker({ total }: { /** The number of rows the
   }, [])
 
   return (
-    <Fold className="[&>div]:max-w-none [&>div]:pr-0" title="Every X Layer payment, row by row" aside={`${total} payments`} onToggle={(open) => open && !feed && state !== 'loading' && load()}>
+    <Fold className="[&>div]:max-w-none [&>div]:pr-0" title="Every X Layer payment, row by row" aside={`${TOTAL} payments`} onToggle={(open) => open && !feed && state !== 'loading' && load()}>
       <p>
         Real payments in USD₮0, a digital dollar, for our checks on X Layer, newest first. The list is closed: nothing is added to it. All of them came from our own buying wallet.
       </p>

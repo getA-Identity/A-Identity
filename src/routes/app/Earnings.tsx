@@ -2,19 +2,19 @@ import { useCallback, useEffect, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Check, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { apiFetch, readJson, explainError } from '../../lib/api'
-import { fetchPlatformAgents } from '../../lib/platformAgents'
+import { fetchPlatformAgents, noteRead } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { authHeaders } from '../../store/auth'
 import { useSelectedAgent } from '../../store/agent'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
+import AgentsUnread from '../../components/app/agent/AgentsUnread'
+import { digits, usdc } from '../../components/app/money'
 import ChainLogo from '../../components/app/ChainLogo'
 import TextLink from '../../components/app/TextLink'
 import { EmptyState } from '../../components/site/EmptyState'
 import { Figures, type Figure } from '../../components/site/Figures'
-import { Notice } from '../../components/site/Notice'
 import { Coin, Rail } from '../../components/site/Rail'
 import { Button } from '../../components/ui/button'
 import { DisplayHeading } from '../../components/ui/display'
@@ -56,7 +56,8 @@ export default function Earnings() {
   const [balanceRead, setBalanceRead] = useState(false)
   const [gwRead, setGwRead] = useState(false)
   const [loaded, setLoaded] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  /** The list of agents did not come back. That is not an account without one. */
+  const [unread, setUnread] = useState(false)
   const [redeeming, setRedeeming] = useState(false)
   // Brief tick on the refresh button after a completed re-read.
   const [justRefreshed, setJustRefreshed] = useState(false)
@@ -71,9 +72,9 @@ export default function Earnings() {
       const data = await fetchPlatformAgents<Agent>({})
       setAgents(data.agents)
       syncRoster(data.agents.map((a) => a.id), pickPrimaryAgent(data.agents)?.id)
-      setError(null)
+      setUnread(false)
     } catch {
-      setError(BACKEND_UNREACHABLE)
+      setUnread(true)
     } finally {
       setLoaded(true)
     }
@@ -87,18 +88,31 @@ export default function Earnings() {
     try {
       const res = await apiFetch(`/api/marketplace/tasks?agentId=${encodeURIComponent(id)}`)
       const data = await readJson<{ tasks?: Task[] }>(res)
-      if (isActive()) setJobs(res.ok && Array.isArray(data.tasks) ? data.tasks : null)
+      const ok = res.ok && Array.isArray(data?.tasks)
+      if (isActive()) {
+        setJobs(ok ? data.tasks! : null)
+        noteRead('jobs', ok)
+      }
     } catch {
-      if (isActive()) setJobs(null)
+      if (isActive()) {
+        setJobs(null)
+        noteRead('jobs', false)
+      }
     }
     if (isActive()) setJobsRead(true)
     if (addr) {
       try {
         const r = await apiFetch(`/api/wallet-balance?address=${addr}`)
         const b = await readJson<{ balance: string | null }>(r)
-        if (isActive()) setBalance(b.balance ?? null)
+        if (isActive()) {
+          setBalance(b.balance ?? null)
+          noteRead('balance', b.balance != null)
+        }
       } catch {
-        if (isActive()) setBalance(null)
+        if (isActive()) {
+          setBalance(null)
+          noteRead('balance', false)
+        }
       }
       if (isActive()) setBalanceRead(true)
       try {
@@ -120,6 +134,13 @@ export default function Earnings() {
   useEffect(() => {
     loadAgents()
   }, [loadAgents])
+
+  const [retrying, setRetrying] = useState(false)
+  const retry = async () => {
+    setRetrying(true)
+    await loadAgents()
+    setRetrying(false)
+  }
 
   useEffect(() => {
     let active = true
@@ -164,10 +185,10 @@ export default function Earnings() {
   const hasWallet = Boolean(agent?.walletAddress)
   /** A figure in words when there is no number: still reading is a bar, silence says so. */
   const money = (v: number | null, read: boolean) =>
-    v != null ? v.toFixed(2) : !read ? null : <span className="text-title">{hasWallet ? 'No answer' : 'No wallet yet'}</span>
+    v != null ? digits(v) : !read ? null : <span className="text-title">{hasWallet ? 'No answer' : 'No wallet yet'}</span>
   const figures: Figure[] = [
     {
-      value: jobsRead ? (jobs ? earnedUsd.toFixed(2) : <span className="text-title">No answer</span>) : null,
+      value: jobsRead ? (jobs ? digits(earnedUsd) : <span className="text-title">No answer</span>) : null,
       label: 'Earned, in USDC',
       note: jobs ? `${released.length} completed job${released.length === 1 ? '' : 's'}` : 'From approved jobs',
     },
@@ -175,7 +196,7 @@ export default function Earnings() {
     {
       value: money(gw?.available ?? null, gwRead),
       label: 'Circle balance',
-      note: gw && gw.pending > 0 ? `${gw.pending.toFixed(2)} USDC on its way` : 'USDC kept with Circle, usable on several networks',
+      note: gw && gw.pending > 0 ? `${usdc(gw.pending)} on its way` : 'USDC kept with Circle, usable on several networks',
     },
   ]
 
@@ -205,15 +226,11 @@ export default function Earnings() {
         ) : undefined
       }
     >
-      {error && (
-        <Notice tone="careful" title="Your agents could not be read" role="alert">
-          {error}
-        </Notice>
-      )}
+      {unread && agents.length === 0 && <AgentsUnread busy={retrying} onRetry={retry} />}
 
-      {!loaded && !error && <Figures size="sm" className={PHONE_SHELF} label="Reading the earnings" items={['Earned, in USDC', 'Wallet balance', 'Circle balance'].map((label) => ({ value: null, label }))} />}
+      {!loaded && <Figures size="sm" className={PHONE_SHELF} label="Reading the earnings" items={['Earned, in USDC', 'Wallet balance', 'Circle balance'].map((label) => ({ value: null, label }))} />}
 
-      {loaded && !error && agents.length === 0 && (
+      {loaded && !unread && agents.length === 0 && (
         <EmptyState
           title="No agents yet"
           action={
@@ -275,7 +292,7 @@ export default function Earnings() {
                   .map((j) => (
                     <li key={j.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-border py-4 last:border-b-0 last:pb-0">
                       <span className="text-body font-medium leading-snug">{j.service}</span>
-                      <span className="text-right text-body font-semibold tabular-nums">+{j.priceUsd.toFixed(2)} USDC</span>
+                      <span className="text-right text-body font-semibold tabular-nums">+{usdc(j.priceUsd)}</span>
                       <span className="text-small text-foreground/75">
                         {new Date(j.updatedAt).toLocaleDateString()}
                         {j.settlement === 'onchain' ? ', paid on Arc' : j.settlement === 'simulated' ? ', simulated' : ''}

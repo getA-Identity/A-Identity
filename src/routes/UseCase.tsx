@@ -91,7 +91,7 @@ export default function UseCase() {
   // Runs before the return below because a hook cannot be called conditionally. An unknown slug
   // shows the "not found" page, which sets its own title.
   usePageMeta({
-    title: uc ? `${uc.title} · A-Identity` : 'Stories · A-Identity',
+    title: uc ? `${uc.title} | A-Identity` : 'Stories | A-Identity',
     description: uc?.teaser,
     canonical: uc ? `https://a-identity.xyz/use-cases/${uc.slug}` : undefined,
   })

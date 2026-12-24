@@ -17,8 +17,8 @@ const NETWORKS: readonly { to: string; id: ChainId; name: string; paid?: boolean
 
 export default function Networks({ at, frontDoor = false }: { at: string; /** /check itself: the network is this one, the page is not. */ frontDoor?: boolean }) {
   return (
-    <nav aria-label="Network" className="mt-4 grid grid-cols-[auto_auto] items-center justify-start gap-x-1 sm:flex sm:flex-wrap lg:max-xl:gap-x-0">
-      <span aria-hidden="true" className="mr-2 text-small text-foreground/80 max-sm:col-span-2 max-sm:pb-1 lg:max-xl:mr-0.5">
+    <nav aria-label="Network" className="mt-4 grid grid-cols-[auto_auto] items-center justify-start gap-x-1 sm:flex sm:flex-wrap lg:max-[1365px]:gap-x-0">
+      <span aria-hidden="true" className="mr-2 text-small text-foreground/80 max-sm:col-span-2 max-sm:pb-1 lg:max-[1365px]:mr-1.5">
         Network
       </span>
       {NETWORKS.map((n) => {
@@ -29,13 +29,13 @@ export default function Networks({ at, frontDoor = false }: { at: string; /** /c
             to={n.to}
             aria-current={!here ? undefined : frontDoor ? 'true' : 'page'}
             className={cn(
-              'inline-flex min-h-11 items-center gap-2 rounded-full pl-2 pr-3 text-small leading-tight transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:max-xl:px-2.5',
+              'inline-flex min-h-11 items-center gap-2 rounded-full pl-2 pr-3 text-small leading-tight transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:max-[1365px]:px-2.5',
               here ? 'bg-foreground/[0.1] font-medium text-foreground' : 'text-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground',
             )}
           >
             <ChainLogo id={n.id} size={28} className="lg:max-xl:hidden" />
             <span data-names="">{n.name}</span>
-            {n.paid && <span className="-ml-1 text-foreground/80">(paid)</span>}
+            {n.paid && <span className="-ml-1">(paid)</span>}
           </Link>
         )
       })}

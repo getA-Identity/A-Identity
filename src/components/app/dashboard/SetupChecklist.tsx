@@ -17,7 +17,8 @@ import TextLink from '../TextLink'
 export type Step = {
   label: string
   detail: string
-  done: boolean
+  /** Null when the read behind it did not come back: then it is neither done nor to do. */
+  done: boolean | null
   to: string
   /** Shown instead of the link when an earlier step has to happen first. */
   blockedBy?: string
@@ -25,7 +26,7 @@ export type Step = {
 
 export default function SetupChecklist({ steps }: { steps: Step[] }) {
   const doneCount = steps.filter((s) => s.done).length
-  const next = steps.find((s) => !s.done && !s.blockedBy)
+  const next = steps.find((s) => s.done === false && !s.blockedBy)
 
   return (
     <Panel className="rise h-full">
@@ -45,7 +46,7 @@ export default function SetupChecklist({ steps }: { steps: Step[] }) {
           id: `setup-${i + 1}`,
           title: s.label,
           state: s.done ? 'done' : s === next ? 'now' : 'next',
-          aside: s.done || s === next ? undefined : s.blockedBy ? s.blockedBy : <TextLink to={s.to}>Go</TextLink>,
+          aside: s.done || s === next ? undefined : s.done === null ? 'Could not be read' : s.blockedBy ? s.blockedBy : <TextLink to={s.to}>Go</TextLink>,
           children: s.done ? undefined : (
             <>
               <p className="max-w-[52ch]">{s.detail}</p>

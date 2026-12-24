@@ -17,7 +17,9 @@ import { Coin, Rail, Rolling } from './Rail'
  * The agents we hold, as cards that turn over.
  *
  * The front says which network and which number, the back what the agent does, who holds it, when
- * it was registered and what score we gave it, each with its receipt. The cards stand on the rail
+ * it was registered and which score of ours stands in public, each with its receipt. That score
+ * and the one shown when an agent is looked up are two things (written once in public,
+ * worked out live), so the card says which one it shows and the fold says how they differ. The cards stand on the rail
  * and turn on it like a plate on a table: the eye is as high as the rail, so the foot of a card
  * never leaves it. The first one turns by itself once, when a visitor reaches the row; after that
  * only a press turns one.
@@ -30,6 +32,8 @@ const GROUNDS = ['ink', 'violet', 'white', 'sand', 'cream'] as const
 /** The name people use. Real or test money stands under it, so the name does not repeat it. */
 const nameOf = (a: OnchainAgent) => networkName(CHAIN_BY_ID[a.chain].name).replace(/ test network$/, '')
 const moneyOf = (a: OnchainAgent) => (CHAIN_BY_ID[a.chain].testnet ? 'Test money' : 'Real money')
+/** What being on the public list is worth by itself (mcp/src/reputation.ts): a score of exactly this counts nothing else. */
+const ONLY_REGISTERED = 60
 const briefly = (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -136,19 +140,22 @@ function Card({ agent, at, turn, onTurn }: { agent: OnchainAgent; at: number; tu
               </Line>
               {agent.anchor?.revoked ? (
                 <Line name="Our score" href={recordOf(agent, 'tx', agent.anchor.revoked.tx)} opens="opens the receipt that took it back">
-                  None now
+                  None in public now
                 </Line>
               ) : agent.anchor ? (
-                <Line name="Our score" href={recordOf(agent, 'tx', agent.anchor.tx)} opens="opens the receipt">
+                <Line name="Our public score" href={recordOf(agent, 'tx', agent.anchor.tx)} opens="opens the receipt">
                   {agent.anchor.score} of 1000
                 </Line>
               ) : (
-                <Line name="Our score">No score yet</Line>
+                <Line name="Our score">None in public now</Line>
               )}
               {agent.anchor?.revoked && (
                 <li className="pb-2.5 text-tiny text-foreground/90">
                   The first one, {agent.anchor.score} of 1000, was taken back on <span className="whitespace-nowrap">{agent.anchor.revoked.on}</span>.
                 </li>
+              )}
+              {agent.anchor && !agent.anchor.revoked && agent.anchor.score === ONLY_REGISTERED && (
+                <li className="pb-2.5 text-tiny text-foreground/90">It only counts that it is registered.</li>
               )}
               <Line name="Public record" href={idPageOf(agent)} opens={`opens the page of agent number ${agent.tokenId}`}>
                 Open
@@ -301,7 +308,7 @@ export default function AgentCards({ tone = 'lilac', id = 'agents' }: { tone?: T
     <Band id={id} tone={tone} stand>
       <BandHead
         title="An agent can have a public ID."
-        lede="It is a number that anyone can look up, like a passport for software. These five are ours. Turn one over."
+        lede="When a receiver has one, anyone can look up who holds it and since when. These five are our own, as an example. Turn one over."
         aside={
           <div className="flex gap-2">
             <Button variant="secondary" size="icon" aria-label="Move the cards back" aria-disabled={ends.first} onClick={() => go(-1)}>
@@ -323,7 +330,7 @@ export default function AgentCards({ tone = 'lilac', id = 'agents' }: { tone?: T
         </ul>
       </div>
       <div className="pb-6 pt-8">
-        <Fold title="Their story, and two that are no longer ours" className="border-0 [&>div]:max-w-none [&>div]:pr-0">
+        <Fold title="Their story, what their scores mean, and two that are no longer ours" className="border-0 [&>div]:max-w-none [&>div]:pr-0">
           <Stories />
         </Fold>
       </div>
@@ -349,6 +356,12 @@ const whole = (text: string) => text.split(/(\d{4}-\d\d-\d\d|0x\w+\.\.\.\w+)/).m
 function Stories() {
   return (
     <>
+      <Story head={<span className="font-medium text-foreground">Two kinds of score</span>}>
+        <p>
+          The score on a card is one we wrote in public. The score you see when you look an agent up is worked out live from our own record, so the two can differ. A public score of {ONLY_REGISTERED} only counts that the agent is registered.
+        </p>
+        <p>These are our own agents. Their scores are an example, not proof.</p>
+      </Story>
       {OUR_AGENTS.map((a) => (
         <Story
           key={keyOf(a)}

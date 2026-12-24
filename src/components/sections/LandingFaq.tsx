@@ -6,9 +6,10 @@ import { Band, Split } from '../site/Band'
 import { Button } from '../ui/button'
 
 /**
- * The five questions a company asks before it puts our answer into its own product: do you hold
- * the money, can an agent get past the limits, what if you are down, what is real today, and on
- * which networks. Three of them are ones we would rather not be asked.
+ * The questions a company asks before it puts our answer into its own product, in the order they
+ * come: what we add to limits they already have, what we can and cannot check, do we hold the money,
+ * what if we are down, what is real today, and on which networks. The first two are what the
+ * readers of a first version missed; how our own limits resist an agent stands on /faq, under the limits.
  *
  * In plain words: the exact technical names stand on /faq, under "For developers", and in the docs.
  *
@@ -56,6 +57,37 @@ type Item = {
 /** Exported so /faq can carry these too. The landing shows them; /faq keeps the full set. */
 export const LANDING_FAQ: Item[] = [
   {
+    q: 'We already have limits. What does this add?',
+    plain:
+      'Your limits say how much. We say who. A payment can be inside every limit, approved by everybody, and still go to the wrong receiver. The check is one more question just before the payment, and your limits stay as they are.',
+    a: (
+      <>
+        Your limits say how much. We say who. A payment can be inside every limit, approved by
+        everybody, and still go to the wrong receiver. The check is one more question just before
+        the payment, and your limits stay as they are.
+      </>
+    ),
+  },
+  {
+    q: 'Can you check a shop, a supplier or a bank account?',
+    plain:
+      'Not today. We do not check bank accounts, card shops or company names. We check wallet addresses, agents by their public number, and payment links. Addresses work on Arbitrum One, Robinhood Chain and Algorand. Agent numbers work on Arbitrum One, Robinhood Chain, Arc, Base and Celo. Payment links work on Arbitrum One and Robinhood Chain. So what you can paste depends on the network. You can try it with an address (https://a-identity.xyz/check).',
+    a: (
+      <>
+        Not today. We do not check bank accounts, card shops or company names. We check wallet
+        addresses, agents by their public number, and payment links. Addresses work on Arbitrum One,{' '}
+        <span data-names>Robinhood Chain</span> and Algorand. Agent numbers work on Arbitrum One,{' '}
+        <span data-names>Robinhood Chain</span>, Arc, Base and Celo. Payment links work on Arbitrum
+        One and <span data-names>Robinhood Chain</span>. So what you can paste depends on the
+        network.{' '}
+        <Link to="/check" className={linkClass}>
+          You can try it with an address
+        </Link>
+        .
+      </>
+    ),
+  },
+  {
     q: 'Do you hold our money or our keys?',
     plain:
       'Neither. You tell us who is about to be paid, we answer, and the payment leaves from the wallet it always did. We need no key and no password. Our own server sends a payment only where you choose that: from a test wallet with test money, whose key Circle keeps, or from a demo vault, a locked box with your limits, that names our server as the one who pays. If a decision needs facts about your account, we store only a fingerprint of them.',
@@ -66,21 +98,6 @@ export const LANDING_FAQ: Item[] = [
         where you choose that: from a test wallet with test money, whose key Circle keeps, or from a
         demo vault, a locked box with your limits, that names our server as the one who pays. If a
         decision needs facts about your account, we store only a fingerprint of them.
-      </>
-    ),
-  },
-  {
-    q: 'Can an agent talk its way past the limits?',
-    plain:
-      'No. The limits sit outside the AI, so words cannot move them. Our server compares every payment it sends with your daily limit, approval line and approved list. A vault, a locked box with your limits, checks again, and refuses a payment above them even if our server is wrong. What is over a limit waits for you, and only you can approve it. In a vault you set up yourself, only you can change the limits. A refusal cannot be marked as paid later, and every try is counted.',
-    a: (
-      <>
-        No. The limits sit outside the AI, so words cannot move them. Our server compares every
-        payment it sends with your daily limit, approval line and approved list. A vault, a locked
-        box with your limits, checks again, and refuses a payment above them even if our server is
-        wrong. What is over a limit waits for you, and only you can approve it. In a vault you set
-        up yourself, only you can change the limits. A refusal cannot be marked as paid later, and
-        every try is counted.
       </>
     ),
   },
@@ -105,12 +122,13 @@ export const LANDING_FAQ: Item[] = [
   {
     q: 'Is this live, and what does it cover today?',
     plain:
-      'Two things are live: the check before a payment, and spending limits in USDC. The check gives one of three answers with its reasons. The limits are a daily limit, an approval line, an approved list and a stop for everything. A check weighs what is known, so it is not a guarantee. A vault limits only the money inside it, and an agent with a second wallet can still spend from that one. Few decisions about limits have been made so far. The public count (https://a-identity-backend.onrender.com/api/traction) shows how few.',
+      'Two things are live: the check before a payment, and spending limits in USDC. The check gives one of three answers with its reasons, or says that it could not read enough. The limits are a daily limit, an amount from which a person has to approve, an approved list and a stop for everything. A check weighs what is known, so it is not a guarantee. A vault limits only the money inside it, and an agent with a second wallet can still spend from that one. Few decisions about limits have been made so far. The public count (https://a-identity-backend.onrender.com/api/traction) shows how few.',
     a: (
       <>
         Two things are live: the check before a payment, and spending limits in USDC. The check
-        gives one of three answers with its reasons. The limits are a daily limit, an approval line,
-        an approved list and a stop for everything. A check weighs what is known, so it is{' '}
+        gives one of three answers with its reasons, or says that it could not read enough. The
+        limits are a daily limit, an amount from which a person has to approve, an approved list and
+        a stop for everything. A check weighs what is known, so it is{' '}
         <strong>not a guarantee</strong>. A vault limits only the money inside it, and an agent with
         a second wallet can still spend from that one. Few decisions about limits have been made so
         far.{' '}
@@ -124,14 +142,17 @@ export const LANDING_FAQ: Item[] = [
   {
     q: 'Which networks can we use today?',
     plain:
-      'Six take real payments for a check: Arc, live since the day it opened, then Stellar, Algorand, Robinhood Chain, Celo and Base. On Arc the network fee is in USDC too. On Stellar and Algorand the buyer pays none. Base works only through a service Circle runs, and we have no recorded payment that came that way yet. On Arbitrum One we have sold nothing since 2026-11-11, but the free check still reads it. Each network has a page (https://a-identity.xyz/proof) with its real payments, most of them our own.',
+      'Our checks can be paid for on six: Arc, since the day it opened, then Stellar, Algorand, Robinhood Chain, Celo and Base. The buyer pays no network fee for a check on any of them. When a payment comes straight from a wallet on Arc or Robinhood Chain, a small fixed fee of ours is part of the price, and you see it before you pay. On Base it works only through a service Circle runs, and no payment is recorded that came that way yet. On Arbitrum One we have sold nothing since 2026-11-11, but the free check still reads it. Where we can check a receiver is a different list, and it depends on what you paste. Each network has a page (https://a-identity.xyz/proof) with its real payments, most of them our own.',
     a: (
       <>
-        Six take real payments for a check: Arc, live since the day it opened, then Stellar,
-        Algorand, <span data-names>Robinhood Chain</span>, Celo and Base. On Arc the network fee is
-        in USDC too. On Stellar and Algorand the buyer pays none. Base works only through a service
-        Circle runs, and we have no recorded payment that came that way yet. On Arbitrum One we have
-        sold nothing since 2026-11-11, but the free check still reads it.{' '}
+        Our checks can be paid for on six: Arc, since the day it opened, then Stellar, Algorand,{' '}
+        <span data-names>Robinhood Chain</span>, Celo and Base. The buyer pays no network fee for a
+        check on any of them. When a payment comes straight from a wallet on Arc or{' '}
+        <span data-names>Robinhood Chain</span>, a small fixed fee of ours is part of the price, and
+        you see it before you pay. On Base it works only through a service Circle runs, and no
+        payment is recorded that came that way yet. On Arbitrum One we have sold nothing since
+        2026-11-11, but the free check still reads it. Where we can check a receiver is a different
+        list, and it depends on what you paste.{' '}
         <Link to="/proof" className={linkClass}>
           Each network has a page
         </Link>{' '}
@@ -141,7 +162,7 @@ export const LANDING_FAQ: Item[] = [
   },
 ]
 
-/** The five here plus the reference set, so the link never advertises a stale number. */
+/** The ones here plus the reference set, so the link never advertises a stale number. */
 const TOTAL_FAQ_COUNT = FAQ_ITEMS.length + LANDING_FAQ.length
 
 export default function LandingFaq() {

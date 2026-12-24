@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { authHeaders, useAuth } from '../../store/auth'
 import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { apiFetch, readJson, explainError } from '../../lib/api'
+import { noteRead } from '../../lib/platformAgents'
 import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
 import AppPage from '../../components/app/AppPage'
 import AgentCard from '../../components/app/marketplace/AgentCard'
@@ -12,7 +13,9 @@ import Ranking from '../../components/app/marketplace/Ranking'
 import TopAgents from '../../components/app/marketplace/TopAgents'
 import WorkerCatalog from '../../components/app/marketplace/WorkerCatalog'
 import {
+  hasRecord,
   PAY_LABELS,
+  RECORD_SCORE,
   reviveSavedSearches,
   SORT_LABELS,
   type MarketAgent,
@@ -27,6 +30,7 @@ import { Notice } from '../../components/site/Notice'
 import { Button } from '../../components/ui/button'
 import { Panel } from '../../components/ui/panel'
 import { Skeleton } from '../../components/ui/skeleton'
+import { cn } from '../../lib/utils'
 
 type View = 'hire' | 'house' | 'leaderboard'
 const TABS: readonly TabItem<View>[] = [
@@ -51,9 +55,11 @@ export default function Marketplace() {
   const [everyone, setEveryone] = useState(false)
   const [anchoringId, setAnchoringId] = useState<string | null>(null)
   const [anchorNote, setAnchorNote] = useState<Record<string, string>>({})
-  // Default view is the KYA-verified showcase; the toggle reveals pending agents too.
+  // Off, all three views show the agents with a record (types.ts hasRecord). On, everybody: the new
+  // ones, and on Browse the unproved and the retired too.
   const [showAll, setShowAll] = useState(false)
-  const [counts, setCounts] = useState({ total: 0, totalAll: 0 })
+  /** How many agents there are at all, whatever list was asked for. */
+  const [totalAll, setTotalAll] = useState(0)
   // Browsing opens first: a card carries the identity, chains, rails, rating and price of
   // an agent, so it answers "who can do this" better than the list of services does.
   // The tab is addressable. Without this a link could ask for the hire form and land
@@ -82,40 +88,40 @@ export default function Marketplace() {
     if (params.has('tab') || params.has('agent') || params.has('service')) setParams({}, { replace: true })
   }, [params, setParams])
 
-  // Leaderboard: ONE server-computed composite ranking, fetched lazily the first time
-  // a view that shows it opens (the ranking, or the shelf of its first four over the agents).
+  // Leaderboard: ONE server-computed composite ranking.
   const [lbRows, setLbRows] = useState<RankedAgent[]>([])
   const [lbComputedAt, setLbComputedAt] = useState<string | null>(null)
-  const [lbLoading, setLbLoading] = useState(false)
+  const [lbLoading, setLbLoading] = useState(true)
   const [lbError, setLbError] = useState<string | null>(null)
-  const [lbLoadedOnce, setLbLoadedOnce] = useState(false)
 
   const loadLeaderboard = useCallback(async () => {
     setLbLoading(true)
     try {
       const res = await apiFetch('/api/marketplace/leaderboard')
-      const data = await readJson<{ agents?: RankedAgent[]; computedAt?: string; error?: string }>(res)
-      if (!res.ok) {
-        setLbError(explainError(res.status, data.error))
-        return
-      }
-      setLbRows(data.agents ?? [])
+      const data = await readJson<{ agents?: RankedAgent[]; computedAt?: string } | null>(res)
+      // An answer without a list is not a ranking with nobody in it.
+      if (!res.ok || !data || !Array.isArray(data.agents)) throw new Error('no list')
+      setLbRows(data.agents.filter((r) => typeof r?.reputation?.score === 'number' && r.feedback))
       setLbComputedAt(data.computedAt ?? null)
       setLbError(null)
+      noteRead('ranking', true)
     } catch {
       setLbError(BACKEND_UNREACHABLE)
+      noteRead('ranking', false)
     } finally {
       setLbLoading(false)
     }
   }, [])
 
-  // Same deferred pattern as the list of agents below: nobody pays for a
-  // leaderboard request while they are still on the hire tab.
+  // Every view reads it once: the ranking and the shelf show it, and the hire list takes from it
+  // which agents have a record.
   useEffect(() => {
-    if (lbLoadedOnce || (tab !== 'leaderboard' && tab !== 'house')) return
-    setLbLoadedOnce(true)
-    loadLeaderboard()
-  }, [tab, lbLoadedOnce, loadLeaderboard])
+    void loadLeaderboard()
+  }, [loadLeaderboard])
+  const proven = useMemo(
+    () => (lbError ? null : lbLoading ? undefined : new Set(lbRows.filter((r) => hasRecord(r.reputation.score, r.tasksDone)).map((r) => r.id))),
+    [lbRows, lbLoading, lbError],
+  )
 
   // Finding an agent: search, sort, structural filters, view mode, and saved searches
   // (all client-side, over the real roster; the view mode and presets persist per browser).
@@ -156,7 +162,7 @@ export default function Marketplace() {
     if (onlineOnly) parts.push('can be called')
     if (pay !== 'all') parts.push(`paid ${PAY_LABELS[pay]}`)
     if (chainF !== 'all') parts.push(CHAIN_BY_ID[chainF as ChainId]?.shortName ?? chainF)
-    if (showAll) parts.push('unproved too')
+    if (showAll) parts.push('everybody')
     const name = parts.join(', ')
     const entry: SavedSearch = { name, query: query.trim(), sort, showAll, view, cats, online: onlineOnly, pay, chain: chainF }
     const next = [...savedSearches.filter((x) => x.name !== name), entry]
@@ -187,18 +193,33 @@ export default function Marketplace() {
     }
   }
 
-  // Filter options are computed from the loaded roster, never a hardcoded list:
+  // Semantic mode: a metered natural-language search on the backend (5 free per
+  // day, then a hard 402). Results carry match reasons; the roster rows reorder
+  // to the server's ranking and show why each one matched.
+  const [semantic, setSemantic] = useState(false)
+  const [semBusy, setSemBusy] = useState(false)
+  const [semRemaining, setSemRemaining] = useState<number | null>(null)
+  const [semNote, setSemNote] = useState<string | null>(null)
+  const [semMatches, setSemMatches] = useState<Record<string, { score: number; reasons: string[] }> | null>(null)
+  const [semOrder, setSemOrder] = useState<string[] | null>(null)
+
+  // With a search in your own words in hand the server's answer decides, so nobody it named is left out.
+  const base = useMemo(
+    () => (showAll || (semantic && semOrder) ? agents : agents.filter((a) => hasRecord(a.reputation?.score, a.soldCount))),
+    [agents, showAll, semantic, semOrder],
+  )
+  // Filter options are computed from the agents on the page, never a hardcoded list:
   // a category or chain appears here only when at least one real agent carries it.
   const catOptions = useMemo(() => {
     const m = new Map<string, number>()
-    for (const a of agents) {
+    for (const a of base) {
       const c = a.category || 'Uncategorized'
       m.set(c, (m.get(c) ?? 0) + 1)
     }
     return [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
-  }, [agents])
-  const chainOptions = useMemo(() => [...new Set(agents.map((a) => a.chain))], [agents])
-  const anyX402 = useMemo(() => agents.some((a) => (a.payments ?? []).includes('x402')), [agents])
+  }, [base])
+  const chainOptions = useMemo(() => [...new Set(base.map((a) => a.chain))], [base])
+  const anyX402 = useMemo(() => base.some((a) => (a.payments ?? []).includes('x402')), [base])
 
   const toggleCat = (c: string) =>
     setCats((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]))
@@ -209,16 +230,6 @@ export default function Marketplace() {
     setPay('all')
     setChainF('all')
   }
-
-  // Semantic mode: a metered natural-language search on the backend (5 free per
-  // day, then a hard 402). Results carry match reasons; the roster rows reorder
-  // to the server's ranking and show why each one matched.
-  const [semantic, setSemantic] = useState(false)
-  const [semBusy, setSemBusy] = useState(false)
-  const [semRemaining, setSemRemaining] = useState<number | null>(null)
-  const [semNote, setSemNote] = useState<string | null>(null)
-  const [semMatches, setSemMatches] = useState<Record<string, { score: number; reasons: string[] }> | null>(null)
-  const [semOrder, setSemOrder] = useState<string[] | null>(null)
 
   const runSemantic = async () => {
     const q = query.trim()
@@ -264,7 +275,7 @@ export default function Marketplace() {
     setSemNote(null)
   }
 
-  const shown = agents
+  const shown = base
     // Structural filters ALWAYS apply, semantic mode included: asking for "online
     // x402 sellers" and then describing a job should intersect the two, not race them.
     .filter((a) => {
@@ -311,14 +322,16 @@ export default function Marketplace() {
     try {
       const url = `/api/marketplace?viewer=${encodeURIComponent(viewer)}${showAll ? '&all=1' : ''}`
       const res = await apiFetch(url)
-      const data = (await res.json()) as { agents: MarketAgent[]; total?: number; totalAll?: number }
+      const data = (await res.json()) as { agents?: MarketAgent[]; totalAll?: number } | null
       // An error body has no list in it, and drawing one would break the page.
-      if (!Array.isArray(data.agents)) throw new Error('no list')
+      if (!res.ok || !data || !Array.isArray(data.agents)) throw new Error('no list')
       setAgents(data.agents)
-      setCounts({ total: data.total ?? data.agents.length, totalAll: data.totalAll ?? data.agents.length })
+      setTotalAll(typeof data.totalAll === 'number' ? data.totalAll : data.agents.length)
       setError(null)
+      noteRead('market', true)
     } catch {
       setError(BACKEND_UNREACHABLE)
+      noteRead('market', false)
     } finally {
       setLoading(false)
     }
@@ -398,6 +411,11 @@ export default function Marketplace() {
   const left = shown.length - page.length
   const inPane = (t: View) => ({ id: paneId('market', t), role: 'tabpanel', 'aria-labelledby': tabId('market', t), className: '@container' }) as const
   const loaded = !loading && !error
+  const everybody = Math.max(totalAll, agents.length)
+  const leftOut = showAll ? 0 : everybody - base.length
+  // Four agents on the shelf and the same four in the list right under it would be one list twice.
+  const shelf = showAll ? lbRows : lbRows.filter((r) => proven?.has(r.id))
+  const withShelf = loaded && base.length > 4 && shelf.length > 0
 
   return (
     <AppPage
@@ -414,7 +432,7 @@ export default function Marketplace() {
 
       {tab === 'hire' && (
         <div {...inPane('hire')} data-tour="catalog">
-          <WorkerCatalog preselect={preselect} />
+          <WorkerCatalog preselect={preselect} proven={proven} showAll={showAll} onShowAll={() => setShowAll((v) => !v)} />
         </div>
       )}
 
@@ -422,6 +440,8 @@ export default function Marketplace() {
         <div {...inPane('leaderboard')}>
           <Ranking
             rows={lbRows}
+            showAll={showAll}
+            onShowAll={() => setShowAll((v) => !v)}
             computedAt={lbComputedAt}
             loading={lbLoading}
             error={lbError}
@@ -435,14 +455,14 @@ export default function Marketplace() {
 
       {tab === 'house' && (
         <div {...inPane('house')} data-tour="roster">
-          <TopAgents rows={lbRows} onMore={() => selectTab('leaderboard')} />
+          {withShelf && <TopAgents rows={shelf} onMore={() => selectTab('leaderboard')} />}
 
-          <section aria-labelledby="all-agents" className={lbRows.length > 0 ? 'mt-16' : ''}>
+          <section aria-labelledby="all-agents" className={withShelf ? 'mt-16' : ''}>
             <h2 id="all-agents" className="text-title font-semibold">
-              Every agent
+              {showAll ? 'Every agent' : 'Agents with a record'}
             </h2>
             <p className="mb-6 mt-2 max-w-[62ch] text-body text-foreground/80">
-              Follow the ones you rely on and see what they do. "Wallet proved" means the agent signed for us with its own wallet. It says nothing about the quality of its work.
+              {!showAll && `Each one has a finished paid job or a score of ${RECORD_SCORE} or more. `}"Wallet proved" means the agent signed for us with its own wallet. It says nothing about the quality of its work.
             </p>
 
             {error && (
@@ -510,15 +530,22 @@ export default function Marketplace() {
                 onSave={saveCurrentSearch}
                 onApply={applySaved}
                 onRemove={removeSaved}
-                count={`${shown.length} of ${showAll ? counts.totalAll : counts.total} agents${!showAll && counts.totalAll > counts.total ? `. ${counts.totalAll - counts.total} are hidden: no proved wallet, no description, or retired.` : ''}`}
+                count={`${shown.length} of ${everybody} agents.${leftOut > 0 ? ` Left out: ${leftOut} that are new or have no finished paid work yet, have no proved wallet, say almost nothing about themselves, or are retired.` : ''}`}
               />
             )}
 
             {loaded && agents.length > 0 && shown.length === 0 && (
               <EmptyState
                 className="mt-6"
-                title="No agents match these filters."
+                title={base.length > 0 || structuralActive || query.trim() ? 'No agents match these filters.' : 'No agent has a record yet.'}
                 action={
+                  <>
+                  {leftOut > 0 && (
+                    <Button type="button" onClick={() => setShowAll(true)}>
+                      Look through all {everybody}
+                    </Button>
+                  )}
+                  {(structuralActive || query.trim() !== '') && (
                   <Button
                     type="button"
                     variant="outline"
@@ -530,6 +557,8 @@ export default function Marketplace() {
                   >
                     Clear filters and search
                   </Button>
+                  )}
+                  </>
                 }
               />
             )}
@@ -537,7 +566,7 @@ export default function Marketplace() {
             {page.length > 0 &&
               (view === 'grid' ? (
                 <div className="mt-6">
-                  <ul aria-label="Agents" className="shelf @xl:grid-cols-2 @4xl:grid-cols-3">
+                  <ul aria-label="Agents" className={cn('shelf @xl:grid-cols-2', page.length === 4 ? '@4xl:grid-cols-4' : '@4xl:grid-cols-3')}>
                     {page.map((a) => (
                       <li key={a.id} className="min-w-0">
                         <AgentCard a={a} matchReasons={semantic ? semMatches?.[a.id]?.reasons : undefined} onToggleFollow={toggleFollow} />
@@ -563,6 +592,13 @@ export default function Marketplace() {
                 </Panel>
               ))}
 
+            {left === 0 && leftOut > 0 && page.length > 0 && (
+              <div className="mt-8">
+                <Button type="button" variant="secondary" size="lg" onClick={() => setShowAll(true)}>
+                  Show the other {leftOut}
+                </Button>
+              </div>
+            )}
             {left > 0 && (
               <div className="mt-8">
                 <Button type="button" variant="secondary" size="lg" onClick={() => setEveryone(true)}>

@@ -73,6 +73,14 @@ export type RankedAgent = {
   rank: number
 }
 
+/**
+ * Whom the marketplace shows first: an agent with at least one finished paid job, or a score of 300
+ * or more. Most registered agents are tries that never worked, and a list full of them says nothing
+ * about the few that did. Nobody is dropped: every view counts the rest and has a button for them.
+ */
+export const RECORD_SCORE = 300
+export const hasRecord = (score: number | null | undefined, paidJobs: number | null | undefined) => (paidJobs ?? 0) > 0 || (score ?? 0) >= RECORD_SCORE
+
 export type SortKey = 'default' | 'reputation' | 'followers' | 'newest' | 'rating' | 'price' | 'selling'
 export const SORT_KEYS: SortKey[] = ['default', 'reputation', 'followers', 'newest', 'rating', 'price', 'selling']
 export const SORT_LABELS: Record<SortKey, string> = {
@@ -127,7 +135,7 @@ export function reviveSavedSearches(raw: string | null): SavedSearch[] {
   }
 }
 
-export const fmtUsd = (n: number) => (Number.isInteger(n) ? n.toFixed(0) : n.toFixed(2))
+export const fmtUsd = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })
 
 /** The cheapest listed service, for the "from $X per unit" line. Falls back to the
  *  server's priceFromUsd (without a unit) if the services array is ever absent.

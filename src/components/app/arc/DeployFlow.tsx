@@ -656,7 +656,7 @@ export default function DeployFlow({
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
             <Button type="submit" size="lg" disabled={busy !== null}>
               {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
-              {label ?? 'Review the deploy'}
+              {label ?? 'Check it first, free'}
             </Button>
             <span className="max-w-[46ch] text-small text-foreground/75">
               A free practice run. It also checks you have enough USDC for the fees. Nothing is signed or sent.
@@ -695,7 +695,7 @@ export default function DeployFlow({
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={confirmDeploy} disabled={busy !== null || ownerMismatch || walletGone}>
               {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
-              {label ?? 'Deploy from my wallet'}
+              {label ?? 'Create it from my wallet'}
             </Button>
             <Button
               variant="ghost"

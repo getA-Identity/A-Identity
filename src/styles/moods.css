@@ -99,6 +99,8 @@
     background: linear-gradient(to bottom, var(--mood-stage) 0 54%, #bab1ac 54% 65%, var(--mood-paper) 65%);
     box-shadow: 0 0 0 2px #f6f5f1, 0 0 0 3px rgba(25, 40, 55, 0.28), 0 2px 5px 2px rgba(25, 40, 55, 0.18);
   }
+  /* It shows colours, so it keeps them where a device takes colours away. */
+  @media (forced-colors: active) { .mood-face { forced-color-adjust: none; } }
   .mood-btn {
     position: relative;
     display: grid;
@@ -191,7 +193,6 @@ html[data-mood='plum'] {
 
 /* The new colour opens from the button like the gate's window, over the whole page. What is in
    it is the page itself, still running, so a film goes on and nothing jumps. */
-html[data-travel='mood']::view-transition { pointer-events: none; }
 html[data-travel='mood']::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
 html[data-travel='mood']::view-transition-new(root) { animation: mood-open 900ms cubic-bezier(0.55, 0, 0.1, 1) both; mix-blend-mode: normal; }
 @keyframes mood-open {

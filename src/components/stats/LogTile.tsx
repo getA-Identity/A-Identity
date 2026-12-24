@@ -28,10 +28,9 @@ export function LogTile({ spec, result }: { spec: LogSpec; result: LogResult | u
       <div className="min-w-0 text-small leading-relaxed">
         <h3 className="text-body font-semibold leading-snug text-foreground">{spec.label}</h3>
         <p className="mt-1">
-          {/* A read that failed says only what is true at any moment, the saved page included: the page
-              reads this log live and keeps reading it. "Did not answer" baked into it read as an outage. */}
+          {/* Only a read that failed says so. The saved page is the first render, in which none has. */}
           {failed
-            ? `Checking this log live. ${spec.basis}`
+            ? `This log gave no answer just now. ${spec.basis}`
             : ok
               ? `${coverageSentence(result)} ${payersSentence(spec, result)}`
               : spec.basis}
