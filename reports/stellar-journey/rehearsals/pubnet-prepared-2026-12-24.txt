@@ -1,0 +1,235 @@
+PREPARED: nothing was signed and nothing was submitted on Stellar (stellar:pubnet).
+  because: --execute was not passed
+  because: --i-understand-real-money was not passed, and pubnet moves real USDC and XLM
+  because: STELLAR_JOURNEY_PUBNET_OWNER_SECRET and STELLAR_JOURNEY_PUBNET_AGENT_SECRET are not both set, and nothing is generated on pubnet
+  BLOCKED before any step, even with --execute: wasm 155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239 is the v0.1.0 build. New vaults deploy the current version only, so this script refuses it. The registry still names v0.1.0 as Stellar's vault code, which means no current-version code is recorded on this network yet: upload it, record its hash in the registry, then pass --wasm-hash.
+{
+  "status": "PREPARED",
+  "network": "stellar:pubnet",
+  "chain": "Stellar",
+  "realMoney": true,
+  "reasons": [
+    "--execute was not passed",
+    "--i-understand-real-money was not passed, and pubnet moves real USDC and XLM",
+    "STELLAR_JOURNEY_PUBNET_OWNER_SECRET and STELLAR_JOURNEY_PUBNET_AGENT_SECRET are not both set, and nothing is generated on pubnet"
+  ],
+  "blocked": "wasm 155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239 is the v0.1.0 build. New vaults deploy the current version only, so this script refuses it. The registry still names v0.1.0 as Stellar's vault code, which means no current-version code is recorded on this network yet: upload it, record its hash in the registry, then pass --wasm-hash.",
+  "wasm": {
+    "hash": "155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239",
+    "version": "v0.1.0",
+    "codeEntry": {
+      "latestLedger": 66166924,
+      "liveUntilLedger": 69196769,
+      "live": true
+    },
+    "note": "live read: the code entry is on this network"
+  },
+  "amounts": {
+    "depositRaw": "500000",
+    "dailyCapRaw": "100000",
+    "perPaymentRaw": "100000",
+    "decimals": 7,
+    "token": "USDC CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
+  },
+  "rail": {
+    "live": true,
+    "url": "https://a-identity-backend.onrender.com/api/x402/stellar/tools/verify_agent",
+    "payTo": "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+    "priceRaw": "10000"
+  },
+  "keys": {
+    "owner": "not set (STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+    "agent": "not set (STELLAR_JOURNEY_PUBNET_AGENT_SECRET)",
+    "note": "pubnet keys are never generated"
+  },
+  "steps": [
+    {
+      "step": "2a",
+      "actor": "owner",
+      "what": "create the vault, sourced and paid by the owner account",
+      "call": {
+        "source": "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+        "operation": "createCustomContract",
+        "wasmHash": "155eb31c1867254eacbf1b7a4755164d15cc6b6f939644705ab6b8df61579239",
+        "salt": "(32 random bytes, generated at run time)",
+        "constructorArgs": {
+          "owner": "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+          "operator": "(agent account, from STELLAR_JOURNEY_PUBNET_AGENT_SECRET)",
+          "token": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+          "daily_cap": "100000",
+          "auto_approve_max": "100000"
+        }
+      },
+      "expect": "SUCCESS"
+    },
+    {
+      "step": "2b",
+      "actor": "owner",
+      "what": "set the limits and turn the allowlist on",
+      "call": {
+        "source": "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+        "contract": "(vault id, derived from the owner and the salt at deploy)",
+        "function": "set_policy",
+        "args": [
+          "100000",
+          "100000",
+          true
+        ]
+      },
+      "expect": "SUCCESS"
+    },
+    {
+      "step": "2c",
+      "actor": "owner",
+      "what": "allow the one payee the agent may pay",
+      "call": {
+        "source": "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+        "contract": "(vault id, derived from the owner and the salt at deploy)",
+        "function": "set_allowed",
+        "args": [
+          "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+          true
+        ]
+      },
+      "expect": "SUCCESS"
+    },
+    {
+      "step": "2d",
+      "actor": "owner",
+      "what": "deposit 0.05 USDC into the vault",
+      "call": {
+        "source": "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+        "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+        "function": "transfer",
+        "args": [
+          "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+          "(vault id, derived from the owner and the salt at deploy)",
+          "500000"
+        ]
+      },
+      "expect": "SUCCESS"
+    },
+    {
+      "step": "3",
+      "actor": "agent",
+      "what": "check the payee before paying",
+      "call": {
+        "read": [
+          {
+            "contract": "(vault id, derived from the owner and the salt at deploy)",
+            "function": "is_allowed",
+            "args": [
+              "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5"
+            ]
+          },
+          {
+            "http": "GET https://a-identity-backend.onrender.com/api/stellar/payee-check?account=GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5&network=stellar:pubnet"
+          }
+        ]
+      },
+      "expect": "is_allowed true; the payee check answers a verdict, or 404 while it is not deployed"
+    },
+    {
+      "step": "4a",
+      "actor": "agent",
+      "what": "pay for one verify_agent check from the vault, inside the limit",
+      "call": {
+        "source": "(agent account, from STELLAR_JOURNEY_PUBNET_AGENT_SECRET)",
+        "contract": "(vault id, derived from the owner and the salt at deploy)",
+        "function": "pay",
+        "args": [
+          "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+          "10000"
+        ]
+      },
+      "expect": "SUCCESS"
+    },
+    {
+      "step": "4b",
+      "actor": "agent",
+      "what": "redeem that payment on the x402 rail and get the check",
+      "call": {
+        "http": "POST https://a-identity-backend.onrender.com/api/x402/stellar/tools/verify_agent",
+        "header": "PAYMENT-SIGNATURE: base64(JSON {x402Version:2, scheme:\"exact\", network, payload:{txHash, from: vault}})",
+        "body": {
+          "agentId": "#849980"
+        }
+      },
+      "expect": "HTTP 200 with a settlement naming the same hash"
+    },
+    {
+      "step": "5",
+      "actor": "agent",
+      "what": "a second payment, built beside the first, that takes the day over the daily cap",
+      "call": {
+        "source": "(agent account, from STELLAR_JOURNEY_PUBNET_AGENT_SECRET)",
+        "contract": "(vault id, derived from the owner and the salt at deploy)",
+        "function": "pay",
+        "args": [
+          "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+          "100000"
+        ]
+      },
+      "expect": "FAILED on the ledger with the typed error DailyCapExceeded"
+    },
+    {
+      "step": "6a",
+      "actor": "owner",
+      "what": "freeze the vault",
+      "call": {
+        "source": "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+        "contract": "(vault id, derived from the owner and the salt at deploy)",
+        "function": "set_frozen",
+        "args": [
+          true
+        ]
+      },
+      "expect": "SUCCESS"
+    },
+    {
+      "step": "6b",
+      "actor": "agent",
+      "what": "the next payment, built before the freeze and submitted after it",
+      "call": {
+        "source": "(agent account, from STELLAR_JOURNEY_PUBNET_AGENT_SECRET)",
+        "contract": "(vault id, derived from the owner and the salt at deploy)",
+        "function": "pay",
+        "args": [
+          "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+          "10000"
+        ]
+      },
+      "expect": "FAILED on the ledger with the typed error Frozen"
+    },
+    {
+      "step": "7a",
+      "actor": "owner",
+      "what": "unfreeze",
+      "call": {
+        "source": "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+        "contract": "(vault id, derived from the owner and the salt at deploy)",
+        "function": "set_frozen",
+        "args": [
+          false
+        ]
+      },
+      "expect": "SUCCESS"
+    },
+    {
+      "step": "7b",
+      "actor": "owner",
+      "what": "withdraw everything the vault still holds",
+      "call": {
+        "source": "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+        "contract": "(vault id, derived from the owner and the salt at deploy)",
+        "function": "withdraw",
+        "args": [
+          "(owner account, from STELLAR_JOURNEY_PUBNET_OWNER_SECRET)",
+          "(the vault balance read at that moment)"
+        ]
+      },
+      "expect": "SUCCESS, and the vault balance reads 0"
+    }
+  ],
+  "toExecute": "node --env-file=<file holding STELLAR_JOURNEY_PUBNET_OWNER_SECRET and STELLAR_JOURNEY_PUBNET_AGENT_SECRET> scripts/stellar-journey.mjs --network pubnet --wasm-hash <current version> --execute --i-understand-real-money"
+}
