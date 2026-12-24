@@ -297,6 +297,102 @@ set when only the owner can pay, so a return does not mean `pay()` will pass: re
 is null for a contract operator or when `ownerOnly` is set. `ARC_MAINNET` holds the chain's constants, generated from
 the A-Identity chain registry rather than typed by hand.
 
+## Check, then pay a Stellar seller
+
+Added in 0.6.0. `@a-identity/trust-guard/stellar` is the buyer side of an x402 paywall on Stellar: it
+asks the A-Identity payee check about the account that would be paid, and only then signs one USDC
+payment for the seller's 402. It is not a fourth rail of `TrustGuard`: it pays any seller that speaks
+x402 on Stellar, including the A-Identity tools under `/api/x402/stellar/tools/`.
+
+```bash
+npm install @a-identity/trust-guard @stellar/stellar-sdk
+```
+
+```ts
+import { Keypair } from '@stellar/stellar-sdk'
+import { TrustDenyError } from '@a-identity/trust-guard'
+import { payStellar } from '@a-identity/trust-guard/stellar'
+
+try {
+  const { response, receipt, check } = await payStellar({
+    url: 'https://seller.example/paid/report',
+    network: 'stellar:testnet', // or 'stellar:pubnet'
+    maxAmountUsd: 1, // required: the most this call may pay
+    signer: Keypair.fromSecret(process.env.AGENT_STELLAR_SECRET!), // your key, in your process
+    body: { query: 'q3' }, // sent as JSON; the method defaults to POST with a body, GET without
+  })
+  console.log(check?.verdict, receipt?.status, receipt?.transaction, receipt?.explorerUrl)
+  console.log(await response.json())
+} catch (e) {
+  if (e instanceof TrustDenyError) {
+    console.warn('Not paid:', e.verdict.decision, e.verdict.reasons)
+    return
+  }
+  throw e
+}
+```
+
+The order is fixed, and nothing is signed before step 3:
+
+1. **The payee check.** `GET /api/stellar/payee-check?account=...&network=...` answers ALLOW, WARN or DENY
+   with its reasons. DENY throws `StellarPayeeDenyError`, a `TrustDenyError`, whatever `denyOn` says. WARN
+   throws too unless you pass `denyOn: ['DENY']`, the same rule `guard()` applies everywhere else. A check
+   that does not answer, answers no verdict, or answers about another network pays nothing.
+2. **The 402.** The entry for your network is validated: the asset must be the Circle USDC contract of
+   that network, the amount at or under `maxAmountUsd`, and `payTo` the account that was checked. Pass
+   `payee` when you already know who should be paid: it is then checked before the seller is contacted,
+   and a 402 that names any other account is refused. Without `payee`, the 402's `payTo` is what gets
+   checked.
+3. **One signature.** A Soroban authorization entry for `transfer(you, payTo, amount)` on that USDC
+   contract is built in your process and signed by your signer. No answer from an RPC or from the seller
+   is ever signed: the only thing read from the network is the current ledger number, which sets how
+   long the signature stays valid (100 ledgers by default, about eight minutes).
+4. **The paid request.** The same request goes out again with a `PAYMENT-SIGNATURE` header. The seller
+   assembles, pays the network fee and submits, so the paying account needs USDC with a trustline and no
+   XLM for this call.
+
+**Your key stays yours.** The package never holds, reads or stores a key. `signer` is a `Keypair` you
+built, or a public key with a callback, so the key can live in a wallet, an HSM or another process:
+
+```ts
+await payStellar({
+  url, network: 'stellar:pubnet', maxAmountUsd: 0.5,
+  signer: {
+    publicKey: 'G...',
+    // payload: the 32 bytes to sign with the account's Ed25519 key. preimageXdr: the whole
+    // authorization as base64 XDR, to show or check before signing. Return the 64-byte signature.
+    sign: async (payload, preimageXdr) => myWallet.signRaw(payload),
+  },
+})
+```
+
+A signature that does not match `publicKey` is refused before anything is sent. The signer must be a
+`G...` account: a contract account cannot sign here.
+
+**What the receipt proves.** `receipt.amountUnits` (USDC base units, 7 decimals), `asset`, `payee`,
+`payer`, `network` and `validUntilLedger` are what was signed in your process. `receipt.transaction` is
+the hash the seller reported in its `PAYMENT-RESPONSE` header or its body: this package does not read
+the ledger to confirm it, so open `receipt.explorerUrl` before you book the payment as settled.
+`receipt.status` is `settled` when a hash was reported, `unconfirmed` on HTTP 202 (the seller broadcast
+and could not confirm in time), and `unreported` when the call was served with no hash. In the last two,
+and whenever `StellarPaymentError` carries `validUntilLedger`, an authorization was sent and stays
+redeemable until that ledger: do not sign a second one for the same purchase before then.
+
+Refusals before signing throw `StellarPaymentError` with a `code` (`NO_STELLAR_OFFER`, `WRONG_ASSET`,
+`BAD_AMOUNT`, `BAD_PAYEE`, `PAYEE_MISMATCH`, `WRONG_PASSPHRASE`, `RPC_UNAVAILABLE`, `SIGNER_REFUSED`), or
+`SpendCapError` above `maxAmountUsd`. `readStellarQuote(challenge, network)` reads a 402 without paying
+and needs no key, and `guardStellarPayee(account, network)` runs the check alone. `credential:
+'address-v2'` signs the CAP-71 credential instead of the legacy one. `STELLAR_NETWORKS` holds the USDC
+contract, RPC endpoints and explorer of each network, generated from the A-Identity chain registry
+rather than typed by hand.
+
+**Status on 2026-12-24.** The tests run with no network: they decode the header the way a seller does
+and check the signature. The same payload was also read by the parser and the signature check of the
+A-Identity Stellar rail in this repository, for both networks and both credentials. No payment has been
+made with this helper on testnet or on mainnet yet, and a seller running the stock `@x402/stellar`
+facilitator has not been tried. The hosted payee check answered 404 on that day because it was not
+deployed yet; until it is, `payStellar` stops at step 1 and pays nothing.
+
 ## Paying on X Layer
 
 The X Layer rail settles through OKX. If a call returns HTTP 402, the guard invokes your
@@ -317,7 +413,8 @@ const oracle = new TrustGuard({
 - The core import has zero runtime dependencies and uses the global `fetch` (Node >= 18, Deno,
   Bun, browsers); inject `opts.fetch` for other runtimes or tests. Only
   `@a-identity/trust-guard/algorand` needs `algosdk`, and only `@a-identity/trust-guard/arc` needs
-  `viem` and `@circle-fin/x402-batching` (Node only). Each is loaded when it is first used.
+  `viem` and `@circle-fin/x402-batching` (Node only), and only `@a-identity/trust-guard/stellar` needs
+  `@stellar/stellar-sdk`. Each is loaded when it is first used.
 - Point `baseUrl` at your own instance if you self-host the oracle.
 - Verify first. Pay at machine speed.
 

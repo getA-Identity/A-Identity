@@ -1,7 +1,7 @@
 {
   "name": "@a-identity/trust-guard",
-  "version": "0.5.0",
-  "description": "One-line trust guard: verify an AI agent (ERC-8004 identity + KYA + 0-1000 reputation + Sybil + risk) before you pay or hire it. Throws on DENY and on WARN by default. Pays per call over x402 on X Layer, Algorand or Arc Mainnet, with verifyThenPay for Arc vaults.",
+  "version": "0.6.0",
+  "description": "One-line trust guard: verify an AI agent (ERC-8004 identity + KYA + 0-1000 reputation + Sybil + risk) before you pay or hire it. Throws on DENY and on WARN by default. Pays per call over x402 on X Layer, Algorand or Arc Mainnet, with verifyThenPay for Arc vaults, and checks a Stellar payee before paying a Stellar x402 seller.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -17,6 +17,10 @@
     "./arc": {
       "types": "./dist/arc.d.ts",
       "import": "./dist/arc.js"
+    },
+    "./stellar": {
+      "types": "./dist/stellar.d.ts",
+      "import": "./dist/stellar.js"
     }
   },
   "files": [
@@ -29,7 +33,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "tsc -p tsconfig.test.json && node --test dist-test/index.test.js dist-test/algorand.test.js dist-test/arc.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/index.test.js dist-test/algorand.test.js dist-test/arc.test.js dist-test/stellar.test.js",
     "prepare": "tsc",
     "prepublishOnly": "tsc"
   },
@@ -47,7 +51,9 @@
     "algorand",
     "arc",
     "circle-gateway",
-    "usdc"
+    "usdc",
+    "stellar",
+    "soroban"
   ],
   "homepage": "https://a-identity.xyz",
   "repository": {
@@ -65,11 +71,15 @@
   },
   "peerDependencies": {
     "@circle-fin/x402-batching": "^3.4.0 || ^4.0.0",
+    "@stellar/stellar-sdk": "^17.3.0",
     "algosdk": "^3.7.0",
     "viem": "^2.0.0"
   },
   "peerDependenciesMeta": {
     "@circle-fin/x402-batching": {
+      "optional": true
+    },
+    "@stellar/stellar-sdk": {
       "optional": true
     },
     "algosdk": {
@@ -81,6 +91,7 @@
   },
   "devDependencies": {
     "@circle-fin/x402-batching": "^4.0.0",
+    "@stellar/stellar-sdk": "^17.5.0",
     "algosdk": "^3.7.0",
     "typescript": "^5.9.3",
     "viem": "^2.57.14"
