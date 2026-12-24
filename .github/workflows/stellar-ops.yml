@@ -15,6 +15,15 @@ name: Stellar ops
 #      already open and the cheapest touch, a 2-of-3 signed set_frozen(false) on an
 #      unfrozen vault, will actually move `live until`.
 #
+#      Since 2026-12-24 the step reads EVERY entry the journey depends on, not the instance
+#      alone: each published vault's instance, the code behind it and its USDC balance
+#      entry, the code new vaults instantiate against, and the smart-account code and
+#      verifier instances the registry names. The code entry was the one closest to
+#      lapsing in December 2026 and nothing here was reading it. The other way to move a
+#      clock is a permissionless ExtendFootprintTTL (`stellar contract extend`), which
+#      needs no owner and works at any remaining life; the policy, the commands and what
+#      they cost are in docs/chains/stellar-operations.mdx.
+#
 #   2. One key is doing two jobs. The pubnet x402 fee payer IS the pubnet vault operator,
 #      and the same is true on testnet. A fee payer is hot on a server and signs on every
 #      sale; an operator can spend the vault's daily budget. Those are different threat
@@ -35,6 +44,15 @@ name: Stellar ops
 #      while README, docs and a public PR still said it "holds real USDC". The balance step
 #      goes red when either vault reads 0, so the claim cannot go false silently again.
 #
+#   5. Keys and balances run out on dates nobody is watching. The calendar step prints one
+#      table: agent key expiries where a vault carries one, fee payer XLM, vault USDC and
+#      the rent dates from note 1, and goes red on the thresholds in
+#      mcp/scripts/stellar-ops-lib.mjs (THRESHOLDS, the one place they live).
+#
+# Events are not here: set_frozen, withdraw, set_policy, large payments and a low fee payer
+# are checked every 30 minutes by stellar-alerts.yml, because RPC keeps events for about a
+# week and a weekly job would miss most of them.
+#
 # Everything here is READ-ONLY on chain: simulations, ledger entry reads and public status
 # endpoints. No signer, no secret, nothing submitted. A monitor that can write is a monitor
 # that can break the thing it watches.
@@ -52,7 +70,7 @@ on:
 
 jobs:
   stellar-ops:
-    name: Vault TTL, key roles, allowlist drift
+    name: Rent watch, key roles, allowlist drift, calendar
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -78,7 +96,7 @@ jobs:
 
       # Red is the POINT of this step, not a failure of it. See note 1 in the header: there
       # is no earlier action available, so the failure mail IS the notification.
-      - name: Vault archival countdown
+      - name: Rent watch (every entry the journey depends on)
         id: archival
         continue-on-error: true
         run: |
@@ -87,13 +105,13 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
           {
-            echo "## Vault archival countdown (--warn-days 45)"
+            echo "## Rent watch, every entry (--warn-days 45)"
             echo '```'
             cat /tmp/archival.txt
             echo '```'
             echo "exit code: $code"
           } >> "$GITHUB_STEP_SUMMARY"
-          exit $code
+          exit "$code"
 
       # Warn only. See note 2 in the header: the known overlap must not hold this job red
       # for months. --strict is there for whoever is actually doing the fix, locally.
@@ -112,7 +130,7 @@ jobs:
             echo '```'
             echo "exit code: $code"
           } >> "$GITHUB_STEP_SUMMARY"
-          exit $code
+          exit "$code"
 
       # Red means the live allowlist no longer matches the committed snapshot: either a
       # payee was armed or removed without recording it, or the file a redeploy would
@@ -132,7 +150,7 @@ jobs:
             echo '```'
             echo "exit code: $code"
           } >> "$GITHUB_STEP_SUMMARY"
-          exit $code
+          exit "$code"
 
       # Red means a vault reads balance 0 (see note 4). Refill with
       # mcp/scripts/stellar-vault-fund.mjs, or change every copy that says it holds USDC.
@@ -157,7 +175,27 @@ jobs:
             echo '```'
             echo "exit code: $code"
           } >> "$GITHUB_STEP_SUMMARY"
-          exit $code
+          exit "$code"
+
+      # One table for everything that runs out on a date or at a balance. Markdown, so it
+      # goes into the summary as a table and not as a code block. Red means a gating row is
+      # under its threshold (exit 1) or could not be read (exit 2); see note 5 in the header.
+      - name: Key and balance calendar
+        id: calendar
+        continue-on-error: true
+        run: |
+          set +e
+          node mcp/scripts/stellar-key-calendar.mjs 2>&1 | tee /tmp/calendar.txt
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "## Key and balance calendar"
+            echo ""
+            cat /tmp/calendar.txt
+            echo ""
+            echo "exit code: $code"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
 
       # Reports only, and it can never fail this job. The script is being written
       # separately and may not be in the tree yet, so a missing file must be a blank
@@ -184,25 +222,26 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # The gate. Only the two checks that are meant to hold the line are read here: the
-      # archival countdown and the allowlist drift check. Key roles is warn-only by
-      # decision, and the 8004 report is not ours to gate on yet.
+      # The gate. Only the checks that are meant to hold the line are read here: the rent
+      # watch, the allowlist drift check, the vault balance and the calendar. Key roles is
+      # warn-only by decision, and the 8004 report is not ours to gate on yet.
       - name: Fail the job if a gating check went red
         run: |
           archival='${{ steps.archival.outcome }}'
           allowlist='${{ steps.allowlist.outcome }}'
           balance='${{ steps.balance.outcome }}'
+          calendar='${{ steps.calendar.outcome }}'
           roles='${{ steps.roles.outcome }}'
-          echo "archival=$archival  allowlist=$allowlist  balance=$balance  roles(warn only)=$roles"
+          echo "archival=$archival  allowlist=$allowlist  balance=$balance  calendar=$calendar  roles(warn only)=$roles"
           if [ "$roles" != "success" ]; then
             echo "::warning::stellar-key-roles.mjs exited non-zero. It only does that when the fee"
             echo "::warning::payer became a vault OWNER or a status endpoint was unreadable. Read the summary."
           fi
           fail=0
           if [ "$archival" != "success" ]; then
-            echo "::error::A vault is within 45 days of archival, or its TTL could not be read."
-            echo "::error::The 60-day re-extension window is open: a 2-of-3 signed set_frozen(false)"
-            echo "::error::on the unfrozen vault is the cheapest touch that moves 'live until'."
+            echo "::error::A ledger entry the journey depends on is within 45 days of archival, is"
+            echo "::error::archived or missing, or could not be read. The summary names it. Extend it"
+            echo "::error::with the permissionless command in docs/chains/stellar-operations.mdx."
             fail=1
           fi
           if [ "$allowlist" != "success" ]; then
@@ -215,4 +254,10 @@ jobs:
             echo "::error::the pubnet vault holds USDC: refill it with stellar-vault-fund.mjs or fix the copy."
             fail=1
           fi
-          exit $fail
+          if [ "$calendar" != "success" ]; then
+            echo "::error::The key and balance calendar has a row under its threshold or unreadable:"
+            echo "::error::an agent key near expiry, a low fee payer, an empty flagship vault or a rent"
+            echo "::error::date inside 45 days. The table in the summary marks the row."
+            fail=1
+          fi
+          exit "$fail"
