@@ -67,6 +67,36 @@
  * --payee-check report-only (record a DENY from the payee check instead of stopping on it).
  * --note "free text" (recorded in the report's found list, for what the run itself cannot know).
  *
+ * WALLET OWNER MODE (--vault <C...>)
+ *
+ * The owner steps happen in a browser wallet and this script plays only the agent, on a vault
+ * that already exists. In the wallet the owner creates the vault with the agent key typed as
+ * its agent key (operator), sets the limits with the allowlist on, allows the rail's receiving
+ * account, deposits, and later freezes, unfreezes and withdraws. The script never holds an
+ * owner key and signs none of those steps.
+ *
+ *   node scripts/stellar-journey.mjs --network testnet --vault C...            (PREPARED)
+ *   node scripts/stellar-journey.mjs --network testnet --vault C... --execute  (agent steps)
+ *   node scripts/stellar-journey.mjs --network pubnet --vault C... --execute --i-understand-real-money
+ *
+ *   - Keys: only STELLAR_JOURNEY_<NET>_AGENT_SECRET is read, on both networks, and it must be
+ *     the key the vault names as its operator. An owner secret, if set, is ignored.
+ *   - The policy is read from the vault on the ledger, not from --daily-cap, --per-payment or
+ *     --deposit, and --wasm-hash is not used (no vault is created). The same dust caps apply
+ *     to what is read: daily cap at most 1 USDC, per payment at most 0.25 USDC. Anything that
+ *     would stop the journey is said in one sentence before a single transaction is sent.
+ *   - Steps 3, 4, 5 and the refusal of step 6 are done by the script as in the full mode.
+ *     Steps 2a to 2d, 6a, 7a and 7b are the owner's own transactions, found on the ledger
+ *     (the owner account's transactions on Horizon, decoded from the envelope) and listed
+ *     with their real hashes. A step that cannot be found is listed as NOT_FOUND, never
+ *     with an invented hash.
+ *   - The freeze: after step 5 the script builds the next payment, holds it, prints
+ *     "NOW FREEZE THE VAULT IN YOUR WALLET" and waits up to --wait-freeze seconds (default
+ *     780) for the vault to read frozen, then submits the held payment, which the ledger
+ *     refuses with Frozen. It then prints "NOW UNFREEZE AND WITHDRAW IN YOUR WALLET" and
+ *     waits up to --wait-withdraw seconds (default 900) for a balance of 0, not frozen.
+ *     A wait that runs out ends the run INCOMPLETE, which is not the same as FAIL.
+ *
  * Needs: cd mcp && npm run build (the chain registry and the error table are read from dist).
  */
 import { randomBytes } from 'node:crypto'
@@ -100,6 +130,7 @@ try {
   fail(`mcp/dist not built or a dependency is missing (${e instanceof Error ? e.message : String(e)}). Run: cd mcp && npm run build`)
 }
 const { Account, Address, Asset, Contract, Keypair, Operation, StrKey, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } = sdk
+const { hash: sha256Of } = sdk // wallet owner mode only: the host's own rule for a contract id
 
 // ── arguments ─────────────────────────────────────────────────────────────────────
 
@@ -116,6 +147,24 @@ const BASE_URL = (arg('base-url') || 'https://a-identity-backend.onrender.com').
 const TOOL = arg('tool') || 'verify_agent'
 const TOOL_AGENT = arg('agent') || '#849980'
 const PAYEE_CHECK_REPORT_ONLY = arg('payee-check') === 'report-only'
+
+// Wallet owner mode (--vault): the owner signs every owner step in a browser wallet, and this
+// script plays only the agent on a vault that already exists.
+const VAULT = arg('vault')
+if (flag('vault') && !VAULT) fail('--vault needs the vault contract id (C..., 56 characters)')
+if (VAULT && !StrKey.isValidContract(VAULT)) fail(`--vault ${VAULT} is not a Soroban contract id (C..., 56 characters)`)
+const ATTACH = Boolean(VAULT)
+const HELD_PAYMENT_TIMEOUT = 900 // seconds the payment held for the freeze stays valid
+const waitArg = (name, def, max) => {
+  const given = arg(name)
+  if (!given) return def
+  if (!/^\d+$/.test(given) || Number(given) > max) fail(`--${name} must be a whole number of seconds, at most ${max}`)
+  return Number(given)
+}
+// Below the held payment's timeout, with room to submit it.
+const WAIT_FREEZE = waitArg('wait-freeze', 780, HELD_PAYMENT_TIMEOUT - 60)
+const WAIT_WITHDRAW = waitArg('wait-withdraw', 900, 3600)
+const OWNER_SIGNED = "the owner's wallet (not this script)"
 
 const toRaw = (s, name) => {
   if (!/^\d+(\.\d{1,7})?$/.test(s)) fail(`--${name} must be a decimal USDC amount with at most ${DECIMALS} decimals`)
@@ -160,8 +209,9 @@ const OWNER_ENV = `STELLAR_JOURNEY_${PUBNET ? 'PUBNET' : 'TESTNET'}_OWNER_SECRET
 const AGENT_ENV = `STELLAR_JOURNEY_${PUBNET ? 'PUBNET' : 'TESTNET'}_AGENT_SECRET`
 const ownerSecret = process.env[OWNER_ENV]?.trim()
 const agentSecret = process.env[AGENT_ENV]?.trim()
-const haveKeys = Boolean(ownerSecret && agentSecret)
-if (Boolean(ownerSecret) !== Boolean(agentSecret)) fail(`set both ${OWNER_ENV} and ${AGENT_ENV}, or neither`)
+// Wallet owner mode needs the agent key alone: the owner signs in the wallet.
+const haveKeys = ATTACH ? Boolean(agentSecret) : Boolean(ownerSecret && agentSecret)
+if (!ATTACH && Boolean(ownerSecret) !== Boolean(agentSecret)) fail(`set both ${OWNER_ENV} and ${AGENT_ENV}, or neither`)
 // A malformed key is named, never echoed, and never reaches a stack trace.
 for (const [name, v] of [[OWNER_ENV, ownerSecret], [AGENT_ENV, agentSecret]]) {
   if (v && !StrKey.isValidEd25519SecretSeed(v)) fail(`${name} is set but is not a Stellar secret seed (S...). Its value was not printed.`)
@@ -170,7 +220,8 @@ for (const [name, v] of [[OWNER_ENV, ownerSecret], [AGENT_ENV, agentSecret]]) {
 const preparedReasons = []
 if (!flag('execute')) preparedReasons.push('--execute was not passed')
 if (PUBNET && !flag('i-understand-real-money')) preparedReasons.push('--i-understand-real-money was not passed, and pubnet moves real USDC and XLM')
-if (PUBNET && !haveKeys) preparedReasons.push(`${OWNER_ENV} and ${AGENT_ENV} are not both set, and nothing is generated on pubnet`)
+if (!ATTACH && PUBNET && !haveKeys) preparedReasons.push(`${OWNER_ENV} and ${AGENT_ENV} are not both set, and nothing is generated on pubnet`)
+if (ATTACH && !haveKeys) preparedReasons.push(`${AGENT_ENV} is not set, and in wallet owner mode the agent key is never a throwaway: it must be the key the vault names as its agent key`)
 const EXECUTE = preparedReasons.length === 0
 const THROWAWAY = EXECUTE && !haveKeys // testnet only, by the line above
 
@@ -247,6 +298,7 @@ function plan({ owner, agent, payTo, priceRaw, vault }) {
 if (!EXECUTE) {
   console.log(`PREPARED: nothing was signed and nothing was submitted on ${chain.name} (${chain.caip2}).`)
   for (const r of preparedReasons) console.log(`  because: ${r}`)
+  if (ATTACH) await attachPrepared() // wallet owner mode prints its own plan and exits 0
   if (wasmBlock) console.log(`  BLOCKED before any step, even with --execute: ${wasmBlock}`)
   let code = null
   let q = null
@@ -284,8 +336,10 @@ if (!EXECUTE) {
 
 // ── EXECUTE ───────────────────────────────────────────────────────────────────────
 
-if (wasmBlock) fail(wasmBlock)
-const code = await codeEntry(wasmHash)
+// Wallet owner mode creates no vault, so the wasm guards for a NEW vault do not apply to it:
+// the code that vault runs is read from the ledger instead (attachRun).
+if (!ATTACH && wasmBlock) fail(wasmBlock)
+const code = ATTACH ? { live: true, liveUntilLedger: null, latestLedger: null } : await codeEntry(wasmHash)
 if (!code.live) fail(`no live code entry for ${wasmHash} on ${chain.name} (latest ledger ${code.latestLedger}). Nothing was submitted.`)
 
 const report = {
@@ -313,7 +367,7 @@ if (arg('note')) report.found.push(`Note recorded by whoever ran this: ${arg('no
 const OUT_PREFIX = (() => {
   const given = arg('out')
   if (given) return resolve(process.cwd(), given)
-  const day = report.startedAt.slice(0, 10)
+  const day = report.startedAt.slice(0, 10) + (ATTACH ? '-wallet-owner' : '')
   const base = PUBNET ? resolve(REPO, `reports/stellar-journey/mainnet-runs/pubnet-${day}`) : resolve(REPO, `reports/stellar-journey/rehearsals/testnet-${day}`)
   // A dated record is never overwritten: a second run the same day gets its own time suffix.
   return existsSync(`${base}.json`) ? `${base}-${report.startedAt.slice(11, 19).replace(/:/g, '')}` : base
@@ -430,13 +484,21 @@ function writeReport() {
     `- Agent (operator): ${report.accounts.agent ? `[\`${report.accounts.agent}\`](${addressUrl(chain, report.accounts.agent)})` : 'none'}`,
     `- Payee (the rail's receiving account): ${report.accounts.payTo ? `[\`${report.accounts.payTo}\`](${addressUrl(chain, report.accounts.payTo)})` : 'none'}`,
     `- Keys: ${report.accounts.keys}`,
-    `- Policy: deposit ${human(report.policy.depositRaw)}, daily cap ${human(report.policy.dailyCapRaw)}, per payment ${human(report.policy.perPaymentRaw)} ${report.token.symbol}`,
+    ATTACH
+      ? `- Policy, read from the vault on the ledger: daily cap ${human(report.policy.dailyCapRaw)}, per payment ${human(report.policy.perPaymentRaw)} ${report.token.symbol}, allowlist ${report.policy.allowlistEnabled ? 'on' : 'off'}; at the start the vault held ${human(report.policy.balanceAtStartRaw ?? 0)} and had spent ${human(report.policy.spentTodayAtStartRaw ?? 0)} ${report.token.symbol} that UTC day`
+      : `- Policy: deposit ${human(report.policy.depositRaw)}, daily cap ${human(report.policy.dailyCapRaw)}, per payment ${human(report.policy.perPaymentRaw)} ${report.token.symbol}`,
     `- Backend: ${report.backend.baseUrl} (commit ${report.backend.commit ?? 'not read'})`,
     '',
     '## The journey',
     '',
     'SUCCESS is a transaction the ledger applied. REFUSED_ON_LEDGER is a transaction the ledger included and FAILED with the contract\'s own typed error, which is the expected result of that step. READ is a live read with no transaction. SIMULATED is a refusal that exists only in simulation: context, never evidence.',
     '',
+    ...(ATTACH
+      ? [
+          'Wallet owner mode: the rows whose actor is the owner (2a to 2d, 6a, 7a, 7b) were signed by the owner in a browser wallet, not by this script. The script found them on the ledger afterwards, in the owner account\'s transactions on Horizon, and decoded each from its envelope. NOT_FOUND means the script could not find that transaction, and NOT_RUN means a step the script did not reach; neither carries a hash.',
+          '',
+        ]
+      : []),
     table(report.steps),
     '',
     ...(captions.length ? ['### How to read each link', '', ...captions, ''] : []),
@@ -471,6 +533,516 @@ async function usdcBalance(account) {
     return 0n // no trustline reads as a missing entry, which is a balance of nothing
   }
 }
+
+// ── WALLET OWNER MODE (--vault) ───────────────────────────────────────────────────────
+//
+// The owner signs in a browser wallet and this script plays only the agent. Everything from
+// here to the full run below serves that mode alone; the full mode calls none of it. The two
+// functions the PREPARED branch reaches (attachPrepared, attachFacts and what they call) use
+// only names declared above that branch.
+
+/** The wasm hash a deployed contract runs, read from its own instance entry. Null when it cannot be read. */
+async function contractWasmHash(contractId) {
+  try {
+    const res = await server.getLedgerEntries(new Contract(contractId).getFootprint())
+    const exe = res.entries[0]?.val?.contractData?.val?.instance?.executable
+    return exe?.type === 'contractExecutableWasm' ? Buffer.from(exe.wasmHash.toBytes()).toString('hex') : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What would stop the journey on this vault, each as one sentence that says what the owner
+ * changes in the wallet. Empty means the agent steps can run. Read-only: decides on values
+ * the caller already read.
+ */
+function attachBlockers({ q, state, stateError, payToAllowed, agentPub }) {
+  if (!state) return [`The vault ${VAULT} could not be read on ${chain.name} (${stateError ?? 'no answer'}). Check the contract id and the network.`]
+  if (!q.ok) return [`The x402 rail did not offer a payable challenge, so the journey cannot reach step 4: ${q.reason}.`]
+  const U = token.symbol
+  const out = []
+  const cap = BigInt(state.dailyCapRaw)
+  const per = BigInt(state.autoApproveMaxRaw)
+  const bal = BigInt(state.balanceRaw)
+  const spent = BigInt(state.spentTodayRaw)
+  const PRICE = q.amountRaw
+  if (state.token !== token.address) out.push(`The vault moves the token ${state.token}, not ${chain.name}'s ${U} (${token.address}): create a vault for ${U} in the wallet.`)
+  if (agentPub && state.operator !== agentPub)
+    out.push(`The vault names ${state.operator} as its agent key, and ${AGENT_ENV} holds the key of ${agentPub}. The agent key is fixed when a vault is created: create a new vault in the wallet with ${agentPub} typed as the agent key, or put this vault's agent key in ${AGENT_ENV}.`)
+  if (state.frozen) out.push('The vault is frozen: unfreeze it in the wallet, then run again.')
+  const expiry = BigInt(state.sessionKeyExpiry)
+  if (expiry !== 0n && expiry < BigInt(Math.floor(Date.now() / 1000)) + 3600n)
+    out.push(`The agent key's session ends at ${iso(expiry)}, too soon for this run: in the wallet, move the session expiry at least an hour ahead or set it to 0 for no expiry.`)
+  if (!state.allowlistEnabled) out.push(`The vault's allowlist is off: in the wallet, set the limits with the allowlist on, and allow the payee ${q.payTo}.`)
+  else if (payToAllowed !== true) out.push(`The rail's receiving account ${q.payTo} is not on the vault's allowlist: allow it in the wallet.`)
+  if (cap === 0n) out.push(`The vault has no daily cap (0 means no limit in this contract): set a daily cap of at most ${human(CAPS['daily-cap'])} ${U} in the wallet.`)
+  else if (cap > CAPS['daily-cap']) out.push(`The vault's daily cap is ${human(cap)} ${U}, above the journey's dust cap of ${human(CAPS['daily-cap'])}: lower the daily cap in the wallet. The journey runs on dust, on every network.`)
+  if (per === 0n) out.push(`The vault has no per-payment limit (0 means no limit in this contract): set one of at most ${human(CAPS['per-payment'])} ${U} in the wallet.`)
+  else if (per > CAPS['per-payment'])
+    out.push(`The vault's per-payment limit is ${human(per)} ${U}, above the journey's dust cap of ${human(CAPS['per-payment'])}: lower it in the wallet. The refused payment of step 5 is built at that limit, so it has to be dust.`)
+  if (per !== 0n && PRICE > per) out.push(`The check costs ${human(PRICE)} ${U}, above the vault's per-payment limit of ${human(per)}: raise the per-payment limit in the wallet to at least ${human(PRICE)}.`)
+  // The arithmetic of steps 4 to 6, only once the limits themselves are in range.
+  if (cap !== 0n && per !== 0n && cap <= CAPS['daily-cap'] && per <= CAPS['per-payment'] && PRICE <= per) {
+    const fits = cap - spent // what the day still allows
+    if (spent + PRICE * 2n > cap)
+      out.push(`The vault has spent ${human(spent)} ${U} this UTC day, and two checks of ${human(PRICE)} would pass the daily cap of ${human(cap)}, so the payment of step 6 could not be built: raise the daily cap in the wallet, or run after 00:00 UTC.`)
+    else if (spent + per > cap)
+      out.push(`A payment at the per-payment limit (${human(per)} ${U}) no longer fits the daily cap of ${human(cap)} after the ${human(spent)} spent this UTC day, so the refused payment of step 5 could not be built: in the wallet, set the per-payment limit to ${human(fits)} or raise the daily cap.`)
+    else if (spent + PRICE + per <= cap)
+      out.push(`The limits leave room for a second payment at the ceiling (${human(spent)} spent, one check of ${human(PRICE)} and one payment of ${human(per)} stay within the daily cap of ${human(cap)} ${U}), so step 5 would not be refused: in the wallet, ${fits <= CAPS['per-payment'] ? `set the per-payment limit to ${human(fits)}` : `lower the daily cap to ${human(spent + per)}`}.`)
+    const need = per > PRICE * 2n ? per : PRICE * 2n
+    if (bal < need) out.push(`The vault holds ${human(bal)} ${U}, and the journey needs ${human(need)} in it (the refused payment is built at the per-payment limit and must be valid on its own): deposit at least ${human(need - bal)} more in the wallet.`)
+  }
+  return out
+}
+
+/** Everything the agent can know before it signs: the rail's quote, the vault as the ledger has it, and what would stop the run. */
+async function attachFacts(agentPub) {
+  let q
+  try {
+    q = await quote()
+  } catch (e) {
+    q = { ok: false, reason: e instanceof Error ? e.message : String(e) }
+  }
+  let state = null
+  let stateError = null
+  try {
+    state = await createStellarAdapter(chain).readVault(VAULT, {})
+  } catch (e) {
+    stateError = e instanceof Error ? e.message : String(e)
+  }
+  const vaultWasm = await contractWasmHash(VAULT)
+  const build = vaultWasm ? allKnown.find((k) => k.hash.toLowerCase() === vaultWasm) : undefined
+  let payToAllowed = null
+  if (state && q.ok) {
+    try {
+      payToAllowed = (await view(VAULT, 'is_allowed', [addr(q.payTo)])) === true
+    } catch {
+      payToAllowed = null
+    }
+  }
+  return { q, state, stateError, vaultWasm, build, payToAllowed, blockers: attachBlockers({ q, state, stateError, payToAllowed, agentPub }) }
+}
+
+/** The whole journey in this mode, in order: who does each step, and where. Signs nothing. */
+function attachPlan({ owner, agentPub, payTo, priceRaw, ceilingRaw }) {
+  const O = owner ?? '(the owner account the vault names)'
+  const A = agentPub ?? `(agent account, from ${AGENT_ENV})`
+  const P = payTo ?? '(payTo from the 402 challenge)'
+  const price = priceRaw != null ? priceRaw.toString() : '(amount from the 402 challenge)'
+  const ceiling = ceilingRaw != null ? ceilingRaw.toString() : "(the vault's per-payment limit)"
+  const wallet = (step, what) => ({ step, actor: 'owner', where: 'a browser wallet', signedBy: OWNER_SIGNED, what, expect: 'SUCCESS, found on the ledger afterwards and listed with its hash' })
+  return [
+    wallet('2a', `create the vault with ${A} typed as the agent key`),
+    wallet('2b', 'set the limits with the allowlist on'),
+    wallet('2c', `allow the payee ${P}`),
+    wallet('2d', 'deposit'),
+    { step: '3', actor: 'agent', what: 'check the payee before paying', call: { read: [{ contract: VAULT, function: 'is_allowed', args: [P] }, { http: `GET ${BASE_URL}/api/stellar/payee-check?account=${P}&network=${chain.caip2}` }] }, expect: 'is_allowed true; the payee check answers a verdict, or 404 while it is not deployed' },
+    { step: '4a', actor: 'agent', what: `pay for one ${TOOL} check from the vault, inside the limit`, call: { source: A, contract: VAULT, function: 'pay', args: [P, price] }, expect: 'SUCCESS' },
+    { step: '4b', actor: 'agent', what: 'redeem that payment on the x402 rail and get the check', call: { http: `POST ${BASE_URL}/api/x402/stellar/tools/${TOOL}`, header: 'PAYMENT-SIGNATURE: base64(JSON {x402Version:2, scheme:"exact", network, payload:{txHash, from: vault}})', body: { agentId: TOOL_AGENT } }, expect: 'HTTP 200 with a settlement naming the same hash' },
+    { step: '5', actor: 'agent', what: "a second payment at the vault's per-payment limit, built beside the first, that takes the day over the daily cap", call: { source: A, contract: VAULT, function: 'pay', args: [P, ceiling] }, expect: 'FAILED on the ledger with the typed error DailyCapExceeded' },
+    wallet('6a', `freeze the vault, when this script prints NOW FREEZE THE VAULT IN YOUR WALLET (it waits up to ${WAIT_FREEZE} seconds)`),
+    { step: '6b', actor: 'agent', what: 'the next payment, built before the freeze and submitted after it', call: { source: A, contract: VAULT, function: 'pay', args: [P, price] }, expect: 'FAILED on the ledger with the typed error Frozen' },
+    wallet('7a', `unfreeze, when this script prints NOW UNFREEZE AND WITHDRAW IN YOUR WALLET (it waits up to ${WAIT_WITHDRAW} seconds)`),
+    wallet('7b', `withdraw everything the vault still holds to ${O}`),
+  ]
+}
+
+/** PREPARED in wallet owner mode: the vault's live state, what would stop the run, and the plan. Signs nothing, exits 0. */
+async function attachPrepared() {
+  const agentPub = agentSecret ? Keypair.fromSecret(agentSecret).publicKey() : undefined
+  const f = await attachFacts(agentPub)
+  const s = f.state
+  const out = {
+    status: 'PREPARED',
+    mode: 'wallet-owner',
+    network: chain.caip2,
+    chain: chain.name,
+    realMoney: PUBNET,
+    reasons: preparedReasons,
+    blocked: f.blockers.length ? f.blockers : null,
+    vault: {
+      id: VAULT,
+      url: addressUrl(chain, VAULT),
+      note: s ? 'live read of the vault (simulation, no transaction)' : `the vault could not be read: ${f.stateError}`,
+      owner: s?.owner ?? null,
+      agentKey: s?.operator ?? null,
+      token: s?.token ?? null,
+      dailyCapRaw: s?.dailyCapRaw ?? null,
+      perPaymentRaw: s?.autoApproveMaxRaw ?? null,
+      allowlistEnabled: s?.allowlistEnabled ?? null,
+      frozen: s?.frozen ?? null,
+      balanceRaw: s?.balanceRaw ?? null,
+      spentTodayRaw: s?.spentTodayRaw ?? null,
+      sessionKeyExpiry: s?.sessionKeyExpiry ?? null,
+      readAtLedger: s?.ledger ?? null,
+      payeeAllowed: f.payToAllowed,
+      wasm: { hash: f.vaultWasm, version: f.build?.version ?? (f.vaultWasm ? 'unrecorded' : null), source: "read from the vault's own instance entry" },
+    },
+    amounts: { decimals: DECIMALS, token: `${token.symbol} ${token.address}`, dustCaps: { dailyCapRaw: CAPS['daily-cap'].toString(), perPaymentRaw: CAPS['per-payment'].toString() } },
+    rail: f.q.ok ? { live: true, url: f.q.url, payTo: f.q.payTo, priceRaw: f.q.amountRaw.toString() } : { live: false, reason: f.q.reason ?? 'not read' },
+    keys: { agent: agentPub ?? `not set (${AGENT_ENV})`, owner: 'never read by this script: the owner signs in a browser wallet', note: ownerSecret ? `${OWNER_ENV} is set and ignored in this mode` : 'the agent key is never generated in this mode: it must be the key the vault names as its agent key' },
+    steps: attachPlan({ owner: s?.owner, agentPub, payTo: f.q.ok ? f.q.payTo : undefined, priceRaw: f.q.ok ? f.q.amountRaw : undefined, ceilingRaw: s ? BigInt(s.autoApproveMaxRaw) : undefined }),
+    toExecute: PUBNET
+      ? `node --env-file=<file holding ${AGENT_ENV}> scripts/stellar-journey.mjs --network pubnet --vault ${VAULT} --execute --i-understand-real-money`
+      : `node --env-file=<file holding ${AGENT_ENV}> scripts/stellar-journey.mjs --network testnet --vault ${VAULT} --execute`,
+  }
+  if (f.blockers.length) for (const b of f.blockers) console.log(`  BLOCKED before any step, even with --execute: ${b}`)
+  console.log(JSON.stringify(out, null, 2))
+  process.exit(0)
+}
+
+/** As buildCall, with a longer validity: the payment the agent holds while the owner freezes in the wallet. */
+async function buildHeldCall(kp, op) {
+  const account = await server.getAccount(kp.publicKey())
+  const tx = new TransactionBuilder(account, { fee: INCLUSION_FEE, networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(HELD_PAYMENT_TIMEOUT).build()
+  const prepared = await server.prepareTransaction(tx)
+  prepared.sign(kp)
+  return prepared
+}
+
+/** Ask `done` every 3 seconds for up to `seconds`. A read that fails counts as not yet, never as done. */
+async function pollUntil(seconds, done) {
+  const until = Date.now() + seconds * 1000
+  for (;;) {
+    try {
+      if (await done()) return true
+    } catch {
+      /* a failed read is not an answer */
+    }
+    if (Date.now() + 3000 > until) return false
+    await sleep(3000)
+  }
+}
+
+const createMatchCache = new Map() // tx hash -> how a contract creation was matched to the vault
+
+/** One invoke-host-function operation of the owner's, named when it concerns this vault. Null when it does not. */
+async function classifyOwnerOp(op, txHash) {
+  const func = op.func
+  if (func.type === 'hostFunctionTypeInvokeContract') {
+    const ic = func.invokeContract
+    const contract = Address.fromScAddress(ic.contractAddress).toString()
+    const fn = ic.functionName.toString()
+    const args = ic.args.map((a) => {
+      try {
+        return scValToNative(a)
+      } catch {
+        return undefined
+      }
+    })
+    if (contract === VAULT) {
+      if (fn === 'set_policy') return { kind: 'set_policy', call: { contract, function: fn, args: [String(args[0]), String(args[1]), args[2] === true] } }
+      if (fn === 'set_allowed') return { kind: 'set_allowed', payee: String(args[0]), allowed: args[1] === true, call: { contract, function: fn, args: [String(args[0]), args[1] === true] } }
+      if (fn === 'set_frozen') return { kind: args[0] === true ? 'freeze' : 'unfreeze', call: { contract, function: fn, args: [args[0] === true] } }
+      if (fn === 'withdraw') return { kind: 'withdraw', to: String(args[0]), amountRaw: String(args[1]), call: { contract, function: fn, args: [String(args[0]), String(args[1])] } }
+      return null
+    }
+    if (contract === token.address && fn === 'transfer' && String(args[1]) === VAULT) return { kind: 'deposit', from: String(args[0]), amountRaw: String(args[2]), call: { contract, function: fn, args: [String(args[0]), String(args[1]), String(args[2])] } }
+    return null
+  }
+  if (func.type !== 'hostFunctionTypeCreateContractV2' && func.type !== 'hostFunctionTypeCreateContract') return null
+  const create = func.type === 'hostFunctionTypeCreateContractV2' ? func.createContractV2 : func.createContract
+  // The host's own rule: sha256 over the contract-id preimage (deployer and salt) bound to the network id.
+  const derived = StrKey.encodeContract(sha256Of(xdr.HashIdPreimage.envelopeTypeContractId(new xdr.HashIdPreimageContractId({ networkId: sha256Of(Buffer.from(PASSPHRASE)), contractIdPreimage: create.contractIdPreimage })).toXDR()))
+  if (derived !== VAULT) return null
+  if (!createMatchCache.has(txHash)) {
+    let matchedBy = 'the contract id derived from the deployer and the salt in the envelope equals the vault (the RPC no longer holds this transaction, so its return value was not read)'
+    try {
+      const got = await server.getTransaction(txHash)
+      if (got.status === rpc.Api.GetTransactionStatus.SUCCESS && got.returnValue) {
+        const made = Address.fromScVal(got.returnValue).toString()
+        matchedBy = made === VAULT ? 'the contract id derived from the deployer and the salt in the envelope, and the return value of the transaction on the RPC, both equal the vault' : `the derived contract id equals the vault, but the RPC return value reads ${made}`
+      }
+    } catch {
+      /* the derivation stands on its own */
+    }
+    createMatchCache.set(txHash, matchedBy)
+  }
+  const exe = create.executable
+  const args = (create.constructorArgs ?? []).map((a) => {
+    try {
+      return scValToNative(a)
+    } catch {
+      return undefined
+    }
+  })
+  return {
+    kind: 'create',
+    wasmHash: exe.type === 'contractExecutableWasm' ? Buffer.from(exe.wasmHash.toBytes()).toString('hex') : null,
+    matchedBy: createMatchCache.get(txHash),
+    call: { operation: 'createCustomContract', constructorArgs: args.length === 5 ? { owner: String(args[0]), operator: String(args[1]), token: String(args[2]), daily_cap: String(args[3]), auto_approve_max: String(args[4]) } : `${args.length} arguments` },
+  }
+}
+
+/**
+ * The owner account's own successful transactions that concern this vault, newest first, read
+ * from Horizon and decoded from each envelope. Nothing here is taken on anyone's word: a row
+ * exists only when the envelope the ledger holds names this vault.
+ */
+async function ownerVaultHistory(owner) {
+  if (!StrKey.isValidEd25519PublicKey(owner)) return { ok: false, reason: 'the owner is a contract (a passkey smart account), which has no account transaction list on Horizon to read', scanned: 0, txs: [] }
+  const url = `${horizonUrl(chain)}/accounts/${owner}/transactions?order=desc&limit=200&include_failed=false`
+  let records
+  try {
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(30000) })
+    if (!res.ok) return { ok: false, url, reason: `Horizon answered ${res.status} for the owner account's transactions`, scanned: 0, txs: [] }
+    records = (await res.json())?._embedded?.records ?? []
+  } catch (e) {
+    return { ok: false, url, reason: `Horizon could not be read for the owner account's transactions (${e instanceof Error ? e.message : String(e)})`, scanned: 0, txs: [] }
+  }
+  const txs = []
+  for (const rec of records) {
+    if (rec.successful === false || typeof rec.envelope_xdr !== 'string') continue
+    try {
+      const parsed = TransactionBuilder.fromXDR(rec.envelope_xdr, PASSPHRASE)
+      const inner = parsed.innerTransaction ?? parsed // a fee bump carries the owner's transaction inside
+      for (const op of inner.operations ?? []) {
+        if (op.type !== 'invokeHostFunction') continue
+        const hit = await classifyOwnerOp(op, rec.hash)
+        if (hit) txs.push({ ...hit, txHash: rec.hash, ledger: Number(rec.ledger) || null, createdAt: rec.created_at ?? null, feeChargedStroops: rec.fee_charged != null ? String(rec.fee_charged) : null, source: inner.source, feeAccount: rec.fee_account ?? null, feeBump: Boolean(parsed.innerTransaction) })
+      }
+    } catch {
+      /* an envelope this SDK cannot decode is skipped, never guessed at */
+    }
+  }
+  return { ok: true, url, scanned: records.length, txs }
+}
+
+async function attachRun() {
+  let code = 0
+  const incomplete = []
+  const agent = Keypair.fromSecret(agentSecret)
+  const agentPub = agent.publicKey()
+  report.mode = 'wallet-owner'
+  report.title = PUBNET ? 'Stellar reference journey, MAINNET RUN, owner in a browser wallet' : 'Stellar reference journey, TESTNET REHEARSAL, owner in a browser wallet'
+  report.disclaimer += ' WALLET OWNER MODE: the owner steps (create the vault, limits, allowlist, deposit, freeze, unfreeze, withdraw) were signed by the owner in a browser wallet and are read back from the ledger; this script signed the agent steps only.'
+  report.accounts.keys = `only the agent key was read from the environment (${AGENT_ENV}); the owner signs in a browser wallet and this script never holds an owner key`
+  report.accounts.agent = agentPub
+  report.accounts.vault = VAULT
+  try {
+    console.log(report.disclaimer)
+    if (ownerSecret) console.log(`note: ${OWNER_ENV} is set and ignored in wallet owner mode: the owner signs in the wallet.`)
+    const ignored = ['deposit', 'daily-cap', 'per-payment', 'wasm-hash'].filter((n) => arg(n))
+    if (ignored.length) console.log(`note: ${ignored.map((n) => `--${n}`).join(', ')} ${ignored.length === 1 ? 'is' : 'are'} ignored in wallet owner mode: the policy and the code are read from the vault on the ledger.`)
+
+    const health = await fetch(`${BASE_URL}/health`, { signal: AbortSignal.timeout(30000) }).then((r) => r.json()).catch(() => null)
+    report.backend.commit = health?.commitShort ?? null
+
+    // ── everything read before anything is signed ──────────────────────────────────
+    const f = await attachFacts(agentPub)
+    const q = f.q
+    const state0 = f.state
+    if (q.ok) report.accounts.payTo = q.payTo
+    const live = f.vaultWasm ? await codeEntry(f.vaultWasm).catch(() => null) : null
+    report.wasm = { hash: f.vaultWasm ?? 'not read', version: f.build?.version ?? (f.vaultWasm ? 'unrecorded' : 'not read'), codeLiveUntilLedger: live?.liveUntilLedger ?? null, source: "read from the vault's own instance entry on the ledger" }
+    if (state0) {
+      report.accounts.owner = state0.owner
+      report.policy = {
+        source: 'read from the vault on the ledger, not from options',
+        depositRaw: state0.balanceRaw, // the full mode's field, kept so both shapes read alike: here it is the balance at the start
+        dailyCapRaw: state0.dailyCapRaw,
+        perPaymentRaw: state0.autoApproveMaxRaw,
+        allowlistEnabled: state0.allowlistEnabled,
+        balanceAtStartRaw: state0.balanceRaw,
+        spentTodayAtStartRaw: state0.spentTodayRaw,
+        vaultDay: state0.day,
+        sessionKeyExpiry: state0.sessionKeyExpiry,
+        readAtLedger: state0.ledger ?? null,
+      }
+    }
+    console.log(`network ${chain.name} (${chain.caip2}), vault ${VAULT}, wasm ${report.wasm.hash} (${report.wasm.version})`)
+    if (f.blockers.length) throw new Error(`${f.blockers.join(' ')} Nothing was submitted.`)
+    if (!f.vaultWasm) report.found.push("The wasm hash the vault runs could not be read from its instance entry, so the report does not name the vault's code version.")
+    else if (!f.build) report.found.push(`The vault runs wasm ${f.vaultWasm}, which the chain registry does not record as a published build.`)
+
+    const payTo = q.payTo
+    const PRICE = q.amountRaw
+    const CAP = BigInt(state0.dailyCapRaw)
+    const CEILING = BigInt(state0.autoApproveMaxRaw)
+    const SPENT = BigInt(state0.spentTodayRaw)
+    const owner = state0.owner
+    const v = new Contract(VAULT)
+    const U = token.symbol
+    const P = attachPlan({ owner, agentPub, payTo, priceRaw: PRICE, ceilingRaw: CEILING })
+    const callOf = (s) => P.find((p) => p.step === s).call
+
+    // ── the owner's transactions, found on the ledger ──────────────────────────────
+    let history = await ownerVaultHistory(owner)
+    /** The newest owner transaction `pick` accepts. `fresh` reads Horizon again first, and more tries wait for it: Horizon can trail the RPC by a few seconds. */
+    const findOwnerTx = async (pick, tries = 1, fresh = false) => {
+      for (let i = 0; i < tries; i += 1) {
+        if (i > 0) await sleep(3000)
+        if (fresh || i > 0) history = await ownerVaultHistory(owner)
+        const hit = history.txs.find(pick)
+        if (hit) return hit
+      }
+      return null
+    }
+    const ownerRow = (step, what, tx, caption, extra = {}) => {
+      if (tx) {
+        return row(report.steps, {
+          step, actor: 'owner', what, status: 'SUCCESS', expected: "SUCCESS, signed in the owner's wallet", signedBy: OWNER_SIGNED,
+          foundBy: "the owner account's transactions on Horizon, decoded from the envelope", call: { source: tx.source, ...tx.call }, caption,
+          txHash: tx.txHash, ledger: tx.ledger, createdAt: tx.createdAt, feeChargedStroops: tx.feeChargedStroops, feeAccount: tx.feeAccount, feeBump: tx.feeBump, explorerUrl: txUrl(chain, tx.txHash), ...extra, onLedger: 'SUCCESS',
+        })
+      }
+      const why = history.ok ? `no such transaction among the ${history.scanned} most recent successful transactions of the owner account` : history.reason
+      report.found.push(`Step ${step}: the owner's transaction was not found on the ledger (${why}). The row carries no hash.`)
+      incomplete.push(`step ${step} was not found on the ledger`)
+      return row(report.steps, { step, actor: 'owner', what, status: 'NOT_FOUND', expected: "SUCCESS, signed in the owner's wallet", signedBy: OWNER_SIGNED, note: why })
+    }
+
+    // ── step 1: the owner, read from the vault ─────────────────────────────────────
+    row(report.steps, { step: '1', actor: 'owner', what: 'the owner account, read from the vault on the ledger; the owner signs in a browser wallet and this script holds no owner key', status: 'READ', expected: 'the owner the vault names', account: owner, accountUrl: addressUrl(chain, owner), signedBy: OWNER_SIGNED })
+
+    // ── step 2: what the owner did in the wallet before this run ───────────────────
+    const created = await findOwnerTx((t) => t.kind === 'create')
+    ownerRow('2a', created ? `the owner created its own vault in a browser wallet, from wasm ${(created.wasmHash ?? 'unread').slice(0, 8)} (${report.wasm.version}); the owner account sourced the deploy` : 'the owner created its own vault in a browser wallet', created, 'SUCCESS: the vault was created by the owner account itself, signed in the wallet.', created ? { vault: VAULT, matchedBy: created.matchedBy } : {})
+    const policySet = await findOwnerTx((t) => t.kind === 'set_policy')
+    ownerRow('2b', policySet ? `the owner set the limits (daily cap ${human(policySet.call.args[0])}, per payment ${human(policySet.call.args[1])} ${U}) with the allowlist ${policySet.call.args[2] ? 'on' : 'off'}` : 'the owner set the limits and turned the allowlist on', policySet, 'SUCCESS: limits set in the wallet.')
+    const allowedTx = await findOwnerTx((t) => t.kind === 'set_allowed' && t.payee === payTo && t.allowed)
+    ownerRow('2c', 'the owner put the one payee on the allowlist', allowedTx, 'SUCCESS: the payee was allowed in the wallet.')
+    const deposits = history.txs.filter((t) => t.kind === 'deposit')
+    ownerRow('2d', deposits[0] ? `the owner deposited ${human(deposits[0].amountRaw)} ${U} into the vault` : 'the owner deposited into the vault', deposits[0] ?? null, 'SUCCESS: the deposit, signed in the wallet.', deposits.length > 1 ? { otherDeposits: deposits.slice(1).map((d) => ({ txHash: d.txHash, amountRaw: d.amountRaw })) } : {})
+
+    // ── step 3: the agent checks the payee ─────────────────────────────────────────
+    const allowed = await view(VAULT, 'is_allowed', [addr(payTo)])
+    const strangerAllowed = await view(VAULT, 'is_allowed', [addr(READ_ONLY_SOURCE)])
+    const pc = await payeeCheck(payTo)
+    const denied = pc.status === 'ANSWERED' && pc.verdict === 'DENY'
+    row(report.steps, {
+      step: '3', actor: 'agent', what: "the agent checks the payee before paying: the vault's on-ledger allowlist, and the Stellar payee check",
+      status: allowed === true && strangerAllowed === false && !(denied && !PAYEE_CHECK_REPORT_ONLY) ? 'READ' : 'UNEXPECTED',
+      expected: 'is_allowed(payee) true, is_allowed(an account that was never added) false',
+      call: callOf('3'),
+      allowlist: { source: 'live read of the vault (simulation, no transaction)', payee: payTo, isAllowed: allowed, anAccountNeverAdded: READ_ONLY_SOURCE, thatAccountIsAllowed: strangerAllowed },
+      payeeCheck: pc,
+    })
+    if (pc.status !== 'ANSWERED') report.found.push(`Step 3: the Stellar payee check did not answer a verdict (${pc.status}, ${pc.url}). ${pc.note} The journey went on with the on-ledger allowlist alone.`)
+    if (allowed !== true || strangerAllowed !== false) throw new Error('the on-ledger allowlist did not read as expected: the payee must be allowed and an account nobody added must not be')
+    if (denied && !PAYEE_CHECK_REPORT_ONLY) throw new Error(`the payee check answered DENY for ${payTo} (${(pc.reasons ?? []).join('; ')}), so the agent does not pay`)
+    if (denied) report.found.push(`Step 3: the payee check answered DENY for the rail's own receiving account (${(pc.reasons ?? []).join('; ')}); the run went on because --payee-check report-only was passed.`)
+
+    // ── steps 4 and 5: two payments built against the same ledger state ────────────
+    // As in the full mode: A is the purchase, B a second payment at the vault's own ceiling.
+    // Each is inside the policy alone; B lands on top of A and the ledger refuses it.
+    const agentAccount = await server.getAccount(agentPub)
+    const seq = BigInt(agentAccount.sequenceNumber())
+    const payA = await buildCall(agent, v.call('pay', addr(payTo), i128(PRICE)), seq.toString())
+    const payB = await buildCall(agent, v.call('pay', addr(payTo), i128(CEILING)), (seq + 1n).toString())
+
+    const paid = await chainStep({ step: '4a', actor: 'agent', what: `the agent pays ${human(PRICE)} ${U} for one ${TOOL} check FROM THE VAULT, inside the limit`, call: callOf('4a'), calledContract: VAULT, tx: payA, expect: 'SUCCESS', caption: `SUCCESS: ${human(PRICE)} ${U} leaves the vault for the payee, through the policy.` })
+
+    const header = Buffer.from(JSON.stringify({ x402Version: 2, scheme: 'exact', network: chain.caip2, payload: { txHash: paid.txHash, from: VAULT } })).toString('base64')
+    let served = null
+    for (let i = 0; i < 6; i += 1) {
+      const res = await fetch(q.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'PAYMENT-SIGNATURE': header }, body: JSON.stringify({ agentId: TOOL_AGENT }), signal: AbortSignal.timeout(90000) })
+      const body = await res.json().catch(() => ({}))
+      served = { httpStatus: res.status, body }
+      if (res.status === 200) break
+      if (res.status !== 402 && res.status !== 202) break
+      await sleep(4000)
+    }
+    const settlement = served.body?.settlement ?? served.body?.result?._meta?.settlement ?? served.body?._meta?.settlement ?? null
+    const servedOk = served.httpStatus === 200
+    row(report.steps, {
+      step: '4b', actor: 'agent', what: `the agent redeems that payment on the x402 rail and is served the ${TOOL} check`,
+      status: servedOk ? 'SUCCESS' : 'UNEXPECTED', expected: 'HTTP 200', call: callOf('4b'),
+      http: { url: q.url, status: served.httpStatus, settlement, reason: servedOk ? null : (served.body?.reason ?? served.body?.error ?? null) },
+      txHash: paid.txHash, explorerUrl: paid.explorerUrl, ledger: paid.ledger, feeChargedStroops: null, createdAt: paid.createdAt,
+      caption: null,
+    })
+    if (!servedOk) throw new Error(`the rail answered ${served.httpStatus} for a payment that landed (${served.body?.reason ?? served.body?.error ?? 'no reason given'})`)
+
+    const simB = await simulateRefusal(agentPub, v.call('pay', addr(payTo), i128(CEILING)), VAULT)
+    const refusedB = await chainStep({
+      step: '5', actor: 'agent', what: `a payment outside the limit: ${human(CEILING)} more ${U} would take the day to ${human(SPENT + PRICE + CEILING)}, over the ${human(CAP)} daily cap. Submitted, and refused by the ledger`,
+      call: callOf('5'), calledContract: VAULT, tx: payB, expect: 'FAILED', expectError: 'DailyCapExceeded',
+      caption: 'FAILED is the evidence here, not a bug: the ledger included the payment and the vault refused it with DailyCapExceeded. No USDC moved.',
+    })
+    row(report.steps, { step: '5-sim', actor: 'agent', what: 'the same payment tried the plain way: refused in simulation, so no transaction exists', status: 'SIMULATED', expected: 'a simulation refusal with DailyCapExceeded', typedError: simB.refused ? { code: simB.code, name: simB.name, source: 'simulation only' } : null, note: 'Context only. A refusal that exists only in simulation is not evidence; the row above is.' })
+
+    // ── step 6: the owner freezes in the wallet, the agent's held payment is refused ──
+    const payC = await buildHeldCall(agent, v.call('pay', addr(payTo), i128(PRICE)))
+    console.log(`NOW FREEZE THE VAULT IN YOUR WALLET (the script waits up to ${WAIT_FREEZE} seconds)`)
+    const frozenSeen = await pollUntil(WAIT_FREEZE, async () => (await view(VAULT, 'frozen')) === true)
+    if (!frozenSeen) {
+      const why = `the vault did not read frozen within ${WAIT_FREEZE} seconds, so the payment the agent held was never submitted`
+      row(report.steps, { step: '6a', actor: 'owner', what: 'the owner freezes the vault in the wallet', status: 'NOT_FOUND', expected: "SUCCESS, signed in the owner's wallet", signedBy: OWNER_SIGNED, note: why })
+      row(report.steps, { step: '6b', actor: 'agent', what: "the agent's next payment, built before the freeze and submitted after it", status: 'NOT_RUN', expected: 'FAILED with Frozen', call: callOf('6b'), note: why })
+      report.found.push(`Step 6: ${why}. Steps 6 and 7 did not happen in this run. The vault still holds the owner's money; the owner can withdraw it in the wallet at any time.`)
+      incomplete.push('the freeze was not seen in time')
+      throw Object.assign(new Error(why), { incomplete: true })
+    }
+    // The held payment is the evidence and it has a deadline, so it goes out first; the
+    // owner's freeze is looked up on the ledger right after and listed before it.
+    const rC = await land(payC, VAULT)
+    const freezeTx = await findOwnerTx((t) => t.kind === 'freeze' && (refusedB.ledger == null || t.ledger == null || t.ledger >= refusedB.ledger), 10, true)
+    ownerRow('6a', 'the owner froze the vault in the wallet', freezeTx, 'SUCCESS: the freeze, signed in the wallet.')
+    const matchedC = rC.landed && rC.onLedger === 'FAILED' && rC.typedError?.name === 'Frozen'
+    row(report.steps, {
+      step: '6b', actor: 'agent', what: `the agent's next payment (${human(PRICE)} ${U}, inside every limit, built before the freeze) is submitted and refused by the ledger`,
+      status: matchedC ? 'REFUSED_ON_LEDGER' : 'UNEXPECTED', expected: 'FAILED with Frozen', call: callOf('6b'),
+      caption: "FAILED is the evidence here, not a bug: the vault is frozen, so the ledger refused the agent's payment with Frozen. No USDC moved.", ...strip(rC),
+    })
+    if (!matchedC) throw new Error(`step 6b ended ${rC.onLedger}${rC.typedError ? ` (${rC.typedError.name ?? `#${rC.typedError.code}`})` : ''}${rC.detail ? `: ${rC.detail}` : ''}, expected FAILED with Frozen`)
+    const simC = await simulateRefusal(agentPub, v.call('pay', addr(payTo), i128(PRICE)), VAULT)
+    const frozenRead = await view(VAULT, 'frozen')
+    row(report.steps, { step: '6-sim', actor: 'agent', what: 'a fresh payment while frozen: refused in simulation, so no transaction exists', status: 'SIMULATED', expected: 'a simulation refusal with Frozen', typedError: simC.refused ? { code: simC.code, name: simC.name, source: 'simulation only' } : null, frozenReadsAs: frozenRead, note: 'Context only.' })
+
+    // ── step 7: the owner unfreezes and withdraws in the wallet ────────────────────
+    console.log(`NOW UNFREEZE AND WITHDRAW IN YOUR WALLET (the script waits up to ${WAIT_WITHDRAW} seconds)`)
+    const emptied = await pollUntil(WAIT_WITHDRAW, async () => (await view(VAULT, 'frozen')) === false && BigInt(await view(VAULT, 'balance')) === 0n)
+    const after = (t) => rC.ledger == null || t.ledger == null || t.ledger >= rC.ledger
+    const unfreezeTx = await findOwnerTx((t) => t.kind === 'unfreeze' && after(t), emptied ? 10 : 1, true)
+    ownerRow('7a', 'the owner unfroze the vault in the wallet', unfreezeTx, 'SUCCESS: the unfreeze, signed in the wallet.')
+    const withdrawTx = await findOwnerTx((t) => t.kind === 'withdraw' && after(t), emptied ? 10 : 1, true)
+    const withdrawals = history.txs.filter((t) => t.kind === 'withdraw' && after(t))
+    ownerRow('7b', withdrawTx ? `the owner withdrew ${human(withdrawTx.amountRaw)} ${U} to ${withdrawTx.to === owner ? 'its own account' : withdrawTx.to}` : 'the owner withdrew the rest in the wallet', withdrawTx, withdrawTx ? `SUCCESS: ${human(withdrawTx.amountRaw)} ${U} left the vault, signed in the wallet.` : null, withdrawals.length > 1 ? { otherWithdrawals: withdrawals.slice(1).map((w) => ({ txHash: w.txHash, amountRaw: w.amountRaw })) } : {})
+    const state = await createStellarAdapter(chain).readVault(VAULT, {})
+    const asExpected = BigInt(state.balanceRaw) === 0n && state.frozen === false
+    row(report.steps, { step: '7-read', actor: 'anyone', what: 'the vault read back after the journey', status: 'READ', expected: 'balance 0, not frozen', asExpected, vaultState: { balanceRaw: state.balanceRaw, frozen: state.frozen, spentTodayRaw: state.spentTodayRaw, dailyCapRaw: state.dailyCapRaw, autoApproveMaxRaw: state.autoApproveMaxRaw, allowlistEnabled: state.allowlistEnabled, owner: state.owner, operator: state.operator, readAtLedger: state.ledger ?? null } })
+    if (!asExpected) {
+      report.found.push(`Step 7: within ${WAIT_WITHDRAW} seconds the vault did not read as unfrozen and empty. It read frozen ${state.frozen}, balance ${human(state.balanceRaw)} ${U}. The money is the owner's and can be withdrawn in the wallet at any time; this run ends without step 7.`)
+      incomplete.push('the unfreeze and the withdrawal were not seen in time')
+    }
+
+    report.verdict = report.steps.some((s) => s.status === 'UNEXPECTED') ? 'FAIL' : incomplete.length ? 'INCOMPLETE' : 'PASS'
+    if (report.verdict !== 'PASS') code = report.verdict === 'FAIL' ? 1 : 2
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (e && e.incomplete) {
+      report.verdict = report.steps.some((s) => s.status === 'UNEXPECTED') ? 'FAIL' : 'INCOMPLETE'
+      console.error(`journey INCOMPLETE: ${msg}`)
+      code = report.verdict === 'FAIL' ? 1 : 2
+    } else {
+      report.verdict = 'FAIL'
+      report.error = msg
+      report.found.push(`The run stopped: ${msg}`)
+      console.error(`journey FAILED: ${msg}`)
+      code = 1
+    }
+  }
+  if (incomplete.length) report.incomplete = incomplete
+  report.counts = {
+    success: report.steps.filter((s) => s.status === 'SUCCESS' && s.step !== '4b').length,
+    refusedOnLedger: report.steps.filter((s) => s.status === 'REFUSED_ON_LEDGER').length,
+    unexpected: report.steps.filter((s) => s.status === 'UNEXPECTED').length,
+    notFound: report.steps.filter((s) => s.status === 'NOT_FOUND').length,
+    notRun: report.steps.filter((s) => s.status === 'NOT_RUN').length,
+    signedInTheOwnersWallet: report.steps.filter((s) => s.status === 'SUCCESS' && s.signedBy === OWNER_SIGNED).length,
+    signedByThisScript: report.steps.filter((s) => s.actor === 'agent' && s.txHash && s.step !== '4b').length,
+  }
+  writeReport()
+  console.log(`verdict: ${report.verdict}`)
+  process.exit(code)
+}
+
+if (ATTACH) await attachRun() // wallet owner mode writes its own report and exits
+
+// ── the full run: the script holds both keys ──────────────────────────────────────────
 
 let exitCode = 0
 try {
