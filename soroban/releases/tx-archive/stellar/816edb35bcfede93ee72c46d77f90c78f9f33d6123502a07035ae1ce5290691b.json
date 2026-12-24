@@ -1,0 +1,81 @@
+{
+  "hash": "816edb35bcfede93ee72c46d77f90c78f9f33d6123502a07035ae1ce5290691b",
+  "chainId": "stellar",
+  "network": "stellar:pubnet",
+  "ledger": 64120302,
+  "createdAt": "2026-08-25T16:28:21.000Z",
+  "status": "success",
+  "resultCode": {
+    "tx": "txSuccess",
+    "inner": null,
+    "operations": [
+      "invokeHostFunctionSuccess"
+    ],
+    "contractError": null
+  },
+  "sourceAccount": "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+  "feeAccount": "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+  "feeChargedStroops": "7810",
+  "envelopeXdr": "AAAAAgAAAAAiL7ihDAWU9btYkfPOeE6Yx4wFG0yDygzPyPT0gLQT2AAPhQED0iPhAAAADQAAAAEAAAAAAAAAAAAAAABqjcMbAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABerxcqlTUMchM8l3hcM2MKFCaS8DJP0O+S0qYSYFR/KsAAAAKc2V0X2Zyb3plbgAAAAAAAQAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAXq8XKpU1DHITPJd4XDNjChQmkvAyT9DvktKmEmBUfyrAAAACnNldF9mcm96ZW4AAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAEAAAAHFV6zHBhnJU6svxt6R1UWTRXMa2+TlkRwWra432FXkjkAAAABAAAABgAAAAF6vFyqVNQxyEzyXeFwzYwoUJpLwMk/Q75LSphJgVH8qwAAABQAAAABABDW4wAAAAAAAAJMAAAAAAAAQsEAAAACgLQT2AAAAEBn6/zN/274LtLxVnMMvOoDTE2+9ffupn14mA/qHG0GEMdQxE3tKAs80SNa2mjO4I0Zm/5gz+Z2t7/7DdWWwc8DrR9VsQAAAEDMbv6X74I6IE6ng7X6ROo5QUGyjcZcIZE+53MK7Cd4KRPyHaAnm+6QjnbH1Hsgl4qq/cykOWZx9OoT//vWywsD",
+  "resultXdr": "AAAAAAAAHoIAAAAAAAAAAQAAAAAAAAAYAAAAADIvqoNgql/D+4FB8KzS0WONltlcIlJWmMW5U6j4I5riAAAAAA==",
+  "resultMetaXdr": null,
+  "metaFrom": null,
+  "metaNote": "Horizon does not serve result meta, and Soroban RPC no longer holds this transaction (it keeps about a week).",
+  "feeMetaXdr": "AAAAAgAAAAMD0mXkAAAAAAAAAAAiL7ihDAWU9btYkfPOeE6Yx4wFG0yDygzPyPT0gLQT2AAAAAAByX2VA9Ij4QAAAAwAAAADAAAAAAAAAAAAAAAAAQICAgAAAAIAAAAAl5ViUgndI1V9scp34Q944bzYkKr3lw9Z+aaFM60fVbEAAAABAAAAAPMG6lpIpI8WZfhzp9vjPNIMeFKaBd/P8lbbjTEBfAwxAAAAAQAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAwAAAAAD0mXkAAAAAGqNwmsAAAAAAAAAAQPSZe4AAAAAAAAAACIvuKEMBZT1u1iR8854TpjHjAUbTIPKDM/I9PSAtBPYAAAAAAHJOnAD0iPhAAAADAAAAAMAAAAAAAAAAAAAAAABAgICAAAAAgAAAACXlWJSCd0jVX2xynfhD3jhvNiQqveXD1n5poUzrR9VsQAAAAEAAAAA8wbqWkikjxZl+HOn2+M80gx4UpoF38/yVtuNMQF8DDEAAAABAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAACAAAAAAAAAAAAAAADAAAAAAPSZeQAAAAAao3CawAAAAA=",
+  "feeMetaFrom": "horizon",
+  "fetchedFrom": "horizon",
+  "explorer": "https://stellar.expert/explorer/public/tx/816edb35bcfede93ee72c46d77f90c78f9f33d6123502a07035ae1ce5290691b",
+  "archivedAt": "2026-12-24T16:55:40.433Z",
+  "caption": "cited in docs/chains/stellar-custody.mdx",
+  "deliverable": null,
+  "citedIn": [
+    "docs/chains/stellar-custody.mdx",
+    "docs/chains/stellar-runbooks.mdx"
+  ],
+  "decoded": {
+    "hash": "816edb35bcfede93ee72c46d77f90c78f9f33d6123502a07035ae1ce5290691b",
+    "innerHash": null,
+    "status": "success",
+    "resultCode": {
+      "tx": "txSuccess",
+      "inner": null,
+      "operations": [
+        "invokeHostFunctionSuccess"
+      ],
+      "contractError": null
+    },
+    "sourceAccount": "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+    "feeAccount": "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+    "feeBump": false,
+    "feeChargedStroops": "7810",
+    "operations": [
+      {
+        "type": "invokeHostFunction",
+        "source": null,
+        "contract": "CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP",
+        "function": "set_frozen",
+        "args": [
+          false
+        ]
+      }
+    ],
+    "auth": [
+      {
+        "credential": "source_account",
+        "address": "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+        "nonce": null,
+        "signatureExpirationLedger": null,
+        "rootInvocation": {
+          "contract": "CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP",
+          "function": "set_frozen",
+          "subInvocations": 0
+        },
+        "contextRuleIds": null,
+        "signers": [],
+        "authDigestHex": null
+      }
+    ],
+    "summary": "Called set_frozen on CB5LYX...WSYP. Authorized by GARC7O...R6I5 as the transaction source, so its signature on the whole transaction is the authorization. Fee 0.000781 XLM paid by GARC7O...R6I5. It succeeded.",
+    "caveats": []
+  }
+}

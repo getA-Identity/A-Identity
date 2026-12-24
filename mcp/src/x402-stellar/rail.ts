@@ -985,6 +985,10 @@ const KNOWN_INTERNAL_PAYERS = [
   // example seller twice through the facilitator, to our own testnet receiving account
   // (8cd12473... and ee26718a...). Our test, not an outside payer.
   'GDRGM3VWVILXDI2HBOXXUTGPOBJEBTYQW4FE5UDWRPL34JEXQI75XBBQ',
+  // Our own pubnet operator account. It uploads the vault code, holds the agent key of our
+  // own mainnet journey, and is the buyer of our own paywall kit proof on mainnet. Whatever
+  // it pays for, the payer is us.
+  'GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S',
 ]
 
 /**
