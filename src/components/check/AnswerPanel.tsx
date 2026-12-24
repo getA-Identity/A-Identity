@@ -34,8 +34,15 @@ export function AnswerRegion({ said, busy, regionRef, children }: { /** One shor
   )
 }
 
-/** The answer on columns 1 to 4, everything that explains it on columns 5 to 12. */
-export function AnswerFloor({ state, title, lead, under, children, below }: { state: GateState; title: ReactNode; /** The one sentence that belongs to the title. */ lead?: ReactNode; /** What was looked at, and what was read on the way. */ under?: ReactNode; children?: ReactNode; /** Something as wide as the page, under both. */ below?: ReactNode }) {
+/**
+ * The answer on columns 1 to 4, everything that explains it on columns 5 to 12.
+ *
+ * On a phone the two stand under each other, and the reason is what a visitor came for. With
+ * `about` the short name of what was checked stands under the answer there, then the reasons, and
+ * `under` comes last. It is in the page twice, once for each width, so that what is read out and
+ * the way of the Tab key follow what is seen on both.
+ */
+export function AnswerFloor({ state, title, lead, about, under, children, below }: { state: GateState; title: ReactNode; /** The one sentence that belongs to the title. */ lead?: ReactNode; /** What was checked, short. */ about?: string; /** What was looked at, and what was read on the way. */ under?: ReactNode; children?: ReactNode; /** Something as wide as the page, under both. */ below?: ReactNode }) {
   const verdict = state === 'ok' || state === 'careful' || state === 'stop' || state === 'unknown'
   return (
     <>
@@ -55,10 +62,12 @@ export function AnswerFloor({ state, title, lead, under, children, below }: { st
               {title}
             </h2>
             {lead && <div className="mt-4 text-lead text-foreground/85 [overflow-wrap:anywhere]">{named(lead)}</div>}
-            {under}
+            {about && <p className="mt-2 break-all font-mono text-small text-foreground/80 lg:hidden">{about}</p>}
+            {under && (about ? <div className="max-lg:hidden">{under}</div> : under)}
           </div>
         </div>
         {children && <div className="min-w-0 space-y-[var(--gap)] lg:col-span-8">{children}</div>}
+        {under && about && <div className="lg:hidden">{under}</div>}
       </div>
       {below}
     </>
@@ -135,7 +144,8 @@ export function NextStep({ title = 'What to do next', children, actions, tone = 
     <Panel tone={tone} className="rise">
       <h3 className="text-title font-semibold">{title}</h3>
       <div className="mt-3 max-w-[62ch] text-body text-foreground/85">{children}</div>
-      {actions && <div className="mt-6 flex flex-wrap items-center gap-2">{actions}</div>}
+      {/* Under each other on a phone, with every line of words at the same left edge. */}
+      {actions && <div className="mt-6 flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:[&>[data-copy]]:-ml-4">{actions}</div>}
     </Panel>
   )
 }

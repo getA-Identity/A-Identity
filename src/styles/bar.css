@@ -199,13 +199,15 @@
 
   @media (prefers-reduced-motion: no-preference) {
     .bar-box { transition: width var(--bar-time) var(--bar-ease), max-width var(--bar-time) var(--bar-ease), background-color 300ms, box-shadow 400ms; }
+    /* The ground comes fast and goes slowly: words on a ground one can still see through are hard to read. */
+    .bar:not([data-shape='rest']) .bar-box { transition: width var(--bar-time) var(--bar-ease), max-width var(--bar-time) var(--bar-ease), background-color 90ms, box-shadow 400ms; }
     .bar-row { transition: padding var(--bar-time) var(--bar-ease); }
     .bar-links { transition: opacity 200ms; }
     .bar-door { transition: color 150ms, background-color 150ms, opacity 220ms, visibility 220ms !important; }
     .bar-floor { transition: grid-template-rows 440ms var(--bar-ease), visibility 440ms; }
     .bar-scrim { transition: opacity 300ms, visibility 300ms; }
     .bar-menu-in { transition: opacity 180ms, translate 300ms var(--bar-ease); }
-    .bar[data-shape='open'] .bar-menu-in { transition: opacity 320ms 90ms, translate 480ms var(--bar-ease) 60ms; }
+    .bar[data-shape='open'] .bar-menu-in { transition: opacity 300ms 130ms, translate 480ms var(--bar-ease) 60ms; }
     .menu-row .coin-in { transition: opacity 200ms, translate 380ms var(--bar-ease), rotate 380ms var(--bar-ease); }
   }
   @media (prefers-reduced-motion: reduce) {

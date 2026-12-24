@@ -32,7 +32,7 @@ export function ChainRow({ chains, max = 4, className }: { chains: string[]; /**
   const rest = known.length - head.length
   const label = known.length === 1 ? known[0].shortName : rest > 0 ? `+${rest} more` : `${known.length} networks`
   return (
-    <span className={cn('inline-flex items-center gap-2 text-small', className)} title={`Networks: ${known.map((c) => c.name).join(', ')}`}>
+    <span className={cn('inline-flex items-center gap-2 text-small', className)} title={`Networks: ${known.map((c) => (c.testnet ? `${c.shortName} (test money)` : c.shortName)).join(', ')}`}>
       <span className="flex items-center gap-1">
         {head.map((c) => (
           <ChainLogo key={c.id} id={c.id} size={20} className="ring-1 ring-foreground/10" />

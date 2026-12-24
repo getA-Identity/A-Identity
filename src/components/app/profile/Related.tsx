@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import AgentAvatar from '../../AgentAvatar'
+import { AgentFace } from '../marketplace/AgentFace'
 import { DisplayHeading } from '../../ui/display'
 import { Panel } from '../../ui/panel'
 import type { MarketAgent } from './types'
@@ -19,7 +19,7 @@ export default function Related({ related }: { related: MarketAgent[] }) {
         {related.map((r) => (
           <li key={r.id} className="min-w-0 border-b border-border">
             <Link to={`/app/marketplace/${r.id}`} className="flex items-center gap-4 -mx-3 rounded-card px-3 py-3.5 transition-colors duration-150 hover:bg-row focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-              <AgentAvatar seed={r.onchainAgentId || r.id} name={r.name} category={r.category} size={44} verdict={r.kya === 'verified' ? 'allow' : 'warn'} src={r.logoUrl} />
+              <AgentFace a={r} size={44} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body font-medium">{r.name}</span>
                 <span className="block truncate text-small text-foreground/75">{r.category}</span>

@@ -301,8 +301,7 @@ export default function AuditTrail({ agentId }: { agentId: string }) {
             </ul>
           </Panel>
           <p className="mt-4 max-w-[78ch] text-small text-foreground/75">
-            With each decision we keep a fingerprint of the account as it was, never what you hold. So a decision can be
-            checked later, and there is no record of your money here. Who asked and what came of it is written down as the asking program told us. A line from before we did that reads &quot;not recorded&quot;; we do not fill it in afterwards.
+            What you hold is never written down here. Who asked, and what came of it, is what the agent&apos;s own program told us. Older lines say &quot;not recorded&quot;.
           </p>
         </>
       )}

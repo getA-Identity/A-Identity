@@ -48,7 +48,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (!driven()) draw()
   }, [])
 
-  // The browser's own bar takes the colour of the page.
+  // The browser's own bar takes the colour of the page. On the public pages it takes the colour the
+  // page starts with (site/useStrip.ts).
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', moodOf(mood).paper)
   }, [mood])

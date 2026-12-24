@@ -35,7 +35,8 @@ export function PaymentRow({ p, i = 0, on = false, onPoint }: { p: Payment; i?: 
         <span className="block text-small text-foreground/75">{p.what}</span>
       </span>
       <span className="col-start-1 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small text-foreground/75 sm:col-start-auto sm:row-start-auto">
-        {p.when && <span>{p.when}</span>}
+        {/* One width for every row, so the marks beside it stand under each other. */}
+        {p.when && <span className="sm:w-[5rem]">{p.when}</span>}
         {p.chips}
       </span>
       <span className="col-start-2 row-start-1 whitespace-nowrap text-right text-small text-foreground/75 sm:col-start-auto sm:row-start-auto sm:min-w-[6.5rem]">{p.link}</span>

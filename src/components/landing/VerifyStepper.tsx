@@ -2,7 +2,8 @@ import { type ReactNode } from 'react'
 import { Check, CircleAlert, X } from 'lucide-react'
 import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
 import type { AgentIdentity, Reputation } from '../../lib/mcp-client'
-import { adverseRecordOf, NO_VERDICT_NOTE, previewVerdict, UNKNOWN_PAYEE_NOTE, type RecordRead } from '../../lib/trust-preview'
+import { gaveUp } from '../../lib/own-wallets'
+import { adverseRecordOf, hasPublicId, NO_LIST_NOTE, NO_VERDICT_NOTE, previewVerdict, UNKNOWN_PAYEE_NOTE, type ListRead, type RecordRead } from '../../lib/trust-preview'
 import { cn } from '../../lib/utils'
 import { named, networkWithMoney } from '../check/plain'
 import { answerOf } from '../product/answer'
@@ -20,11 +21,14 @@ import { answerOf } from '../product/answer'
  * seconds.
  */
 
-function verdictReasons(score: number, kya: string | undefined, verified: boolean, sybil: string | undefined, onPlatform: boolean, adverseRecord: boolean | null, contested: number): string[] {
+function verdictReasons(score: number, kya: string | undefined, verified: boolean | null, sybil: string | undefined, onPlatform: boolean, adverseRecord: boolean | null, contested: number, given: string | null): string[] {
   const r: string[] = []
+  // Nothing else about it matters then, and "its proof stands" beside this would be false comfort.
+  if (given) return [`it is held by an address we gave up on ${given}. That address is not ours any more. Do not pay it`]
   if (kya === 'revoked') r.push('its identity check was taken back, and it is flagged after an incident')
   if (!onPlatform) r.push('we hold no record of this agent, so we do not know how it has behaved. That does not mean it is bad, and it does not mean it is clean')
-  if (!verified) r.push('we found it on no public list of agents')
+  if (verified === false) r.push('we found it on no public list of agents')
+  if (verified === null) r.push('the public lists of agents gave no answer just now, so we do not know who holds it')
   if (sybil === 'high') r.push('most of its record comes from jobs its own owner ordered')
   if (sybil === 'medium') r.push('a part of its record comes from jobs its own owner ordered')
   // Revoked and Sybil high are held against it, so "holds nothing against it" would be false there.
@@ -79,8 +83,10 @@ function Read({ outcome, title, standard, children }: { outcome: Outcome; title:
 
 const strong = 'font-semibold text-foreground'
 
-export default function VerifyStepper({ identity, reputation, recordRead, query, className }: {
+export default function VerifyStepper({ identity, list, reputation, recordRead, query, className }: {
   identity: AgentIdentity | null
+  /** How the look at the public lists went; see lib/trust-preview.ts. */
+  list: ListRead
   reputation: Reputation | null
   /** What the reputation read found; see lib/trust-preview.ts. */
   recordRead: RecordRead
@@ -88,15 +94,16 @@ export default function VerifyStepper({ identity, reputation, recordRead, query,
   query: string
   className?: string
 }) {
-  const verified = Boolean(identity) || reputation?.onchain === 'registered'
+  const verified = hasPublicId(list, reputation?.onchain)
+  const given = gaveUp(identity?.owner)?.retiredOn ?? null
   const kya = reputation?.kya
   const score = reputation?.score ?? 0
   const sybil = reputation?.sybil?.level
   const onPlatform = recordRead === 'record'
   const unreadable = recordRead === 'unreadable'
   const adverseRecord = adverseRecordOf(reputation)
-  const verdict = previewVerdict({ score, kya, verified, sybil, read: recordRead, adverseRecord })
-  const reasons = verdictReasons(score, kya, verified, sybil, onPlatform, adverseRecord, reputation?.behavioral?.contestedJobs ?? 0)
+  const verdict = previewVerdict({ score, kya, verified, sybil, read: recordRead, adverseRecord, gaveUp: given !== null })
+  const reasons = verdictReasons(score, kya, verified, sybil, onPlatform, adverseRecord, reputation?.behavioral?.contestedJobs ?? 0, given)
   const bd = reputation?.breakdown
   // Name the network the read actually happened on. An earlier version knew two chains and
   // nothing else, so an identity resolved on Celo or Robinhood was reported as Arc.
@@ -112,19 +119,23 @@ export default function VerifyStepper({ identity, reputation, recordRead, query,
           <>Yes. It is number <b className={cn('font-mono text-small', strong)}>#{identity.tokenId}</b> on the public list ({where}), held by <b className={cn('font-mono text-small', strong)}>{identity.owner.slice(0, 6)}...{identity.owner.slice(-4)}</b>.</>
         ) : verified ? (
           <>Yes. It is registered with us, and its public ID was confirmed.</>
+        ) : verified === null ? (
+          <>The public lists gave no answer just now, so we do not know. Try again in a few seconds.</>
         ) : (
           <>We found it on no public list of agents, so we do not know who it is. That alone does not mean it is bad.</>
         )}
       </Read>
 
-      <Read outcome={kya === 'verified' ? 'pass' : kya === 'revoked' ? 'fail' : 'caution'} title="Did it prove its wallet?">
-        {kya === 'verified' && <>Yes. Whoever runs it proved that they control its wallet, and the proof is written in public.</>}
-        {kya === 'revoked' && <>The proof was <b className="font-semibold text-danger">taken back</b>. This agent is flagged after an incident.</>}
-        {unreadable && <>Could not be read just now, so we do not know.</>}
-        {!unreadable && (kya === 'unverified' || !kya) && (verified ? <>Not yet. The agent is registered, but nobody has proved that they control its wallet.</> : <>No, and without a registered agent there is nothing to prove it for.</>)}
+      <Read outcome={given || kya === 'revoked' ? 'fail' : kya === 'verified' ? 'pass' : 'caution'} title="Did it prove its wallet?">
+        {given && <>That no longer counts. We gave up the wallet that holds it on {given}, and it is not ours any more.</>}
+        {!given && kya === 'verified' && <>Yes. Whoever runs it proved that they control its wallet, and the proof is written in public.</>}
+        {!given && kya === 'revoked' && <>The proof was <b className="font-semibold text-danger">taken back</b>. This agent is flagged after an incident.</>}
+        {!given && unreadable && <>Could not be read just now, so we do not know.</>}
+        {!given && !unreadable && (kya === 'unverified' || !kya) && (verified !== false ? <>Not yet. Nobody has proved that they control its wallet.</> : <>No, and without a registered agent there is nothing to prove it for.</>)}
       </Read>
 
-      <Read outcome={!onPlatform ? 'caution' : score >= 200 ? 'pass' : adverseRecord === true ? 'fail' : 'caution'} title="How has it behaved?" standard="0 to 1000">
+      {/* Good from 500 on, which is where the answer below stops calling it a reason to be careful. */}
+      <Read outcome={!onPlatform ? 'caution' : score >= 500 ? 'pass' : score < 200 && adverseRecord === true ? 'fail' : 'caution'} title="How has it behaved?" standard="0 to 1000">
         {unreadable ? (
           <>This failed just now, so we do not know whether we hold a record of this agent.</>
         ) : !onPlatform ? (
@@ -140,10 +151,10 @@ export default function VerifyStepper({ identity, reputation, recordRead, query,
       </Read>
 
       <Read outcome={!verdict ? 'caution' : verdict === 'ALLOW' ? 'pass' : verdict === 'WARN' ? 'caution' : 'fail'} title="So, pay it?" standard={verdict ? undefined : 'No answer'}>
-        {unreadable ? (
+        {unreadable && !given ? (
           <>No answer: we cannot judge what we could not read. Try again in a few seconds, and do not pay on this.</>
         ) : !verdict ? (
-          <>{NO_VERDICT_NOTE}</>
+          <>{verified === null ? NO_LIST_NOTE : NO_VERDICT_NOTE}</>
         ) : (
           <>
             <p><b className={cn('font-semibold', answerOf(verdict, recordRead).tone)}>{answerOf(verdict, recordRead).words}.</b></p>

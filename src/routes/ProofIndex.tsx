@@ -204,14 +204,21 @@ function TowerTable({ towers }: { towers: readonly Tower[] }) {
   const cell = (t: Tower, n: number | null) => (t.state === 'ok' ? (n === null ? 'not told apart' : n.toLocaleString('en-US')) : t.state === 'none' ? 'no answer' : 'reading')
   return (
     <div className="proof-scroll" tabIndex={0} role="region" aria-label="Payments by network">
-      <table className="w-full min-w-[33rem] text-left text-small leading-snug">
+      <table className="w-full text-left text-small leading-snug sm:min-w-[33rem]">
         <caption className="sr-only">Payments by network, our own apart from everyone else&apos;s</caption>
         <thead className="border-b border-border text-foreground/75">
           <tr>
             <th scope="col" className="py-2.5 pr-3 font-medium">Network</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-medium">Payments</th>
-            <th scope="col" className="px-3 py-2.5 text-right font-medium">From our own wallets</th>
-            <th scope="col" className="py-2.5 pl-3 text-right font-medium">From others</th>
+            {[
+              ['All', 'Payments'],
+              ['Ours', 'From our own wallets'],
+              ['Others', 'From others'],
+            ].map(([short, long]) => (
+              <th key={long} scope="col" className="py-2.5 pl-3 text-right font-medium sm:pl-6">
+                <span className="sm:hidden">{short}</span>
+                <span className="max-sm:hidden">{long}</span>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-border tabular-nums">
@@ -228,9 +235,9 @@ function TowerTable({ towers }: { towers: readonly Tower[] }) {
                 {t.cappedAt && <span className="block font-normal text-foreground/75">newest {t.cappedAt.toLocaleString('en-US')} its list keeps</span>}
                 {t.partial && <span className="block font-normal text-warn">one of its two lists did not answer</span>}
               </th>
-              <td className="px-3 py-3 text-right font-semibold text-foreground">{cell(t, t.count)}</td>
-              <td className="px-3 py-3 text-right">{cell(t, t.external === null ? null : t.count - t.external)}</td>
-              <td className="py-3 pl-3 text-right">{cell(t, t.external)}</td>
+              <td className="py-3 pl-3 text-right font-semibold text-foreground sm:pl-6">{cell(t, t.count)}</td>
+              <td className="py-3 pl-3 text-right sm:pl-6">{cell(t, t.external === null ? null : t.count - t.external)}</td>
+              <td className="py-3 pl-3 text-right sm:pl-6">{cell(t, t.external)}</td>
             </tr>
           ))}
         </tbody>

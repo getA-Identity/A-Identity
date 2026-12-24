@@ -23,6 +23,7 @@ import OwnerActions from '../components/stellar/OwnerActions'
 import { RECOVERY_FIRST_SENTENCE, RecoveryBadge, RecoveryNotice } from '../components/stellar/RecoveryState'
 import TxResult from '../components/stellar/TxResult'
 import { usePageMeta } from '../lib/head'
+import { useAwake } from '../lib/useAwake'
 import { cn } from '../lib/utils'
 import {
   PASSKEY_STEP_LABEL,
@@ -100,8 +101,8 @@ function rememberedVault(net: PasskeyNetwork, account: string): string | null {
  *
  * Mainnet by default, with every amount dust and capped by the backend; testnet at
  * ?network=testnet, which is where the SOW 2 D3 evidence is produced with a real device
- * passkey. The switch is in the open, each side says what it costs, and the whole demo
- * remounts on a switch, so nothing from one network is ever shown on the other.
+ * passkey. The switch is in the open, each side says what it costs, and everything under the
+ * head of the page remounts on a switch, so nothing from one network is ever shown on the other.
  *
  * The page is a rail with eight stops, and the token waits at the one whose turn it is. Every
  * step can be opened and read from the start; its controls work once the steps before it are done.
@@ -225,7 +226,10 @@ const NOBODY_BEHIND_IT = 'Nobody has proved to us that this address is theirs, a
 
 export default function Stellar() {
   const [params, setParams] = useSearchParams()
-  const net = passkeyNetworkFrom(params.get('network'))
+  const awake = useAwake()
+  const net = passkeyNetworkFrom(awake ? params.get('network') : null)
+  /** One of the steps is at work, so the network cannot be changed under it. */
+  const [working, setWorking] = useState(false)
   usePageMeta({
     title: 'A spending limit only you can move, on Stellar | A-Identity',
     description:
@@ -244,8 +248,25 @@ export default function Stellar() {
   return (
     <ThemeScope className="min-h-screen">
       <main>
-        {/* Keyed by network: switching remounts everything, so no state crosses networks. */}
-        <StellarDemo key={net} net={net} onSwitch={switchTo} />
+        <PageStage
+          tone="ink"
+          above={
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+              {/* The mark is black, so on ink it stands on a pale plate, unchanged. */}
+              <img src="/chains/stellar.svg" width={28} height={28} alt="" aria-hidden="true" className="h-7 w-7 rounded-lg bg-foreground p-0.5" />
+              Stellar
+              <span className="font-normal text-foreground/75">a working demo, made by us</span>
+            </span>
+          }
+          title="A spending limit only you can move."
+          lede="Your fingerprint or face guards a small vault. You set what an agent may spend, you can stop it, and you can take the money back."
+          prop={{ object: 'safe' }}
+        >
+          <NetworkSwitch value={net} onChange={switchTo} disabled={working} />
+        </PageStage>
+        {/* Keyed by network: switching remounts all of it, so no state crosses networks. The head
+            above holds none, and it stays: the switch keeps the keyboard, and nothing on screen blinks. */}
+        <StellarDemo key={net} net={net} onSwitch={switchTo} onWorking={setWorking} />
       </main>
       <SiteFooter
         call={{
@@ -260,7 +281,7 @@ export default function Stellar() {
   )
 }
 
-function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: PasskeyNetwork) => void }) {
+function StellarDemo({ net, onSwitch, onWorking }: { net: PasskeyNetwork; onSwitch: (n: PasskeyNetwork) => void; onWorking: (now: boolean) => void }) {
   const info = passkeyNetworkInfo(net)
   const testnet = net === 'stellar:testnet'
   const usdcWord = testnet ? 'test USDC' : 'USDC'
@@ -311,6 +332,11 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
 
   const [receipts, setReceipts] = useState<Receipt[]>([])
   const [busy, setBusy] = useState<string | null>(null)
+  const working = busy !== null
+  useEffect(() => {
+    onWorking(working)
+    return () => onWorking(false)
+  }, [working, onWorking])
   const [step, setStep] = useState<PasskeyStep | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -684,7 +710,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
       children: (
           <StepCard
             turn={turn === 1}
-            waits="Opens after step 1"
+            waits="Comes after step 1"
             lede="Read this before any money goes in. Step 3 stays locked until you tick the box."
             status={recoveryStatus}
             chip={accepted ? <Chip tone="ok">understood</Chip> : undefined}
@@ -702,7 +728,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
       children: (
           <StepCard
             turn={turn === 2}
-            waits="Opens after step 2"
+            waits="Comes after step 2"
             lede={`A vault is a locked box that keeps your limits, and you own it. We first check that this device is the only one that can open your account. Then we set up the vault and put a little ${usdcWord} in it. You sign the limit yourself, which proves the vault is yours.`}
             status={vaultStatus}
             chip={vault ? <Chip tone={policyWrite?.outcome === 'settled' ? 'ok' : 'accent'}>{policyWrite?.outcome === 'settled' ? 'limit is set' : 'vault ready'}</Chip> : undefined}
@@ -822,7 +848,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
       children: (
           <StepCard
             turn={turn === 3}
-            waits="Opens after step 3"
+            waits="Comes after step 3"
             lede="We answer OK to pay, Be careful or Don't pay, with the reason. You decide, and you sign the change to your approved list yourself."
             status={kyaStatus}
             chip={plan ? <Chip tone={DECISION_TONE[plan.decision]}>{ANSWER[plan.decision]}</Chip> : undefined}
@@ -949,7 +975,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
       children: (
           <StepCard
             turn={turn === 4}
-            waits="Once step 3 is done"
+            waits="Comes after step 3"
             lede="The agent tries to pay someone who is not on your approved list. The vault refuses before any money moves."
             status={refusedStatus}
             chip={refusal?.outcome === 'refused' ? <Chip tone="danger">refused</Chip> : undefined}
@@ -1030,7 +1056,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
       children: (
           <StepCard
             turn={turn === 5}
-            waits="Once step 3 is done"
+            waits="Comes after step 3"
             lede="Same vault, same agent, same amount. This receiver is on your approved list and the amount is inside your limit, so the payment arrives. Our server signs this one for the agent, inside the limits you set."
             status={paidStatus}
             chip={payment?.outcome === 'settled' ? <Chip tone="ok">paid</Chip> : undefined}
@@ -1083,7 +1109,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
       children: (
           <StepCard
             turn={turn === 6}
-            waits="Opens after step 3"
+            waits="Comes after step 3"
             lede="Only you can do these two. Freeze the vault, and every payment by the agent stops. Or take the money out, back to you. Our server can do neither."
             status={ownerStatus}
           >
@@ -1109,7 +1135,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
       children: (
           <StepCard
             turn={turn === 7}
-            waits="Opens after step 3"
+            waits="Comes after step 3"
             lede="With one device, losing it means losing the vault. A second device can open the account on its own."
             status={deviceStatus}
           >
@@ -1134,22 +1160,7 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
 
   return (
     <>
-      <PageStage
-        tone="ink"
-        above={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
-            {/* The mark is black, so on ink it stands on a pale plate, unchanged. */}
-            <img src="/chains/stellar.svg" width={28} height={28} alt="" aria-hidden="true" className="h-7 w-7 rounded-lg bg-foreground p-0.5" />
-            Stellar
-            <span className="font-normal text-foreground/75">a working demo, made by us</span>
-          </span>
-        }
-        title="A spending limit only you can move."
-        lede="Your fingerprint or face guards a small vault. You set what an agent may spend, you can stop it, and you can take the money back."
-        prop={{ object: 'safe' }}
-      >
-        <NetworkSwitch value={net} onChange={onSwitch} disabled={busy !== null} />
-      </PageStage>
+      {/* In here and not with the head: it looks its sections up once, when it is mounted. */}
       <StopsNav stops={STOPS} />
 
       <Band id="before">
@@ -1313,7 +1324,9 @@ function StellarDemo({ net, onSwitch }: { net: PasskeyNetwork; onSwitch: (n: Pas
             )}
             <div aria-live="polite">
               {receipts.length === 0 ? (
-                <p className="border-t border-border pt-5 text-sub font-medium">No receipts yet. Do step 1 and the first one appears here.</p>
+                <p className="border-t border-border pt-5 text-sub font-medium">
+                  {sponsor === false ? `No receipts yet, because nothing can be sent with ${side} right now.${testnet ? '' : ' Use test money to get one.'}` : 'No receipts yet. Do step 1 and the first one appears here.'}
+                </p>
               ) : (
                 <ol className="border-t border-border">
                   {receipts.map((r, i) => (

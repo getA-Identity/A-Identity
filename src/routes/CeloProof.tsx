@@ -349,10 +349,14 @@ export default function CeloProof() {
               </p>
             )}
             <p className="mt-4 max-w-[68ch] text-small text-foreground/80">
-              A payment counts once the payment service that Celo runs says it is paid. We do not check that a second time here, so every row links to its receipt for you to check.
+              A payment counts once the payment service that Celo runs says it is paid. We do not check that a second time on this page.{' '}
+              <Link to="/celo-payment" className={linkClass}>
+                The live page
+              </Link>{' '}
+              compares each payment from outside with the public record.
             </p>
           <Folds className="mt-10">
-            <Fold size="sm" title="What was bought" aside={p && byTool.length > 0 ? String(byTool.length) : undefined}>
+            <Fold size="sm" title="What was bought" aside={p && byTool.length > 0 ? String(byTool.length) : undefined} className="[&>div]:max-w-none [&>div]:pr-0">
               {byTool.length > 0 ? (
                 <dl>
                   {byTool.map(([tool, count]) => (

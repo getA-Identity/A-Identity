@@ -212,8 +212,8 @@ export default function HowItWorks() {
           <Split title="Begin with the payments you already make." lede="Nothing moves: not your money, not your wallet, not your limits.">
             <Begin />
             <Folds className="mt-10">
-              <Fold title={<span data-dev>For developers</span>} aside="Two ways to ask">
-                <div data-dev className="space-y-6">
+              <Fold title={<span data-dev>For developers</span>} aside="Two ways to ask" className="[&>div]:max-w-none [&>div]:pr-0">
+                <div data-dev className="space-y-6 [&>p]:max-w-[68ch]">
                   <p>Let the package stand between your agent and its payment, or ask the free check directly. In code OK to pay is ALLOW, Be careful is WARN and Don&apos;t pay is DENY.</p>
                   <p>
                     The service the package asks by default answers for free. On Arc and Algorand each check is paid, from your own wallet:{' '}

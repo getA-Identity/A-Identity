@@ -123,12 +123,12 @@
 /* -------------------------------------------------------------- a score, as a length of rail ---
    0 to 1000 is the whole width. The rail is laid as far as the score reaches and the token
    stands at its end; the rest of the way is only marked out. */
-.score-rail { --coin: 28px; --bar: 9px; position: relative; height: calc(var(--coin) + var(--bar)); margin-right: calc(var(--coin) / 2); }
+.score-rail { --coin: 28px; --bar: 9px; position: relative; height: calc(var(--coin) + var(--bar)); }
 .score-rail-lg { --coin: 52px; --bar: 15px; }
 .score-rail::before { content: ''; position: absolute; inset: auto 0 0; height: var(--bar); background: color-mix(in srgb, var(--foreground) 9%, transparent); border-radius: 2px; }
 .score-rail-laid { position: absolute; left: 0; bottom: 0; width: calc(var(--to) * 1%); height: var(--bar); border-radius: 2px; background: linear-gradient(to bottom, var(--rail-edge) 0%, var(--rail-top) 8%, var(--rail-top) 24%, var(--rail-front) 38%, var(--rail-front) 84%, var(--rail-foot) 100%); }
 /* In the dark sets the rail itself is dark, so the laid part takes the pale clay of the light sets
    and the rest stays a faint line: the length can be read at a glance. */
 .dark .score-rail-laid { background: linear-gradient(to bottom, #ffffff 0%, #ece7e3 8%, #ece7e3 24%, #cfc6c0 38%, #cfc6c0 84%, #a39891 100%); }
-.score-rail-coin { position: absolute; bottom: calc(var(--bar) - 1px); left: calc(var(--to) * 1%); width: var(--coin); height: var(--coin); margin-left: calc(var(--coin) / -2); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.22)); }
+.score-rail-coin { position: absolute; bottom: calc(var(--bar) - 1px); left: clamp(calc(var(--coin) / 2), calc(var(--to) * 1%), calc(100% - var(--coin) / 2)); width: var(--coin); height: var(--coin); margin-left: calc(var(--coin) / -2); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.22)); }
 }

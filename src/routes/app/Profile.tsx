@@ -158,7 +158,7 @@ export default function Profile() {
           {account && <p className="mt-1 text-body text-foreground/80 [overflow-wrap:anywhere]">{account}</p>}
           <Tag tone={verified ? 'live' : 'careful'} className="mt-4 w-fit gap-2 py-1">
             {verified ? <ShieldCheck size={16} aria-hidden="true" className="shrink-0" /> : <Lock size={16} aria-hidden="true" className="shrink-0" />}
-            {verified ? 'Signed in, so changes here are saved' : 'Guest, so you can only look'}
+            {verified ? 'Signed in, changes are saved' : 'Guest, so you can only look'}
           </Tag>
         </Panel>
 

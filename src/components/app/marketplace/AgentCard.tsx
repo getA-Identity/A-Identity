@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import AgentAvatar from '../../AgentAvatar'
+import { AgentFace } from './AgentFace'
 import { AgentState, FollowButton, PriceLine } from './AgentFacts'
 import { ScoreLine } from './ScoreLine'
 import type { MarketAgent } from './types'
@@ -14,7 +14,7 @@ export default function AgentCard({ a, matchReasons, onToggleFollow }: { a: Mark
   return (
     <article className="rise block-hit group relative flex h-full flex-col rounded-t-panel bg-card px-6 pb-6 pt-6 hover:bg-row has-[h3_a:focus-visible]:ring-[3px] has-[h3_a:focus-visible]:ring-inset has-[h3_a:focus-visible]:ring-ring">
       <div className="flex items-start justify-between gap-3">
-        <AgentAvatar seed={a.onchainAgentId || a.id} name={a.name} category={a.category} size={64} verdict={a.kya === 'verified' ? 'allow' : 'warn'} src={a.logoUrl} />
+        <AgentFace a={a} size={64} />
         <div className="flex flex-col items-end gap-1.5">
           <AgentState a={a} />
         </div>

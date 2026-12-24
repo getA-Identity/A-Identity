@@ -360,6 +360,7 @@ function Answer({ slug, view, onRetry, onAgain }: { slug: PayCheckSlug; view: Ex
       state={state}
       title={`${SAID[r.verdict]}.`}
       lead={headlineOf(r)}
+      about={short(what, r.address ? 6 : 8)}
       under={
         <>
           {/* An agent nobody has registered is held by nobody: what was typed stands alone. */}

@@ -45,7 +45,8 @@ const isTraction = (v: unknown): v is Traction =>
 const isStatus = (v: unknown): v is Status => isObj(v) && typeof v.enforcing === 'boolean' && isList(v.vectors)
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
-const pct = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0)
+/** A share of a handful sounds like more than it is, so under a hundred answers they are counted. */
+const share = (part: number, total: number) => (total >= 100 ? `${Math.round((part / total) * 100)}%` : part.toLocaleString('en-US'))
 
 export default function TractionPanel() {
   const [t, setT] = useState<Traction | null>(null)
@@ -130,8 +131,8 @@ export default function TractionPanel() {
           items={[
             { value: usd(t.protectedNotionalUsd), label: 'stopped', note: 'turned down by the limits, not our revenue', tone: 'accent' },
             { value: t.checks.toLocaleString('en-US'), label: t.checks === 1 ? 'answer' : 'answers', note: `for ${t.activeAgents} active agent${t.activeAgents === 1 ? '' : 's'}` },
-            { value: `${pct(t.warn, t.checks)}%`, label: 'needed a person', note: `${t.warn.toLocaleString('en-US')} waited for a yes` },
-            { value: `${pct(t.deny, t.checks)}%`, label: 'refused', note: `${t.deny.toLocaleString('en-US')} of ${t.checks.toLocaleString('en-US')}` },
+            { value: share(t.deny, t.checks), label: 'refused', note: `${t.deny.toLocaleString('en-US')} of ${t.checks.toLocaleString('en-US')} answers` },
+            { value: share(t.warn, t.checks), label: 'waited for a person', note: `${t.warn.toLocaleString('en-US')} of ${t.checks.toLocaleString('en-US')} answers` },
           ]}
         />
       </Band>

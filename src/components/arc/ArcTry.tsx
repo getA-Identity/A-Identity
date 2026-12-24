@@ -8,7 +8,8 @@ import { Rail } from '../site/Rail'
 import { DisplayHeading, Lede } from '../ui/display'
 import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
 import { readPayee, type AgentIdentity, type Reputation } from '../../lib/mcp-client'
-import { adverseRecordOf, emptyReadMessage, NO_VERDICT_NOTE, NOT_REACHED_NOTE, previewVerdict, UNKNOWN_PAYEE_NOTE, type RecordRead } from '../../lib/trust-preview'
+import { gaveUp } from '../../lib/own-wallets'
+import { adverseRecordOf, emptyReadMessage, hasPublicId, NO_LIST_NOTE, NO_VERDICT_NOTE, NOT_REACHED_NOTE, previewVerdict, UNKNOWN_PAYEE_NOTE, type ListRead, type RecordRead } from '../../lib/trust-preview'
 
 /**
  * The free check of /arc, at the gate.
@@ -20,13 +21,14 @@ import { adverseRecordOf, emptyReadMessage, NO_VERDICT_NOTE, NOT_REACHED_NOTE, p
  * lines under the rail say why.
  */
 
-type Answer = { query: string; identity: AgentIdentity | null; reputation: Reputation | null; read: RecordRead; unreachable: boolean }
+type Answer = { /** What was asked, in the words the page shows for it. */ query: string; /** The name of the example that was pressed, or null for a question somebody typed. */ example: string | null; identity: AgentIdentity | null; list: ListRead; reputation: Reputation | null; read: RecordRead; unreachable: boolean }
 type Line = { name: string; says: ReactNode }
 
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`
 
 /** What the gate shows for an answer. "No history" is its own answer: new is not the same as bad. */
 function gateFor(a: Answer): { state: GateState; words?: string } {
+  if (givenUp(a)) return { state: 'stop' }
   if (a.unreachable || a.read === 'unreadable') return { state: 'error', words: 'Could not check' }
   if (a.read === 'not-reached') return { state: 'error', words: 'Could not check' }
   const verdict = verdictOf(a)
@@ -37,7 +39,9 @@ function gateFor(a: Answer): { state: GateState; words?: string } {
   return { state: 'unknown', words: 'Could not check' }
 }
 
-const isVerified = (a: Answer) => Boolean(a.identity) || a.reputation?.onchain === 'registered'
+const isVerified = (a: Answer) => hasPublicId(a.list, a.reputation?.onchain)
+/** The day we gave up the address that holds it, or null. */
+const givenUp = (a: Answer) => gaveUp(a.identity?.owner)?.retiredOn ?? null
 
 function verdictOf(a: Answer) {
   return previewVerdict({
@@ -47,6 +51,7 @@ function verdictOf(a: Answer) {
     sybil: a.reputation?.sybil?.level,
     read: a.read,
     adverseRecord: adverseRecordOf(a.reputation),
+    gaveUp: givenUp(a) !== null,
   })
 }
 
@@ -56,26 +61,31 @@ function networkSaid(name: string): string {
   return /testnet|sepolia/i.test(name) ? `${base} (test money)` : base
 }
 
-function whoIsIt({ identity }: Answer, verified: boolean): ReactNode {
+function whoIsIt({ identity, example }: Answer, verified: boolean | null): ReactNode {
   if (identity) {
     const where = networkSaid(CHAIN_BY_ID[identity.chain as ChainId]?.name ?? identity.chain ?? 'a network we could not name')
     if (identity.partial) return `This wallet holds a public agent ID on ${where}. We cannot see which one from here. Search by agent number for the full record.`
     return (
       <>
         Agent #{identity.tokenId} on {where}, held by <span className="font-mono">{short(identity.owner)}</span>. Read live from the public list of agents.
-        {identity.ambiguity && ` The same number is in use on ${identity.ambiguity.matches.length} networks, so it does not name one agent. Use the full agent ID to be certain.`}
+        {/* One of our own examples names its agent on the button, so there is nothing to be certain about. */}
+        {identity.ambiguity && !example && ` The same number is in use on ${identity.ambiguity.matches.length} networks, so it does not name one agent. Use the full agent ID to be certain.`}
       </>
     )
   }
   if (verified) return 'Registered with us, and its ID is written in public.'
+  if (verified === null) return 'The public lists gave no answer just now, so we do not know. Try again in a few seconds.'
   return 'No public ID found, so we do not know who this is. That alone does not mean it is bad.'
 }
 
-function whoControlsIt({ reputation, read }: Answer, verified: boolean): string {
+function whoControlsIt(a: Answer, verified: boolean | null): string {
+  const { reputation, read } = a
+  const given = givenUp(a)
+  if (given) return `Not the people who proved it. We gave up the wallet that holds it on ${given}, and it is not ours any more.`
   if (reputation?.kya === 'verified') return 'The people behind it proved that they control its wallet.'
   if (reputation?.kya === 'revoked') return 'The proof of control was taken back. We mark this agent as a problem case.'
   if (read === 'unreadable') return 'Could not be read just now, so we do not know.'
-  return verified ? 'Not proven yet. The public ID exists, and nobody has shown us that they control its wallet.' : 'Nothing to prove yet: there is no public ID to attach it to.'
+  return verified === false ? 'Nothing to prove yet: there is no public ID to attach it to.' : 'Not proven yet. Nobody has shown us that they control its wallet.'
 }
 
 function howHasItBehaved({ reputation, read }: Answer): string {
@@ -88,10 +98,12 @@ function howHasItBehaved({ reputation, read }: Answer): string {
 }
 
 /** The reasons behind the answer, each one a fact the reads carried. */
-function why(a: Answer, verified: boolean): string {
+function why(a: Answer, verified: boolean | null): string {
+  const given = givenUp(a)
+  if (given) return `Don't pay. It is held by an address we gave up on ${given}. That address is not ours any more.`
   if (a.read === 'unreadable') return 'Could not check: we cannot judge what we could not read. Try again in a few seconds, and do not pay on this.'
   const verdict = verdictOf(a)
-  if (!verdict) return a.read === 'not-reached' ? NOT_REACHED_NOTE : NO_VERDICT_NOTE
+  if (!verdict) return a.read === 'not-reached' ? NOT_REACHED_NOTE : verified === null ? NO_LIST_NOTE : NO_VERDICT_NOTE
   if (a.read === 'no-record' && !a.identity) return UNKNOWN_PAYEE_NOTE
   const { reputation: rep } = a
   const kya = rep?.kya
@@ -106,7 +118,8 @@ function why(a: Answer, verified: boolean): string {
   if (sybil === 'medium') r.push('In part of its activity the same person is on both sides.')
   if (a.read !== 'record') r.push('We do not know how it has behaved. That does not mean it is bad, and it does not mean it is clean.')
   else {
-    if (!verified) r.push('No public ID was found.')
+    if (verified === false) r.push('No public ID was found.')
+    if (verified === null) r.push('The public lists of agents gave no answer just now.')
     if (score < 200) {
       if (adverse) r.push(`Its score ${score} is below 200, and our record holds evidence against it.`)
       else if (adverse === false && !heldAgainstIt) r.push(`Our record ${contested > 0 ? 'holds no evidence against it' : 'holds nothing against it'}, and not enough to vouch for it: ${score} is below 200.`)
@@ -139,25 +152,28 @@ const WAITING: Line[] = [
 ]
 
 export default function ArcTry({ examples, footnote }: { examples: readonly { label: string; q: string }[]; footnote: string }) {
-  const [query, setQuery] = useState(examples[0].q)
+  // An example stands in the field by its name; the full ID behind it is only for our server.
+  const [query, setQuery] = useState(examples[0].label)
   const [loading, setLoading] = useState(false)
   const [answer, setAnswer] = useState<Answer | null>(null)
   const turn = useRef(0)
   const stage = useRef<HTMLDivElement>(null)
   const seen = useInView(stage, { once: true, amount: 0.35 })
-  const first = examples[0].q
+  const first = examples[0].label
 
   const check = useCallback(async (raw: string) => {
-    const q = raw.trim()
+    const typed = raw.trim()
+    const example = examples.find((x) => x.label === typed)
+    const q = example?.q ?? typed
     if (!q) return
     const mine = ++turn.current
     setLoading(true)
     const r = await readPayee(q)
     // A newer question was asked while this one was out: its answer is the one to show.
     if (mine !== turn.current) return
-    setAnswer({ query: q, ...r })
+    setAnswer({ query: typed, example: example?.label ?? null, ...r })
     setLoading(false)
-  }, [])
+  }, [examples])
 
   // Runs by itself once, when there is somebody to see it, unless they were faster.
   useEffect(() => {
@@ -195,7 +211,7 @@ export default function ArcTry({ examples, footnote }: { examples: readonly { la
             onSubmit={onSubmit}
             busy={loading}
             hint={footnote}
-            examples={examples.map((x) => ({ label: x.label, value: x.q }))}
+            examples={examples.map((x) => ({ label: x.label, value: x.label }))}
             onExample={(v) => {
               setQuery(v)
               void check(v)
@@ -210,7 +226,7 @@ export default function ArcTry({ examples, footnote }: { examples: readonly { la
       <div aria-live="polite" aria-busy={loading} className="relative z-[1] pt-12">
         {answer && !loading && (
           <p className="mb-6 text-small text-foreground/75">
-            Answer for <span className="break-hash font-mono text-foreground">{answer.query}</span>, read just now.
+            Answer for <span className={answer.example ? 'font-medium text-foreground' : 'break-hash font-mono text-foreground'}>{answer.query}</span>, read just now.
           </p>
         )}
         {nothing ? (

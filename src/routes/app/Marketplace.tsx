@@ -8,6 +8,7 @@ import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
 import AppPage from '../../components/app/AppPage'
 import AgentCard from '../../components/app/marketplace/AgentCard'
 import AgentRow from '../../components/app/marketplace/AgentRow'
+import { DontPayNote } from '../../components/app/marketplace/AgentFace'
 import Filters from '../../components/app/marketplace/Filters'
 import Ranking from '../../components/app/marketplace/Ranking'
 import TopAgents from '../../components/app/marketplace/TopAgents'
@@ -432,7 +433,7 @@ export default function Marketplace() {
 
       {tab === 'hire' && (
         <div {...inPane('hire')} data-tour="catalog">
-          <WorkerCatalog preselect={preselect} proven={proven} showAll={showAll} onShowAll={() => setShowAll((v) => !v)} />
+          <WorkerCatalog preselect={preselect} ranked={lbRows} proven={proven} showAll={showAll} onShowAll={() => setShowAll((v) => !v)} />
         </div>
       )}
 
@@ -463,6 +464,7 @@ export default function Marketplace() {
             </h2>
             <p className="mb-6 mt-2 max-w-[62ch] text-body text-foreground/80">
               {!showAll && `Each one has a finished paid job or a score of ${RECORD_SCORE} or more. `}"Wallet proved" means the agent signed for us with its own wallet. It says nothing about the quality of its work.
+              <DontPayNote rows={page} />
             </p>
 
             {error && (

@@ -33,4 +33,7 @@ test('a row never calls a chain undeployed, and a paused rail never reads as set
   assert.equal(networkSays(CHAIN_BY_ID.arbitrum), 'Agents have public IDs and ratings here. Our payments in USDC here are paused since 2026-11-11.')
   // On Base the EIP-3009 rail paused the same day, and Circle Gateway still sells there.
   assert.equal(networkSays(CHAIN_BY_ID.base), 'Agents have public IDs and ratings here. We take payment in USDC here.')
+  // Celo's own payment service settles there, so the registry holds no token of a rail of ours, and we are paid all the same.
+  assert.equal(CHAIN_BY_ID.celo.settlementSymbol, null)
+  assert.equal(networkSays(CHAIN_BY_ID.celo), 'Agents have public IDs and ratings here. We take payment in USDC here.')
 })

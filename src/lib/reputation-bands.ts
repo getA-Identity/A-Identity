@@ -35,25 +35,25 @@ export const REPUTATION_LEVELS: readonly ReputationLevel[] = [
   {
     threshold: 100,
     name: 'Started',
-    milestone: 'First steps',
+    milestone: 'Started',
     info: 'Score 100 and up. The agent has been here for a while, often with a public ID. It may not have paid anything yet.',
   },
   {
     threshold: 300,
     name: 'Known',
-    milestone: 'Known agent',
+    milestone: 'Known',
     info: 'Score 300 and up. Usually its first payments have arrived, with test money or real money. Below 500 our check never says OK to pay.',
   },
   {
     threshold: 500,
     name: 'Established',
-    milestone: 'Established agent',
+    milestone: 'Established',
     info: 'Score 500 and up. From here our check can say OK to pay, if the agent also proved its wallet and we found nothing against it.',
   },
   {
     threshold: 900,
     name: 'Elite',
-    milestone: 'Elite agent',
+    milestone: 'Elite',
     info: 'Score 900 and up. The highest level. It takes recent payments that arrived, few that were refused, and time.',
   },
 ]

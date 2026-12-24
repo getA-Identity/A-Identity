@@ -16,8 +16,8 @@
  */
 import { BadgeCheck, ShieldQuestion, ShieldX, UserSearch } from 'lucide-react'
 
-/** The KYA states the marketplace actually stores. */
-export type KyaStatus = 'verified' | 'unverified' | 'revoked' | 'unclaimed'
+/** The KYA states the marketplace stores, and one it does not: an address we gave up holds the agent (store/holders.ts). */
+export type KyaStatus = 'verified' | 'unverified' | 'revoked' | 'unclaimed' | 'given-up'
 
 /** Semantic tone, never a class: each surface maps it into its own vocabulary. */
 export type KyaTone = 'ok' | 'neutral' | 'danger'
@@ -68,6 +68,14 @@ const KYA: Record<KyaStatus, KyaPresentation> = {
     detail:
       'Somebody who does not control this agent made this page from its public ID. Its owner has never claimed it here, so nothing about it has been proved to us.',
     verdict: 'warn',
+  },
+  'given-up': {
+    status: 'given-up',
+    label: 'Held by a wallet we gave up',
+    tone: 'danger',
+    Icon: ShieldX,
+    detail: 'Its public ID is held by a wallet we gave up. That wallet is not ours any more, so the proof it once gave us no longer counts. Do not hire this agent, and do not pay it.',
+    verdict: 'deny',
   },
 }
 

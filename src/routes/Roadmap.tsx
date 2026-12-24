@@ -71,8 +71,10 @@ export default function Roadmap() {
 
   const inTrack = useMemo(() => ROADMAP_ITEMS.filter((i) => track === 'all' || i.track === track), [track])
   const visible = inTrack.filter((i) => status === 'all' || i.status === status).length
-  const shows = (s: RoadmapStatus) => status === 'all' || status === s
   const of = (s: RoadmapStatus) => inTrack.filter((i) => i.status === s)
+  // A part of the product with nothing under a status leaves that status out. One that was pressed
+  // stays and says that it is empty.
+  const shows = (s: RoadmapStatus) => (status === 'all' ? track === 'all' || of(s).length > 0 : status === s)
   const nothing = (s: RoadmapStatus) => `Nothing ${track === 'all' ? '' : `under ${trackMeta(track).plain} `}here${s === 'shipped' ? ' yet' : ''}. Pick another part of the product, or show everything.`
 
   const ahead = AHEAD.filter((s) => shows(s.status))

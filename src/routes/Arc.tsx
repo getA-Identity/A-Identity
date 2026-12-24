@@ -73,7 +73,7 @@ const MAINNET_AGENT = `${NETWORK}:8004/0`
  * full pipeline, but it lives on Arc testnet, and its label says so.
  */
 const ARC_EXAMPLES = [
-  { label: 'Our agent #0', q: MAINNET_AGENT },
+  { label: 'Our agent #0 on Arc', q: MAINNET_AGENT },
   // The bare token id on purpose: it is what reaches Meridian's platform record (KYA and
   // settlement history), while its CAIP id reads only the bare on-chain identity.
   { label: 'Meridian (test money)', q: '849980' },

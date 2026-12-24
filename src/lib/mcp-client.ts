@@ -4,7 +4,7 @@
  * enableJsonResponse is true on the server so responses are plain JSON, not SSE.
  */
 
-import { readRecord, type RecordRead } from './trust-preview'
+import { readRecord, type ListRead, type RecordRead } from './trust-preview'
 import { MCP_BASE as BASE } from './mcpBase'
 import { wakeBackend } from './api'
 
@@ -169,20 +169,35 @@ export async function getReputation(
   return callTool('get_reputation', { agentId })
 }
 
+/** One look at the public lists: the agent, or whether there is none or there was no answer. */
+async function onLists(query: string): Promise<{ identity: AgentIdentity | null; list: ListRead }> {
+  const res = await resolveAgent(query)
+  if (!res.ok) return { identity: null, list: 'unreadable' }
+  const identity = res.data.found ? (res.data.agent ?? null) : null
+  return { identity, list: identity ? 'found' : 'none' }
+}
+
 /**
  * The two free reads a preview makes about a payee. The identity is read through the wallet the record
  * proved when the query reached a record and no identity, so a row looked up by platform id does not
  * say "we do not know who this is" about an agent whose address gets ALLOW.
+ *
+ * That second look is made twice when it finds nothing. The backend answers "no match" also when the
+ * network itself gave it no answer, and one such miss told a visitor "on no public list" about an
+ * agent our own ranking calls OK to pay (seen 2026-12-24).
  */
-export async function readPayee(query: string): Promise<{ identity: AgentIdentity | null; reputation: Reputation | null; read: RecordRead; unreachable: boolean }> {
-  const [idRes, repRes] = await Promise.all([resolveAgent(query), getReputation(query)])
+export async function readPayee(query: string): Promise<{ identity: AgentIdentity | null; list: ListRead; reputation: Reputation | null; read: RecordRead; unreachable: boolean }> {
+  const [first, repRes] = await Promise.all([onLists(query), getReputation(query)])
   const { read, reputation } = readRecord(repRes)
-  let identity = idRes.ok && idRes.data.found ? (idRes.data.agent ?? null) : null
-  if (!identity && reputation?.provenWallet) {
-    const viaWallet = await resolveAgent(reputation.provenWallet)
-    identity = viaWallet.ok && viaWallet.data.found ? (viaWallet.data.agent ?? null) : null
+  let seen = first
+  if (!seen.identity && reputation?.provenWallet) {
+    seen = await onLists(reputation.provenWallet)
+    if (seen.list === 'none') {
+      await new Promise((r) => setTimeout(r, 700))
+      seen = await onLists(reputation.provenWallet)
+    }
   }
-  return { identity, reputation, read, unreachable: !idRes.ok && !repRes.ok }
+  return { ...seen, reputation, read, unreachable: first.list === 'unreadable' && !repRes.ok }
 }
 
 export type RankedAgent = {
@@ -206,6 +221,13 @@ export async function getRanking(): Promise<{ ok: true; data: RankedAgent[] } | 
     const msg = err instanceof Error ? err.message : String(err)
     return { ok: false, error: msg.includes('fetch') ? 'MCP server offline' : msg }
   }
+}
+
+/** The wallet behind a row of the ranking: who holds its number, or the wallet its record proved. Null when the read did not say. */
+export async function holderOf(a: Pick<RankedAgent, 'id' | 'onchainAgentId'>): Promise<string | null> {
+  if (a.onchainAgentId) return (await onLists(a.onchainAgentId)).identity?.owner ?? null
+  const res = await getReputation(a.id)
+  return res.ok ? (res.data.reputation?.provenWallet ?? null) : null
 }
 
 export async function checkHealth(): Promise<boolean> {

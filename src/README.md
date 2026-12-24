@@ -301,7 +301,7 @@ fail silently: the pages are there, they are full of text, and the text is last 
 **first render** (`window.firstRender` in `main.tsx`, which only a driven browser gets), because React can take over
 nothing else. So what a component draws the first time has to be the same for everybody: no clock, no chance, no window
 size, no stored value, no answer from the network. Read those in an effect, or with `useSyncExternalStore` and the
-saved page's value as its third argument. The script then opens every saved page the way a visitor does, at 1280 and at
+saved page's value as its third argument. A question in the address (`?q=`) waits for `useAwake` in `lib/useAwake.ts`. The script then opens every saved page the way a visitor does, at 1280 and at
 390 px, and fails if React threw one away and drew it again.
 
 [`main.tsx`](main.tsx) hydrates when the container arrives full and mounts fresh when it does not, so `vite dev`

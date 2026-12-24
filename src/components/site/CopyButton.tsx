@@ -21,6 +21,7 @@ export function CopyButton({ value, label = 'Copy', what, className }: { value: 
   return (
     <button
       type="button"
+      data-copy=""
       onClick={() => void copy()}
       className={cn('inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-small font-medium text-foreground/85 transition-colors duration-150 hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', className)}
     >

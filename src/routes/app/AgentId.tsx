@@ -3,7 +3,8 @@ import { useAgentReputation, useMcpHealth, useResolveAgent } from '../../hooks/u
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { CHAIN_BY_ID } from '../../lib/chains'
 import { fetchPlatformAgents, noteRead, subscribePlatformAgents } from '../../lib/platformAgents'
-import { kyaPresentation, type KyaStatus } from '../../lib/kya'
+import { type KyaStatus } from '../../lib/kya'
+import { useKya } from '../../store/holders'
 import { apiFetch } from '../../lib/api'
 import { useSelectedAgent } from '../../store/agent'
 import AgentSelect from '../../components/app/AgentSelect'
@@ -168,7 +169,7 @@ export default function AgentId() {
   const category = realAgent?.category ?? 'Trading / Finance'
   // One read of the KYA state, shared with the marketplace profile hero, so verified,
   // pending and revoked each get their own word, glyph and tone on both surfaces.
-  const kya = kyaPresentation(realAgent?.kya)
+  const kya = useKya(realAgent)
   const proved = kya.status === 'verified' ? proofDay(realAgent?.activity) : null
   const registeredLabel = realAgent?.createdAt
     ? new Date(realAgent.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })

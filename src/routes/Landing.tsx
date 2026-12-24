@@ -35,7 +35,7 @@ export default function Landing() {
           to: '/contact',
           label: 'Talk to us',
           second: { href: '/how-it-works', label: 'See how it works' },
-          text: 'Write to us, and we look at them together.',
+          text: 'Write to us, and we look at the receivers together.',
         }}
       />
     </ThemeScope>

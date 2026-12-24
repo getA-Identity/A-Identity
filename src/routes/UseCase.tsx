@@ -68,20 +68,8 @@ function ProductLink({ p }: { p: UseCaseProduct }) {
 /** Another story, with the picture it opens with. On a phone the six are one short column of words. */
 function StoryBlock({ u }: { u: Case }) {
   const { picture } = STORIES[u.slug]
-  const to = `/use-cases/${u.slug}`
-  if (picture === 'face') {
-    return (
-      <Block tone="ink" height="auto" className="story-block" title={u.title} to={to}>
-        <span className="-mt-1 inline-flex items-center gap-2 text-base font-medium">
-          Read it <ArrowRight size={17} aria-hidden="true" className={go} />
-        </span>
-        <span className="absolute inset-x-0 bottom-0 max-md:hidden">
-          <Face className="mx-auto w-[56%]" />
-        </span>
-      </Block>
-    )
-  }
-  return <Block tone="ink" height="auto" className="story-block max-md:[&_.block-pic]:hidden" title={u.title} to={to} more="Read it" object={picture} />
+  const pic = picture === 'face' ? { picture: <Face className="mx-auto w-[56%]" /> } : { object: picture }
+  return <Block tone="ink" height="auto" className="story-block max-md:[&_.block-pic]:hidden" title={u.title} to={`/use-cases/${u.slug}`} more="Read it" {...pic} />
 }
 
 export default function UseCase() {

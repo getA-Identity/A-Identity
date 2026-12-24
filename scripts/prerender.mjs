@@ -202,7 +202,7 @@ async function takenOver(route, html, viewport) {
         window.savedParts = [document.querySelector('#root h1') ?? all[0], all[all.length - 1]]
       })
     })
-    await visitor.route(BASE + route, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }))
+    await visitor.route((url) => url.href === BASE + route, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }))
     const page = await visitor.newPage()
     await page.goto(BASE + route, { waitUntil: 'load', timeout: 60_000 })
     // React writes its own key on every element it takes over.
@@ -219,10 +219,20 @@ async function takenOver(route, html, viewport) {
   }
 }
 
+/**
+ * Addresses with a question in them, as our own links and our visitors carry them. They get the
+ * same saved page, so what the page reads from its address has to come after the first render.
+ */
+const asking = ['/explorer?q=849980', '/check?q=%231259', '/check/algorand?q=1', '/check/celo?q=1', '/stellar?network=testnet', '/contact?topic=feedback']
+
 const visits = [...saved].flatMap(([route, html]) => [
   [route, html, { width: 1280, height: 900 }],
   [route, html, { width: 390, height: 844 }],
 ])
+for (const address of asking) {
+  const html = saved.get(address.split('?')[0])
+  if (html) visits.push([address, html, { width: 1280, height: 900 }])
+}
 await Promise.all(
   Array.from({ length: 4 }, async () => {
     for (let visit = visits.shift(); visit; visit = visits.shift()) await takenOver(...visit)
@@ -237,7 +247,7 @@ if (!existsSync(join(DIST, 'index.html'))) {
   process.exit(1)
 }
 
-console.log(`\nprerendered ${written} routes, and opened each one as a visitor at 1280 and 390 px`)
+console.log(`\nprerendered ${written} routes, and opened each one as a visitor at 1280 and 390 px, and ${asking.length} addresses with a question`)
 if (problems.length) {
   console.error('\nprerender problems:')
   for (const p of problems) console.error(`  - ${p}`)

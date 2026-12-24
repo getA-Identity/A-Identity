@@ -1,12 +1,12 @@
 import { Heart } from 'lucide-react'
 import type { Chain } from '../../../lib/chains'
-import { kyaPresentation } from '../../../lib/kya'
 import { CopyButton } from '../../site/CopyButton'
 import { Tag } from '../../site/Tag'
 import { Button } from '../../ui/button'
 import Passport from '../agent/Passport'
 import PassportPicture from '../agent/PassportPicture'
 import { cheapestService, fmtUsd } from '../marketplace/types'
+import { useKya } from '../../../store/holders'
 import { proofDay } from './activity'
 import type { MarketAgent } from './types'
 
@@ -14,8 +14,8 @@ import type { MarketAgent } from './types'
  * The passport of an agent someone else owns: who it is, what we know about it, and the one
  * thing to do here, hire it. It is the same ink block the owner sees on Agent ID.
  *
- * Every number is a real field. When the agent sells nothing there is no hire button, and the
- * block says why.
+ * Every number is a real field. When the agent sells nothing, or must not be paid, there is no hire
+ * button, and the block says why.
  */
 export default function ProfileHero({
   agent,
@@ -37,7 +37,8 @@ export default function ProfileHero({
 }) {
   const price = cheapestService(agent)
   const serviceCount = agent.services?.length ?? 0
-  const kya = kyaPresentation(agent.kya)
+  const kya = useKya(agent)
+  const refused = kya.verdict === 'deny'
   const proved = kya.status === 'verified' ? proofDay(agent.activity) : null
   const tint = agent.cardStyle != null && agent.cardStyle >= 1 && agent.cardStyle <= 6 ? Math.round(agent.cardStyle) : undefined
   const idLine = agent.onchainAgentId ? `${agent.id}, public ID ${agent.onchainAgentId}` : agent.id
@@ -79,7 +80,7 @@ export default function ProfileHero({
     >
       <p className="mt-5 max-w-[56ch] text-body text-foreground/90">{agent.description || 'No description yet.'}</p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        {serviceCount > 0 && (
+        {serviceCount > 0 && !refused && (
           <Button type="button" size="lg" onClick={onHire}>
             Hire this agent
           </Button>
@@ -90,7 +91,9 @@ export default function ProfileHero({
         </Button>
       </div>
       <p className="mt-4 max-w-[56ch] text-small text-foreground/80">
-        {serviceCount > 0 ? (
+        {refused ? (
+          'It cannot be hired here.'
+        ) : serviceCount > 0 ? (
           <>
             {price ? `From $${fmtUsd(price.priceUsd)}${price.unit ? ` per ${price.unit}` : ''}. ` : 'Quote per task. '}
             {serviceCount} service{serviceCount === 1 ? '' : 's'} listed. The USDC is held when you hire and paid out when you approve the work.

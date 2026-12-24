@@ -11,6 +11,7 @@ import { isUnconfirmed, plainName, walletNetwork } from '../../lib/payment-words
 import { levelIndexOf, REPUTATION_LEVELS } from '../../lib/reputation-bands'
 import { cn } from '../../lib/utils'
 import { useSelectedAgent } from '../../store/agent'
+import { useKya } from '../../store/holders'
 import AppPage from '../../components/app/AppPage'
 import { amount, digits, usdc } from '../../components/app/money'
 import { plainActivity } from '../../components/app/plain'
@@ -100,6 +101,7 @@ export default function Dashboard() {
 
   // Follow the console-wide selection, falling back to the most demo-worthy agent.
   const agent = agents.find((a) => a.id === agentId) ?? pickPrimaryAgent(agents) ?? null
+  const kya = useKya(agent)
 
   // Hires belong to the account, not to one agent, so they are read once.
   useEffect(() => {
@@ -359,7 +361,13 @@ export default function Dashboard() {
       {setupFinished && agent && (
         <SetupDone
           facts={[
-            { label: `${agent.onchain === 'registered' ? 'Public ID registered' : 'Public ID not registered yet'}, identity check ${agent.kya === 'verified' ? 'passed' : agent.kya === 'revoked' ? 'taken back' : 'to do'}`, to: '/app/agent-id' },
+            {
+              label:
+                kya.status === 'given-up'
+                  ? kya.label
+                  : `${agent.onchain === 'registered' ? 'Public ID registered' : 'Public ID not registered yet'}, identity check ${agent.kya === 'verified' ? 'passed' : agent.kya === 'revoked' ? 'taken back' : 'to do'}`,
+              to: '/app/agent-id',
+            },
             ...(balance != null ? [{ label: `${amount(balance, net.usdc)} on ${net.name}`, to: '/app/wallet' }] : []),
             ...(p ? [{ label: p.frozen ? 'Frozen, all activity paused' : `Daily limit ${usdc(p.dailyCapUsd)}`, to: '/app/permissions' }] : []),
           ]}

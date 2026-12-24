@@ -18,6 +18,7 @@ import StopsNav from '../components/site/StopsNav'
 import { Tag } from '../components/site/Tag'
 import { Button } from '../components/ui/button'
 import { DisplayHeading } from '../components/ui/display'
+import { DOCS_URL } from '../lib/brand'
 import { usePageMeta } from '../lib/head'
 import { MCP_BASE, BACKEND_UNREACHABLE } from '../lib/mcpBase'
 import { CHAIN_BY_ID } from '../lib/chains'
@@ -127,9 +128,9 @@ export default function Intro() {
         <PageStage tone="violet" title="Connect your agent in one line." lede="Then you can ask it to look up a receiver before it pays." coin={false} prop={{ node: <ConnectBlock /> }}>
           <p className="max-w-[46ch] text-body text-foreground/85">
             To make that happen before every payment,{' '}
-            <Link to="/how-it-works" className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
+            <a href={`${DOCS_URL}/developers/sdk`} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
               use our package
-            </Link>
+            </a>
             .
           </p>
           <p className="mt-3 max-w-[46ch] text-body text-foreground/85">

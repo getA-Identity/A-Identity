@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Download } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
 import { nth } from '../site/Band'
@@ -90,9 +91,16 @@ export default function SceneMap() {
             )
           })}
         </ul>
-        <Button type="button" variant="secondary" aria-pressed={!owl} onClick={() => setOwl((v) => !v)} className="self-start">
-          {owl ? 'Take the owl off' : 'Put the owl back'}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" aria-pressed={!owl} onClick={() => setOwl((v) => !v)}>
+            {owl ? 'Take the owl off' : 'Put the owl back'}
+          </Button>
+          <Button asChild variant="ghost">
+            <a href="/scene/gate-1584.webp" download>
+              <Download size={16} aria-hidden="true" /> The gate alone
+            </a>
+          </Button>
+        </div>
       </div>
     </div>
   )

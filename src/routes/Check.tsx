@@ -267,6 +267,7 @@ function Answer({ view, onRetry, onAgain, below }: { view: Exclude<View, { s: 'i
       state={state}
       title={`${SAID[r.verdict]}.`}
       lead={headlineOf(r)}
+      about={short(what, 6)}
       under={
         <>
           <Checked lead={r.address && r.resolvedFrom === 'url' ? 'This link pays' : null} value={what} shown={short(what, 6)} explorerUrl={r.explorerUrl} />

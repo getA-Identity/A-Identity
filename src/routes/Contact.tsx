@@ -411,7 +411,7 @@ export default function Contact() {
                       {sending ? 'Sending' : 'Send message'}
                     </Button>
                     <p className="max-w-[62ch] text-small text-foreground/75">
-                      This goes to our team inbox, {CONTACT.hello}. We also send the page you wrote from, your browser details, your account if you are signed in, and a coded mark of your connection. The mark is not your IP address.
+                      This goes to our team inbox, {CONTACT.hello}. We also send the page you wrote from, your browser details, your account if you are signed in, and a short code made from your connection, so we can see when many notes come from one place. The code is not your address.
                     </p>
                   </div>
                   {phase.name !== 'idle' && <Outcome phase={phase} mailto={feedbackMailto(draft())} onAgain={reset} />}

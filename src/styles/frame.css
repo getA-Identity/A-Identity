@@ -142,6 +142,8 @@
      under the feet. All owls are drawn at one size, whatever their pose. */
   .stage-owl { width: 250px; margin-right: -43px; margin-bottom: -5px; }
   .stage-owl-wide { width: 269px; margin-right: -11px; }
+  /* Where the pale disc behind it can be seen, the disc ends on that edge. It is 86% of the canvas. */
+  .dark .stage:not(.tone-violet) .stage-owl:not(.stage-owl-wide) { margin-right: -17px; }
   /* A block that stands on the stage with an object in it, where the ground is not ink. */
   .stage-box { width: 100%; max-width: 420px; padding: 32px 24px 0; overflow: hidden; border-radius: 28px 28px 0 0; background: #192837; }
   .dark .stage-box { background: #1b2b3b; }
@@ -149,6 +151,7 @@
     .stage-words { padding-block: 48px 36px; }
     .stage-owl { width: 320px; margin-right: -55px; margin-bottom: -6px; }
     .stage-owl-wide { width: 345px; margin-right: -14px; }
+    .dark .stage:not(.tone-violet) .stage-owl:not(.stage-owl-wide) { margin-right: -22px; }
   }
   @media (min-width: 1024px) {
     .stage-in { grid-template-columns: repeat(12, minmax(0, 1fr)); min-height: var(--stage-h); }
@@ -157,6 +160,7 @@
     .stage-prop { grid-column: 8 / -1; align-self: end; }
     .stage-owl { width: calc(var(--stage-h) * 0.98); margin-right: calc(var(--stage-h) * -0.168); margin-bottom: calc(var(--stage-h) * -0.0185); }
     .stage-owl-wide { width: calc(var(--stage-h) * 1.055); margin-right: calc(var(--stage-h) * -0.04); }
+    .dark .stage:not(.tone-violet) .stage-owl:not(.stage-owl-wide) { margin-right: calc(var(--stage-h) * -0.0686); }
     .stage-box { max-width: none; padding-top: 56px; }
   }
 
@@ -250,8 +254,10 @@
   }
 
   /* Digits that roll to their value the first time they are seen. */
-  .digit { display: inline-flex; align-items: flex-start; height: 1em; overflow: clip; overflow-clip-margin: 0.08em; line-height: 1; vertical-align: baseline; }
-  .digit > span { display: block; transition: translate 1.1s var(--ease-draw); transition-delay: calc(var(--d, 0) * 60ms); }
+  /* A hidden digit gives the slot the width of the number as it is set, and the wheel turns over it. */
+  .digit { position: relative; display: inline-block; height: 1em; line-height: 1; vertical-align: baseline; clip-path: inset(-0.08em -1em); }
+  .digit > i { font-style: normal; visibility: hidden; }
+  .digit > span { position: absolute; top: 0; left: 50%; display: block; text-align: center; transition: translate 1.1s var(--ease-draw); transition-delay: calc(var(--d, 0) * 60ms); }
   .digit > span > b { display: block; height: 1em; font-weight: inherit; }
 }
 

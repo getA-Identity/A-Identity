@@ -1,3 +1,4 @@
+import { type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Download, X } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
@@ -68,6 +69,20 @@ const DONT = [
   'Use the owl with red eyes for anything but a real no.',
 ]
 
+/** Saves a small owl just as it is drawn here. It is a drawing in the code and no file of its own. */
+function saveOwl(e: MouseEvent<HTMLButtonElement>, name: string) {
+  const drawn = e.currentTarget.closest('li')?.querySelector('svg')
+  if (!drawn) return
+  const svg = drawn.cloneNode(true) as SVGElement
+  for (const a of ['class', 'width', 'height']) svg.removeAttribute(a)
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `a-identity-owl-${name}.svg`
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 /** The small drawing in both sizes it is used in, on the pale disc it needs in every theme. */
 function SmallOwls() {
   return (
@@ -88,6 +103,9 @@ function SmallOwls() {
               </span>
             </span>
             {label}
+            <Button type="button" variant="ghost" onClick={(e) => saveOwl(e, v)} aria-label={`Download the small owl: ${label}`} className="-mt-2 px-3 text-small">
+              <Download size={15} aria-hidden="true" /> SVG
+            </Button>
           </li>
         ))}
       </ul>

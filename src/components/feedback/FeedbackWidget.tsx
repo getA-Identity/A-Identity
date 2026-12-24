@@ -328,7 +328,7 @@ export default function FeedbackWidget() {
                   </div>
 
                   <p id={noteId} className="text-small text-foreground/75">
-                    We also send the page you are on, your browser details, your account if you are signed in, and a coded mark of your connection. The mark is not your IP address.
+                    We also send the page you are on, your browser details, your account if you are signed in, and a short code made from your connection, so we can see when many notes come from one place. The code is not your address.
                   </p>
 
                   {phase.name === 'error' && (

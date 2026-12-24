@@ -275,14 +275,14 @@ const OWN_RAIL_PROOF: Record<string, string> = {
 const OWN_RAIL_BASIS: Record<string, { basis: string; plain: string }> = {
   celo: {
     basis: "A payment counts once the facilitator Celo operates answers settled, and the row keeps the transaction hash it returned. We do not read that transfer back ourselves, so each hash links to the explorer for you to check.",
-    plain: 'A payment counts once the payment service that Celo runs says it is paid. We do not check that a second time, so every row links to its receipt for you to check.',
+    plain: 'A payment counts once the payment service that Celo runs says it is paid. We do not check that a second time on this page.',
   },
 }
 
 /** How anybody can check a payment without us. */
 const CHECK_STEPS = [
   { what: 'Open a receipt.', how: "Every payment with a receipt links to the network's own public record. We do not run that site." },
-  { what: 'Compare it with this page.', how: 'It shows the amount, the time, who paid and who got the money. A receipt from Circle can cover many payments at once.' },
+  { what: 'Compare it with this page.', how: 'It shows the amount, the time, who paid and who got the money.', circle: ' A receipt from Circle can cover many payments at once.' },
   { what: 'See whose money it was.', how: 'A payment of our own says so in its row, wherever our list can tell. The limits above say what these payments do not show.' },
 ]
 
@@ -763,12 +763,15 @@ export default function ChainProof() {
           <PaymentTrack
             title="The latest payments."
             text={
-              rail === 'celo' ? (
-                <Link to="/celo-proof" className={cn(linkClass, tapRow)}>
-                  See more payments on Celo
-                </Link>
-              ) : (
-                shown.length > 1 && 'Press a token to see its receipt.'
+              (shown.length > 1 || rail === 'celo') && (
+                <>
+                  {shown.length > 1 && <p>Press a token to see its receipt.</p>}
+                  {rail === 'celo' && (
+                    <Link to="/celo-proof" className={cn(linkClass, 'mt-1 inline-flex min-h-11 items-center')}>
+                      See more payments on Celo
+                    </Link>
+                  )}
+                </>
               )
             }
             payments={shown}
@@ -784,7 +787,16 @@ export default function ChainProof() {
           >
             {sales?.configured && (
               <p className="mt-6 max-w-[68ch] text-small text-foreground/80">
-                {sales.plainBasis} Payments from our own wallets are marked as our own wherever the list can tell. So are payments from an address we gave up: it is not ours any more, and it never counts as somebody else.
+                {sales.plainBasis}{' '}
+                {rail === 'celo' && (
+                  <>
+                    <Link to="/celo-payment" className={linkClass}>
+                      The live page
+                    </Link>{' '}
+                    compares each payment from outside with the public record.{' '}
+                  </>
+                )}
+                Payments from our own wallets are marked as our own wherever the list can tell. So are payments from an address we gave up: it is not ours any more, and it never counts as somebody else.
               </p>
             )}
           </PaymentTrack>
@@ -822,7 +834,10 @@ export default function ChainProof() {
                 <span aria-hidden="true" className="text-title font-semibold text-accent">{i + 1}</span>
                 <span className="min-w-0">
                   <span className="block font-semibold">{step.what}</span>
-                  <span className="mt-1 block text-foreground/80">{step.how}</span>
+                  <span className="mt-1 block text-foreground/80">
+                    {step.how}
+                    {'circle' in step && sales?.sales.some((s) => s.via) && step.circle}
+                  </span>
                 </span>
               </li>
             ))}

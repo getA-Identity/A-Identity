@@ -193,7 +193,7 @@ export default function Checks() {
     <AppPage
       tone="ink"
       title="Checks"
-      description="Check who gets the money before you pay. Under it are the checks your account paid for on Algorand. Paid checks on other networks are not listed here."
+      description="Check who gets the money before you pay. Further down are the checks your account paid for on Algorand. Paid checks on other networks are not listed here."
     >
       <Panel tone="lilac" className="min-w-0">
         <div className="grid gap-x-[var(--gap)] gap-y-6 lg:grid-cols-2">

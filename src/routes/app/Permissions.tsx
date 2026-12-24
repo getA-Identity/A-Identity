@@ -299,7 +299,7 @@ export default function Permissions() {
                         <div className="pt-4">
                           <h3 className="text-body font-medium leading-snug">Only these receivers</h3>
                           <p className="mt-1 text-small leading-snug text-foreground/75">
-                            {draft.payeeAllowlist.length === 0 ? 'There is no list, so it may pay anyone within the limits above.' : 'A payment to anyone else waits for you. Empty the list to let it pay anyone within the limits.'}
+                            {draft.payeeAllowlist.length === 0 ? 'There is no list, so the two switches above decide.' : 'A payment to anyone else waits for you. Without a list the two switches above decide.'}
                           </p>
                           {draft.payeeAllowlist.length > 0 && (
                             <ul className="mt-3 flex flex-wrap gap-2">
@@ -389,7 +389,7 @@ export default function Permissions() {
 
                 <div className="console-part">
                   <DisplayHeading size="title" as="h2">Keep the same limits outside our server</DisplayHeading>
-                  <p className="mt-2 text-body text-foreground/75">Optional. Our server already checks every payment. These two places can refuse one as well.</p>
+                  <p className="mt-2 text-body text-foreground/75">Optional. Our server already checks every payment. What you set up here can refuse one as well.</p>
                 </div>
                 <div className="mt-6 grid gap-4 sm:gap-6">
                   <VaultPanel agentId={agentId} />

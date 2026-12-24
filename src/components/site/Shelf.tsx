@@ -63,6 +63,7 @@ export function Block({
   text,
   above,
   object,
+  picture,
   to,
   href,
   more,
@@ -77,6 +78,8 @@ export function Block({
   above?: ReactNode
   /** One of the six object pictures, standing at the foot of the block. Ink blocks only. */
   object?: ObjectName
+  /** A picture of the page's own in that place, where it is not one of the six. */
+  picture?: ReactNode
   to?: string
   href?: string
   /** The words of the link, for a block that is one. */
@@ -84,6 +87,7 @@ export function Block({
   children?: ReactNode
   className?: string
 }) {
+  const pic = picture ?? (object && <StandingObject name={object} size={0.56} decorative sizes="(min-width: 1024px) 720px, 150vw" />)
   const quiet = tone === 'card' ? 'text-card-foreground/75' : 'opacity-85'
   const inner = (
     <>
@@ -92,19 +96,15 @@ export function Block({
         {title && <h3 className="max-w-[20ch] text-title font-semibold">{title}</h3>}
         {text && <p className={cn('mt-3 max-w-[38ch] text-body leading-snug', quiet)}>{text}</p>}
         {children && <div className="mt-5">{children}</div>}
-        {!object && <div className="min-h-7 flex-1" />}
+        {!pic && <div className="min-h-7 flex-1" />}
         {more && (
-          <span className={cn('inline-flex items-center gap-2 text-base font-medium', object ? 'mt-4' : 'pb-6 sm:pb-8')}>
+          <span className={cn('inline-flex items-center gap-2 text-base font-medium', pic ? 'mt-4' : 'pb-6 sm:pb-8')}>
             {more}
             {href ? <ArrowUpRight size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" className="transition-transform duration-200 ease-[var(--ease-enter)] group-hover:translate-x-1 motion-reduce:transition-none" />}
           </span>
         )}
       </div>
-      {object && (
-        <span className="block-pic mt-auto block pt-8">
-          <StandingObject name={object} size={0.56} decorative sizes="(min-width: 1024px) 720px, 150vw" />
-        </span>
-      )}
+      {pic && <span className="block-pic mt-auto block pt-8">{pic}</span>}
     </>
   )
   const link = Boolean(to || href)

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { authHeaders, useAuth } from '../../store/auth'
+import { useGivenUp, useKya } from '../../store/holders'
 import { apiFetch, readJson, explainError } from '../../lib/api'
 import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
@@ -162,6 +163,7 @@ export default function AgentProfile() {
     }
   }
 
+  const kya = useKya(agent)
   const rep = agent?.reputation
   const fbAvg = feedback?.avg ?? agent?.feedback?.avg ?? null
   const fbCount = feedback?.count ?? agent?.feedback?.count ?? 0
@@ -171,7 +173,7 @@ export default function AgentProfile() {
 
   // "Explore more": related agents from the already-fetched marketplace list.
   // Same category first, then nearest composite rank score; never the agent itself.
-  const related = useMemo(() => {
+  const near = useMemo(() => {
     if (!agent) return []
     const scoreOf = (a: MarketAgent) =>
       (a.reputation?.score ?? 0) +
@@ -187,11 +189,14 @@ export default function AgentProfile() {
       .slice(0, 8)
       .map((r) => r.a)
   }, [allAgents, agent, proven])
+  // Nobody is sent from here to an agent that must not be paid.
+  const given = useGivenUp(near)
+  const related = given ? near.filter((a) => !given.has(a.id)) : []
 
   // Quality signals: every flag derives from a real field, nothing is invented.
   const quality = agent
     ? [
-        { ok: agent.kya === 'verified', label: 'Controls its wallet: proved', detail: 'It signed for us with that wallet.', miss: 'Not yet: it has not signed with its wallet for us.' },
+        { ok: kya.status === 'verified', label: 'Controls its wallet: proved', detail: 'It signed for us with that wallet.', miss: kya.status === 'given-up' ? 'Not any more: a wallet we gave up holds its public ID.' : 'Not yet: it has not signed with its wallet for us.' },
         { ok: agent.onchain === 'registered', label: 'Has a public ID', detail: 'Written on Arc, where anyone can look it up.', miss: 'Its public ID is not written yet.' },
         { ok: Boolean(agent.walletAddress), label: 'Has a wallet', detail: 'It can be paid on Arc.', miss: 'No wallet: the agent cannot receive payments.' },
         { ok: (services?.length ?? 0) > 0, label: 'Services listed', unread: services == null || servicesFailed, detail: 'It can be hired here.', miss: servicesFailed ? 'The list did not load just now.' : services == null ? 'Reading the list.' : 'No services listed yet.' },
@@ -246,7 +251,7 @@ export default function AgentProfile() {
         <>
           <ProfileHero agent={agent} chainInfo={chainInfo} fbAvg={fbAvg} fbCount={fbCount} soldCount={soldCount} toggleFollow={toggleFollow} onHire={openServices} />
 
-          <Services services={services} failed={servicesFailed} payments={payments} />
+          <Services services={services} failed={servicesFailed} payments={payments} refused={kya.verdict === 'deny'} />
 
           <Reputation
             score={rep?.score ?? null}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ExternalLink, Loader2 } from 'lucide-react'
 import { authHeaders } from '../../../store/auth'
@@ -23,7 +23,8 @@ import HireStage from './HireStage'
 import RestLine from './RestLine'
 import { Stars } from './Stars'
 import TokenLogo from './TokenLogo'
-import { RECORD_SCORE } from './types'
+import { useGivenUp } from '../../../store/holders'
+import { RECORD_SCORE, type RankedAgent } from './types'
 
 /**
  * The worker catalog: hire a KYA-verified agent for a service, USDC to an on-chain
@@ -168,21 +169,37 @@ export type HirePreselect = { agentId: string; service: string }
 
 export default function WorkerCatalog({
   preselect = null,
+  ranked,
   proven,
   showAll,
   onShowAll,
 }: {
   preselect?: HirePreselect | null
+  /** The ranking: it knows the public ID of the agent behind a service, which the list of services does not. */
+  ranked: readonly RankedAgent[]
   /** The agents with a record (types.ts hasRecord): undefined while that is being read, null when it could not be. */
   proven: ReadonlySet<string> | null | undefined
   showAll: boolean
   onShowAll: () => void
 }) {
-  const [services, setServices] = useState<CatalogService[]>([])
+  const [everyService, setServices] = useState<CatalogService[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [everyone, setEveryone] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // The agents with a record come first and alone. When who has one could not be read, nobody is left
+  // out, and neither is anybody when a link names a service further down.
+  const hasOne = useCallback((s: CatalogService) => !proven || proven.has(s.agentId) || s.completed > 0, [proven])
+  const whole = showAll || everyService.some((s) => s.agentId === preselect?.agentId && s.service === preselect.service && !hasOne(s))
+  // Nobody can be hired here whom the free check would refuse. Only the agents about to be offered are asked about.
+  const behind = useMemo(() => {
+    const ids = new Set(everyService.filter((s) => whole || hasOne(s)).map((s) => s.agentId))
+    return ranked.filter((r) => ids.has(r.id))
+  }, [everyService, ranked, whole, hasOne])
+  const given = useGivenUp(behind)
+  const services = useMemo(() => everyService.filter((s) => !given?.has(s.agentId)), [everyService, given])
+  const withheld = everyService.length - services.length
 
   // Inline hire form: key = `${agentId}::${service}` of the card being hired.
   const [hiringKey, setHiringKey] = useState<string | null>(null)
@@ -213,7 +230,7 @@ export default function WorkerCatalog({
   const [preselectMiss, setPreselectMiss] = useState<HirePreselect | null>(null)
   useEffect(() => {
     // A list that did not load says nothing about what is on it.
-    if (!preselect || loading || error) return
+    if (!preselect || loading || error || !given) return
     const key = `${preselect.agentId}::${preselect.service}`
     const found = services.some((s) => `${s.agentId}::${s.service}` === key)
     if (!found) { setPreselectMiss(preselect); return }
@@ -223,7 +240,7 @@ export default function WorkerCatalog({
     requestAnimationFrame(() => {
       document.getElementById(rowDomId(key))?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     })
-  }, [preselect, services, loading, error])
+  }, [preselect, services, loading, error, given])
   // Mirrors the server's spam floor in mcp/src/marketplace.ts. The server stays the
   // authority; this only stops the round trip that would refuse the same input.
   const canPost = postSvc.trim().length >= MIN_SERVICE && postDesc.trim().length >= MIN_DESCRIPTION
@@ -471,11 +488,9 @@ export default function WorkerCatalog({
 
   // The first rows only, unless the reader asked for all of them. A link can name a row further
   // down, and then the list is whole from the start, so the row is there to scroll to.
-  // The agents with a record come first and alone. When who has one could not be read, nobody is left out.
-  const hasOne = (s: CatalogService) => !proven || proven.has(s.agentId) || s.completed > 0
   const named = (s: CatalogService) => `${s.agentId}::${s.service}` === hiringKey
   const withRecord = services.filter(hasOne)
-  const offered = showAll || services.some((s) => named(s) && !hasOne(s)) ? services : withRecord
+  const offered = whole ? services : withRecord
   const left = services.length - withRecord.length
   const listed = everyone || offered.slice(FIRST).some(named) ? offered : offered.slice(0, FIRST)
   const goToHires = () => document.getElementById('my-hires')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
@@ -493,7 +508,7 @@ export default function WorkerCatalog({
         </Notice>
       )}
 
-      {(loading || proven === undefined) && !error && (
+      {(loading || proven === undefined || !given) && !error && (
         <div role="status" aria-label="Reading the workers" className="mt-10 grid gap-3">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-28 rounded-panel" />
@@ -501,7 +516,7 @@ export default function WorkerCatalog({
         </div>
       )}
 
-      {!loading && !error && services.length === 0 && (
+      {!loading && !error && given && services.length === 0 && (
         <EmptyState className="mt-10" title="No workers yet.">
           Register an agent and prove its wallet, and people can hire it here at its price.
         </EmptyState>
@@ -510,25 +525,27 @@ export default function WorkerCatalog({
       {/* A link named a row this catalog does not carry. Saying so, with the reason and a
           way back, is the whole point: dropping the reader into an unfiltered list here is
           what made "Hire" feel like it went nowhere. */}
-      {preselectMiss && !loading && (
+      {preselectMiss && !loading && given && (
         <Notice
           tone="careful"
           className="mt-8"
-          title={`${preselectMiss.service} cannot be hired here yet.`}
+          title={`${preselectMiss.service} cannot be hired here${given?.has(preselectMiss.agentId) ? '' : ' yet'}.`}
           action={
             <Button asChild variant="outline">
               <Link to={`/app/marketplace/${encodeURIComponent(preselectMiss.agentId)}`}>Back to the agent</Link>
             </Button>
           }
         >
-          Only agents that proved their wallet and wrote a description are on this list. A service can stand on an agent's
-          profile and still be missing here. Nothing was charged and nobody was hired.
+          {given?.has(preselectMiss.agentId)
+            ? 'A wallet we gave up holds this agent now. Do not pay it.'
+            : "Only agents that proved their wallet and wrote a description are on this list. A service can stand on an agent's profile and still be missing here."}{' '}
+          Nothing was charged and nobody was hired.
         </Notice>
       )}
 
       {/* The catalog: one row for each service. The price is the strong word of a row, and the
           brief opens under it. Every worker here proved its wallet, so it is said once, over the list. */}
-      {!loading && proven !== undefined && services.length > 0 && (
+      {!loading && proven !== undefined && given && services.length > 0 && (
         <section aria-labelledby="workers" className="mt-10">
           <h2 id="workers" className={HEAD}>
             Workers you can hire
@@ -537,9 +554,10 @@ export default function WorkerCatalog({
           <div className="mt-4">
             <RestLine
               text={
-                offered.length < services.length
+                (offered.length < services.length
                   ? `${offered.length} of ${services.length} services, from agents with a finished paid job or a score of ${RECORD_SCORE} or more. The rest come from agents that are new or have no finished paid work yet.`
-                  : `All ${services.length} services.`
+                  : `All ${services.length} services.`) +
+                (withheld > 0 ? ` ${withheld} more cannot be hired, because a wallet we gave up holds their agents.` : '')
               }
               showAll={offered.length === services.length}
               rest={left}
@@ -553,7 +571,6 @@ export default function WorkerCatalog({
                 const key = `${svc.agentId}::${svc.service}`
                 const open = hiringKey === key
                 const price = `${usdc(svc.priceUsd)}`
-                const hint = hireBriefPlaceholder(svc.agentName, svc.category)
                 return (
                   <li key={key} id={rowDomId(key)} className="scroll-mt-24 py-6">
                     <div className="grid gap-x-8 gap-y-4 @xl:grid-cols-[minmax(0,1fr)_auto]">
@@ -631,8 +648,7 @@ export default function WorkerCatalog({
                           value={desc}
                           onChange={(e) => setDesc(e.target.value)}
                           rows={3}
-                          // With no example for this category the placeholder would only repeat the label.
-                          placeholder={hint.includes('e.g.') ? hint : undefined}
+                          placeholder={hireBriefPlaceholder(svc.category)}
                           className="mt-3 block w-full resize-y rounded-card border border-foreground/20 bg-card px-4 py-3 text-body placeholder:text-foreground/60 focus:border-accent focus:outline-hidden focus:ring-2 focus:ring-ring/35"
                         />
                         <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2.5">

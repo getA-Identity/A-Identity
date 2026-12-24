@@ -22,7 +22,8 @@ import { bought, networkName } from './words'
  * disappearing, and one whose log gave no answer is an outlined empty place. The switch takes
  * our own payments away, and what is left standing is what other people paid.
  *
- * Press a block and it lights up, the token rolls over to it, and what is behind its height is
+ * It opens on the network where other people have paid most, because that is what a buyer looks
+ * for. Press a block and it lights up, the token rolls over to it, and what is behind its height is
  * said under it. The name of a network is a plain link to its page, in the saved page too.
  */
 const VIEWS = [
@@ -171,7 +172,9 @@ function Behind({ tower: t, newest, asked, who }: { tower: Tower; newest?: Newes
 export default function Skyline({ towers, view, onView, title, text, newest, asked, who }: { towers: readonly Tower[]; view: SkyView; onView: (view: SkyView) => void; title: ReactNode; text: ReactNode; newest: readonly Newest[]; /** Every list has answered or failed, so nothing more is on its way. */ asked: boolean; who: (n: Newest) => string }) {
   const top = Math.max(1, ...towers.map((t) => t.count))
   const [picked, setPicked] = useState<Tower['chain'] | null>(null)
-  const at = Math.max(0, towers.findIndex((t) => t.chain === picked))
+  // Known once every list has answered. Until then the first block is the lit one, as in the saved page.
+  const most = asked ? towers.reduce<Tower | null>((best, t) => (t.state === 'ok' && (t.external ?? 0) > (best?.external ?? 0) ? t : best), null) : null
+  const at = Math.max(0, towers.findIndex((t) => t.chain === (picked ?? most?.chain)))
   const lit = towers[at]
 
   // The blocks come up from the rail one after another when the visitor reaches them. They go

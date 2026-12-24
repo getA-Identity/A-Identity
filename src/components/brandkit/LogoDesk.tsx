@@ -11,7 +11,8 @@ import { cn } from '../../lib/utils'
  *
  * The gradient mark is the logo. The one-colour cuts exist for places that cannot carry a
  * gradient; the file for each colour is rendered by scripts/gen-brand-logos.mjs. A new live chain
- * gets its cut by running that script again, not by editing this page.
+ * gets its cut by running that script again, not by editing this page. On a dark ground the left
+ * leg of the gradient mark is lost, so there the light cut is the logo, here as in our own bar.
  *
  * A download is the full PNG. What is drawn here is a small copy of the same file where there is
  * one, because the large ones weigh up to 360 KB each. Every tile keeps the ground its file was
@@ -19,10 +20,10 @@ import { cn } from '../../lib/utils'
  */
 const FORMS = [
   { name: 'Horizontal', on: 'light', file: '/brand/lockup-horizontal-full-ink.png', show: '/brand/lockup-horizontal-full-ink-160.webp', cls: 'max-h-20', w: 607, h: 160 },
-  { name: 'Horizontal, for dark', on: 'dark', file: '/brand/lockup-horizontal-full-cream.png', show: '/brand/lockup-horizontal-full-cream-160.webp', cls: 'max-h-20', w: 607, h: 160 },
-  { name: 'Mark', on: 'light', file: '/logo/mark-1024.png', show: '/logos/mark-256.webp', cls: 'max-h-28', w: 256, h: 256 },
-  { name: 'Stacked', on: 'light', file: '/brand/lockup-vertical-full-ink.png', show: '/logos/lockup-vertical-full-ink-400.webp', cls: 'max-h-36', w: 400, h: 427 },
-  { name: 'Stacked, for dark', on: 'dark', file: '/brand/lockup-vertical-full-cream.png', show: '/logos/lockup-vertical-full-cream-400.webp', cls: 'max-h-36', w: 400, h: 427 },
+  { name: 'Horizontal, for dark', on: 'dark', file: '/brand/lockup-horizontal-cream.png', show: '/brand/lockup-horizontal-cream-160.webp', cls: 'max-h-20', w: 607, h: 160 },
+  { name: 'Mark', on: 'light', file: '/logo/mark-1024.png', show: '/logos/mark-256.webp', cls: 'max-h-24', w: 256, h: 256 },
+  { name: 'Stacked', on: 'light', file: '/brand/lockup-vertical-full-ink.png', show: '/logos/lockup-vertical-full-ink-400.webp', cls: 'max-h-28', w: 400, h: 427 },
+  { name: 'Stacked, for dark', on: 'dark', file: '/brand/lockup-vertical-cream.png', show: '/logos/lockup-vertical-cream-400.webp', cls: 'max-h-28', w: 400, h: 427 },
 ] as const
 
 const TINTS: readonly { key: string; name: string; hex: string }[] = [

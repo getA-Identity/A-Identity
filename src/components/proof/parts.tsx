@@ -181,7 +181,7 @@ export function Toggle<T extends string>({ label, value, options, onChange, clas
           onClick={() => onChange(o.id)}
           className={cn(
             'relative min-h-11 whitespace-nowrap rounded-full px-5 text-small font-medium transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-            value === o.id ? 'text-background' : 'text-foreground/90 hover:text-foreground',
+            value === o.id ? 'text-background' : 'text-foreground',
           )}
         >
           {o.label}

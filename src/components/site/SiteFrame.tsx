@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import { watchFresh } from '../../lib/fresh'
 import SiteHeader from './SiteHeader'
 import { usePageTravel, type PageAt } from './usePageTravel'
+import { useStrip } from './useStrip'
 
 /** Pages that hold an answer somebody paid for, a step they are on or words they are writing. */
 const KEEPS = /^\/(check|stellar|contact|explorer)(\/|$)/
@@ -20,6 +21,7 @@ const nothingToLose = () =>
  */
 export default function SiteFrame({ pageAt }: { pageAt: PageAt }) {
   usePageTravel(pageAt)
+  useStrip()
   useEffect(() => watchFresh(nothingToLose), [])
   return (
     <>

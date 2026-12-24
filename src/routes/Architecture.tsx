@@ -40,17 +40,17 @@ const CALL = `POST /tools/risk_check  { "agentId": "0x..." }
 // while the registry carried seven identity chains, which is the drift class this page is
 // otherwise about.
 const STATS = [
-  { k: '120', v: 'payments on X Layer', mono: 'a closed record, all from our own buyer wallet' },
+  { k: '120', v: 'payments of our own', mono: 'a closed record from an earlier network, X Layer' },
   { k: '2853', v: 'automatic tests', mono: 'all passed' },
   { k: '7', v: 'kinds of checks', mono: 'six are paid, one is free' },
   { k: '8', v: 'lists of agents, read live', mono: 'public, three of them on test networks' },
 ]
 
-/** What each answer means. The lines are the ones in mcp/src/asp/risk.ts, in plain words. */
+/** What each answer means, as every page says it. The exact lines of mcp/src/asp/risk.ts stand in the fold for developers. */
 const ANSWERS = [
-  { says: 'OK to pay', tag: 'live', text: 'The receiver is on a public list, proved that it controls its wallet, has a score of 500 or more, and we found nothing against it.' },
+  { says: 'OK to pay', tag: 'live', text: 'The receiver has a record, and we found nothing against it.' },
   { says: 'Be careful', tag: 'careful', text: 'We know nothing about the receiver, or not enough, or the amount is large. A person should look first. Your rule decides whether the payment waits.' },
-  { says: "Don't pay", tag: 'stop', text: 'We hold evidence against the receiver, or we could not read our record and stay strict. The reasons say which.' },
+  { says: "Don't pay", tag: 'stop', text: 'There is a clear reason to stop. The answer says which.' },
 ] as const
 
 const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
@@ -87,6 +87,9 @@ export default function Architecture() {
                 </div>
               ))}
             </dl>
+            <p className="mt-6 max-w-[62ch] text-small text-foreground/80">
+              Sometimes we cannot read enough to answer. Then the free check says Could not check. The paid check stays strict: it says Don&apos;t pay, and names that as the reason.
+            </p>
           </Split>
         </Band>
 
@@ -117,6 +120,9 @@ export default function Architecture() {
                 <div className="grid-12 items-start pb-10">
                   <div className="max-w-[52ch] space-y-4 lg:col-span-5">
                     <p>A buyer calls a paid tool on Arc Mainnet, gets a 402 with the price, pays in USDC without gas, and gets an answer with its reasons. Fixed rules decide it.</p>
+                    <p>
+                      ALLOW needs a listing in a public registry, a wallet proven to be its own, a score of 500 or more, seven days on our record and a payment of no more than $1,000.
+                    </p>
                     <p>
                       A counterparty we hold evidence against gets DENY before any money moves, and so does one where we could not read our record, with reasons that say which. One we know nothing about gets WARN, which holds the payment for a person.
                     </p>

@@ -52,7 +52,7 @@ const TABS: { id: Tab; label: string }[] = [
 /** What each of the other tabs shows, over its demonstrations. */
 const SAYS: Record<Exclude<Tab, 'payments'>, string> = {
   automation: 'An agent that pays on its own, and stops at the budget you gave it.',
-  commerce: 'An agent gets paid by another agent, or pays one safely.',
+  commerce: 'An agent gets paid by another agent, or checks one before it pays.',
   rails: 'The same USDC on another network, and what it costs to move it.',
 }
 
@@ -80,6 +80,8 @@ export default function Settlements() {
   /** Id of the pending payment being edited, and the values being edited into it. */
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState<{ amount: string; payee: string } | null>(null)
+  /** Id of the pending payment somebody is about to refuse. */
+  const [refusing, setRefusing] = useState<string | null>(null)
 
   const loadAgents = useCallback(async () => {
     try {
@@ -244,6 +246,34 @@ export default function Settlements() {
     }
   }
 
+  /** The no of the person who decides. A waiting payment has sent nothing, so there is nothing to undo. */
+  const refuse = async (id: string) => {
+    setBusy(id)
+    setError(null)
+    try {
+      const res = await apiFetch('/api/instructions/reject', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ id }),
+        onWaking: () => setError('Our server is waking up...'),
+      })
+      if (!res.ok) {
+        const j = await readJson<{ error?: string }>(res)
+        setError(explainError(res.status, j.error))
+        // It can mean that the payment was decided meanwhile, so the list is read again.
+        await load(agentId)
+        return
+      }
+      setRefusing(null)
+      setError(null)
+      await load(agentId)
+    } catch {
+      setError('Could not refuse the payment. Our server may be waking up, try again in a moment.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const act = async (path: 'approve' | 'execute', id: string) => {
     setBusy(id)
     setError(null)
@@ -331,12 +361,15 @@ export default function Settlements() {
       ix={ix}
       busy={busy === ix.id}
       draft={editing === ix.id ? draft : null}
+      refusing={refusing === ix.id}
       onApprove={() => act('approve', ix.id)}
       onSend={() => act('execute', ix.id)}
-      onEdit={() => { setEditing(ix.id); setDraft({ amount: String(ix.amountUsd), payee: ix.payee }); setError(null) }}
+      onEdit={() => { setRefusing(null); setEditing(ix.id); setDraft({ amount: String(ix.amountUsd), payee: ix.payee }); setError(null) }}
+      onAskRefuse={() => { setEditing(null); setDraft(null); setRefusing(ix.id); setError(null) }}
+      onRefuse={() => refuse(ix.id)}
       onDraft={setDraft}
       onReplace={() => saveEdit(ix.id)}
-      onKeep={() => { setEditing(null); setDraft(null) }}
+      onKeep={() => { setEditing(null); setDraft(null); setRefusing(null) }}
     />
   )
 

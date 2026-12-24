@@ -3,6 +3,7 @@ import { Heart } from 'lucide-react'
 import { CHAIN_BY_ID, type ChainId } from '../../../lib/chains'
 import { short } from '../../../lib/format'
 import { cn } from '../../../lib/utils'
+import { useKya } from '../../../store/holders'
 import { Tag } from '../../site/Tag'
 import { ChainRow } from './AgentCardChrome'
 import { Stars } from './Stars'
@@ -69,11 +70,14 @@ export function AgentFacts({ a, className }: { a: MarketAgent; className?: strin
   )
 }
 
-/** Whether the agent proved it controls its wallet, and whether it gave an address it can be called at. */
+/** Whether the agent proved it controls its wallet, or must not be paid, and whether it gave an address it can be called at. */
 export function AgentState({ a }: { a: MarketAgent }) {
+  const { verdict } = useKya(a)
   return (
     <>
-      <Tag tone={a.kya === 'verified' ? 'live' : 'careful'}>{a.kya === 'verified' ? 'Wallet proved' : 'Wallet not proved yet'}</Tag>
+      <Tag tone={verdict === 'deny' ? 'stop' : verdict === 'allow' ? 'live' : 'careful'}>
+        {verdict === 'deny' ? "Don't pay" : verdict === 'allow' ? 'Wallet proved' : 'Wallet not proved yet'}
+      </Tag>
       {a.online && <Tag>Can be called directly</Tag>}
     </>
   )

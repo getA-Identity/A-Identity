@@ -2,7 +2,6 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, Search, X } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
-import ScrollTopButton from '../components/layout/ScrollTopButton'
 import ThemeScope from '../components/ThemeScope'
 import PageStage from '../components/site/PageStage'
 import StopsNav from '../components/site/StopsNav'
@@ -318,7 +317,6 @@ export default function Faq() {
           </Shelf>
         </Band>
       </main>
-      <ScrollTopButton />
       <SiteFooter
         call={{
           title: 'Not answered here?',

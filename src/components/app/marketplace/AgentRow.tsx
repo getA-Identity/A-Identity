@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import { ChevronDown, ExternalLink } from 'lucide-react'
-import AgentAvatar from '../../AgentAvatar'
 import { Button } from '../../ui/button'
 import { Tag } from '../../site/Tag'
 import { plainActivity } from '../profile/activity'
+import { AgentFace } from './AgentFace'
 import { AgentFacts, AgentState, FollowButton, PriceLine } from './AgentFacts'
 import { TagRow } from './AgentCardChrome'
 import type { MarketAgent } from './types'
@@ -33,7 +33,7 @@ export default function AgentRow({
     <li className="grid gap-x-8 gap-y-5 py-6 @3xl:grid-cols-[minmax(0,1fr)_280px]">
       <div className="min-w-0">
         <div className="flex items-start gap-4">
-          <AgentAvatar seed={a.onchainAgentId || a.id} name={a.name} category={a.category} size={64} verdict={a.kya === 'verified' ? 'allow' : 'warn'} src={a.logoUrl} />
+          <AgentFace a={a} size={64} />
           <div className="min-w-0 flex-1">
             <h3 className="text-sub font-semibold">
               <Link to={to} className="block truncate underline-offset-4 hover:underline">

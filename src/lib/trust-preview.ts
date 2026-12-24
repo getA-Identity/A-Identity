@@ -50,21 +50,43 @@ export function adverseRecordOf(rep: AdverseEcho | null | undefined): boolean | 
 export type PreviewVerdict = 'ALLOW' | 'WARN' | 'DENY'
 
 /**
+ * How the look at the public lists of agents went. "unreadable" is not "none": a list that gave no
+ * answer says nothing about the agent, so no page may say that it is on none.
+ */
+export type ListRead = 'found' | 'none' | 'unreadable'
+
+/** Whether it has a public ID, as far as the reads can tell. Null: no list answered, so we do not know. */
+export function hasPublicId(list: ListRead, onchain?: string): boolean | null {
+  if (list === 'found' || onchain === 'registered') return true
+  return list === 'none' ? false : null
+}
+
+/**
  * asp/risk.ts's line, for a preview at no particular amount. DENY means we hold evidence against the
  * agent, so a low score alone is not one. Null means no verdict, and it means one of three things: the
  * read failed, the id reached nothing, or the score is low and the read does not show what the record holds. A preview does
  * not invent a verdict from what it cannot see: this page previews, and the paid verdict is the one
  * anybody acts on.
+ *
+ * Two things the pages know besides the scorer's own signals. An agent held by an address we gave up
+ * is a DENY here, because the free check says the same about that address. And when no public list
+ * answered (verified null), only a verdict that holds either way is given.
  */
 export function previewVerdict(s: {
   score: number
   kya?: string
-  verified: boolean
+  verified: boolean | null
   sybil?: string
   read: RecordRead
   adverseRecord: boolean | null
+  gaveUp?: boolean
 }): PreviewVerdict | null {
+  if (s.gaveUp) return 'DENY'
   if (s.read === 'unreadable' || s.read === 'not-reached') return null
+  if (s.verified === null) {
+    const listed = previewVerdict({ ...s, verified: true })
+    return listed === previewVerdict({ ...s, verified: false }) ? listed : null
+  }
   if (s.kya === 'revoked' || s.sybil === 'high') return 'DENY'
   if (s.read === 'no-record') return 'WARN'
   if (s.score < 200) return s.adverseRecord === null ? null : s.adverseRecord ? 'DENY' : 'WARN'
@@ -84,6 +106,9 @@ export function rosterVerdict(score: number, kya?: string): PreviewVerdict | nul
 
 /** What the page says when it gives no verdict and the read did not fail. */
 export const NO_VERDICT_NOTE = 'This free look does not show what our record holds against this agent, so this page gives no answer on its low score. The paid check does. Do not pay on this.'
+
+/** What the page says when no public list answered and the verdict hangs on it. */
+export const NO_LIST_NOTE = 'The public lists of agents gave no answer just now, and the answer depends on them. Try again in a few seconds, and do not pay on this.'
 
 /** What the page says when the read worked and the id reached no record and no identity. */
 export const NOT_REACHED_NOTE = 'That did not lead to a record we could read, so this page cannot tell you anything about it. Try the address of the receiver, which starts with 0x, or an agent number. Do not pay on this.'

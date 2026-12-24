@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Rolling } from '../../site/Rail'
-import AgentAvatar from '../../AgentAvatar'
+import { AgentFace, DontPay } from './AgentFace'
 import { Stars } from './Stars'
 import type { RankedAgent } from './types'
 
@@ -35,7 +35,7 @@ export default function TopAgents({ rows, onMore }: { rows: readonly RankedAgent
               className="rise block-hit tone tone-ink flex h-full flex-col rounded-t-panel px-4 pb-5 pt-5 hover:bg-row focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring sm:px-6 sm:pb-6 sm:pt-6"
             >
               <span className="flex items-start justify-between gap-2">
-                <AgentAvatar seed={r.onchainAgentId || r.id} name={r.name} category={r.category} size={64} verdict={r.kya === 'verified' ? undefined : 'warn'} src={r.logoUrl} />
+                <AgentFace a={r} size={64} quiet />
                 <span className="text-section font-semibold">
                   <span className="sr-only">Place </span>
                   {r.rank}
@@ -43,6 +43,7 @@ export default function TopAgents({ rows, onMore }: { rows: readonly RankedAgent
               </span>
               <span className="mt-4 block truncate text-sub font-semibold">{r.name}</span>
               <span className="block truncate text-small text-foreground/80">{r.category}</span>
+              <DontPay a={r} />
               <span className="mt-3 block text-small leading-snug text-foreground/85">
                 <span className="block">
                   {r.tasksDone} paid job{r.tasksDone === 1 ? '' : 's'} done

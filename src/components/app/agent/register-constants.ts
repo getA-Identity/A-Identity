@@ -26,7 +26,7 @@ export const CATEGORY_COPY: readonly CategoryCopy[] = [
   {
     id: 'Trading',
     description: 'Reads a market and places or sizes trades inside the limits you set.',
-    brief: 'Rebalance this position to 60/40 and report every fill',
+    brief: 'Bring my savings back to 60 percent dollars and list every trade',
   },
   {
     id: 'Finance',
@@ -90,9 +90,11 @@ export const CATEGORIES = CATEGORY_COPY.map((c) => c.id)
 const COPY_BY_ID = new Map(CATEGORY_COPY.map((c) => [c.id.toLowerCase(), c]))
 
 /** The copy for a category, or undefined for one we have never described. Case-insensitive,
- *  because an agent's stored category is free text from a registration. */
+ *  because an agent's stored category is free text from a registration. An older agent can carry
+ *  two names at once, as in "Research / Data", and then the first one speaks for it. */
 export function categoryCopy(category: string | undefined): CategoryCopy | undefined {
-  return category ? COPY_BY_ID.get(category.trim().toLowerCase()) : undefined
+  const named = (name = '') => COPY_BY_ID.get(name.trim().toLowerCase())
+  return named(category) ?? named(category?.split('/')[0])
 }
 
 /** One line on what this category does, or null when we have no copy for it. Null means
@@ -102,14 +104,13 @@ export function categoryDescription(category: string | undefined): string | null
 }
 
 /**
- * The hire form's placeholder for one worker.
- *
- * With an example for the category the buyer sees the shape of a good brief; without one
- * they still get the question, and no example is borrowed from an unrelated category.
+ * The hire form's placeholder: the shape of a good brief for this kind of worker. The question itself
+ * stands over the field, so it is not said twice. Without an example for the category there is none,
+ * because one borrowed from an unrelated category would mislead.
  */
-export function hireBriefPlaceholder(agentName: string, category: string | undefined): string {
+export function hireBriefPlaceholder(category: string | undefined): string | undefined {
   const brief = categoryCopy(category)?.brief
-  return brief ? `What should ${agentName} do? (e.g. "${brief}")` : `What should ${agentName} do?`
+  return brief && `For example: ${brief}.`
 }
 
 /** The six --cat-* accent presets an agent can pick for its profile hero. */

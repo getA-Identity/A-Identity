@@ -26,8 +26,10 @@ import { CHAINS, CHAIN_BY_ID, type ChainId } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
 import { short } from '../lib/format'
 import { gradeOf } from '../lib/reputation-bands'
-import { readPayee, getRanking, type AgentIdentity, type Reputation, type RankedAgent } from '../lib/mcp-client'
-import { adverseRecordOf, emptyReadMessage, NO_VERDICT_NOTE, previewVerdict, rosterVerdict, type RecordRead } from '../lib/trust-preview'
+import { readPayee, getRanking, holderOf, type AgentIdentity, type Reputation, type RankedAgent } from '../lib/mcp-client'
+import { gaveUp, isOurWallet } from '../lib/own-wallets'
+import { adverseRecordOf, emptyReadMessage, hasPublicId, NO_LIST_NOTE, NO_VERDICT_NOTE, previewVerdict, rosterVerdict, type ListRead, type RecordRead } from '../lib/trust-preview'
+import { useAwake } from '../lib/useAwake'
 import { cn } from '../lib/utils'
 import { track } from '../lib/analytics'
 
@@ -51,6 +53,12 @@ const IDENTITY_CHAIN_COUNT = CHAINS.filter((c) => c.identityLive).length
 const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
 
 const markOf = (v: string | null): OwlVerdict => (v ? (v.toLowerCase() as OwlVerdict) : 'neutral')
+
+/** What the field shows for a question. The full ID of an agent is a code, so its number stands there. */
+const plainOf = (q: string) => /^eip155:\d+:8004\/(\d+)$/.exec(q)?.[1] ?? q
+
+/** What was asked: the question as our server needs it, and the words the page shows for it. */
+type Asked = { q: string; shown: string }
 
 /**
  * The score's on-chain anchor, as get_reputation returns it. A standing one links its feedback tx. One
@@ -126,6 +134,8 @@ function Who({ identity, reputation, verdict, query, example }: { identity: Agen
   const chain = identity?.chain ? CHAIN_BY_ID[identity.chain as ChainId] : undefined
   const chainLabel = chain ? networkWithMoney(chain) : identity?.chain
   const ownerUrl = owner && /^0x[0-9a-fA-F]{40}$/.test(owner) && chain?.explorer ? `${chain.explorer}/address/${owner}` : null
+  const given = gaveUp(owner)
+  const ours = isOurWallet(owner) || isOurWallet(reputation?.provenWallet)
   const name =
     reputation?.name ||
     (identity && !identity.partial ? `Agent #${identity.tokenId}` : identity?.partial ? 'Registered agent' : query)
@@ -143,11 +153,12 @@ function Who({ identity, reputation, verdict, query, example }: { identity: Agen
         </div>
       </div>
 
-      {(example || reputation?.kya === 'revoked' || reputation?.kya === 'verified' || sybil?.level === 'high' || sybil?.level === 'medium') && (
+      {(example || ours || given || reputation?.kya === 'revoked' || reputation?.kya === 'verified' || sybil?.level === 'high' || sybil?.level === 'medium') && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {example && <Tag tone="accent">An example: our own agent</Tag>}
-          {reputation?.kya === 'revoked' && <Tag tone="stop">Wallet proof taken back</Tag>}
-          {reputation?.kya === 'verified' && <Tag>Wallet proven</Tag>}
+          {(example || ours) && <Tag tone="accent">{example ? 'An example: our own agent' : 'Our own agent'}</Tag>}
+          {given && <Tag tone="stop">Held by a wallet we gave up</Tag>}
+          {!given && reputation?.kya === 'revoked' && <Tag tone="stop">Wallet proof taken back</Tag>}
+          {!given && reputation?.kya === 'verified' && <Tag>Wallet proven</Tag>}
           {(sybil?.level === 'high' || sybil?.level === 'medium') && (
             <Tag tone={sybil.level === 'high' ? 'stop' : 'careful'}>
               May have paid itself: {sybil.selfDealt} of {sybil.jobs} jobs
@@ -176,7 +187,7 @@ function Who({ identity, reputation, verdict, query, example }: { identity: Agen
 }
 
 /** The score on a floor of its own: a record, so it stands on ink. */
-function ScoreFloor({ reputation, verdict, recordRead }: { reputation: Reputation | null; verdict: string | null; recordRead: RecordRead }) {
+function ScoreFloor({ reputation, verdict, recordRead, list }: { reputation: Reputation | null; verdict: string | null; recordRead: RecordRead; list: ListRead }) {
   const score = reputation?.score ?? 0
   return (
     <Band tone="ink">
@@ -199,7 +210,7 @@ function ScoreFloor({ reputation, verdict, recordRead }: { reputation: Reputatio
               </span>
             </p>
             <ScoreRail score={score} size="lg" className="mt-8" />
-            {!verdict && <p className="mt-8 max-w-[68ch] text-body text-foreground/80">{NO_VERDICT_NOTE}</p>}
+            {!verdict && <p className="mt-8 max-w-[68ch] text-body text-foreground/80">{list === 'unreadable' ? NO_LIST_NOTE : NO_VERDICT_NOTE}</p>}
             {reputation.onchainAttestation && (
               <div className="mt-8 max-w-[68ch] text-body text-foreground/80">
                 <AnchorLine attestation={reputation.onchainAttestation} />
@@ -230,9 +241,10 @@ function ScoreFloor({ reputation, verdict, recordRead }: { reputation: Reputatio
   )
 }
 
-function BoardRow({ a, place, active, onPick }: { a: RankedAgent; place: number; active: boolean; onPick: (q: string) => void }) {
+function BoardRow({ a, holder, place, active, onPick }: { a: RankedAgent; /** The wallet behind it, once it has been read. */ holder?: string | null; place: number; active: boolean; onPick: (a: RankedAgent) => void }) {
   const s = a.reputation?.score ?? 0
-  const v = rosterVerdict(s, a.kya)
+  // The same answer as after the press: an agent held by an address we gave up is a no.
+  const v = gaveUp(holder) ? 'DENY' : rosterVerdict(s, a.kya)
   // Under 200 the score alone cannot tell careful from stop, so the list gives no answer there:
   // pressing the row runs the full read.
   const answer = v ? answerOf(v, 'record') : null
@@ -240,10 +252,10 @@ function BoardRow({ a, place, active, onPick }: { a: RankedAgent; place: number;
     <li className="rise border-b border-border" style={nth(place - 1)}>
       <button
         type="button"
-        onClick={() => onPick(a.onchainAgentId || a.id)}
+        onClick={() => onPick(a)}
         aria-current={active ? 'true' : undefined}
         className={cn(
-          'group -mx-3 grid min-h-[84px] w-[calc(100%+24px)] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 rounded-card px-3 py-4 text-left transition-colors duration-200 hover:bg-row focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:mx-0 sm:w-full sm:px-4 lg:grid-cols-[28px_minmax(0,300px)_minmax(0,1fr)_64px_150px] lg:py-0',
+          'group -mx-3 grid min-h-[84px] w-[calc(100%+24px)] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 rounded-card px-3 py-4 text-left transition-colors duration-200 hover:bg-row focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:mx-0 sm:w-full sm:px-4 lg:grid-cols-[28px_minmax(0,304px)_minmax(0,1fr)_64px_150px] lg:py-0',
           active && 'bg-row',
         )}
       >
@@ -255,6 +267,7 @@ function BoardRow({ a, place, active, onPick }: { a: RankedAgent; place: number;
             <span className="block truncate text-small text-foreground/80">
               {a.category}
               {a.onchainAgentId ? `, ${a.onchainAgentId}` : ''}
+              {isOurWallet(holder) ? ', our own' : ''}
             </span>
           </span>
         </span>
@@ -281,58 +294,82 @@ export default function Explorer() {
     canonical: 'https://a-identity.xyz/explorer',
   })
 
-  const [sp] = useSearchParams()
+  const [sp, setSp] = useSearchParams()
   const initialQ = sp.get('q') || EXAMPLE
-  const [query, setQuery] = useState(initialQ)
+  const awake = useAwake()
+  // On a saved page the effect that asks the question puts it into the field too.
+  const [query, setQuery] = useState(plainOf(awake ? initialQ : EXAMPLE))
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [identity, setIdentity] = useState<AgentIdentity | null>(null)
   const [reputation, setReputation] = useState<Reputation | null>(null)
   const [recordRead, setRecordRead] = useState<RecordRead>('no-record')
-  const [shown, setShown] = useState('')
+  const [list, setList] = useState<ListRead>('none')
+  /** What the answer on the page is about. Null until there is one. */
+  const [shown, setShown] = useState<Asked | null>(null)
   const [board, setBoard] = useState<RankedAgent[]>([])
+  const [holders, setHolders] = useState<Record<string, string | null>>({})
   const [boardLoading, setBoardLoading] = useState(true)
   /** The newest lookup. A slower, older one must not put its answer over it. */
   const turn = useRef(0)
+  /** What was asked last, so a code can be asked for by the name that stands in the field. */
+  const asked = useRef<Asked>({ q: initialQ, shown: plainOf(initialQ) })
 
-  async function lookup(raw: string, scroll = false) {
-    const q = raw.trim()
-    if (!q) return
+  async function lookup({ q, shown: words }: Asked) {
     const mine = ++turn.current
     setLoading(true)
     setError(null)
-    if (scroll) window.scrollTo({ top: 0 })
     const startedAt = performance.now()
-    const { identity: id, reputation: rep, read } = await readPayee(q)
+    const { identity: id, list: listed, reputation: rep, read } = await readPayee(q)
     // The gate decides when the token is in its window, and the colour of the stage goes with it.
     await tokenIsIn(startedAt)
     if (mine !== turn.current) return
+    // A link can carry the code of a record. Now that it has been read, the agent's name takes its place.
+    const said = words === q && rep?.name && /^agent_/.test(q) ? rep.name : words
+    if (said !== words) {
+      asked.current = { q, shown: said }
+      setQuery((now) => (now === words ? said : now))
+    }
     setIdentity(id)
+    setList(listed)
     setReputation(rep)
     setRecordRead(read)
-    setShown(q)
-    setError(emptyReadMessage(read, !id && !rep))
+    setShown({ q, shown: said })
+    setError(gaveUp(id?.owner) ? null : emptyReadMessage(read, !id && !rep))
     setLoading(false)
   }
 
-  // Runs again when a link changes ?q= while the page is open.
+  /** Asks, and puts the question into the address, so a reload or a copied link gives the same answer. */
+  function ask(next: Asked) {
+    if (!next.q) return
+    asked.current = next
+    setQuery(next.shown)
+    if (next.q === initialQ) void lookup(next)
+    else setSp({ q: next.q })
+  }
+
+  // The address decides what is looked up: after a question here, a link, and the browser's way back.
   useEffect(() => {
-    setQuery(initialQ)
-    void lookup(initialQ)
+    if (asked.current.q !== initialQ) asked.current = { q: initialQ, shown: plainOf(initialQ) }
+    setQuery(asked.current.shown)
+    void lookup(asked.current)
   }, [initialQ])
 
   useEffect(() => {
     void getRanking().then((r) => {
       // Anybody can add an agent and give it any name. Only one with a payment that arrived stands here,
       // so a name somebody typed never looks like a customer of ours.
-      if (r.ok)
-        setBoard(
-          r.data
+      const rows = r.ok
+        ? r.data
             .filter((a) => (a.reputation?.settledOnchain ?? 0) > 0)
             .sort((x, y) => (y.reputation?.score ?? 0) - (x.reputation?.score ?? 0))
-            .slice(0, 12),
-        )
+            .slice(0, 12)
+        : []
+      setBoard(rows)
       setBoardLoading(false)
+      // The ranking does not say who holds an agent, and the list has to: which ones are our own, and
+      // which are held by an address we gave up. A read that fails leaves its row as it was.
+      for (const a of rows) void holderOf(a).then((holder) => setHolders((h) => ({ ...h, [a.id]: holder })))
     })
   }, [])
 
@@ -342,28 +379,32 @@ export default function Explorer() {
     // up: the query is a wallet address or an agent id, and neither belongs in
     // an analytics payload.
     track('agent_lookup', { kind: /^0x/i.test(query.trim()) ? 'address' : /^#?\d+$/.test(query.trim()) ? 'token_id' : 'name' })
-    void lookup(query)
+    const typed = query.trim()
+    ask(asked.current.shown === typed ? asked.current : { q: typed, shown: typed })
   }
 
   const verdict = previewVerdict({
     score: reputation?.score ?? 0,
     kya: reputation?.kya,
-    verified: Boolean(identity) || reputation?.onchain === 'registered',
+    verified: hasPublicId(list, reputation?.onchain),
     sybil: reputation?.sybil?.level,
     read: recordRead,
     adverseRecord: adverseRecordOf(reputation),
+    gaveUp: gaveUp(identity?.owner) !== null,
   })
   const answer = answerOf(verdict, recordRead)
   const gate = loading ? 'looking' : shown ? answer.state : 'idle'
   /** True while the page still shows the agent it chose itself. */
-  const example = !sp.get('q') && query === EXAMPLE
-  useAnswerFocus(!loading && shown !== '', turn.current)
-  const activeKey = reputation?.name ? shown : null
-  const pick = (q: string) => {
-    setQuery(q)
-    void lookup(q, true)
+  const example = (!awake || !sp.get('q')) && query === EXAMPLE
+  useAnswerFocus(!loading && shown !== null, turn.current)
+  const activeKey = reputation?.name && shown ? shown.q : null
+  /** One pressed further down the page: the answer is at the top. */
+  const pick = (next: Asked) => {
+    window.scrollTo({ top: 0 })
+    ask(next)
   }
-  const row = (a: RankedAgent, i: number) => <BoardRow key={a.id} a={a} place={i + 1} active={activeKey != null && (a.onchainAgentId === activeKey || a.id === activeKey)} onPick={pick} />
+  const pickRow = (a: RankedAgent) => pick(a.onchainAgentId ? { q: a.onchainAgentId, shown: a.onchainAgentId } : { q: a.id, shown: a.name })
+  const row = (a: RankedAgent, i: number) => <BoardRow key={a.id} a={a} holder={holders[a.id]} place={i + 1} active={activeKey != null && (a.onchainAgentId === activeKey || a.id === activeKey)} onPick={pickRow} />
 
   return (
     <ThemeScope className="min-h-screen">
@@ -389,7 +430,7 @@ export default function Explorer() {
           />
         </CheckStage>
 
-        <AnswerRegion busy={loading} said={loading ? 'Reading.' : shown ? `${shown}: ${answer.words}.` : ''}>
+        <AnswerRegion busy={loading} said={loading ? 'Reading.' : shown ? `${shown.shown}: ${answer.words}.` : ''}>
           {loading || !shown ? (
             <AnswerFloor state="looking" title="Reading." lead="Its entry on the public lists and our record of it.">
               <Reading />
@@ -399,7 +440,7 @@ export default function Explorer() {
               <Notice tone="careful">{error}</Notice>
             </AnswerFloor>
           ) : (
-            <AnswerFloor state={answer.state} title={`${answer.words}.`} under={<Who identity={identity} reputation={reputation} verdict={verdict} query={shown} example={example && shown === EXAMPLE} />}>
+            <AnswerFloor state={answer.state} title={`${answer.words}.`} under={<Who identity={identity} reputation={reputation} verdict={verdict} query={shown.shown} example={example && shown.q === EXAMPLE} />}>
               {/* A bare number that exists on more than one network does not identify
                   one agent, so say that instead of letting the first chain's result read
                   as the answer. Each candidate is a one-click, unambiguous lookup. */}
@@ -413,7 +454,7 @@ export default function Explorer() {
                       <button
                         key={m.caip}
                         type="button"
-                        onClick={() => pick(m.caip)}
+                        onClick={() => pick({ q: m.caip, shown: plainOf(m.caip) })}
                         className="inline-flex min-h-11 flex-wrap items-center gap-x-3 rounded-full bg-background px-5 py-2 text-left text-small text-foreground transition-colors duration-200 hover:bg-row focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span className="font-medium">{named(CHAIN_BY_ID[m.chain as ChainId] ? networkWithMoney(CHAIN_BY_ID[m.chain as ChainId]) : m.chain)}</span>
@@ -423,10 +464,10 @@ export default function Explorer() {
                   </div>
                 </Notice>
               )}
-              <div>
+              <div className={identity?.ambiguity ? 'mt-4 sm:mt-6' : undefined}>
                 <h3 className="mb-6 text-title font-semibold">Why: four questions, read live</h3>
                 {/* The list sets its own sizes; here they are the ones of this page. */}
-                <VerifyStepper identity={identity} reputation={reputation} recordRead={recordRead} query={shown} className="[&_h4]:text-sub [&_b]:!text-[length:inherit]" />
+                <VerifyStepper identity={identity} list={list} reputation={reputation} recordRead={recordRead} query={shown.shown} className="[&_h4]:text-sub [&_b]:!text-[length:inherit]" />
               </div>
               <Folds>
                 <Fold title="Does the amount matter?" size="sm">
@@ -468,7 +509,7 @@ export default function Explorer() {
           )}
         </AnswerRegion>
 
-        {shown && !error && <ScoreFloor reputation={reputation} verdict={verdict} recordRead={recordRead} />}
+        {shown && !error && <ScoreFloor reputation={reputation} verdict={verdict} recordRead={recordRead} list={list} />}
 
         {(boardLoading || board.length > 0) && (
           <Band tone="white">

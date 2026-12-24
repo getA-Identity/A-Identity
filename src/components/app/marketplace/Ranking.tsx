@@ -1,12 +1,12 @@
 import { type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import AgentAvatar from '../../AgentAvatar'
 import { Button } from '../../ui/button'
 import { Panel } from '../../ui/panel'
 import { Skeleton } from '../../ui/skeleton'
 import { EmptyState } from '../../site/EmptyState'
 import { Notice } from '../../site/Notice'
 import { cn } from '../../../lib/utils'
+import { AgentFace, DontPay, DontPayNote } from './AgentFace'
 import RestLine from './RestLine'
 import { Stars } from './Stars'
 import { hasRecord, RECORD_SCORE, type RankedAgent } from './types'
@@ -41,6 +41,7 @@ export default function Ranking({ rows: all, showAll, onShowAll, computedAt, loa
       <p className="max-w-[62ch] text-body text-foreground/80">
         {showAll ? 'Every agent that proved its wallet' : `Agents with a finished paid job or a score of ${RECORD_SCORE} or more`}, in order of one number. Finished paid work and ratings move it far more than
         followers do.
+        <DontPayNote rows={rows} />
       </p>
       {computedAt && !error && <p className="mt-1.5 text-small text-foreground/75">Counted {new Date(computedAt).toLocaleString()}</p>}
 
@@ -99,10 +100,11 @@ export default function Ranking({ rows: all, showAll, onShowAll, computedAt, loa
                   >
                     <span className="flex items-start justify-between gap-3">
                       <span className="text-figure font-semibold">{r.rank}</span>
-                      <AgentAvatar seed={r.onchainAgentId || r.id} name={r.name} category={r.category} size={64} verdict={r.kya === 'verified' ? undefined : 'warn'} src={r.logoUrl} />
+                      <AgentFace a={r} size={64} quiet />
                     </span>
                     <span className="mt-5 block truncate text-title font-semibold">{r.name}</span>
                     <span className="block truncate text-small opacity-80">{r.category}</span>
+                    <DontPay a={r} />
                     <span className="block min-h-4 flex-1" />
                     <span className="block text-body font-medium tabular-nums">Rank score {r.rankScore}</span>
                     <span className="mt-1.5 block text-small opacity-85">
@@ -131,12 +133,13 @@ export default function Ranking({ rows: all, showAll, onShowAll, computedAt, loa
                   <span role="cell" className="hidden text-body font-semibold tabular-nums @3xl:block">{r.rank}</span>
                   <span role="cell" className="mb-1.5 flex min-w-0 items-center gap-3.5 @3xl:mb-0">
                     <span className="w-6 shrink-0 text-body font-semibold tabular-nums @3xl:hidden">{r.rank}</span>
-                    <AgentAvatar seed={r.onchainAgentId || r.id} name={r.name} category={r.category} size={40} verdict={r.kya === 'verified' ? 'allow' : 'warn'} src={r.logoUrl} />
+                    <AgentFace a={r} size={40} />
                     <span className="min-w-0">
                       <Link to={`/app/marketplace/${r.id}`} className="-my-2 block truncate py-2 text-body font-medium leading-snug underline-offset-4 hover:underline">
                         {r.name}
                       </Link>
                       <span className="block truncate text-small text-foreground/75">{r.category}</span>
+                      <DontPay a={r} />
                     </span>
                   </span>
                   <Cell label="Rating" className="@3xl:text-left">

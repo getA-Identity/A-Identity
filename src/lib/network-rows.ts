@@ -3,7 +3,13 @@
  * the component so network-rows.test.ts can hold every row to the generated chain registry.
  * Siblings are imported with a .ts extension because node --test loads this file directly.
  */
-import { CHAIN_SETTLEMENT_PAUSED, type Chain } from './chains.ts'
+import { CHAIN_SETTLEMENT_PAUSED, type Chain, type ChainId } from './chains.ts'
+
+/**
+ * Where our checks are paid through somebody else's payment service, so the registry declares no
+ * settlement token of ours: on Celo its own facilitator settles in USDC (mcp/src/celo-x402.ts).
+ */
+const PAID_THROUGH_THEIRS: Partial<Record<ChainId, string>> = { celo: 'USDC' }
 
 /**
  * Which chains get a row on the Network list: live and beta only, the same status rule the
@@ -24,7 +30,8 @@ export const onNetworkList = (c: Chain): boolean => c.status === 'live' || c.sta
  */
 export function networkSays(c: Chain): string {
   const paused = CHAIN_SETTLEMENT_PAUSED[c.id]
-  const pays = paused ? `Our payments in ${paused.symbol} here are paused since ${paused.since}.` : c.settlementSymbol ? `We take payment in ${c.settlementSymbol} here.` : ''
+  const symbol = c.settlementSymbol ?? PAID_THROUGH_THEIRS[c.id]
+  const pays = paused ? `Our payments in ${paused.symbol} here are paused since ${paused.since}.` : symbol ? `We take payment in ${symbol} here.` : ''
   const ids = c.registries.identity ? (c.registries.reputation ? 'Agents have public IDs and ratings here.' : 'Agents have public IDs here.') : ''
   return [ids, pays].filter(Boolean).join(' ') || 'We only read here.'
 }

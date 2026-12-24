@@ -88,6 +88,13 @@ export default function TokenAndRing() {
             </li>
           ))}
         </ul>
+        <p className="mt-6">
+          <Button asChild>
+            <a href={`/scene/ring-${tone}-whole-526.webp`} download>
+              <Download size={16} aria-hidden="true" /> Download this ring
+            </a>
+          </Button>
+        </p>
       </Panel>
     </div>
   )

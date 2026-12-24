@@ -4,7 +4,7 @@ import { EASE_GLIDE, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import type { StatusFilter } from '../roadmap/roadmap-ui'
 import { nth } from '../site/Band'
-import { Coin, RunRail } from '../site/Rail'
+import { Coin, Rail, RunRail } from '../site/Rail'
 import { RollingNumber } from '../site/RollingNumber'
 
 /**
@@ -63,6 +63,8 @@ export function Skyline({ counts, status, onPick }: { counts: Record<RoadmapStat
                 )}
                 {s.id === TODAY && at === TODAY && <span className="absolute bottom-full left-[68px] mb-3 whitespace-nowrap text-small font-medium road-today sm:left-[100px] sm:text-body lg:left-[120px] lg:mb-6">Today</span>}
               </button>
+              {/* On a phone the four others stand in a row of their own, so this one needs its own rail. */}
+              {shipped && <Rail height={24} className="rail-bleed lg:hidden" />}
             </li>
           )
         })}

@@ -73,9 +73,12 @@ export default function PaymentRow({
   ix,
   busy,
   draft,
+  refusing,
   onApprove,
   onSend,
   onEdit,
+  onAskRefuse,
+  onRefuse,
   onDraft,
   onReplace,
   onKeep,
@@ -85,9 +88,13 @@ export default function PaymentRow({
   busy: boolean
   /** The new terms being typed for it, or null when it is not being changed. */
   draft: Terms | null
+  /** Refuse was pressed, and the page asks once more. */
+  refusing: boolean
   onApprove: () => void
   onSend: () => void
   onEdit: () => void
+  onAskRefuse: () => void
+  onRefuse: () => void
   onDraft: (t: Terms) => void
   onReplace: () => void
   onKeep: () => void
@@ -150,12 +157,24 @@ export default function PaymentRow({
         </p>
       </div>
 
-      {/* Changing a waiting payment: yes or no is a false choice when only a digit is wrong. */}
-      {draft ? (
+      {/* A refusal cannot be taken back and counts against the agent, so it is asked twice. */}
+      {refusing ? (
+        <div role="group" aria-labelledby={`${id}-refuse`} className="rounded-card bg-foreground/[0.05] p-4 min-[360px]:col-span-2 sm:col-span-3 sm:p-5">
+          <h3 id={`${id}-refuse`} className="text-body font-semibold">Refuse this payment?</h3>
+          <p className="mt-1 max-w-[62ch] text-small leading-snug text-foreground/80">
+            Nothing is sent. The refusal stays on this agent&apos;s record, can lower its score, and cannot be taken back.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            <Button type="button" variant="inverse" onClick={onRefuse} disabled={busy}>{busy ? 'Refusing...' : 'Yes, refuse it'}</Button>
+            <Button type="button" variant="ghost" onClick={onKeep} disabled={busy} autoFocus>Let it wait</Button>
+          </div>
+        </div>
+      ) : /* Changing a waiting payment: yes or no is a false choice when only a digit is wrong. */
+      draft ? (
         <div className="rounded-card bg-foreground/[0.05] p-4 min-[360px]:col-span-2 sm:col-span-3 sm:p-5">
           <h3 className="text-body font-semibold">Change it before you approve</h3>
           <p className="mt-1 max-w-[62ch] text-small leading-snug text-foreground/80">
-            This cancels the payment above and puts a new one through your rules, so the list keeps both what was asked and what you approved.
+            This refuses the payment above and puts a new one through your rules, so the list keeps both what was asked and what you approved. The refusal stays on this agent&apos;s record.
           </p>
           <div className="mt-4 flex flex-wrap items-end gap-2.5">
             <div className="min-w-0 flex-1 basis-[220px]">
@@ -179,9 +198,14 @@ export default function PaymentRow({
               </Button>
             )}
             {pending && !settlementOpen(ix) && (
-              <Button type="button" variant="secondary" onClick={onEdit} disabled={busy}>
-                Change it
-              </Button>
+              <>
+                <Button type="button" variant="secondary" onClick={onEdit} disabled={busy}>
+                  Change it
+                </Button>
+                <Button type="button" variant="ghost" onClick={onAskRefuse} disabled={busy}>
+                  Refuse
+                </Button>
+              </>
             )}
             {/* Approving only records the yes; the chain is read by the button that comes after it. */}
             {pending && open && <p className="text-small text-foreground/80">Approve it, then press Check it again.</p>}

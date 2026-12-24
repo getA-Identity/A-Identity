@@ -37,7 +37,8 @@ export function RollingNumber({ value }: { value: string | number }) {
         {[...text].map((ch, i) =>
           /\d/.test(ch) ? (
             <span key={i} className="digit">
-              <span style={{ ['--d' as string]: d++, translate: `0 ${home ? -Number(ch) : 0}em` }}>
+              <i>{ch}</i>
+              <span style={{ ['--d' as string]: d++, translate: `-50% ${home ? -Number(ch) : 0}em` }}>
                 {Array.from({ length: 10 }, (_, n) => (
                   <b key={n}>{n}</b>
                 ))}
