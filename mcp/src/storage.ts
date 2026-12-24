@@ -986,6 +986,14 @@ export type StellarSettlementRecord = {
   feeChargedStroops?: string
   /** Present when we broadcast for a third-party payTo rather than for ourselves. */
   facilitatedFor?: string
+  /** Whose sale this was: ours, or one our facilitator moved to another payTo. Written by the
+   *  facilitator since 2026-12-24. A row without it is read by x402-stellar/accounting.ts
+   *  (facilitated when `facilitatedFor` is set, an own sale otherwise), so no old row needs
+   *  rewriting. */
+  kind?: 'own-sale' | 'facilitated'
+  /** The name a seller kit gave itself on the settle request (a request header), for example
+   *  a package name and version. Self-reported, so it is a label and never evidence. */
+  kit?: string
 }
 
 const STELLAR_SETTLEMENTS_FILE = join(DATA_DIR, 'stellar-settlements.json')

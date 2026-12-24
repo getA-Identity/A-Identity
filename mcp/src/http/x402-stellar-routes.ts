@@ -26,6 +26,8 @@ import { isSecretSeed } from '../chains/stellar/strkey.js'
 import { stellarFeePayer } from '../chains/stellar/client.js'
 import { stellarSettle, stellarSupported, stellarVerify } from '../x402-stellar/facilitator.js'
 import { stellarFeeEconomics, type StellarFeeEconomics } from '../x402-stellar/economics.js'
+import { kitLabel } from '../x402-stellar/accounting.js'
+import { persistStellarSettlement } from '../storage.js'
 import {
   RAIL_TOOLS,
   RAIL_TOOL_CARDS,
@@ -118,6 +120,9 @@ async function economicsByNetwork(): Promise<Record<string, StellarFeeEconomics>
 export async function handleX402StellarRoutes(ctx: RouteCtx): Promise<boolean> {
   const { req, res, url } = ctx
   if (!url.pathname.startsWith('/api/x402/stellar')) return false
+  // The seller receipts read lives with the other Stellar evidence reads, in
+  // stellar-evidence-routes.ts. Declined here so this group's 404 does not answer for it.
+  if (url.pathname === '/api/x402/stellar/receipts') return false
 
   // ?network= picks among the configured chains for the primary view, exactly as the
   // EVM 3009 routes do (and for the same reason: a buyer who asked for pubnet must not
@@ -199,7 +204,13 @@ export async function handleX402StellarRoutes(ctx: RouteCtx): Promise<boolean> {
       return true
     }
     if (req.method === 'POST' && url.pathname === '/api/x402/stellar/facilitator/settle') {
-      const out = await stellarSettle(await readBody(req))
+      // A seller kit may name itself in a header. Self-reported, so it is kept as a label on
+      // the settlement row (shown on the receipts view) and changes nothing about the settle.
+      const kit = kitLabel(req.headers['x-a-identity-kit'])
+      const out = await stellarSettle(
+        await readBody(req),
+        kit ? { persist: (rec) => persistStellarSettlement({ ...rec, kit }) } : {},
+      )
       sendJson(res, out.httpStatus, out.body)
       return true
     }
@@ -222,6 +233,7 @@ export async function handleX402StellarRoutes(ctx: RouteCtx): Promise<boolean> {
       endpoints: [
         'GET /api/x402/stellar/status',
         'GET /api/x402/stellar/proof',
+        'GET /api/x402/stellar/receipts',
         'GET /api/x402/stellar/facilitator/supported',
         'POST /api/x402/stellar/facilitator/verify',
         'POST /api/x402/stellar/facilitator/settle',
