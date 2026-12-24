@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import ArcSeasonProgress from '../components/proof/ArcSeasonProgress'
 import StellarSow2Evidence, { type PublishedAccount, type Sow2Report } from '../components/proof/StellarSow2Evidence'
+import StellarSow3Evidence from '../components/proof/StellarSow3Evidence'
 import StellarVaultsLive from '../components/proof/StellarVaultsLive'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
@@ -670,6 +671,15 @@ export default function ChainProof() {
                 state={proof ? 'ready' : failure ? 'unreachable' : 'loading'}
                 onRetry={load}
               />
+            </div>
+          )}
+
+          {/* The SoW 3 section: three deliverables, their status and the links that show it.
+              Static on purpose (src/lib/stellar-readiness.ts), so it reads the same in the
+              prerendered snapshot and with the backend down. */}
+          {rail === 'stellar' && (
+            <div className="mt-8">
+              <StellarSow3Evidence />
             </div>
           )}
 
