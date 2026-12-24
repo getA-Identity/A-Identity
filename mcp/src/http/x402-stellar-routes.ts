@@ -242,11 +242,14 @@ export async function handleX402StellarRoutes(ctx: RouteCtx): Promise<boolean> {
     sendJson(res, gate.httpStatus, gate.body)
     return true
   }
+  // A request that names its network keeps that network first in the challenge, whatever
+  // X402_STELLAR_CHALLENGE_ORDER says: naming it is how a buyer asks for the old order.
+  const networkNamed = Boolean(wantedNetwork)
 
   // A probing GET shows the price and exactly what to sign, so a buyer agent can decide
   // without a round trip through a human.
   if (req.method === 'GET') {
-    const challenge = stellarRailChallenge(tool, status)
+    const challenge = stellarRailChallenge(tool, status, process.env, { networkNamed })
     sendChallenge(res, challenge.httpStatus, challenge.body)
     return true
   }
@@ -260,7 +263,7 @@ export async function handleX402StellarRoutes(ctx: RouteCtx): Promise<boolean> {
   // aliasing so the two transports cannot drift apart here and there.
   const header = stellarRailPaymentHeader(req.headers)
   if (!header) {
-    const challenge = stellarRailChallenge(tool, status)
+    const challenge = stellarRailChallenge(tool, status, process.env, { networkNamed })
     sendChallenge(res, challenge.httpStatus, challenge.body)
     return true
   }
@@ -276,6 +279,7 @@ export async function handleX402StellarRoutes(ctx: RouteCtx): Promise<boolean> {
     { agentId, txContext: (body?.txContext ?? null) as TxContext | null },
     header,
     status,
+    { networkNamed },
   )
   // A settled call carries its receipt in PAYMENT-RESPONSE, which is where a reference
   // client looks for it. sendChallenge owns the 402 body and header pair, nothing else.

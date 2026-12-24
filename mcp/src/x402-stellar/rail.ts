@@ -411,6 +411,34 @@ export function stellarAmountRaw(tool: RailToolName, token: SettlementToken): bi
 }
 
 /**
+ * In which order the challenge lists the networks it sells on.
+ *
+ * `configured` is what this rail has always done and stays the default: the network the
+ * request resolved to first, then the rest in X402_STELLAR_NETWORKS order. `mainnet-first`
+ * lists every non-testnet network before any testnet one, which is what a stock
+ * @x402/stellar client registered for `stellar:*` needs in order to pay on mainnet: the
+ * reference client takes the FIRST entry it has a scheme for, so the order of this list is
+ * the seller's statement of which network it wants paid on.
+ *
+ * Opt-in through X402_STELLAR_CHALLENGE_ORDER rather than switched on, because the order is
+ * an answer existing buyers already read: mcp/scripts/x402-stellar-buyer.mjs pays
+ * `accepts[0]`, so flipping the default would move that buyer from testnet to mainnet
+ * without a line of its own changing. A request that names its network (`?network=`) keeps
+ * that network first in either mode, so the old order stays reachable per request.
+ */
+export type StellarChallengeOrder = 'configured' | 'mainnet-first'
+
+export function stellarChallengeOrder(env: NodeJS.ProcessEnv = process.env): StellarChallengeOrder {
+  return env.X402_STELLAR_CHALLENGE_ORDER?.trim().toLowerCase() === 'mainnet-first' ? 'mainnet-first' : 'configured'
+}
+
+export type StellarChallengeOptions = {
+  /** True when the request itself named the network (`?network=`, or a payload that paid on
+   *  it). A named network is listed first whatever X402_STELLAR_CHALLENGE_ORDER says. */
+  networkNamed?: boolean
+}
+
+/**
  * The 402 challenge for one tool.
  *
  * `accepts` is an array in the x402 spec so a seller can offer several ways to pay and the
@@ -422,6 +450,7 @@ export function stellarRailChallenge(
   tool: RailToolName,
   status: StellarRailStatus,
   env: NodeJS.ProcessEnv = process.env,
+  opts: StellarChallengeOptions = {},
 ): { httpStatus: 402; body: Record<string, unknown> } | { httpStatus: 501; body: { error: string; reason?: string } } {
   const gate = stellarRailPaywallGate(status)
   if (!gate.ok) return { httpStatus: gate.httpStatus, body: gate.body }
@@ -468,6 +497,12 @@ export function stellarRailChallenge(
         // exist; latent is not the same as absent.
         networkPassphrase: networkPassphrase(chain!),
         broadcaster: s.broadcaster,
+        // The field the stock @x402/stellar client refuses to sign without (its exact
+        // scheme throws "requires areFeesSponsored to be true"). True here is a statement
+        // of fact rather than a flag set to please a client: on both broadcasters this
+        // rail offers, self and OpenZeppelin Channels, somebody other than the buyer
+        // assembles the transaction and pays its network fee.
+        areFeesSponsored: true,
         // Said at the POINT OF SALE, not only in the docs: a buyer deciding whether to pay
         // for a trust check on Stellar is exactly the party who needs to know that the
         // passport being checked is anchored on an EVM chain and that KYA cannot be
@@ -476,6 +511,12 @@ export function stellarRailChallenge(
         identity: stellar8004SaleIdentity(),
       },
     })
+  }
+
+  // Stable, so two mainnets or two testnets keep the order they were configured in.
+  if (stellarChallengeOrder(env) === 'mainnet-first' && !opts.networkNamed) {
+    const isTestnet = (a: Record<string, unknown>) => (getChain(String(a.network))?.testnet ? 1 : 0)
+    accepts.sort((a, b) => isTestnet(a) - isTestnet(b))
   }
 
   return {
@@ -596,6 +637,8 @@ export type StellarRailServeResult = { httpStatus: number; body: unknown; header
 
 export type StellarRailServeDeps = StellarSettleDeps & {
   handlers?: Record<RailToolName, (input: StellarRailToolInput) => Promise<unknown>>
+  /** True when the request named its network, so a fresh challenge keeps that one first. */
+  networkNamed?: boolean
 }
 
 /**
@@ -676,7 +719,7 @@ export async function stellarRailServeTool(
   try {
     payload = parseJsonBounded(Buffer.from(paymentHeader, 'base64').toString('utf8'))
   } catch {
-    const challenge = stellarRailChallenge(tool, status, env)
+    const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
     return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: 'X-PAYMENT is not base64-encoded JSON' } }
   }
 
@@ -688,7 +731,7 @@ export async function stellarRailServeTool(
   if (paidNetwork) {
     const s = stellarRailStatus(env, paidNetwork)
     if (!s.configured) {
-      const challenge = stellarRailChallenge(tool, status, env)
+      const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
       return {
         httpStatus: challenge.httpStatus,
         body: { ...challenge.body, reason: s.reason ?? `this rail does not settle on '${paidNetwork}'` },
@@ -696,7 +739,9 @@ export async function stellarRailServeTool(
     }
     chosen = s
   }
-  return stellarRailServeToolOn(tool, input, payload, chosen, deps)
+  // A payload that names the network it paid on has named it as surely as `?network=`
+  // does, so a fresh challenge after a refusal lists that network first.
+  return stellarRailServeToolOn(tool, input, payload, chosen, paidNetwork ? { ...deps, networkNamed: true } : deps)
 }
 
 /**
@@ -734,7 +779,7 @@ export async function stellarRailServeToolOn(
   const inner = ((payload as { payload?: unknown })?.payload ?? payload) as Record<string, unknown>
   const scheme = schemeOf(inner)
   if (!scheme.ok) {
-    const challenge = stellarRailChallenge(tool, status, env)
+    const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
     return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: scheme.reason } }
   }
   // On the settled scheme the document names its payer, and only a string is read as one.
@@ -743,7 +788,7 @@ export async function stellarRailServeToolOn(
   // A payer that is absent keeps the refusal it always had, which says what to send instead.
   // (txHash needs no such check: schemeOf chose this scheme because it is a string.)
   if (scheme.scheme === 'settled' && inner.from != null && typeof inner.from !== 'string') {
-    const challenge = stellarRailChallenge(tool, status, env)
+    const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
     return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: 'payload.from must be a string: the id of the contract the payment came from' } }
   }
 
@@ -791,7 +836,7 @@ export async function stellarRailServeToolOn(
       'expired', 'expiring_too_soon', 'bad_signature', 'already_redeemed', 'payment_not_found',
     ]
     if (retryable.includes(settled.code)) {
-      const challenge = stellarRailChallenge(tool, status, env)
+      const challenge = stellarRailChallenge(tool, status, env, { networkNamed: deps.networkNamed })
       return { httpStatus: challenge.httpStatus, body: { ...challenge.body, reason: settled.errorReason } }
     }
     return {
