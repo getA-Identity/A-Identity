@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import ArcSeasonProgress from '../components/proof/ArcSeasonProgress'
 import StellarSow2Evidence, { type PublishedAccount, type Sow2Report } from '../components/proof/StellarSow2Evidence'
+import StellarSellerReceipts from '../components/proof/StellarSellerReceipts'
 import StellarVaultsLive from '../components/proof/StellarVaultsLive'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
@@ -689,6 +690,9 @@ export default function ChainProof() {
               </p>
             </motion.div>
           )}
+
+          {/* Settled payments per receiving account, with facilitated payments kept apart. */}
+          {rail === 'stellar' && !failure && <StellarSellerReceipts className="mt-8" />}
 
           {!proof && !failure && (
             <div className="mt-5 rounded-3xl border border-border bg-card p-6 sm:p-8">

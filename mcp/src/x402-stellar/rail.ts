@@ -67,6 +67,7 @@ import { getChain, getChainById, tokenUnits, type ChainDescriptor, type Settleme
 import type { StellarLimits, StellarRequirements, StellarSettleDeps, StellarSettleSuccess } from './settle.js'
 import { redeemStellarPayment, schemeOf, settleStellarPayment } from './settle.js'
 import { loadStellarSettlements, type StellarSettlementRecord } from '../storage.js'
+import { stellarAccounting, stellarSettlementKind, stellarSettlementUsd, type StellarAccounting, type StellarSettlementKind } from './accounting.js'
 import { agentPassport, reputationScore, riskCheck, verifyAgent, type TxContext } from '../asp/tools.js'
 import { feePayerEnvVar, stellarFeePayer, networkPassphrase } from '../chains/stellar/client.js'
 import { isAccountId, isContractId } from '../chains/stellar/strkey.js'
@@ -858,8 +859,17 @@ export type StellarRailProof = {
   asset: string | null
   assetSymbol: string | null
   payTo: string | null
+  /** OUR OWN SALES, settled. Since 2026-12-24 a payment our facilitator moved to another
+   *  payTo is not in this number, nor in totalUsd, byTool, byNetwork or the internal and
+   *  external split below: it is counted under `facilitated` and nowhere else. */
   totalSettlements: number
   totalUsd: number
+  /** Payments our facilitator broadcast to a payTo that is not this deployment's: recorded at
+   *  the value the transfer moved, and kept out of every figure above. */
+  facilitated: StellarAccounting['facilitated']
+  /** Own sales plus facilitated payments: every settled row, which is what byBroadcaster counts. */
+  settledIncludingFacilitated: number
+  accountingNote: string
   reverted: number
   /** Broadcast but never confirmed by us. Counted apart from both, because it is both. */
   ambiguous: number
@@ -886,7 +896,7 @@ export type StellarRailProof = {
   }
   /** Each row carries whether its payer is one of ours, so a reader does not have to
    *  cross-reference `internalPayers` by hand. */
-  recent: (StellarSettlementRecord & { internal: boolean })[]
+  recent: (StellarSettlementRecord & { internal: boolean; kind: StellarSettlementKind })[]
   note: string
   /** What the top-level network, chain, asset and payTo describe. They are the DEFAULT
    *  network's, while the counts and rows span every network; on 2026-10-11 production
@@ -964,6 +974,10 @@ export async function stellarRailProof(
   const rows = await (deps.load ?? loadStellarSettlements)()
   const mine = new Set(stellarInternalPayers(env))
   const settled = rows.filter((r) => r.outcome === 'settled')
+  // Our own sales and the payments we only moved are two different things: the totals below
+  // are revenue and demand for our checks, so they sum own sales alone (accounting.ts).
+  const ownSales = settled.filter((r) => stellarSettlementKind(r) === 'own-sale')
+  const accounting = stellarAccounting(rows, mine)
   const byTool: Record<string, { count: number; usd: number }> = {}
   const byNetwork: Record<string, { count: number; usd: number; assetSymbol: string }> = {}
   const byBroadcaster: Record<Broadcaster, number> = { self: 0, oz: 0, buyer: 0 }
@@ -990,18 +1004,20 @@ export async function stellarRailProof(
       }
     }
   }
-  for (const r of settled) {
-    totalUsd += r.amountUsd
+  // Who moved the payment is a claim about the facilitator, so it counts every settled row.
+  for (const r of settled) byBroadcaster[r.broadcaster] += 1
+  for (const r of ownSales) {
+    const usd = stellarSettlementUsd(r)
+    totalUsd += usd
     const t = (byTool[r.tool] ??= { count: 0, usd: 0 })
     t.count += 1
-    t.usd = Number((t.usd + r.amountUsd).toFixed(6))
+    t.usd = Number((t.usd + usd).toFixed(6))
     const n = (byNetwork[r.network] ??= { count: 0, usd: 0, assetSymbol: r.assetSymbol })
     n.count += 1
-    n.usd = Number((n.usd + r.amountUsd).toFixed(6))
-    byBroadcaster[r.broadcaster] += 1
+    n.usd = Number((n.usd + usd).toFixed(6))
     if (mine.has(r.payer)) {
       internalSettlements += 1
-      internalUsd += r.amountUsd
+      internalUsd += usd
     }
   }
   return {
@@ -1012,11 +1028,14 @@ export async function stellarRailProof(
     asset: status.token?.address ?? null,
     assetSymbol: status.token?.symbol ?? null,
     payTo: status.payTo,
-    totalSettlements: settled.length,
+    totalSettlements: ownSales.length,
     totalUsd: Number(totalUsd.toFixed(6)),
+    facilitated: accounting.facilitated,
+    settledIncludingFacilitated: settled.length,
+    accountingNote: accounting.note,
     internalSettlements,
     internalUsd: Number(internalUsd.toFixed(6)),
-    externalSettlements: settled.length - internalSettlements,
+    externalSettlements: ownSales.length - internalSettlements,
     externalUsd: Number((totalUsd - internalUsd).toFixed(6)),
     internalPayers: [...mine],
     reverted: rows.filter((r) => r.outcome === 'reverted').length,
@@ -1042,7 +1061,7 @@ export async function stellarRailProof(
         'baked in here. GET /api/x402/stellar/status prices it live off the order book on the very ' +
         'ledger these settled on.',
     },
-    recent: rows.slice(-25).reverse().map((r) => ({ ...r, internal: mine.has(r.payer) })),
+    recent: rows.slice(-25).reverse().map((r) => ({ ...r, internal: mine.has(r.payer), kind: stellarSettlementKind(r) })),
     note:
       'Rows counted as settled were confirmed by our own read of the SEP-41 transfer event, ' +
       'whoever broadcast it. HOW each was bound differs and the difference matters: a row with ' +

@@ -46,6 +46,8 @@ import {
 } from './rail.js'
 import { settleStellarPayment, verifyStellarPayment } from './settle.js'
 import type { StellarRequirements, StellarSettleCode, StellarSettleDeps } from './settle.js'
+import { facilitatorRecord } from './accounting.js'
+import { persistStellarSettlement } from '../storage.js'
 
 type Handled = { httpStatus: number; body: Record<string, unknown> }
 
@@ -331,6 +333,9 @@ export async function stellarSettle(body: unknown, deps: StellarSettleDeps = {})
     limits: stellarRailLimits({ ...status, token }, env),
     deps: {
       ...deps,
+      // Every row this endpoint writes says whose sale it was and what it moved (accounting.ts):
+      // a payment to another payTo is facilitated, at its real value, and never our revenue.
+      persist: (rec) => (deps.persist ?? persistStellarSettlement)(facilitatorRecord(rec, status.payTo)),
       meta: {
         tool: 'facilitator',
         baseUsd: 0,
