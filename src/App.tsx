@@ -42,6 +42,7 @@ const Arc = lazy(() => import('./routes/Arc'))
 const Stellar = lazy(() => import('./routes/Stellar'))
 const StellarReadiness = lazy(() => import('./routes/StellarReadiness'))
 const ProofIndex = lazy(() => import('./routes/ProofIndex'))
+const Status = lazy(() => import('./routes/Status'))
 const Architecture = lazy(() => import('./routes/Architecture'))
 const BrandKit = lazy(() => import('./routes/BrandKit'))
 const Deck = lazy(() => import('./routes/Deck'))
@@ -152,6 +153,8 @@ export default function App() {
         <Route path="/celo-proof" element={<CeloProof />} />
         <Route path="/proof" element={<ProofIndex />} />
         <Route path="/proof/:rail" element={<ChainProof />} />
+        {/* Live status: every value is read when the page opens and carries its read time. */}
+        <Route path="/status" element={<Status />} />
         {/* Arc Mainnet: the featured network, live since the day it opened. */}
         <Route path="/arc" element={<Arc />} />
         {/* Before you pay: the per-chain check, on Arbitrum One until a chain is picked. ?q= runs it on load. */}

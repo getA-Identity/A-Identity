@@ -968,6 +968,11 @@ const KNOWN_INTERNAL_PAYERS = [
   'GAHWB3OFVABZL3FDDOZDF5XHDECJQC3YG2J3KZQCC2Q34MQJHTTQK45W',
   // The testnet buyer, which signed every gasless rehearsal on that network.
   'GBRKRUDYKYOSGH4QIYAFONPWXFCFC7K5AYHIVJDNYJAZ33BE5YSMTS6R',
+  // Our own journey rehearsal vaults on testnet (2026-12-24, mcp/scripts/stellar-journey.mjs).
+  // A vault pays as a contract, so its payments arrive with a C... payer. Before this entry
+  // the proof endpoint counted these two rehearsals as outside payers, which they are not.
+  'CBNJ2VKWVCYVEGWK4MKPICQ54BMSC6MGTV3Q6Y2T6DPVS7GXSATCF2R3',
+  'CDLGKUASAAIP7HQBVWRL5Z4M6C32FTRGJFDLRY2DVM5HJUIDZY6BMA2T',
 ]
 
 /**
@@ -980,8 +985,9 @@ const KNOWN_INTERNAL_PAYERS = [
  * Compared EXACTLY, never lowercased. A StrKey is case-significant base32, so the EVM habit
  * of normalising both sides would turn every entry into a string that matches nothing:
  * the same bug this repo already fixed once in the Stellar replay key and once in the payTo
- * allowlist. Entries from the env are validated with isAccountId, so a malformed value is
- * dropped rather than silently widening or narrowing the label.
+ * allowlist. Entries from the env are validated as a Stellar account (G...) or a contract
+ * (C..., a vault that pays), so a malformed value is dropped rather than silently widening or
+ * narrowing the label.
  */
 export function stellarInternalPayers(env: NodeJS.ProcessEnv = process.env): string[] {
   const out = new Set<string>(KNOWN_INTERNAL_PAYERS)
@@ -998,7 +1004,7 @@ export function stellarInternalPayers(env: NodeJS.ProcessEnv = process.env): str
     }
   }
   for (const a of (env.X402_STELLAR_INTERNAL_PAYERS ?? '').split(',').map((s) => s.trim())) {
-    if (isAccountId(a)) out.add(a)
+    if (isAccountId(a) || isContractId(a)) out.add(a)
   }
   return [...out]
 }

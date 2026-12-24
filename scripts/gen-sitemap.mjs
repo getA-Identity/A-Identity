@@ -87,6 +87,7 @@ const STATIC = [
   ['/proof', 'weekly', '0.8'],
   ['/proof/arc', 'weekly', '0.6'],
   ['/proof/stellar', 'weekly', '0.6'],
+  ['/status', 'daily', '0.5'],
   ['/proof/algorand', 'weekly', '0.6'],
   ['/proof/base', 'weekly', '0.6'],
   ['/proof/robinhood', 'weekly', '0.7'],
