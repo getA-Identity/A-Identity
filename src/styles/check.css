@@ -1,0 +1,18 @@
+/* The check pages (/check and /check/*). In the components layer, so a utility on an element
+   still wins. The stage, the gate and the floors are the site's own (frame.css); what is here is
+   the height they share in a low window and the example tokens under the rail. */
+@layer components {
+/* In a low window two lines of title, the field and the networks need more than the stage's own
+   height. All check pages take what the tallest needs, so the rail does not move between them. */
+@media (min-width: 1024px) { .check-room .stage-in { min-height: max(var(--stage-h), 506px); } }
+
+/* A token leaves its card in the direction of the gate, and comes back the same way. */
+.check-token-coin { position: relative; transition: translate 420ms var(--ease-enter), rotate 420ms var(--ease-enter), opacity 200ms; }
+.check-token-gone { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .check-token-gone { translate: 0 -40px; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .check-token:hover:not([aria-disabled]) .check-token-coin { translate: 6px 0; rotate: 40deg; }
+}
+}

@@ -1,69 +1,58 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { FIRST, SECOND, draw, moodOf, readMood, readNext, settle, subscribe, wear, type Mood, type Point } from '../lib/moods'
+import { driven } from '../lib/motion'
+import { canMove, move } from '../lib/travel'
 
-type Theme = 'light' | 'dark'
-
-type ThemeContextValue = {
-  theme: Theme
-  setTheme: (t: Theme) => void
-  toggleTheme: () => void
-}
-
-const STORAGE_KEY = 'a-identity-theme'
-
-const ThemeContext = createContext<ThemeContextValue | null>(null)
-
-function readInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'light'
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-    if (stored === 'dark' || stored === 'light') return stored
-  } catch {
-    /* localStorage can throw in private mode, fall through to default */
-  }
-  return 'light'
+/**
+ * The colours of the site, for the few parts that have to know them (the logo, the button that
+ * changes them). Everything else is painted by styles/moods.css and never asks.
+ */
+export function useTheme() {
+  const mood = useSyncExternalStore(subscribe, readMood, () => FIRST)
+  const next = useSyncExternalStore(subscribe, readNext, () => SECOND)
+  return { mood, next, theme: moodOf(mood).dark ? ('dark' as const) : ('light' as const) }
 }
 
 /**
- * Landing-scoped light/dark theme. Holds the preference (persisted to
- * localStorage) and hands it to consumers. It does NOT force a class onto
- * <html>; the Landing wrapper reads `theme` and applies `.dark` to its own
- * subtree, so dark mode stays scoped to the landing page.
+ * Puts another mood on. With a point the new colour opens from there over the whole page, like
+ * the gate's window; without one, with reduced motion, or where the browser cannot do it, the
+ * page simply has the new colour.
  */
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(readInitialTheme)
-
-  const setTheme = useCallback((t: Theme) => {
-    setThemeState(t)
-    try {
-      window.localStorage.setItem(STORAGE_KEY, t)
-    } catch {
-      /* ignore persistence failures */
-    }
-  }, [])
-
-  const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark'
-      try {
-        window.localStorage.setItem(STORAGE_KEY, next)
-      } catch {
-        /* ignore */
-      }
-      return next
-    })
-  }, [])
-
-  // Native controls / scrollbars follow `color-scheme`, which we scope to the
-  // `.dark` subtree in CSS (see index.css) so it stays landing/app-local rather
-  // than forcing the whole document dark.
-
-  const value = useMemo(() => ({ theme, setTheme, toggleTheme }), [theme, setTheme, toggleTheme])
-
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+export function putMood(mood: Mood, from?: Point) {
+  if (mood === readMood()) return
+  if (!from || !canMove()) {
+    wear(mood)
+    return
+  }
+  const root = document.documentElement
+  const reach = Math.hypot(Math.max(from.x, window.innerWidth - from.x), Math.max(from.y, window.innerHeight - from.y))
+  root.style.setProperty('--mx', `${from.x}px`)
+  root.style.setProperty('--my', `${from.y}px`)
+  root.style.setProperty('--mr', `${Math.ceil(reach)}px`)
+  move('mood', () => wear(mood, flushSync))
 }
 
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext)
-  if (!ctx) throw new Error('useTheme must be used within a ThemeProvider')
-  return ctx
+/** The middle of the thing that was pressed. */
+export const middleOf = (el: Element): Point => {
+  const r = el.getBoundingClientRect()
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+}
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const { mood } = useTheme()
+
+  // The first offer is drawn after the page is here: the saved page shows a fixed one.
+  useEffect(() => {
+    settle()
+    if (!driven()) draw()
+  }, [])
+
+  // The browser's own bar takes the colour of the page. On the public pages it takes the colour the
+  // page starts with (site/useStrip.ts).
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', moodOf(mood).paper)
+  }, [mood])
+
+  return children
 }

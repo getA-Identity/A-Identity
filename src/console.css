@@ -1,747 +1,209 @@
 /*
- * Console motion system.
+ * The console's own motion and its few parts that utilities cannot draw.
  *
- * The console's choreography follows one rule: React decides WHEN (phase classes,
- * direction attributes, index variables), this stylesheet decides WHAT (keyframes,
- * staggers, easings). There are no JS tweens anywhere; sequencing timers in the
- * layout are tuned to `animation-duration + max(stagger delay)` so the two sides
- * stay in sync without animationend listeners, and everything uses `both` fill so
- * reduced-motion (which crushes durations to 0.01ms) degrades to instant swaps
- * while the timers still run.
+ * People work here, so everything is short and quiet. React decides when a screen moves (phase
+ * classes, set by timers in hooks/useScreenTransition), this file decides how. Rows rise ten pixels in just over a quarter of a second, and leave by fading. A `backwards`
+ * fill means a finished entrance leaves no transform behind, so nothing inside a row is ever
+ * anchored to the wrong box.
  *
- * Grammar, applied everywhere:
- *   - enters are long and decelerating, exits are short and accelerating (~2:1)
- *   - enters come from BELOW (+32px rows) or the SIDE (+/-48px rail, tab panes)
- *   - exits travel FARTHER than enters (+80px rows) but take less time
- *   - staggers are pure CSS nth-child ladders, never per-element JS math
- *
- * Palette note: every colour in here is an A-Identity token (--accent, --border,
- * --cat-*, --ring); the fonts are the app's own. Only the motion language is
- * borrowed.
+ * It all sits in the components layer: a utility on the element wins over it, always.
  */
-
-/* ---------------------------------------------------------------- tokens */
-
-.console-shell {
-  --ease-console: cubic-bezier(0.2, 0, 0, 1);      /* default micro-interaction curve */
-  --ease-enter: cubic-bezier(0.22, 0.61, 0.36, 1); /* rows, rail, tab panes arriving */
-  --ease-exit: cubic-bezier(0.55, 0, 0.85, 0.1);   /* rows, tab panes leaving */
-  --ease-leave: cubic-bezier(0.4, 0, 0.2, 1);      /* soft dismissals */
-  --ease-pop: cubic-bezier(0.16, 1, 0.3, 1);       /* overlays, popovers */
-  --ease-thumb: cubic-bezier(0.3, 1.18, 0.5, 1);   /* the one overshoot: segmented thumb */
-  --dur-base: 240ms;
-}
-
-/* Registered so keyframes and transitions can tween variables that live inside
-   gradients and masks (a plain custom property would snap). */
-@property --cn-dots-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-@property --cn-drift-x {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-@property --cn-drift-y {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-@property --cn-ring {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-@property --cn-spot-power {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 1;
-}
-@property --cn-card-ring {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
+@layer components {
 /* ------------------------------------------------------------- keyframes */
 
-/* Shell fade-in after auth resolves. */
-@keyframes cn-boot {
-  from { opacity: 0; transform: translateY(8px) scale(0.998); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-/* Boot skeleton: a small breathing disc while the console mounts. */
-@keyframes cn-skeleton-pulse {
-  0%, 100% { opacity: 0.4; transform: scale(0.92); }
-  50% { opacity: 1; transform: scale(1.06); }
-}
-
-/* Sidebar blocks slide in from the left on mount. */
-@keyframes cn-rail-in {
-  from { opacity: 0; transform: translateX(-48px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-/* Screen rows: enter rises from below, exit accelerates out to the right. */
 @keyframes cn-row-in {
-  from { opacity: 0; transform: translateY(32px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
 }
-@keyframes cn-row-out {
-  from { opacity: 1; transform: translateX(0); }
-  to { opacity: 0; transform: translateX(80px); }
-}
-
-/* Tab panes: a directional carousel. Forward = content slides left. */
-@keyframes cn-pane-out-left {
-  from { opacity: 1; transform: translateX(0); }
-  to { opacity: 0; transform: translateX(-48px); }
-}
-@keyframes cn-pane-out-right {
-  from { opacity: 1; transform: translateX(0); }
-  to { opacity: 0; transform: translateX(48px); }
-}
-@keyframes cn-pane-in-from-right {
-  from { opacity: 0; transform: translateX(48px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-@keyframes cn-pane-in-from-left {
-  from { opacity: 0; transform: translateX(-48px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-/* Mobile drawer scrim. */
-@keyframes cn-scrim-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* Popover/dropdown arrival: a quick settle on the pop curve. */
+@keyframes cn-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cn-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes cn-pop {
-  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cn-drawer-in {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
 }
 
-/* Agent certificate: the card rises in with a slight perspective settle, then a
-   light sheen sweeps across it on a slow loop. */
-@keyframes cn-cert-in {
-  from { opacity: 0; transform: perspective(1100px) rotateX(10deg) translateY(28px) scale(0.97); }
-  to { opacity: 1; transform: perspective(1100px) rotateX(0deg) translateY(0) scale(1); }
+/* ------------------------------------------------------------ the side ---
+   The menu is the ink side of the console. The line between it and the page is a length of the
+   same rail, stood upright, and the token stands on it beside the page you are on. AppLayout
+   measures where that is. */
+.console-side-rail {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 10px;
+  background: linear-gradient(to right, var(--rail-edge) 0%, var(--rail-top) 10%, var(--rail-top) 26%, var(--rail-front) 40%, var(--rail-front) 86%, var(--rail-foot) 100%);
 }
-@keyframes cn-cert-sheen {
-  0% { transform: translateX(-130%) skewX(-18deg); }
-  55%, 100% { transform: translateX(230%) skewX(-18deg); }
+.console-side-token {
+  position: absolute;
+  top: -14px;
+  right: -9px;
+  width: 28px;
+  height: 28px;
+  transition: transform 520ms var(--ease-glide), opacity 150ms linear;
 }
-@keyframes cn-caret-blink {
-  0%, 45% { opacity: 1; }
-  50%, 100% { opacity: 0; }
+.console-side-token > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 4px, var(--accent) 0 1.8px, transparent 2.3px), radial-gradient(circle, #f0efea 0 6.5px, #d9d5cd 7px 7.5px, #f0efea 8px);
+  box-shadow: 0 2px 6px rgb(10 18 26 / 0.35);
+  transition: transform 520ms var(--ease-glide);
+}
+/* The menu follows the five moods as every ground does (styles/moods.css): cream and night keep
+   the ink, violet takes its deep violet, sand a dark clay, plum its lifted plum. */
+[data-mood='violet'] .console-side.tone-ink { --background: #4f2fa8; --foreground: #ffffff; --card: #5e3dbb; --row: #6645c4; --soft: #6645c4; --border: rgba(255, 255, 255, 0.22); --ring: #ffffff; --accent-text: #e4dafb; }
+[data-mood='sand'] .console-side.tone-ink { --background: #463b34; --card: #574a42; --row: #5f5148; --soft: #5f5148; --border: rgba(242, 242, 238, 0.2); --ring: #cbb8ff; --accent-text: #d5c6ff; }
+[data-mood='plum'] .console-side.tone-ink { --background: #261b52; --foreground: #f5f1ff; --card: #352a6b; --row: #3f3180; --soft: #3f3180; --border: rgba(228, 218, 251, 0.18); --ring: #cbb8ff; --accent-text: #cdbcff; }
+
+.console-row > svg { transition: translate 220ms var(--ease-enter); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .console-row:hover > svg:first-child { translate: 2px 0; }
 }
 
-/* Ambient dot layer: the conic wash spins slowly, the cursor spotlight drifts
-   in a small orbit, and a ripple ring expands from the last cursor position. */
-@keyframes cn-dots-spin {
-  to { --cn-dots-angle: 360deg; }
+/* ---------------------------------------------------------- the top bar ---
+   The same object as the bar of the public site (styles/bar.css): at the top of a screen it is
+   only words on the head, and once you read on it draws together into a floating pill. */
+.cbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  height: 64px;
+  justify-content: center;
+  padding-top: 5px;
+  color: var(--foreground);
+  pointer-events: none;
 }
-@keyframes cn-dots-drift {
-  0% { --cn-drift-x: 0px; --cn-drift-y: -22px; }
-  25% { --cn-drift-x: 22px; --cn-drift-y: 0px; }
-  50% { --cn-drift-x: 0px; --cn-drift-y: 22px; }
-  75% { --cn-drift-x: -22px; --cn-drift-y: 0px; }
-  100% { --cn-drift-x: 0px; --cn-drift-y: -22px; }
+.cbar-box {
+  display: flex;
+  height: 54px;
+  width: calc(100% - 2 * var(--side));
+  max-width: 1032px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 27px;
+  background-color: transparent;
+  box-shadow: 0 0 0 1px transparent, 0 18px 36px -16px transparent;
+  pointer-events: auto;
 }
-@keyframes cn-dots-ripple {
-  0% { --cn-ring: 0px; opacity: var(--cn-spot-power); }
-  55% { --cn-ring: 480px; opacity: 0; }
-  100% { --cn-ring: 480px; opacity: 0; }
+.cbar[data-shape='pill'] .cbar-box {
+  width: calc(100% - 16px);
+  max-width: 780px;
+  padding-inline: 20px 6px;
+  background-color: var(--card);
+  box-shadow: 0 0 0 1px rgb(25 40 55 / 0.06), 0 18px 36px -16px rgb(25 40 55 / 0.28);
+}
+.dark .cbar[data-shape='pill'] .cbar-box { box-shadow: 0 0 0 1px rgb(231 233 236 / 0.1), 0 18px 36px -14px rgb(0 0 0 / 0.7); }
+@media (max-width: 1023px) { .cbar[data-shape='pill'] .cbar-box { padding-left: 6px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .cbar-box { transition: width 520ms cubic-bezier(0.32, 0.72, 0, 1), max-width 520ms cubic-bezier(0.32, 0.72, 0, 1), padding 520ms cubic-bezier(0.32, 0.72, 0, 1), background-color 300ms, box-shadow 400ms; }
+}
+@media print { .cbar { display: none; } }
+
+/* The console's own frame: 1032 px beside the menu, twelve columns with the site's gap. */
+.console-shell { --side: 24px; }
+@media (min-width: 640px) { .console-shell { --side: 40px; } }
+@media (min-width: 1024px) { .console-shell { --side: 56px; } }
+@media (min-width: 1280px) { .console-shell { --side: 72px; } }
+.console-frame { width: 100%; max-width: calc(1032px + 2 * var(--side)); margin-inline: auto; padding-inline: var(--side); }
+
+/* The head of a screen: it begins behind the bar and has one height everywhere, so the rail
+   under it never jumps. */
+.console-page-head { position: relative; z-index: 1; padding-top: 64px; }
+.console-page { margin-top: -64px; }
+.console-page:focus { outline: none; }
+.console-head-in { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 24px; padding-block: 28px 32px; }
+.console-head-words { min-width: 0; flex: 1 1 320px; max-width: 734px; }
+.console-head-act { flex: none; max-width: 100%; }
+.console-head-prop { align-self: flex-end; margin: 0 0 -32px auto; }
+@media (min-width: 1024px) {
+  .console-head-in { min-height: 282px; flex-wrap: nowrap; padding-block: 24px 40px; }
+  .console-head-prop { margin-bottom: -40px; }
+}
+.console-page-body { display: flex; flex-direction: column; gap: 24px; padding-block: 40px 112px; }
+@media (max-width: 639px) { .console-page-body { gap: 16px; padding-block: 28px 112px; } }
+.console-page-form > * { max-width: 717px; }
+
+/* A new part of a screen begins: more room than between two blocks of one part. */
+.console-part { margin-top: 40px; }
+@media (min-width: 1024px) { .console-part { margin-top: 64px; } }
+
+/* The rows of a list on one block are all equally high. */
+.console-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.console-list > li { display: grid; min-height: 76px; align-items: center; border-top: 1px solid var(--border); padding-block: 14px; }
+
+/* A bar of a small chart comes up from the rail it stands on. */
+.console-bar { transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .console-bar { animation: cn-bar-up 900ms var(--ease-enter) backwards; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+}
+@keyframes cn-bar-up { from { scale: 1 0; } }
+
+/* A till slip: round shoulders, and a torn lower edge. The tear is part of the shape, so it takes
+   the colour of whatever the slip lies on. */
+.receipt-slip {
+  --tooth: 14px;
+  border-radius: 28px 28px 0 0;
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom center / var(--tooth) 8px repeat-x;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom center / var(--tooth) 8px repeat-x;
 }
 
-/* Hovered card corona ring: an expanding dotted annulus. */
-@keyframes cn-card-ring {
-  0% { --cn-card-ring: 0px; opacity: 1; }
-  66% { opacity: 0.35; }
-  84% { opacity: 0; }
-  100% { --cn-card-ring: 260px; opacity: 0; }
-}
+/* --------------------------------------------- one screen after another */
 
-/* Success bloom on a primary action (save / execute settles). Uses the brand
-   accent, holds mid-animation, then the glow decays. */
-@keyframes cn-save-bloom {
-  0% { box-shadow: 0 0 0 0 transparent; }
-  40%, 50% {
-    box-shadow:
-      0 0 7px 0.5px color-mix(in srgb, var(--accent) 50%, transparent),
-      0 0 19px 3.5px color-mix(in srgb, var(--accent) 28%, transparent);
-  }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-
-/* ------------------------------------------- boot + rail choreography */
-
-.cn-boot-anim {
-  animation: cn-boot 0.6s ease-out both;
-}
-
-.cn-skeleton {
-  animation: cn-skeleton-pulse 1.4s ease-in-out infinite;
-}
-
-/* Sidebar mount cascade: 80ms steps, account block last. Runs once. */
-.cn-rail-anim > * {
-  animation: cn-rail-in 0.48s var(--ease-enter) both;
-}
-.cn-rail-anim > *:nth-child(2) { animation-delay: 80ms; }
-.cn-rail-anim > *:nth-child(3) { animation-delay: 160ms; }
-.cn-rail-anim > *:nth-child(4) { animation-delay: 240ms; }
-.cn-rail-anim > *:nth-child(n + 5) { animation-delay: 320ms; }
-
-/* --------------------------------------------- screen phase transitions */
-
-/* The page head is row 0; body children continue the ladder from 40ms.
-   Enter: 400ms rows at 40ms steps (capped). Exit: 140ms rows at 15ms steps. */
-.console-screen.phase-entering .console-page-head {
-  animation: cn-row-in 0.4s var(--ease-enter) both;
-}
+.console-screen.phase-entering .console-page-head,
 .console-screen.phase-entering .console-page-body > * {
-  animation: cn-row-in 0.4s var(--ease-enter) both;
-  animation-delay: 40ms;
+  animation: cn-row-in 280ms var(--ease-enter) backwards;
 }
-.console-screen.phase-entering .console-page-body > *:nth-child(2) { animation-delay: 80ms; }
-.console-screen.phase-entering .console-page-body > *:nth-child(3) { animation-delay: 120ms; }
-.console-screen.phase-entering .console-page-body > *:nth-child(n + 4) { animation-delay: 160ms; }
+.console-screen.phase-entering .console-page-body > *:nth-child(2) { animation-delay: 30ms; }
+.console-screen.phase-entering .console-page-body > *:nth-child(n + 3) { animation-delay: 60ms; }
+.console-screen.phase-exiting { animation: cn-fade-out 160ms ease-in both; }
 
-.console-screen.phase-exiting .console-page-head {
-  animation: cn-row-out 0.14s var(--ease-exit) both;
+/* ------------------------------------------------------- things on top */
+
+.cn-scrim { animation: cn-fade-in 160ms linear both; }
+.cn-drawer { animation: cn-drawer-in 240ms var(--ease-enter) both; }
+
+/* Menus and tooltips (components/ui) use this one outside the console as well. */
+.cn-pop-in { animation: cn-pop 160ms var(--ease-enter) both; }
+
+/* The tour's frame. ConsoleTour writes its place and size on every frame; the glide is armed only
+   for the move from one stop to the next and matches GLIDE_MS there. */
+.cn-tour-spot {
+  will-change: transform;
+  transition: opacity 160ms linear;
 }
-.console-screen.phase-exiting .console-page-body > * {
-  animation: cn-row-out 0.14s var(--ease-exit) both;
-  animation-delay: 15ms;
-}
-.console-screen.phase-exiting .console-page-body > *:nth-child(2) { animation-delay: 30ms; }
-.console-screen.phase-exiting .console-page-body > *:nth-child(3) { animation-delay: 45ms; }
-.console-screen.phase-exiting .console-page-body > *:nth-child(n + 4) { animation-delay: 60ms; }
-
-/* ------------------------------------------------------- tab carousel */
-
-.cn-tab-clip { overflow-x: clip; }
-
-.cn-pane.phase-exiting.dir-fwd { animation: cn-pane-out-left 0.16s var(--ease-exit) both; }
-.cn-pane.phase-exiting.dir-back { animation: cn-pane-out-right 0.16s var(--ease-exit) both; }
-.cn-pane.phase-entering.dir-fwd { animation: cn-pane-in-from-right 0.32s var(--ease-enter) both; }
-.cn-pane.phase-entering.dir-back { animation: cn-pane-in-from-left 0.32s var(--ease-enter) both; }
-
-/* ------------------------------------------------------ ambient dots */
-
-/*
- * .cn-dots is an absolutely-positioned, pointer-transparent layer.
- *   ::before  static 7px dot lattice in the border colour, fading down-page
- *   ::after   a slowly spinning conic wash of the agent-category tints, masked
- *             INTO the same dot lattice, revealed only around the cursor
- *             (--cn-x/--cn-y are written by a rAF hook that lerps toward the
- *             pointer; parked far offscreen when idle)
- * .cn-dots-ripple is a sibling layer whose annular mask expands every 6s from
- * the cursor position snapshotted at the start of each cycle (--cn-px/--cn-py).
- */
-.cn-dots {
-  --cn-x: -9999px;
-  --cn-y: -9999px;
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  transition: --cn-spot-power 0.25s var(--ease-console);
-}
-.cn-dots::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle, var(--border) 1px, transparent 1.5px);
-  background-size: 7px 7px;
-  mask-image: linear-gradient(to bottom, black 0%, black 30%, transparent 70%);
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 30%, transparent 70%);
-}
-.cn-dots::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: conic-gradient(
-    from var(--cn-dots-angle) at calc(var(--cn-x) + var(--cn-drift-x)) calc(var(--cn-y) + var(--cn-drift-y)),
-    var(--cat-1),
-    var(--cat-3),
-    var(--cat-2),
-    var(--cat-4),
-    var(--cat-2),
-    var(--cat-3),
-    var(--cat-1)
-  );
-  opacity: var(--cn-spot-power);
-  mask-image:
-    radial-gradient(circle, black 1px, transparent 1.5px),
-    radial-gradient(circle at var(--cn-x) var(--cn-y), black 0px, rgba(0, 0, 0, 0.5) 80px, transparent 180px),
-    linear-gradient(to bottom, black 30%, transparent 70%);
-  mask-size: 7px 7px, auto, auto;
-  mask-composite: intersect;
-  -webkit-mask-image:
-    radial-gradient(circle, black 1px, transparent 1.5px),
-    radial-gradient(circle at var(--cn-x) var(--cn-y), black 0px, rgba(0, 0, 0, 0.5) 80px, transparent 180px),
-    linear-gradient(to bottom, black 30%, transparent 70%);
-  -webkit-mask-size: 7px 7px, auto, auto;
-  -webkit-mask-composite: source-in;
-  animation:
-    cn-dots-spin 12s linear infinite,
-    cn-dots-drift 5s ease-in-out infinite;
+.cn-tour-spot.cn-tour-glide {
+  transition: transform 300ms var(--ease-enter), width 300ms var(--ease-enter), height 300ms var(--ease-enter), opacity 160ms linear;
 }
 
-.cn-dots-ripple {
-  --cn-px: -9999px;
-  --cn-py: -9999px;
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: conic-gradient(
-    from var(--cn-dots-angle) at var(--cn-px) var(--cn-py),
-    var(--cat-1),
-    var(--cat-2),
-    var(--cat-3),
-    var(--cat-1)
-  );
-  mask-image:
-    radial-gradient(circle, black 1px, transparent 1.5px),
-    radial-gradient(
-      circle at var(--cn-px) var(--cn-py),
-      transparent var(--cn-ring),
-      black calc(var(--cn-ring) + 10px),
-      black calc(var(--cn-ring) + 40px),
-      transparent calc(var(--cn-ring) + 80px)
-    );
-  mask-size: 7px 7px, auto;
-  mask-composite: intersect;
-  -webkit-mask-image:
-    radial-gradient(circle, black 1px, transparent 1.5px),
-    radial-gradient(
-      circle at var(--cn-px) var(--cn-py),
-      transparent var(--cn-ring),
-      black calc(var(--cn-ring) + 10px),
-      black calc(var(--cn-ring) + 40px),
-      transparent calc(var(--cn-ring) + 80px)
-    );
-  -webkit-mask-size: 7px 7px, auto;
-  -webkit-mask-composite: source-in;
-  animation: cn-dots-ripple 6s linear infinite;
-}
+/* ---------------------------------------------------------------- focus */
 
-/* When a glow card is hovered, hand the stage to the card: the page spotlight
-   fades out via a transition on the registered --cn-spot-power. */
-.cn-dots-host:has(.cn-glow-wrap:hover) .cn-dots {
-  --cn-spot-power: 0;
-}
-
-/* ------------------------------------------------- composite card hover */
-
-/*
- * .cn-glow-wrap wraps a card. The wrap owns two decorative layers that bleed
- * past the card's box (corona + expanding ring); the card itself lifts 2px and
- * gains a quiet ring shadow.
- */
-.cn-glow-wrap {
-  position: relative;
-}
-.cn-glow-wrap::before,
-.cn-glow-wrap::after {
-  content: '';
-  position: absolute;
-  inset: -56px;
-  z-index: 0;
-  pointer-events: none;
-  background: conic-gradient(
-    from var(--cn-dots-angle),
-    var(--cat-1),
-    var(--cat-2),
-    var(--cat-3),
-    var(--cat-4),
-    var(--cat-1)
-  );
-  opacity: 0;
-}
-.cn-glow-wrap::before {
-  mask-image:
-    radial-gradient(circle, black 1px, transparent 1.5px),
-    radial-gradient(closest-side, black 55%, transparent 100%);
-  mask-size: 7px 7px, auto;
-  mask-composite: intersect;
-  -webkit-mask-image:
-    radial-gradient(circle, black 1px, transparent 1.5px),
-    radial-gradient(closest-side, black 55%, transparent 100%);
-  -webkit-mask-size: 7px 7px, auto;
-  -webkit-mask-composite: source-in;
-  transition: opacity 0.4s var(--ease-console);
-  animation: cn-dots-spin 12s linear infinite;
-}
-.cn-glow-wrap:hover::before {
-  opacity: 0.5;
-}
-.cn-glow-wrap::after {
-  mask-image:
-    radial-gradient(circle, black 1px, transparent 1.5px),
-    radial-gradient(
-      circle,
-      transparent var(--cn-card-ring),
-      black calc(var(--cn-card-ring) + 8px),
-      black calc(var(--cn-card-ring) + 26px),
-      transparent calc(var(--cn-card-ring) + 52px)
-    );
-  mask-size: 7px 7px, auto;
-  mask-composite: intersect;
-  -webkit-mask-image:
-    radial-gradient(circle, black 1px, transparent 1.5px),
-    radial-gradient(
-      circle,
-      transparent var(--cn-card-ring),
-      black calc(var(--cn-card-ring) + 8px),
-      black calc(var(--cn-card-ring) + 26px),
-      transparent calc(var(--cn-card-ring) + 52px)
-    );
-  -webkit-mask-size: 7px 7px, auto;
-  -webkit-mask-composite: source-in;
-}
-.cn-glow-wrap:hover::after {
-  animation: cn-card-ring 4s linear 0.3s infinite;
-}
-.cn-glow-wrap > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* The card surface itself: lift + ring shadow on hover. */
-.cn-glow-card {
-  transition:
-    transform var(--dur-base) var(--ease-console),
-    box-shadow var(--dur-base) var(--ease-console),
-    opacity var(--dur-base) var(--ease-console);
-}
-.cn-glow-wrap:hover .cn-glow-card {
-  transform: translateY(-2px);
-  box-shadow:
-    0 0 0 1px var(--border),
-    0 8px 24px -10px rgba(0, 0, 0, 0.15);
-}
-
-/* ------------------------------------------------- micro-interactions */
-
-/* Segmented control thumb: the console's only overshoot. */
-.cn-seg-thumb {
-  transition: transform 0.35s var(--ease-thumb);
-}
-
-/* Height-auto collapse for expanding lists (activity feeds, error rows).
-   The 0fr track collapses CONTENT but not the child's own padding/margin (they
-   count toward min-content), so the closed state also folds those and hides the
-   child once the track finishes closing. */
-.cn-collapse {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur-base) var(--ease-console);
-}
-.cn-collapse.cn-open {
-  grid-template-rows: 1fr;
-}
-.cn-collapse > * {
-  overflow: hidden;
-  min-height: 0;
-  transition:
-    padding var(--dur-base) var(--ease-console),
-    margin var(--dur-base) var(--ease-console),
-    visibility 0s linear var(--dur-base);
-}
-.cn-collapse:not(.cn-open) > * {
-  visibility: hidden;
-  padding-top: 0;
-  padding-bottom: 0;
-  margin-top: 0;
-  margin-bottom: 0;
-}
-.cn-collapse.cn-open > * {
-  visibility: visible;
-  transition:
-    padding var(--dur-base) var(--ease-console),
-    margin var(--dur-base) var(--ease-console),
-    visibility 0s;
-}
-
-/* Success bloom (armed by JS for one run after a confirmed save/settle). */
-.cn-bloom {
-  animation: cn-save-bloom 1.9s var(--ease-console) both;
-}
-
-/* Mobile drawer scrim. */
-.cn-scrim {
-  animation: cn-scrim-in var(--dur-base) var(--ease-console) both;
-}
-
-/* Dropdown/popover content (Radix portals render OUTSIDE .console-shell, so this
-   class carries its own easing rather than inheriting the shell tokens). */
-.cn-pop-in {
-  animation: cn-pop 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* The looping sheen sweep over the profile card. */
-.cn-cert-sheen {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  border-radius: inherit;
-}
-.cn-cert-sheen::after {
-  content: '';
-  position: absolute;
-  top: -20%;
-  bottom: -20%;
-  width: 34%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
-  animation: cn-cert-sheen 5.5s cubic-bezier(0.4, 0, 0.2, 1) 1.2s infinite;
-}
-.cn-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -0.12em;
-  background: currentColor;
-  animation: cn-caret-blink 1s steps(1) infinite;
-}
-
-/* Theme flip: armed on the shell for ~880ms around a theme change so every
-   painted property cross-fades instead of snapping. */
-.console-shell.cn-theme-flip,
-.console-shell.cn-theme-flip *,
-.console-shell.cn-theme-flip *::before,
-.console-shell.cn-theme-flip *::after {
-  transition:
-    background-color 0.8s ease,
-    color 0.8s ease,
-    border-color 0.8s ease,
-    outline-color 0.8s ease,
-    fill 0.8s ease,
-    stroke 0.8s ease,
-    box-shadow 0.8s ease !important;
-}
-
-/* ------------------------------------------------------------- chrome */
-
-/* Scrollbars disappear inside the console (content regions scroll cleanly
-   inside the floating card); scoped so the landing keeps native bars. */
-.console-shell * {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.console-shell *::-webkit-scrollbar {
-  display: none;
-}
-
-/* Focus policy: a visible brand-colour ring, external by default. */
 .console-shell :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-.console-shell input:focus-visible,
-.console-shell select:focus-visible,
-.console-shell textarea:focus-visible {
-  outline-offset: -2px;
+.console-page:focus-visible { outline: none; }
 }
-
-/* Let card coronas bleed outside the scroll region without adding bars. */
-.cn-content-scroll {
-  overflow-y: auto;
-  overflow-x: clip;
-  overflow-clip-margin: 240px;
-}
-
-/* ------------------------------------------------------ reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
   .console-shell *,
   .console-shell *::before,
   .console-shell *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .cn-dots::after,
-  .cn-dots-ripple,
-  .cn-glow-wrap::before,
-  .cn-glow-wrap::after {
-    display: none;
-  }
-  .console-shell.cn-theme-flip,
-  .console-shell.cn-theme-flip * {
-    transition: none !important;
-  }
 }
-
-/* ==================================================== registration wizard (cn-wiz-) */
-
-/* Step dots and connectors: JS flips the state classes, these settle the paint.
-   The active dot swells in on the enter curve; done/undone colour changes fade
-   instead of snapping. Reduced motion is already handled by the global
-   .console-shell rules above. */
-@keyframes cn-wiz-dot-in {
-  from { transform: scale(0.72); }
-  to { transform: scale(1); }
-}
-.cn-wiz-dot {
-  transition:
-    background-color var(--dur-base) var(--ease-console),
-    border-color var(--dur-base) var(--ease-console),
-    color var(--dur-base) var(--ease-console);
-}
-.cn-wiz-dot.cn-wiz-active {
-  animation: cn-wiz-dot-in 0.32s var(--ease-enter) both;
-}
-.cn-wiz-line {
-  transition: background-color var(--dur-base) var(--ease-console);
-}
-
-/* ============================================= marketplace leaderboard (cn-lb-) */
-
-/* Leaderboard rows and featured cards: the standard row entrance on a short
-   nth-child ladder (same stagger idiom as the screen rows above). `both` fill
-   keeps the global reduced-motion override degrading these to instant swaps. */
-.cn-lb-rows > * {
-  animation: cn-row-in 0.4s var(--ease-enter) both;
-}
-.cn-lb-rows > *:nth-child(2) { animation-delay: 40ms; }
-.cn-lb-rows > *:nth-child(3) { animation-delay: 80ms; }
-.cn-lb-rows > *:nth-child(4) { animation-delay: 120ms; }
-.cn-lb-rows > *:nth-child(5) { animation-delay: 160ms; }
-.cn-lb-rows > *:nth-child(n + 6) { animation-delay: 200ms; }
-
-/* Rank-score fill: React sets the proportional width inline; the fill sweeps
-   open once from the left after the rows have landed. */
-@keyframes cn-lb-bar-in {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-.cn-lb-bar {
-  transform-origin: left;
-  animation: cn-lb-bar-in 0.55s var(--ease-enter) 0.24s both;
-}
-
-/* ================================================= agent profile hero (cn-pf2-) */
-
-/* The profile hero keeps the certificate's fixed dark ground; when the owner
-   picked a card style (1..6) the matching category tint is color-mixed into the
-   base stops so white text keeps its contrast. The entrance reuses cn-cert-in
-   but with a `backwards` fill: once the settle finishes the transform drops
-   away entirely, so the hero never becomes a containing block that would clip
-   or mis-anchor the unportaled chain tooltip. */
-.cn-pf2-hero {
-  --cn-pf2-tint: var(--accent-deep);
-  background: linear-gradient(140deg, #131c26 0%, #192837 45%, var(--accent-deep) 130%);
-  animation: cn-cert-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
-.cn-pf2-hero[data-tint] {
-  background: linear-gradient(
-    140deg,
-    #131c26 0%,
-    color-mix(in srgb, var(--cn-pf2-tint) 24%, #192837) 45%,
-    color-mix(in srgb, var(--cn-pf2-tint) 58%, #131c26) 130%
-  );
-}
-.cn-pf2-hero[data-tint='1'] { --cn-pf2-tint: var(--cat-1); }
-.cn-pf2-hero[data-tint='2'] { --cn-pf2-tint: var(--cat-2); }
-.cn-pf2-hero[data-tint='3'] { --cn-pf2-tint: var(--cat-3); }
-.cn-pf2-hero[data-tint='4'] { --cn-pf2-tint: var(--cat-4); }
-.cn-pf2-hero[data-tint='5'] { --cn-pf2-tint: var(--cat-5); }
-.cn-pf2-hero[data-tint='6'] { --cn-pf2-tint: var(--cat-6); }
-
-/* Status colours lifted toward white: the ok/warn/danger tokens are dark in the
-   light theme, and the hero's ground is theme-FIXED dark, so the raw tokens
-   would vanish there. Mixing keeps the semantic token as the single source. */
-.cn-pf2-ok-ink { color: color-mix(in srgb, var(--ok) 50%, white); }
-.cn-pf2-chip-ok {
-  color: color-mix(in srgb, var(--ok) 50%, white);
-  background: color-mix(in srgb, var(--ok) 24%, transparent);
-}
-.cn-pf2-chip-warn {
-  color: color-mix(in srgb, var(--warn) 55%, white);
-  background: color-mix(in srgb, var(--warn) 20%, transparent);
-}
-.cn-pf2-chip-danger {
-  color: color-mix(in srgb, var(--danger) 55%, white);
-  background: color-mix(in srgb, var(--danger) 20%, transparent);
-}
-
-/* The follow button's pressed state on the dark hero: inverse ink on white
-   (kept here so the ink value never lands in TSX). */
-.cn-pf2-btn-on {
-  background: #ffffff;
-  color: #131c26;
-}
-
-/* Explore-more strip: native horizontal scroll (scrollbars are hidden
-   console-wide), soft snap per card, and the standard row entrance on a short
-   ladder. `both` fill keeps the global reduced-motion override degrading these
-   to instant swaps; the auto-advance itself is gated off in JS. */
-.cn-pf2-strip {
-  scroll-snap-type: x proximity;
-}
-.cn-pf2-strip > * {
-  scroll-snap-align: start;
-  animation: cn-row-in 0.4s var(--ease-enter) both;
-}
-.cn-pf2-strip > *:nth-child(2) { animation-delay: 40ms; }
-.cn-pf2-strip > *:nth-child(3) { animation-delay: 80ms; }
-.cn-pf2-strip > *:nth-child(n + 4) { animation-delay: 120ms; }
-
-/* ================================================= guided tour spotlight (cn-tour-) */
-
-/* The spotlight is driven by ConsoleTour's single rAF loop: scroll, resize,
-   and DOM listeners only wake the loop, and one callback per frame measures
-   the target and writes transform plus width/height straight to the element.
-   It therefore carries no movement transition of its own, only the opacity
-   fade that covers the target vanishing (a tab or route swap) and returning.
-   will-change stays cheap here: the element exists only while a tour is open. */
-.cn-tour-spot {
-  will-change: transform;
-  transition: opacity 160ms var(--ease-leave);
-}
-
-/* Armed by JS for step-to-step travel only, matching the loop's GLIDE_MS
-   (300ms). Dropped on the first scroll event, when direct per-frame tracking
-   takes over, or when the glide duration elapses. Reduced motion never arms
-   it in JS, and the global .console-shell override crushes it regardless. */
-.cn-tour-spot.cn-tour-glide {
-  transition:
-    transform 300ms var(--ease-enter),
-    width 300ms var(--ease-enter),
-    height 300ms var(--ease-enter),
-    opacity 160ms var(--ease-leave);
-}
-
-/* ==================================================== marketplace v2 (cn-mk2-) */
-
-/* Featured carousel track: snap-scrolling product cards. The scrollbar is
-   hidden because the arrows and the snap points are the navigation; the track
-   itself stays natively scrollable (touch, wheel, keyboard). JS owns WHEN it
-   moves (the 5s auto-advance timer, pause on hover/focus, reduced-motion
-   checks before every programmatic scroll); this block only paints. */
-.cn-mk2-track {
-  scrollbar-width: none;
-}
-.cn-mk2-track::-webkit-scrollbar {
-  display: none;
-}
-
-/* Cards arrive on the same entrance ladder as the leaderboard rows. The global
-   .console-shell reduced-motion override degrades this to an instant swap. */
-.cn-mk2-track > * {
-  animation: cn-row-in 0.4s var(--ease-enter) both;
-}
-.cn-mk2-track > *:nth-child(2) { animation-delay: 40ms; }
-.cn-mk2-track > *:nth-child(3) { animation-delay: 80ms; }
-.cn-mk2-track > *:nth-child(4) { animation-delay: 120ms; }
-.cn-mk2-track > *:nth-child(5) { animation-delay: 160ms; }
-.cn-mk2-track > *:nth-child(n + 6) { animation-delay: 200ms; }

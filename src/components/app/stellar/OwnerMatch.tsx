@@ -9,19 +9,20 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2, ShieldAlert } from 'lucide-react'
 import type { VaultRead } from '../../../lib/stellar/vault-read'
 import { Mono } from './bits'
+import { LINK, SAY } from './look'
 
 export default function OwnerMatch({ vault, address }: { vault: VaultRead; address: string | null }) {
   // A passkey-owned vault is answered the same way with or without a wallet: no browser
   // wallet can be its owner, so asking the reader to connect one would send them nowhere.
   if (!address && vault.ownerKind === 'smart-account')
     return (
-      <div className="flex items-start gap-2 text-sm text-foreground">
-        <ShieldAlert size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
+      <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
+        <ShieldAlert size={20} className="mt-[3px] shrink-0 text-warn" aria-hidden="true" />
         <p>
-          The owner is a passkey smart account, <Mono>{vault.owner}</Mono>, whose calls are signed by a device passkey rather than a
-          wallet. Its controls live on{' '}
-          <Link to="/stellar" className="font-semibold text-accent underline underline-offset-2">
-            the Stellar passkey page
+          The owner, <Mono>{vault.owner}</Mono>, signs with a fingerprint, a face or a device code (a passkey), not with a wallet. Its
+          controls are on{' '}
+          <Link to="/stellar" className={LINK}>
+            the Stellar page
           </Link>
           . No controls are offered here.
         </p>
@@ -30,20 +31,20 @@ export default function OwnerMatch({ vault, address }: { vault: VaultRead; addre
 
   if (!address)
     return (
-      <p className="text-sm text-foreground/70">
+      <p className={SAY}>
         Connect a Stellar wallet above to see whether you own this vault. Reading it needs no wallet.
       </p>
     )
 
   if (vault.ownerKind === 'smart-account')
     return (
-      <div className="flex items-start gap-2 text-sm text-foreground">
-        <ShieldAlert size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
+      <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
+        <ShieldAlert size={20} className="mt-[3px] shrink-0 text-warn" aria-hidden="true" />
         <p>
-          Connected account <Mono>{address}</Mono> is NOT the owner. The owner is a passkey smart account,{' '}
-          <Mono>{vault.owner}</Mono>, whose calls are signed by a device passkey rather than a wallet. Its controls live on{' '}
-          <Link to="/stellar" className="font-semibold text-accent underline underline-offset-2">
-            the Stellar passkey page
+          The connected account <Mono>{address}</Mono> is NOT the owner. The owner, <Mono>{vault.owner}</Mono>, signs with a fingerprint,
+          a face or a device code (a passkey), not with a wallet. Its controls are on{' '}
+          <Link to="/stellar" className={LINK}>
+            the Stellar page
           </Link>
           . No controls are offered here.
         </p>
@@ -52,20 +53,20 @@ export default function OwnerMatch({ vault, address }: { vault: VaultRead; addre
 
   if (address === vault.owner)
     return (
-      <div className="flex items-start gap-2 text-sm text-foreground">
-        <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" />
+      <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
+        <CheckCircle2 size={20} className="mt-[3px] shrink-0 text-ok" aria-hidden="true" />
         <p>
-          Connected account <Mono>{address}</Mono> IS the owner of this vault.
+          The connected account <Mono>{address}</Mono> IS the owner of this vault.
         </p>
       </div>
     )
 
   return (
-    <div className="flex items-start gap-2 text-sm text-foreground">
-      <ShieldAlert size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+    <div className="flex max-w-[75ch] items-start gap-3 text-body text-foreground">
+      <ShieldAlert size={20} className="mt-[3px] shrink-0 text-danger" aria-hidden="true" />
       <p>
-        Connected account <Mono>{address}</Mono> is NOT the owner (owner is <Mono>{vault.owner}</Mono>). Owner controls are hidden. To
-        act on this vault, pick the owner account inside your wallet and connect again.
+        The connected account <Mono>{address}</Mono> is NOT the owner (the owner is <Mono>{vault.owner}</Mono>). The owner's controls are hidden. To
+        use this vault, pick the owner account inside your wallet and connect again.
       </p>
     </div>
   )

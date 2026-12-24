@@ -16,5 +16,3 @@ export const sentence = (t: string) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${
 
 /** An Algorand address short enough for a button: ABCD...WXYZ. */
 export const shortAddress = (a: string) => (a.length > 12 ? `${a.slice(0, 4)}...${a.slice(-4)}` : a)
-
-export const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1]

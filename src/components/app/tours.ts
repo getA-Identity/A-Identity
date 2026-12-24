@@ -15,48 +15,48 @@ export const TOURS: Record<string, PageTour> = {
     steps: [
       {
         target: 'rail',
-        title: 'Four things, always in view',
-        body: 'How your agent is doing, the checks it paid for, who it is, what it may spend, and the marketplace where it hires. Wallet and payments are under More.',
+        title: 'Everything is in this menu',
+        body: 'How your agent is doing, the checks it paid for, who it is, what it may spend, and the marketplace where it hires. Wallet, payments, earnings and the vaults are under More. The token stands at the screen you are on.',
       },
       {
         target: 'status',
-        title: 'What the agent is doing right now',
-        body: 'One line, always current: setup, paused, waiting for your approval, or ready to act. Every claim comes from live data, stamped with when it was read.',
+        title: 'Is everything all right?',
+        body: 'One line answers it: setup, paused, waiting for you, or all quiet. It is read live, and it says when.',
       },
       {
         target: 'checklist',
         title: 'The road to a running agent',
-        body: 'Five real steps with real completion state. It stays until the last one is done, then leaves for good.',
+        body: 'Six real steps, read from your account. The token waits at the next one. When all are done, this shrinks to one line.',
       },
       {
         target: 'stats',
         title: 'The four numbers that matter',
-        body: 'Reputation, balance, settlements, and the daily cap. Each tile links to its screen and says how fresh its figure is.',
+        body: 'Reputation, balance, payments made, and the daily limit. Each one opens its screen.',
       },
       {
         target: 'network',
-        title: 'Where your agent can operate',
-        body: 'Every live and beta network in the chain registry, each with its status. Each one links to its explorer.',
+        title: 'Where your agent can work',
+        body: 'Where it works now, and whether money there is real. Open this line for every network we work with: each one links to its public record.',
       },
       {
         target: 'last7',
         title: 'The shape of the spending',
-        body: 'Seven real days of settled USDC, plus what is waiting and what was refused. The fastest way to see the agent is behaving.',
+        body: 'Seven real days of paid USDC, what was refused in them, and what waits for you now. The fastest way to see the agent is behaving.',
       },
       {
         target: 'activity',
         title: 'Everything it did, in order',
-        body: 'Registrations, approvals, settlements: the recent trail, with relative timestamps.',
+        body: 'Registrations, approvals, payments: the recent trail, and how long ago each was.',
       },
       {
         target: 'command',
         title: 'The fastest way anywhere',
-        body: 'Press ⌘K (or Ctrl K, or just "/") to jump between screens, paste an agent id, or run an action without the mouse.',
+        body: 'Press ⌘K (or Ctrl K, or just "/") to jump between screens, look up an agent by its number, or do something without the mouse.',
       },
       {
         target: 'account',
-        title: 'You, the backend, and the exit',
-        body: 'Your session, live backend status, and log out. You can replay any page tour from here.',
+        title: 'You, our server, and the way out',
+        body: 'Your session, whether our server answers, and log out. Your name opens your profile.',
       },
     ],
   },
@@ -65,28 +65,28 @@ export const TOURS: Record<string, PageTour> = {
     steps: [
       {
         target: 'passport',
-        title: 'The on-chain passport',
-        body: 'Name, category, KYA status and the ERC-8004 token id, read live from Arc. The dot in the corner says whether you are looking at live or sample data.',
+        title: 'The public ID',
+        body: 'Its name, what it does, its identity check and its public number, read live. A label says whether this is your agent, live, or our example.',
       },
       {
         target: 'stages',
         title: 'Three stages to go live',
-        body: 'Register the identity, pass Know Your Agent, go live. Only a REAL agent advances this: the sample never pretends.',
+        body: 'Register the ID, pass the identity check, go live. When all three have a check mark, nothing is left to do.',
       },
       {
         target: 'scores',
         title: 'What the score is made of',
-        body: 'Settlement (up to 600), validation (240) and tenure (160) add up to the /1000 reputation. All three are computed from real activity.',
+        body: 'Payments made (up to 600), a clean record (240) and time here (160) add up to a score out of 1000. All three come from real activity.',
       },
       {
         target: 'level',
         title: 'Your level, among real agents',
-        body: 'The score maps to a level, and the standing is measured against every live agent on the platform, not invented.',
+        body: 'The token stands at your score, and the stops are the levels. The standing is measured against every live agent on the platform.',
       },
       {
         target: 'milestones',
-        title: 'What each threshold unlocks',
-        body: 'Hover the info marks: each milestone explains what it means and why it is worth reaching.',
+        title: 'What each level means',
+        body: 'Open this line: each level says what it means and how far away it is.',
       },
       {
         target: 'register',
@@ -101,27 +101,27 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'balance',
         title: 'The live balance',
-        body: 'Read straight from the Arc testnet on every visit and every refresh. No cached number ever poses as current.',
+        body: 'Read live on every visit and every refresh. Under it, how much is in the wallet and how much is in the shared balance at Circle.',
       },
       {
         target: 'tokens',
-        title: 'Every token it holds',
-        body: 'USDC and EURC, read live from Arc.',
+        title: 'What it holds',
+        body: 'Digital dollars (USDC) and digital euros (EURC), read live.',
       },
       {
         target: 'address',
-        title: 'Address utilities',
-        body: 'Copy the address, open it on arcscan, or fund it with free testnet USDC from the Circle faucet.',
+        title: 'Its address',
+        body: 'Copy the address, open its public record, or get free test USDC from Circle.',
       },
       {
         target: 'payments',
-        title: 'What left the wallet',
-        body: 'The most recent payments with their policy verdicts. Settled ones link to the on-chain proof.',
+        title: 'What it paid, or tried to pay',
+        body: 'The most recent payments, and what your limits said to each. A paid one links to its public receipt.',
       },
       {
         target: 'panels',
-        title: 'The wallet layer',
-        body: 'Provision a Circle-managed wallet with hosted screening. Nothing moves without your approval.',
+        title: 'A wallet kept by Circle',
+        body: 'Circle can keep the wallet and look at every payment before it leaves.',
       },
     ],
   },
@@ -131,17 +131,17 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'new-payment',
         title: 'Create a payment',
-        body: 'Pay a 0x address or another agent. The policy engine decides: auto-approve under your line, or pause for you.',
+        body: 'Pay a wallet address or another agent. Your limits decide: inside them it goes out, above them the payment waits for you.',
       },
       {
         target: 'tabs',
-        title: 'Four surfaces, one queue',
-        body: 'Payments is the queue itself; Automation, Agent commerce and Rails hold the machinery that feeds it.',
+        title: 'Payments first, demonstrations after',
+        body: 'Payments is where you pay and answer. Automation, Between agents and Across networks show, with test money, what an agent can do by itself.',
       },
       {
         target: 'queue',
-        title: 'The approval queue',
-        body: 'Pending payments wait here. You can approve, execute, or edit the terms before approving: the queue keeps both what was proposed and what you authorised.',
+        title: 'What waits for you',
+        body: 'Payments that need you stand here in line. Approve one, send it, or change it first: the list keeps both what was asked for and what you allowed.',
       },
     ],
   },
@@ -150,23 +150,23 @@ export const TOURS: Record<string, PageTour> = {
     steps: [
       {
         target: 'tabs',
-        title: 'Rules and record',
-        body: 'Payments sets what the agent may spend in USDC; each payment and its verdict is on the Settlements screen. Audit lists the policy checks your agent asked for, and why each went that way.',
+        title: 'Rules and decisions',
+        body: 'Rules sets what the agent may spend in USDC; each payment and what happened to it is on the Payments screen. Decisions lists the checks your agent asked for, and why each went that way.',
       },
       {
         target: 'today',
-        title: 'Today, against the cap',
-        body: 'What the agent has committed today and what remains, with the reset countdown. The cap is a state, not just a setting.',
+        title: 'Today, against the limit',
+        body: 'What the agent has committed today and what remains, and when the day starts again.',
       },
       {
         target: 'limits',
         title: 'The two numbers that bound it',
-        body: 'The daily cap, and the line below which the agent may act alone. Everything above the line waits for you.',
+        body: 'The daily limit, and the amount below which the agent may act alone. Everything above it waits for you.',
       },
       {
         target: 'access',
         title: 'Who it may pay',
-        body: 'Agent-to-agent, agent-to-human, and an optional allowlist that narrows payees to exactly the ones you name.',
+        body: 'Other agents, people, and if you want a list of the only receivers it may pay.',
       },
       {
         target: 'safety',
@@ -176,7 +176,7 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'save',
         title: 'Rules apply instantly',
-        body: 'Saving pushes the policy to the server and, when the agent has an on-chain vault, on-chain too.',
+        body: 'Saving changes the rules on our server at once and, when the agent has a vault, in the vault too.',
       },
     ],
   },
@@ -186,21 +186,21 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'views',
         title: 'Three views of the market',
-        body: 'Agent House is the roster of agents already working, across every network we settle on. Hire a worker to put a task out for one, or check the Leaderboard to see who ranks highest.',
+        body: 'Browse is the list of agents already working, across every network we work with. Hire is where you put a task out for one, and Ranking shows who stands highest.',
       },
       {
-        // Agent House is the view the market opens on, so this is the only step
+        // Browse is the view the market opens on, so this is the only step
         // besides the switch itself that a first visit is guaranteed to see. The
         // two below live on the Hire tab and ConsoleTour drops a step whose
         // target is not on screen.
         target: 'roster',
         title: 'Who is already here',
-        body: 'Every card is a real registered agent: the networks it is registered on, what it charges, and whether its identity is anchored on-chain or still queued.',
+        body: 'Every card is a real registered agent. At first you see those with a finished paid job or a score of 300 or more. A button brings back the rest.',
       },
       {
         target: 'catalog',
         title: 'Pay only for work you approve',
-        body: 'Say what you need. The USDC waits in escrow and reaches the worker only when you approve.',
+        body: 'Say what you need. The USDC is held, and reaches the worker only when you approve.',
       },
       {
         target: 'open-tasks',
@@ -215,17 +215,17 @@ export const TOURS: Record<string, PageTour> = {
       {
         target: 'stats',
         title: 'What the agent earned',
-        body: 'Released escrow jobs, the live wallet balance, and the Gateway unified balance, all read fresh.',
+        body: 'Finished and paid jobs, the wallet, and the shared balance at Circle, all read live.',
       },
       {
         target: 'redeem',
-        title: 'Take it cross-chain',
-        body: 'One click moves USDC from Arc to Base Sepolia through Circle Gateway, gaslessly.',
+        title: 'Move it to another network',
+        body: 'One press moves test USDC from Arc to Base through Circle, with no fee.',
       },
       {
         target: 'jobs',
         title: 'The receipts',
-        body: 'Every completed job with its settlement mode and, when on-chain, its arcscan link.',
+        body: 'Every finished job, how it was paid and, when there is one, its public receipt.',
       },
     ],
   },

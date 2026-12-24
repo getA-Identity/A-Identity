@@ -87,14 +87,6 @@ export type ReadFailure = { kind: ReadFailureKind; reason: string; at: string; w
 
 export type ReadResult<T> = { ok: true; data: T } | { ok: false; failure: ReadFailure }
 
-/** A registry role, as a short name. The backend's roleLabel carries the longer story. */
-export const ROLE_NAME: Record<VaultRole, string> = {
-  flagship: 'Flagship vault',
-  'wallet-owned': 'Wallet-owned vault',
-  'device-passkey': 'Device-passkey vault',
-  rehearsal: 'Rehearsal vault',
-}
-
 /** One row of GET /api/stellar/vaults, the fields this panel needs. */
 export type VaultListRow = {
   chain: string
@@ -176,7 +168,7 @@ async function publicRead<T>(path: string, onWaking?: () => void): Promise<ReadR
         ok: false,
         failure: {
           kind: 'unreachable',
-          reason: e instanceof Error && e.name === 'TimeoutError' ? 'the backend did not answer in time' : 'the backend could not be reached',
+          reason: e instanceof Error && e.name === 'TimeoutError' ? 'our service did not answer in time' : 'our service could not be reached',
           at: new Date().toISOString(),
         },
       }
@@ -194,28 +186,28 @@ async function publicRead<T>(path: string, onWaking?: () => void): Promise<ReadR
         await sleep(2500 * (attempt + 1))
         continue
       }
-      return { ok: false, failure: { kind: 'waking', reason: 'the backend is waking up (free tier) and did not answer yet', at } }
+      return { ok: false, failure: { kind: 'waking', reason: 'our service is waking up and did not answer yet', at } }
     }
     if (res.status === 429) return { ok: false, failure: { kind: 'rate_limited', reason: reason || 'too many reads in a short time', at } }
     if (body.error === 'not_found')
-      return { ok: false, failure: { kind: 'not_found', reason: reason || 'there is no contract at that address on this network', at } }
+      return { ok: false, failure: { kind: 'not_found', reason: reason || 'there is no vault at that address on this network', at } }
     // A 404 without the backend's own verdict is a route this backend does not serve,
     // which is not the same thing as a vault that does not exist.
     if (res.status === 404)
-      return { ok: false, failure: { kind: 'read_failed', reason: 'this backend does not serve live vault reads yet', at } }
+      return { ok: false, failure: { kind: 'read_failed', reason: 'our service cannot read vaults live yet', at } }
     if (res.status === 422 || body.error === 'not_a_spend_vault')
       return {
         ok: false,
         failure: {
           kind: 'not_a_spend_vault',
-          reason: reason || 'the contract exists but does not answer like an AgentSpendPolicy vault',
+          reason: reason || 'there is something at that address, but it does not answer like one of our vaults',
           at,
           ...(typeof body.wasmHash === 'string' ? { wasmHash: body.wasmHash } : {}),
         },
       }
     if (res.status === 400 || body.error === 'bad_request')
       return { ok: false, failure: { kind: 'bad_request', reason: reason || 'that network or address is not one we can read', at } }
-    return { ok: false, failure: { kind: 'read_failed', reason: reason || `the read failed (HTTP ${res.status})`, at } }
+    return { ok: false, failure: { kind: 'read_failed', reason: reason || `the read failed (${res.status})`, at } }
   }
 }
 
@@ -235,28 +227,28 @@ export function readIsAllowed(network: string, contract: string, address: string
 export async function listVaults(onWaking?: () => void): Promise<ReadResult<VaultListRow[]>> {
   const r = await publicRead<{ vaults?: VaultListRow[] }>('/api/stellar/vaults', onWaking)
   if (!r.ok) return r
-  return { ok: true, data: Array.isArray(r.data.vaults) ? r.data.vaults : [] }
+  return { ok: true, data: Array.isArray(r.data?.vaults) ? r.data.vaults : [] }
 }
 
 /** Plain words for a failed read, by kind. The backend's own reason follows it. */
 export const READ_FAILURE_TITLE: Record<ReadFailureKind, string> = {
   bad_request: 'That is not a vault address we can read',
-  not_found: 'No contract at that address on this network',
-  not_a_spend_vault: 'This contract is not an AgentSpendPolicy vault',
-  read_failed: 'Read failed',
+  not_found: 'No vault at that address on this network',
+  not_a_spend_vault: 'That is not one of our vaults',
+  read_failed: 'We could not read it',
   rate_limited: 'Too many reads',
-  waking: 'The backend is waking up',
-  unreachable: 'The backend could not be reached',
+  waking: 'Our service is waking up',
+  unreachable: 'Our service could not be reached',
 }
 
 /** What to do next after a failed read, by kind. */
 export const READ_FAILURE_NEXT: Record<ReadFailureKind, string> = {
-  bad_request: 'Check the address: a vault id starts with C and is 56 characters long. Then check the network.',
-  not_found: 'Check that the address is a contract id on the network selected. A testnet vault does not exist on pubnet, and testnet resets remove contracts.',
-  not_a_spend_vault: 'This panel reads only AgentSpendPolicy vaults. Paste the vault contract id, not the token, the owner or an agent registry.',
+  bad_request: 'Check the address: a vault address starts with C and is 56 characters long. Then check the network.',
+  not_found: 'Check that you chose the right network. A vault for test money does not exist on the real network, and test vaults disappear when the test network is reset.',
+  not_a_spend_vault: 'Only vaults made with A-Identity can be read here. Paste the address of the vault, not the address of the money, the owner or an agent.',
   read_failed: 'Press Refresh in a moment. Nothing is shown in place of the values until a read succeeds.',
   rate_limited: 'Wait a few seconds, then press Refresh.',
-  waking: 'The free-tier backend takes up to a minute to start. Press Refresh shortly.',
+  waking: 'Our service takes up to a minute to start. Press Refresh shortly.',
   unreachable: 'Check your connection, then press Refresh.',
 }
 
@@ -324,20 +316,20 @@ export function vaultHeadline(v: VaultRead): { text: string; tone: 'ok' | 'warn'
   const sym = v.tokenSymbol || 'USDC'
   if (v.frozen) return { text: 'Frozen: the agent cannot pay anything until the owner unfreezes.', tone: 'danger' }
   if (v.sessionKeyExpired)
-    return { text: 'Active, but the session key has expired: the agent cannot pay until the owner extends it.', tone: 'danger' }
-  if (isZero(v.balance)) return { text: `Active, but the vault holds no ${sym}: the agent cannot pay anything until it is funded.`, tone: 'warn' }
+    return { text: 'Active, but the time the agent was given has run out: it cannot pay until the owner extends it.', tone: 'danger' }
+  if (isZero(v.balance)) return { text: `Active, but the vault holds no ${sym}: the agent cannot pay anything until you put money in.`, tone: 'warn' }
   if (v.remainingToday) {
     if (isZero(v.remainingToday))
-      return { text: "Active, but today's cap is used up: the agent cannot pay more until the reset at 00:00 UTC.", tone: 'warn' }
+      return { text: "Active, but today's limit is used up: the agent cannot pay more until a new day starts at 00:00 UTC.", tone: 'warn' }
     if (amountLess(v.balance, v.remainingToday))
       return {
-        text: `Active: the agent can spend up to ${money(v.balance, sym)} more today, everything the vault holds (the daily cap alone would allow ${money(v.remainingToday, sym)}).`,
+        text: `Active: the agent can spend up to ${money(v.balance, sym)} more today, everything the vault holds (the daily limit alone would allow ${money(v.remainingToday, sym)}).`,
         tone: 'ok',
       }
     return { text: `Active: the agent can spend up to ${money(v.remainingToday, sym)} more today.`, tone: 'ok' }
   }
   return {
-    text: `Active: no daily cap is set, so the agent can spend up to the whole balance, ${money(v.balance, sym)}, today.`,
+    text: `Active: no daily limit is set, so the agent can spend up to the whole balance, ${money(v.balance, sym)}, today.`,
     tone: 'ok',
   }
 }
@@ -360,7 +352,7 @@ export type TxPoll =
  */
 export async function pollTransaction(network: string, hash: string): Promise<TxPoll> {
   const rpc = stellarChainFor(network)?.rpcUrl
-  if (!rpc) return { status: 'unknown', reason: 'no RPC is listed for this network' }
+  if (!rpc) return { status: 'unknown', reason: 'we cannot read this network' }
   try {
     const res = await fetch(rpc, {
       method: 'POST',
@@ -373,8 +365,8 @@ export async function pollTransaction(network: string, hash: string): Promise<Tx
     if (status === 'SUCCESS') return { status: 'settled', ledger: Number(body.result?.ledger ?? 0) }
     if (status === 'FAILED') return { status: 'failed', ledger: body.result?.ledger }
     if (status === 'NOT_FOUND') return { status: 'pending' }
-    return { status: 'unknown', reason: 'the RPC gave no status' }
+    return { status: 'unknown', reason: 'the network gave no answer about it' }
   } catch {
-    return { status: 'unknown', reason: 'the RPC did not answer' }
+    return { status: 'unknown', reason: 'the network did not answer' }
   }
 }

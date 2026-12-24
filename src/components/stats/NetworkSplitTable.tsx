@@ -1,16 +1,14 @@
-import { useId } from 'react'
-import { ArrowUpRight } from 'lucide-react'
 import { SPLIT_RAILS, type NetworkSplit, type SplitCell, type SplitSide } from '../../lib/settlement-networks'
+import { OutLink } from '../proof/parts'
+import { Tag } from '../site/Tag'
 import { int, usdFixed } from './format'
 
 /**
  * The Circle Gateway and EIP-3009 facilitator logs split by network, as one compact table.
  *
- * The tiles above print each log's own count and payer split, which is all a reader could
- * quote before: a deliverable wrote "9 internal / 7 external payments across supported
- * networks" and had to hedge on where each external payment settled. Each row here is one
- * network from the registry, Arc Mainnet first, and each rail keeps its own two columns, so
- * the page answers that question itself without adding one log's payments to the other's.
+ * Each row is one network from the registry, Arc Mainnet first, and each rail keeps its own two
+ * columns, so a reader can see where every external payment settled without one log's payments
+ * being added to the other's.
  *
  * Rendered only when the backend sent a split (see readNetworkSplit). A log the backend
  * could not read prints "not read" in its columns, never a zero it did not count.
@@ -18,39 +16,15 @@ import { int, usdFixed } from './format'
 
 const SPLIT_JSON = 'https://a-identity.xyz/api/proof/rails'
 
-function Tag({ children, tone }: { children: string; tone?: 'warn' }) {
-  return (
-    <span
-      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-        tone === 'warn' ? 'bg-warn/10 text-warn' : 'bg-foreground/[0.06] text-foreground/55'
-      }`}
-    >
-      {children}
-    </span>
-  )
-}
-
 function SideCell({ side, readable, divider }: { side: SplitSide | undefined; readable: boolean; divider: boolean }) {
-  const base = `px-3 py-2.5 text-right align-top tabular-nums${divider ? ' border-l border-border' : ''}`
-  if (!readable) {
-    return (
-      <td className={base}>
-        <span className="text-[11px] text-foreground/40">not read</span>
-      </td>
-    )
-  }
-  if (!side || side.count === null) {
-    return (
-      <td className={base}>
-        <span className="text-foreground/30">-</span>
-      </td>
-    )
-  }
-  if (side.count === 0) return <td className={`${base} font-mono text-foreground/35`}>0</td>
+  const base = `px-3 py-3 text-right align-top tabular-nums${divider ? ' border-l border-border' : ''}`
+  if (!readable) return <td className={`${base} text-foreground/75`}>not read</td>
+  if (!side || side.count === null) return <td className={`${base} text-foreground/75`}>-</td>
+  if (side.count === 0) return <td className={`${base} text-foreground/75`}>0</td>
   return (
     <td className={base}>
-      <span className="block font-mono font-semibold text-foreground">{int(side.count)}</span>
-      {side.usd !== null && <span className="block font-mono text-[11px] text-foreground/50">{usdFixed(side.usd, 4)}</span>}
+      <span className="block font-semibold text-foreground">{int(side.count)}</span>
+      {side.usd !== null && <span className="block text-small text-foreground/75">{usdFixed(side.usd, 4)}</span>}
     </td>
   )
 }
@@ -65,16 +39,12 @@ function RailCells({ cell, readable }: { cell: SplitCell | null; readable: boole
 }
 
 export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
-  const headingId = useId()
   const unread = SPLIT_RAILS.filter((rail) => !split.logs[rail].readable)
   const readAt = split.asOf && Number.isFinite(Date.parse(split.asOf)) ? new Date(split.asOf) : null
   return (
-    <div className="mt-8">
-      <h3 id={headingId} className="text-base font-bold tracking-tight text-foreground">
-        Circle Gateway and our facilitator, by network
-      </h3>
-      <p className="mt-2 max-w-[75ch] text-sm leading-relaxed text-foreground/55">
-        The Circle Gateway and EIP-3009 facilitator logs above, split by the network each payment settled on.
+    <div>
+      <p>
+        The Circle Gateway and EIP-3009 facilitator logs, split by the network each payment settled on.
         Internal is a payment from one of our own buyer wallets and external one from a wallet we do not control:
         a payer is internal when it is on either rail&apos;s published list of our own wallets.
         /api/arc/season starts from the same list and also reads as internal the other wallets of ours its
@@ -83,15 +53,16 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
       </p>
 
       {split.rows.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/55">
+        <p className="mt-4">
           Neither log holds a settled payment yet, so there is no network to list.
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-border bg-card">
-          <table aria-labelledby={headingId} className="w-full min-w-[36rem] text-left text-[13px]">
-            <thead className="bg-foreground/[0.03] text-[11px] uppercase tracking-wide text-foreground/50">
+        <div className="proof-scroll mt-5" tabIndex={0} role="region" aria-label="Payments by network and log">
+          <table className="w-full min-w-[34rem] text-left text-small leading-snug">
+            <caption className="sr-only">Circle Gateway and our facilitator, by network</caption>
+            <thead className="border-b border-border text-foreground/75">
               <tr>
-                <th scope="col" rowSpan={2} className="px-3 py-2 align-bottom font-semibold">
+                <th scope="col" rowSpan={2} className="py-2 pr-3 align-bottom font-medium">
                   Network
                 </th>
                 {SPLIT_RAILS.map((rail) => (
@@ -99,7 +70,7 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
                     key={rail}
                     scope="colgroup"
                     colSpan={2}
-                    className="border-l border-border px-3 pb-1 pt-2 text-center font-semibold"
+                    className="border-l border-border px-3 pb-1 pt-2 text-center font-medium"
                   >
                     {split.logs[rail].label}
                   </th>
@@ -114,14 +85,14 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
             <tbody className="divide-y divide-border">
               {split.rows.map((row) => (
                 <tr key={row.caip2 || 'not-recorded'}>
-                  <th scope="row" className="px-3 py-2.5 align-top font-normal">
+                  <th scope="row" className="py-3 pr-3 align-top font-normal">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span className="font-semibold text-foreground">{row.name}</span>
-                      {row.testnet && <Tag tone="warn">testnet</Tag>}
+                      {row.testnet && <Tag tone="careful">testnet</Tag>}
                       {row.chain === null && <Tag>not in the registry</Tag>}
                     </span>
                     {row.caip2 && row.caip2 !== row.name && (
-                      <span className="mt-0.5 block font-mono text-[11px] text-foreground/45">{row.caip2}</span>
+                      <span className="mt-0.5 block font-mono text-tiny text-foreground/75">{row.caip2}</span>
                     )}
                   </th>
                   {SPLIT_RAILS.map((rail) => (
@@ -130,9 +101,9 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
                 </tr>
               ))}
             </tbody>
-            <tfoot className="border-t border-border bg-foreground/[0.03]">
+            <tfoot className="border-t-2 border-foreground/25">
               <tr>
-                <th scope="row" className="px-3 py-2.5 align-top font-semibold text-foreground">
+                <th scope="row" className="py-3 pr-3 align-top font-semibold text-foreground">
                   All networks
                 </th>
                 {SPLIT_RAILS.map((rail) => (
@@ -145,21 +116,14 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
       )}
 
       {unread.map((rail) => (
-        <p key={rail} className="mt-2 text-xs leading-relaxed text-warn">
+        <p key={rail} className="mt-3 text-small text-warn">
           The {split.logs[rail].label} log did not answer on this read, so its columns say not read rather than zero.
         </p>
       ))}
-      <p className="mt-2 max-w-[75ch] text-xs leading-relaxed text-foreground/45">
+      <p className="mt-4 text-small">
         {readAt ? `Counted from both logs at ${readAt.toLocaleTimeString('en-US')}, ` : 'Counted from both logs, '}
         each over the rows its log retains. The same split as JSON:{' '}
-        <a
-          href={SPLIT_JSON}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 font-semibold text-accent underline-offset-4 hover:underline"
-        >
-          /api/proof/rails <ArrowUpRight size={12} />
-        </a>
+        <OutLink href={SPLIT_JSON}>/api/proof/rails</OutLink>
       </p>
     </div>
   )
@@ -168,10 +132,10 @@ export function NetworkSplitTable({ split }: { split: NetworkSplit }) {
 function RailHeads() {
   return (
     <>
-      <th scope="col" className="border-l border-border px-3 pb-2 pt-1 text-right font-semibold">
+      <th scope="col" className="border-l border-border px-3 pb-2 pt-1 text-right font-medium">
         Internal
       </th>
-      <th scope="col" className="px-3 pb-2 pt-1 text-right font-semibold">
+      <th scope="col" className="px-3 pb-2 pt-1 text-right font-medium">
         External
       </th>
     </>

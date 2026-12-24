@@ -1,63 +1,68 @@
-import type { ReactNode } from 'react'
+import { useContext, useLayoutEffect, type ReactNode } from 'react'
 import { cn } from '../../lib/utils'
-import { useConsoleAmbient } from './consoleAmbient'
+import { type Tone } from '../site/Band'
+import { Rail } from '../site/Rail'
+import { ConsoleTone } from './consoleTone'
 
 /**
- * The console's single page shell.
+ * The page every console screen stands in: a coloured head with the title, standing on the
+ * rail, and the blocks under it.
  *
- * The measure lives here: every page runs in one centered column so the frame
- * never shifts between screens. `width` only chooses how wide the BODY runs
- * inside it ('full' for dashboards and grids, 'form' for reading and editing).
+ * The frame lives here (.console-frame in console.css), so the left edge, the right edge and the
+ * rail are in the same place on every screen. The head runs up behind the top bar, and its ground
+ * says what the screen is for, with the same meaning as on the public site: lilac where something
+ * is checked or watched, ink for records, violet where you decide, sand for things about you.
  *
- * The head and the body's direct children are the console's animation "rows":
- * the screen-transition stagger in console.css targets `.console-page-head` and
- * `.console-page-body > *`, so a page gets its entrance choreography for free
- * by keeping its top-level blocks as direct children.
+ * `width` only chooses how wide the BODY runs: 'full' for figures and lists, 'form' for reading
+ * and filling in (columns 1 to 8).
  *
- * `ambient` asks the SHELL to draw the cursor-reactive dot field behind the
- * whole content pane. Every console page opts in, so the Overview look carries
- * through the whole app; dense data always sits on bg-card surfaces above it.
- * The shell owns the layer because it has to run edge to edge, wider than this
- * page's column, and stay put while the page scrolls over it.
+ * `actions` stands at the right end of the head. A thing that should stand ON the rail (the owl
+ * on the overview) goes into `prop`.
+ *
+ * The head and the direct children of the body are the rows console.css moves when a screen
+ * opens, so keep a page's blocks as direct children. The body puts one distance between them.
  */
 export default function AppPage({
   title,
   description,
   actions,
+  prop,
+  tone = 'lilac',
   width = 'full',
-  ambient = false,
   children,
 }: {
   title: ReactNode
   description?: ReactNode
-  /** Right-hand side of the header row: a status pill, a primary action. */
+  /** Right-hand side of the head: a status, a primary action. */
   actions?: ReactNode
+  /** One thing standing on the rail at the right end. */
+  prop?: ReactNode
+  tone?: Tone
   width?: 'full' | 'form'
-  /** Cursor-reactive dot layer behind the pane (Overview-style hero surfaces). */
-  ambient?: boolean
   children: ReactNode
 }) {
-  useConsoleAmbient(ambient)
+  // Before the first paint, so the bar never shows dark words on a dark head.
+  const tell = useContext(ConsoleTone)
+  useLayoutEffect(() => tell(tone), [tell, tone])
+
   return (
-    <div className="relative mx-auto w-full max-w-[920px]">
-      <header className="console-page-head relative flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 max-w-2xl">
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          {description && <p className="mt-1 text-sm text-foreground/70">{description}</p>}
+    <div className="relative w-full">
+      <header className={cn('console-page-head tone', `tone-${tone}`)}>
+        <div className="console-frame">
+          <div className={cn('console-head-in', prop && 'console-head-has-prop')}>
+            <div className="console-head-words">
+              <h1 className="text-section font-semibold [text-wrap:balance]">{title}</h1>
+              {description && <div className="mt-3 max-w-[62ch] text-body text-foreground/80 [text-wrap:pretty]">{description}</div>}
+            </div>
+            {actions && <div className="console-head-act">{actions}</div>}
+            {prop && <div className="console-head-prop">{prop}</div>}
+          </div>
         </div>
-        {actions && <div className="shrink-0">{actions}</div>}
+        <Rail height={16} className="relative z-[1]" />
       </header>
 
-      {/* The shell owns the gap under the header. `first-child:mt-0` lets each page keep
-          its own rhythm between blocks without the first one double-spacing. */}
-      <div
-        className={cn(
-          'console-page-body relative mt-6 [&>*:first-child]:mt-0',
-          width === 'form' && 'max-w-3xl',
-        )}
-      >
-        {children}
-      </div>
+      {/* The room under the rail belongs to this page, so the first block brings none of its own. */}
+      <div className={cn('console-page-body console-frame', width === 'form' && 'console-page-form')}>{children}</div>
     </div>
   )
 }

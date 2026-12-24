@@ -1,50 +1,43 @@
-import { useCallback, useEffect, useState } from 'react'
-import {
-  Check,
-  CreditCard,
-  Loader2,
-  Save,
-  Shield,
-  Snowflake,
-} from 'lucide-react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { ExternalLink, X } from 'lucide-react'
 import { authHeaders } from '../../store/auth'
 import AuditTrail from '../../components/app/permissions/AuditTrail'
 
-import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { apiFetch, readJson, explainError } from '../../lib/api'
-import { fetchPlatformAgents } from '../../lib/platformAgents'
+import { fetchPlatformAgents, noteRead } from '../../lib/platformAgents'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { short } from '../../lib/format'
+import { cn } from '../../lib/utils'
 import { useSelectedAgent } from '../../store/agent'
-import { useTabCarousel } from '../../hooks/useTabCarousel'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
-import { Skeleton } from '../../components/ui/skeleton'
+import AgentsUnread from '../../components/app/agent/AgentsUnread'
+import { usdc } from '../../components/app/money'
+import { EmptyState } from '../../components/site/EmptyState'
+import { Notice } from '../../components/site/Notice'
+import { Button } from '../../components/ui/button'
+import { DisplayHeading } from '../../components/ui/display'
 import { NumberField } from '../../components/ui/number-field'
+import { Panel } from '../../components/ui/panel'
+import { Skeleton } from '../../components/ui/skeleton'
+import LimitsStage from '../../components/app/permissions/LimitsStage'
 import PayeeAdder from '../../components/app/permissions/PayeeAdder'
 import { Row } from '../../components/app/permissions/ToggleRow'
 import PolicyTester from '../../components/app/permissions/PolicyTester'
 import VaultPanel from '../../components/app/permissions/VaultPanel'
 import CirclePolicyPanel from '../../components/app/permissions/CirclePolicyPanel'
+import { paneId, tabId, TabRow } from '../../components/app/settlements/TabRow'
 import { CHAIN_BY_ID } from '../../lib/chains'
 
-/** Payments is the USDC payment policy, governed by `permissions` and enforced by the
- *  on-chain vault. Audit is the record of the policy checks the agent asked for; a payment
- *  and its verdict are on the Settlements screen. */
+/** Rules is the USDC payment policy, governed by `permissions` and enforced by the server and,
+ *  where there is one, by the on-chain vault. Decisions is the record of the policy checks the
+ *  agent asked for; a payment and its verdict are on the Payments screen. */
 const TABS = [
-  {
-    id: 'payments',
-    label: 'Payments',
-    note: 'The USDC payment policy. Enforced by this server and by the on-chain vault on the chain the vault lives on.',
-  },
-  {
-    id: 'audit',
-    label: 'Audit',
-    note: 'Every policy check your agent asked for, why it went that way, and what happened next.',
-  },
+  { id: 'payments', label: 'Rules' },
+  { id: 'audit', label: 'Decisions' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
-const TAB_ORDER: readonly Tab[] = TABS.map((t) => t.id)
 
 type Permissions = {
   dailyCapUsd: number
@@ -79,7 +72,6 @@ const ARCSCAN_TX = `${CHAIN_BY_ID.arc.explorer}/tx/`
 
 export default function Permissions() {
   const [tab, setTab] = useState<Tab>('payments')
-  const { shown: shownTab, className: paneClass } = useTabCarousel(tab, TAB_ORDER)
   const [agents, setAgents] = useState<Agent[]>([])
   const agentId = useSelectedAgent((s) => s.agentId)
   const syncRoster = useSelectedAgent((s) => s.syncRoster)
@@ -87,6 +79,9 @@ export default function Permissions() {
   const [draft, setDraft] = useState<Permissions | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  /** The list of agents did not come back. That is not an account without one. */
+  const [unread, setUnread] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [vaultSync, setVaultSync] = useState<VaultSyncNote | null>(null)
@@ -98,33 +93,44 @@ export default function Permissions() {
     return () => clearInterval(t)
   }, [])
 
-  useEffect(() => {
-    ;(async () => {
-      try {
-        const data = await fetchPlatformAgents<Agent>()
-        setAgents(data.agents)
-        syncRoster(data.agents.map((a) => a.id), pickPrimaryAgent(data.agents)?.id)
-        if (!data.agents.length) setLoading(false)
-      } catch {
-        setError(BACKEND_UNREACHABLE)
-        setLoading(false)
-      }
-    })()
+  const loadAgents = useCallback(async () => {
+    try {
+      const data = await fetchPlatformAgents<Agent>()
+      setAgents(data.agents)
+      setUnread(false)
+      syncRoster(data.agents.map((a) => a.id), pickPrimaryAgent(data.agents)?.id)
+      if (!data.agents.length) setLoading(false)
+    } catch {
+      setUnread(true)
+      setLoading(false)
+    }
   }, [syncRoster])
+
+  useEffect(() => {
+    void loadAgents()
+  }, [loadAgents])
 
   // `isActive` guards setState so a late policy response for a previously-selected agent
   // can't overwrite the caps/limits now shown for a different one.
-  const loadPolicy = useCallback(async (id: string, isActive: () => boolean = () => true) => {
+  const loadPolicy = useCallback(async (id: string, isActive: () => boolean = () => true, keepDraft = false) => {
     try {
       const res = await apiFetch(`/api/agents/policy?agentId=${id}`)
       const p = (await res.json()) as Policy
+      // An error body is not a policy: say it could not be read instead of showing an empty page.
+      if (!res.ok || !p?.permissions || typeof p.spentTodayUsd !== 'number' || typeof p.remainingTodayUsd !== 'number') throw new Error('no policy')
       if (isActive()) {
+        noteRead('limits', true)
         setPolicy(p)
-        setDraft(p.permissions)
+        if (!keepDraft) setDraft(p.permissions)
         setError(null)
       }
     } catch {
-      if (isActive()) setError('Could not load the policy.')
+      if (isActive()) {
+        noteRead('limits', false)
+        setError('The rules of this agent could not be read. They still decide on every payment. Try again in a moment.')
+        // The rules of the agent chosen before must not stand under this one's name.
+        setPolicy((was) => (was?.agentId === id ? was : null))
+      }
     } finally {
       if (isActive()) setLoading(false)
     }
@@ -136,8 +142,18 @@ export default function Permissions() {
     return () => { active = false }
   }, [agentId, loadPolicy])
 
+  const retry = async () => {
+    setRetrying(true)
+    await loadAgents()
+    if (agentId) await loadPolicy(agentId)
+    setRetrying(false)
+  }
+
+  /** The rules on screen are still those of the agent chosen before this one. */
+  const switching = Boolean(policy && policy.agentId !== agentId)
+
   const save = async () => {
-    if (!draft || !agentId) return
+    if (!draft || !agentId || switching) return
     setSaving(true)
     setSaved(false)
     setVaultSync(null)
@@ -146,7 +162,7 @@ export default function Permissions() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ agentId, permissions: draft }),
-        onWaking: () => setError('Waking up the backend (free tier)...'),
+        onWaking: () => setError('Our server is waking up...'),
       })
       // Fail loudly instead of showing a false "saved": a guest (401) or a caller who
       // does not own this agent (403) is rejected by the backend, and the limits revert
@@ -165,7 +181,7 @@ export default function Permissions() {
       setSaved(true)
       setTimeout(() => setSaved(false), 2500)
     } catch {
-      setError('Save failed. The backend may be waking up; try again in a moment.')
+      setError('Save failed. Our server may be waking up; try again in a moment.')
     } finally {
       setSaving(false)
     }
@@ -182,299 +198,220 @@ export default function Permissions() {
     return `${h}h ${m}m`
   }
 
+  // The rules on screen against the ones the server keeps. Until they are saved they decide
+  // nothing, so the page says so for as long as it is true.
+  const unsaved = Boolean(policy && draft && JSON.stringify(policy.permissions) !== JSON.stringify(draft))
+  const fields = useId()
+
   return (
     <AppPage
-      ambient
-      width="form"
       title="Limits"
-      description="You are in control. Set what your agent can do, who it can pay, and how much it can spend per day. The policy engine enforces every rule here for real."
+      description="What your agent may do without asking you. The rules below decide on every payment it asks for."
+      tone="violet"
+      actions={agents.length > 0 ? <AgentSelect agents={agents} inline /> : undefined}
     >
-      {error && (
-        <div className="mt-6 rounded-2xl border border-warn/25 bg-warn/10 p-4 text-sm text-foreground/70">
-          {error}
+      {unread && !policy && <AgentsUnread busy={retrying} onRetry={retry} />}
+      {error && !policy && !unread && (
+        <Notice tone="careful" role="alert" action={<Button type="button" variant="secondary" onClick={retry} disabled={retrying}>{retrying ? 'Reading...' : 'Try again'}</Button>}>{error}</Notice>
+      )}
+
+      {loading && !error && !unread && (
+        <div aria-label="Loading the limits" className="grid gap-[inherit]">
+          <Skeleton className="h-[400px] w-full rounded-panel" />
+          <Skeleton className="h-14 w-60 rounded-panel" />
+          <Skeleton className="h-[260px] w-full rounded-panel" />
         </div>
       )}
 
-      {loading && !error && (
-        <div className="mt-4 space-y-4">
-          {/* Daily-spend card */}
-          <div className="rounded-2xl border border-border bg-card p-5">
-            <div className="flex items-center justify-between">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-3 w-28" />
-            </div>
-            <div className="mt-3 flex items-end justify-between">
-              <Skeleton className="h-7 w-28" />
-              <Skeleton className="h-3 w-20" />
-            </div>
-            <Skeleton className="mt-3 h-2 w-full rounded-full" />
-          </div>
-          {/* Spending limits (form rows) */}
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <Skeleton className="mb-4 h-4 w-32" />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Skeleton className="h-3 w-24" />
-                <Skeleton className="h-10 w-full rounded-xl" />
-              </div>
-              <div className="space-y-2">
-                <Skeleton className="h-3 w-32" />
-                <Skeleton className="h-10 w-full rounded-xl" />
-              </div>
-            </div>
-          </div>
-          {/* Access controls (toggle rows) */}
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <Skeleton className="mb-4 h-4 w-32" />
-            <div className="space-y-4">
-              {[0, 1].map((i) => (
-                <div key={i} className="flex items-center justify-between gap-4">
-                  <div className="min-w-0 space-y-2">
-                    <Skeleton className="h-4 w-44" />
-                    <Skeleton className="h-3 w-64" />
-                  </div>
-                  <Skeleton className="h-6 w-11 shrink-0 rounded-full" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!loading && !error && agents.length === 0 && (
-        <div className="mt-6 rounded-2xl border border-dashed border-foreground/15 bg-card p-8 text-center text-sm text-foreground/55">
-          No agents yet. Register one in Agent ID, then set its permissions here.
-        </div>
+      {!loading && !error && !unread && agents.length === 0 && (
+        <EmptyState
+          title="No agent to set limits for."
+          action={
+            <Button asChild>
+              <Link to="/app/agent-id">Register an agent</Link>
+            </Button>
+          }
+        >
+          Register one in Agent ID, then set what it may spend here.
+        </EmptyState>
       )}
 
       {policy && draft && (
         <>
-          {/* Agent selector */}
-          <AgentSelect agents={agents} className="mt-6" />
+          <LimitsStage
+            name={policy.name || 'your agent'}
+            cap={policy.permissions.dailyCapUsd}
+            auto={policy.permissions.autoApproveUnderUsd}
+            narrowed={!policy.permissions.agentToAgent || !policy.permissions.agentToHuman || policy.permissions.payeeAllowlist.length > 0}
+            frozen={policy.permissions.frozen}
+            spent={policy.spentTodayUsd}
+            left={policy.remainingTodayUsd}
+            resetsIn={untilReset(policy.resetsAt)}
+          />
 
-          {/* What the agent may pay, and the record of what was decided. */}
-          <div data-tour="tabs" className="mt-6 flex flex-wrap gap-1.5 border-b border-border pb-3" role="tablist" aria-label="Limits and audit">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                title={t.note}
-                onClick={() => setTab(t.id)}
-                aria-selected={tab === t.id}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors duration-[120ms] ${
-                  tab === t.id ? 'border-foreground/60 text-foreground' : 'border-transparent text-foreground/50 hover:text-foreground/80'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <TabRow tabs={TABS} active={tab} onSelect={setTab} label="Rules and decisions" name="limits" tour="tabs" />
 
-          <div className="cn-tab-clip">
-          <div className={paneClass}>
-          {shownTab === 'payments' && (
-          <>
-          {/* Daily limit status */}
-          <div data-tour="today" className="mt-4 rounded-2xl border border-border bg-card p-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <CreditCard size={16} className="text-usdc" />
-                Today's spending
-              </div>
-              <div className="text-xs text-foreground/45">
-                Resets at 00:00 UTC (in {untilReset(policy.resetsAt)})
-              </div>
-            </div>
-            <div className="mt-3 flex items-end justify-between">
-              <div className="text-2xl font-bold tracking-tight text-foreground">
-                ${policy.spentTodayUsd.toFixed(2)}
-                <span className="text-sm font-semibold text-foreground/40"> / ${policy.permissions.dailyCapUsd}</span>
-              </div>
-              <div className="text-xs font-semibold text-ok">
-                ${policy.remainingTodayUsd.toFixed(2)} left today
-              </div>
-            </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-foreground/8">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${Math.min(100, (policy.spentTodayUsd / Math.max(1, policy.permissions.dailyCapUsd)) * 100)}%`,
-                  background: policy.spentTodayUsd >= policy.permissions.dailyCapUsd ? 'var(--danger)' : 'var(--usdc)',
-                }}
-              />
-            </div>
-          </div>
+          <div id={paneId('limits', tab)} role="tabpanel" aria-labelledby={tabId('limits', tab)}>
+            {tab === 'payments' && (
+              <>
+                <div className="flex flex-col gap-4 sm:gap-6">
+                  <div className="grid gap-4 sm:gap-6 xl:grid-cols-12">
+                  <div className="grid gap-4 sm:gap-6 xl:col-span-7 xl:grid-rows-[auto_1fr]">
+                    <Panel data-tour="limits">
+                      <DisplayHeading size="title" as="h2">How much</DisplayHeading>
+                      <div className="mt-6 grid gap-6 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor={`${fields}-auto`} className="text-body font-medium">One payment, without asking</label>
+                          <Amount>
+                            <NumberField id={`${fields}-auto`} value={draft.autoApproveUnderUsd} onChange={(n) => set('autoApproveUnderUsd', n)} className="min-h-[52px] rounded-card pr-16 text-sub font-semibold" />
+                          </Amount>
+                          <p className="mt-2 text-small leading-snug text-pretty text-foreground/75">
+                            {draft.autoApproveUnderUsd > 0 ? `A payment above ${usdc(draft.autoApproveUnderUsd)} waits for you.` : 'Every payment waits for you.'}
+                          </p>
+                        </div>
+                        <div>
+                          <label htmlFor={`${fields}-cap`} className="text-body font-medium">All payments in one day</label>
+                          <Amount>
+                            <NumberField id={`${fields}-cap`} value={draft.dailyCapUsd} onChange={(n) => set('dailyCapUsd', n)} className="min-h-[52px] rounded-card pr-16 text-sub font-semibold" />
+                          </Amount>
+                          <p className="mt-2 text-small leading-snug text-foreground/75">
+                            A payment that would take the day past {usdc(draft.dailyCapUsd)} waits for you.
+                          </p>
+                        </div>
+                      </div>
+                    </Panel>
 
-          {/* Spending limits (editable) */}
-          <section data-tour="limits" className="mt-4 rounded-2xl border border-border bg-card p-6">
-            <h3 className="mb-4 font-semibold text-foreground">Spending limits</h3>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="daily-cap" className="text-xs font-semibold text-foreground/50">Daily cap (USD)</label>
-                <NumberField
-                  id="daily-cap"
-                  value={draft.dailyCapUsd}
-                  onChange={(n) => set('dailyCapUsd', n)}
-                  className="mt-1"
-                />
-                <p className="mt-1 text-[11px] text-foreground/45">Total the agent may commit per day. Resets 00:00 UTC.</p>
-              </div>
-              <div>
-                <label htmlFor="auto-approve" className="text-xs font-semibold text-foreground/50">Auto-approve under (USD)</label>
-                <NumberField
-                  id="auto-approve"
-                  value={draft.autoApproveUnderUsd}
-                  onChange={(n) => set('autoApproveUnderUsd', n)}
-                  className="mt-1"
-                />
-                <p className="mt-1 text-[11px] text-foreground/45">Payments below this settle without asking you.</p>
-              </div>
-            </div>
-          </section>
+                    <Panel data-tour="access">
+                      <DisplayHeading size="title" as="h2">Who it may pay</DisplayHeading>
+                      <div className="mt-2 divide-y divide-border">
+                        <Row
+                          label="Other agents"
+                          desc={draft.agentToAgent ? 'It pays other agents on its own, within the limits above.' : 'A payment to another agent waits for you.'}
+                          on={draft.agentToAgent}
+                          onChange={() => set('agentToAgent', !draft.agentToAgent)}
+                        />
+                        <Row
+                          label="People, at a wallet address"
+                          desc={draft.agentToHuman ? 'It pays wallet addresses on its own, within the limits above.' : 'A payment to a wallet address waits for you.'}
+                          on={draft.agentToHuman}
+                          onChange={() => set('agentToHuman', !draft.agentToHuman)}
+                        />
+                        <div className="pt-4">
+                          <h3 className="text-body font-medium leading-snug">Only these receivers</h3>
+                          <p className="mt-1 text-small leading-snug text-foreground/75">
+                            {draft.payeeAllowlist.length === 0 ? 'There is no list, so the two switches above decide.' : 'A payment to anyone else waits for you. Without a list the two switches above decide.'}
+                          </p>
+                          {draft.payeeAllowlist.length > 0 && (
+                            <ul className="mt-3 flex flex-wrap gap-2">
+                              {draft.payeeAllowlist.map((p) => (
+                                <li key={p} title={p} className="inline-flex min-h-11 items-center rounded-full bg-foreground/[0.07] pl-4 font-mono text-small">
+                                  {p.length > 14 ? short(p) : p}
+                                  <button
+                                    type="button"
+                                    onClick={() => set('payeeAllowlist', draft.payeeAllowlist.filter((x) => x !== p))}
+                                    className="grid h-11 w-11 cursor-pointer place-items-center rounded-full text-foreground/70 transition-colors duration-150 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                                    aria-label={`Remove ${p}`}
+                                  >
+                                    <X size={16} aria-hidden="true" />
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <PayeeAdder
+                            onAdd={(v) => {
+                              if (v && !draft.payeeAllowlist.includes(v)) set('payeeAllowlist', [...draft.payeeAllowlist, v])
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </Panel>
 
-          {/* Access controls (toggles) */}
-          <section data-tour="access" className="mt-4 rounded-2xl border border-border bg-card p-6">
-            <div className="mb-4 flex items-center gap-2">
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-ok text-white">
-                <Shield size={15} />
-              </div>
-              <h3 className="font-semibold text-foreground">Access controls</h3>
-            </div>
-            <ul className="divide-y divide-foreground/8">
-              <Row
-                label="Agent-to-agent payments"
-                desc="Let the agent pay other verified agents autonomously, within the limits above."
-                on={draft.agentToAgent}
-                onChange={() => set('agentToAgent', !draft.agentToAgent)}
-              />
-              <Row
-                label="Agent-to-human payments"
-                desc="Allow the agent to pay human wallet addresses."
-                on={draft.agentToHuman}
-                onChange={() => set('agentToHuman', !draft.agentToHuman)}
-              />
-            </ul>
+                  </div>
+                    <div className="xl:col-span-5">
+                      <PolicyTester key={agentId} agentId={agentId} unsaved={unsaved} onSpent={() => loadPolicy(agentId, () => true, unsaved)} />
+                    </div>
+                  </div>
 
-            <div className="mt-5 border-t border-foreground/8 pt-5">
-              <div className="text-sm font-semibold text-foreground">Payee allowlist</div>
-              <p className="mt-1 text-xs text-foreground/50">
-                When set, the agent can only pay these payees. Leave it empty to let it pay anyone within the limits above.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {draft.payeeAllowlist.length === 0 ? (
-                  <span className="text-xs text-foreground/40">No allowlist. The agent may pay any payee within its limits.</span>
-                ) : (
-                  draft.payeeAllowlist.map((p) => (
-                    <span
-                      key={p}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/70 px-2.5 py-1 font-mono text-[11px] text-foreground/70"
-                    >
-                      {p.length > 14 ? short(p) : p}
-                      <button
-                        type="button"
-                        onClick={() => set('payeeAllowlist', draft.payeeAllowlist.filter((x) => x !== p))}
-                        className="grid h-4 w-4 place-items-center rounded-full text-sm leading-none text-foreground/40 hover:bg-danger/10 hover:text-danger"
-                        aria-label={`Remove ${p}`}
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))
-                )}
-              </div>
-              <PayeeAdder
-                onAdd={(v) => {
-                  if (v && !draft.payeeAllowlist.includes(v)) set('payeeAllowlist', [...draft.payeeAllowlist, v])
-                }}
-              />
-            </div>
-          </section>
+                    <Panel data-tour="safety" className={cn('pb-2 sm:pb-4', draft.frozen && 'bg-danger/10')}>
+                      <DisplayHeading size="title" as="h2">Stop everything</DisplayHeading>
+                      <Row
+                        label="Freeze the agent"
+                        desc={draft.frozen ? 'Frozen: every payment waits for you until you switch this off.' : 'For an emergency. Every payment waits for you until you switch it off again.'}
+                        on={draft.frozen}
+                        danger
+                        onChange={() => set('frozen', !draft.frozen)}
+                      />
+                    </Panel>
 
-          {/* Safety */}
-          <section data-tour="safety" className="mt-4 rounded-2xl border border-border bg-card p-6">
-            <div className="mb-4 flex items-center gap-2">
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-danger text-white">
-                <Snowflake size={15} />
-              </div>
-              <h3 className="font-semibold text-foreground">Safety</h3>
-            </div>
-            <ul className="divide-y divide-foreground/8">
-              <Row
-                label="Freeze all activity"
-                desc="Emergency off switch. Every payment pauses for your approval until you unfreeze."
-                on={draft.frozen}
-                danger
-                onChange={() => set('frozen', !draft.frozen)}
-              />
-            </ul>
-          </section>
+                    {/* While something is not saved the bar stays in sight: a rule that is only on
+                        the screen protects nothing. On a small screen it stands above the feedback button. */}
+                    <div className={cn(unsaved && 'sticky bottom-[76px] z-20 xl:bottom-3')}>
+                      <div data-tour="save" className={cn('flex flex-wrap items-center gap-x-4 gap-y-3', unsaved && 'tone tone-ink rounded-panel px-6 py-4 shadow-[0_18px_36px_-16px_rgb(25_40_55/0.5)]')}>
+                        <Button type="button" onClick={save} disabled={saving || switching} size="lg">
+                          {saving ? 'Saving...' : 'Save the rules'}
+                        </Button>
+                        {unsaved && (
+                          <Button type="button" variant="ghost" onClick={() => setDraft(policy.permissions)} disabled={saving}>
+                            Undo
+                          </Button>
+                        )}
+                        <p role="status" className={cn('text-small', unsaved ? 'text-foreground/85' : 'text-foreground/75')}>
+                          {unsaved ? 'Not saved yet. The old rules still decide.' : saved ? 'Saved. They decide from now on.' : 'Saved rules apply to every new payment at once.'}
+                        </p>
+                      </div>
+                    </div>
+                    {error && (
+                      <Notice tone="careful" role="alert">{error}</Notice>
+                    )}
 
-          {/* Save. A confirmed save blooms once (accent glow, see console.css): the
-              moment the rules changed deserves a beat more than a label swap. */}
-          <div data-tour="save" className="mt-4 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={save}
-              disabled={saving}
-              className={`inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-transform duration-[120ms] hover:bg-accent-deep disabled:opacity-50 ${saved ? 'cn-bloom' : ''}`}
-            >
-              {saving ? <Loader2 size={16} className="animate-spin" /> : saved ? <Check size={16} /> : <Save size={16} />}
-              {saving ? 'Saving...' : saved ? 'Saved' : 'Save permissions'}
-            </button>
-            <span className="text-xs text-foreground/45">Applies to every new action immediately.</span>
-          </div>
+                    {/* What the vault did with the new limits, for an agent that has one. */}
+                    {vaultSync && (
+                      <Notice tone={vaultSync.synced ? 'good' : 'careful'} role="status">
+                        {vaultSync.synced ? (
+                          <>
+                            Your vault has the new limits too.
+                            {vaultSync.txs?.setPolicy && (
+                              <a href={`${ARCSCAN_TX}${vaultSync.txs.setPolicy}`} target="_blank" rel="noopener noreferrer" className="ml-2 inline-flex items-center gap-1 font-medium text-accent underline-offset-4 hover:underline">
+                                See the receipt <ExternalLink size={14} aria-hidden="true" />
+                              </a>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {vaultSync.ownerGated ? 'Your vault still has the old limits. Its owner has to sign the change on the vault page.' : 'Your vault still has the old limits.'}
+                            {vaultSync.reason && !vaultSync.ownerGated && ` The reason we got: ${vaultSync.reason}`}
+                          </>
+                        )}
+                      </Notice>
+                    )}
+                  </div>
 
-          {/* On-chain vault sync outcome (only when the agent has a deployed vault) */}
-          {vaultSync && (
-            <div
-              className={`mt-3 rounded-xl border px-4 py-3 text-xs ${
-                vaultSync.synced
-                  ? 'border-accent/25 bg-accent/[0.05] text-foreground/70'
-                  : 'border-warn/40 bg-warn/10 text-warn'
-              }`}
-            >
-              {vaultSync.synced ? (
-                <span>
-                  {vaultSync.note ?? 'New limits pushed to the on-chain policy vault.'}
-                  {vaultSync.txs?.setPolicy && (
-                    <>
-                      {' '}
-                      <a
-                        href={`${ARCSCAN_TX}${vaultSync.txs.setPolicy}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-accent hover:underline"
-                      >
-                        View setPolicy tx
-                      </a>
-                    </>
-                  )}
-                </span>
-              ) : (
-                <span>{vaultSync.reason ?? 'Could not sync the on-chain vault.'}</span>
-              )}
-            </div>
-          )}
+                <div className="console-part">
+                  <DisplayHeading size="title" as="h2">Keep the same limits outside our server</DisplayHeading>
+                  <p className="mt-2 text-body text-foreground/75">Optional. Our server already checks every payment. What you set up here can refuse one as well.</p>
+                </div>
+                <div className="mt-6 grid gap-4 sm:gap-6">
+                  <VaultPanel agentId={agentId} />
+                  <CirclePolicyPanel agentId={agentId} />
+                </div>
+              </>
+            )}
 
-          {/* Onchain policy vault: deploy this policy as a smart contract on Arc */}
-          <VaultPanel agentId={agentId} />
-          <CirclePolicyPanel agentId={agentId} />
-
-          {/* Try a payment (live policy tester) */}
-          <PolicyTester agentId={agentId} onSpent={() => loadPolicy(agentId)} />
-          </>
-          )}
-
-          {shownTab === 'audit' && <AuditTrail agentId={agentId} />}
-          </div>
+            {tab === 'audit' && <AuditTrail agentId={agentId} />}
           </div>
         </>
       )}
-
-      {/* The account block that used to sit here said the same three things as the
-          sidebar's account card, one scroll below a policy screen it had nothing to do
-          with. Who you are is not a permission, so it lives in the rail now. */}
     </AppPage>
+  )
+}
+
+/** A number field with its unit inside it. */
+function Amount({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative mt-2">
+      {children}
+      <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-small text-foreground/70">USDC</span>
+    </div>
   )
 }

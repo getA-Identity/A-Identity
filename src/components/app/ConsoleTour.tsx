@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, X } from 'lucide-react'
+import { X } from 'lucide-react'
+import { Button } from '../ui/button'
 
 /**
  * First-run guided tour.
  *
  * A spotlight travels between real elements (marked with `data-tour` attributes)
  * while a small card explains what each one is for, with Back / Next / Skip.
- * Steps whose target is not on screen (mobile rail, a checklist that is already
- * done) are skipped, so the tour never points at nothing.
+ * Steps whose target is not on screen (the menu on a phone, a checklist that is
+ * already done) are skipped, so the tour never points at nothing.
  *
  * The overlay swallows page interaction while open. Positioning runs on ONE
  * requestAnimationFrame loop: scroll, resize, and DOM listeners only mark the
@@ -28,32 +29,67 @@ export type TourStep = {
 type Rect = { top: number; left: number; width: number; height: number }
 
 const PAD = 8
-const CARD_W = 330
+const CARD_W = 340
+/** Room kept between the card, the light and the edges of the window. */
+const GAP = 12
+/** Where the top of a target comes to rest when the card is docked: just under the floating bar. */
+const DOCK_TOP = 80
+/** The least of a target that still shows what it is. Less than this in the light and it is brought back. */
+const MIN_LIT = 48
+/** A docked card has to leave this much of the window's height to the target. */
+const MIN_ROOM = 160
 /** Frames the target rect must hold still before the loop parks. */
 const STABLE_FRAMES = 3
 /** Step-to-step glide length; mirrors .cn-tour-glide in console.css. */
 const GLIDE_MS = 300
 
+/** Room under the page, in the page itself: the body's own height does not grow with a padding. */
+function giveRoom(px: string) {
+  const page = document.getElementById('console-page')
+  if (page) page.style.paddingBottom = px
+}
+
+type Place = 'near' | 'beside' | 'dock' | 'half'
+
 /**
- * Card placement. A tall target (the full-height rail) gets the card BESIDE it,
- * vertically centred; anything else gets below-when-there-is-room, above
- * otherwise. Everything clamps to the viewport so the card can never leave it.
- * The card keeps top/left positioning (not transform) because cn-pop-in
- * animates transform and would override an inline one while playing.
+ * Where the card goes, from the size of the target alone, so it is known before the page scrolls.
+ *
+ * near: under the target, or over it. It needs room for the card on both sides of a centred target.
+ * beside: the target is too tall for that and there is room at its left or right (the menu).
+ * dock: everything else, and always on a phone. The card stands at the foot of the window, the
+ * target comes to rest under the bar, and the light ends where the card begins. So the card never
+ * lies on the thing it explains, however tall that is.
+ * half: a phone on its side, too low for both one over the other. The card takes one side of the
+ * window and the light keeps the other.
  */
-function cardPosition(rect: Rect, vw: number, vh: number) {
-  const tall = rect.height > vh * 0.6
-  let top: number
-  let left: number
-  if (tall) {
-    left = rect.left + rect.width + 12 + CARD_W < vw ? rect.left + rect.width + 12 : Math.max(12, rect.left - CARD_W - 12)
-    top = Math.min(Math.max(12, rect.top + rect.height / 2 - 130), vh - 280)
-  } else {
-    const below = rect.top + rect.height + 220 < vh
-    top = below ? rect.top + rect.height + 12 : Math.max(12, rect.top - 232)
-    left = Math.max(12, Math.min(rect.left, vw - CARD_W - 12))
+function placeFor(rect: Rect, card: number, vw: number, vh: number): Place {
+  if (vw < 640) return 'dock'
+  if ((vh - rect.height) / 2 >= card + GAP * 2) return 'near'
+  const side = Math.max(vw - rect.left - rect.width, rect.left)
+  if (side >= CARD_W + GAP * 2 && card + GAP * 2 <= vh) return 'beside'
+  return vh - DOCK_TOP - card - GAP * 2 < MIN_ROOM ? 'half' : 'dock'
+}
+
+/**
+ * The card's corner for a target that is where it is now. The card keeps top/left positioning (not
+ * transform) because cn-pop-in animates transform and would override an inline one while playing.
+ */
+function cardPosition(place: Place, rect: Rect, card: number, vw: number, vh: number) {
+  if (place === 'dock') return { top: vh - card - GAP, left: vw < 640 ? GAP : Math.max(GAP, Math.min(rect.left, vw - CARD_W - GAP)) }
+  // At the left only for a target that lies in the right half.
+  if (place === 'half') return { top: Math.max(GAP, vh - card - GAP), left: rect.left > vw / 2 ? GAP : vw - CARD_W - GAP }
+  if (place === 'beside') {
+    const right = rect.left + rect.width + GAP
+    return {
+      left: right + CARD_W + GAP <= vw ? right : Math.max(GAP, rect.left - CARD_W - GAP),
+      top: Math.min(Math.max(GAP, rect.top + rect.height / 2 - card / 2), vh - card - GAP),
+    }
   }
-  return { top, left }
+  const below = rect.top + rect.height + GAP
+  return {
+    top: below + card + GAP <= vh ? below : Math.max(GAP, rect.top - card - GAP),
+    left: Math.max(GAP, Math.min(rect.left, vw - CARD_W - GAP)),
+  }
 }
 
 export default function ConsoleTour({
@@ -123,6 +159,28 @@ export default function ConsoleTour({
       glideTimer = window.setTimeout(endGlide, GLIDE_MS)
     }
 
+    const target = document.querySelector<HTMLElement>(selector)
+    const cardH = () => card.offsetHeight
+    /** The target as it is lit, with a little room around it, before the card takes its part. */
+    const lit = (b: DOMRect): Rect => ({ top: b.top - PAD, left: b.left - PAD, width: b.width + PAD * 2, height: b.height + PAD * 2 })
+    const placeNow = (r: Rect) => placeFor(r, cardH(), window.innerWidth, window.innerHeight)
+
+    // Room under the page while a card is docked, so that even the last block can come up to the bar.
+    // It stays until the tour closes: taking it away between two stops would make the page jump.
+    const bring = (el: Element, smooth: boolean) => {
+      const r = lit(el.getBoundingClientRect())
+      const behavior = smooth && !reduced ? 'smooth' : 'auto'
+      const place = placeNow(r)
+      if (place !== 'dock' && place !== 'half') {
+        el.scrollIntoView({ block: 'center', behavior })
+        return
+      }
+      giveRoom(`${window.innerHeight - DOCK_TOP}px`)
+      window.scrollTo({ top: Math.max(0, window.scrollY + r.top - DOCK_TOP), behavior })
+    }
+    /** How often the target was brought back after the page moved under it. */
+    let brought = 0
+
     let raf: number | undefined
     let lastRect: Rect | null = null
     let stable = 0
@@ -146,12 +204,7 @@ export default function ConsoleTour({
         raf = requestAnimationFrame(frame)
         return
       }
-      const r: Rect = {
-        top: b.top - PAD,
-        left: b.left - PAD,
-        width: b.width + PAD * 2,
-        height: b.height + PAD * 2,
-      }
+      const r = lit(b)
       const moved =
         !lastRect ||
         r.top !== lastRect.top ||
@@ -164,8 +217,12 @@ export default function ConsoleTour({
         // glide. The card is placed in the same pass so it cannot lag.
         spot.style.transform = `translate3d(${r.left}px, ${r.top}px, 0)`
         spot.style.width = `${r.width}px`
-        spot.style.height = `${r.height}px`
-        const pos = cardPosition(r, window.innerWidth, window.innerHeight)
+        const place = placeNow(r)
+        const pos = cardPosition(place, r, cardH(), window.innerWidth, window.innerHeight)
+        // The light ends above a docked card. What it hides of a tall target is dark, never covered.
+        const height = place === 'dock' ? Math.max(0, Math.min(r.height, pos.top - GAP - r.top)) : r.height
+        spot.style.height = `${height}px`
+        if (place === 'half' && r.left < pos.left) spot.style.width = `${Math.max(0, Math.min(r.width, pos.left - GAP - r.left))}px`
         card.style.top = `${pos.top}px`
         card.style.left = `${pos.left}px`
         lastRect = r
@@ -179,11 +236,25 @@ export default function ConsoleTour({
         spot.style.visibility = 'visible'
         spot.style.opacity = '1'
         card.style.visibility = 'visible'
+        // Only now can it take focus: a hidden element refuses it.
+        card.querySelector<HTMLElement>('[data-tour-next]')?.focus({ preventScroll: true })
       }
       // Keep measuring until the rect holds still for a few frames (a smooth
       // scrollIntoView is still in flight until then), then park. The
       // listeners below stay armed and wake the loop again.
-      if (stable < STABLE_FRAMES) raf = requestAnimationFrame(frame)
+      if (stable < STABLE_FRAMES) {
+        raf = requestAnimationFrame(frame)
+        return
+      }
+      // A picture that loaded late can push the target under the card. Bring it back, twice at most:
+      // after that the page is left alone.
+      if (brought < 2 && placeNow(r) === 'dock' && el) {
+        const seen = Math.min(r.top + r.height, window.innerHeight - cardH() - GAP * 2) - Math.max(r.top, 0)
+        if (seen < Math.min(MIN_LIT, r.height)) {
+          brought += 1
+          bring(el, true)
+        }
+      }
     }
 
     // Handlers only mark the loop dirty and make sure one frame is queued; all
@@ -197,10 +268,7 @@ export default function ConsoleTour({
       wake()
     }
 
-    document.querySelector(selector)?.scrollIntoView({
-      block: 'center',
-      behavior: reduced ? 'auto' : 'smooth',
-    })
+    if (target) bring(target, true)
     frame()
     window.addEventListener('resize', wake)
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
@@ -217,6 +285,16 @@ export default function ConsoleTour({
       document.removeEventListener('scroll', onScroll, { capture: true })
     }
   }, [open, step])
+
+  // Whatever had focus before the tour gets it back afterwards, and the page its own height.
+  useEffect(() => {
+    if (!open) return
+    const before = document.activeElement as HTMLElement | null
+    return () => {
+      giveRoom('')
+      if (before?.isConnected) before.focus({ preventScroll: true })
+    }
+  }, [open])
 
   const finish = useCallback(() => {
     try {
@@ -248,6 +326,14 @@ export default function ConsoleTour({
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') finish()
+      if (e.key === 'Tab') {
+        // The page behind is dimmed and out of reach, so Tab stays on the card.
+        const stops = [...(cardRef.current?.querySelectorAll<HTMLElement>('button') ?? [])]
+        if (stops.length === 0) return
+        e.preventDefault()
+        const at = stops.indexOf(document.activeElement as HTMLElement)
+        stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus()
+      }
       if (e.key === 'ArrowRight') setIdx((i) => Math.min(i + 1, steps.length - 1))
       if (e.key === 'ArrowLeft') setIdx((i) => Math.max(i - 1, 0))
     }
@@ -266,79 +352,45 @@ export default function ConsoleTour({
       aria-modal="true"
       aria-label="Console tour"
       onPointerDown={(e) => {
-        // Anywhere outside the explainer card leaves the tour. This used to swallow the
-        // click on purpose, which meant that while the tour was open NOTHING on the page
-        // could be pressed: someone trying to hire an agent pressed a button, the click
-        // went nowhere, and the only visible movement was the spotlight jumping to the
-        // next element. Leaving on an outside press is the ordinary behaviour of every
-        // other overlay, and it costs the tour nothing: the reader has already decided.
+        // A press anywhere outside the card leaves the tour, as with every other overlay. If it
+        // were swallowed, someone who has already decided what to do would press and see nothing.
         if (cardRef.current?.contains(e.target as Node)) return
         finish()
       }}
     >
-      {/* Spotlight: the page dims everywhere except the target; the 9999px
-          shadow IS the dim. Position and size are written by the frame loop
-          (transform plus width/height), so no React render happens on scroll.
-          Hidden until the first measurement places it. */}
+      {/* The light: the page dims everywhere except the target, and the 9999px shadow IS the
+          dim. Place and size are written by the frame loop, so no React render happens on
+          scroll. Hidden until the first measurement places it. */}
       <div
         ref={spotRef}
-        className="cn-tour-spot absolute left-0 top-0 rounded-xl border-2 border-accent"
-        style={{ visibility: 'hidden', boxShadow: '0 0 0 9999px rgba(8, 12, 20, 0.55)' }}
+        className="cn-tour-spot absolute left-0 top-0 rounded-panel ring-[3px] ring-ring"
+        style={{ visibility: 'hidden', boxShadow: '0 0 0 9999px rgba(15, 26, 38, 0.6)' }}
       />
 
-      {/* Explainer card: remounts per step so cn-pop-in replays; the frame
-          loop writes its top/left in the same pass as the spotlight. */}
-      <div
-        key={idx}
-        ref={cardRef}
-        className="cn-pop-in absolute rounded-2xl border border-border bg-card p-5 shadow-xl"
-        style={{ visibility: 'hidden', width: CARD_W }}
-      >
-        <button
-          type="button"
-          onClick={finish}
-          aria-label="Skip the tour"
-          className="absolute right-3 top-3 rounded-lg p-1 text-foreground/40 transition-colors duration-[120ms] hover:bg-foreground/[0.06] hover:text-foreground/70"
-        >
-          <X size={15} />
-        </button>
-
-        <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
-          {idx + 1} / {steps.length}
+      {/* The card is a new element at every step, so its entrance plays again; the frame loop
+          writes its place in the same pass as the light. */}
+      <div key={idx} ref={cardRef} className="cn-pop-in absolute rounded-panel bg-card p-5 max-sm:!w-[calc(100vw-24px)] shadow-[0_24px_60px_-20px_rgba(15,26,38,0.6)]" style={{ visibility: 'hidden', width: CARD_W }}>
+        <div className="flex items-start justify-between gap-3">
+          <p className="pt-2 text-small tabular-nums text-foreground/75">
+            {idx + 1} of {steps.length}
+          </p>
+          <Button type="button" variant="ghost" size="icon" onClick={finish} aria-label="Skip the tour" className="-mr-2 -mt-2">
+            <X size={20} aria-hidden="true" />
+          </Button>
         </div>
-        <h3 className="mt-1.5 pr-6 text-sm font-bold text-foreground">{step.title}</h3>
-        <p className="mt-1.5 text-sm leading-relaxed text-foreground/60">{step.body}</p>
-
-        <div className="mt-4 flex items-center justify-between">
-          {/* Step dots: where you are in the walk. */}
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {steps.map((s, i) => (
-              <span
-                key={s.target}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === idx ? 'w-4 bg-accent' : 'w-1.5 bg-foreground/15'
-                }`}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            {idx > 0 && (
-              <button
-                type="button"
-                onClick={() => setIdx((i) => i - 1)}
-                className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground/60 transition-colors duration-[120ms] hover:bg-foreground/[0.04]"
-              >
-                <ArrowLeft size={12} /> Back
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => (last ? finish() : setIdx((i) => i + 1))}
-              className="inline-flex items-center gap-1 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-colors duration-[120ms] hover:bg-accent-deep"
-            >
-              {last ? 'Done' : 'Next'} {!last && <ArrowRight size={12} />}
-            </button>
-          </div>
+        <div aria-live="polite">
+          <h3 className="mt-1 text-sub font-semibold">{step.title}</h3>
+          <p className="mt-2 text-body text-foreground/80">{step.body}</p>
+        </div>
+        <div className="mt-5 flex items-center gap-2">
+          <Button type="button" data-tour-next onClick={() => (last ? finish() : setIdx((i) => i + 1))}>
+            {last ? 'Done' : 'Next'}
+          </Button>
+          {idx > 0 && (
+            <Button type="button" variant="ghost" onClick={() => setIdx((i) => i - 1)}>
+              Back
+            </Button>
+          )}
         </div>
       </div>
     </div>

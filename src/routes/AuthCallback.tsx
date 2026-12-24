@@ -1,14 +1,50 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../store/auth'
-import ThemeScope from '../components/ThemeScope'
+import Door from '../components/auth/Door'
+import { Button } from '../components/ui/button'
 
-/** Lands here from an emailed magic link (?token=…), verifies it, and signs in. */
+/** How long the gate shows its yes before the console opens. */
+const BEAT = 700
+
+type Step = 'looking' | 'ok' | { error: string }
+
+/** The three things this page can say, each with a way on. */
+export function CallbackDoor({ step }: { step: Step }) {
+  if (step === 'looking' || step === 'ok') {
+    const ok = step === 'ok'
+    return (
+      <Door state={ok ? 'ok' : 'looking'} words={ok ? 'Come in' : 'Reading your link'}>
+        <div role="status">
+          <h1 className="text-section font-semibold [text-wrap:balance]">{ok ? 'You are signed in' : 'Signing you in'}</h1>
+          <p className="mt-3 text-body text-foreground/75">{ok ? 'Opening your console.' : 'We are checking the link from your email. It takes a moment.'}</p>
+        </div>
+        <Button asChild size="lg" variant={ok ? 'default' : 'secondary'} className="mt-7">
+          <Link to={ok ? '/app' : '/login'}>{ok ? 'Open the console' : 'Back to sign in'}</Link>
+        </Button>
+      </Door>
+    )
+  }
+  return (
+    <Door state="error" words="That did not work">
+      <div role="alert">
+        <h1 className="text-section font-semibold [text-wrap:balance]">This link did not work</h1>
+        <p className="mt-3 text-body text-foreground/80">{step.error}</p>
+        <p className="mt-2 text-body text-foreground/80">Ask for a new link, or sign in with a wallet.</p>
+      </div>
+      <Button asChild size="lg" className="mt-7">
+        <Link to="/login">Back to sign in</Link>
+      </Button>
+    </Door>
+  )
+}
+
+/** Lands here from an emailed magic link (?token=...), verifies it, and signs in. */
 export default function AuthCallback() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const loginWithMagicToken = useAuth((s) => s.loginWithMagicToken)
-  const [error, setError] = useState<string | null>(null)
+  const [step, setStep] = useState<Step>('looking')
   const ran = useRef(false)
 
   useEffect(() => {
@@ -16,35 +52,19 @@ export default function AuthCallback() {
     ran.current = true
     const token = params.get('token')
     if (!token) {
-      setError('This sign-in link is missing its token.')
+      setStep({ error: 'Part of this sign-in link is missing. Copy the whole link from the email.' })
       return
     }
     loginWithMagicToken(token)
-      .then(() => navigate('/app', { replace: true }))
-      .catch((e) => setError(e instanceof Error ? e.message : 'Sign-in failed.'))
-  }, [params, navigate, loginWithMagicToken])
+      .then(() => setStep('ok'))
+      .catch((e) => setStep({ error: e instanceof Error ? e.message : 'Sign-in failed.' }))
+  }, [params, loginWithMagicToken])
 
-  return (
-    <ThemeScope as="main" className="grid min-h-screen place-items-center px-5">
-      <div className="w-full max-w-sm rounded-3xl bg-card p-8 text-center shadow-[0_24px_64px_rgba(25,40,55,0.10)]">
-        {error ? (
-          <>
-            <h1 className="text-lg font-bold text-foreground">Sign-in link problem</h1>
-            <p className="mt-2 text-sm text-foreground/60">{error}</p>
-            <Link
-              to="/login"
-              className="mt-4 inline-block rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white"
-            >
-              Back to sign in
-            </Link>
-          </>
-        ) : (
-          <>
-            <h1 className="text-lg font-bold text-foreground">Signing you in</h1>
-            <p className="mt-2 text-sm text-foreground/60">Verifying your link.</p>
-          </>
-        )}
-      </div>
-    </ThemeScope>
-  )
+  useEffect(() => {
+    if (step !== 'ok') return
+    const t = window.setTimeout(() => navigate('/app', { replace: true }), BEAT)
+    return () => window.clearTimeout(t)
+  }, [step, navigate])
+
+  return <CallbackDoor step={step} />
 }

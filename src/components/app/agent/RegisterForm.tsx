@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react'
-import { Check, CheckCircle2, ChevronDown, Loader2, Terminal } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { apiFetch, readJson, explainError } from '../../../lib/api'
 import { authHeaders } from '../../../store/auth'
 import { invalidatePlatformAgents } from '../../../lib/platformAgents'
-import { useTabCarousel } from '../../../hooks/useTabCarousel'
+import { Fold, Folds } from '../../site/Fold'
+import { Notice } from '../../site/Notice'
+import { RailSteps } from '../../site/RailSteps'
 import { Button } from '../../ui/button'
+import { Input } from '../../ui/input'
 import CopyBlock from '../CopyBlock'
+import TextLink from '../TextLink'
+import { Field } from './Field'
 import { BACKEND_UNREACHABLE } from '../../../lib/mcpBase'
 import { CATEGORIES, MCP_ADD_CMD, REGISTER_CURL, STEP_META, STEPS, type Step } from './register-constants'
 import { logoErrorText, resizeLogoToDataUrl } from './logo-image'
@@ -65,7 +69,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
   const [submitPhase, setSubmitPhase] = useState<'agent' | 'wallet' | 'funding'>('agent')
   const [copiedAddr, setCopiedAddr] = useState(false)
   const [fundBusy, setFundBusy] = useState(false)
-  const [fundBal, setFundBal] = useState<number | null>(null)
+  const [fundBal, setFundBal] = useState<number | 'unread' | null>(null)
   const [walletBusy, setWalletBusy] = useState(false)
   const [submitBusy, setSubmitBusy] = useState(false)
   const [done, setDone] = useState<string | null>(null)
@@ -96,24 +100,25 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
   /** True when this registration will create a hosted wallet rather than use a browser key. */
   const useHosted = !wallet && walletMode === 'hosted' && Boolean(hostedStatus?.configured)
 
-  // Wizard position. The pane carousel shows the committed step; the indicator and
-  // the Next/Back buttons act on the target step, same split the profile tabs use.
+  // Where the token stands. The form of a step opens under its own stop on the rail, and focus
+  // follows it, because the button that was pressed leaves with the step before.
   const [step, setStep] = useState<Step>('identity')
   const stepIdx = STEPS.indexOf(step)
-  const { shown: shownStep, className: paneClass } = useTabCarousel(step, STEPS)
+  const paneRef = useRef<HTMLDivElement>(null)
+  const firstPane = useRef(true)
+  useEffect(() => {
+    if (firstPane.current) {
+      firstPane.current = false
+      return
+    }
+    paneRef.current?.focus()
+  }, [step])
 
   // Self-serve paths: copy-paste commands for agents, plus quick register by manifest URL.
-  const [selfOpen, setSelfOpen] = useState(false)
   const [quickUrl, setQuickUrl] = useState('')
   const [quickBusy, setQuickBusy] = useState(false)
   const [quickNote, setQuickNote] = useState<string | null>(null)
   const [quickDone, setQuickDone] = useState<{ agentId: string; onchain: string; kya: string } | null>(null)
-  /** Collapsed reference of the fields the manifest registrar actually reads. */
-  const [manifestOpen, setManifestOpen] = useState(false)
-
-  const input =
-    'w-full rounded-xl border border-border bg-background/40 px-3 py-2.5 text-sm outline-none transition-colors focus:border-accent'
-  const label = 'text-xs font-semibold text-foreground/50'
 
   const toggleCap = (c: string) =>
     setCaps((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]))
@@ -123,7 +128,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
     if (s === 'identity') {
       if (!name.trim()) return 'Give the agent a name.'
       if (desc.trim().length < 20)
-        return 'Describe what this agent does (at least 20 characters), so it can appear in the Agent House showcase.'
+        return 'Describe what this agent does (at least 20 characters), so it can appear in the marketplace.'
       if (!category) return 'Pick a category.'
     }
     if (s === 'capabilities' && caps.length === 0) return 'Pick at least one capability.'
@@ -159,7 +164,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ address }),
-        onWaking: () => setError('Waking up the backend (free tier)…'),
+        onWaking: () => setError('Our server is waking up...'),
       })
       if (!res.ok) {
         const j = await readJson<{ error?: string }>(res)
@@ -192,9 +197,10 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
     try {
       const r = await apiFetch(`/api/wallet-balance?address=${wallet.address}`)
       const d = await readJson<{ balance?: string | null }>(r)
-      setFundBal(d.balance != null ? Number(d.balance) : 0)
+      // A balance that did not come back is not an empty wallet.
+      setFundBal(r.ok && d.balance != null ? Number(d.balance) : 'unread')
     } catch {
-      setFundBal(null)
+      setFundBal('unread')
     } finally {
       setFundBusy(false)
     }
@@ -267,7 +273,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
 
   const submit = async () => {
     if (!name.trim()) { setError('Give the agent a name.'); return }
-    if (desc.trim().length < 20) { setError('Describe what this agent does (at least 20 characters), so it can appear in the Agent House showcase.'); return }
+    if (desc.trim().length < 20) { setError('Describe what this agent does (at least 20 characters), so it can appear in the marketplace.'); return }
     if (wallet && !keySaved) { setError('Confirm you saved the private key before continuing.'); return }
     setSubmitBusy(true)
     setSubmitPhase('agent')
@@ -291,7 +297,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
           },
           walletAddress: wallet?.address,
         }),
-        onWaking: () => setError('Waking up the backend (free tier)…'),
+        onWaking: () => setError('Our server is waking up...'),
       })
       const data = await readJson<{ agent?: { id: string }; error?: string }>(res)
       if (res.ok && data.agent) {
@@ -332,7 +338,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ url }),
-        onWaking: () => setQuickNote('Waking up the backend (free tier)…'),
+        onWaking: () => setQuickNote('Our server is waking up...'),
       })
       const data = await readJson<{
         agentId?: string
@@ -370,7 +376,7 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ agentId: done }),
         timeoutMs: 90_000, // an on-chain ERC-8004 register can take a while to confirm
-        onWaking: () => setAnchorNote('Waking up the backend (free tier)…'),
+        onWaking: () => setAnchorNote('Our server is waking up...'),
       })
       const data = await readJson<{
         agent?: { onchainTx?: string; onchainExplorer?: string; onchainAgentId?: string }
@@ -384,10 +390,10 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
       } else if (!res.ok) {
         setAnchorNote(explainError(res.status, data.error))
       } else {
-        setAnchorNote(data.result?.reason ?? data.error ?? 'Could not broadcast. The server needs a funded ARC_SIGNER_KEY.')
+        setAnchorNote(data.result?.reason ?? data.error ?? 'Its public ID could not be written right now. Nothing was changed. Try again later.')
       }
     } catch {
-      setAnchorNote('Anchoring timed out. It runs on-chain and can be slow, give it a moment and try again.')
+      setAnchorNote('No answer came back in time. Writing a public ID can be slow. Wait a moment, then try again.')
     } finally {
       setAnchorBusy(false)
     }
@@ -405,10 +411,10 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ agentId: done }),
-        onWaking: () => setKyaNote('Waking up the backend (free tier)…'),
+        onWaking: () => setKyaNote('Our server is waking up...'),
       })
       const ch = await readJson<{ message?: string; error?: string }>(chRes)
-      if (!chRes.ok || !ch.message) { setKyaNote(explainError(chRes.status, ch.error) ?? 'Could not start the KYA challenge.'); return }
+      if (!chRes.ok || !ch.message) { setKyaNote(explainError(chRes.status, ch.error) ?? 'The proof could not be started.'); return }
       const { privateKeyToAccount } = await import('viem/accounts')
       const signature = await privateKeyToAccount(wallet.privateKey as `0x${string}`).signMessage({ message: ch.message })
       const vRes = await apiFetch('/api/agents/kya/verify', {
@@ -423,10 +429,10 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
         invalidatePlatformAgents() // KYA flipped to verified; refresh the roster/showcase
         setKya({ verified: true, onchainTx: v.onchain?.txHash, onchainExplorer: v.onchain?.explorerUrl })
       } else {
-        setKyaNote(explainError(vRes.status, v.error) ?? 'KYA verification failed.')
+        setKyaNote(explainError(vRes.status, v.error) ?? 'The proof did not work.')
       }
     } catch {
-      setKyaNote('KYA timed out. The backend may be waking up, try again in a moment.')
+      setKyaNote('No answer came back in time. Our server may be waking up. Try again in a moment.')
     } finally {
       setKyaBusy(false)
     }
@@ -453,33 +459,139 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
     )
   }
 
+  /** What a finished step came to, in one line under its name. */
+  const summary: Record<Step, string> = {
+    identity: `${name.trim()}, ${category}`,
+    capabilities: caps.join(', '),
+    permissions: `$${Number(dailyCap) || 50} a day, alone under $${Number(autoApprove) || 1}`,
+    wallet: wallet ? `Your own key, ${wallet.address.slice(0, 10)}...` : useHosted ? 'Hosted, created with the agent' : 'No wallet yet',
+    review: '',
+  }
+
+  const pane = (
+    <div ref={paneRef} tabIndex={-1} className="pb-3 pt-3 outline-hidden">
+      {step === 'identity' && (
+        <IdentityStep
+          name={name}
+          setName={setName}
+          desc={desc}
+          setDesc={setDesc}
+          category={category}
+          setCategory={setCategory}
+          logoUrl={logoUrl}
+          setLogoUrl={setLogoUrl}
+          logoErr={logoErr}
+          onLogoPick={onLogoPick}
+          cardStyle={cardStyle}
+          setCardStyle={setCardStyle}
+        />
+      )}
+      {step === 'capabilities' && <CapabilitiesStep caps={caps} toggleCap={toggleCap} />}
+      {step === 'permissions' && (
+        <PermissionsStep
+          dailyCap={dailyCap}
+          setDailyCap={setDailyCap}
+          autoApprove={autoApprove}
+          setAutoApprove={setAutoApprove}
+          a2a={a2a}
+          setA2a={setA2a}
+          a2h={a2h}
+          setA2h={setA2h}
+        />
+      )}
+      {step === 'wallet' && (
+        <WalletStep
+          mode={walletMode}
+          setMode={setWalletMode}
+          hosted={hostedStatus}
+          wallet={wallet}
+          walletBusy={walletBusy}
+          createWallet={createWallet}
+          copiedAddr={copiedAddr}
+          copyAddress={copyAddress}
+          showKey={showKey}
+          setShowKey={setShowKey}
+          copiedKey={copiedKey}
+          setCopiedKey={setCopiedKey}
+          keySaved={keySaved}
+          setKeySaved={setKeySaved}
+          fundBusy={fundBusy}
+          fundBal={fundBal}
+          checkFunded={checkFunded}
+        />
+      )}
+      {step === 'review' && (
+        <ReviewStep value={{ name, desc, category, caps, logoUrl, cardStyle, dailyCap, autoApprove, a2a, a2h, wallet, hostedWallet: useHosted }} />
+      )}
+
+      {error && (
+        <p role="alert" className="mt-5 text-body font-medium text-danger">
+          {error}
+        </p>
+      )}
+
+      {/* The last step carries the one button that really registers. */}
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        {step !== 'review' ? (
+          <Button type="button" onClick={goNext}>
+            Next: {STEP_META[stepIdx + 1].label}
+          </Button>
+        ) : (
+          <Button type="button" size="lg" onClick={submit} disabled={submitBusy || (!!wallet && !keySaved)}>
+            {submitBusy
+              ? submitPhase === 'wallet'
+                ? 'Creating its wallet...'
+                : submitPhase === 'funding'
+                  ? 'Sending test USDC...'
+                  : 'Creating the agent...'
+              : 'Create agent'}
+          </Button>
+        )}
+        {stepIdx > 0 && (
+          <Button type="button" variant="ghost" onClick={goBack}>
+            Back
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+
   return (
-    <div className="mt-5 flex flex-col gap-5">
-      {/* Are you an agent? Self-serve register paths: the same commands the profile
-          Metadata tab publishes, so an agent can register itself in 1-5 minutes. */}
-      <section className="overflow-hidden rounded-2xl border border-border bg-background/40">
-        <button
-          type="button"
-          onClick={() => setSelfOpen((v) => !v)}
-          aria-expanded={selfOpen}
-          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-        >
-          <span className="flex items-center gap-2.5">
-            <Terminal size={16} className="shrink-0 text-accent" />
-            <span>
-              <span className="block text-sm font-bold text-foreground/85">Are you an agent?</span>
-              <span className="block text-xs text-foreground/55">
-                Register yourself from a terminal or IDE in 1 to 5 minutes. No wizard needed.
-              </span>
-            </span>
-          </span>
-          <ChevronDown
-            size={16}
-            className={`shrink-0 text-foreground/45 transition-transform duration-200 ${selfOpen ? 'rotate-180' : ''}`}
-          />
-        </button>
-        <div className={`cn-collapse ${selfOpen ? 'cn-open' : ''}`}>
-          <div className="flex flex-col gap-3 border-t border-border px-4 py-4">
+    <div className="mt-8">
+      <RailSteps
+        name="register"
+        size="sm"
+        steps={STEP_META.map(({ id, label }, i) => ({
+          id: `register-${id}`,
+          title: label,
+          state: i < stepIdx ? 'done' : i === stepIdx ? 'now' : 'next',
+          aside:
+            i < stepIdx ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={submitBusy}
+                aria-label={`Change ${label}`}
+                onClick={() => {
+                  setError(null)
+                  setStep(id)
+                }}
+              >
+                Change
+              </Button>
+            ) : undefined,
+          children: i === stepIdx ? pane : i < stepIdx ? summary[id] : undefined,
+        }))}
+      />
+
+      {/* Two ways in without the wizard, for an agent or for someone with a manifest. Both are for
+          developers, so they share the one line that opens. */}
+      <Folds className="mt-4">
+        <Fold size="sm" title="For developers" aside={<span className="hidden sm:inline">Register from code</span>} className="[&>div]:max-w-none [&>div]:pr-0">
+          <div data-dev>
+          <h4 className="text-body font-semibold text-foreground">An agent can register itself from a terminal</h4>
+          <div className="mt-3 flex flex-col gap-4">
             <CopyBlock
               title="MCP server"
               subtitle="Add the A-Identity MCP server to any client (Claude Code shown), then call the register_agent tool with a Bearer token on the connection (see auth.md); without one it registers nothing."
@@ -491,254 +603,58 @@ export default function RegisterForm({ onClose, onCreated }: { onClose: () => vo
               text={REGISTER_CURL}
             />
           </div>
-        </div>
-      </section>
-
-      {/* Already have a metadata URL? Quick register: the backend fetches the hosted
-          manifest and registers from it. Real outcome only; errors are the server's. */}
-      <section className="rounded-2xl border border-border bg-background/40 p-4">
-        <h3 className="text-sm font-bold text-foreground/85">Already have a metadata URL? Quick register</h3>
-        <p className="mt-0.5 text-xs text-foreground/55">
-          Point the registrar at your hosted agent manifest and skip the wizard. It must be a URL
-          that serves the raw JSON itself, not an explorer or listing page that shows it.
-        </p>
-        <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
-          <input
-            className={input}
-            type="url"
-            placeholder="https://your-agent.example.com/.well-known/agent-manifest.json"
-            value={quickUrl}
-            onChange={(e) => setQuickUrl(e.target.value)}
-          />
-          <button
-            type="button"
-            onClick={quickRegister}
-            disabled={quickBusy}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-deep disabled:opacity-50"
+          <h4 className="mb-3 mt-8 text-body font-semibold text-foreground">Or register from a file you already publish</h4>
+          <Field
+            id="agent-manifest"
+            label="The URL of your agent manifest"
+            hint="We read it and register from it, without the steps above. It must be a URL that serves the raw JSON itself, not an explorer or listing page that shows it."
           >
-            {quickBusy && <Loader2 size={14} className="animate-spin" />}
-            {quickBusy ? 'Registering...' : 'Quick register'}
-          </button>
-        </div>
-        {quickNote && <p className="mt-2 text-xs text-warn">{quickNote}</p>}
-        {quickDone && (
-          <div className="mt-3 rounded-xl border border-ok/25 bg-ok/10 p-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-ok">
-              <CheckCircle2 size={16} /> Registered from your manifest.
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Input id="agent-manifest" type="url" placeholder="https://your-agent.example.com/.well-known/agent-manifest.json" value={quickUrl} onChange={(e) => setQuickUrl(e.target.value)} />
+              <Button type="button" variant="secondary" onClick={quickRegister} disabled={quickBusy} className="shrink-0 sm:min-h-[52px]">
+                {quickBusy ? 'Registering...' : 'Register from this URL'}
+              </Button>
             </div>
-            <div className="mt-1 break-all font-mono text-xs text-foreground/70">{quickDone.agentId}</div>
-            <p className="mt-1 text-xs text-foreground/55">
-              On-chain: {quickDone.onchain} · KYA: {quickDone.kya}. It is selected in your roster above.
-            </p>
-            <a
-              href={`/app/marketplace/${quickDone.agentId}`}
-              className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline"
-            >
-              View its profile
-            </a>
+          </Field>
+          <div aria-live="polite">
+            {quickNote && <p className="mt-3 text-body font-medium text-warn">{quickNote}</p>}
+            {quickDone && (
+              <Notice tone="good" title="Registered from your manifest." className="mt-4">
+                <span className="block break-all font-mono text-small">{quickDone.agentId}</span>
+                On-chain: {quickDone.onchain}. KYA: {quickDone.kya}. It is selected in your roster above.
+                <TextLink to={`/app/marketplace/${quickDone.agentId}`} className="flex w-fit">
+                  View its profile
+                </TextLink>
+              </Notice>
+            )}
           </div>
-        )}
 
-        {/* What the registrar reads from the hosted JSON. Mirrors the backend's
-            registerAgentFromManifest exactly; only `name` is required. */}
-        <div className="mt-3 border-t border-border">
-          <button
-            type="button"
-            onClick={() => setManifestOpen((v) => !v)}
-            aria-expanded={manifestOpen}
-            className="flex w-full items-center justify-between gap-2 py-2.5 text-left"
-          >
-            <span className="text-xs font-bold text-foreground/70">Manifest fields</span>
-            <ChevronDown
-              size={14}
-              className={`shrink-0 text-foreground/45 transition-transform duration-200 ${manifestOpen ? 'rotate-180' : ''}`}
-            />
-          </button>
-          <div className={`cn-collapse ${manifestOpen ? 'cn-open' : ''}`}>
-            <div className="pb-2">
-              <p className="text-[11px] text-foreground/50">
-                The registrar reads these top-level fields from your hosted JSON. Only name is required;
-                everything else is optional.
-              </p>
-              <dl className="mt-2 flex flex-col gap-1.5">
-                {(
-                  [
-                    ['name', 'Required. The agent\'s display name.'],
-                    ['description', 'What the agent does. Verified agents with a description appear in the Agent House showcase.'],
-                    ['category', 'Free-form category string. Defaults to Other.'],
-                    ['capabilities', 'Array of strings. Without services, each capability becomes a hireable service.'],
-                    ['services', 'Array of { name, priceUsd, unit } the agent sells.'],
-                    ['endpoint', 'Public URL where the agent can be called. Agents with one are listed as online.'],
-                    ['walletAddress', 'The wallet the agent pays and gets paid with: 0x and 40 hex characters, or the registration is refused.'],
-                    ['cardStyle', 'Whole number 1 to 6. Themes the agent\'s public profile hero.'],
-                    ['ci', 'true marks a canary or monitoring agent; its activity is excluded from traction headlines.'],
-                  ] as const
-                ).map(([k, v]) => (
-                  <div key={k} className="flex gap-2 text-[11px]">
-                    <dt className="w-28 shrink-0 font-mono font-semibold text-foreground/70">{k}</dt>
-                    <dd className="text-foreground/55">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+          {/* The fields the registrar reads from the hosted JSON, exactly as the backend does. */}
+          <h4 className="mt-7 text-body font-semibold text-foreground">Manifest fields</h4>
+          <p className="mt-1 text-small">Top-level fields of your hosted JSON. Only name is required; everything else is optional.</p>
+          <dl className="mt-3 border-t border-border text-small">
+            {(
+              [
+                ['name', 'Required. The agent\'s display name.'],
+                ['description', 'What the agent does. Verified agents with a description appear in the marketplace.'],
+                ['category', 'Free-form category string. Defaults to Other.'],
+                ['capabilities', 'Array of strings. Without services, each capability becomes a hireable service.'],
+                ['services', 'Array of { name, priceUsd, unit } the agent sells.'],
+                ['endpoint', 'Public URL where the agent can be called. Agents with one are listed as online.'],
+                ['walletAddress', 'The wallet the agent pays and gets paid with: 0x and 40 hex characters, or the registration is refused.'],
+                ['cardStyle', 'Whole number 1 to 6. Themes the agent\'s public profile hero.'],
+                ['ci', 'true marks a canary or monitoring agent; its activity is excluded from traction headlines.'],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="grid gap-x-6 border-b border-border py-2.5 sm:grid-cols-[160px_minmax(0,1fr)]">
+                <dt className="font-mono text-foreground">{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
           </div>
-        </div>
-      </section>
-
-      {/* Step indicator: numbered dots, accent for the active step, completed steps
-          are clickable to go back. */}
-      <div className="flex items-start" aria-label="Registration steps">
-        {STEP_META.map(({ id, label: stepLabel }, i) => {
-          const stepDone = i < stepIdx
-          const active = i === stepIdx
-          return (
-            <div key={id} className="flex flex-1 flex-col items-center">
-              <div className="flex w-full items-center">
-                {i > 0 && (
-                  <div className={`cn-wiz-line h-0.5 flex-1 ${stepDone || active ? 'bg-accent' : 'bg-foreground/15'}`} />
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (i < stepIdx) {
-                      setError(null)
-                      setStep(id)
-                    }
-                  }}
-                  disabled={i >= stepIdx}
-                  aria-current={active ? 'step' : undefined}
-                  aria-label={`Step ${i + 1}: ${stepLabel}`}
-                  className={`cn-wiz-dot grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 text-xs font-bold ${
-                    stepDone
-                      ? 'border-accent bg-accent text-white'
-                      : active
-                        ? 'cn-wiz-active border-accent bg-card text-accent'
-                        : 'border-foreground/15 bg-card text-foreground/35'
-                  }`}
-                >
-                  {stepDone ? <Check size={14} /> : i + 1}
-                </button>
-                {i < STEP_META.length - 1 && (
-                  <div className={`cn-wiz-line h-0.5 flex-1 ${stepDone ? 'bg-accent' : 'bg-foreground/15'}`} />
-                )}
-              </div>
-              <div className={`mt-1.5 text-center text-[11px] font-bold ${stepDone || active ? 'text-accent' : 'text-foreground/50'}`}>
-                {stepLabel}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* One step at a time; panes travel on the same carousel the console tabs use. */}
-      <div className="cn-tab-clip">
-        <div className={paneClass}>
-          {shownStep === 'identity' && (
-            <IdentityStep
-              name={name}
-              setName={setName}
-              desc={desc}
-              setDesc={setDesc}
-              category={category}
-              setCategory={setCategory}
-              logoUrl={logoUrl}
-              setLogoUrl={setLogoUrl}
-              logoErr={logoErr}
-              onLogoPick={onLogoPick}
-              cardStyle={cardStyle}
-              setCardStyle={setCardStyle}
-              input={input}
-              label={label}
-            />
-          )}
-
-          {shownStep === 'capabilities' && (
-            <CapabilitiesStep caps={caps} toggleCap={toggleCap} label={label} />
-          )}
-
-          {shownStep === 'permissions' && (
-            <PermissionsStep
-              dailyCap={dailyCap}
-              setDailyCap={setDailyCap}
-              autoApprove={autoApprove}
-              setAutoApprove={setAutoApprove}
-              a2a={a2a}
-              setA2a={setA2a}
-              a2h={a2h}
-              setA2h={setA2h}
-              input={input}
-              label={label}
-            />
-          )}
-
-          {shownStep === 'wallet' && (
-            <WalletStep
-              mode={walletMode}
-              setMode={setWalletMode}
-              hosted={hostedStatus}
-              wallet={wallet}
-              walletBusy={walletBusy}
-              createWallet={createWallet}
-              copiedAddr={copiedAddr}
-              copyAddress={copyAddress}
-              showKey={showKey}
-              setShowKey={setShowKey}
-              copiedKey={copiedKey}
-              setCopiedKey={setCopiedKey}
-              keySaved={keySaved}
-              setKeySaved={setKeySaved}
-              fundBusy={fundBusy}
-              fundBal={fundBal}
-              checkFunded={checkFunded}
-              label={label}
-            />
-          )}
-
-          {shownStep === 'review' && (
-            <ReviewStep
-              value={{ name, desc, category, caps, logoUrl, cardStyle, dailyCap, autoApprove, a2a, a2h, wallet, hostedWallet: useHosted }}
-              label={label}
-            />
-          )}
-        </div>
-      </div>
-
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      {/* Wizard navigation. The final step carries the one real submit. */}
-      <div className="flex items-center justify-between gap-3">
-        {stepIdx > 0 ? (
-          <button
-            type="button"
-            onClick={goBack}
-            className="rounded-full border border-foreground/15 px-4 py-2 text-sm font-semibold text-foreground/70 transition-colors hover:bg-foreground/5"
-          >
-            Back
-          </button>
-        ) : (
-          <span />
-        )}
-        {step !== 'review' ? (
-          <Button type="button" onClick={goNext}>
-            Next
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            size="lg"
-            onClick={submit}
-            disabled={submitBusy || (!!wallet && !keySaved)}
-          >
-            {submitBusy
-              ? submitPhase === 'wallet'
-                ? 'Creating its wallet...'
-                : submitPhase === 'funding'
-                  ? 'Sending test USDC...'
-                  : 'Creating the agent...'
-              : 'Create agent'}
-          </Button>
-        )}
-      </div>
+        </Fold>
+      </Folds>
     </div>
   )
 }

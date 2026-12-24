@@ -1,0 +1,224 @@
+/*
+ * The bar: one object with three shapes.
+ *
+ *   rest  at the top of a page there is no bar at all, only the logo, four links and a way in,
+ *         standing on the same left and right edge as the page under them
+ *   pill  once you read on, the same row draws together by a third into a floating bar. What is
+ *         said twice (the way in is in the menu too) steps out, so the short bar has air in it
+ *   open  the menu is that bar opened downwards, so nothing ever covers it or replaces it
+ *
+ * Only the box changes size. The links are pinned to its middle and never move, which is what
+ * keeps the change calm: the logo and the buttons come in, everything else stays where it was.
+ */
+@layer components {
+  .bar {
+    --bar-in: var(--frame);
+    --bar-h: 54px;
+    --bar-side: var(--gutter);
+    --bar-time: 520ms;
+    --bar-ease: cubic-bezier(0.32, 0.72, 0, 1);
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    display: flex;
+    justify-content: center;
+    padding-top: 7px;
+    pointer-events: none;
+    color: var(--foreground);
+  }
+
+  .bar-box {
+    position: relative;
+    width: calc(100% - 2 * var(--bar-side));
+    max-width: var(--bar-in);
+    border-radius: 27px;
+    background-color: transparent;
+    box-shadow: 0 0 0 1px transparent, 0 18px 36px -16px transparent;
+    pointer-events: auto;
+  }
+  .bar-row {
+    position: relative;
+    display: flex;
+    height: var(--bar-h);
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-inline: 0;
+  }
+  .bar:not([data-shape='rest']) .bar-box {
+    width: calc(100% - 16px);
+    max-width: 900px;
+    background-color: var(--card);
+    box-shadow: 0 0 0 1px rgb(25 40 55 / 0.06), 0 18px 36px -16px rgb(25 40 55 / 0.28);
+  }
+  .dark .bar:not([data-shape='rest']) .bar-box {
+    box-shadow: 0 0 0 1px rgb(231 233 236 / 0.1), 0 18px 36px -14px rgb(0 0 0 / 0.7);
+  }
+  .bar[data-shape='pill'] .bar-box { max-width: 834px; }
+  .bar:not([data-shape='rest']) .bar-row { padding-inline: 14px 7px; }
+  .bar[data-shape='pill'] .bar-door { opacity: 0; visibility: hidden; }
+
+  /* The links stand in the exact middle, whatever is on their left and right. */
+  .bar-links {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: none;
+    translate: -50% -50%;
+  }
+
+  .bar-link {
+    position: relative;
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    border-radius: 999px;
+    padding-inline: 14px;
+    font-size: 15px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--foreground) 74%, transparent);
+    transition: color 150ms;
+  }
+  .bar-link:hover,
+  .bar-link[aria-current] { color: var(--foreground); }
+  /* A link that stands alone answers with the same tint the row's highlight has. */
+  .bar-link:not([data-glide]) { transition: color 150ms, background-color 150ms; }
+  .bar-link:not([data-glide]):hover { background-color: color-mix(in srgb, var(--foreground) 7%, transparent); }
+  .bar-link:focus-visible,
+  .bar-logo:focus-visible,
+  .bar-skip:focus-visible,
+  .bar-ring:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  /* For the keyboard: past the bar and into the page. It is out of sight until it is reached. */
+  .bar-skip {
+    position: absolute;
+    left: 50%;
+    top: 7px;
+    z-index: 1;
+    translate: -50% -80px;
+    border-radius: 999px;
+    background-color: var(--foreground);
+    padding: 9px 20px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--background);
+  }
+  .bar-skip:focus { translate: -50% 0; }
+
+  /* One highlight for a whole row. It slides to what you point at and goes home when you leave. */
+  .glide {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 320ms var(--bar-ease, cubic-bezier(0.32, 0.72, 0, 1)), width 320ms var(--bar-ease, cubic-bezier(0.32, 0.72, 0, 1)), height 320ms var(--bar-ease, cubic-bezier(0.32, 0.72, 0, 1)), opacity 200ms;
+  }
+
+  /* The menu button is the token: its ring closes as you read down the page. */
+  .bar-ring {
+    position: relative;
+    display: grid;
+    height: 40px;
+    width: 40px;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 150ms;
+  }
+  /* A finger gets 44 px without the ring growing. */
+  .bar-ring::after { content: ''; position: absolute; inset: -4px; border-radius: 999px; }
+  .bar-ring:hover { background-color: color-mix(in srgb, var(--foreground) 6%, transparent); }
+  .bar-ring svg { position: absolute; inset: 0; height: 100%; width: 100%; rotate: -90deg; overflow: visible; }
+  .bar-ring circle { fill: none; stroke-width: 2; }
+  .bar-ring-track { stroke: color-mix(in srgb, var(--foreground) 16%, transparent); }
+  .bar-ring-read { stroke: var(--color-accent); stroke-linecap: round; transition: stroke 300ms; }
+  .dark .bar-ring-read { stroke: #a884ff; }
+  .bar-ring[data-read-all] .bar-ring-read { stroke: var(--ok); }
+  .bar-line {
+    grid-area: 1 / 1;
+    height: 1.75px;
+    width: 14px;
+    border-radius: 2px;
+    background-color: var(--foreground);
+    translate: 0 -3px;
+    transition: translate 280ms var(--bar-ease), rotate 280ms var(--bar-ease);
+  }
+  .bar-line + .bar-line { translate: 0 3px; }
+  @media (forced-colors: active) { .bar-line { forced-color-adjust: none; background-color: ButtonText; } }
+  .bar-ring[aria-expanded='true'] .bar-line { translate: 0 0; rotate: 45deg; }
+  .bar-ring[aria-expanded='true'] .bar-line + .bar-line { rotate: -45deg; }
+
+  /* What opens under the row: the stops of a long page, or the menu. Both are the same box
+     growing, so the height is a grid track and the page under it is never pushed. */
+  .bar-floor { display: grid; grid-template-rows: 0fr; visibility: hidden; }
+  .bar-floor > div { min-height: 0; overflow: hidden; }
+  .bar-floor[data-up] { grid-template-rows: 1fr; visibility: visible; }
+
+  .bar-menu {
+    max-height: calc(100dvh - var(--bar-h) - 15px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* On a small screen the menu is longer than the window: its last line fades, so you see that
+     it goes on. The same for a row of stops that is wider than the bar. */
+  @media (max-width: 1023px) {
+    .bar-menu { mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
+    .bar-menu-in { padding-bottom: 18px; }
+  }
+  .stops-row { mask-image: linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 34px), transparent); }
+  .bar-menu-in { opacity: 0; translate: 0 -10px; }
+  .bar[data-shape='open'] .bar-menu-in { opacity: 1; translate: 0 0; }
+
+  .bar-scrim {
+    position: fixed;
+    inset: 0;
+    background-color: color-mix(in srgb, var(--background) 62%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    visibility: hidden;
+  }
+  .bar[data-shape='open'] .bar-scrim { opacity: 1; visibility: visible; pointer-events: auto; }
+
+  /* A row of the menu: the token rolls in at the end of the line you are on. */
+  .menu-row .coin-in { opacity: 0; translate: -26px 0; rotate: -200deg; }
+  .menu-row:is(:hover, :focus-visible, [aria-current]) .coin-in { opacity: 1; translate: 0 0; rotate: 0deg; }
+
+  @media (min-width: 640px) {
+    .bar:not([data-shape='rest']) .bar-box { width: calc(100% - 32px); }
+    .bar:not([data-shape='rest']) .bar-row { padding-inline: 20px 7px; }
+  }
+  @media (min-width: 900px) {
+    .bar-links { display: flex; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bar-box { transition: width var(--bar-time) var(--bar-ease), max-width var(--bar-time) var(--bar-ease), background-color 300ms, box-shadow 400ms; }
+    /* The ground comes fast and goes slowly: words on a ground one can still see through are hard to read. */
+    .bar:not([data-shape='rest']) .bar-box { transition: width var(--bar-time) var(--bar-ease), max-width var(--bar-time) var(--bar-ease), background-color 90ms, box-shadow 400ms; }
+    .bar-row { transition: padding var(--bar-time) var(--bar-ease); }
+    .bar-links { transition: opacity 200ms; }
+    .bar-door { transition: color 150ms, background-color 150ms, opacity 220ms, visibility 220ms !important; }
+    .bar-floor { transition: grid-template-rows 440ms var(--bar-ease), visibility 440ms; }
+    .bar-scrim { transition: opacity 300ms, visibility 300ms; }
+    .bar-menu-in { transition: opacity 180ms, translate 300ms var(--bar-ease); }
+    .bar[data-shape='open'] .bar-menu-in { transition: opacity 300ms 130ms, translate 480ms var(--bar-ease) 60ms; }
+    .menu-row .coin-in { transition: opacity 200ms, translate 380ms var(--bar-ease), rotate 380ms var(--bar-ease); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .glide, .bar-line { transition: none; }
+    .menu-row .coin-in { translate: 0 0; rotate: 0deg; }
+  }
+  @media print {
+    .bar { display: none; }
+  }
+}
+
+/* The page's first floor runs up behind the row and keeps its words clear of it (.stage in
+   frame.css). */
+#page, #page h1 { outline: none; }

@@ -1,5 +1,6 @@
 /**
- * KYA (Know Your Agent) status, read the same way on every surface.
+ * KYA (Know Your Agent) status, read the same way on every surface. On screen it is never called
+ * KYA: a visitor reads what was proved, that the agent controls its wallet.
  *
  * The backend stores three states, not two: verified, unverified, revoked. The
  * difference between the last two is the difference between "wallet control is not
@@ -8,16 +9,15 @@
  * danger signal in a neutral, hopeful word, so the mapping lives here once instead of
  * being re-derived from a ternary on each screen.
  *
- * Each surface keeps its own paint: the profile hero sits on a theme-fixed dark ground
- * and mixes the semantic tokens toward white (.cn-pf2-chip-*), the console card paints
- * from the Badge variants. What they share is the label, the glyph, the tone and the
+ * Each surface keeps its own paint: the passport sits on ink in both themes, a row in a list
+ * follows the theme. What they share is the label, the glyph, the tone and the
  * verdict the agent's mark should report, which is why the fourth state, `unclaimed`,
  * was one row of this table rather than another ternary in two files.
  */
 import { BadgeCheck, ShieldQuestion, ShieldX, UserSearch } from 'lucide-react'
 
-/** The KYA states the marketplace actually stores. */
-export type KyaStatus = 'verified' | 'unverified' | 'revoked' | 'unclaimed'
+/** The KYA states the marketplace stores, and one it does not: an address we gave up holds the agent (store/holders.ts). */
+export type KyaStatus = 'verified' | 'unverified' | 'revoked' | 'unclaimed' | 'given-up'
 
 /** Semantic tone, never a class: each surface maps it into its own vocabulary. */
 export type KyaTone = 'ok' | 'neutral' | 'danger'
@@ -38,26 +38,26 @@ export type KyaPresentation = {
 const KYA: Record<KyaStatus, KyaPresentation> = {
   verified: {
     status: 'verified',
-    label: 'KYA Verified',
+    label: 'Controls its wallet: proved',
     tone: 'ok',
     Icon: BadgeCheck,
-    detail: 'Wallet control is attested in the ValidationRegistry.',
+    detail: 'A-Identity asked for a signature from its wallet, and the signature was right. That proves it controls the wallet. It says nothing about the quality of its work.',
     verdict: 'allow',
   },
   unverified: {
     status: 'unverified',
-    label: 'KYA Pending',
+    label: 'Wallet not proved yet',
     tone: 'neutral',
     Icon: ShieldQuestion,
-    detail: 'No KYA attestation yet, so wallet control is not proven.',
+    detail: 'It has not yet proved to A-Identity that it controls its wallet.',
     verdict: 'warn',
   },
   revoked: {
     status: 'revoked',
-    label: 'KYA Revoked',
+    label: 'Proof taken away',
     tone: 'danger',
     Icon: ShieldX,
-    detail: 'The KYA attestation was revoked. This agent is flagged as an incident.',
+    detail: 'A-Identity took back the proof that this agent controls its wallet. It is marked as an incident.',
     verdict: 'deny',
   },
   unclaimed: {
@@ -66,8 +66,16 @@ const KYA: Record<KyaStatus, KyaPresentation> = {
     tone: 'neutral',
     Icon: UserSearch,
     detail:
-      'This record was built from an on-chain agent by someone who does not control it. The owning wallet has never claimed it here, so nothing about it has been attested to us.',
+      'Somebody who does not control this agent made this page from its public ID. Its owner has never claimed it here, so nothing about it has been proved to us.',
     verdict: 'warn',
+  },
+  'given-up': {
+    status: 'given-up',
+    label: 'Held by a wallet we gave up',
+    tone: 'danger',
+    Icon: ShieldX,
+    detail: 'Its public ID is held by a wallet we gave up. That wallet is not ours any more, so the proof it once gave us no longer counts. Do not hire this agent, and do not pay it.',
+    verdict: 'deny',
   },
 }
 

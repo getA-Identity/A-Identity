@@ -1,18 +1,37 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Mail, Wallet } from 'lucide-react'
-import { motion } from 'framer-motion'
-import Logo from '../brand/Logo'
+import { ArrowLeft, CircleAlert, Wallet } from 'lucide-react'
+import { type GateState } from '../site/Gate'
+import { Button } from '../ui/button'
+import { Input } from '../ui/input'
+import Door from './Door'
 import WalletModal from './WalletModal'
 import { useAuth } from '../../store/auth'
-import { APP_NAME, EASE_OUT_EXPO } from '../../lib/brand'
-import ThemeScope from '../ThemeScope'
 
 /**
- * The one sign-in screen, for new and returning people alike. Three real paths: a wallet (SIWE, via a proper EIP-6963 +
- * WalletConnect picker), an emailed magic link (real email auth), and a
+ * The one sign-in screen, for new and returning people alike. Three real paths: a wallet (SIWE,
+ * via a proper EIP-6963 + WalletConnect picker), an emailed magic link (real email auth), and a
  * browse-only guest preview. No fake password.
+ *
+ * The gate beside the form shows where the sign-in really is: it asks who is there, it looks
+ * while a wallet or a link is being waited for, and it opens when the session exists.
  */
+const linkClass =
+  'rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
+
+/** The one-time link is on its way, and the rest happens in the person's own inbox. */
+export function CheckInbox({ email, onOther }: { email: string; onOther: () => void }) {
+  return (
+    <div role="status" className="rounded-card bg-row p-5 text-body">
+      <p className="font-semibold">Check your inbox</p>
+      <p className="mt-1 text-foreground/80 [overflow-wrap:anywhere]">We sent a one-time sign-in link to {email}. Open it to finish.</p>
+      <button type="button" onClick={onOther} className={`${linkClass} mt-2 min-h-11`}>
+        Use a different email
+      </button>
+    </div>
+  )
+}
+
 export default function AuthScreen() {
   const navigate = useNavigate()
   const login = useAuth((s) => s.login)
@@ -23,9 +42,12 @@ export default function AuthScreen() {
   const [magicBusy, setMagicBusy] = useState(false)
   const [magicSent, setMagicSent] = useState(false)
   const [magicError, setMagicError] = useState<string | null>(null)
+  /** The server was asked for a link and said no, which is not the same as an empty field. */
+  const [refused, setRefused] = useState(false)
 
   const onMagic = async (e: FormEvent) => {
     e.preventDefault()
+    setRefused(false)
     if (!email.trim()) {
       setMagicError('Enter your email.')
       return
@@ -37,6 +59,7 @@ export default function AuthScreen() {
       setMagicSent(true)
     } catch (err) {
       setMagicError(err instanceof Error ? err.message : 'Could not send the link.')
+      setRefused(true)
     } finally {
       setMagicBusy(false)
     }
@@ -48,8 +71,8 @@ export default function AuthScreen() {
   }
 
   /**
-   * The way out. This card is the only surface with no navigation of its own, so
-   * before this the only exit was the browser's own back button.
+   * The way out. This page has no menu, so before this the only exit was the browser's own back
+   * button.
    *
    * One step at a time: the "check your inbox" confirmation returns to the form
    * (a mistyped address is one click from being fixed) and only then does back
@@ -69,139 +92,108 @@ export default function AuthScreen() {
   }, [magicSent, navigate])
 
   // Escape does what the back control does. The wallet picker is on top when it is
-  // open, so it gets the key first and this stays out of the way.
+  // open, so it gets the key first and this stays out of the way. The same goes for the
+  // feedback dialog: Escape there closes the dialog and must not leave the page as well.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return
       if (e.key === 'Escape' && !walletOpen) goBack()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [goBack, walletOpen])
 
+  const [state, words]: [GateState, string] = walletOpen
+    ? ['looking', 'Waiting for your wallet']
+    : magicBusy
+      ? ['looking', 'Sending the link']
+      : magicSent
+        ? ['looking', 'Waiting for your click']
+        : refused
+          ? ['error', 'That did not work']
+          : ['idle', 'Who goes there?']
+
   return (
-    <ThemeScope as="main" className="grid min-h-screen w-full place-items-center px-5 py-10">
-      <WalletModal
-        open={walletOpen}
-        onClose={() => setWalletOpen(false)}
-        onConnected={() => {
-          setWalletOpen(false)
-          navigate('/app')
-        }}
-      />
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
-        className="w-full max-w-[420px] rounded-3xl bg-card p-8 shadow-[0_24px_64px_rgba(25,40,55,0.10)]"
-      >
-        <div className="mb-8 flex items-center justify-between gap-3">
-          <Link to="/" className="inline-flex items-center gap-2">
-            <Logo size={28} />
-            <span className="text-lg font-bold tracking-tight text-foreground">{APP_NAME}</span>
+    <Door
+      state={state}
+      words={words}
+      corner={
+        <Button type="button" variant="secondary" onClick={goBack} aria-label={magicSent ? 'Back to the sign-in form' : 'Go back'} title="Back (Esc)">
+          <ArrowLeft size={17} aria-hidden="true" />
+          {/* On the smallest phones the logo and the colour button leave room for the arrow only. */}
+          <span className="max-[359px]:sr-only">Back</span>
+        </Button>
+      }
+      overlay={
+        <WalletModal
+          open={walletOpen}
+          onClose={() => setWalletOpen(false)}
+          onConnected={() => {
+            setWalletOpen(false)
+            navigate('/app')
+          }}
+        />
+      }
+      floor={
+        <p>
+          What we keep about an account is on the{' '}
+          <Link to="/privacy" className="rounded-sm underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+            privacy page
           </Link>
-          <button
-            type="button"
-            onClick={goBack}
-            aria-label={magicSent ? 'Back to the sign-in form' : 'Go back'}
-            title="Back (Esc)"
-            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground/60 transition-colors hover:border-accent/40 hover:text-foreground"
-          >
-            <ArrowLeft size={14} />
-            Back
-          </button>
-        </div>
-
-        <h1 className="mb-1.5 text-2xl font-bold tracking-tight text-foreground">Sign in or get started</h1>
-        <p className="mb-7 text-sm text-foreground/60">
-          New here or coming back, it is the same step. Then manage your agents, identities, and settlements.
+          .
         </p>
+      }
+    >
+      <h1 className="door-title font-semibold [text-wrap:balance]">Sign in or get started</h1>
+      <p className="mt-3 text-body text-foreground/75">Inside are your agents, the limits you set for them, and every check with its receipt. New here or coming back, it is the same step.</p>
 
-        <button
-          type="button"
-          onClick={() => setWalletOpen(true)}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 py-3.5 text-sm font-semibold text-background transition-transform duration-200 hover:scale-[1.02]"
-        >
-          <Wallet size={18} />
-          Sign in with your wallet
-        </button>
-        <p className="mt-2 text-center text-[11px] text-foreground/45">
-          The real sign-in: proves you own your wallet. No password.
-        </p>
+      <Button type="button" size="lg" onClick={() => setWalletOpen(true)} className="mt-7 w-full">
+        <Wallet size={19} aria-hidden="true" />
+        Sign in with your wallet
+      </Button>
+      <p className="mt-3 text-small leading-snug text-foreground/75">You sign one message to prove the wallet is yours. No payment, no fee, no password.</p>
 
-        <div className="my-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-foreground/35">
-          <span className="h-px flex-1 bg-foreground/10" /> or with email <span className="h-px flex-1 bg-foreground/10" />
-        </div>
-
+      <div className="mt-6 border-t border-border pt-5">
         {magicSent ? (
-          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-center text-sm text-emerald-800 dark:text-emerald-300">
-            <div className="font-semibold">Check your inbox ✉️</div>
-            <p className="mt-1 text-xs text-emerald-700/80 dark:text-emerald-400/80">
-              We sent a one-time sign-in link to {email}. Open it to finish.
-            </p>
-            <button
-              type="button"
-              onClick={() => setMagicSent(false)}
-              className="mt-2 text-xs font-semibold text-emerald-800 underline"
-            >
-              Use a different email
-            </button>
-          </div>
+          <CheckInbox email={email} onOther={() => setMagicSent(false)} />
         ) : (
-          <form onSubmit={onMagic} className="flex flex-col gap-3.5">
-            <Field
-              icon={<Mail size={18} />}
+          <form onSubmit={onMagic}>
+            <label htmlFor="sign-in-email" className="text-body font-medium">
+              Or get a link by email
+            </label>
+            <Input
+              id="sign-in-email"
               type="email"
-              placeholder="Email address"
               value={email}
-              onChange={setEmail}
               autoComplete="email"
+              onChange={(e) => setEmail(e.target.value)}
+              aria-invalid={magicError ? true : undefined}
+              aria-describedby={magicError ? 'sign-in-error' : 'sign-in-note'}
+              className="mt-2.5"
             />
-            <button
-              type="submit"
-              disabled={magicBusy}
-              className="mt-2 inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-3.5 text-sm font-semibold text-white transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
-            >
+            {magicError && (
+              <p id="sign-in-error" role="alert" className="mt-2 flex items-start gap-2 text-small font-medium leading-snug text-danger">
+                <CircleAlert size={17} aria-hidden="true" className="mt-px shrink-0" />
+                {magicError}
+              </p>
+            )}
+            <Button type="submit" size="lg" variant="inverse" disabled={magicBusy} aria-busy={magicBusy} className="mt-3 w-full">
               {magicBusy ? 'Sending' : 'Email me a sign-in link'}
-              {!magicBusy && <ArrowRight size={18} />}
-            </button>
-            {magicError && <p className="text-center text-xs text-red-600">{magicError}</p>}
+            </Button>
+            <p id="sign-in-note" className="mt-3 text-small leading-snug text-foreground/75">
+              The link works once. Opening it signs you in.
+            </p>
           </form>
         )}
+      </div>
 
-        <p className="mt-4 text-center text-[11px] text-foreground/45">
-          No wallet or email?{' '}
-          <button type="button" onClick={onGuest} className="font-semibold text-accent hover:underline">
-            Continue as guest
-          </button>{' '}
-          (browse-only)
-        </p>
-      </motion.div>
-    </ThemeScope>
-  )
-}
-
-type FieldProps = {
-  icon: ReactNode
-  type: string
-  placeholder: string
-  value: string
-  onChange: (v: string) => void
-  autoComplete?: string
-}
-
-function Field({ icon, type, placeholder, value, onChange, autoComplete }: FieldProps) {
-  return (
-    <label className="flex items-center gap-3 rounded-2xl border border-border bg-background/40 px-4 py-3 transition-colors focus-within:border-accent">
-      <span className="text-foreground/40">{icon}</span>
-      <input
-        type={type}
-        placeholder={placeholder}
-        value={value}
-        autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-foreground/40"
-      />
-    </label>
+      <p className="mt-5 border-t border-border pt-3 text-small text-foreground/75">
+        Just looking?{' '}
+        <button type="button" onClick={onGuest} className={`${linkClass} min-h-11`}>
+          Continue as guest
+        </button>{' '}
+        (browse only)
+      </p>
+    </Door>
   )
 }

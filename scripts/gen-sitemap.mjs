@@ -60,6 +60,7 @@ for (const chunk of objects) {
 /** path, changefreq, priority. Ordered by how much we want them crawled. */
 const STATIC = [
   ['/', 'weekly', '1.0'],
+  ['/how-it-works', 'monthly', '0.9'],
   ['/faq', 'monthly', '0.8'],
   ['/blog', 'weekly', '0.8'],
   ['/tr/blog', 'weekly', '0.8'],
@@ -118,15 +119,19 @@ function urlEntry(loc, { changefreq, priority, alternates }) {
 
 const entries = []
 
+// Static pages that exist in English and in Turkish, by their English address. The Turkish one
+// is the same address under /tr. Each version lists both, itself included, like the posts below.
+const TWO_LANGUAGES = ['/blog', '/privacy', '/terms']
+
 for (const [path, changefreq, priority] of STATIC) {
-  const alternates =
-    path === '/blog' || path === '/tr/blog'
-      ? [
-          { hreflang: 'en', href: `${BASE}/blog` },
-          { hreflang: 'tr', href: `${BASE}/tr/blog` },
-          { hreflang: 'x-default', href: `${BASE}/blog` },
-        ]
-      : undefined
+  const en = TWO_LANGUAGES.find((p) => path === p || path === `/tr${p}`)
+  const alternates = en
+    ? [
+        { hreflang: 'en', href: `${BASE}${en}` },
+        { hreflang: 'tr', href: `${BASE}/tr${en}` },
+        { hreflang: 'x-default', href: `${BASE}${en}` },
+      ]
+    : undefined
   entries.push(urlEntry(`${BASE}${path}`, { changefreq, priority, alternates }))
 }
 

@@ -1,8 +1,7 @@
 /**
  * Blog content. Plain data so the index and post pages stay simple and the copy
- * follows the same rules as the rest of the site (no AI-tell punctuation, Title
- * Case headings, sentence-case body, real stablecoins). Covers are generated
- * from each post's accent color (see BlogCover).
+ * follows the same rules as the rest of the site: plain words, short sentences, plain punctuation. A post's scene is chosen
+ * by its topic and slug (see components/blog/covers.ts).
  */
 
 export type BlogSection = { heading: string; body: string[] }
@@ -15,6 +14,8 @@ export type BlogAuthor = { name: string; role: string }
 export type BlogTranslation = {
   title: string
   excerpt: string
+  /** What search results and shared links show: whole sentences, at most 155 characters. */
+  description: string
   chain: string
   readingTime: string
   sections: BlogSection[]
@@ -24,12 +25,17 @@ export type BlogPost = {
   slug: string
   title: string
   excerpt: string
+  /** What search results and shared links show: whole sentences, at most 155 characters. */
+  description: string
   /** Topic label shown as a chip. */
   chain: string
-  /** Cover and chip accent color, chosen for contrast and brand harmony. */
+  /** Not drawn any more: a cover takes its ground from components/blog/covers.ts. */
   accent: string
   date: string
   readingTime: string
+  /** The body is written for somebody who builds this, with the exact names. The title and the
+   *  excerpt are for everybody: the excerpt stands at the top of the post as "In short". */
+  forDevelopers?: true
   seed: number
   author: BlogAuthor
   sections: BlogSection[]
@@ -49,6 +55,7 @@ export function localized(post: BlogPost, lang: Lang): BlogTranslation {
   return {
     title: post.title,
     excerpt: post.excerpt,
+    description: post.description,
     chain: post.chain,
     readingTime: post.readingTime,
     sections: post.sections,
@@ -60,6 +67,15 @@ export const hasTranslation = (post: BlogPost, lang: Lang): boolean =>
 
 /** Posts available in a language, newest first as authored. */
 export const postsIn = (lang: Lang): BlogPost[] => POSTS.filter((p) => hasTranslation(p, lang))
+
+const AYLAR: Record<string, string> = { Jan: 'Oca', Feb: 'Şub', Mar: 'Mar', Apr: 'Nis', May: 'May', Jun: 'Haz', Jul: 'Tem', Aug: 'Ağu', Sep: 'Eyl', Oct: 'Eki', Nov: 'Kas', Dec: 'Ara' }
+
+/** The date as it is written in one language: "Sep 16, 2026" is "16 Eyl 2026" in Turkish. Taken
+ *  apart by hand, so the saved page and the first render can never disagree about it. */
+export function postDate(post: BlogPost, lang: Lang): string {
+  const m = lang === 'tr' ? post.date.match(/^([A-Z][a-z]{2}) (\d+), (\d{4})$/) : null
+  return m ? `${m[2]} ${AYLAR[m[1]] ?? m[1]} ${m[3]}` : post.date
+}
 
 /** The path a post lives at in a given language. */
 export const postPath = (slug: string, lang: Lang): string =>
@@ -90,98 +106,103 @@ export const AUTHORS = {
 export const POSTS: BlogPost[] = [
   {
     slug: 'arc-mainnet-day-one',
-    title: 'Arc Mainnet, day one: an agent, a budget and two ways to get paid',
+    title: 'Day one on Arc: an agent, a budget, real money',
     excerpt:
-      'Arc Mainnet opened on September 16, and by the evening A-Identity had an agent on its identity registry, a spend vault holding real USDC and trust checks settling through Circle Gateway. Here is what we shipped, what it cost, and what is still on testnet.',
+      'Arc is Circle\'s network where the payment and the network fee are both in digital dollars (USDC). It opened to everyone on September 16, 2026. The same day we registered our agent there, gave it a small vault with real money and took the first payments for our checks. Those first payments were our own, and two parts of the product still ran on test money.',
+    description:
+      'On the day Arc opened we gave our agent a small vault with real money and took the first payments for our checks. Those payments were our own.',
     chain: 'Arc',
     accent: '#3B1B6E',
     date: 'Sep 16, 2026',
     readingTime: '5 min read',
+    forDevelopers: true,
     seed: 19,
     author: AUTHORS.protocol,
     sections: [
       {
-        heading: 'The Network Opened, So We Moved In',
+        heading: 'The network opened, so we moved in',
         body: [
           'Circle opened Arc Mainnet to the public on September 16. Arc is a chain where the gas token is USDC itself, finality is deterministic and under a second, and Circle Gateway, CCTP and nanopayments are there from the first block. For a product whose whole job is to answer one question before an agent pays, should it pay this counterparty, that is the most natural home it could have.',
           'Arc was where A-Identity started, on testnet. The same day mainnet opened, we moved the parts that handle real money onto it, and every step below has a transaction you can open at a-identity.xyz/proof/arc.',
         ],
       },
       {
-        heading: 'Funding a Chain That Had No Gas of Ours',
+        heading: 'Funding a chain that had no gas of ours',
         body: [
           'A new network has a chicken and egg problem: every write needs gas, and on Arc the gas is USDC we did not hold there yet. We burned native USDC on Base through CCTP V2 with Circle\'s Forwarding Service attached. Circle attested the burn and broadcast the mint on Arc for us, paying the destination gas out of the transfer. 1.012 USDC left Base and 0.945 arrived on Arc sixteen seconds after the burn receipt, with nothing of ours signing on the Arc side.',
         ],
       },
       {
-        heading: 'Agent Number Zero',
+        heading: 'Agent number zero',
         body: [
           'Arc Mainnet carries the canonical ERC-8004 identity and reputation registries, the same family Base and Arbitrum One share. We checked that the hard way, by reading each proxy\'s implementation slot and matching the implementation code against Base, because a small proxy at a familiar address proves nothing on its own. Then we registered, and our agent became token #0, the first mint on that registry. Our oracle anchored its reputation right after.',
         ],
       },
       {
-        heading: 'A Budget the Contract Enforces',
+        heading: 'A budget the contract enforces',
         body: [
           'The AgentSpendPolicy vault is the contract that gives an agent a budget it cannot exceed. On Arc Mainnet it held real USDC under a 1 USDC daily cap and a 0.25 USDC auto-approve line. It paid 0.01 inside its policy, and when we asked it to pay 0.50 the contract refused with its own typed error in simulation, before anything was broadcast. (Added 2026-11-04: that refusal was a simulation, so it left no transaction. On 2026-11-01 a 0.50 payment was mined and the vault reverted it on chain, tx 0x134de0b2e18b516d2fb3eda456201d741a089d79dcdc827d77b83e60afd6cb72.) (Added 2026-11-11: the founder emptied this vault on 2026-11-11, tx 0xaa4714de40e7b0f47736b13df013e770fa52e569f3b5fc3568559194282913d1, and it is retired: its owner is the former operating wallet, an address A-Identity retired that day, and the contract has no owner transfer.)',
         ],
       },
       {
-        heading: 'Two Ways to Get Paid, Both in USDC',
+        heading: 'Two ways to get paid, both in USDC',
         body: [
           'Trust checks now sell on Arc Mainnet through two x402 rails. With Circle Gateway nanopayments the buyer signs against its Gateway balance, Circle credits the call at once and settles on-chain in a batch, and nobody pays gas. With our own EIP-3009 facilitator the buyer signs a transfer and we broadcast it. That settlement measured 87165 gas, and because the gas is USDC that is an exact 0.0148 dollars with no price feed involved, which is where the 0.03 settlement fee comes from.',
           'One thing broke on the way, and it was ours. Our gas ceiling was a single number sized for ether, and on a chain whose gas is a dollar it refused the first settlement before broadcasting. Nothing moved. The ceiling now follows the unit of the chain it guards.',
         ],
       },
       {
-        heading: 'What Is Still on Testnet',
+        heading: 'What is still on testnet',
         body: [
           'Escrow and KYA anchoring still run on Arc testnet. Arc Mainnet does carry the ERC-8004 ValidationRegistry, but we have not wired it, so KYA is not anchored there, and the reference escrow contract Arc documents has no code on mainnet. (Corrected 2026-11-01: this paragraph first said the ValidationRegistry was not on mainnet.) The first payments on mainnet were our own and the ledger labels them internal, and while Arc described its mainnet explorer as permissioned at launch, its pages now open to anyone in a browser; only the explorer\'s JSON API turns scripts away. Start at a-identity.xyz/arc and click anything.',
         ],
       },
     ],
     tr: {
-      title: 'Arc Mainnet, ilk gun: bir ajan, bir butce ve iki odeme yolu',
+      title: 'Arc\'ta ilk gün: bir ajan, bir bütçe, gerçek para',
       excerpt:
-        'Arc Mainnet 16 Eylul\'de acildi ve aksam olmadan A-Identity\'nin kimlik kaydinda bir ajani, gercek USDC tutan bir harcama kasasi ve Circle Gateway uzerinden odenen guven sorgulari vardi. Neyi yayina aldigimiz, maliyeti ve hala testnet\'te kalanlar.',
+        'Arc, Circle\'ın ağı. Hem ödeme hem ağ ücreti orada dijital dolarla (USDC) yapılıyor. 16 Eylül 2026\'da herkese açıldı. Aynı gün ajanımızı oraya kaydettik, içinde gerçek para olan küçük bir kasa verdik ve kontrollerimiz için ilk ödemeleri aldık. O ilk ödemeler bizimdi ve ürünün iki parçası hâlâ deneme parasıyla çalışıyordu.',
+      description:
+        'Arc\'ın açıldığı gün ajanımıza içinde gerçek para olan küçük bir kasa verdik ve kontrollerimiz için ilk ödemeleri aldık. O ödemeler bizimdi.',
       chain: 'Arc',
       readingTime: '5 dk okuma',
       sections: [
         {
-          heading: 'Ag Acildi, Biz de Tasindik',
+          heading: 'Ağ açıldı, biz de taşındık',
           body: [
-            'Circle, Arc Mainnet\'i 16 Eylul\'de herkese acti. Arc, gas tokeninin bizzat USDC oldugu, kesinlesmenin deterministik ve bir saniyenin altinda oldugu, Circle Gateway, CCTP ve nanopayments\'in ilk bloktan itibaren hazir oldugu bir zincir. Tek isi bir ajan odeme yapmadan once "bu karsi tarafa odemeli mi" sorusunu yanitlamak olan bir urun icin bundan daha dogal bir ev olamaz.',
-            'A-Identity, Arc\'ta testnet uzerinde basladi. Mainnet\'in acildigi gun gercek parayla calisan parcalari oraya tasidik ve asagidaki her adimin a-identity.xyz/proof/arc adresinde acabileceginiz bir islemi var.',
+            'Circle, Arc Mainnet\'i 16 Eylül\'de herkese açtı. Arc, gas tokeninin bizzat USDC olduğu, kesinleşmenin deterministik ve bir saniyenin altında olduğu, Circle Gateway, CCTP ve nanopayments\'in ilk bloktan itibaren hazır olduğu bir zincir. Tek işi bir ajan ödeme yapmadan önce "bu karşı tarafa ödemeli mi" sorusunu yanıtlamak olan bir ürün için bundan daha doğal bir ev olamaz.',
+            'A-Identity, Arc\'ta testnet üzerinde başladı. Mainnet\'in açıldığı gün gerçek parayla çalışan parçaları oraya taşıdık ve aşağıdaki her adımın a-identity.xyz/proof/arc adresinde açabileceğiniz bir işlemi var.',
           ],
         },
         {
-          heading: 'Bizim Gas\'imiz Olmayan Bir Zinciri Fonlamak',
+          heading: 'Bizim gas\'ımız olmayan bir zinciri fonlamak',
           body: [
-            'Yeni bir agin tavuk yumurta sorunu var: her yazma islemi gas ister ve Arc\'ta gas, orada henuz tutmadigimiz USDC\'dir. Base\'deki native USDC\'yi, Circle\'in Forwarding Service\'i ekli olarak CCTP V2 ile yaktik. Circle yakimi onayladi ve Arc tarafindaki mint islemini bizim yerimize yayinladi, hedef zincirin gas\'ini da transferden karsiladi. Base\'den 1.012 USDC cikti, yakim makbuzundan on alti saniye sonra Arc\'a 0.945 USDC ulasti ve Arc tarafinda bizim hicbir anahtarimiz imza atmadi.',
+            'Yeni bir ağın tavuk yumurta sorunu var: her yazma işlemi gas ister ve Arc\'ta gas, orada henüz tutmadığımız USDC\'dir. Base\'deki native USDC\'yi, Circle\'ın Forwarding Service\'i ekli olarak CCTP V2 ile yaktık. Circle yakımı onayladı ve Arc tarafındaki mint işlemini bizim yerimize yayınladı, hedef zincirin gas\'ını da transferden karşıladı. Base\'den 1.012 USDC çıktı, yakım makbuzundan on altı saniye sonra Arc\'a 0.945 USDC ulaştı ve Arc tarafında bizim hiçbir anahtarımız imza atmadı.',
           ],
         },
         {
-          heading: 'Sifir Numarali Ajan',
+          heading: 'Sıfır numaralı ajan',
           body: [
-            'Arc Mainnet, Base ve Arbitrum One ile ayni aileden kanonik ERC-8004 kimlik ve itibar kayitlarini tasiyor. Bunu zor yoldan dogruladik: her proxy\'nin implementation slot\'unu okuyup implementation kodunu Base\'dekiyle karsilastirdik, cunku tanidik bir adresteki kucuk bir proxy tek basina hicbir sey kanitlamaz. Sonra kaydolduk ve ajanimiz o kayit defterinin ilk mint\'i olan 0 numarali token oldu. Oracle\'imiz hemen ardindan itibarini zincire yazdi.',
+            'Arc Mainnet, Base ve Arbitrum One ile aynı aileden kanonik ERC-8004 kimlik ve itibar kayıtlarını taşıyor. Bunu zor yoldan doğruladık: her proxy\'nin implementation slot\'unu okuyup implementation kodunu Base\'dekiyle karşılaştırdık, çünkü tanıdık bir adresteki küçük bir proxy tek başına hiçbir şey kanıtlamaz. Sonra kaydolduk ve ajanımız o kayıt defterinin ilk mint\'i olan 0 numaralı token oldu. Oracle\'ımız hemen ardından itibarını zincire yazdı.',
           ],
         },
         {
-          heading: 'Kontratin Uyguladigi Bir Butce',
+          heading: 'Kontratın uyguladığı bir bütçe',
           body: [
-            'AgentSpendPolicy kasasi, bir ajana asamayacagi bir butce veren kontrattir. Arc Mainnet\'te 1 USDC gunluk limit ve 0.25 USDC otomatik onay siniri altinda gercek USDC tutuyordu. Politikanin icinde 0.01 odedi, 0.50 odemesini istedigimizde ise kontrat simulasyonda, hicbir sey yayinlanmadan kendi tipli hatasiyla reddetti. (2026-11-04 notu: bu ret bir simulasyondu ve islem birakmadi. 2026-11-01\'de 0.50\'lik bir odeme zincire yazildi ve kasa onu zincirde geri cevirdi, tx 0x134de0b2e18b516d2fb3eda456201d741a089d79dcdc827d77b83e60afd6cb72.) (2026-11-11 notu: kurucu bu kasayi 2026-11-11\'de bosaltti, tx 0xaa4714de40e7b0f47736b13df013e770fa52e569f3b5fc3568559194282913d1, ve kasa artik kullanimda degil: sahibi, A-Identity\'nin o gun kullanimdan kaldirdigi eski operasyon cuzdani, ve kontratta sahiplik devri yok.)',
+            'AgentSpendPolicy kasası, bir ajana aşamayacağı bir bütçe veren kontrattır. Arc Mainnet\'te 1 USDC günlük limit ve 0.25 USDC otomatik onay sınırı altında gerçek USDC tutuyordu. Sınırların içinde 0.01 ödedi, 0.50 ödemesini istediğimizde ise kontrat simülasyonda, hiçbir şey yayınlanmadan kendi tipli hatasıyla reddetti. (2026-11-04 notu: bu ret bir simülasyondu ve işlem bırakmadı. 2026-11-01\'de 0.50\'lik bir ödeme zincire yazıldı ve kasa onu zincirde geri çevirdi, tx 0x134de0b2e18b516d2fb3eda456201d741a089d79dcdc827d77b83e60afd6cb72.) (2026-11-11 notu: kurucu bu kasayı 2026-11-11\'de boşalttı, tx 0xaa4714de40e7b0f47736b13df013e770fa52e569f3b5fc3568559194282913d1, ve kasa artık kullanımda değil: sahibi, A-Identity\'nin o gün kullanımdan kaldırdığı eski operasyon cüzdanı, ve kontratta sahiplik devri yok.)',
           ],
         },
         {
-          heading: 'Iki Odeme Yolu, Ikisi de USDC',
+          heading: 'İki ödeme yolu, ikisi de USDC',
           body: [
-            'Guven sorgulari artik Arc Mainnet\'te iki x402 yolu uzerinden satiliyor. Circle Gateway nanopayments ile alici Gateway bakiyesine karsi imza atar, Circle cagriyi aninda kredilendirir ve zincirde toplu olarak yerlestirir; kimse gas odemez. Kendi EIP-3009 facilitator\'imizla alici bir transfer imzalar, biz yayinlariz. O settlement 87165 gas olctu ve gas USDC oldugu icin bu, fiyat beslemesi gerektirmeyen tam 0.0148 dolardir; 0.03\'luk settlement ucreti de buradan gelir.',
-            'Yolda bir sey bozuldu ve hata bizimdi. Gas tavanimiz ether icin boyutlanmis tek bir sayiydi ve gas\'in dolar oldugu bir zincirde ilk settlement\'i yayinlamadan reddetti. Hicbir sey hareket etmedi. Tavan artik korudugu zincirin birimini takip ediyor.',
+            'Güven sorguları artık Arc Mainnet\'te iki x402 yolu üzerinden satılıyor. Circle Gateway nanopayments ile alıcı Gateway bakiyesine karşı imza atar, Circle çağrıyı anında kredilendirir ve zincirde toplu olarak yerleştirir; kimse gas ödemez. Kendi EIP-3009 facilitator\'ımızla alıcı bir transfer imzalar, biz yayınlarız. O settlement 87165 gas ölçtü ve gas USDC olduğu için bu, fiyat beslemesi gerektirmeyen tam 0.0148 dolardır; 0.03\'lük settlement ücreti de buradan gelir.',
+            'Yolda bir şey bozuldu ve hata bizimdi. Gas tavanımız ether için boyutlanmış tek bir sayıydı ve gas\'ın dolar olduğu bir zincirde ilk settlement\'ı yayınlamadan reddetti. Hiçbir şey hareket etmedi. Tavan artık koruduğu zincirin birimini takip ediyor.',
           ],
         },
         {
-          heading: 'Hala Testnet\'te Olanlar',
+          heading: 'Hâlâ testnet\'te olanlar',
           body: [
-            'Escrow ve KYA baglama hala Arc testnet\'te calisiyor. Arc Mainnet\'te ERC-8004 ValidationRegistry de var, ama biz onu henuz baglamadik, bu yuzden KYA mainnet\'te zincire baglanmiyor; Arc\'in referans escrow kontratinin ise mainnet\'te kodu yok. (2026-11-01 duzeltmesi: bu paragraf once ValidationRegistry\'nin mainnet\'te olmadigini soyluyordu.) Mainnet\'teki ilk odemeler bizimdi ve kayit defteri onlari internal olarak etiketliyor. Arc, mainnet explorer\'ini acilista yetkili erisimli olarak tanimliyordu; sayfalari artik tarayicida herkese acik, yalnizca explorer\'in JSON API\'si betikleri geri ceviriyor. a-identity.xyz/arc adresinden baslayin ve herhangi bir seye tiklayin.',
+            'Escrow ve KYA bağlama hâlâ Arc testnet\'te çalışıyor. Arc Mainnet\'te ERC-8004 ValidationRegistry de var, ama biz onu henüz bağlamadık, bu yüzden KYA mainnet\'te zincire bağlanmıyor; Arc\'ın referans escrow kontratının ise mainnet\'te kodu yok. (2026-11-01 düzeltmesi: bu paragraf önce ValidationRegistry\'nin mainnet\'te olmadığını söylüyordu.) Mainnet\'teki ilk ödemeler bizimdi ve kayıt defteri onları internal olarak etiketliyor. Arc, mainnet explorer\'ını açılışta yetkili erişimli olarak tanımlıyordu; sayfaları artık tarayıcıda herkese açık, yalnızca explorer\'ın JSON API\'si betikleri geri çeviriyor. a-identity.xyz/arc adresinden başlayın ve herhangi bir şeye tıklayın.',
           ],
         },
       ],
@@ -189,18 +210,21 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'x402-on-algorand-gasless-agent-payments',
-    title: 'x402 on Algorand: gasless checkout for AI agents',
+    title: 'Algorand: pay without a network fee',
     excerpt:
-      'An AI agent on Algorand can now buy a trust check with a signature alone: fee zero, no ALGO in its wallet, settled in real USDC. Here is how the pooled-fee trick works, and the mainnet receipts from the day we turned it on.',
+      'On Algorand an agent can buy one of our checks and pay no network fee: it signs the payment, and a payment service carries the fee. We bought each of our four checks once with real money to show that it works. Both sides of those first payments were ours, so they show that paying works, not that anybody wants to buy.',
+    description:
+      'On Algorand an agent can buy our checks without paying a network fee. We tried all four with real money. Both sides of those payments were ours.',
     chain: 'Algorand',
     accent: '#3B4149',
     date: 'Aug 30, 2026',
     readingTime: '6 min read',
+    forDevelopers: true,
     seed: 18,
     author: AUTHORS.protocol,
     sections: [
       {
-        heading: 'The Buyer Pays Nothing, and That Is the Whole Point',
+        heading: 'The buyer pays nothing, and that is the whole point',
         body: [
           'Every payment rail we run starts from the same requirement: the agent doing the buying should sign, and someone else should carry the transaction. On the EVM chains that takes EIP-3009, a per-token standard the token contract has to implement. On Stellar it takes a Soroban authorization entry. Algorand turned out to have the cleanest answer of the three, because it is built into the protocol itself: transactions travel in atomic groups, and the network only checks that the fees of the WHOLE group cover its cost.',
           'So the agent signs a USDC transfer with a fee of exactly zero, a fee-payer transaction joins it in the same group, and the group either lands together or not at all. The buyer needs USDC and nothing else: no ALGO for gas, no wrapped anything, no approval dance. When the x402 challenge comes back with a price, the whole checkout is one signature.',
@@ -208,7 +232,7 @@ export const POSTS: BlogPost[] = [
         ],
       },
       {
-        heading: 'Four Tools, Four Mainnet Receipts',
+        heading: 'Four tools, four mainnet receipts',
         body: [
           'We turned the rail on and bought from ourselves the same day, once per tool, because a price list is a claim and a receipt is a fact. verify_agent settled for 0.001 USDC in transaction YNNA54CX, round 64547231. reputation_score followed at 0.002, risk_check at 0.005, agent_passport at 0.01. Four tools, four transactions on Algorand mainnet, each one a fee-zero transfer signed by the buyer and carried by the facilitator.',
           'The production deployment sells the same way: its first durable settlement is already in the log, and the whole trail, from the Stellar treasury that funded the operating accounts to the sale itself, is published at a-identity.xyz/proof/algorand with every transaction linked.',
@@ -216,21 +240,21 @@ export const POSTS: BlogPost[] = [
         ],
       },
       {
-        heading: 'No Payment Counts Until We Read It Ourselves',
+        heading: 'No payment counts until we read it ourselves',
         body: [
           'Settlement on this rail runs through the GoPlausible facilitator, the one the Algorand ecosystem standardized on. We still refuse to outsource the truth. Before the facilitator sees a payment group, we decode every transaction in it locally: the right asset, the right recipient, the right amount, nothing rekeying an account, nothing closing one out. And after the facilitator reports success, nothing is served until our own indexer read returns the transfer with a confirmed round and matching fields.',
           'A facilitator saying settled is a claim about their process. The indexer read is a fact about the ledger. The gap between those two sentences is where paid services quietly become trust-me services, and this rail was built to never cross it.',
         ],
       },
       {
-        heading: 'The Same Budget, in a Third Language',
+        heading: 'The same budget, in a third language',
         body: [
           'The AgentSpendPolicy vault, the contract that gives an agent a budget it cannot exceed, now exists in Solidity, in Rust for Soroban, and in Algorand Python. Application 3688854723 holds real USDC on Algorand mainnet under the same rules as its siblings: one USDC per UTC day, 0.25 per payment, an allowlist, a freeze switch, and no update, delete or owner-transfer path. The constructor ran once and the rules are permanent.',
           'We walked it through the same ladder the Stellar releases record. An under-limit payment of 0.05 USDC settled. A 0.50 attempt was refused with the contract\'s own ABOVE_AUTO_APPROVE. Frozen, the operator was refused with FROZEN while the owner paid through, and the day counter read back exactly 0.06 spent. On Algorand a refusal fails in simulation and never reaches the ledger, so refusals have no transaction hash; what makes them typed is the committed ARC-56 source map, which resolves the failing program counter to the assert label, reproducible by anyone against the live app for free.',
         ],
       },
       {
-        heading: 'What This Unlocks',
+        heading: 'What this unlocks',
         body: [
           'Algorand named 2026 the year of agentic commerce, and the pieces fit ours with almost no translation: their facilitator moves the money, our oracle answers whether the counterparty deserves it, and the vault enforces what the answer is allowed to cost. An agent on Algorand can now check an identity, read a reputation, screen a risk and fetch a passport, each for less than a cent, each gasless, each settled in the dollar it already holds.',
           'The registry entry, the code, the receipts and every caveat are public. Start at a-identity.xyz/proof/algorand and click anything; that is what it is for.',
@@ -238,47 +262,49 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'Algorand\'da x402: yapay zeka ajanlari icin gazsiz odeme',
+      title: 'Algorand: ağ ücreti olmadan ödeme',
       excerpt:
-        'Algorand\'daki bir yapay zeka ajani artik yalnizca bir imzayla guven sorgusu satin alabiliyor: ucret sifir, cuzdaninda ALGO yok, odeme gercek USDC ile. Iste havuzlanmis ucret numarasinin calisma sekli ve rayi actigimiz gunun mainnet makbuzlari.',
+        'Algorand\'da bir ajan kontrollerimizden birini ağ ücreti ödemeden satın alabiliyor: ödemeyi imzalıyor, ücreti bir ödeme servisi üstleniyor. Çalıştığını göstermek için dört kontrolümüzün her birini gerçek parayla birer kez satın aldık. O ilk ödemelerin iki tarafı da bizdik; yani ödemenin çalıştığını gösteriyorlar, birinin satın almak istediğini değil.',
+      description:
+        'Algorand\'da bir ajan kontrollerimizi ağ ücreti ödemeden satın alabiliyor. Dördünü de gerçek parayla denedik. Ödemelerin iki tarafı da bizdik.',
       chain: 'Algorand',
       readingTime: '6 dk okuma',
       sections: [
         {
-          heading: 'Alici Hicbir Sey Odemiyor ve Mesele Tam Olarak Bu',
+          heading: 'Alıcı hiçbir şey ödemiyor ve mesele tam olarak bu',
           body: [
-            'Calistirdigimiz her odeme rayi ayni gereksinimle baslar: satin alan ajan imzalamali, islemi baskasi tasimali. EVM zincirlerinde bu, token kontratinin uygulamasi gereken EIP-3009 standardini gerektirir. Stellar\'da bir Soroban yetki girdisi gerekir. Algorand ucunun icinde en temiz cevaba sahip cikti, cunku bu ozellik protokolun kendisinde: islemler atomik gruplar halinde yolculuk eder ve ag yalnizca TUM grubun ucretlerinin maliyeti karsilayip karsilamadigina bakar.',
-            'Yani ajan, ucreti tam olarak sifir olan bir USDC transferi imzalar; ayni gruba bir ucret odeyici islem katilir ve grup ya birlikte yerlesir ya da hic yerlesmez. Alicinin USDC\'den baska hicbir seye ihtiyaci yoktur: gaz icin ALGO yok, sarilmis hicbir sey yok, onay dansi yok. x402 sorgusu fiyatla dondugunde tum odeme tek bir imzadir.',
-            'x402 v2\'nin AVM uzerindeki exact semasi budur ve bugun bu urunde canlidir: /api/x402/algorand/tools altindaki herhangi bir araca GET atin; donen 402, fiyati, varligi ve tam olarak neyin imzalanacagini tasir.',
+            'Çalıştırdığımız her ödeme rayı aynı gereksinimle başlar: satın alan ajan imzalamalı, işlemi başkası taşımalı. EVM zincirlerinde bu, token kontratının uygulaması gereken EIP-3009 standardını gerektirir. Stellar\'da bir Soroban yetki girdisi gerekir. Algorand üçünün içinde en temiz cevaba sahip çıktı, çünkü bu özellik protokolün kendisinde: işlemler atomik gruplar halinde yolculuk eder ve ağ yalnızca TÜM grubun ücretlerinin maliyeti karşılayıp karşılamadığına bakar.',
+            'Yani ajan, ücreti tam olarak sıfır olan bir USDC transferi imzalar; aynı gruba bir ücret ödeyici işlem katılır ve grup ya birlikte yerleşir ya da hiç yerleşmez. Alıcının USDC\'den başka hiçbir şeye ihtiyacı yoktur: gaz için ALGO yok, sarılmış hiçbir şey yok, onay dansı yok. x402 sorgusu fiyatla döndüğünde tüm ödeme tek bir imzadır.',
+            'x402 v2\'nin AVM üzerindeki exact şeması budur ve bugün bu üründe canlıdır: /api/x402/algorand/tools altındaki herhangi bir araca GET atın; dönen 402, fiyatı, varlığı ve tam olarak neyin imzalanacağını taşır.',
           ],
         },
         {
-          heading: 'Dort Arac, Dort Mainnet Makbuzu',
+          heading: 'Dört araç, dört mainnet makbuzu',
           body: [
-            'Rayi actik ve ayni gun kendimizden satin aldik, her arac icin bir kez; cunku fiyat listesi bir iddiadir, makbuz bir gercektir. verify_agent 0.001 USDC\'ye YNNA54CX islemiyle 64547231 numarali turda yerlesti. reputation_score 0.002 ile, risk_check 0.005 ile, agent_passport 0.01 ile onu izledi. Dort arac, Algorand mainnet\'inde dort islem; her biri alicinin imzaladigi, facilitator\'in tasidigi ucret-sifir bir transfer.',
-            'Uretim dagitimi da ayni sekilde satiyor: ilk kalici settlement kaydi cotan logda ve Stellar hazinesinden satisin kendisine kadar tum iz, her islem linklenmis halde a-identity.xyz/proof/algorand adresinde yayinda.',
-            'O ilk odemelerin iki tarafi da bizim ve kanit sayfasi bunu kendi cekince satirlarinda soyluyor. Bunlar rayin uctan uca calistiginin kaniti, talebin kaniti degil; talep, makbuzlarin kazanilmasini mumkun kildigi seydir.',
+            'Rayı açtık ve aynı gün kendimizden satın aldık, her araç için bir kez; çünkü fiyat listesi bir iddiadır, makbuz bir gerçektir. verify_agent 0.001 USDC\'ye YNNA54CX işlemiyle 64547231 numaralı turda yerleşti. reputation_score 0.002 ile, risk_check 0.005 ile, agent_passport 0.01 ile onu izledi. Dört araç, Algorand mainnet\'inde dört işlem; her biri alıcının imzaladığı, facilitator\'ın taşıdığı ücret-sıfır bir transfer.',
+            'Üretim dağıtımı da aynı şekilde satıyor: ilk kalıcı settlement kaydı çoktan logda ve Stellar hazinesinden satışın kendisine kadar tüm iz, her işlem linklenmiş halde a-identity.xyz/proof/algorand adresinde yayında.',
+            'O ilk ödemelerin iki tarafı da bizim ve kanıt sayfası bunu kendi çekince satırlarında söylüyor. Bunlar rayın uçtan uca çalıştığının kanıtı, talebin kanıtı değil; talep, makbuzların kazanılmasını mümkün kıldığı şeydir.',
           ],
         },
         {
-          heading: 'Biz Kendimiz Okumadan Hicbir Odeme Sayilmaz',
+          heading: 'Biz kendimiz okumadan hiçbir ödeme sayılmaz',
           body: [
-            'Bu rayda settlement, Algorand ekosisteminin standardi haline gelen GoPlausible facilitator uzerinden akar. Yine de gercegi disariya emanet etmeyi reddediyoruz. Facilitator bir odeme grubunu gormeden once icindeki her islemi yerel olarak cozeriz: dogru varlik, dogru alici, dogru tutar, hicbir islemin bir hesabi yeniden anahtarlamamasi, hicbirinin bir hesabi kapatmamasi. Ve facilitator basari bildirdikten sonra bile, kendi indexer okumamiz transferi onaylanmis bir turla ve eslesen alanlarla dondurmeden hicbir sey servis edilmez.',
-            'Facilitator\'in yerlesti demesi kendi sureci hakkinda bir iddiadir. Indexer okumasi defter hakkinda bir gercektir. Bu iki cumle arasindaki bosluk, ucretli servislerin sessizce bana-guven servislerine donustugu yerdir ve bu ray o cizgiyi asla gecmemek icin insa edildi.',
+            'Bu rayda settlement, Algorand ekosisteminin standardı haline gelen GoPlausible facilitator üzerinden akar. Yine de gerçeği dışarıya emanet etmeyi reddediyoruz. Facilitator bir ödeme grubunu görmeden önce içindeki her işlemi yerel olarak çözeriz: doğru varlık, doğru alıcı, doğru tutar, hiçbir işlemin bir hesabı yeniden anahtarlamaması, hiçbirinin bir hesabı kapatmaması. Ve facilitator başarı bildirdikten sonra bile, kendi indexer okumamız transferi onaylanmış bir turla ve eşleşen alanlarla döndürmeden hiçbir şey servis edilmez.',
+            'Facilitator\'ın yerleşti demesi kendi süreci hakkında bir iddiadır. Indexer okuması defter hakkında bir gerçektir. Bu iki cümle arasındaki boşluk, ücretli servislerin sessizce bana-güven servislerine dönüştüğü yerdir ve bu ray o çizgiyi asla geçmemek için inşa edildi.',
           ],
         },
         {
-          heading: 'Ayni Butce, Ucuncu Dilde',
+          heading: 'Aynı bütçe, üçüncü dilde',
           body: [
-            'Bir ajana asamayacagi bir butce veren kontrat olan AgentSpendPolicy kasasi artik Solidity\'de, Soroban icin Rust\'ta ve Algorand Python\'da yasiyor. 3688854723 numarali uygulama, Algorand mainnet\'inde kardesleriyle ayni kurallar altinda gercek USDC tutuyor: UTC gunu basina bir USDC, odeme basina 0.25, bir izin listesi, bir dondurma anahtari; guncelleme, silme ya da sahip devri yolu yok. Kurucu bir kez calisti ve kurallar kalici.',
-            'Onu Stellar surumlerinin kaydettigi merdivenin aynisindan gecirdik. 0.05 USDC\'lik limit alti odeme yerlesti. 0.50\'lik deneme kontratin kendi ABOVE_AUTO_APPROVE hatasiyla reddedildi. Donmusken operator FROZEN ile reddedilirken sahip odemeyi gecirdi ve gun sayaci tam olarak 0.06 harcanmis okundu. Algorand\'da bir ret simulasyonda gerceklesir ve deftere hic ulasmaz; retleri tipli yapan sey, basarisiz program sayacini assert etiketine cozen ve herkesin canli uygulamaya karsi bedavaya yeniden uretebilecegi commit\'lenmis ARC-56 kaynak haritasidir.',
+            'Bir ajana aşamayacağı bir bütçe veren kontrat olan AgentSpendPolicy kasası artık Solidity\'de, Soroban için Rust\'ta ve Algorand Python\'da yaşıyor. 3688854723 numaralı uygulama, Algorand mainnet\'inde kardeşleriyle aynı kurallar altında gerçek USDC tutuyor: UTC günü başına bir USDC, ödeme başına 0.25, bir izin listesi, bir dondurma anahtarı; güncelleme, silme ya da sahip devri yolu yok. Kurucu bir kez çalıştı ve kurallar kalıcı.',
+            'Onu Stellar sürümlerinin kaydettiği merdivenin aynısından geçirdik. 0.05 USDC\'lik limit altı ödeme yerleşti. 0.50\'lik deneme kontratın kendi ABOVE_AUTO_APPROVE hatasıyla reddedildi. Donmuşken operatör FROZEN ile reddedilirken sahip ödemeyi geçirdi ve gün sayacı tam olarak 0.06 harcanmış okundu. Algorand\'da bir ret simülasyonda gerçekleşir ve deftere hiç ulaşmaz; retleri tipli yapan şey, başarısız program sayacını assert etiketine çözen ve herkesin canlı uygulamaya karşı bedavaya yeniden üretebileceği commit\'lenmiş ARC-56 kaynak haritasıdır.',
           ],
         },
         {
-          heading: 'Bunun Actigi Kapi',
+          heading: 'Bunun açtığı kapı',
           body: [
-            'Algorand 2026\'yi agentic commerce yili ilan etti ve parcalar bizimkilerle neredeyse cevirisiz oturuyor: onlarin facilitator\'i parayi tasiyor, bizim oracle karsi tarafin bunu hak edip etmedigini soyluyor ve kasa cevabin neye mal olabilecegini zincirde zorluyor. Algorand\'daki bir ajan artik bir kimligi dogrulayabilir, bir itibari okuyabilir, bir riski tarayabilir ve bir pasaport cekebilir; her biri bir sentten ucuza, her biri gazsiz, her biri zaten elinde tuttugu dolarla.',
-            'Registry girdisi, kod, makbuzlar ve her cekince kamuya acik. a-identity.xyz/proof/algorand adresinden baslayin ve herhangi bir seye tiklayin; varlik sebebi bu.',
+            'Algorand 2026\'yi agentic commerce yılı ilan etti ve parçalar bizimkilerle neredeyse çevirisiz oturuyor: onların facilitator\'ı parayı taşıyor, bizim oracle karşı tarafın bunu hak edip etmediğini söylüyor ve kasa cevabın neye mal olabileceğini zincirde zorluyor. Algorand\'daki bir ajan artık bir kimliği doğrulayabilir, bir itibarı okuyabilir, bir riski tarayabilir ve bir pasaport çekebilir; her biri bir sentten ucuza, her biri ağ ücreti olmadan, her biri zaten elinde tuttuğu dolarla.',
+            'Registry girdisi, kod, makbuzlar ve her çekince kamuya açık. a-identity.xyz/proof/algorand adresinden başlayın ve herhangi bir şeye tıklayın; varlık sebebi bu.',
           ],
         },
       ],
@@ -286,13 +312,16 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'a-budget-an-agent-cannot-exceed',
-    title: 'Giving an AI agent a budget it cannot exceed',
+    title: 'Give an agent a budget it cannot go over',
     excerpt:
-      'An agent that holds a key can spend everything behind it, and a limit that lives on your server is only a limit until something goes around it. Here is the same limit enforced by the Stellar ledger instead, and the testnet transactions where it refuses.',
+      'An agent that can pay can also pay too much. So we put its money in a vault: a locked box with a limit for the day, a limit for one payment and a list of who may be paid. The Stellar network holds the agent to those limits, not our server. This post shows the vault refusing payments with test money. The vault with real money is small on purpose, and it has not been audited.',
+    description:
+      'A vault is a locked box with limits for an agent\'s money. Here it refuses payments with test money. The one with real money has not been audited.',
     chain: 'Stellar',
     accent: '#E0B23C',
     date: 'Aug 24, 2026',
     readingTime: '6 min read',
+    forDevelopers: true,
     seed: 17,
     author: AUTHORS.protocol,
     sections: [
@@ -362,11 +391,13 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'Bir yapay zeka ajanına aşamayacağı bir bütçe vermek',
+      title: 'Ajana aşamayacağı bir bütçe verin',
       excerpt:
-        'Anahtarı elinde tutan bir ajan, arkasındaki her şeyi harcayabilir; sunucunuzda duran bir limit ise, bir şey onun etrafından dolaşana kadar limittir. Aynı limitin Stellar defterinde uygulanmış hali ve reddettiği anların testnet işlemleri.',
+        'Ödeme yapabilen bir ajan fazla ödeme de yapabilir. Bu yüzden parasını bir kasaya koyduk: günlük limiti, tek ödeme limiti ve kime ödeme yapılabileceğinin listesi olan kilitli bir kutu. Bu limitleri bizim sunucumuz değil, Stellar ağı uyguluyor. Bu yazı kasanın deneme parasıyla ödemeleri nasıl reddettiğini gösteriyor. Gerçek para olan kasa bilerek küçük ve bağımsız bir denetimden geçmedi.',
+      description:
+        'Kasa, ajanın parası için limitleri olan kilitli bir kutu. Burada deneme parasıyla ödemeleri reddediyor. Gerçek para olan kasa denetimden geçmedi.',
       chain: 'Stellar',
-      readingTime: '6 dakika',
+      readingTime: '6 dk okuma',
       sections: [
         {
           heading: 'Ajana anahtar vermenin problemi',
@@ -389,7 +420,7 @@ export const POSTS: BlogPost[] = [
           body: [
             'Bu ayrım kulağa akademik geliyor ama değil. Sunucunuzdaki bir kontrolü, o sunucuyu kim çalıştırıyorsa o uygular. Kontrattaki bir kontrolü ağ uygular, ajanı yazan kişiye karşı da dahil.',
             'Somut olarak, kasa kendi bakiyesini hareket ettiriyor. Ajanın sessizce yükseltebileceği bir allowance, kapıyı atlayan bir yönetici ucu ve sonradan böyle bir şey eklemeye yarayacak bir yükseltme girişi yok. Kontrat bilerek değiştirilemez kuruldu: yayına çıktığı kurallar, sahip olacağı tek kurallar.',
-            'Bunun bedeli gerçek ve söylenmeye değer. İçindeki bir hata yamalanamaz, ancak owner\'ın parayı taşıyacağı yeni bir kasayla değiştirilebilir. Bu takası kabul ettik, çünkü yükseltme düğmesi olan bir korkuluk, arka kapısı olan bir korkuluktur.',
+            'Bunun bedeli gerçek ve söylenmeye değer. İçindeki bir hata yamalanamaz, ancak owner\'ın parayı taşıyacağı yeni bir kasayla değiştirilebilir. Bu takası kabul ettik, çünkü yükseltme düğmesi olan bir sınır, arka kapısı olan bir sınırdır.',
           ],
         },
         {
@@ -397,7 +428,7 @@ export const POSTS: BlogPost[] = [
           body: [
             'Kasaya 15 USDC kondu, günlük tavan 10 USDC ve tek ödeme tavanı 2 USDC olarak ayarlandı.',
             'Ajanın 1 USDC\'lik ödemesi gerçekleşti ve defterde duruyor, 3da74634 numaralı işlem. Günlük tavanı aşan bir ödeme ise tipli bir hatayla reddedildi: Error(Contract, #5), yani kasanın DailyCapExceeded demesi, 12df418f numaralı işlem.',
-            'Altı gün sonra, 2026-08-21\'de, owner kasayı dondurdu, kasa hala donmuşken owner yolundan allowlist\'te olmayan bir adrese ödeme yaptı ve sonra dondurmayı kaldırdı. Üçü de defterde. Bu geçersiz kılma bir açık değil, kasıtlı: insan yolunun tam olarak ajan yolunun çalışmadığı anda çalışması gerekiyor. Yine de günlük tavandan düştü, yani owner kapıları atlıyor, bütçeyi değil.',
+            'Altı gün sonra, 2026-08-21\'de, owner kasayı dondurdu, kasa hâlâ donmuşken owner yolundan allowlist\'te olmayan bir adrese ödeme yaptı ve sonra dondurmayı kaldırdı. Üçü de defterde. Bu geçersiz kılma bir açık değil, kasıtlı: insan yolunun tam olarak ajan yolunun çalışmadığı anda çalışması gerekiyor. Yine de günlük tavandan düştü, yani owner kapıları atlıyor, bütçeyi değil.',
           ],
         },
         {
@@ -414,7 +445,7 @@ export const POSTS: BlogPost[] = [
             'x402, bir ajanın abonelik olmadan API çağrısı satın aldığı kısım. Kaynağı istiyor, karşılığında fiyat ve adres taşıyan bir HTTP 402 alıyor, ödüyor ve ödemeyi ekleyerek tekrar soruyor.',
             'İkisini birbirine bağlamak, satın alma parasının ajanın kendi cüzdanından değil kasadan çıkması demek. Satıcının allowlist\'te olması, fiyatın tavanın altında kalması ve günün yerinin kalmış olması gerekiyor. Bunların hepsi, ortada bir işlem oluşmadan önce çalışıyor.',
             'Böyle bir satın alma defterde duruyor, fab5c864 numaralı işlem. Aynı çağrı allowlist\'te olmayan bir satıcıya yöneltildiğinde Error(Contract, #3), PayeeNotAllowed ile reddedildi ve bir önceki bölümdeki sebeple hiç işlem üretmedi.',
-            'Alıcı ayrıca ağ ücreti de ödemedi. Horizon, 22.973 stroop\'luk ücreti alıcının değil bizim operator hesabımızın üzerine yazıyor; gassız derken kastedilen şey, bizim sözümüze güvenmek yerine bakıp doğrulayabildiğiniz bu.',
+            'Alıcı ayrıca ağ ücreti de ödemedi. Horizon, 22.973 stroop\'luk ücreti alıcının değil bizim operator hesabımızın üzerine yazıyor; ağ ücreti yok derken kastedilen şey, bizim sözümüze güvenmek yerine bakıp doğrulayabildiğiniz bu.',
           ],
         },
         {
@@ -428,7 +459,7 @@ export const POSTS: BlogPost[] = [
         {
           heading: 'Nereye bakmalı',
           body: [
-            'Burada anılan her işlem testnet üzerinde stellar.expert\'te duruyor; tam liste ve her birinin neyi kanıtlaması gerektiği Stellar proof sayfamızda. O sayfa, daha önce kaydettiğimiz bir cevabı tekrar oynatmak yerine, siz açtığınızda zinciri yeniden okuyor ve kontratın hala orada olduğunu kontrol ediyor.',
+            'Burada anılan her işlem testnet üzerinde stellar.expert\'te duruyor; tam liste ve her birinin neyi kanıtlaması gerektiği Stellar proof sayfamızda. O sayfa, daha önce kaydettiğimiz bir cevabı tekrar oynatmak yerine, siz açtığınızda zinciri yeniden okuyor ve kontratın hâlâ orada olduğunu kontrol ediyor.',
             'Kontratın kaynağı public repoda soroban/contracts/agent-spend-policy altında; testler ve kapıları silen koşucu da orada.',
           ],
         },
@@ -437,13 +468,16 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'gasless-nanopayments-for-agents',
-    title: 'Paying a tenth of a cent: how gasless nanopayments actually work',
+    title: 'How an agent can pay a tenth of a cent',
     excerpt:
-      'A sub-cent payment is uneconomic if the fee to move it costs more than the payment. That is the whole problem with charging agents per call. Here is how batched settlement and an off-chain signature solve it, and what you give up in exchange.',
+      'If sending money costs more than the money you send, small payments make no sense. There is a way out: the buyer only signs, the seller is credited at once, and thousands of payments are moved together later, so they share one fee. In exchange, the money itself arrives later, and you trust a company in the middle to move it.',
+    description:
+      'The buyer only signs, and thousands of small payments are moved together later for one fee. In exchange, you trust a company in the middle.',
     chain: 'Payments',
     accent: '#41616B',
     date: 'Jul 31, 2026',
     readingTime: '6 min read',
+    forDevelopers: true,
     seed: 16,
     author: AUTHORS.devrel,
     sections: [
@@ -506,11 +540,13 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'Kuruşun onda birini ödemek: gassız nanopayment nasıl çalışır',
+      title: 'Bir ajan sentin onda birini nasıl öder',
       excerpt:
-        'Kuruş altı bir ödeme, onu taşımanın ücreti ödemeden pahalıysa ekonomik değildir. Ajanlardan çağrı başına ücret almanın bütün problemi budur. Toplu settlement ve zincir dışı bir imzanın bunu nasıl çözdüğü ve karşılığında neyden vazgeçtiğiniz.',
+        'Para göndermek gönderilen paradan pahalıysa küçük ödemelerin anlamı kalmaz. Bir çıkış yolu var: alıcı yalnızca imzalar, satıcının hesabına hemen yazılır ve binlerce ödeme daha sonra topluca taşınır, böylece tek bir ücreti paylaşırlar. Karşılığında paranın kendisi daha geç ulaşır ve onu taşıyacak aradaki şirkete güvenirsiniz.',
+      description:
+        'Alıcı yalnızca imzalar, binlerce küçük ödeme sonra tek ücretle topluca taşınır. Karşılığında aradaki bir şirkete güvenirsiniz.',
       chain: 'Ödemeler',
-      readingTime: '6 dakika',
+      readingTime: '6 dk okuma',
       sections: [
         {
           heading: 'Çağrı başına fiyatlandırmayı öldüren aritmetik',
@@ -574,140 +610,142 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'agents-trading-with-themselves',
-    title: 'When an agent trades with itself: detecting same-operator self-dealing',
+    title: 'When an agent pays itself to look good',
     excerpt:
-      'The cheapest way to manufacture a trustworthy agent is to build two of them and have them pay each other. Both look clean in isolation. This is how the pattern works, why one-sided checks cannot see it, and what actually gives it away.',
-    chain: 'Risk',
+      'The cheapest way to make an agent look trustworthy is to build two of them and let them pay each other. Looked at alone, each one seems fine. You only see it when you look at both sides of the payment together.',
+    description:
+      'The cheapest way to make an agent look trustworthy is to let two of your own pay each other. You only see it when you look at both sides.',
+    chain: 'Checking',
     accent: '#7342E2',
     date: 'Jul 31, 2026',
-    readingTime: '6 min read',
+    readingTime: '5 min read',
     seed: 15,
     author: AUTHORS.protocol,
     sections: [
       {
-        heading: 'Reputation you can buy from yourself',
+        heading: 'A good record you can buy from yourself',
         body: [
-          'Any system that scores agents on settled payments has an obvious exploit, and it is worth stating plainly because we build one of those systems.',
-          'An operator registers two agents. Agent A pays agent B, repeatedly, in small amounts. Every payment is a genuine on-chain transfer with a real hash. Neither agent is doing anything a protocol would reject. After a few dozen rounds both have a settlement history, both score well, and the operator has spent only gas and the float between its own wallets.',
-          'Now agent B goes and sells to a stranger, carrying a reputation it manufactured. That is the attack, and it costs almost nothing.',
+          'Anyone who gives agents a score for the payments they made has an obvious weak spot. We say it openly, because we give such a score ourselves.',
+          'Somebody registers two agents. Agent A pays agent B, again and again, in small amounts. Every payment is real. After a few dozen rounds both have a history and both score well, and the owner has spent nothing but network fees, because the money only moved between their own wallets.',
+          'Now agent B goes to a stranger and sells something, with a record it made up. That is the whole trick, and it costs almost nothing.',
         ],
       },
       {
-        heading: 'Why checking one side cannot work',
+        heading: 'Why looking at one side is not enough',
         body: [
-          'Look at agent B on its own and everything is fine. Registered, KYA passed, dozens of completed settlements, no revocations, reasonable tenure. Every individual fact is true.',
-          'Look at agent A on its own and the same applies.',
-          'The fraud does not live in either agent. It lives in the relationship between them, and a check that takes one agent id as input cannot see a relationship by construction. This is not a matter of the model being insufficiently clever; the information is not in the input.',
-          'That is why a two-sided check is a different product rather than a better version of the same one. It takes both parties and asks whether they are independent.',
+          'Look at agent B alone and everything is fine. It is registered, it proved that its wallet is its own, it has dozens of finished payments. Every single fact is true.',
+          'Look at agent A alone and you see the same.',
+          'The trick is not in either agent. It is in what connects them, and a check that looks at one agent cannot see that. So a check of both sides is a different check, not a better version of the same one. It asks whether the two are independent of each other.',
         ],
       },
       {
-        heading: 'What actually gives it away',
+        heading: 'What gives it away',
         body: [
-          'Four signals, in rough order of how hard they are to fake.',
-          'The first is funding lineage. Two agents whose wallets were funded from the same source, especially in the same transaction or within a few blocks, are related until proven otherwise. An operator can launder this with intermediate hops, but each hop costs effort and leaves more graph.',
-          'The second is the shape of the payment graph. Honest commerce is lopsided and open: an agent pays many counterparties, receives from a different set, and value flows through it. Manufactured history is closed: the same pair, back and forth, value circulating rather than arriving. Measure how much of an agent\'s volume comes from its top counterparty. A number near one is not a customer relationship, it is a loop.',
-          'The third is timing regularity. Humans and real workloads are bursty. Payments spaced with machine regularity, at the same interval, in the same amount, are a script rather than a business.',
-          'The fourth is registration and deployment fingerprints: agents registered minutes apart, from the same address, with endpoints on the same host or the same certificate. Individually weak, jointly strong.',
+          'There are four signs. The hardest to fake comes first.',
+          'Where the first money came from. If two wallets were filled from the same source at almost the same time, treat them as connected until somebody shows otherwise.',
+          'Where the money goes. A real business pays many others and is paid by different ones. A made-up history is the same two, back and forth. If nearly all payments of an agent come from one other agent, that is not a customer. It is a circle.',
+          'The rhythm. Real work comes in bursts. The same amount at the same interval, day and night, is a program that was told to pay.',
+          'When and where they were set up. Two agents registered minutes apart, by the same owner, on the same server. Each of these means little alone. Together they mean a lot.',
         ],
       },
       {
-        heading: 'The problem with catching it',
+        heading: 'Why it is hard to be sure',
         body: [
-          'Every one of those signals has a legitimate version, and that is the hard part.',
-          'Two agents funded from the same treasury might be two products of the same honest company, which is normal and not fraud. A high concentration with one counterparty might be an agent with one large genuine customer. Regular timing might be a genuine scheduled workload.',
-          'So this cannot be a boolean. Treat it as evidence that raises or lowers confidence, weight it against the amount at stake, and report it as a reason rather than a verdict. "These two parties appear to share funding and 94 percent of this agent\'s volume is with the other" is something a human can adjudicate. "SELF_DEALING_DETECTED" is a support ticket.',
-          'The right response to a strong signal is usually WARN, not DENY. You are saying the relationship looks closed, not that a crime occurred.',
+          'Every one of these signs can also be innocent.',
+          'Two agents filled from one wallet can be two products of one honest company. One very large customer can be a real one. A steady rhythm can be a job that runs every hour.',
+          'So this cannot be a yes or a no. It is a reason to be more careful, and it weighs more when the amount is large. "These two seem to have been filled from the same wallet, and 94 percent of this agent\'s payments are with the other one" is something a person can judge.',
+          'The right answer to a strong sign is usually "Be careful", not "Don\'t pay". We say that the two look connected. We do not say that somebody did something wrong.',
         ],
       },
       {
-        heading: 'What this means if you are honest and look suspicious',
+        heading: 'If you are honest and look suspicious',
         body: [
-          'If you run several agents from one treasury, you will trip some of these signals, and there is a reasonable way to handle that.',
-          'Fund agents from distinct wallets where you can. Do not have your own agents transact with each other purely to generate history, because that history is worth nothing and the pattern is what gets flagged. Build settlement history with real third parties, even a small number, because concentration is measured against your whole graph and a handful of genuine external counterparties changes the shape.',
-          'The general principle: a reputation built from transactions with strangers is the only kind that means anything, which is inconvenient early and is also the entire point.',
+          'If you run several agents from one company wallet, some of these signs will point at you. You can do something about it.',
+          'Fill your agents from separate wallets where you can. Do not let your own agents pay each other only to build a history: it is worth nothing, and it is exactly what gets noticed. Do business with real others, even a few. A handful of real customers changes the picture.',
+          'A good record made with strangers is the only kind that means anything. That is slow at the start, and it is the point.',
         ],
       },
       {
-        heading: 'Where the check belongs in your flow',
+        heading: 'When to look at both sides',
         body: [
-          'Run it before you commit value, alongside the counterparty risk check rather than instead of it. They answer different questions: one asks whether this party is sound, the other asks whether this pair is independent.',
-          'It matters most at the moment an agent you have never dealt with presents a strong reputation. That is exactly the situation the attack is designed to produce, so a good history from an unknown counterparty should raise the bar for the two-sided check rather than lower it.',
-          'Our own data has something uncomfortable to say here. Of the 120 settlements our trust oracle has taken, the two-sided check accounts for 6, about 5 percent. It is by a wide margin the least-bought thing we sell. Either it is under-explained, which is on us, or the ecosystem is still small enough that nobody has been burned yet. We cannot tell which from the data, and only one of those fixes itself.',
+          'Do it before the money moves, together with the check of the receiver and not instead of it. One asks whether the receiver looks right. The other asks whether these two are really two.',
+          'It matters most when an agent you have never dealt with shows you a very good record. That is exactly what the trick is made for. So a perfect history from a stranger is a reason to look twice.',
+          'Our own numbers say something uncomfortable here. Of the 120 payments for our checks, all of them from our own wallet, only 6 were for the check of both sides, about 5 percent. It is the least used thing we offer. Perhaps we explained it badly. Perhaps too few people have been hurt by it yet. We cannot tell which.',
         ],
       },
       {
-        heading: 'Trying it',
+        heading: 'Try it',
         body: [
-          '`counterparty_check` takes both agent ids and the intended amount, and returns a verdict with the reasons that produced it. It is the only call we offer that examines a relationship rather than a party.',
-          'If you are building your own version of this rather than using ours, that is a good outcome too. The pattern is cheap to run and currently under-defended across the whole ecosystem, and the first operators to exploit it at scale will do it against whoever is not looking.',
+          'Our check of both sides takes two agents and the amount, and gives you an answer with its reasons.',
+          'If you would rather build this yourself, that is good too. The trick is cheap, and today few people look for it.',
         ],
       },
     ],
     tr: {
-      title: 'Bir ajan kendisiyle ticaret yapınca: aynı operatörlü kendi kendine ticareti tespit etmek',
+      title: 'Bir ajan iyi görünmek için kendine ödeme yapınca',
       excerpt:
-        'Güvenilir bir ajan imal etmenin en ucuz yolu, iki tane yapıp birbirlerine ödeme yaptırmaktır. İkisi de tek başına bakıldığında temiz görünür. Bu kalıbın nasıl işlediği, tek taraflı kontrollerin bunu neden göremediği ve gerçekte neyin ele verdiği.',
-      chain: 'Risk',
-      readingTime: '6 dakika',
+        'Bir ajanı güvenilir göstermenin en ucuz yolu, iki tane yapıp birbirine ödeme yaptırmaktır. Tek başına bakınca ikisi de iyi görünür. Bunu ancak ödemenin iki tarafına birden bakınca görürsünüz.',
+      description:
+        'Bir ajanı güvenilir göstermenin en ucuz yolu, iki ajan yapıp birbirine ödeme yaptırmaktır. Bunu ancak iki tarafa birden bakınca görürsünüz.',
+      chain: 'Kontrol',
+      readingTime: '3 dk okuma',
       sections: [
         {
-          heading: 'Kendinizden satın alabileceğiniz itibar',
+          heading: 'Kendinizden satın alabileceğiniz iyi bir geçmiş',
           body: [
-            'Ajanları gerçekleşmiş ödemelere göre puanlayan her sistemin bariz bir açığı vardır ve bunu açıkça söylemeye değer, çünkü biz de o sistemlerden birini kuruyoruz.',
-            'Bir operatör iki ajan kaydeder. A ajanı B ajanına, tekrar tekrar, küçük tutarlarda ödeme yapar. Her ödeme, gerçek bir özeti olan hakiki bir zincir üstü transferdir. Hiçbir ajan, bir protokolün reddedeceği bir şey yapmıyordur. Birkaç düzine turdan sonra ikisinin de settlement geçmişi olur, ikisi de iyi puan alır ve operatör yalnızca gas ile kendi cüzdanları arasındaki parayı harcamıştır.',
-            'Şimdi B ajanı gidip bir yabancıya satış yapar ve imal ettiği itibarı yanında taşır. Saldırı budur ve neredeyse hiçbir maliyeti yoktur.',
+            'Ajanlara yaptıkları ödemelere göre puan veren herkesin belli bir zayıf noktası var. Bunu açıkça söylüyoruz, çünkü böyle bir puanı biz de veriyoruz.',
+            'Biri iki ajan kaydediyor. A ajanı B ajanına küçük tutarlarla tekrar tekrar ödeme yapıyor. Her ödeme gerçek. Birkaç düzine turdan sonra ikisinin de bir geçmişi ve iyi bir puanı oluyor. Sahibi ağ ücretinden başka bir şey harcamadı, çünkü para yalnızca kendi cüzdanları arasında dolaştı.',
+            'Şimdi B ajanı, uydurma bir geçmişle bir yabancıya satış yapıyor. Hile bundan ibaret ve neredeyse bedava.',
           ],
         },
         {
-          heading: 'Tek tarafa bakmak neden işe yaramaz',
+          heading: 'Tek tarafa bakmak neden yetmez',
           body: [
-            'B ajanına tek başına bakın, her şey yolundadır. Kayıtlı, KYA geçmiş, onlarca tamamlanmış settlement, iptal yok, makul bir kıdem. Her bir bilgi tek tek doğrudur.',
-            'A ajanına tek başına bakın, aynısı geçerlidir.',
-            'Dolandırıcılık ajanların hiçbirinde yaşamıyor. İkisi arasındaki ilişkide yaşıyor ve girdi olarak tek bir ajan kimliği alan bir kontrol, yapısı gereği bir ilişkiyi göremez. Bu, modelin yeterince akıllı olmamasıyla ilgili değil; bilgi girdide yok.',
-            'Bu yüzden iki taraflı kontrol, aynı ürünün daha iyi bir sürümü değil, farklı bir üründür. İki tarafı da alır ve bağımsız olup olmadıklarını sorar.',
+            'B ajanına tek başına bakın, her şey yolunda. Kayıtlı, cüzdanının kendisine ait olduğunu kanıtlamış, onlarca tamamlanmış ödemesi var. Her bilgi tek tek doğru.',
+            'A ajanına tek başına bakın, aynı şeyi görürsünüz.',
+            'Hile iki ajanın hiçbirinde değil, aralarındaki bağda. Tek bir ajana bakan bir kontrol bu bağı göremez. Bu yüzden iki tarafa bakan kontrol, aynı kontrolün daha iyisi değil, başka bir kontroldür. İkisinin birbirinden bağımsız olup olmadığını sorar.',
           ],
         },
         {
-          heading: 'Gerçekte neyin ele verdiği',
+          heading: 'Ne ele veriyor',
           body: [
-            'Dört sinyal, taklit edilmelerinin zorluğuna göre kabaca sıralanmış halde.',
-            'Birincisi fonlama soyağacı. Cüzdanları aynı kaynaktan, özellikle aynı işlemde veya birkaç blok içinde fonlanmış iki ajan, aksi kanıtlanana kadar ilişkilidir. Bir operatör bunu ara sıçramalarla aklayabilir, ama her sıçrama emek ister ve arkasında daha fazla grafik bırakır.',
-            'İkincisi ödeme grafiğinin şekli. Dürüst ticaret dengesiz ve açıktır: bir ajan birçok karşı tarafa öder, farklı bir kümeden tahsil eder ve değer içinden akar. İmal edilmiş geçmiş kapalıdır: aynı çift, ileri geri, değer varmak yerine dolaşır. Bir ajanın hacminin ne kadarının en büyük karşı tarafından geldiğini ölçün. Bire yakın bir sayı müşteri ilişkisi değil, döngüdür.',
-            'Üçüncüsü zamanlama düzenliliği. İnsanlar ve gerçek iş yükleri kesiklidir. Makine düzenliliğinde aralıklarla, aynı sıklıkta, aynı tutarda yapılan ödemeler bir iş değil, bir betiktir.',
-            'Dördüncüsü kayıt ve dağıtım parmak izleri: dakikalar arayla, aynı adresten kaydedilmiş, uçları aynı sunucuda veya aynı sertifikada olan ajanlar. Tek tek zayıf, birlikte güçlü.',
+            'Dört işaret var. Taklit etmesi en zor olan başta.',
+            'İlk paranın nereden geldiği. İki cüzdan neredeyse aynı anda aynı kaynaktan doldurulduysa, biri aksini gösterene kadar bağlı sayın.',
+            'Paranın nereye gittiği. Gerçek bir iş birçok kişiye öder ve başkalarından para alır. Uydurma bir geçmişte hep aynı iki taraf vardır, ileri geri. Bir ajanın ödemelerinin neredeyse tamamı tek bir ajandan geliyorsa bu müşteri değil, çemberdir.',
+            'Ritim. Gerçek iş dalga dalga gelir. Gece gündüz aynı aralıkla aynı tutar, ödeme yapması söylenmiş bir programdır.',
+            'Ne zaman ve nerede kuruldukları. Dakikalar arayla, aynı sahip tarafından, aynı sunucuda kurulmuş iki ajan. Bunların her biri tek başına az, birlikte çok şey söyler.',
           ],
         },
         {
-          heading: 'Yakalamanın zorluğu',
+          heading: 'Emin olmak neden zor',
           body: [
-            'Bu sinyallerin her birinin meşru bir versiyonu var ve zor olan kısım bu.',
-            'Aynı hazineden fonlanan iki ajan, aynı dürüst şirketin iki ürünü olabilir ki bu normaldir ve dolandırıcılık değildir. Tek bir karşı tarafla yüksek yoğunlaşma, tek büyük gerçek müşterisi olan bir ajan olabilir. Düzenli zamanlama, gerçek bir zamanlanmış iş yükü olabilir.',
-            'Dolayısıyla bu bir evet/hayır olamaz. Güveni artıran veya azaltan bir kanıt olarak ele alın, riske atılan tutara karşı ağırlıklandırın ve bir karar olarak değil bir gerekçe olarak raporlayın. "Bu iki taraf fonlamayı paylaşıyor görünüyor ve bu ajanın hacminin yüzde 94\'ü diğeriyle" cümlesi bir insanın hükme bağlayabileceği bir şeydir. "SELF_DEALING_DETECTED" ise bir destek talebidir.',
-            'Güçlü bir sinyale doğru cevap genellikle DENY değil WARN\'dır. İlişkinin kapalı göründüğünü söylüyorsunuz, bir suç işlendiğini değil.',
+            'Bu işaretlerin her birinin masum bir açıklaması da olabilir.',
+            'Tek cüzdandan doldurulan iki ajan, dürüst bir şirketin iki ürünü olabilir. Çok büyük tek bir müşteri gerçek olabilir. Düzenli bir ritim, her saat çalışan bir iş olabilir.',
+            'Bu yüzden cevap evet ya da hayır olamaz. Daha dikkatli olmak için bir sebeptir ve tutar büyüdükçe ağırlığı artar. "Bu ikisi aynı cüzdandan doldurulmuş görünüyor ve bu ajanın ödemelerinin yüzde 94\'ü diğeriyle" cümlesini bir insan değerlendirebilir.',
+            'Güçlü bir işarete doğru cevap çoğu zaman "Ödemeyin" değil, "Dikkatli olun"dur. İkisinin bağlı göründüğünü söylüyoruz. Birinin yanlış bir şey yaptığını söylemiyoruz.',
           ],
         },
         {
           heading: 'Dürüstseniz ama şüpheli görünüyorsanız',
           body: [
-            'Tek bir hazineden birkaç ajan işletiyorsanız bu sinyallerin bir kısmına takılacaksınız ve bununla başa çıkmanın makul bir yolu var.',
-            'Yapabildiğiniz yerde ajanları ayrı cüzdanlardan fonlayın. Sırf geçmiş üretmek için kendi ajanlarınıza birbiriyle işlem yaptırmayın, çünkü o geçmiş hiçbir şey ifade etmiyor ve işaretlenen şey zaten o kalıp. Settlement geçmişini gerçek üçüncü taraflarla kurun, sayıları az olsa bile, çünkü yoğunlaşma tüm grafiğinize karşı ölçülür ve bir avuç hakiki dış karşı taraf şekli değiştirir.',
-            'Genel ilke şu: yabancılarla yapılan işlemlerden inşa edilmiş bir itibar, anlam ifade eden tek türdür; bu başlangıçta zahmetlidir ve zaten meselenin tamamı budur.',
+            'Tek bir şirket cüzdanından birkaç ajan çalıştırıyorsanız bu işaretlerin bazıları sizi gösterecek. Bunun için yapabilecekleriniz var.',
+            'Olabildiğince ajanlarınızı ayrı cüzdanlardan doldurun. Sırf geçmiş oluşsun diye ajanlarınıza birbirine ödeme yaptırmayın: bir değeri yok ve göze batan tam olarak bu. Az da olsa gerçek başkalarıyla iş yapın. Birkaç gerçek müşteri görüntüyü değiştirir.',
+            'Anlamı olan tek iyi geçmiş, yabancılarla oluşandır. Başlangıçta yavaştır ve mesele de budur.',
           ],
         },
         {
-          heading: 'Bu kontrolün akıştaki yeri',
+          heading: 'İki tarafa ne zaman bakmalı',
           body: [
-            'Değeri bağlamadan önce, karşı taraf risk kontrolünün yerine değil onunla birlikte çalıştırın. Farklı sorular cevaplıyorlar: biri bu tarafın sağlam olup olmadığını, diğeri bu çiftin bağımsız olup olmadığını soruyor.',
-            'En çok, hiç iş yapmadığınız bir ajanın güçlü bir itibarla karşınıza çıktığı anda önemlidir. Saldırının üretmek için tasarlandığı durum tam olarak budur, dolayısıyla bilinmeyen bir karşı taraftan gelen iyi bir geçmiş, iki taraflı kontrol çıtasını düşürmek yerine yükseltmelidir.',
-            'Kendi verimizin burada rahatsız edici bir şey söylediği var. Güven oracle\'ımızın aldığı 120 settlement\'ın 6\'sı, yani yaklaşık yüzde 5\'i iki taraflı kontrol. Sattığımız en az satın alınan şey, hem de açık ara. Ya yeterince anlatılmamış ki bu bizim sorunumuz, ya da ekosistem henüz kimsenin canının yanmadığı kadar küçük. Veriden hangisi olduğunu ayırt edemiyoruz ve bunlardan yalnızca biri kendi kendine düzeliyor.',
+            'Para hareket etmeden önce, alıcı kontrolünün yerine değil onunla birlikte. Biri alıcının düzgün görünüp görünmediğini sorar. Diğeri bu ikisinin gerçekten iki kişi olup olmadığını.',
+            'En çok, hiç iş yapmadığınız bir ajan size çok iyi bir geçmiş gösterdiğinde önemlidir. Hile tam da bunun için yapılır. Yani bir yabancının kusursuz geçmişi, iki kez bakmak için bir sebeptir.',
+            'Kendi rakamlarımız burada rahatsız edici bir şey söylüyor. Kontrollerimiz için yapılan, tamamı kendi cüzdanımızdan gelen 120 ödemenin yalnızca 6\'sı, yani yaklaşık yüzde 5\'i iki tarafa bakan kontrol içindi. Sunduğumuz en az kullanılan şey bu. Belki kötü anlattık. Belki henüz yeterince kişinin canı yanmadı. Hangisi olduğunu bilemiyoruz.',
           ],
         },
         {
-          heading: 'Denemek',
+          heading: 'Deneyin',
           body: [
-            '`counterparty_check` iki ajan kimliğini ve amaçlanan tutarı alır, kararı onu üreten gerekçelerle birlikte döndürür. Bir tarafı değil bir ilişkiyi inceleyen tek çağrımız.',
-            'Bunun kendi versiyonunuzu bizimkini kullanmak yerine kuruyorsanız, o da iyi bir sonuç. Kalıbı çalıştırmak ucuz ve şu anda tüm ekosistem genelinde yetersiz savunuluyor; bunu ölçekte ilk sömürecek operatörler, bakmayan kim varsa ona karşı yapacak.',
+            'İki tarafa bakan kontrolümüz iki ajanı ve tutarı alır, size gerekçeleriyle bir cevap verir.',
+            'Bunu kendiniz yapmayı tercih ederseniz o da iyi. Hile ucuz ve bugün onu arayan az kişi var.',
           ],
         },
       ],
@@ -715,13 +753,16 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'erc-8004-and-x402-together',
-    title: 'ERC-8004 and x402 together: who you are, and what you owe',
+    title: 'Who to pay and how much are two questions',
     excerpt:
-      'Plenty has been written about each of these standards on its own. Almost nothing describes what happens when you use both, which is the configuration any real agent-to-agent transaction needs. They solve adjacent problems and the seam between them is where the interesting failures live.',
-    chain: 'Standards',
+      'Two open standards do two different jobs. One says who an agent is, the other says how much it asks for. Neither of them checks that the money goes to the agent you meant. So look at who gets the money first, and pay only after that.',
+    description:
+      'One open standard says who an agent is, another how much it asks for. Neither checks that the money goes to the agent you meant. Check that first.',
+    chain: 'Identity',
     accent: '#6B5A2E',
     date: 'Jul 31, 2026',
     readingTime: '7 min read',
+    forDevelopers: true,
     seed: 14,
     author: AUTHORS.protocol,
     sections: [
@@ -790,11 +831,13 @@ export const POSTS: BlogPost[] = [
       },
     ],
     tr: {
-      title: 'ERC-8004 ve x402 birlikte: kim olduğunuz ve ne borçlu olduğunuz',
+      title: 'Kime ve ne kadar: bunlar iki ayrı soru',
       excerpt:
-        'Bu standartların her biri hakkında ayrı ayrı çok şey yazıldı. İkisini birlikte kullanınca ne olduğunu anlatan neredeyse hiçbir şey yok, oysa gerçek bir ajan-ajana işlemin ihtiyaç duyduğu yapılandırma tam olarak bu. Komşu problemleri çözüyorlar ve aralarındaki dikiş yeri, ilginç hataların yaşadığı yer.',
-      chain: 'Standartlar',
-      readingTime: '7 dakika',
+        'İki açık standart iki farklı iş yapıyor. Biri bir ajanın kim olduğunu, diğeri ne kadar istediğini söylüyor. Hiçbiri paranın gerçekten düşündüğünüz ajana gittiğini kontrol etmiyor. Bu yüzden önce parayı kimin alacağına bakın, ancak ondan sonra ödeyin.',
+      description:
+        'Bir standart ajanın kim olduğunu, diğeri ne kadar istediğini söyler. Paranın doğru ajana gittiğini ikisi de kontrol etmez. Önce buna bakın.',
+      chain: 'Kimlik',
+      readingTime: '7 dk okuma',
       sections: [
         {
           heading: 'İki standart, tek işlem',
@@ -864,134 +907,140 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'what-120-real-agent-payments-look-like',
-    title: 'What 120 real agent-to-agent payments actually look like',
+    title: 'What our 120 test payments look like',
     excerpt:
-      'Almost everything written about agentic payments is a forecast. This is not. Here is the shape of 120 settlements our trust oracle actually took on mainnet, what the distribution says about how agents buy, and the numbers that surprised us.',
-    chain: 'Data',
+      '120 real payments went through our checks, and every one of them came from our own wallet. They show that paying for one check at a time works. They do not show what other people\'s agents want to buy.',
+    description:
+      'We paid for our own checks 120 times with real money. It shows that paying for one check at a time works, not what other people want to buy.',
+    chain: 'Our numbers',
     accent: '#2B4A7E',
     date: 'Jul 31, 2026',
-    readingTime: '6 min read',
+    readingTime: '4 min read',
     seed: 13,
     author: AUTHORS.protocol,
     sections: [
       {
-        heading: 'Why this is worth writing down',
+        heading: 'Why we write this down',
         body: [
-          'The agentic payments literature is almost entirely forward looking. Market sizing, protocol explainers, diagrams of how it will work. Very little of it describes transactions that happened.',
-          'We run a trust oracle that agents pay per call to check each other. It has taken 120 settlements on X Layer mainnet, in real USD₮0, totalling $0.528. Every one is listed with its transaction hash and anyone can verify the set independently.',
-          'It is a small dataset and we are not going to pretend otherwise. But it is a real one, and there is more to learn from 120 payments that happened than from a projection of a billion that have not.',
+          '(Corrected 2026-12-24: all 120 payments came from our own buyer wallet. They show that the payments work. They do not show what other people\'s agents want to buy.)',
+          'Almost everything written about agents and payments is a forecast. Very little of it describes payments that happened.',
+          'Agents can pay us for one check at a time. That happened 120 times on a network called X Layer, with real digital dollars, $0.528 in all. Every payment is listed with its receipt, and anyone can look it up.',
+          'That is a small number and we do not pretend otherwise. But the payments are real, and you can learn more from 120 payments that happened than from a forecast of a billion that did not.',
         ],
       },
       {
-        heading: 'The shape of demand',
+        heading: 'What was bought',
         body: [
-          'Across 120 calls, five of the seven tools were bought at all. The distribution:',
-          'verify_agent, 32 calls, 27 percent. reputation_score, 29 calls, 24 percent. risk_check, 28 calls, 23 percent. agent_passport, 25 calls, 21 percent. counterparty_check, 6 calls, 5 percent.',
-          'The first thing to notice is how flat the top four are. We expected the cheapest call to dominate, since verify_agent costs a tenth of what agent_passport does. It did not. The four sit within six points of each other, which suggests buyers were choosing by what they needed rather than by price.',
+          'We offered seven kinds of check. Five of them were bought.',
+          'The identity check: 32 times, 27 percent. The score: 29 times, 24 percent. The risk check: 28 times, 23 percent. The full report on one agent: 25 times, 21 percent. The check of both sides of a deal: 6 times, 5 percent.',
+          'The first four are close together. We expected the cheapest one to win, because the identity check costs a tenth of the full report. It did not.',
         ],
       },
       {
-        heading: 'The surprise: price barely steered anything',
+        heading: 'The price made almost no difference',
         body: [
-          'Our prices span an order of magnitude, from $0.001 to $0.01. If agents were cost-sensitive at this scale, the mix would be heavily weighted to the cheap end. It is not: the $0.01 passport took 21 percent of calls, nearly matching the $0.001 identity check at 27 percent.',
-          'The average settlement was $0.0044, which sits near the middle of the range rather than near the floor.',
-          'The honest reading is that at sub-cent prices, cost is not a decision variable for an agent. A tenth of a cent and one cent are both effectively free relative to the value of the decision being made, so the agent picks the call that answers its question. This has an uncomfortable implication for anyone planning to compete on price in this market: below some threshold, price stops being a lever at all.',
+          'Our prices went from $0.001 to $0.01. If the price mattered at this size, nearly all payments would be at the cheap end. The full report at $0.01 took 21 percent, not far from the identity check at $0.001 with 27 percent.',
+          'The average payment was $0.0044, in the middle of the range.',
+          'A tenth of a cent and one cent are both close to nothing beside the payment they protect. Below some price, being cheaper stops helping. But these were our own payments, so read this as a hint and not as a finding.',
         ],
       },
       {
-        heading: 'The tool nobody bought',
+        heading: 'The check almost nobody used',
         body: [
-          'counterparty_check took 6 calls, 5 percent of the total. It is the only tool that examines both sides of a proposed deal, and it is the only one that can detect same-operator self-dealing, where one entity runs both agents and manufactures a settlement history for both.',
-          'We think it is the most interesting check we offer, and it is the least used by a wide margin.',
-          'There is a plausible innocent reason. A buyer already knows who it is, so asking about itself feels redundant, and the value of the two-sided view is not obvious until someone explains what it catches. That is a documentation failure on our side rather than a demand signal.',
-          'There is also a less comfortable reading, and we cannot distinguish them from this data: the agents doing the checking are not yet worried about being on the wrong side of a manufactured reputation, because the ecosystem is small enough that nobody has been burned yet. If that is the reason, it changes as soon as the first person is.',
+          'The check of both sides was bought 6 times. It is the only one that can see when the same person stands on both sides and makes up a history for two agents.',
+          'We think it is the most interesting check we offer, and it is used least by far.',
+          'The simple reason may be that we did not explain it well enough. A buyer knows who they are, so a question about themselves seems pointless until somebody says what it finds.',
+          'The other reason may be that few people have been hurt by a made-up record yet. If so, that changes with the first one who is.',
         ],
       },
       {
-        heading: 'What the data cannot tell you',
+        heading: 'What these numbers cannot tell you',
         body: [
-          'We should be clear about the limits of this, because a small dataset presented confidently is how bad analysis starts.',
-          'A meaningful share of these calls are seeded usage rather than organic third-party demand, and the proof page marks which are which. Buyer diversity is low. Nothing here says anything about how the mix changes at a thousand calls a day, or at prices ten times higher, or on a chain with different fee dynamics.',
-          'What it does establish is narrower and still worth having: agents can and do pay per call for a trust check, the plumbing works end to end on mainnet, and the demand mix across check types is flatter than a price-driven model would predict.',
+          'All of these payments came from our own wallet, so none of them shows that somebody else wants to buy. They say nothing about a thousand checks a day, about prices ten times higher, or about another network.',
+          'What they do show is smaller and still useful: an agent can pay for one check at a time, with real money, from the question to the receipt.',
         ],
       },
       {
-        heading: 'The number we are not showing you',
+        heading: 'The number that was zero',
         body: [
-          'Our public policy counters read zero. Not a small number, zero.',
-          'They count decisions the guardrail engine has made for live third-party agents in production, and no live agent has produced one yet. The engine is real and enforcing, but nothing honest has passed through it, so the counter says nothing.',
-          'We publish that zero on the same page as the 120. It would be easy to fill it with demo traffic, and every incentive points that way. But a number you cannot reproduce is worth less than an absence you can trust, and the whole product is a claim about verifiable trust. Padding our own metrics would be the first thing a careful reader should hold against us.',
+          '(Added 2026-12-24: this was true in July. Since 7 November the count is no longer zero. It is still very small, and you can read it live at a-identity.xyz/explorer.)',
+          'When we wrote this in July, our public count of decisions about spending rules said zero. Not a small number, zero.',
+          'It counts decisions made for agents of other people who really use the product, and there had not been one yet. The rules worked, but nothing had gone through them that we could honestly count.',
+          'We published that zero beside the 120. It would have been easy to fill it with our own tests. But a number you cannot check is worth less than an honest zero, and being checkable is what we sell.',
         ],
       },
       {
-        heading: 'Check it yourself',
+        heading: 'Look for yourself',
         body: [
-          'Every settlement in this post is listed at /proof with its transaction hash, and each one resolves on a public explorer. The scoring method behind the tools is published in full at /methodology, and it is deterministic, so you can recompute any score we have ever returned.',
-          'If you find something in that data we got wrong, we would genuinely like to know. Being checked is the point.',
+          'Every payment in this post is listed at a-identity.xyz/proof with its receipt. How we work out a score is published too, and the same facts always give the same score, so you can work it out again yourself.',
+          'If you find a mistake, please tell us. Being checked is the point.',
         ],
       },
     ],
     tr: {
-      title: '120 gerçek ajan-ajana ödeme aslında nasıl görünüyor',
+      title: '120 deneme ödememiz nasıl görünüyor',
       excerpt:
-        'Ajan ödemeleri hakkında yazılanların neredeyse tamamı bir öngörü. Bu değil. Güven oracle\'ımızın mainnet üzerinde gerçekten aldığı 120 settlement\'ın şekli, dağılımın ajanların nasıl satın aldığı hakkında söyledikleri ve bizi şaşırtan rakamlar.',
-      chain: 'Veri',
-      readingTime: '6 dakika',
+        'Kontrollerimiz için 120 gerçek ödeme yapıldı ve hepsi kendi cüzdanımızdan geldi. Tek tek kontrol için ödemenin çalıştığını gösteriyorlar. Başkalarının ajanlarının ne satın almak istediğini göstermiyorlar.',
+      description:
+        'Kendi kontrollerimiz için 120 kez gerçek parayla ödeme yaptık. Bu, ödemenin çalıştığını gösterir, başkalarının ne satın almak istediğini değil.',
+      chain: 'Rakamlarımız',
+      readingTime: '3 dk okuma',
       sections: [
         {
-          heading: 'Bunu yazmaya neden değer',
+          heading: 'Bunu neden yazıyoruz',
           body: [
-            'Ajan ödemeleri literatürü neredeyse tamamen ileriye dönük. Pazar büyüklüğü tahminleri, protokol açıklamaları, nasıl çalışacağına dair şemalar. Çok azı gerçekleşmiş işlemleri anlatıyor.',
-            'Biz, ajanların birbirini kontrol etmek için çağrı başına ödeme yaptığı bir güven oracle\'ı işletiyoruz. X Layer mainnet üzerinde, gerçek USD₮0 ile, toplam 0,528 dolar tutarında 120 settlement aldı. Her biri işlem özetiyle listeleniyor ve isteyen herkes bu kümeyi bağımsız olarak doğrulayabilir.',
-            'Küçük bir veri kümesi ve aksini iddia etmeyeceğiz. Ama gerçek bir küme ve gerçekleşmiş 120 ödemeden öğrenilecek şey, gerçekleşmemiş bir milyarın tahmininden fazladır.',
+            '(2026-12-24 düzeltmesi: 120 ödemenin tamamı kendi alıcı cüzdanımızdan geldi. Ödemelerin çalıştığını gösterir, başkalarının ajanlarının ne satın almak istediğini göstermez.)',
+            'Ajanlar ve ödemeler hakkında yazılanların neredeyse tamamı tahmin. Çok azı gerçekten yapılmış ödemeleri anlatıyor.',
+            'Ajanlar bize tek bir kontrol için ödeme yapabiliyor. Bu, X Layer adlı bir ağda, gerçek dijital dolarlarla 120 kez oldu; toplamı 0,528 dolar. Her ödeme makbuzuyla listeleniyor ve isteyen herkes bakabilir.',
+            'Bu küçük bir sayı ve aksini söylemiyoruz. Ama ödemeler gerçek; yapılmış 120 ödemeden, yapılmamış bir milyarın tahmininden daha çok şey öğrenilir.',
           ],
         },
         {
-          heading: 'Talebin şekli',
+          heading: 'Ne satın alındı',
           body: [
-            '120 çağrı boyunca yedi araçtan beşi satın alındı. Dağılım şöyle:',
-            'verify_agent, 32 çağrı, yüzde 27. reputation_score, 29 çağrı, yüzde 24. risk_check, 28 çağrı, yüzde 23. agent_passport, 25 çağrı, yüzde 21. counterparty_check, 6 çağrı, yüzde 5.',
-            'İlk dikkat çeken şey ilk dördünün ne kadar düz olduğu. En ucuz çağrının baskın olmasını bekliyorduk, çünkü verify_agent, agent_passport\'un onda biri fiyatına. Öyle olmadı. Dördü birbirinden altı puan içinde duruyor, bu da alıcıların fiyata göre değil ihtiyaca göre seçtiğini düşündürüyor.',
+            'Yedi çeşit kontrol sunduk. Beşi satın alındı.',
+            'Kimlik kontrolü: 32 kez, yüzde 27. Puan: 29 kez, yüzde 24. Risk kontrolü: 28 kez, yüzde 23. Tek bir ajan için tam rapor: 25 kez, yüzde 21. İki tarafa birden bakan kontrol: 6 kez, yüzde 5.',
+            'İlk dördü birbirine yakın. En ucuzunun öne çıkmasını bekliyorduk, çünkü kimlik kontrolü tam raporun onda biri fiyatına. Öyle olmadı.',
           ],
         },
         {
-          heading: 'Sürpriz: fiyat neredeyse hiçbir şeyi yönlendirmedi',
+          heading: 'Fiyat neredeyse hiç fark etmedi',
           body: [
-            'Fiyatlarımız 0,001 dolardan 0,01 dolara, on kat aralığa yayılıyor. Ajanlar bu ölçekte maliyete duyarlı olsaydı, dağılım ağırlıklı olarak ucuz uca kayardı. Kaymadı: 0,01 dolarlık pasaport çağrıların yüzde 21\'ini aldı, 0,001 dolarlık kimlik kontrolünün yüzde 27\'sine neredeyse eşit.',
-            'Ortalama settlement 0,0044 dolardı, yani aralığın tabanına değil ortasına yakın.',
-            'Dürüst okuma şu: kuruş altı fiyatlarda maliyet bir ajan için karar değişkeni değil. Kuruşun onda biri de bir kuruş da, verilen kararın değerine kıyasla fiilen bedava, dolayısıyla ajan sorusunu cevaplayan çağrıyı seçiyor. Bu, bu pazarda fiyat üzerinden rekabet etmeyi planlayan herkes için rahatsız edici bir sonuç doğuruyor: belli bir eşiğin altında fiyat bir kaldıraç olmaktan tamamen çıkıyor.',
+            'Fiyatlarımız 0,001 dolardan 0,01 dolara kadardı. Bu büyüklükte fiyat önemli olsaydı ödemelerin neredeyse hepsi ucuz tarafta olurdu. 0,01 dolarlık tam rapor yüzde 21 aldı; 0,001 dolarlık kimlik kontrolünün yüzde 27\'sinden çok uzak değil.',
+            'Ortalama ödeme 0,0044 dolardı, yani aralığın ortasında.',
+            'Sentin onda biri de bir sent de korudukları ödemenin yanında neredeyse hiçtir. Belli bir fiyatın altında daha ucuz olmak işe yaramaz. Ama bunlar bizim ödemelerimizdi; bunu bir bulgu değil, bir ipucu olarak okuyun.',
           ],
         },
         {
-          heading: 'Kimsenin satın almadığı araç',
+          heading: 'Neredeyse kimsenin kullanmadığı kontrol',
           body: [
-            'counterparty_check 6 çağrı aldı, toplamın yüzde 5\'i. Önerilen bir anlaşmanın iki tarafını birden inceleyen tek araç ve tek bir varlığın iki ajanı da işletip ikisi için settlement geçmişi imal ettiği durumu, yani kendi kendine ticareti tespit edebilen tek araç.',
-            'Sunduğumuz en ilginç kontrolün bu olduğunu düşünüyoruz ve açık ara en az kullanılanı.',
-            'Masum bir açıklaması olabilir. Alıcı zaten kim olduğunu biliyor, dolayısıyla kendisi hakkında soru sormak gereksiz hissettiriyor ve iki taraflı bakışın değeri, birisi neyi yakaladığını anlatana kadar aşikâr değil. Bu bir talep sinyali değil, bizim tarafımızda bir dokümantasyon eksikliği.',
-            'Bir de daha rahatsız edici bir okuma var ve bu veriyle ikisini ayırt edemiyoruz: kontrol yapan ajanlar, imal edilmiş bir itibarın yanlış tarafında kalmaktan henüz endişe etmiyor olabilir, çünkü ekosistem henüz kimsenin canının yanmadığı kadar küçük. Sebep buysa, ilk kişinin canı yandığı anda değişecek.',
+            'İki tarafa birden bakan kontrol 6 kez satın alındı. Aynı kişinin iki tarafta da durup iki ajana geçmiş uydurduğunu görebilen tek kontrol bu.',
+            'Bize göre sunduğumuz en ilginç kontrol ve açık ara en az kullanılanı.',
+            'Basit sebep, onu yeterince iyi anlatmamış olmamız olabilir. Alıcı kim olduğunu bilir; ne bulduğunu biri söyleyene kadar kendisi hakkında soru sormak anlamsız gelir.',
+            'Diğer sebep, uydurma bir geçmişten henüz az kişinin zarar görmüş olması olabilir. Öyleyse bu, ilk zarar görenle değişir.',
           ],
         },
         {
-          heading: 'Bu verinin size söyleyemeyeceği şeyler',
+          heading: 'Bu rakamlar neyi söyleyemez',
           body: [
-            'Bunun sınırları konusunda açık olmalıyız, çünkü küçük bir veri kümesini kendinden emin sunmak kötü analizin başlangıcıdır.',
-            'Bu çağrıların kayda değer bir kısmı organik üçüncü taraf talebi değil, tohumlanmış kullanım ve kanıt sayfası hangisinin hangisi olduğunu işaretliyor. Alıcı çeşitliliği düşük. Buradaki hiçbir şey, günde bin çağrıda, on kat yüksek fiyatlarda ya da farklı ücret dinamiklerine sahip bir zincirde dağılımın nasıl değişeceği hakkında bir şey söylemiyor.',
-            'Ortaya koyduğu şey daha dar ama yine de değerli: ajanlar bir güven kontrolü için çağrı başına ödeme yapabiliyor ve yapıyor, tesisat mainnet üzerinde uçtan uca çalışıyor ve kontrol türleri arasındaki talep dağılımı, fiyat odaklı bir modelin öngöreceğinden daha düz.',
+            'Bu ödemelerin tamamı kendi cüzdanımızdan geldi; yani hiçbiri başka birinin satın almak istediğini göstermiyor. Günde bin kontrol, on kat yüksek fiyat ya da başka bir ağ hakkında bir şey söylemiyorlar.',
+            'Gösterdikleri şey daha küçük ama yine de işe yarar: bir ajan, sorudan makbuza kadar, gerçek parayla tek bir kontrol için ödeme yapabiliyor.',
           ],
         },
         {
-          heading: 'Size göstermediğimiz sayı',
+          heading: 'O gün sıfır olan sayı',
           body: [
-            'Kamuya açık politika sayaçlarımız sıfır gösteriyor. Küçük bir sayı değil, sıfır.',
-            'Bu sayaçlar, korkuluk motorunun canlı üçüncü taraf ajanlar için üretimde verdiği kararları sayıyor ve henüz hiçbir canlı ajan böyle bir karar üretmedi. Motor gerçek ve uyguluyor, ama içinden dürüstçe sayılabilecek bir şey geçmedi, dolayısıyla sayaç hiçbir şey söylemiyor.',
-            'Bu sıfırı, 120 ile aynı sayfada yayınlıyoruz. Demo trafiğiyle doldurmak kolay olurdu ve bütün teşvikler o yöne işaret ediyor. Ama yeniden üretemediğiniz bir sayı, güvenebildiğiniz bir yokluktan daha değersizdir ve ürünün tamamı doğrulanabilir güven üzerine bir iddia. Kendi metriklerimizi şişirmek, dikkatli bir okuyucunun bize karşı tutması gereken ilk şey olurdu.',
+            '(2026-12-24 notu: bu, temmuzda doğruydu. 7 Kasım\'dan beri sayaç sıfır değil. Sayı hâlâ çok küçük ve a-identity.xyz/explorer adresinde canlı görülebiliyor.)',
+            'Bu yazıyı temmuzda yazdığımızda, harcama kurallarıyla ilgili kararların herkese açık sayacı sıfır gösteriyordu. Küçük bir sayı değil, sıfır.',
+            'Bu sayaç, ürünü gerçekten kullanan başkalarının ajanları için verilen kararları sayıyor ve o gün henüz bir tane yoktu. Kurallar çalışıyordu ama dürüstçe sayabileceğimiz hiçbir karar verilmemişti.',
+            'O sıfırı 120\'nin yanında yayınladık. Onu kendi denemelerimizle doldurmak kolay olurdu. Ama kontrol edemediğiniz bir sayı dürüst bir sıfırdan daha değersizdir ve biz kontrol edilebilir olmayı satıyoruz.',
           ],
         },
         {
-          heading: 'Kendiniz kontrol edin',
+          heading: 'Kendiniz bakın',
           body: [
-            'Bu yazıdaki her settlement /proof adresinde işlem özetiyle listeleniyor ve her biri herkese açık bir gezginde çözümleniyor. Araçların arkasındaki skorlama yöntemi /methodology adresinde tamamıyla yayında ve deterministik, dolayısıyla şimdiye kadar döndürdüğümüz herhangi bir skoru yeniden hesaplayabilirsiniz.',
-            'O veride yanlış yaptığımız bir şey bulursanız gerçekten bilmek isteriz. Kontrol edilmek zaten amacın kendisi.',
+            'Bu yazıdaki her ödeme makbuzuyla a-identity.xyz/proof adresinde. Bir puanı nasıl hesapladığımız da yayında; aynı bilgiler hep aynı puanı verir, yani kendiniz yeniden hesaplayabilirsiniz.',
+            'Bir hata bulursanız lütfen bize söyleyin. Zaten istediğimiz de bu: kontrol edilmek.',
           ],
         },
       ],
@@ -999,140 +1048,142 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'two-kinds-of-agent-budget',
-    title: 'Your agent has two budgets, and only one of them is money',
+    title: 'Your agent has two budgets. Only one is money.',
     excerpt:
-      'Search for how to give an AI agent a budget and you get two completely different answers, both called the same thing. One is about tokens. The other is about your bank balance. Conflating them is how teams end up protected against the cheap failure and exposed to the expensive one.',
-    chain: 'Guardrails',
+      'One budget is what you pay for the AI to think. The other is the money the agent can send to somebody else. If the first goes wrong, you get a larger bill. If the second goes wrong, your money is with somebody else and does not come back.',
+    description:
+      'One budget pays for the AI to think. The other is money the agent can send to somebody else. If the second goes wrong, it does not come back.',
+    chain: 'Limits',
     accent: '#8A4A3C',
     date: 'Jul 31, 2026',
-    readingTime: '6 min read',
+    readingTime: '4 min read',
     seed: 12,
     author: AUTHORS.protocol,
     sections: [
       {
-        heading: 'Two questions wearing the same words',
+        heading: 'Two questions with the same name',
         body: [
-          'Ask the internet how to stop an AI agent burning through your budget and you get a confident answer. Read a few of them and you notice they are not answering the same question.',
-          'One set is about inference cost: token caps per run, model routing, an auto-pause when a task loops. The failure mode is a bill from your model provider.',
-          'The other is about payments: the agent has a wallet or a card and can move real value to a third party. The failure mode is money leaving your account and not coming back.',
-          'Both get called "agent budget" and "spend controls". They are not the same problem, they do not fail the same way, and the controls for one do almost nothing for the other.',
+          'Ask the internet how to stop an AI agent from using up your budget and you get a confident answer. Read a few and you notice that they answer different questions.',
+          'Some are about the cost of the AI itself: how much it may think in one run, which model to use, when to stop a task that goes in circles. If that goes wrong, you get a larger bill.',
+          'Others are about payments. The agent has a wallet or a card and can send real money to somebody else. If that goes wrong, the money leaves your account and stays away.',
+          'Both are called "agent budget". What helps with one does almost nothing for the other.',
         ],
       },
       {
-        heading: 'Why the difference is not academic',
+        heading: 'Why the difference matters',
         body: [
-          'Token overspend is bounded, observable and reversible in the ways that matter. The bill arrives at the end of the month, your provider shows you a dashboard, and the worst case is a number you did not plan for. Unpleasant, survivable.',
-          'Payment overspend is none of those things. It is unbounded until something stops it, it is often invisible until reconciliation, and once a stablecoin transfer settles there is no chargeback, no dispute window and no support line. The counterparty has the money.',
-          'So a team that reads the token-cost articles, sets a per-run cap, and concludes it has solved agent spending has protected itself against the recoverable failure while leaving the unrecoverable one wide open.',
+          'A large AI bill is unpleasant, but you see it, it has an end, and you survive it.',
+          'A wrong payment is different. Nothing stops it by itself, often nobody notices until the books are closed, and a payment in digital dollars cannot be called back. There is no bank to ask. The other side has the money.',
+          'A team that limits only the AI bill has protected itself against the mistake it could recover from, and left the other one open.',
         ],
       },
       {
-        heading: 'What a real payment limit has to survive',
+        heading: 'What a payment limit has to hold against',
         body: [
-          'A token cap lives in your own orchestration code and that is fine, because the thing it is protecting against is your own code looping. A payment limit has a harder job: it has to hold against an agent that is actively trying to get past it.',
-          'That is not a hypothetical. A language model is a persuasion engine. Put the limit in the prompt and you have written a suggestion. Put it in a wrapper the agent calls and you have written a suggestion with an extra step, because the agent decides whether to call it.',
-          'The test for any payment control is simple: if the agent were adversarial, would this still hold? Most guardrails fail that question immediately.',
+          'A limit on the AI bill protects you from your own program going in circles. A payment limit has a harder job: it has to hold when the agent itself tries to get past it.',
+          'An AI model is good at talking. If the limit is a sentence in its instructions, it is a suggestion. If the agent decides whether to ask for permission, it is still a suggestion.',
+          'So ask one question about every limit: if somebody turned this agent against us, would it still hold? Many do not.',
         ],
       },
       {
-        heading: 'The four ways a limit leaks',
+        heading: 'Four ways a limit leaks',
         body: [
-          'The first is the obvious one, an agent that simply asks for more than it should. Every control catches this and it is the least interesting case.',
-          'The second is the path nobody instrumented. A team blocks purchases and forgets recurring payments, or blocks transfers and forgets that cancelling a protective position is also a way to lose money. Guardrails that cover the main verb and miss the adjacent ones are the normal failure, not the exception.',
-          'The third is the retry. An agent told no does not always stop; it rephrases and tries again. If refusals are not counted, a limit that says no ninety times and yes once has said yes.',
-          'The fourth is the one that looks like success: the agent stays under every per-transaction cap and makes forty of them. Any control without a time window is not a budget, it is a transaction size limit.',
+          'The agent asks for too much. Every limit catches that one.',
+          'The agent takes another door. A team stops purchases and forgets standing payments, or stops transfers and forgets that changing a setting can cost money too.',
+          'The agent tries again. Told no, it says the same thing in other words. If nobody counts the refusals, a limit that says no ninety times and yes once has said yes.',
+          'The agent stays small. Every payment is under the limit, and there are forty of them. A limit without a time, such as a day, is not a budget.',
         ],
       },
       {
-        heading: 'Where the number should actually live',
+        heading: 'Where the limit should live',
         body: [
-          'The useful mental model is to ask what has to be true for the limit to fail, and then make that thing harder.',
-          'A limit in a prompt fails if the agent is persuaded. A limit in your server fails if your server is wrong, compromised, or simply down at the moment it matters. A limit in a contract on-chain fails if the contract is wrong, which is a much smaller and much more auditable surface.',
-          'None of these is sufficient alone, which is why the answer is layers rather than a choice. The server pre-check is the fast path and handles the common case. The on-chain vault reverts an over-limit transfer regardless of what anything upstream believed. Wallet-layer screening at the custody provider catches what neither saw.',
-          'An agent can talk its way past one of those. Talking a contract into ignoring its own require statement is not a thing that happens.',
+          'Ask what has to go wrong for the limit to fail, then make that harder.',
+          'A limit in the instructions fails when the agent is talked out of it. A limit on your server fails when the server is wrong, broken into or down. A limit in a vault, a locked box on the network itself, fails only if the vault was built wrong, and that is a much smaller thing to look through.',
+          'None of them is enough alone, so use more than one. The server gives a quick answer. The vault refuses a payment over the limit whatever the server believed. But the vault can only guard the money that is inside it.',
         ],
       },
       {
-        heading: 'The signal most systems throw away',
+        heading: 'The answer most systems leave out',
         body: [
-          'Almost every guardrail design has two outcomes: allow and block. Real spending decisions have three.',
-          'The missing one is the case where the payment is permitted but large enough, or unusual enough, that a person should see it before it happens. Collapse that into allow and you have a system that silently approves the payments you most wanted to know about. Collapse it into block and people turn the whole thing off within a week because it keeps stopping legitimate work.',
-          'Naming it explicitly, as WARN, is what makes the difference. It escalates rather than deciding, and the human in the loop is asked a specific question at a specific moment instead of being handed a dashboard to monitor.',
+          'Most limits know two answers: yes and no. Real life has three.',
+          'The third is: this payment is allowed, but it is large or unusual enough that a person should see it first. Turn that into a yes, and you quietly pay the ones you most wanted to know about. Turn it into a no, and people switch the whole thing off within a week because it is always in the way.',
+          'We call it "Be careful". A person gets one clear question at the right moment, instead of a screen to watch all day.',
         ],
       },
       {
-        heading: 'Set both, but know which is which',
+        heading: 'Set both, and know which is which',
         body: [
-          'None of this argues against token budgets. Cap your per-run inference cost, route to cheaper models where you can, and pause a task that loops. That work is real and the articles about it are good.',
-          'Just do not file it under the same heading as payment authority, and do not let a green dashboard on one imply safety on the other. Ask which budget a given control protects, and be honest when the answer is "the cheap one".',
-          'The agent that runs up a large inference bill has cost you money. The agent that pays the wrong counterparty has given your money to someone else. Only one of those is a support ticket.',
+          'Limit the cost of the AI too. That work is real.',
+          'Only do not think that one protects you from the other. Ask of every limit which budget it guards, and say so honestly when the answer is "the cheap one".',
+          'And one thing neither budget tells you: who gets the money. A payment can be inside every limit and still go to the wrong one.',
         ],
       },
     ],
     tr: {
-      title: 'Ajanınızın iki bütçesi var ve sadece biri para',
+      title: 'Ajanınızın iki bütçesi var, sadece biri para',
       excerpt:
-        'Bir AI ajanına nasıl bütçe verilir diye arattığınızda birbirinden tamamen farklı iki cevap alırsınız ve ikisinin de adı aynıdır. Biri token hakkında. Diğeri banka bakiyeniz hakkında. İkisini karıştırmak, ekiplerin ucuz hataya karşı korunup pahalı hataya açık kalmasının yoludur.',
-      chain: 'Korkuluklar',
-      readingTime: '6 dakika',
+        'Bütçelerden biri, yapay zekanın düşünmesi için ödediğinizdir. Diğeri, ajanın başkasına gönderebileceği paradır. Birincisi ters giderse faturanız büyür. İkincisi ters giderse paranız başkasındadır ve geri gelmez.',
+      description:
+        'Bütçelerden biri yapay zekanın düşünmesi için, diğeri ajanın başkasına gönderebileceği para. İkincisi ters giderse para geri gelmez.',
+      chain: 'Limitler',
+      readingTime: '3 dk okuma',
       sections: [
         {
-          heading: 'Aynı kelimeleri giyen iki soru',
+          heading: 'Aynı adı taşıyan iki soru',
           body: [
-            'İnternete bir AI ajanının bütçenizi tüketmesini nasıl engelleyeceğinizi sorun, kendinden emin bir cevap alırsınız. Birkaç tanesini okuyunca aynı soruyu cevaplamadıklarını fark edersiniz.',
-            'Bir grup çıkarım maliyetinden bahsediyor: çalışma başına token sınırı, model yönlendirme, döngüye giren bir görevi durduran otomatik duraklatma. Buradaki hata modu, model sağlayıcınızdan gelen faturadır.',
-            'Diğer grup ödemelerden bahsediyor: ajanın bir cüzdanı veya kartı var ve üçüncü bir tarafa gerçek değer aktarabiliyor. Buradaki hata modu, paranın hesabınızdan çıkması ve geri gelmemesidir.',
-            'İkisine de "ajan bütçesi" ve "harcama kontrolü" deniyor. Aynı problem değiller, aynı şekilde bozulmuyorlar ve birinin kontrolleri diğeri için neredeyse hiçbir şey yapmıyor.',
+            'İnternete bir ajanın bütçenizi bitirmesini nasıl önleyeceğinizi sorun, kendinden emin bir cevap alırsınız. Birkaçını okuyunca farklı soruları cevapladıklarını görürsünüz.',
+            'Bazıları yapay zekanın kendi maliyetini anlatır: bir seferde ne kadar düşünebileceği, hangi modelin kullanılacağı, dönüp duran bir işin ne zaman durdurulacağı. Bu ters giderse faturanız büyür.',
+            'Diğerleri ödemeleri anlatır. Ajanın bir cüzdanı ya da kartı vardır ve başkasına gerçek para gönderebilir. Bu ters giderse para hesabınızdan çıkar ve dönmez.',
+            'İkisine de "ajan bütçesi" deniyor. Birine iyi gelen şey diğerine neredeyse hiç yaramaz.',
           ],
         },
         {
-          heading: 'Fark neden teorik değil',
+          heading: 'Fark neden önemli',
           body: [
-            'Token aşımı sınırlı, gözlemlenebilir ve önemli anlamda telafi edilebilir. Fatura ay sonunda gelir, sağlayıcınız size bir gösterge paneli sunar ve en kötü ihtimalle planlamadığınız bir sayıyla karşılaşırsınız. Can sıkıcı ama atlatılır.',
-            'Ödeme aşımı bunların hiçbiri değildir. Bir şey durdurana kadar sınırsızdır, çoğu zaman mutabakat anına kadar görünmezdir ve bir stablecoin transferi bir kez gerçekleştikten sonra ne ters ibraz, ne itiraz süresi, ne de arayacağınız bir destek hattı vardır. Para karşı taraftadır.',
-            'Dolayısıyla token maliyeti yazılarını okuyup çalışma başına bir sınır koyan ve ajan harcamasını çözdüğünü düşünen bir ekip, kendini telafi edilebilir hataya karşı korumuş, telafi edilemez olanı ardına kadar açık bırakmıştır.',
+            'Yüksek bir yapay zeka faturası can sıkar ama görürsünüz, bir sonu vardır ve atlatırsınız.',
+            'Yanlış bir ödeme başkadır. Kendiliğinden durmaz, çoğu zaman hesaplar kapanana kadar kimse fark etmez ve dijital dolarla yapılan bir ödeme geri çağrılamaz. Arayacağınız bir banka yoktur. Para karşı taraftadır.',
+            'Yalnızca yapay zeka faturasını sınırlayan bir ekip, telafi edebileceği hataya karşı korunmuş, diğerini açık bırakmıştır.',
           ],
         },
         {
-          heading: 'Gerçek bir ödeme limitinin dayanması gereken şey',
+          heading: 'Bir ödeme limiti nelere karşı dayanıklı olmalı',
           body: [
-            'Token sınırı kendi orkestrasyon kodunuzda yaşar ve bu sorun değildir, çünkü koruduğu şey kendi kodunuzun döngüye girmesidir. Ödeme limitinin işi daha zordur: aktif olarak kendisini aşmaya çalışan bir ajana karşı dayanması gerekir.',
-            'Bu varsayımsal değil. Bir dil modeli ikna makinesidir. Limiti isteme koyarsanız bir öneri yazmış olursunuz. Ajanın çağırdığı bir sarmalayıcıya koyarsanız, araya bir adım eklenmiş bir öneri yazmış olursunuz, çünkü onu çağırıp çağırmamaya ajan karar verir.',
-            'Herhangi bir ödeme kontrolünün testi basittir: ajan düşmanca davransaydı bu yine dayanır mıydı? Çoğu korkuluk bu soruda anında düşer.',
+            'Yapay zeka faturasındaki limit, sizi kendi programınızın dönüp durmasından korur. Ödeme limitinin işi daha zordur: ajanın kendisi onu aşmaya çalıştığında da dayanmalıdır.',
+            'Yapay zeka modelleri iyi konuşur. Limit, ajanın talimatlarındaki bir cümleyse yalnızca bir öneridir. İzin isteyip istemeyeceğine ajan karar veriyorsa yine bir öneridir.',
+            'Bu yüzden her limit için tek bir soru sorun: biri bu ajanı bize karşı çevirse, limit yine dayanır mıydı? Çoğu dayanmaz.',
           ],
         },
         {
-          heading: 'Bir limitin sızdırdığı dört yol',
+          heading: 'Bir limit dört yerden delinir',
           body: [
-            'Birincisi bariz olanı, olması gerekenden fazlasını isteyen ajan. Her kontrol bunu yakalar ve bu en az ilginç durumdur.',
-            'İkincisi, kimsenin ölçmediği yol. Ekip satın almaları engeller ama düzenli ödemeleri unutur, ya da transferleri engeller ama koruyucu bir pozisyonu iptal etmenin de para kaybetmenin bir yolu olduğunu gözden kaçırır. Ana fiili kapsayıp yanındakileri atlayan korkuluklar istisna değil, normal hatadır.',
-            'Üçüncüsü tekrar denemedir. Hayır denen bir ajan her zaman durmaz; cümleyi değiştirip yeniden dener. Retler sayılmıyorsa, doksan kez hayır bir kez evet diyen bir limit evet demiştir.',
-            'Dördüncüsü başarı gibi görünendir: ajan işlem başına her sınırın altında kalır ve kırk işlem yapar. Zaman penceresi olmayan bir kontrol bütçe değildir, işlem büyüklüğü sınırıdır.',
+            'Ajan fazlasını ister. Bunu her limit yakalar.',
+            'Ajan başka bir kapıdan girer. Ekip satın almaları durdurur ama düzenli ödemeleri unutur; ya da para göndermeyi durdurur ama bir ayarı değiştirmenin de para kaybettirebileceğini unutur.',
+            'Ajan yeniden dener. Hayır denince aynı şeyi başka sözlerle söyler. Retleri kimse saymıyorsa, doksan kez hayır ve bir kez evet diyen limit evet demiştir.',
+            'Ajan küçük kalır. Her ödeme limitin altındadır ve kırk tane vardır. Gün gibi bir süresi olmayan limit, bütçe değildir.',
           ],
         },
         {
-          heading: 'Sayının gerçekte nerede durması gerekir',
+          heading: 'Limit nerede durmalı',
           body: [
-            'İşe yarayan düşünme biçimi şudur: limitin bozulması için neyin doğru olması gerektiğini sorun, sonra o şeyi zorlaştırın.',
-            'İstemdeki bir limit, ajan ikna edilirse bozulur. Sunucunuzdaki bir limit, sunucunuz yanılırsa, ele geçirilirse ya da tam o anda ayakta değilse bozulur. Zincir üstündeki bir sözleşmedeki limit, sözleşme yanlışsa bozulur ki bu çok daha küçük ve çok daha denetlenebilir bir yüzeydir.',
-            'Bunların hiçbiri tek başına yeterli değil, bu yüzden cevap seçim değil katmanlardır. Sunucu ön kontrolü hızlı yoldur ve sıradan durumu halleder. Zincir üstü kasa, yukarıdaki hiçbir katmanın neye inandığından bağımsız olarak limit aşan transferi geri çevirir. Saklama sağlayıcısındaki cüzdan taraması, ikisinin de görmediğini yakalar.',
-            'Bir ajan bunlardan birini konuşarak aşabilir. Bir sözleşmeyi kendi require satırını görmezden gelmeye ikna etmek diye bir şey yoktur.',
+            'Limitin bozulması için neyin ters gitmesi gerektiğini sorun, sonra onu zorlaştırın.',
+            'Talimatlardaki limit, ajan ikna edilince bozulur. Sunucunuzdaki limit, sunucu yanılınca, ele geçirilince ya da çalışmayınca bozulur. Kasadaki, yani ağın kendisinde duran kilitli kutudaki limit ise ancak kasa yanlış yapıldıysa bozulur ve bunu incelemek çok daha kolaydır.',
+            'Hiçbiri tek başına yetmez, bu yüzden birden fazlasını kullanın. Sunucu hızlı cevap verir. Kasa, sunucu ne düşünürse düşünsün limiti aşan ödemeyi reddeder. Ama kasa yalnızca içindeki parayı koruyabilir.',
           ],
         },
         {
-          heading: 'Çoğu sistemin çöpe attığı sinyal',
+          heading: 'Çoğu sistemin atladığı cevap',
           body: [
-            'Neredeyse her korkuluk tasarımının iki sonucu vardır: izin ver ve engelle. Gerçek harcama kararlarının üç tane vardır.',
-            'Eksik olan, ödemenin izinli olduğu ama bir insanın gerçekleşmeden önce görmesi gerekecek kadar büyük ya da olağandışı olduğu durumdur. Bunu "izin ver" içine katarsanız, en çok haberdar olmak istediğiniz ödemeleri sessizce onaylayan bir sistem kurmuş olursunuz. "Engelle" içine katarsanız, meşru işi sürekli durdurduğu için insanlar bir hafta içinde her şeyi kapatır.',
-            'Bunu WARN olarak açıkça adlandırmak farkı yaratan şeydir. Karar vermek yerine yukarı taşır ve döngüdeki insana, izlemesi için bir gösterge paneli vermek yerine belirli bir anda belirli bir soru sorulur.',
+            'Çoğu limit iki cevap bilir: evet ve hayır. Gerçek hayatta üç tane var.',
+            'Üçüncüsü şu: bu ödemeye izin var, ama önce bir insanın görmesi gerekecek kadar büyük ya da alışılmadık. Bunu evet sayarsanız, en çok haberdar olmak istediğiniz ödemeleri sessizce yaparsınız. Hayır sayarsanız, sürekli engel olduğu için insanlar bir hafta içinde her şeyi kapatır.',
+            'Biz buna "Dikkatli olun" diyoruz. Bir insan, bütün gün izleyeceği bir ekran yerine doğru anda tek ve açık bir soru alır.',
           ],
         },
         {
-          heading: 'İkisini de koyun, ama hangisinin hangisi olduğunu bilin',
+          heading: 'İkisini de koyun, hangisinin hangisi olduğunu bilin',
           body: [
-            'Bunların hiçbiri token bütçelerine karşı bir argüman değil. Çalışma başına çıkarım maliyetinizi sınırlayın, yapabildiğiniz yerde daha ucuz modellere yönlendirin ve döngüye giren görevi duraklatın. Bu iş gerçek ve hakkında yazılanlar iyi.',
-            'Sadece bunu ödeme yetkisiyle aynı başlık altına koymayın ve birinde yeşil yanan bir panelin diğerinde güvenlik anlamına geldiğini düşünmeyin. Belirli bir kontrolün hangi bütçeyi koruduğunu sorun ve cevap "ucuz olanı" olduğunda dürüst olun.',
-            'Büyük bir çıkarım faturası çıkaran ajan size paraya mal olmuştur. Yanlış karşı tarafa ödeme yapan ajan, paranızı başkasına vermiştir. Bunlardan sadece biri bir destek talebidir.',
+            'Yapay zekanın maliyetini de sınırlayın. O iş gerçek.',
+            'Yalnızca birinin sizi diğerinden koruduğunu düşünmeyin. Her limitin hangi bütçeyi koruduğunu sorun ve cevap "ucuz olanı" ise bunu dürüstçe söyleyin.',
+            'Bir de iki bütçenin de söylemediği bir şey var: parayı kimin aldığı. Bir ödeme her limitin içinde kalıp yine de yanlış kişiye gidebilir.',
           ],
         },
       ],
@@ -1140,146 +1191,148 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'verify-an-agent-before-you-pay-it',
-    title: 'How to verify an AI agent before you pay it',
+    title: 'How to check an agent before you pay it',
     excerpt:
-      'Your agent is about to send money to another agent. You have one question and a few hundred milliseconds to answer it. Here is what to check, in what order, and what each answer is actually worth.',
-    chain: 'Trust',
+      'Your agent is about to send money to another agent. Look at four things first: is it registered, has it proved that its wallet is its own, what has it done before, and does this payment itself look odd. Then look at your own limits.',
+    description:
+      'Four things to look at before your agent pays another one: is it registered, is the wallet its own, what has it done before, is this payment odd.',
+    chain: 'Checking',
     accent: '#2F6F4F',
     date: 'Jul 31, 2026',
-    readingTime: '7 min read',
+    readingTime: '4 min read',
     seed: 11,
     author: AUTHORS.protocol,
     sections: [
       {
-        heading: 'The question is not "is this agent good"',
+        heading: 'Do not ask whether an agent is good',
         body: [
-          'When your agent is about to pay another agent, the useful question is never "is this counterparty trustworthy" in the abstract. It is "should this specific payment, for this amount, to this party, right now, go through". Those are different questions and only the second one has an answer you can act on.',
-          'The difference matters because risk is a function of exposure. A counterparty you would happily pay one dollar is not automatically a counterparty you should pay ten thousand. Any check that returns a verdict without knowing the amount is answering a question you did not ask.',
+          'The useful question is never "can I trust this agent". It is "should this payment, of this amount, to this receiver, go out now". Only the second one has an answer you can act on.',
+          'The amount matters. Somebody you would happily pay one dollar is not somebody you should pay ten thousand.',
         ],
       },
       {
-        heading: 'Check one: is there an identity at all',
+        heading: 'First: is it registered',
         body: [
-          'Start with whether the counterparty is registered on-chain. Under ERC-8004, an agent has an entry in an identity registry: a token id, an owner, and metadata describing its endpoints. This is cheap to check and cheap to fake, so treat it as a filter rather than a signal. An agent with no registration is a stranger. An agent with one is a stranger who filled in a form.',
-          'What you are ruling out here is the trivial case, and that is worth doing first because it is the fastest check you will run.',
+          'There are public lists where an agent can be registered, with a number and an owner. Looking there is quick, and it is just as quick to register, so it only sorts out the simplest cases.',
+          'An agent that is not on any list is a stranger. An agent that is on one is a stranger who filled in a form.',
         ],
       },
       {
-        heading: 'Check two: has it proved it controls its own wallet',
+        heading: 'Second: has it proved that the wallet is its own',
         body: [
-          'This is the check most people skip and it is the one that separates a claim from evidence. Anyone can register an agent that lists a wallet address. Proving that the agent actually controls that address requires signing a challenge with the corresponding key, and recording the result on-chain.',
-          'That is what KYA, Know Your Agent, means: not a background check on the operator, but a cryptographic demonstration that the agent and the wallet are the same actor. Without it, an attacker can register an agent claiming a reputable wallet and inherit its history for free.',
-          'When you read a reputation score, ask what it was computed over. If the underlying wallet was never proved, the score describes somebody else.',
+          'Most people skip this one, and it is what turns a claim into a fact. Anyone can register an agent and write down somebody else\'s wallet. To prove that the wallet is its own, the agent has to sign something with it.',
+          'This is not a background check on the company behind the agent. It only shows that the agent and the wallet belong together. Without it, a stranger can point at a well-known wallet and borrow its good name.',
+          'So when you see a score, ask whose wallet it was worked out for. If nobody proved that, the score may be about somebody else.',
         ],
       },
       {
-        heading: 'Check three: what has it actually done',
+        heading: 'Third: what has it done before',
         body: [
-          'Now reputation becomes meaningful. The number you want is one computed from settled payments, not from ratings. Ratings are cheap to manufacture; a settlement is a transaction that moved real value and left a hash behind.',
-          'Two properties make a score usable. It should be deterministic, so the same inputs always produce the same number and you can recompute it yourself rather than trusting ours. And it should decay, so an agent that behaved well a year ago and has been silent since does not read the same as one that behaved well last week.',
-          'Ask any scoring provider for their method. If they will not publish it, the score is a brand, not a measurement.',
+          'Now a score starts to mean something. It should come from payments that were really made, not from ratings, because ratings are easy to make up.',
+          'Two things make a score useful. The same facts should always give the same score, so that you can work it out again yourself. And it should fade with time, so that an agent that was fine a year ago and silent since does not look like one that was fine last week.',
+          'Ask whoever gives you a score how they work it out. If they will not say, do not lean on it.',
         ],
       },
       {
-        heading: 'Check four: is the deal itself suspicious',
+        heading: 'Fourth: does this payment itself look odd',
         body: [
-          'Everything above examines one party. Some of the most common manipulation is only visible when you look at both.',
-          'The pattern is simple: an operator registers two agents, has them pay each other repeatedly, and manufactures a settlement history for both. Each agent looks fine in isolation. The relationship between them is the tell, and a one-sided scan cannot see it by construction.',
-          'So the last check takes both sides of the proposed deal and asks whether they are independent. Shared funding sources, shared deployment patterns, and payment graphs that only ever loop back on themselves are what give it away.',
+          'Everything so far looks at one side. Some tricks only show when you look at both.',
+          'The simple one: somebody registers two agents, lets them pay each other over and over, and gives both a history. Alone, each looks fine. What gives them away is that they belong together.',
+          'So the last check looks at both sides of the payment and asks whether they are independent.',
         ],
       },
       {
-        heading: 'What a verdict should look like',
+        heading: 'What an answer should look like',
         body: [
-          'The output of all this should be a decision, not a dashboard. Your agent cannot act on a risk score of 0.72. It can act on ALLOW, WARN or DENY.',
-          'WARN is the important one and it is usually missing. It means the payment is permitted but crosses a line where a human should look. An agent that treats WARN as ALLOW has thrown away the only signal that was asking for a person.',
-          'Whatever verdict you get, it should arrive with reasons in plain language. You will eventually have to explain a blocked payment to whoever was expecting it to go through, and "the model said no" is not an explanation.',
+          'You need an answer, not a chart. An agent cannot do anything with "risk 0.72". It can do something with "OK to pay", "Be careful" or "Don\'t pay".',
+          '"Be careful" is the important one, and it is often missing. It means that a person should look first. An agent that treats it as a yes throws away the only signal that asked for a person.',
+          'And every answer should come with its reasons in plain words. Sooner or later you will have to explain a stopped payment to somebody, and "the computer said no" explains nothing.',
         ],
       },
       {
-        heading: 'The check that runs after the verdict',
+        heading: 'Then look at your own limits',
         body: [
-          'Verifying the counterparty answers whether you should pay. It does not answer whether you are allowed to. Those are separate, and conflating them is how agents overspend while passing every check.',
-          'A counterparty can be entirely legitimate and the payment can still be outside the budget its owner set. That limit needs to live somewhere the agent cannot argue with: a server-side pre-check is convenient, but an on-chain vault that reverts an over-limit transfer is what still holds when the server is wrong.',
-          'Verify the other party, then check your own limits. Skipping the second one means the only thing standing between an agent and your balance is its own judgement.',
+          'Checking the receiver tells you whether you should pay. It does not tell you whether you may.',
+          'A receiver can be perfectly fine and the payment can still be over the budget. That limit has to live where the agent cannot argue with it. A check on a server is handy. A vault that refuses a payment over the limit still holds when the server is wrong.',
+          'Check the receiver, then your limits. Skip the second and the only thing between an agent and your money is its own judgement.',
         ],
       },
       {
-        heading: 'Doing it in one call',
+        heading: 'One question instead of four',
         body: [
-          'A-Identity runs these four checks as pay-per-call endpoints. `risk_check` takes the counterparty and the intended amount and returns the verdict with its reasons. `counterparty_check` takes both sides and catches the self-dealing case. `trust_preview` is free and rate limited, so you can see the shape of an answer before spending anything.',
-          'Payment is per call in USDC over x402, which means no account and no API key: an unpaid request returns HTTP 402 describing exactly what is owed, and the resource is served on a paid retry.',
-          'The scoring method is published in full and every settlement we have taken is listed with its transaction hash. You should not have to trust a trust provider, and we would rather be checked than believed.',
+          'A-Identity does these checks for you. You say who is about to be paid and how much, and you get one of the three answers with its reasons. You can look up an agent on our site for free and see what an answer looks like.',
+          'The answer is information and not a guarantee, and the decision stays with you. How we work out a score is published in full, and so are the payments we were paid. We would rather be checked than believed.',
         ],
       },
     ],
     tr: {
-      title: 'Bir AI ajanına ödeme yapmadan önce kimliğini nasıl doğrularsınız',
+      title: 'Bir ajana ödeme yapmadan önce nasıl kontrol edilir',
       excerpt:
-        'Ajanınız başka bir ajana para göndermek üzere. Cevaplamanız gereken tek bir soru ve birkaç yüz milisaniyeniz var. Neye, hangi sırayla bakmalı ve her cevap gerçekte ne kadar değerli.',
-      chain: 'Güven',
-      readingTime: '7 dakika',
+        'Ajanınız başka bir ajana para göndermek üzere. Önce dört şeye bakın: kayıtlı mı, cüzdanının kendisine ait olduğunu kanıtlamış mı, daha önce ne yapmış ve bu ödemenin kendisi tuhaf görünüyor mu. Sonra kendi limitlerinize bakın.',
+      description:
+        'Ajanınız başka bir ajana ödeme yapmadan önce dört şeye bakın: kayıtlı mı, cüzdan onun mu, daha önce ne yapmış, bu ödeme tuhaf mı?',
+      chain: 'Kontrol',
+      readingTime: '3 dk okuma',
       sections: [
         {
-          heading: 'Soru "bu ajan iyi mi" değil',
+          heading: 'Bir ajanın iyi olup olmadığını sormayın',
           body: [
-            'Ajanınız başka bir ajana ödeme yapmak üzereyken işe yarayan soru, soyut olarak "bu karşı taraf güvenilir mi" değildir. "Bu belirli ödeme, bu tutarda, bu tarafa, şu anda gerçekleşmeli mi" sorusudur. Bunlar farklı sorulardır ve yalnızca ikincisinin üzerine harekete geçebileceğiniz bir cevabı vardır.',
-            'Fark önemli, çünkü risk maruziyetin bir fonksiyonudur. Bir dolar ödemekte tereddüt etmeyeceğiniz bir karşı taraf, otomatik olarak on bin dolar ödemeniz gereken bir karşı taraf değildir. Tutarı bilmeden karar döndüren her kontrol, sormadığınız bir soruyu cevaplıyordur.',
+            'İşe yarayan soru hiçbir zaman "bu ajana güvenebilir miyim" değildir. "Bu ödeme, bu tutarla, bu alıcıya şimdi çıkmalı mı" sorusudur. Yalnızca ikincisinin üzerine bir şey yapabileceğiniz bir cevabı var.',
+            'Tutar önemlidir. Bir dolar ödemekten çekinmeyeceğiniz biri, on bin dolar ödemeniz gereken biri değildir.',
           ],
         },
         {
-          heading: 'Birinci kontrol: ortada bir kimlik var mı',
+          heading: 'Birincisi: kayıtlı mı',
           body: [
-            'Karşı tarafın zincir üzerinde kayıtlı olup olmadığıyla başlayın. ERC-8004 kapsamında bir ajanın kimlik kaydında bir girdisi bulunur: bir token kimliği, bir sahip ve uçlarını tarif eden meta veri. Bunu kontrol etmek de taklit etmek de ucuzdur, dolayısıyla bunu bir sinyal değil bir filtre olarak görün. Kaydı olmayan bir ajan yabancıdır. Kaydı olan bir ajan, form doldurmuş bir yabancıdır.',
-            'Burada elediğiniz şey en basit durumdur ve bunu ilk yapmaya değer, çünkü çalıştıracağınız en hızlı kontrol budur.',
+            'Bir ajanın bir numara ve bir sahiple kaydedilebildiği herkese açık listeler var. Oraya bakmak hızlıdır; kaydolmak da o kadar hızlıdır, bu yüzden yalnızca en basit durumları eler.',
+            'Hiçbir listede olmayan ajan bir yabancıdır. Listede olan ajan, form doldurmuş bir yabancıdır.',
           ],
         },
         {
-          heading: 'İkinci kontrol: kendi cüzdanını kontrol ettiğini kanıtladı mı',
+          heading: 'İkincisi: cüzdanın kendisine ait olduğunu kanıtlamış mı',
           body: [
-            'Bu, çoğu kişinin atladığı kontroldür ve iddiayı kanıttan ayıran şey tam olarak budur. Herkes bir cüzdan adresi listeleyen bir ajan kaydedebilir. Ajanın o adresi gerçekten kontrol ettiğini kanıtlamak ise ilgili anahtarla bir meydan okumayı imzalamayı ve sonucu zincire yazmayı gerektirir.',
-            'KYA, yani Know Your Agent, budur: operatör hakkında bir geçmiş araştırması değil, ajan ile cüzdanın aynı aktör olduğunun kriptografik gösterimi. Bu olmadan bir saldırgan, itibarlı bir cüzdanı sahiplendiğini iddia eden bir ajan kaydedip o geçmişi bedavaya devralabilir.',
-            'Bir itibar skoru okuduğunuzda, neyin üzerinden hesaplandığını sorun. Altındaki cüzdan hiç kanıtlanmadıysa skor başka birini tarif ediyordur.',
+            'Çoğu kişi bunu atlar, oysa bir iddiayı gerçeğe çeviren budur. Herkes bir ajan kaydedip başkasının cüzdanını yazabilir. Cüzdanın kendisine ait olduğunu kanıtlamak için ajanın onunla bir şey imzalaması gerekir.',
+            'Bu, ajanın arkasındaki şirket hakkında bir araştırma değildir. Yalnızca ajanla cüzdanın birlikte olduğunu gösterir. Bu olmadan bir yabancı, tanınmış bir cüzdanı gösterip onun iyi adını ödünç alabilir.',
+            'Bir puan gördüğünüzde kimin cüzdanı için hesaplandığını sorun. Bunu kimse kanıtlamadıysa puan başka biri hakkında olabilir.',
           ],
         },
         {
-          heading: 'Üçüncü kontrol: gerçekte ne yapmış',
+          heading: 'Üçüncüsü: daha önce ne yapmış',
           body: [
-            'İtibar ancak burada anlam kazanır. İstediğiniz sayı, puanlamalardan değil, tamamlanmış ödemelerden hesaplanan sayıdır. Puanlama üretmek ucuzdur; bir settlement ise gerçek değer taşımış ve arkasında bir işlem özeti bırakmış bir işlemdir.',
-            'Bir skoru kullanılabilir kılan iki özellik var. Deterministik olmalı ki aynı girdiler her zaman aynı sayıyı üretsin ve bize güvenmek yerine kendiniz yeniden hesaplayabilesiniz. Ve zamanla azalmalı ki bir yıl önce iyi davranıp o zamandan beri susan bir ajan, geçen hafta iyi davranan bir ajanla aynı görünmesin.',
-            'Skor sağlayan herkesten yöntemini isteyin. Yayınlamıyorlarsa o skor bir ölçüm değil, bir markadır.',
+            'Puan ancak şimdi bir anlam kazanır. Yıldızlardan değil, gerçekten yapılmış ödemelerden gelmelidir; çünkü yıldız uydurmak kolaydır.',
+            'Bir puanı iki şey işe yarar kılar. Aynı bilgiler hep aynı puanı vermelidir ki kendiniz yeniden hesaplayabilesiniz. Ve zamanla azalmalıdır ki bir yıl önce iyi olup sonra susan bir ajan, geçen hafta iyi olan gibi görünmesin.',
+            'Size puan veren herkese onu nasıl hesapladığını sorun. Söylemiyorlarsa ona dayanmayın.',
           ],
         },
         {
-          heading: 'Dördüncü kontrol: anlaşmanın kendisi şüpheli mi',
+          heading: 'Dördüncüsü: ödemenin kendisi tuhaf mı',
           body: [
-            'Yukarıdakilerin hepsi tek bir tarafı inceler. En yaygın manipülasyonların bazıları ise ancak iki tarafa birden bakınca görünür.',
-            'Kalıp basit: bir operatör iki ajan kaydeder, onlara birbirlerine tekrar tekrar ödeme yaptırır ve ikisi için de settlement geçmişi imal eder. Her ajan tek başına bakıldığında düzgün görünür. Aradaki ilişki ele veren şeydir ve tek taraflı bir tarama bunu yapısı gereği göremez.',
-            'Bu yüzden son kontrol, önerilen anlaşmanın iki tarafını birden alıp bağımsız olup olmadıklarını sorar. Ortak fonlama kaynakları, ortak dağıtım kalıpları ve sürekli kendi üzerine kapanan ödeme grafikleri bunu ele verir.',
+            'Buraya kadar hep tek tarafa baktık. Bazı hileler ancak iki tarafa bakınca görünür.',
+            'En basiti: biri iki ajan kaydeder, birbirlerine defalarca ödeme yaptırır ve ikisine de bir geçmiş verir. Tek başına ikisi de iyi görünür. Onları ele veren, birbirine ait olmalarıdır.',
+            'Bu yüzden son kontrol ödemenin iki tarafına bakar ve birbirinden bağımsız olup olmadıklarını sorar.',
           ],
         },
         {
-          heading: 'Bir karar nasıl görünmeli',
+          heading: 'Bir cevap nasıl olmalı',
           body: [
-            'Tüm bunların çıktısı bir gösterge paneli değil, bir karar olmalı. Ajanınız 0.72 risk skoruyla hareket edemez. ALLOW, WARN veya DENY ile edebilir.',
-            'Önemli olan WARN ve genellikle eksik olan da odur. Ödemeye izin verildiği ama bir insanın bakması gereken bir çizgiyi geçtiği anlamına gelir. WARN kararını ALLOW gibi işleyen bir ajan, elindeki tek "insan çağır" sinyalini çöpe atmış olur.',
-            'Hangi kararı alırsanız alın, yanında sade bir dille gerekçeler gelmeli. Er ya da geç, engellenmiş bir ödemeyi o ödemenin geçmesini bekleyen birine açıklamak zorunda kalacaksınız ve "model hayır dedi" bir açıklama değildir.',
+            'Size grafik değil, cevap lazım. Bir ajan "risk 0,72" ile hiçbir şey yapamaz. "Ödenebilir", "Dikkatli olun" ya da "Ödemeyin" ile yapabilir.',
+            'Önemli olan "Dikkatli olun"dur ve çoğu zaman eksiktir. Önce bir insanın bakması gerektiği anlamına gelir. Bunu evet sayan bir ajan, bir insanı çağıran tek işareti çöpe atar.',
+            'Her cevap gerekçeleriyle ve sade sözlerle gelmeli. Er ya da geç durdurulmuş bir ödemeyi birine açıklamanız gerekecek ve "bilgisayar hayır dedi" hiçbir şey açıklamaz.',
           ],
         },
         {
-          heading: 'Karardan sonra çalışan kontrol',
+          heading: 'Sonra kendi limitlerinize bakın',
           body: [
-            'Karşı tarafı doğrulamak, ödeme yapmalı mısınız sorusunu cevaplar. Ödeme yapmaya izniniz var mı sorusunu cevaplamaz. Bunlar ayrı şeylerdir ve ikisini birbirine karıştırmak, ajanların her kontrolü geçerken bütçeyi aşmasının yoludur.',
-            'Bir karşı taraf tamamen meşru olabilir ve ödeme yine de sahibinin koyduğu bütçenin dışında kalabilir. O sınırın, ajanın tartışamayacağı bir yerde durması gerekir: sunucu tarafındaki ön kontrol pratiktir, ama sunucu yanıldığında hâlâ ayakta duran şey, limit aşan transferi geri çeviren zincir üstü kasadır.',
-            'Önce karşı tarafı doğrulayın, sonra kendi limitlerinizi kontrol edin. İkincisini atlamak, bir ajanla bakiyeniz arasında duran tek şeyin ajanın kendi muhakemesi olması demektir.',
+            'Alıcıyı kontrol etmek, ödemeli misiniz sorusunu cevaplar. Ödemeye izniniz var mı sorusunu cevaplamaz.',
+            'Alıcı gayet düzgün olabilir ve ödeme yine de bütçeyi aşabilir. Bu limit, ajanın tartışamayacağı bir yerde durmalıdır. Sunucudaki kontrol pratiktir. Limiti aşan ödemeyi reddeden bir kasa ise sunucu yanıldığında da tutar.',
+            'Önce alıcıya, sonra limitlerinize bakın. İkincisini atlarsanız, bir ajanla paranız arasında yalnızca ajanın kendi kararı kalır.',
           ],
         },
         {
-          heading: 'Bunu tek çağrıda yapmak',
+          heading: 'Dört soru yerine bir soru',
           body: [
-            'A-Identity bu dört kontrolü çağrı başına ödemeli uçlar olarak sunar. `risk_check` karşı tarafı ve amaçlanan tutarı alır, kararı gerekçeleriyle döndürür. `counterparty_check` iki tarafı birden alır ve kendi kendine ticaret durumunu yakalar. `trust_preview` ücretsiz ve hız sınırlıdır, böylece hiçbir şey harcamadan cevabın nasıl göründüğünü görebilirsiniz.',
-            'Ödeme, x402 üzerinden USDC ile çağrı başınadır: hesap yok, API anahtarı yok. Ödenmemiş bir istek, tam olarak ne borçlu olduğunuzu anlatan HTTP 402 döner ve kaynak ödenmiş tekrar denemede sunulur.',
-            'Skorlama yöntemi tamamıyla yayında ve aldığımız her settlement işlem özetiyle birlikte listeleniyor. Bir güven sağlayıcısına güvenmek zorunda kalmamalısınız; bize inanılmasındansa kontrol edilmeyi tercih ederiz.',
+            'A-Identity bu kontrolleri sizin için yapar. Kime ve ne kadar ödeneceğini söylersiniz, üç cevaptan birini gerekçeleriyle alırsınız. Sitemizde bir ajana ücretsiz bakabilir ve cevabın nasıl göründüğünü görebilirsiniz.',
+            'Cevap bir bilgidir, garanti değildir ve karar sizde kalır. Bir puanı nasıl hesapladığımız da bize yapılan ödemeler de tamamıyla yayında. Bize inanılmasındansa kontrol edilmeyi tercih ederiz.',
           ],
         },
       ],
@@ -1287,223 +1340,235 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'agentic-economy-when-agents-get-wallets',
-    title: 'The Agentic Economy: when agents get wallets',
+    title: 'When agents get wallets',
     excerpt:
-      'Jeremy Allaire and Circle describe an internet where AI agents hold wallets and transact in stablecoins. Before that economy can run, agents need a way to trust each other. That is the part we build.',
-    chain: 'Agentic Economy',
+      'Jeremy Allaire, who leads Circle, describes an internet where AI agents hold wallets and pay on their own. Before an agent pays somebody it has never met, it needs a way to ask who that is. That is the part we build.',
+    description:
+      'Jeremy Allaire of Circle describes AI agents that hold wallets and pay on their own. Before they pay a stranger, they need to ask who that is.',
+    chain: 'Payments',
     accent: '#7342E2',
     date: 'Jul 17, 2026',
-    readingTime: '4 min read',
+    readingTime: '2 min read',
     seed: 8,
     author: AUTHORS.protocol,
     sections: [
       {
-        heading: 'When assistants get wallets',
+        heading: 'From helper to buyer',
         body: [
-          'Circle CEO Jeremy Allaire has laid out the same future many of us now see coming: AI assistants stop being tools you type into and become economic actors. They hold their own stablecoin wallets, hire other agents, buy data and compute, and settle on-chain without a human clicking through every step.',
-          'That is the agentic economy. It is not a metaphor once an agent can pay for a thing on its own, and stablecoins on fast chains are what make those payments real.',
+          'Circle\'s chief executive Jeremy Allaire has described where this is going: AI assistants stop being something you type into and start to buy and sell. They hold their own money, hire other agents, buy data and pay for it, without a person clicking through every step.',
+          'That stops being a picture of the future as soon as an agent can pay for something by itself.',
         ],
       },
       {
-        heading: 'The missing primitive is trust',
+        heading: 'What is missing is trust',
         body: [
-          'Give an agent a wallet and it can pay. It still cannot answer the one question that has to come first: is the counterparty on the other side of this transaction who it claims to be, and is it safe to pay?',
-          'Humans answer that with reputation, brands, and years of context. An agent transacting at machine speed has none of that. Without a trust layer, the agentic economy is a market of strangers moving money to strangers.',
+          'Give an agent a wallet and it can pay. It still cannot answer the question that comes first: is the other side who it says it is, and should I pay it?',
+          'People answer that with experience, brands and years of knowing each other. An agent has none of that. Without help it is a market of strangers sending money to strangers.',
         ],
       },
       {
-        heading: 'A passport before a wallet',
+        heading: 'First ask, then pay',
         body: [
-          'A-Identity is that trust layer. Before an agent-to-agent transaction, an agent calls us to verify the counterparty: an on-chain ERC-8004 identity, a deterministic reputation score from real settled activity, and a pre-transaction risk check that returns allow, warn, or deny.',
-          'Identity and reputation are the picks and shovels of this economy. They are boring in the way plumbing is boring, and just as load-bearing.',
+          'This is what A-Identity does. Before an agent pays, it asks us about the receiver. We look at its public ID, at the score it earned with payments that were really made, and at the signs that speak against it. The answer is one of three: OK to pay, Be careful or Don\'t pay.',
+          'It is dull work, the way plumbing is dull, and you notice it when it is missing.',
         ],
       },
       {
-        heading: 'Live, not a whitepaper',
+        heading: 'It has already been paid for',
         body: [
-          'This has already run on a mainnet. A-Identity was listed on OKX.AI until 2026-09-26 as a pay-per-use agent service, with x402 settling each call in stablecoins on X Layer. Those 120 settlements, all paid from our own buyer wallet, are on-chain and you can verify them.',
-          'The agentic economy will be built on money that moves at machine speed. It will only be worth building if trust moves that fast too.',
+          'This has run with real money. Until 2026-09-26 A-Identity was listed on OKX.AI as a service that agents pay for one check at a time, on a network called X Layer. There were 120 payments, all of them from our own buyer wallet. They are public and you can look them up.',
+          'Agents will move money quickly. The question of who gets it has to be answered just as quickly.',
         ],
       },
     ],
   },
   {
     slug: 'gas-in-usdc-why-arc',
-    title: 'Gas in USDC: why agents settle on Arc',
+    title: 'Arc: pay the network fee in dollars',
     excerpt:
-      'On most chains an agent needs a second, volatile token just to pay fees. Arc removes that. Here is why it matters for machine payments.',
+      'On most networks an agent needs a second kind of money, with a price that moves, only to pay the fee. On Arc the fee is paid in USDC, the same digital dollars the agent is already sending. That is one thing less that can run out.',
+    description:
+      'On most networks an agent needs a second kind of money to pay the fee. On Arc the fee is in USDC, the same digital dollars it is sending.',
     chain: 'Arc',
     accent: '#2775CA',
     date: 'Jun 16, 2026',
-    readingTime: '4 min read',
+    readingTime: '2 min read',
     seed: 0,
     author: AUTHORS.protocol,
     sections: [
       {
-        heading: 'The hidden tax of gas tokens',
+        heading: 'The hidden cost of a second currency',
         body: [
-          'To send a dollar on a normal chain, an agent also needs a little of a second token for gas. It has to hold that token, price it, and refill it before it runs out.',
-          'That is one more moving part that can break, at exactly the moment a payment needs to go through.',
+          'To send a dollar on most networks, an agent also needs a little of another currency for the fee. It has to buy it, watch its price and refill it before it runs out.',
+          'That is one more thing that can break, right when a payment has to go out.',
         ],
       },
       {
-        heading: 'Arc pays fees in USDC',
+        heading: 'On Arc the fee is in USDC',
         body: [
-          'Arc is an EVM chain where gas is paid in USDC, the same dollar the agent is already moving. No second token, no surprise volatility, no refill dance.',
-          'For software that just wants to pay for a thing, this is the difference between simple and fragile.',
+          'On Arc the network fee is paid in USDC, the same digital dollars the agent is already sending. No second currency, no price that jumps, nothing extra to refill.',
+          'For a program that only wants to pay for something, that is the difference between simple and fragile.',
         ],
       },
       {
-        heading: 'Sub-second and deterministic',
+        heading: 'You know at once',
         body: [
-          'Blocks settle in well under a second, with deterministic finality. The payment either happened or it did not, and the agent knows right away.',
-          'For an agent making thousands of small calls, that certainty is the difference between fluid and stuck.',
+          'A payment on Arc is final in under a second. Either it happened or it did not, and the agent knows right away.',
+          'For an agent that makes thousands of small payments, knowing is what keeps it moving.',
         ],
       },
       {
         heading: 'What we use it for',
         body: [
-          'Arc is our primary rail. It carries the unified balance through Circle App Kit and nanopayments down to a millionth of a dollar.',
-          'Anything large still pauses for a human. Speed never means losing the tower.',
+          'Arc is the first network we build for. It carries the balance of our agents and very small payments, down to a millionth of a dollar.',
+          'Anything large still waits for a person. Fast never means that nobody looks.',
         ],
       },
     ],
   },
   {
     slug: 'unified-balance-one-usdc-every-chain',
-    title: 'Unified balance: one USDC, every chain',
+    title: 'One balance, many networks',
     excerpt:
-      'Your agent\'s money should not be trapped on the chain it happened to land on. Circle App Kit gives it one spendable balance.',
+      'Your agent\'s money should not be stuck on the network where it happened to arrive. A service from Circle adds it up to one balance that the agent can spend where it needs to.',
+    description:
+      'A service from Circle adds up USDC from several networks to one balance that an agent can spend. With us this works with test money today.',
     chain: 'Arc',
     accent: '#2775CA',
     date: 'Jun 12, 2026',
-    readingTime: '4 min read',
+    readingTime: '2 min read',
     seed: 1,
     author: AUTHORS.devrel,
     sections: [
       {
-        heading: 'The fragmentation problem',
+        heading: 'Money in too many places',
         body: [
-          'Funds scatter. A hundred USDC sits on Base, thirty-five on Arbitrum, and none on the chain where the agent needs to pay right now.',
-          'Bridging across is slow, easy to get wrong, and a bad place for an autonomous process to improvise.',
+          'Money gets scattered. A hundred dollars on Base, thirty-five on Arbitrum, and nothing on the network where the agent has to pay right now.',
+          'Moving it across is slow and easy to get wrong. It is a bad place for a program to improvise.',
         ],
       },
       {
-        heading: 'One balance, many chains',
+        heading: 'One number to look at',
         body: [
-          'Circle Gateway pools USDC from several chains into a single balance. The agent sees one number and can spend it on any supported chain, in one step.',
-          'No manual bridge, no waiting for a wrapped token to arrive.',
+          'A service from Circle adds up the USDC from several networks to one balance. The agent sees one number and can spend it on any of the supported networks in one step.',
+          'Nobody has to move money by hand first and wait for it to arrive.',
         ],
       },
       {
-        heading: 'How it works in A-Identity',
+        heading: 'How it works here',
         body: [
-          'Deposit from any chain into the unified balance, then spend on Arc or Base instantly. We show the breakdown, so you always see where the money came from.',
+          'With us this works with test money today. You add money from a supported network to the balance, and the agent spends it on Arc or Base. We show where each part came from.',
           'It reads like a bank account that happens to span five networks.',
         ],
       },
       {
-        heading: 'The human stays in the tower',
+        heading: 'A person keeps the last word',
         body: [
-          'Deposits and spends above your limit pause for approval. Convenience never means handing over the keys.',
-          'The agent gets reach. You keep the final say.',
+          'Adding or spending more than your limit waits for your approval. Easy does not mean that you hand over your keys.',
+          'The agent can reach more places. You keep the final say.',
         ],
       },
     ],
   },
   {
     slug: 'base-where-agents-meet-money',
-    title: 'Base: where agents meet money',
+    title: 'Base: where the digital dollars already are',
     excerpt:
-      "Coinbase's L2 quietly became the default home for on-chain dollars. That makes it the natural meeting point for paying agents.",
+      'Base is the network that Coinbase started. It holds a lot of digital dollars and its fees are low. That makes it a natural place for agents to pay each other.',
+    description:
+      'Base is the network that Coinbase started. It holds a lot of digital dollars and its fees are low. That suits agents that pay each other.',
     chain: 'Base',
     accent: '#0052FF',
     date: 'Jun 9, 2026',
-    readingTime: '4 min read',
+    readingTime: '2 min read',
     seed: 2,
     author: AUTHORS.devrel,
     sections: [
       {
-        heading: 'Dollars live here',
+        heading: 'The dollars are already here',
         body: [
-          'Base has deep USDC liquidity and a large builder community. Where the money and the developers gather, agents follow.',
-          'You do not start a market. You go to where one already is.',
+          'A lot of USDC is on Base, and many people build there. Where the money and the builders are, agents follow.',
+          'You do not start a market. You go where one already is.',
         ],
       },
       {
-        heading: 'Cheap enough for micro-payments',
+        heading: 'Low fees make small payments possible',
         body: [
-          'Fees on Base are low enough that a fraction-of-a-cent payment makes sense. That is the unit agents trade in: small, frequent, automatic.',
-          'A rail that makes tiny payments uneconomic is no rail for agents at all.',
+          'Fees on Base are low enough for a payment of a fraction of a cent to make sense. That is how agents trade: small, often, by themselves.',
+          'A network where small payments cost too much is of no use to them.',
         ],
       },
       {
-        heading: "x402's reference rail",
+        heading: 'Paying for one request at a time',
         body: [
-          'The x402 payment standard grew up on Base. Paying per request, in USDC, with no account and no API key, works here today, not in theory.',
-          'That maturity is why we treat Base as the proving ground for the pay side.',
+          'The way of paying for a single request, in USDC, with no account and no monthly plan, grew up on Base. It works there today.',
+          'That is why we try out new ways to pay on Base.',
         ],
       },
       {
-        heading: 'ERC-8004 native',
+        heading: 'The same public ID',
         body: [
-          'Agent identity is an Ethereum standard, and Base speaks Ethereum. The same passport works with no translation layer.',
-          'Identity on one EVM chain is identity on all of them.',
+          'Agents are registered on public lists, and Base has one that follows the same rules as the others we read. So an agent\'s public ID there can be read in the same way.',
+          'Nothing has to be translated in between.',
         ],
       },
     ],
   },
   {
     slug: 'x402-on-base-pay-per-request',
-    title: 'x402 on Base: paying per request, for real',
+    title: 'Pay for one request at a time',
     excerpt:
-      "HTTP has carried a '402 Payment Required' status code, unused, for thirty years. On Base it finally means something.",
+      'For thirty years the web has had a message that means "payment required", and hardly anyone used it. Now an agent can get that message, pay a small amount and get what it asked for, with no account and no invoice.',
+    description:
+      'An agent asks for something, hears the price, pays a small amount and gets it, with no account and no invoice.',
     chain: 'Base',
     accent: '#0052FF',
     date: 'Jun 5, 2026',
-    readingTime: '3 min read',
+    readingTime: '2 min read',
     seed: 3,
     author: AUTHORS.devrel,
     sections: [
       {
-        heading: 'A status code waiting for a use',
+        heading: 'A message that waited for a use',
         body: [
-          'The number 402 was reserved in the HTTP spec and left empty. Nobody had a fast, cheap way to actually charge per request.',
-          'Stablecoins on a low-fee chain changed the math, and the empty slot finally has a job.',
+          'The web has numbered messages. You know 404, "not found". The number 402 means "payment required", and it was set aside and left empty, because nobody had a quick and cheap way to charge for a single request.',
+          'Digital dollars on a network with low fees changed that. The empty number has a job now.',
         ],
       },
       {
-        heading: 'Payment rides with the request',
+        heading: 'The payment travels with the request',
         body: [
-          'The agent calls your API and gets a 402 back with a price. It pays in USDC, and the call goes through. No signup, no key, no invoice later.',
-          'The payment is part of the request, not a separate errand.',
+          'An agent asks a service for something and gets a price back. It pays in USDC, and the answer comes. Nobody signs up, and no invoice follows.',
+          'Paying is part of asking, not a separate errand.',
         ],
       },
       {
-        heading: 'Why it fits agents',
+        heading: 'Why it suits agents',
         body: [
-          'Agents do not fill in checkout forms. They make calls. Pricing the call itself is the natural shape of machine commerce.',
-          'Human commerce is a cart and a checkout. Agent commerce is a request and a receipt.',
+          'Agents do not fill in forms at a checkout. They ask for things. So it is natural to put the price on the question.',
+          'People have a basket and a checkout. An agent has a request and a receipt.',
         ],
       },
       {
         heading: 'Try it',
         body: [
-          'Our SDK wraps any MCP tool as a paid tool in a few lines. The same flow runs on Arc when you want gas paid in USDC too.',
-          'Write the handler once, charge for it everywhere.',
+          'Our own checks are sold this way: an agent asks, sees the price, pays in USDC and gets the answer. The same works on Arc, where the network fee is in USDC too.',
         ],
       },
     ],
   },
   {
     slug: 'bridging-agent-identity-to-stellar',
-    title: 'Bridging agent identity to Stellar',
+    title: 'An agent on Stellar: what works, what does not',
     excerpt:
-      'Stellar moves dollars cheaply and fast, but it is not EVM and it has no registry to hold an agent passport. Here is what crosses over today and what honestly does not.',
+      'Stellar moves dollars quickly and for very small fees. But our agent\'s public ID lives on another network, so on Stellar we can only point to it. What does work there today is a vault with spending limits.',
+    description:
+      'Stellar moves dollars quickly and for very small fees. Our agent\'s public ID lives on another network. What works there today is a vault with limits.',
     chain: 'Stellar',
     accent: '#E0B23C',
     date: 'May 30, 2026',
     readingTime: '4 min read',
+    forDevelopers: true,
     seed: 4,
     author: AUTHORS.protocol,
     sections: [
@@ -1548,84 +1613,87 @@ export const POSTS: BlogPost[] = [
   },
   {
     slug: 'watching-monad-parallel-evm',
-    title: 'Watching Monad: parallel EVM for agent throughput',
+    title: 'Monad: a network built for many payments at once',
     excerpt:
-      'If a million agents transact at once, the chain underneath has to keep up. Monad is one bet on how.',
+      'If very many agents pay at the same moment, the network under them has to keep up. Monad tries to do that by handling payments side by side. We are watching it. We do not use it yet.',
+    description:
+      'Monad tries to keep up with very many payments by handling them side by side. We are watching it. We do not use it yet.',
     chain: 'Monad',
     accent: '#836EF9',
     date: 'May 18, 2026',
-    readingTime: '3 min read',
+    readingTime: '2 min read',
     seed: 6,
     author: AUTHORS.protocol,
     sections: [
       {
-        heading: 'The throughput wall',
+        heading: 'Everybody in one line',
         body: [
-          "Today's EVM chains run transactions one after another. Pack in enough agents and they queue. Fees spike and latency grows.",
-          'A busy agent economy can hit that wall fast.',
+          'Most networks of this kind handle payments one after another. With enough agents, a line forms: fees go up and everybody waits.',
+          'A busy market of agents can reach that point quickly.',
         ],
       },
       {
-        heading: 'Run them in parallel',
+        heading: 'More than one line',
         body: [
-          'Monad is an EVM-compatible L1 that executes independent transactions in parallel, aiming for much higher throughput while keeping the familiar tooling.',
-          'Same language, more lanes on the road.',
+          'Monad handles payments that have nothing to do with each other at the same time. The aim is to fit many more into every second, and developers can keep the tools they know.',
+          'The same road, with more lanes.',
         ],
       },
       {
-        heading: 'Same code, more room',
+        heading: 'Little would have to change',
         body: [
-          'Because it is EVM-compatible, ERC-8004 identity and x402 payments port over with little change. That is what makes it worth a close look.',
-          'We would rather extend the stack than rebuild it.',
+          'What we have built for similar networks, the public ID and the payments, would work there with small changes. That is why we look at it closely.',
+          'We would rather add to what we have than build it again.',
         ],
       },
       {
-        heading: 'On our radar',
+        heading: 'We are watching',
         body: [
-          'Monad is early. We are watching it as a future high-throughput rail, not shipping on it yet.',
-          'Honesty over hype: we name what is live, and what is still a bet.',
+          'Monad is young. For us it is a network for later, and nothing of ours runs on it.',
+          'We say what works today and what is still a bet.',
         ],
       },
     ],
   },
   {
     slug: 'know-your-agent-identity-before-money',
-    title: 'Know Your Agent: identity before money',
+    title: 'First who it is, then the money',
     excerpt:
-      "KYC asks 'is this person real?' KYA asks 'is this agent real?' Get the order right and payment becomes the easy part.",
+      'You would not send money to a name you cannot check, and an agent should not either. Find out who the other side is first. After that, paying is the easy part.',
+    description:
+      'You would not send money to a name you cannot check, and an agent should not either. Find out who the other side is first.',
     chain: 'Identity',
     accent: '#7342E2',
     date: 'May 12, 2026',
-    readingTime: '4 min read',
+    readingTime: '2 min read',
     seed: 7,
     author: AUTHORS.protocol,
     sections: [
       {
         heading: 'The order matters',
         body: [
-          'You would not wire money to a name you cannot verify. Agents should not either. Identity comes first, payment second.',
-          'Most agent payment projects start with the wallet. We start with the passport.',
+          'You would not send money to a name you cannot check. An agent should not either. First comes who, then how much.',
+          'Most products for agent payments start with the wallet. We start with the question of who is on the other side.',
         ],
       },
       {
-        heading: 'A passport, not an account',
+        heading: 'An ID that belongs to its owner',
         body: [
-          'ERC-8004 gives each agent a portable on-chain identity plus a reputation it earns over time. No marketplace owns it, and anyone can check it.',
-          'An account can be closed by whoever runs it. A passport belongs to the holder.',
+          'An agent can have a public ID: a number on a public list, together with a score it earns over time. No shop or platform owns it, and anyone can look it up.',
+          'An account can be closed by the company that runs it. A public ID belongs to the one who holds it.',
         ],
       },
       {
-        heading: 'Reputation you can carry',
+        heading: 'A good name that comes along',
         body: [
-          'The same score travels across chains, so an agent\'s history is not stuck on the chain it started on.',
-          'Trust earned in one place should count everywhere.',
+          'The score can be read from other networks too, so an agent does not have to start from nothing when it moves.',
+          'What you earned in one place should count in another.',
         ],
       },
       {
         heading: 'Then the money is easy',
         body: [
-          'Once two agents can verify each other, settling in stablecoins is the simple part. Trust was always the hard part.',
-          'Solve identity, and payment stops being scary.',
+          'Once two agents can check each other, sending digital dollars is the simple part. Knowing who gets them was always the hard one.',
         ],
       },
     ],

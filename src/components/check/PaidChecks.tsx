@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronDown, Info, Loader2, XCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from 'lucide-react'
+import { Band, BandHead } from '../site/Band'
+import { Block, Shelf } from '../site/Shelf'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { apiFetch } from '../../lib/api'
@@ -24,16 +27,19 @@ import {
 import { short } from '../../lib/format'
 import { cn } from '../../lib/utils'
 import { REPORT_BOUGHT_EVENT, addAnswer, loadAnswers, saveBought, storeAnswers, type SavedAnswer } from './bought'
+import { WalletBar } from './CheckWallet'
 import { plural } from './format'
+import { identityCheck, plainPaidReason } from './plain'
 import { PayProgress, StopBox, TxLink } from './Receipt'
 import ReportView from './ReportView'
 import { useCheckWallet } from './walletContext'
 
 /**
  * "Paid checks": every paid Algorand service, bought from the visitor's own wallet on this
- * page. One row per question, a live price, Buy opens the one input it needs, Pay runs the
- * same purchase the detailed report does (lib/algorand/purchase.ts). Prices come from the
- * rail's own status; each Pay is checked against the 402 before the wallet is asked to sign.
+ * page. One block on the rail per question, with the price it has today. Buy opens the one input it
+ * needs, inside the block, so the block grows and the rest keep standing; Pay runs the same purchase
+ * the detailed report does (lib/algorand/purchase.ts). Prices come from the rail's own status; each
+ * Pay is checked against the 402 before the wallet is asked to sign.
  */
 
 /** The last finished check in the main box: what was typed, what it resolved to, whether it was ever used. */
@@ -61,7 +67,7 @@ const posterFor =
   (body, headers) =>
     apiFetch(toolPath(tool), { method: 'POST', body, headers, timeoutMs: 120_000 })
 
-type Service = { tool: PaidTool; question: string; detail: string }
+type Service = { tool: PaidTool; question: string; detail: string; tone: 'ink' | 'card' }
 
 /**
  * Ids that resolve live, for anyone who does not have one to hand, and all of them ours.
@@ -75,12 +81,14 @@ const EXAMPLE_AGENT = '#0'
 const EXAMPLE_AGENTS = ['#0', 'eip155:42220:8004/9759', '849980']
 
 const SERVICES: Service[] = [
-  { tool: 'verify_agent', question: 'Is this AI agent who it says it is?', detail: 'Whether its ID is real and its owner has been verified.' },
-  { tool: 'reputation_score', question: 'How has this AI agent behaved?', detail: 'A score out of 1000, based on its track record.' },
-  { tool: 'risk_check', question: 'Should I pay this AI agent?', detail: 'A clear yes, careful or no, with the reasons.' },
-  { tool: 'agent_passport', question: 'Everything about this AI agent, in one answer', detail: 'Its ID, owner check, score and a yes or no, together.' },
-  { tool: 'agent_batch_audit', question: 'Check a whole list of AI agents', detail: 'A verdict for each agent on your list.' },
+  { tool: 'verify_agent', question: 'Is this AI agent who it says it is?', detail: 'Whether it is registered, and whether it proved that it controls its wallet.', tone: 'card' },
+  { tool: 'reputation_score', question: 'How has this AI agent behaved?', detail: 'A score out of 1000, based on its track record.', tone: 'ink' },
+  { tool: 'risk_check', question: 'Should I pay this AI agent?', detail: 'OK to pay, be careful or don\'t pay, with the reasons.', tone: 'card' },
+  { tool: 'agent_passport', question: 'Everything about this AI agent, in one answer', detail: 'Its number, identity check, score and one of the three answers, together.', tone: 'ink' },
+  { tool: 'agent_batch_audit', question: 'Check a whole list of AI agents', detail: 'One of the three answers for each agent on your list.', tone: 'card' },
 ]
+
+const otherPrices = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
 
 function priceLabel(tool: PaidTool, p: Prices): string {
   if (tool === 'agent_batch_audit') return `${formatUsd(p.batch.perAgentUsd)} per agent`
@@ -91,12 +99,15 @@ export default function PaidChecks({
   boxValue,
   checked,
   reportAddress,
+  onCheckFirst,
 }: {
   /** The text in the main box right now. */
   boxValue: string
   checked: CheckedAddress | null
   /** The address whose detailed report card is showing above, if any. */
   reportAddress: string | null
+  /** Brings the visitor back to the field at the top. */
+  onCheckFirst: () => void
 }) {
   const [price, setPrice] = useState<PriceState>({ s: 'loading' })
   const seq = useRef(0)
@@ -115,51 +126,85 @@ export default function PaidChecks({
   const prices = price.s === 'ok' ? price.prices : null
 
   return (
-    <details className="group mt-10 rounded-2xl border border-border bg-card">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
-        <span>
-          <span id="paid-checks-title" className="block text-[15px] font-semibold text-foreground">
-            For AI agents
-          </span>
-          <span className="mt-0.5 block text-sm text-foreground/60">Checks for programs that pay on their own.</span>
-        </span>
-        <ChevronDown size={18} className="shrink-0 text-foreground/50 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
-      </summary>
-      <section aria-labelledby="paid-checks-title" className="px-5 pb-5 sm:px-6">
-      <p className="text-[15px] leading-relaxed text-foreground/75">
-        Some computer programs, called AI agents, now buy and sell from each other on their own. Each one has an ID number,
-        a bit like a company registration number. If you run one, or you are about to pay one, these checks look it up
-        before any money moves. Not sure what to type? Press &quot;Try an example&quot;.
-      </p>
+    <Band tone="lilac" stand>
+      <BandHead
+        id="paid-checks-title"
+        title="Paying an AI agent? Ask more."
+        lede={
+          <>
+            These checks are paid, in USDC on Algorand from your own wallet. Network fees are covered. If an answer cannot be produced, nothing is charged. These are the prices on
+            Algorand. The same questions about one agent cost less on{' '}
+            <Link to="/arc#pay" className={otherPrices}>
+              Arc
+            </Link>{' '}
+            and{' '}
+            <Link to="/check/celo" className={otherPrices}>
+              Celo
+            </Link>
+            .
+          </>
+        }
+        aside={<WalletBar />}
+      />
       {price.s === 'failed' && (
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-foreground/70">
+        <p role="status" className="mb-8 flex flex-wrap items-center gap-x-3 text-body text-foreground/80">
           Prices could not be loaded just now.
-          <button type="button" onClick={() => void load()} className="font-semibold text-accent hover:underline">
+          <Button type="button" variant="secondary" onClick={() => void load()}>
             Try again
-          </button>
+          </Button>
         </p>
       )}
-      {price.s === 'off' && <p className="mt-2 text-sm text-foreground/70">Paid checks are not available right now.</p>}
-      <div className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background/40">
+      {price.s === 'off' && (
+        <p role="status" className="mb-8 text-body text-foreground/80">
+          Paid checks are not available right now.
+        </p>
+      )}
+      <Shelf label="Paid checks" from="right" className="md:[&_h3]:min-h-[2lh]">
         {SERVICES.map((s) => (
           <ServiceRow key={s.tool} service={s} prices={prices} pricesLoading={price.s === 'loading'} boxValue={boxValue} checked={checked} reportAddress={reportAddress} />
         ))}
-      </div>
-      <p className="mt-2.5 text-xs leading-relaxed text-foreground/55">
-        Paid in USDC on Algorand from your own wallet. Network fees are covered. If an answer cannot be produced, nothing is charged.
-      </p>
-      </section>
-    </details>
+        {/* The sixth paid thing is bought with the answer above, because it is about that address. */}
+        <Block
+          tone="card"
+          height="mid"
+          className="max-md:min-h-0"
+          above={<Price text={prices ? formatUsd(prices.pay_check) : null} loading={price.s === 'loading'} />}
+          title="Who pays this address?"
+          text="The detailed report. Check the address first, then buy it with the answer."
+        >
+          <Button type="button" variant="secondary" onClick={onCheckFirst}>
+            Check an address
+          </Button>
+        </Block>
+      </Shelf>
+    </Band>
   )
 }
 
-// ---- one row ----
+function Price({ text, loading }: { text: string | null; loading: boolean }) {
+  if (text) {
+    const [sum, ...unit] = text.split(' ')
+    return (
+      <span className="block pb-4 text-figure font-semibold tabular-nums text-foreground">
+        {sum}
+        {unit.length > 0 && <span className="ml-2 text-body font-medium tracking-normal">{unit.join(' ')}</span>}
+      </span>
+    )
+  }
+  return loading ? (
+    <span aria-label="Reading the price" className="mb-4 block h-16 w-24 animate-pulse rounded-card bg-current opacity-20 motion-reduce:animate-none" />
+  ) : (
+    <span className="block pb-4 text-body">No price right now</span>
+  )
+}
+
+// ---- one block ----
 
 type RowPay = { s: 'idle' } | PayStep | { s: 'stopped'; stop: Stop }
 
-const fieldHint = 'mt-1.5 text-xs leading-relaxed'
+const fieldHint = 'mt-2 text-small'
 const hintText = (problem: string | null, fallback: string) => (
-  <p className={cn(fieldHint, problem ? 'font-semibold text-danger' : 'text-foreground/55')}>{problem ?? fallback}</p>
+  <p className={cn(fieldHint, problem ? 'font-medium text-danger' : 'text-foreground/75')}>{problem ?? fallback}</p>
 )
 const inputProps = { autoComplete: 'off', autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false } as const
 
@@ -338,50 +383,44 @@ function ServiceRow({
   }
 
   const id = `paid-${tool}`
-  const priceSlot = prices ? (
-    <span className="whitespace-nowrap text-sm font-bold tabular-nums text-foreground">{priceLabel(tool, prices)}</span>
-  ) : pricesLoading ? (
-    <span className="h-4 w-10 animate-pulse rounded bg-foreground/[0.08]" aria-hidden="true" />
-  ) : null
+  const tone = open ? 'card' : service.tone
 
   return (
-    <div>
-      <div className="flex items-start gap-3 px-4 py-4 sm:px-5">
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold leading-snug text-foreground">{service.question}</p>
-          <p className="mt-0.5 text-[13px] leading-snug text-foreground/55">{service.detail}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          {priceSlot}
-          <Button
-            type="button"
-            size="sm"
-            variant={open ? 'outline' : 'default'}
-            aria-expanded={open}
-            aria-controls={`${id}-body`}
-            disabled={open ? busyHere : !prices}
-            onClick={() => setOpen((o) => !o)}
-          >
-            {open ? 'Close' : 'Buy'}
-          </Button>
-        </div>
-      </div>
+    <Block
+      tone={tone}
+      height="mid"
+      className="max-md:min-h-0"
+      above={<Price text={prices ? priceLabel(tool, prices) : null} loading={pricesLoading} />}
+      title={service.question}
+      text={service.detail}
+    >
+      <Button
+        type="button"
+        variant="secondary"
+        aria-expanded={open}
+        aria-controls={open ? `${id}-body` : undefined}
+        aria-label={`${open ? 'Close' : 'Buy'}: ${service.question}`}
+        disabled={open ? busyHere : !prices}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {open ? 'Close' : 'Buy'}
+      </Button>
 
       {open && (
-        <div id={`${id}-body`} className="border-t border-border bg-background/40 px-4 pb-4 pt-4 sm:px-5">
+        <div id={`${id}-body`} className="mt-6 border-t border-border pt-6">
           <form onSubmit={onSubmit}>
             {tool === 'pay_check' &&
               (box ? (
-                <p className="break-words text-sm leading-relaxed text-foreground/75 [overflow-wrap:anywhere]">
+                <p className="break-words text-small text-foreground/80 [overflow-wrap:anywhere]">
                   About <span className="font-mono font-semibold text-foreground" title={box}>{/^[A-Z2-7]{58}$/.test(box) ? short(box, 4) : box}</span>, from the box above.
                   {problem && <span className="mt-1 block font-semibold text-danger">{problem}</span>}
                 </p>
               ) : (
                 <>
-                  <label htmlFor={`${id}-address`} className="block text-sm font-semibold text-foreground">
+                  <label htmlFor={`${id}-address`} className="block text-small font-medium text-foreground">
                     Algorand address or service link
                   </label>
-                  <Input id={`${id}-address`} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address or service link" maxLength={512} className="mt-1.5 h-11 text-base" {...inputProps} />
+                  <Input id={`${id}-address`} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address or service link" maxLength={512} className="mt-2 font-mono text-base" {...inputProps} />
                   {hintText(problem, 'Paste the address you are about to pay.')}
                 </>
               ))}
@@ -389,24 +428,24 @@ function ServiceRow({
             {(tool === 'verify_agent' || tool === 'reputation_score' || tool === 'risk_check' || tool === 'agent_passport') && (
               <>
                 <div className="flex items-baseline justify-between gap-3">
-                  <label htmlFor={`${id}-agent`} className="block text-sm font-semibold text-foreground">
-                    The agent&apos;s ID
+                  <label htmlFor={`${id}-agent`} className="block text-small font-medium text-foreground">
+                    The agent&apos;s number
                   </label>
-                  <button type="button" onClick={() => setAgentId(EXAMPLE_AGENT)} className="text-sm font-semibold text-accent hover:underline">
+                  <button type="button" onClick={() => setAgentId(EXAMPLE_AGENT)} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-small font-medium text-accent underline underline-offset-4 hover:no-underline">
                     Try an example
                   </button>
                 </div>
-                <Input id={`${id}-agent`} value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="#0" maxLength={200} className="mt-1.5 h-11 text-base" {...inputProps} />
+                <Input id={`${id}-agent`} value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="#0" maxLength={200} className="mt-2 font-mono text-base" {...inputProps} />
                 {hintText(problem, "You will find it on the agent's page. It looks like #0.")}
               </>
             )}
 
             {tool === 'risk_check' && (
               <div className="mt-3">
-                <label htmlFor={`${id}-deal`} className="block text-sm font-semibold text-foreground">
-                  How much are you about to pay it, in dollars? <span className="font-normal text-foreground/55">(optional)</span>
+                <label htmlFor={`${id}-deal`} className="block text-small font-medium text-foreground">
+                  How much are you about to pay it, in dollars? <span className="font-normal text-foreground/75">(optional)</span>
                 </label>
-                <Input id={`${id}-deal`} value={deal} onChange={(e) => setDeal(e.target.value)} placeholder="25" inputMode="decimal" maxLength={16} className="mt-1.5 h-11 text-base" {...inputProps} />
+                <Input id={`${id}-deal`} value={deal} onChange={(e) => setDeal(e.target.value)} placeholder="25" inputMode="decimal" maxLength={16} className="mt-2 font-mono text-base" {...inputProps} />
                 {hintText(dealProblem, 'Bigger payments get a stricter answer.')}
               </div>
             )}
@@ -414,10 +453,10 @@ function ServiceRow({
             {tool === 'agent_batch_audit' && (
               <>
                 <div className="flex items-baseline justify-between gap-3">
-                  <label htmlFor={`${id}-ids`} className="block text-sm font-semibold text-foreground">
-                    The agents&apos; IDs
+                  <label htmlFor={`${id}-ids`} className="block text-small font-medium text-foreground">
+                    The agents&apos; numbers
                   </label>
-                  <button type="button" onClick={() => setIds(EXAMPLE_AGENTS.join('\n'))} className="text-sm font-semibold text-accent hover:underline">
+                  <button type="button" onClick={() => setIds(EXAMPLE_AGENTS.join('\n'))} className="-my-2 inline-flex min-h-11 shrink-0 items-center text-small font-medium text-accent underline underline-offset-4 hover:no-underline">
                     Try an example
                   </button>
                 </div>
@@ -427,12 +466,12 @@ function ServiceRow({
                   onChange={(e) => setIds(e.target.value)}
                   placeholder={'#0\n#1'}
                   rows={4}
-                  className="mt-1.5 flex w-full resize-y rounded-xl border border-foreground/15 bg-card px-3.5 py-2.5 font-mono text-base text-foreground shadow-sm transition-colors placeholder:text-foreground/40 focus:border-accent/40 focus:outline-none focus:ring-2 focus:ring-ring/30"
+                  className="mt-2 flex w-full resize-y rounded-card border border-foreground/25 bg-background px-3.5 py-2.5 font-mono text-base text-foreground placeholder:text-foreground/60 focus:outline-hidden focus:ring-2 focus:ring-ring"
                   {...inputProps}
                 />
                 {hintText(problem, `One per line, or separated by commas. Up to ${prices?.batch.maxAgents ?? 50}.`)}
                 {prices && batchCount > 0 && !problem && (
-                  <p className="mt-1 text-sm font-semibold tabular-nums text-foreground/80">
+                  <p className="mt-2 text-small font-medium tabular-nums text-foreground/85">
                     {plural(batchCount, 'agent', 'agents')} at {formatUsd(prices.batch.perAgentUsd)} each: {formatUsd(batchUsd(prices.batch.perAgentUsd, batchCount))}
                   </p>
                 )}
@@ -440,8 +479,8 @@ function ServiceRow({
             )}
 
             {!isLocked && !(pay.s === 'checking' || pay.s === 'signing' || pay.s === 'confirming') && (
-              <Button type="submit" className="mt-4 w-full sm:w-auto" disabled={!canPay}>
-                {(pay.s === 'quoting' || pay.s === 'wallet') && <Loader2 size={15} className="animate-spin" />}
+              <Button type="submit" className="mt-5 w-full" disabled={!canPay}>
+                {(pay.s === 'quoting' || pay.s === 'wallet') && <Loader2 size={16} className="animate-spin motion-reduce:animate-none" />}
                 {priceText ? `Pay ${priceText}` : 'Pay'}
               </Button>
             )}
@@ -470,7 +509,7 @@ function ServiceRow({
           )}
         </div>
       )}
-    </div>
+    </Block>
   )
 }
 
@@ -484,12 +523,12 @@ function RawToggle({ raw }: { raw: unknown }) {
         type="button"
         onClick={() => setShown((v) => !v)}
         aria-expanded={shown}
-        className="text-xs font-semibold text-foreground/60 underline underline-offset-2 hover:text-foreground"
+        className="inline-flex min-h-11 items-center text-small font-medium text-foreground/80 underline underline-offset-4 hover:text-foreground"
       >
-        {shown ? 'Hide raw answer' : 'Show raw answer'}
+        {shown ? 'Hide the full answer' : 'The full answer, for developers'}
       </button>
       {shown && (
-        <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-xl border border-border bg-background p-3 font-mono text-[11px] leading-relaxed text-foreground/75">
+        <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-card tone tone-ink p-4 font-mono text-tiny text-foreground/90">
           {JSON.stringify(raw, null, 2)}
         </pre>
       )}
@@ -513,7 +552,7 @@ function AnswerCard({ saved, reportAbove }: { saved: SavedAnswer; reportAbove: s
     const addr = answer.report.address
     if (addr && addr === reportAbove) {
       return (
-        <div className="rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground/75">
+        <div className="rounded-card bg-background px-5 py-4 text-small text-foreground/80">
           <p>Your report for this address is shown above, under the check.</p>
           <div className="mt-1.5">
             <PaidLine saved={saved} />
@@ -526,7 +565,7 @@ function AnswerCard({ saved, reportAbove }: { saved: SavedAnswer; reportAbove: s
     }
     return (
       <div>
-        <ReportView bought={{ report: answer.report, tx: saved.tx, amountUsd: saved.amountUsd }} className="mt-0 rounded-2xl" />
+        <ReportView bought={{ report: answer.report, tx: saved.tx, amountUsd: saved.amountUsd }} className="mt-0" />
         <div className="mt-2 px-1">
           <RawToggle raw={saved.raw} />
         </div>
@@ -535,14 +574,14 @@ function AnswerCard({ saved, reportAbove }: { saved: SavedAnswer; reportAbove: s
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card" style={{ fontFeatureSettings: '"calt" 0' }}>
-      <div className="px-4 py-4">
-        <p className="break-words text-xs text-foreground/55 [overflow-wrap:anywhere]">
-          Answer for <span className="font-mono text-foreground/80">{saved.label}</span>
+    <div className="overflow-hidden rounded-card bg-background">
+      <div className="px-5 pb-2 pt-5">
+        <p className="break-words text-small text-foreground/75 [overflow-wrap:anywhere]">
+          Answer for <span className="font-mono text-foreground">{saved.label}</span>
         </p>
-        {answer ? <AnswerBody answer={answer} /> : <p className="mt-2 text-sm text-foreground/75">This answer could not be shown here. The raw answer is below.</p>}
+        {answer ? <AnswerBody answer={answer} /> : <p className="mt-2 text-small text-foreground/80">This answer could not be shown here. The full answer is below.</p>}
       </div>
-      <div className="border-t border-border bg-foreground/[0.02] px-4 py-3 text-sm text-foreground/75">
+      <div className="px-5 pb-3 pt-2 text-small text-foreground/80">
         <PaidLine saved={saved} />
         <div className="mt-2">
           <RawToggle raw={saved.raw} />
@@ -552,37 +591,30 @@ function AnswerCard({ saved, reportAbove }: { saved: SavedAnswer; reportAbove: s
   )
 }
 
-const DECISION: Record<Decision, { text: string; band: string; border: string; badge: string; plain: string; Icon: typeof Info }> = {
-  ALLOW: { text: 'text-ok', band: 'bg-ok/[0.07]', border: 'border-ok/30', badge: 'bg-ok/10 text-ok', plain: 'OK to pay', Icon: CheckCircle2 },
-  WARN: { text: 'text-warn', band: 'bg-warn/[0.08]', border: 'border-warn/35', badge: 'bg-warn/10 text-warn', plain: 'Be careful', Icon: AlertTriangle },
-  DENY: { text: 'text-danger', band: 'bg-danger/[0.07]', border: 'border-danger/30', badge: 'bg-danger/10 text-danger', plain: "Don't pay", Icon: XCircle },
+const DECISION: Record<Decision, { text: string; plain: string; Icon: typeof Info }> = {
+  ALLOW: { text: 'text-ok', plain: 'OK to pay', Icon: CheckCircle2 },
+  WARN: { text: 'text-warn', plain: 'Be careful', Icon: AlertTriangle },
+  DENY: { text: 'text-danger', plain: "Don't pay", Icon: XCircle },
 }
 
+/** The answer in words. The code an agent matches on is in the full answer. */
 function Verdict({ d }: { d: Decision }) {
   const look = DECISION[d]
   return (
-    <div className={cn('mt-2 flex items-center gap-3 rounded-xl border px-3.5 py-3', look.band, look.border)}>
-      <look.Icon size={28} className={cn('shrink-0', look.text)} aria-hidden="true" />
-      <div>
-        <p className={cn('text-3xl font-bold leading-none tracking-tight', look.text)} style={{ fontFamily: 'var(--font-heading)' }}>
-          {d}
-        </p>
-        <p className="mt-1 text-sm font-semibold text-foreground/75">{look.plain}</p>
-      </div>
-    </div>
+    <p className={cn('mt-2 text-title font-semibold', look.text)}>{look.plain}</p>
   )
 }
 
 function Reasons({ reasons, d }: { reasons: string[]; d: Decision }) {
-  if (reasons.length === 0) return d === 'ALLOW' ? <p className="mt-3 text-sm text-foreground/70">No warning signs found.</p> : null
+  if (reasons.length === 0) return d === 'ALLOW' ? <p className="mt-3 text-small text-foreground/80">No warning signs found.</p> : null
   const look = DECISION[d]
   const Icon = d === 'ALLOW' ? Info : look.Icon
   return (
-    <ul className="mt-3 space-y-2">
+    <ul className="mt-3 divide-y divide-border">
       {reasons.map((r, i) => (
-        <li key={i} className="flex gap-2.5 text-sm leading-snug text-foreground/85">
-          <Icon size={16} className={cn('mt-0.5 shrink-0', d === 'ALLOW' ? 'text-foreground/45' : look.text)} aria-hidden="true" />
-          <span>{r}</span>
+        <li key={i} className="flex gap-3 py-2.5 text-small text-foreground/90">
+          <Icon size={18} className={cn('mt-px shrink-0', d === 'ALLOW' ? 'text-foreground/70' : look.text)} aria-hidden="true" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{plainPaidReason(r)}</span>
         </li>
       ))}
     </ul>
@@ -593,7 +625,7 @@ function Chips({ items }: { items: { text: string; tone?: string }[] }) {
   return (
     <ul className="mt-3 flex flex-wrap gap-2">
       {items.map((c) => (
-        <li key={c.text} className={cn('rounded-full border border-border bg-background px-3 py-1 text-[13px] text-foreground/75', c.tone)}>
+        <li key={c.text} className={cn('rounded-full bg-foreground/[0.07] px-3 py-1 text-small font-medium text-foreground/85', c.tone)}>
           {c.text}
         </li>
       ))}
@@ -602,18 +634,17 @@ function Chips({ items }: { items: { text: string; tone?: string }[] }) {
 }
 
 const kyaTone = (s: string) => (s === 'verified' ? 'text-ok' : s === 'revoked' ? 'text-danger' : undefined)
-const kyaWord = (s: string) => s.replace(/_/g, ' ')
 
 function Score({ score }: { score: number }) {
   return (
     <>
       <p className="mt-2 flex items-baseline gap-1.5">
-        <span className="text-4xl font-bold tabular-nums tracking-tight text-foreground" style={{ fontFamily: 'var(--font-heading)' }}>
+        <span className="text-figure font-semibold tabular-nums text-foreground">
           {score}
         </span>
-        <span className="text-sm font-semibold text-foreground/55">out of 1000</span>
+        <span className="text-small text-foreground/75">out of 1000</span>
       </p>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/[0.07]" aria-hidden="true">
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-foreground/[0.12]" aria-hidden="true">
         <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(0, Math.min(100, score / 10))}%` }} />
       </div>
     </>
@@ -624,20 +655,21 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
   switch (answer.tool) {
     case 'verify_agent': {
       const { verified, kyaStatus, revoked } = answer.a
-      const Icon = verified ? CheckCircle2 : XCircle
+      // Nobody is bad for being on no list: that is a caution, and the words say what is missing.
+      const Icon = verified ? CheckCircle2 : AlertTriangle
       return (
         <>
-          <p className={cn('mt-2 flex items-center gap-2 text-3xl font-bold tracking-tight', verified ? 'text-ok' : 'text-danger')} style={{ fontFamily: 'var(--font-heading)' }}>
-            <Icon size={28} className="shrink-0" aria-hidden="true" />
-            {verified ? 'Verified' : 'Not verified'}
+          <p className={cn('mt-2 flex items-center gap-2 text-title font-semibold', verified ? 'text-ok' : 'text-warn')}>
+            <Icon size={26} className="shrink-0" aria-hidden="true" />
+            {verified ? 'Registered' : 'Not registered'}
           </p>
-          <p className="mt-1.5 text-sm text-foreground/75">
-            {verified ? 'Its on-chain identity (ERC-8004) was found.' : 'No on-chain identity (ERC-8004) was found for it.'}
+          <p className="mt-1.5 text-small text-foreground/80">
+            {verified ? 'We found it on a public list of agents.' : 'We found it on no public list of agents.'}
           </p>
           <Chips
             items={[
-              { text: `KYA (Know Your Agent): ${kyaWord(kyaStatus)}`, tone: kyaTone(kyaStatus) },
-              ...(revoked ? [{ text: 'Its KYA was revoked', tone: 'text-danger' }] : []),
+              { text: `Identity check: ${identityCheck(kyaStatus)}`, tone: kyaTone(kyaStatus) },
+              ...(revoked && kyaStatus !== 'revoked' ? [{ text: 'Its identity check was taken back', tone: 'text-danger' }] : []),
             ]}
           />
         </>
@@ -648,9 +680,9 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
       const parts = breakdown.map((b) => `${BREAKDOWN.find((x) => x.key === b.key)?.label ?? b.key} ${b.value}`)
       return (
         <>
-          {name && <p className="mt-1 text-sm font-semibold text-foreground/80">{name}</p>}
+          {name && <p className="mt-1 text-body font-semibold text-foreground">{name}</p>}
           <Score score={score} />
-          {parts.length > 0 && <p className="mt-2 text-sm leading-snug text-foreground/70">From {parts.join(', ')}.</p>}
+          {parts.length > 0 && <p className="mt-3 text-small text-foreground/80">From {parts.join(', ')}.</p>}
         </>
       )
     }
@@ -659,7 +691,7 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
       return (
         <>
           <Verdict d={decision} />
-          {amountUsd !== null && <p className="mt-2 text-xs text-foreground/55">For a {formatUsd(amountUsd)} deal.</p>}
+          {amountUsd !== null && <p className="mt-2 text-small text-foreground/75">For a payment of {formatUsd(amountUsd)}.</p>}
           <Reasons reasons={reasons} d={decision} />
         </>
       )
@@ -668,13 +700,13 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
       const { decision, reasons, score, kyaStatus, verified, name } = answer.a
       return (
         <>
-          {name && <p className="mt-1 text-sm font-semibold text-foreground/80">{name}</p>}
+          {name && <p className="mt-1 text-body font-semibold text-foreground">{name}</p>}
           <Verdict d={decision} />
           <Chips
             items={[
               ...(score !== null ? [{ text: `Score ${score} out of 1000` }] : []),
-              ...(kyaStatus ? [{ text: `KYA: ${kyaWord(kyaStatus)}`, tone: kyaTone(kyaStatus) }] : []),
-              { text: verified ? 'Identity: found on-chain' : 'Identity: not found', tone: verified ? 'text-ok' : 'text-danger' },
+              ...(kyaStatus ? [{ text: `Identity check: ${identityCheck(kyaStatus)}`, tone: kyaTone(kyaStatus) }] : []),
+              { text: verified ? 'Registered' : 'Not registered', tone: verified ? 'text-ok' : 'text-warn' },
             ]}
           />
           <Reasons reasons={reasons} d={decision} />
@@ -687,19 +719,19 @@ function AnswerBody({ answer }: { answer: Exclude<Answer, { tool: 'pay_check' }>
         <>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {(['ALLOW', 'WARN', 'DENY'] as Decision[]).map((d) => (
-              <div key={d} className={cn('rounded-xl border px-2 py-2 text-center', DECISION[d].band, DECISION[d].border)}>
-                <p className={cn('text-2xl font-bold tabular-nums', DECISION[d].text)}>{summary[d]}</p>
-                <p className="text-[11px] font-semibold text-foreground/70">{d}</p>
+              <div key={d} className="rounded-card bg-card px-3 py-3">
+                <p className={cn('text-title font-semibold tabular-nums', DECISION[d].text)}>{summary[d]}</p>
+                <p className="mt-1.5 text-tiny text-foreground/80">{DECISION[d].plain}</p>
               </div>
             ))}
           </div>
           <ul className="mt-3 divide-y divide-border">
             {results.map((r) => (
-              <li key={r.agentId} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+              <li key={r.agentId} className="flex items-center justify-between gap-3 py-2.5 text-small">
                 <span className="min-w-0 truncate font-mono text-foreground/85" title={r.agentId}>
                   {r.agentId}
                 </span>
-                <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', DECISION[r.decision].badge)}>{r.decision}</span>
+                <span className={cn('shrink-0 font-medium', DECISION[r.decision].text)}>{DECISION[r.decision].plain}</span>
               </li>
             ))}
           </ul>

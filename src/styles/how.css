@@ -1,0 +1,137 @@
+/*
+ * The page /how-it-works (routes/HowItWorks.tsx).
+ *
+ * Its picture is two gates in a row on one rail: the limits a company already has, and our
+ * question. Both gates, the slip of paper and the owl are measured in --u, one eight-hundred-
+ * and-thirtieth of the picture's width, so the picture is right at any size.
+ */
+@layer components {
+  .two-gates { container-type: inline-size; width: 100%; max-width: 560px; margin-inline: auto; }
+  .two-gates-in { --u: calc(100cqw / 830); position: relative; height: calc(724 * var(--u)); margin-bottom: calc(-48 * var(--u)); }
+  .gate-foot { position: absolute; bottom: calc(48 * var(--u)); display: block; width: 0; height: 0; }
+  .gate-say { display: block; font-size: calc(48 * var(--u)); font-weight: 600; line-height: 1.02; letter-spacing: -0.03em; white-space: nowrap; }
+  .gate-why { display: block; margin-top: calc(9 * var(--u)); font-size: max(12px, calc(25 * var(--u))); line-height: 1.15; color: rgb(242 242 238 / 0.86); white-space: nowrap; }
+
+  /* The slip: a room above the light gate, open at the top, closed where the gate begins. */
+  .slip-room { position: absolute; z-index: 0; bottom: calc(400 * var(--u)); display: block; width: calc(300 * var(--u)); height: calc(236 * var(--u)); overflow: clip; overflow-clip-margin: 1px; }
+  .slip { position: absolute; inset: calc(14 * var(--u)) calc(6 * var(--u)) 0; display: flex; flex-direction: column; padding: calc(28 * var(--u)) calc(26 * var(--u)); border-radius: calc(24 * var(--u)) calc(24 * var(--u)) 0 0; background: #ffffff; color: #192837; box-shadow: 0 0 0 1px rgb(25 40 55 / 0.06), 0 calc(-10 * var(--u)) calc(30 * var(--u)) rgb(16 10 48 / 0.2); }
+  .slip-small { font-size: max(11.5px, calc(24 * var(--u))); line-height: 1.3; color: rgb(25 40 55 / 0.78); white-space: nowrap; }
+  .slip-sum { margin-block: calc(8 * var(--u)) calc(6 * var(--u)); font-size: calc(62 * var(--u)); font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+
+  /*
+   * Where the question goes: four blocks on one rail, and one token through all of them.
+   *
+   * --pitch is the way from one block to the next, --before the number of blocks before this
+   * one, --go how far the payment has come since the first block. Every block draws the same
+   * token at (--go - --before * --pitch) and cuts it at its own edges.
+   */
+  .relay { --cols: 1; --pad: 24px; --token: calc(160 * var(--u)); --u: 0.38px; container-type: inline-size; }
+  .relay > li { --pitch: calc((100cqw + 24px) / var(--cols)); --middle: calc((var(--pitch) - 24px) / 2 - var(--pad) - var(--token) / 2); }
+  .relay > li:nth-child(2) { --before: 1; }
+  .relay > li:nth-child(3) { --before: 2; }
+  .relay > li:nth-child(4) { --before: 3; }
+  .place { position: relative; display: flex; height: 100%; flex-direction: column; overflow: hidden; border-radius: 28px 28px 0 0; padding: 28px var(--pad) 0; }
+  .place-pic { position: relative; display: block; height: 178px; margin-top: auto; }
+  .relay > li:nth-child(3) .place-pic { height: 286px; }
+  .place-pic > .place-gate { position: absolute; left: 50%; bottom: 0; }
+  .relay-token { position: absolute; bottom: calc(-6 * var(--u)); left: 0; display: block; width: var(--token); height: var(--token); translate: calc(var(--go, 0px) - var(--before, 0) * var(--pitch)); }
+  .relay-token > img { rotate: var(--turn, 0deg); }
+  /* The same token once more, seen through the gate's window: the window starts 99 units left of the gate's middle. */
+  .relay-token-window { left: calc(99 * var(--u) - 50cqw / var(--cols) - 12px / var(--cols) + 12px + var(--pad)); bottom: auto; top: calc(18.5 * var(--u)); }
+  /* In front of the token, which rolls away behind the paper and never over its words. */
+  .relay-slip { inset: auto auto 0 calc(var(--token) + 18px); z-index: 1; width: calc(300 * var(--u)); min-width: 118px; }
+
+  .relay[data-beat='to-limits'] > li, .relay[data-beat='within'] > li { --go: calc(var(--pitch) + var(--middle)); --turn: 650deg; }
+  .relay[data-beat='to-us'] > li, .relay[data-beat='looking'] > li, .relay[data-beat='ok'] > li { --go: calc(2 * var(--pitch) + var(--middle)); --turn: 1160deg; }
+  .relay:is([data-beat='out'], [data-beat='paid']) > li { --go: calc(4 * var(--pitch)); --turn: 2050deg; }
+  .relay[data-beat='back'] > li { --go: calc(-1 * var(--token) - var(--pad) - 8px); --turn: -160deg; }
+  .relay[data-beat='to-limits'] .relay-token, .relay[data-beat='to-limits'] .relay-token > img { transition: translate 1.2s var(--ease-glide), rotate 1.2s var(--ease-glide); }
+  .relay[data-beat='to-us'] .relay-token, .relay[data-beat='to-us'] .relay-token > img { transition: translate 1.15s var(--ease-glide), rotate 1.15s var(--ease-glide); }
+  .relay:is([data-beat='out'], [data-beat='paid']) .relay-token, .relay:is([data-beat='out'], [data-beat='paid']) .relay-token > img { transition: translate 1.7s cubic-bezier(0.5, 0, 0.75, 0.5), rotate 1.7s cubic-bezier(0.5, 0, 0.75, 0.5); }
+  .relay[data-beat='rest'] .relay-token, .relay[data-beat='rest'] .relay-token > img { transition: translate 700ms var(--ease-enter), rotate 700ms var(--ease-enter); }
+  /* One under the other, the first and the last block hold only a slip: no room above it. */
+  @media (max-width: 639px) { .relay > li:is(:first-child, :last-child) .place-pic { height: 124px; } }
+  @media (min-width: 640px) { .relay { --cols: 2; } }
+  @media (min-width: 1024px) { .relay { --cols: 4; --pad: 24px; --u: 0.4px; } .place-pic { height: 190px; } .relay > li:nth-child(3) .place-pic { height: 298px; } }
+  /* Four in a row are narrow here: a smaller token, so that the slip beside it is not cut. */
+  @media (min-width: 1024px) and (max-width: 1199px) { .relay { --pad: 20px; --u: 0.35px; } .relay-slip { left: calc(var(--token) + 8px); min-width: 108px; } .relay > li:nth-child(3) .place-pic { height: 264px; } }
+  @media (min-width: 1200px) { .relay { --pad: 28px; --u: 0.42px; } }
+
+  /* The rule board. */
+  .rule { min-width: 0; }
+  /* The track is mixed from the accent, because in some moods a row has the colour of the card it lies on. */
+  .rule-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; border-radius: 999px; background: color-mix(in srgb, var(--accent-text) 16%, transparent); padding: 4px; }
+  .rule-pick { position: relative; display: block; cursor: pointer; }
+  .rule-pick > span { display: flex; min-height: 44px; align-items: center; justify-content: center; border-radius: 999px; padding-inline: 6px; font-size: var(--text-small); font-weight: 500; line-height: 1.1; text-align: center; transition: background-color 180ms, color 180ms; }
+  .rule-pick:hover > span { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+  .rule-pick > input:checked + span { background: var(--action); color: var(--action-words); }
+  .rule-pick > input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+  /* Under the bar while the rules go by. A low window (a phone on its side) has no room for it. */
+  .rule-strip { position: sticky; z-index: 2; top: 70px; display: grid; grid-template-columns: 5fr 6fr 5fr; gap: 8px; border-radius: 18px; padding: 10px 12px 12px; white-space: nowrap; box-shadow: 0 0 0 1px var(--border), 0 14px 26px -14px rgb(16 10 48 / 0.5); }
+  @media (min-width: 1024px) { .rule-strip { display: none; } }
+  @media (max-height: 520px) { .rule-strip { position: static; } }
+  .rule-strip-coins { display: flex; height: 28px; align-items: center; margin-top: 6px; }
+  .rule-strip-coins > span + span { margin-left: -17px; }
+  @media (min-width: 380px) { .rule-strip { padding-inline: 16px; } .rule-strip-coins > span + span { margin-left: -14px; } }
+
+  .lanes { display: grid; gap: 28px; padding: 28px 24px; }
+  .lane > ul { display: flex; min-height: 64px; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .pay { display: flex; min-height: 64px; width: 100%; align-items: center; gap: 12px; border-radius: 18px; background: var(--card); padding: 10px 14px 10px 12px; }
+  @media (max-width: 639px) {
+    /* On a phone two payments stand side by side in a lane. */
+    .pay { width: calc(50% - 4px); gap: 9px; padding: 9px 8px; }
+    .lanes { padding-inline: 20px; }
+  }
+  @media (min-width: 640px) {
+    .lanes { flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 28px 0 32px; }
+    .lane { padding-inline: 16px; }
+    .lane:first-child { padding-left: 32px; }
+    .lane:last-child { padding-right: 32px; }
+    .lane + .lane { border-left: 1px solid var(--border); }
+    .lane > ul { flex-direction: column; flex-wrap: nowrap; min-height: 352px; }
+  }
+  /* The board is at its narrowest beside the rules: the longest sum has to fit. */
+  @media (min-width: 1024px) and (max-width: 1199px) {
+    .lane { padding-inline: 10px; }
+    .lane:first-child { padding-left: 20px; }
+    .lane:last-child { padding-right: 20px; }
+    .pay { gap: 8px; padding: 8px; }
+  }
+
+  /*
+   * The owls of "when something goes wrong" stand on the rail, in their blocks. Side by side
+   * there is room under the words; in one column the owl stands beside them, so three blocks
+   * are not three screens. The picture has empty edges, which is what the negative margins use.
+   */
+  .mishap { display: grid; height: 100%; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 12px 0; overflow: hidden; border-radius: 28px 28px 0 0; padding: 28px 24px 0; }
+  .mishap > h3 { grid-column: 1 / -1; }
+  .mishap > p { max-width: 56ch; padding-bottom: 28px; text-wrap: pretty; }
+  .mishap-owl { width: 132px; align-self: end; margin: 0 -22px -4px -8px; }
+  @media (min-width: 640px) {
+    .mishap { column-gap: 32px; padding: 32px 32px 0; }
+    .mishap > h3 { grid-column: 1; }
+    .mishap-owl { grid-column: 2; grid-row: 1 / 3; width: 196px; margin: 0 -8px -5px 0; }
+  }
+  @media (min-width: 1024px) {
+    .mishap { display: flex; flex-direction: column; }
+    .mishap-owl { width: 236px; margin: auto auto -6px; }
+  }
+
+  /* The four steps to begin with: an upright rail with the token at the step you are reading. */
+  .begin { position: relative; padding-left: 72px; }
+  .begin-rail { position: absolute; left: 17px; top: 18px; bottom: 60px; width: 10px; border-radius: 5px; background: linear-gradient(to right, var(--rail-edge), var(--rail-top) 25%, var(--rail-front) 60%, var(--rail-foot)); }
+  .begin-token { position: absolute; left: -17px; top: -18px; display: block; width: 44px; height: 44px; translate: 0 var(--down, 0px); }
+  .begin-token > img { width: 100%; height: 100%; rotate: calc(var(--down-n, 0) * 1deg); }
+  .begin > li:not(.begin-rail) { padding-bottom: 44px; }
+  .begin > li:last-child { padding-bottom: 0; }
+  @media (min-width: 640px) {
+    .begin { padding-left: 100px; }
+    .begin-token { left: -23px; top: -22px; width: 56px; height: 56px; }
+    .begin-rail { left: 23px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .begin-token { transition: translate 700ms var(--ease-glide); }
+    .begin-token > img { transition: rotate 700ms var(--ease-glide); }
+  }
+}

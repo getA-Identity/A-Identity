@@ -1,41 +1,54 @@
-import { Link } from 'react-router-dom'
-import { ArrowUpRight } from 'lucide-react'
+import { receiptChain, settlementOpen } from '../../../lib/payment-words'
+import { nth } from '../../site/Band'
+import { Rail } from '../../site/Rail'
+import { RollingNumber } from '../../site/RollingNumber'
+import { cn } from '../../../lib/utils'
+import { amount, digits } from '../money'
+import { DisplayHeading } from '../../ui/display'
+import { Panel } from '../../ui/panel'
 import { Skeleton } from '../../ui/skeleton'
+import TextLink from '../TextLink'
 
 /**
- * What this agent has actually been doing with money, over the last week.
+ * What this agent has done with money in the last week: one block per day, coming up from the rail
+ * it stands on. It is a record, so it stands on ink.
  *
- * The console sells the idea of bounded autonomy and then never shows the operator the
- * one thing that proves it is working: the shape of the spending. Four counters and a
- * seven-day bar answer "is it behaving" faster than reading the queue row by row.
- *
- * Everything here is computed from instructions the console has already fetched. No new
- * request, no estimate, no projection. A day with no payments is a real zero and is drawn
- * as an empty column rather than skipped, because the gaps are part of the shape.
+ * Everything here is worked out from payments the console has already read. No new request, no
+ * estimate, no projection. A day with no payment is a real zero and is an empty place on the
+ * rail, because the gaps are part of the shape.
  */
-export type Ix = { status: string; amountUsd: number; count: number; createdAt: string }
+export type Ix = { status: string; amountUsd: number; count: number; createdAt: string; explorerUrl?: string; unconfirmedTx?: string; unconfirmedCircleTx?: string; circleIdempotencyKey?: string }
 
 const DAY = 86_400_000
 
-export default function SpendSummary({ instructions, loading }: { instructions: Ix[] | null; loading?: boolean }) {
+/** What the settled money was. A row whose receipt we cannot place is taken for the wallet's own network. */
+function moneyWord(rows: Ix[], usdc: string): string {
+  const kinds = new Set(rows.map((ix) => receiptChain(ix.explorerUrl)?.testnet ?? usdc !== 'USDC'))
+  return kinds.size === 2 ? 'USDC, test and real money together' : kinds.has(true) ? 'test USDC' : kinds.has(false) ? 'USDC' : usdc
+}
+
+export default function SpendSummary({ instructions, loading, usdc, className }: { instructions: Ix[] | null; loading?: boolean; /** What USDC is called on the wallet's network. */ usdc: string; className?: string }) {
   if (loading || !instructions) {
     return (
-      <div className="rounded-xl border border-border bg-card p-6">
-        <Skeleton className="h-3 w-28" />
-        <Skeleton className="mt-4 h-20 w-full" />
-        <Skeleton className="mt-4 h-3 w-40" />
-      </div>
+      <Panel tone="ink" className={cn('h-full min-h-[420px]', className)}>
+        <DisplayHeading size="title" as="h2">
+          Last 7 days
+        </DisplayHeading>
+        {loading ? (
+          <>
+            <Skeleton className="mt-5 h-12 w-40" />
+            <Skeleton className="mt-8 h-56 w-full rounded-card" />
+          </>
+        ) : (
+          <p className="mt-4 text-body text-foreground/80">No answer from the payment list. Reload the page to try again.</p>
+        )}
+      </Panel>
     )
   }
 
-  // Only money that actually moved counts as spend. Pending and rejected are intent, not
-  // outcome, and folding them in would overstate what the agent has done.
-  //
-  // `executed_simulated` used to be in this set, which made the comment above false about
-  // the headline it guards: a run with no signer moved nothing and was still totalled as
-  // "USDC settled". It is counted separately now and shown as its own line, because
-  // dropping it silently would understate what the agent DID, and mixing it in overstates
-  // what it SPENT. Those are two different numbers and the panel now says both.
+  // Only money that actually moved counts as spend. Waiting and refused are intent, not outcome.
+  // A simulated run moved nothing: it is said on its own line, because dropping it would
+  // understate what the agent DID and adding it would overstate what it SPENT.
   const onchainOnly = (status: string) => status === 'executed_onchain'
   const simulatedOnly = (status: string) => status === 'executed_simulated'
   const now = Date.now()
@@ -50,7 +63,7 @@ export default function SpendSummary({ instructions, loading }: { instructions: 
     }
     const sum = (rows: typeof instructions) => rows.reduce((s, ix) => s + ix.amountUsd * ix.count, 0)
     const total = sum(instructions.filter((ix) => onchainOnly(ix.status)).filter(inWindow))
-    return { from, total, label: new Date(from).toLocaleDateString(undefined, { weekday: 'narrow' }) }
+    return { from, total, label: i === 6 ? 'Today' : new Date(from).toLocaleDateString('en', { weekday: 'short' }) }
   })
 
   const weekFrom = startOfToday - 6 * DAY
@@ -61,64 +74,77 @@ export default function SpendSummary({ instructions, loading }: { instructions: 
 
   const peak = Math.max(...days.map((d) => d.total))
   const weekTotal = days.reduce((s, d) => s + d.total, 0)
-  const counts = {
-    settled: instructions.filter((ix) => ix.status === 'executed_onchain').length,
-    pending: instructions.filter((ix) => ix.status === 'pending_approval').length,
-    rejected: instructions.filter((ix) => ix.status === 'rejected').length,
-  }
+  const settledWeek = instructions.filter((ix) => onchainOnly(ix.status) && new Date(ix.createdAt).getTime() >= weekFrom)
+  const word = moneyWord(settledWeek, usdc)
+  // Paid and refused belong to the week the block is about. What waits is counted whole: an old
+  // payment that still needs a yes is not over because its week is.
+  const thisWeek = (ix: Ix) => new Date(ix.createdAt).getTime() >= weekFrom
+  const counts = [
+    { k: 'Paid', v: settledWeek.length },
+    { k: 'Waiting now', v: instructions.filter((ix) => ix.status === 'pending_approval' && !settlementOpen(ix)).length },
+    { k: 'Refused', v: instructions.filter((ix) => ix.status === 'rejected' && thisWeek(ix)).length },
+  ]
 
   return (
-    <div className="rounded-xl border border-border bg-card p-6">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="text-sm font-bold text-foreground/80">Last 7 Days</h3>
-        <Link to="/app/settlements" className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-accent hover:underline">
-          All payments <ArrowUpRight size={12} />
-        </Link>
+    <Panel tone="ink" className={cn('rise flex h-full flex-col', className)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <DisplayHeading size="title" as="h2">
+          Last 7 days
+        </DisplayHeading>
+        <TextLink to="/app/settlements">All payments</TextLink>
       </div>
 
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="text-2xl font-bold tabular-nums tracking-tight text-foreground">
-          {weekTotal.toFixed(weekTotal > 0 && weekTotal < 1 ? 4 : 2)}
+      <p className="mt-4 flex flex-wrap items-baseline gap-x-3 text-body text-foreground/80">
+        <span className="text-section font-semibold text-foreground tabular-nums">
+          <RollingNumber value={digits(weekTotal)} />
         </span>
-        <span className="text-xs font-semibold text-foreground/45">USDC settled</span>
-      </div>
-
-      {/* Simulated runs are real activity and did not move money. Shown rather than folded
-          in, so the number above stays the one a receipt could back. */}
+        {word} paid
+      </p>
       {simulatedWeek > 0 && (
-        <p className="mt-1 text-[11px] font-medium text-foreground/45">
-          Plus {simulatedWeek.toFixed(simulatedWeek < 1 ? 4 : 2)} USDC executed in simulation, which moved no money.
+        <p className="mt-1.5 text-small text-foreground/80">
+          Plus {amount(simulatedWeek, 'USDC')} in practice runs, which moved no money.
         </p>
       )}
 
-      {/* Seven real days. An empty column is a day with no settlement, not missing data. */}
-      <div className="mt-4 flex h-20 items-end gap-1.5" role="img" aria-label={`Settled per day over the last seven days, ${weekTotal.toFixed(2)} USDC in total`}>
-        {days.map((d) => (
-          <div key={d.from} className="flex flex-1 flex-col items-center gap-1.5">
-            <div className="flex h-16 w-full items-end">
-              <div
-                className={`w-full rounded-sm transition-all ${d.total > 0 ? 'bg-accent' : 'bg-foreground/[0.07]'}`}
-                style={{ height: d.total > 0 && peak > 0 ? `${Math.max(8, (d.total / peak) * 100)}%` : '3px' }}
-                title={`${new Date(d.from).toLocaleDateString()} · ${d.total.toFixed(2)} USDC`}
-              />
+      <div
+        className="mt-8 flex flex-1 flex-col"
+        role="img"
+        aria-label={`Paid per day over the last seven days, ${amount(weekTotal, word)} in total. ${days
+          .filter((d) => d.total > 0)
+          .map((d) => `${d.label} ${digits(d.total)}`)
+          .join(', ')}`}
+      >
+        <div className="flex min-h-[180px] flex-1 items-stretch gap-2 px-1 sm:gap-4 sm:px-3">
+          {days.map((d, i) => (
+            <div key={d.from} className="flex flex-1 flex-col justify-end" title={`${new Date(d.from).toLocaleDateString()}: ${amount(d.total, 'USDC')}`}>
+              {d.total > 0 && peak > 0 && (
+                <>
+                  <span className="mb-1.5 text-center text-tiny font-medium tabular-nums">{digits(d.total < 0.01 ? d.total : Math.round(d.total * 100) / 100)}</span>
+                  {/* The tallest day leaves room for its own number over it. */}
+                  <span className={cn('console-bar block w-full rounded-t-card forced-colors:bg-[CanvasText]', i === 6 ? 'bg-ring' : 'bg-foreground')} style={{ ...nth(i), height: `${Math.max(6, (d.total / peak) * 86)}%` }} />
+                </>
+              )}
             </div>
-            <span className="text-[10px] font-medium text-foreground/55">{d.label}</span>
-          </div>
-        ))}
+          ))}
+        </div>
+        <Rail height={12} className="rounded-[3px]" />
+        <div className="mt-3 flex gap-2 px-1 text-center text-tiny text-foreground/80 sm:gap-4 sm:px-3">
+          {days.map((d, i) => (
+            <span key={d.from} className={cn('flex-1', i === 6 && 'font-semibold text-foreground')}>
+              {d.label}
+            </span>
+          ))}
+        </div>
       </div>
 
-      <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-border pt-3">
-        {[
-          { k: 'Settled', v: counts.settled, tone: 'text-emerald-600 dark:text-emerald-400' },
-          { k: 'Waiting', v: counts.pending, tone: counts.pending > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground/45' },
-          { k: 'Refused', v: counts.rejected, tone: counts.rejected > 0 ? 'text-foreground/70' : 'text-foreground/45' },
-        ].map(({ k, v, tone }) => (
-          <div key={k}>
-            <dt className="text-[11px] font-semibold text-foreground/65">{k}</dt>
-            <dd className={`text-lg font-bold tabular-nums ${tone}`}>{v}</dd>
+      <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-1 max-sm:gap-x-4 border-t border-border pt-5 text-body">
+        {counts.map(({ k, v }) => (
+          <div key={k} className="flex items-baseline gap-2">
+            <dt className="text-foreground/80">{k}</dt>
+            <dd className="font-semibold tabular-nums">{v}</dd>
           </div>
         ))}
       </dl>
-    </div>
+    </Panel>
   )
 }

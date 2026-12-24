@@ -7,6 +7,11 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://a-identity.xyz/how-it-works</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://a-identity.xyz/faq</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
@@ -139,21 +144,33 @@
   </url>
   <url>
     <loc>https://a-identity.xyz/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://a-identity.xyz/privacy"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://a-identity.xyz/tr/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://a-identity.xyz/privacy"/>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://a-identity.xyz/terms</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://a-identity.xyz/terms"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://a-identity.xyz/tr/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://a-identity.xyz/terms"/>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://a-identity.xyz/tr/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://a-identity.xyz/privacy"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://a-identity.xyz/tr/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://a-identity.xyz/privacy"/>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
     <loc>https://a-identity.xyz/tr/terms</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://a-identity.xyz/terms"/>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://a-identity.xyz/tr/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://a-identity.xyz/terms"/>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>

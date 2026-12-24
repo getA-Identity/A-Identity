@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Layers, CheckCircle2, ExternalLink, Loader2, ArrowRight } from 'lucide-react'
 import { apiFetch } from '../../../lib/api'
 import { authHeaders } from '../../../store/auth'
 import { Button } from '../../ui/button'
-import { Panel } from '../../ui/panel'
+import { usdc } from '../money'
+import { Input } from '../../ui/input'
+import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
 type Result =
   | { executed: false; reason: string; reverted?: boolean }
@@ -33,71 +34,51 @@ export default function BatchPanel() {
         timeoutMs: 120_000,
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in with a wallet or email link to run a real batch (guests are read-only).')
+        setError('Sign in with a wallet or email link to try this for real (guests are read-only).')
         return
       }
-      setResult((await res.json()) as Result)
+      setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the batch (the backend may be waking up, try again).')
+      setError('Could not send the payments (our server may be waking up, try again).')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-<Panel className="mt-8">
-      <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-usdc/10 text-usdc">
-          <Layers size={18} />
+    <DemoPanel
+      title="Many payments in one go"
+      says="An agent pays a whole list at once. Every payment goes through, or none does."
+      more={
+        <p>
+          Settle many USDC payments atomically in one Arc transaction via the Multicall3From precompile. Each transfer
+          keeps your wallet as the sender (one on-chain <code className="font-mono text-small">Transfer</code> per payment), so an agent can pay a
+          whole burst in a single transaction, all-or-nothing.
+        </p>
+      }
+    >
+      <DemoRow>
+        <div>
+          <label htmlFor="batch-count" className="text-small font-medium">Payments</label>
+          <Input id="batch-count" type="number" min="1" max="5" step="1" value={count} onChange={(e) => setCount(e.target.value)} className="mt-2 w-24 tabular-nums" />
         </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-foreground">Batched settlement (Multicall3From)</h3>
-          <p className="mt-0.5 text-sm text-foreground/55">
-            Settle many USDC payments <b>atomically in one Arc transaction</b> via the Multicall3From
-            precompile. Each transfer keeps your wallet as the sender (one on-chain <code className="rounded bg-foreground/5 px-1">Transfer</code> per
-            payment), so an agent can pay a whole burst in a single tx, all-or-nothing.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-xs font-semibold text-foreground/50">
-          Payments
-          <input type="number" min="1" max="5" step="1" value={count} onChange={(e) => setCount(e.target.value)} className="w-20 rounded-xl border border-border bg-background/40 px-3 py-2 text-sm outline-none" />
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-foreground/50">
-          Each
-          <div className="flex items-center gap-1 rounded-xl border border-border bg-background/40 px-3 py-2">
-            <span className="text-sm text-foreground/50">$</span>
-            <input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-16 bg-transparent text-sm outline-none" />
-            <span className="text-xs font-semibold text-usdc">USDC</span>
-          </div>
-        </label>
-        <Button type="button" size="sm" className="text-sm" onClick={run} disabled={busy}>
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
-          {busy ? 'Batching on Arc…' : 'Settle batch in one tx'}
+        <DemoAmount label="Each" value={amount} onChange={setAmount} step="0.01" />
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
+          {busy ? 'Paying...' : 'Pay them all'}
         </Button>
-      </div>
+      </DemoRow>
 
-      {error && <div className="mt-4 rounded-xl border border-warn/35 bg-warn/[0.08] p-3 text-sm text-foreground/70">{error}</div>}
-
+      {error && <DemoError>{error}</DemoError>}
       {result && result.executed === false && (
-        <div className="mt-4 rounded-xl border border-border bg-background/40 p-3 text-sm text-foreground/70">
-          {result.reverted ? `Batch reverted on-chain: ${result.reason}` : `Prepared (no signer configured on the server): ${result.reason}`}
-        </div>
+        result.reverted ? <DemoError>None of the payments went through, and no money moved:  {result.reason}</DemoError> : <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>
       )}
-
       {result && result.executed && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-ok/30 bg-ok/[0.08] px-3 py-2 text-sm">
-          <CheckCircle2 size={14} className="shrink-0 text-ok" />
-          <span className="text-foreground/75">
-            <b>{result.count}</b> USDC payments (${result.totalUsd}) settled <b>atomically in one Arc tx</b>, wallet preserved as sender
-          </span>
-          <a href={result.explorerUrl} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-            View on the Arc explorer <ExternalLink size={11} />
-          </a>
-        </div>
+        <DemoLines>
+          <DemoLine href={result.explorerUrl}>
+            {result.count} payments, {usdc(result.totalUsd)} in all, paid in one go from the same wallet.
+          </DemoLine>
+        </DemoLines>
       )}
-    </Panel>
+    </DemoPanel>
   )
 }

@@ -1,0 +1,129 @@
+/*
+ * One answer, inside your product (landing/InsideProduct.tsx).
+ *
+ * The product is a white window that stands on the rail; our strip lies across it and is wider
+ * than any of them. Windows come up from behind the rail and go down behind it, the strip, its
+ * ring and the owl on it stay where they are. The windows are a picture of somebody else's
+ * screen, so they keep their own white in every colour set.
+ */
+@layer components {
+  .inside { --win: 262px; --win-x: 0px; --win-h: 508px; --strip-h: 112px; --strip-y: 150px; --pick: 48px; }
+  .inside-room { padding-top: var(--band); row-gap: 32px; }
+  .inside-turn { position: relative; display: block; height: 1.24em; overflow: clip; overflow-clip-margin: 0.05em; }
+
+  /* The names. On a phone one row to swipe; from 1024 px down an upright rail. */
+  .inside-list { position: relative; display: flex; gap: 8px; margin-top: 24px; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scrollbar-width: none; }
+  .inside-list::-webkit-scrollbar { display: none; }
+  .inside-track { display: none; }
+  .inside-pick {
+    display: inline-flex; min-height: 44px; align-items: center; padding-inline: 18px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    font-size: var(--text-small); font-weight: 500; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 11%, transparent);
+    transition: color 200ms, background-color 200ms, opacity 200ms;
+  }
+  .inside-pick[aria-pressed='true'] { background: var(--foreground); color: var(--background); }
+  .inside-pick:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+
+  /* The scene. */
+  .inside-scene { position: relative; height: calc(var(--win-h) + 24px); margin-inline: auto; width: 100%; max-width: 420px; }
+  .inside-windows { position: absolute; inset: 0; clip-path: inset(-80px -120px 0); }
+  .inside-window {
+    --background: #ffffff; --foreground: #192837; --card: #f2f2ee; --row-on: #ece5fc; --soft-line: rgba(25, 40, 55, 0.1);
+    position: absolute; bottom: 0; left: var(--win-x); width: var(--win); height: var(--win-h); border-radius: 28px 28px 0 0;
+    background: var(--background); color: var(--foreground); box-shadow: 0 0 0 1px rgb(25 40 55 / 0.05), 0 24px 60px -20px rgb(16 10 48 / 0.5);
+  }
+  .dark .inside-window { --background: #e9e7e1; --card: #dbd8d0; --row-on: #d8cdf4; }
+  .inside-head { display: flex; height: 58px; align-items: center; gap: 10px; padding-inline: 22px; border-bottom: 1px solid var(--soft-line); font-size: var(--text-small); font-weight: 600; }
+  .inside-mark { width: 22px; height: 22px; border-radius: 7px; background: linear-gradient(135deg, #cfc8c5, #a79d98); }
+  .inside-top, .inside-foot { position: absolute; inset-inline: 22px; display: flex; flex-direction: column; gap: 8px; }
+  .inside-top { top: 58px; bottom: calc(var(--strip-y) + var(--strip-h)); justify-content: center; }
+  .inside-foot { bottom: 0; height: var(--strip-y); justify-content: center; }
+  .inside-note { font-size: var(--text-small); line-height: 1.35; color: color-mix(in srgb, var(--foreground) 72%, transparent); }
+  .inside-sum { font-size: 2.75rem; line-height: 1; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+  .inside-row { display: flex; min-height: 40px; align-items: center; gap: 10px; border-radius: 12px; background: var(--card); padding: 6px 12px; font-size: var(--text-small); line-height: 1.25; }
+  .inside-row > b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .inside-row > i { width: 58px; text-align: right; font-style: normal; opacity: 0.75; }
+  .inside-row-on { background: var(--row-on); font-weight: 600; }
+  .inside-row > svg { flex: none; opacity: 0.8; }
+  .inside-tick, .inside-num { display: grid; flex: none; width: 22px; height: 22px; place-items: center; border-radius: 50%; }
+  .inside-tick { background: #192837; color: #ffffff; }
+  .inside-num { border: 1.5px solid currentColor; font-size: 0.75rem; font-weight: 600; }
+  .inside-press { display: inline-flex; min-height: 42px; flex: 1 1 auto; align-items: center; justify-content: center; border-radius: 999px; background: var(--card); padding-inline: 14px; font-size: var(--text-small); font-weight: 600; white-space: nowrap; }
+  .inside-press-on { background: #192837; color: #ffffff; }
+  .inside-foot > .inside-press { flex: none; }
+  .inside-says { align-self: flex-start; max-width: 88%; border-radius: 16px 16px 16px 5px; background: var(--card); padding: 9px 14px; font-size: var(--text-small); line-height: 1.35; }
+  .inside-says-mine { align-self: flex-end; border-radius: 16px 16px 5px 16px; background: #192837; color: #ffffff; }
+
+  /* Our strip: the gate lying down. */
+  .inside-strip {
+    position: absolute; inset-inline: 0; bottom: var(--strip-y); display: flex; height: var(--strip-h); align-items: center; gap: 14px; padding-inline: 14px 20px; border-radius: 24px;
+    background: linear-gradient(#22384c, #192837 26%); color: #f2f2ee; box-shadow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 20px 40px -16px rgb(8 6 30 / 0.65);
+  }
+  .inside-ring { width: 84px; flex: none; }
+  .inside-reason { display: block; margin-top: 8px; line-height: 1.3; color: rgb(242 242 238 / 0.86); }
+  .inside-coin { position: absolute; inset: 8%; display: block; }
+  .inside-owl { position: absolute; right: -16px; bottom: calc(var(--strip-y) + var(--strip-h) - 4px); width: 112px; }
+  /* A narrow phone: the window and the owl share the width, so the owl stands beside the window and
+     never on its words, and the window's own content comes closer together. */
+  @media (max-width: 379px) {
+    .inside { --win: calc(50vw + 56px); }
+    .inside-owl { width: calc(50vw - 88px); right: -20px; }
+    .inside-head { padding-inline: 16px; }
+    .inside-strip { gap: 11px; padding-inline: 12px; }
+    .inside-ring { width: calc(25vw - 16px); }
+    .inside-top, .inside-foot { inset-inline: 14px; }
+    .inside-sum { font-size: 2.375rem; }
+    .inside-row { gap: 7px; padding-inline: 9px; }
+    .inside-row > i { width: 54px; }
+    .inside-press { padding-inline: 9px; }
+  }
+  /* The way on. Wide, it stands beside the scene; on a phone it follows under the rail. */
+  .inside-end { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+  .inside-reach { flex-basis: 100%; }
+  .inside-foot { opacity: 0; }
+  .inside-foot-on { opacity: 1; }
+
+  /* Below the wide layout the words stand on the rail itself, and a token rolling there would cover them. */
+  @media (max-width: 1023px) { .inside .run-token { display: none; } }
+
+  @media (min-width: 640px) {
+    .inside { --win: 400px; --win-x: 56px; --win-h: 540px; --strip-h: 124px; --strip-y: 164px; }
+    .inside-scene { max-width: 676px; }
+    .inside-strip { gap: 20px; padding-inline: 18px 28px; border-radius: 28px; }
+    .inside-ring { width: 94px; }
+    .inside-owl { right: 10px; width: 176px; }
+  }
+
+  @media (min-width: 1024px) {
+    .inside-room { grid-template-rows: 1fr auto; row-gap: 0; }
+    .inside-words { grid-column: 1 / span 5; grid-row: 1; }
+    /* The room below is taller than the token that rolls along the rail, so it never crosses a line. */
+    .inside-end { grid-column: 1 / span 5; grid-row: 2; padding-block: 36px 96px; }
+    .inside-scene { grid-column: 6 / -1; grid-row: 1 / span 2; align-self: end; max-width: none; }
+    .inside-list { flex-direction: column; gap: 0; margin: 36px 0 0; padding: 0 0 0 64px; overflow: visible; }
+    .inside-track { position: absolute; left: 17px; top: calc(var(--pick) / 2); bottom: calc(var(--pick) / 2); display: block; width: 10px; border-radius: 5px; background: linear-gradient(to right, var(--rail-edge), var(--rail-top) 25%, var(--rail-front) 60%, var(--rail-foot)); }
+    .inside-token { position: absolute; left: -17px; top: -22px; display: block; width: 44px; height: 44px; translate: 0 calc(var(--at) * var(--pick)); }
+    .inside-token > img { rotate: calc(var(--at) * 125deg); }
+    .inside-pick { min-height: var(--pick); padding: 0; border-radius: 8px; background: none; font-size: var(--text-title); letter-spacing: var(--text-title--letter-spacing); opacity: 0.62; }
+    .inside-pick[aria-pressed='true'] { background: none; color: var(--foreground); font-weight: 600; opacity: 1; }
+    .inside-pick:hover { opacity: 1; }
+  }
+  @media (min-width: 1024px) and (max-width: 1199px) {
+    .inside { --win: 340px; --win-x: 24px; }
+    .inside-pick { font-size: var(--text-sub); }
+    .inside-owl { right: 4px; width: 140px; }
+  }
+  @media (min-width: 1200px) { .inside { --win: 420px; --win-x: 56px; --win-h: 568px; --strip-h: 128px; --strip-y: 172px; } .inside-ring { width: 100px; } .inside-owl { width: 184px; right: 8px; } }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .inside-token { transition: translate 700ms var(--ease-glide); }
+    .inside-token > img { transition: rotate 700ms var(--ease-glide); }
+    .inside-foot { transition: opacity 320ms; }
+    .inside-foot > * { translate: 0 10px; transition: translate 520ms var(--ease-enter); }
+    .inside-foot-on > * { translate: 0 0; }
+    .inside-coin { transition: translate 900ms var(--ease-glide), rotate 900ms var(--ease-glide); }
+    [data-step='ask'] .inside-coin { animation: inside-in 1000ms var(--ease-glide) 180ms backwards; }
+    [data-step='act'][data-answer='ok'] .inside-coin { translate: 135% 0; rotate: 270deg; }
+    [data-step='act'][data-answer='stop'] .inside-coin { translate: -135% 0; rotate: -270deg; }
+  }
+  @keyframes inside-in { from { translate: -135% 0; rotate: -270deg; } }
+}

@@ -1,0 +1,127 @@
+/*
+ * The agent cards that turn over (site/AgentCards.tsx).
+ *
+ * Five plates in the family's five grounds, standing on the rail that closes their floor. They
+ * are objects and not surfaces, so like the token and the window on the home page they keep
+ * their own colours in every colour set; only where a set paints the floor in the colour of a
+ * card does that card go a step deeper.
+ */
+@layer components {
+  .agents {
+    --side: max(var(--gutter), calc(50vw - var(--frame) / 2));
+    --agent-w: 264px;
+    --agent-h: 448px;
+    /* The room above is for a card that comes nearer while it turns. */
+    position: relative; z-index: 1; display: flex; gap: var(--gap); margin-top: -56px; padding: 56px var(--side) 20px;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-padding-inline: var(--side); scrollbar-width: none;
+  }
+  .agents::-webkit-scrollbar { display: none; }
+  @media (min-width: 640px) { .agents { --agent-w: 276px; } }
+  @media (min-width: 1024px) and (max-width: 1199px) { .agents { --agent-w: calc((100vw - 2 * var(--side) - 2 * var(--gap)) / 3); } }
+  /* A finger lets go and the row comes to rest on a card. A mouse is brought there by the script. */
+  @media (hover: none) { .agents { scroll-snap-type: x proximity; } .agent { scroll-snap-align: start; } }
+  @media (hover: hover) { .agents { cursor: grab; } .agents[data-drag] { cursor: grabbing; user-select: none; } .agents[data-drag] * { cursor: grabbing; } }
+
+  /* The eye is as high as the rail, so the foot of a turning card stays on it. */
+  .agent {
+    --px: 0; --py: 0;
+    position: relative; flex: none; width: var(--agent-w); height: var(--agent-h); perspective: 1300px; perspective-origin: 50% 100%; color: var(--foreground);
+  }
+  .agent-white, .agent-sand, .agent-cream {
+    --foreground: #192837; --border: rgba(25, 40, 55, 0.15); --ring: #7342e2; --accent-text: #5529b8; --edge: rgba(255, 255, 255, 0.9); --glint: rgba(255, 255, 255, 0.55);
+  }
+  .agent-ink, .agent-violet { --foreground: #ffffff; --border: rgba(255, 255, 255, 0.2); --ring: #ffffff; --accent-text: #ffffff; --edge: rgba(255, 255, 255, 0.26); --glint: rgba(255, 255, 255, 0.13); }
+  .agent-ink { --face: #192837; --thick: #0b141d; }
+  .agent-violet { --face: #7342e2; --thick: #4a26a0; }
+  .agent-white { --face: #ffffff; --thick: #d3cfcb; }
+  .agent-sand { --face: #cfc6c0; --thick: #a0948c; }
+  .agent-cream { --face: #efece2; --thick: #c4bfb1; }
+  [data-mood='violet'] .agent-violet { --face: #4f2fa8; --thick: #341d75; }
+  [data-mood='sand'] .agent-sand { --face: #b5a79d; --thick: #887a70; --border: rgba(25, 40, 55, 0.24); }
+  .dark .agent-ink { --face: #101b26; --thick: #05090e; }
+  .dark .agent-white { --face: #f6f5f1; }
+  .dark .agent-cream { --face: #e4dfd0; --thick: #b1ab9a; }
+  .dark .agent-sand { --face: #bdb2aa; --thick: #8d817a; }
+
+  .agent-lean, .agent-body { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 50% 100%; }
+  /* The side that faces us lies exactly in the plane of the page, or its words would be blurred. */
+  .agent-body { transform: translateZ(-4px); }
+  .agent[data-turn='over'] .agent-body { transform: translateZ(-4px) rotateY(180deg); }
+
+  .agent-face {
+    position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; padding: 24px; border-radius: 28px 28px 0 0;
+    background: var(--face); box-shadow: inset 0 1px 0 var(--edge), inset 1px 0 0 color-mix(in srgb, var(--edge) 45%, transparent), inset -1px 0 0 color-mix(in srgb, var(--edge) 45%, transparent);
+    -webkit-backface-visibility: hidden; backface-visibility: hidden; transform: translateZ(4px);
+  }
+  .agent-face-back { transform: rotateY(180deg) translateZ(4px); padding-block: 20px; }
+  /* The side that is turned away is gone by the time the card stands on edge, so a browser that
+     draws the backs of things in space (one test engine does) never shows it in mirror writing. */
+  .agent-face[inert] { visibility: hidden; transition: visibility 0s 260ms; }
+  .agent-core { position: absolute; inset: 0; border-radius: 28px 28px 0 0; background: var(--thick); transform: translateZ(2px); }
+  .agent-core-2 { transform: translateZ(-2px); }
+  .agent-side { position: absolute; top: 28px; bottom: 0; left: calc(50% - 4px); width: 8px; background: var(--thick); transform: rotateY(90deg) translateZ(calc(var(--agent-w) / 2 - 1px)); }
+  .agent-side::after { content: ''; position: absolute; inset: 0; background: inherit; transform: translateZ(calc(2px - var(--agent-w))); }
+  .agent-side { transform-style: preserve-3d; }
+
+  /* The whole side is the button; what can be read or opened lies over it. */
+  .agent-press { position: absolute; inset: 0; border-radius: inherit; cursor: pointer; outline: none; }
+  .agent-press:focus-visible { box-shadow: inset 0 0 0 3px var(--ring); }
+  .agent-face > :not(.agent-press) { pointer-events: none; }
+  .agent-face > :not(.agent-press, .agent-light, .agent-coin) { position: relative; }
+  .agent-knob { display: grid; width: 44px; height: 44px; flex: none; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--foreground) 10%, transparent); transition: background-color 180ms, color 180ms; }
+  @media (hover: hover) { .agent-press:hover ~ * .agent-knob { background: var(--foreground); color: var(--face); } }
+
+  .agent-number { margin-top: 26px; margin-bottom: 12px; margin-left: -0.03em; font-size: 88px; line-height: 0.95; font-weight: 600; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+  .agent-number[data-long='some'] { font-size: 68px; line-height: 1.229; letter-spacing: -0.045em; }
+  .agent-number[data-long='yes'] { font-size: 48px; line-height: 1.742; letter-spacing: -0.04em; }
+
+  .agent-coin { position: absolute; left: 24px; bottom: -1px; }
+  .agent-coin-back { left: auto; right: 20px; bottom: -1px; }
+  /* The light falls on the plate and not on the words. */
+  .agent-light { position: absolute; inset: 0 -60%; background: linear-gradient(112deg, transparent 38%, var(--glint) 48%, var(--glint) 51%, transparent 62%); translate: calc(-12% + var(--px) * 11%) 0; }
+  .agent-face-back .agent-light { translate: calc(20% + var(--px) * -11%) 0; }
+
+  .agent-lines { margin-top: auto; border-top: 1px solid var(--border); font-size: var(--text-small); }
+  .agent-lines > li + li:has(> .agent-line) { border-top: 1px solid var(--border); }
+  .agent-line { display: flex; min-height: 44px; align-items: center; gap: 8px; border-radius: 6px; }
+  a.agent-line { pointer-events: auto; cursor: pointer; }
+  .agent-line:has(> .agent-line-low) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; }
+  .agent-line-low { grid-column: 1; }
+  .agent-line-low + .agent-out { grid-area: 1 / 2 / 3; }
+  a.agent-line:hover > span:last-of-type { text-decoration: underline; text-underline-offset: 4px; }
+  a.agent-line:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
+  .agent-lines { border-bottom: 1px solid var(--border); }
+  .agent-technical { margin-top: 14px; padding-right: 48px; font-size: var(--text-tiny); line-height: 1.45; opacity: 0.8; }
+
+  /* Where the card touches the rail. */
+  .agent-shade { position: absolute; inset: auto -5px -8px; height: 15px; border-radius: 50%; background: radial-gradient(closest-side, rgb(8 10 24 / 0.62), rgb(8 10 24 / 0.3) 62%, transparent); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .agent-lean { transition: transform 260ms var(--ease-enter); transform: rotateX(calc(var(--py) * -1.6deg)) rotateY(calc(var(--px) * 7deg)); }
+    .agent-body { transition: transform 720ms var(--ease-glide); }
+    .agent-light { transition: translate 720ms var(--ease-glide); }
+    /* The token rolls off the front as the card turns, and one full roll brings it to rest on the
+       back: 352 px is once round the large one, 138 px once round the small one. */
+    .agent-coin { transition: translate 720ms var(--ease-glide); }
+    .agent-coin > img { transition: rotate 720ms var(--ease-glide); }
+    .agent[data-turn='over'] .agent-coin { translate: 352px 0; }
+    .agent[data-turn='over'] .agent-coin > img { rotate: 1turn; }
+    .agent .agent-coin-back { translate: -138px 0; }
+    .agent .agent-coin-back > img { rotate: -1turn; }
+    .agent[data-turn='over'] .agent-coin-back { translate: 0 0; }
+    .agent[data-turn='over'] .agent-coin-back > img { rotate: 0turn; }
+    .agent[data-turn='over'] .agent-face:not(.agent-face-back) > .agent-light { translate: 42% 0; }
+    .agent:not([data-turn='over']) .agent-face-back > .agent-light { translate: -42% 0; }
+    .agent[data-turn='over'] .agent-shade { animation: agent-shade-a 720ms; }
+    .agent[data-turn='back'] .agent-shade { animation: agent-shade-b 720ms; }
+    .agent-out { transition: translate 200ms var(--ease-enter); }
+    a.agent-line:hover .agent-out { translate: 2px -2px; }
+  }
+  /* As wide as the card looks from the front: narrowest when it stands on edge, a third of the way in. */
+  @keyframes agent-shade-a { from { animation-timing-function: ease-in; } 36% { scale: 0.16 1; animation-timing-function: var(--ease-enter); } }
+  @keyframes agent-shade-b { from { animation-timing-function: ease-in; } 36% { scale: 0.16 1; animation-timing-function: var(--ease-enter); } }
+  /* On a phone the cards beside the first one are there when the row is swiped. */
+  @media (max-width: 639px) { .agent.rise:nth-child(n + 3) { opacity: 1; animation: none; } }
+
+  @media print { .agents { flex-wrap: wrap; } }
+}

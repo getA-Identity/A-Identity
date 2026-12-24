@@ -1,264 +1,57 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { motion, type Variants } from 'framer-motion'
-import { ArrowRight, ArrowUpRight, Search } from 'lucide-react'
-import { EASE_OUT_EXPO } from '../../lib/brand'
-import { CHAINS } from '../../lib/chains'
-import { useTheme } from '../ThemeProvider'
+import { ArrowRight } from 'lucide-react'
+import { Button } from '../ui/button'
+import { Flood, type Answer } from '../site/Flood'
+import GateScene from '../site/GateScene'
 
 /*
- * Centered hero over the background video (the dashx stance): claim, lede and the
- * CTA pair stacked on the center axis, and under them the real /app console as a
- * wide framed still that the fold crops on desktop, so the first screen ends on
- * the product itself. The interactive live trust lookup stays one keystroke away
- * in the ⌘K spotlight, which the first CTA opens; the second CTA jumps to the
- * runtime picker in Getting started. Palette unchanged (accent #7342E2 + semantic tokens).
+ * The first screen says one thing, and then lets you see it: before an AI agent pays, we check
+ * who gets the money.
  *
- * The still is a capture of the live console in dark theme (public/console-hero.webp,
- * regenerate by re-shooting /app); it reads as a product photo, so it does not
- * flip with the theme. Ship the recapture at 1280x484: the frame is 1158px wide at
- * its widest, so anything past that is bytes nobody sees, and the declared width and
- * height below have to match the file or the box shifts as it decodes.
+ * Four quarters stand on one rail: three payments and the gate. When the gate has judged a
+ * payment, the colour of its answer fills the whole screen, so a visitor learns what the
+ * product does before reading a word of it. One claim, and one line under it for a reader who
+ * already has limits: they say how much, we say who. The strong button is the check itself. The
+ * quiet one beside it is for a company, which rarely has an address at hand. Then the two
+ * promises a company asks about first (we never hold the money, the decision stays theirs).
+ *
+ * The words are in the page from the first paint and the headline does not animate in: it is
+ * the largest thing on the screen, so it should be the first thing drawn.
  */
-
-const ACCENT = '#7342E2'
-/** Counted from the chain list, so the badge cannot fall behind it. */
-const LIVE_MAINNETS = CHAINS.filter((c) => c.status === 'live' && !c.testnet).length
-const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent || '')
-
-const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 20, filter: 'blur(8px)' },
-  visible: (i: number) => ({ opacity: 1, y: 0, filter: 'blur(0px)', transition: { delay: i * 0.12, duration: 0.7, ease: EASE_OUT_EXPO } }),
-}
-
 export default function Hero() {
-  const { theme } = useTheme()
-  const kbd = isMac ? '⌘K' : 'Ctrl K'
-  const openSpotlight = () => window.dispatchEvent(new Event('open-trust-spotlight'))
-  /* "Add to your agent" lands on the runtime picker (Claude Code, Claude.ai, Cursor,
-     curl) in the Getting started section, already switched to the agent door, instead
-     of one chain's page. */
-  const addToAgent = () => {
-    window.dispatchEvent(new Event('open-quickstart-agent'))
-    document.getElementById('quickstart')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  /* The console still stays hidden while the page is at rest, so the first
-     screen belongs to the video; a light scroll raises it into place and
-     scrolling back to the very top lowers it out again. The two thresholds
-     are deliberately apart (show past 32px, hide only under 12px) so the
-     frame never flickers while the reader hovers around the boundary, and
-     the state writes are batched through rAF so a fast trackpad cannot
-     queue a render per scroll event. */
-  const [consoleRevealed, setConsoleRevealed] = useState(false)
-  useEffect(() => {
-    let ticking = false
-    const update = () => {
-      ticking = false
-      setConsoleRevealed((prev) => (prev ? window.scrollY > 12 : window.scrollY > 32))
-    }
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true
-        requestAnimationFrame(update)
-      }
-    }
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
+  const [answer, setAnswer] = useState<Answer | null>(null)
   return (
-    <section
-      className="relative z-10 mx-auto flex w-full max-w-[1280px] flex-col items-center px-5 text-center sm:px-8"
-      style={{ paddingTop: 'clamp(40px, 7vw, 80px)' }}
-    >
-      {/* The announcement pill: the featured network, worn where nobody can miss it and
-          linking to a page where every claim opens its transaction. Arc Mainnet since
-          2026-09-16, the day it opened and the day our first payment settled on it. The
-          order of emphasis is a product decision (Arc, then Stellar, then Algorand), so
-          swap the copy when that decision changes, not only when a chain goes live. */}
-      <motion.div custom={0} variants={fadeUp} initial="hidden" animate="visible" className="mb-6 flex flex-col items-center">
-        {/* The network count, as a quiet badge over the featured network (the FAQ lists
-            them and which accept real payments). */}
-        <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/70 px-2.5 py-0.5 text-[11px] font-semibold text-foreground/70 backdrop-blur">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
-          Works on {LIVE_MAINNETS} mainnets
-        </span>
-        <Link
-          to="/arc"
-          className="group inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1 pr-4 text-xs font-semibold text-foreground/85 backdrop-blur transition-colors hover:border-accent/50 hover:text-foreground"
-        >
-          <span
-            className="grid h-6 w-6 place-items-center rounded-full"
-            style={{ background: 'linear-gradient(155deg, #011667 0%, #3B1046 55%, #7B0E25 100%)' }}
-            aria-hidden="true"
-          >
-            <img src="/logos/arc-mark.webp" alt="" width={14} height={13} className="h-[13px] w-[14px] brightness-0 invert" />
-          </span>
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
-          Agent #0 on Arc Mainnet
-          <span className="inline-flex items-center gap-0.5 text-accent">
-            see it <ArrowUpRight size={12} className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-          </span>
-        </Link>
-      </motion.div>
-
-      <motion.h1
-        custom={1}
-        variants={fadeUp}
-        initial="hidden"
-        animate="visible"
-        style={{
-          fontFamily: 'var(--font-heading)',
-          fontSize: 'clamp(2.6rem, 6.6vw, 4.8rem)',
-          lineHeight: 1.02,
-          letterSpacing: '-0.035em',
-          color: 'var(--foreground)',
-          textWrap: 'balance',
-        }}
-      >
-        Trust, before you pay.
-      </motion.h1>
-
-      <motion.p
-        custom={2}
-        variants={fadeUp}
-        initial="hidden"
-        animate="visible"
-        className="mt-5 max-w-[46ch] font-medium text-foreground/75"
-        style={{ fontFamily: 'var(--font-body)', fontSize: 'clamp(1rem, 2.4vw, 1.2rem)', lineHeight: 1.6 }}
-      >
-        Know who your agent is paying, before it pays.
-      </motion.p>
-
-      {/* The outcome line: what a visitor gets, in their words, before any network name. */}
-      <motion.p
-        custom={2.5}
-        variants={fadeUp}
-        initial="hidden"
-        animate="visible"
-        className="mt-4 max-w-[52ch] text-sm font-semibold text-foreground sm:text-[15px]"
-      >
-        Paste any agent's address. See if it is safe to pay, in seconds.
-      </motion.p>
-
-      {/* Two doors, both working ones: run a real check right here, or put the check inside
-          an agent. Nothing to read first. */}
-      <motion.div
-        custom={3}
-        variants={fadeUp}
-        initial="hidden"
-        animate="visible"
-        className="mt-8 flex flex-wrap items-center justify-center gap-3.5"
-      >
-        <motion.button
-          type="button"
-          onClick={openSpotlight}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          className="inline-flex items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-semibold text-white sm:px-8 sm:py-4 sm:text-base"
-          style={{ background: ACCENT, boxShadow: '0 10px 34px rgba(115,66,226,0.34)', border: '1px solid transparent' }}
-        >
-          <Search size={17} strokeWidth={2.25} /> Check an agent
-          <kbd className="hidden rounded border border-white/30 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/80 sm:inline">
-            {kbd}
-          </kbd>
-        </motion.button>
-
-        <motion.button
-          type="button"
-          onClick={addToAgent}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-7 py-3.5 text-sm font-semibold text-foreground sm:px-8 sm:py-4 sm:text-base"
-        >
-          Add to your agent <ArrowRight size={18} />
-        </motion.button>
-      </motion.div>
-
-      {/* The console itself, horizontal, as the hero's floor. On desktop the header is
-          exactly one viewport tall and overflow-hidden, so the fold crops this frame the
-          way dashx crops its dashboard; on mobile it simply flows. It occupies its layout
-          slot from the start (transform/opacity only), so the reveal never shifts the
-          copy above it. */}
-      <motion.div
-        initial={false}
-        animate={
-          consoleRevealed
-            ? { opacity: 1, y: 0, scale: 1 }
-            : { opacity: 0, y: 120, scale: 0.97 }
-        }
-        transition={
-          consoleRevealed
-            ? // Entering: a soft spring, so the frame decelerates into place and
-              // settles with a barely-there overshoot instead of a hard stop.
-              {
-                type: 'spring',
-                stiffness: 120,
-                damping: 22,
-                mass: 0.9,
-                opacity: { duration: 0.4, ease: 'easeOut' },
-              }
-            : // Leaving: a quicker tween; an exit should clear the stage, not perform.
-              { duration: 0.45, ease: EASE_OUT_EXPO, opacity: { duration: 0.3 } }
-        }
-        style={{ willChange: 'transform, opacity' }}
-        className="mt-12 w-full max-w-[1160px]"
-      >
-        {/* On mobile this frame stops SHRINKING the still and starts CROPPING it.
-            The capture is 1280x484, so at a 340px viewport it renders at 26 percent
-            scale: every label inside it turns to a smudge and the product shot reads
-            as a grey strip. Below `sm` the image therefore keeps a legible intrinsic
-            width and the frame scrolls sideways over it, with the scrollbar hidden and
-            a fade on the right edge to say there is more. `overscroll-x-contain` keeps
-            a horizontal swipe from turning into a page-level one. From `sm` up nothing
-            changes: the child is `w-full` again and the container stops scrolling, so
-            the desktop crop-at-the-fold behaviour is untouched. */}
-        <div className="relative overflow-hidden rounded-t-[20px] border border-b-0 border-border/70 bg-card shadow-[0_-12px_80px_-20px_rgba(115,66,226,0.35),0_24px_80px_-24px_rgba(16,24,40,0.5)]">
-          {/* Both theme stills stay mounted and crossfade with the theme toggle, so the
-              switch reads as the console changing its own theme rather than a reload.
-              That does mean two files on the wire, and it stays that way on purpose: the
-              build prerenders this page to static HTML, so the second <img> is in the
-              markup the preload scanner reads no matter what React does later, and the
-              only way to keep it out is to mount it on the toggle itself, which is the
-              one moment it has to be decoded already. So instead of dropping it, it is
-              made cheap: 1280px stills at ~25 KB each (down from 2560px/~54 KB), and the
-              still the current theme is not showing is demoted to lazy + low priority so
-              it queues behind everything the first screen actually needs. */}
-          <div className="overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] sm:overflow-x-visible [&::-webkit-scrollbar]:hidden">
-            <div className="relative w-[760px] sm:w-full">
-              <img
-                src="/console-hero.webp"
-                alt="The A-Identity agent console: reputation, wallet balance, on-chain settlements and the daily cap for the showcase agent Meridian."
-                width={1280}
-                height={484}
-                loading="lazy"
-                fetchPriority="low"
-                decoding="async"
-                className={`block w-full transition-opacity duration-700 ${theme === 'dark' ? 'opacity-100' : 'opacity-0'}`}
-              />
-              <img
-                src="/console-hero-light.webp"
-                alt=""
-                aria-hidden="true"
-                width={1280}
-                height={484}
-                loading="lazy"
-                fetchPriority="low"
-                decoding="async"
-                className={`absolute inset-0 block w-full transition-opacity duration-700 ${theme === 'dark' ? 'opacity-0' : 'opacity-100'}`}
-              />
+    <section data-keeps-corner className="hero stage tone tone-lilac">
+      <Flood answer={answer} />
+      <div className="frame relative z-[6] lg:pointer-events-none">
+        <div className="pt-9 sm:pt-12 lg:pointer-events-auto lg:w-[calc((100%-11*var(--gap))/12*8+7*var(--gap))] lg:pt-[clamp(1rem,4.6svh,3.25rem)]">
+          <h1 className="text-[clamp(2.625rem,1.3rem+5.2vw,3.5rem)] font-semibold leading-[0.98] tracking-[-0.042em] [text-wrap:balance] lg:text-[min(5.5vw,5.25rem,9.4svh)]">
+            Before your AI agent pays, we check who gets the money.
+          </h1>
+          <p className="mt-5 text-lead text-foreground/80 [text-wrap:balance] short:lg:mt-3">Your limits say how much. We say who, with the reason.</p>
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4 short:lg:mt-4">
+            {/* On a phone the two share the row in halves, so the scene stays as near as it was. */}
+            <div className="grid w-full grid-cols-2 gap-2 max-[349px]:grid-cols-1 sm:flex sm:w-auto sm:gap-3">
+              <Button asChild size="lg" className="max-sm:px-2 max-sm:text-small">
+                <Link to="/check">
+                  Check an address <ArrowRight size={18} aria-hidden="true" className="max-sm:hidden" />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="secondary" className="max-sm:px-2 max-sm:text-small">
+                <Link to="/how-it-works">See how it works</Link>
+              </Button>
             </div>
+            {/* Beside the buttons where there is room for it, in one line under them where there is not. */}
+            <p className="text-small leading-snug text-foreground/80">
+              We never hold your money.{' '}
+              <br className="sm:max-xl:hidden" />
+              The final decision is yours.
+            </p>
           </div>
-          {/* The "there is more to the right" cue, mobile only. Pointer-events-none so it
-              never eats the swipe it is advertising. */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-card to-transparent sm:hidden"
-          />
         </div>
-      </motion.div>
+      </div>
+      <GateScene onAnswer={setAnswer} className="mt-8 sm:mt-10 lg:mt-0" />
     </section>
   )
 }

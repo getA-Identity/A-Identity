@@ -237,8 +237,8 @@ try {
   if (await stop.isVisible().catch(() => false)) {
     check(false, `the purchase stopped: ${(await stop.innerText()).trim()}`)
   } else {
-    const verdict = await page.locator('h2').filter({ hasText: /Looks safe to pay|Be careful|Don't pay|No verdict/ }).first().innerText()
-    check(/Looks safe to pay|Be careful|Don't pay/.test(verdict), `a verdict rendered: ${verdict.replace(/\s+/g, ' ').trim()}`)
+    const verdict = await page.locator('h2').filter({ hasText: /OK to pay|Be careful|Don't pay|No clear answer/ }).first().innerText()
+    check(/OK to pay|Be careful|Don't pay/.test(verdict), `a verdict rendered: ${verdict.replace(/\s+/g, ' ').trim()}`)
     const txLink = page.locator(`a[href^="${chain.explorer}/tx/"]`).first()
     const href = await txLink.getAttribute('href').catch(() => null)
     check(Boolean(href), `the receipt links the settlement on the explorer: ${href}`)

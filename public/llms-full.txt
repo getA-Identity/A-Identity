@@ -1,9 +1,13 @@
 # A-Identity, full documentation
 
-> The identity and payment layer for AI agents. An agent registers an ERC-8004
-> passport, proves it controls its wallet, receives spend limits from its owner,
-> and can then buy and sell from other agents in USDC. Every payment is checked
-> against those limits before any value moves.
+> Before an AI agent pays, A-Identity checks who gets the money. The answer is OK to
+> pay, Be careful or Don't pay, with the reason. The customer's own rule decides what
+> happens. We never hold the money or the keys.
+
+A-Identity is not a wallet: the payment leaves from the wallet it always did. An agent can
+also get a public ID and spending limits here. In the API the three answers are ALLOW,
+WARN and DENY. When we cannot read enough, or there is not enough history yet, we say so,
+and it never counts as an OK.
 
 This is the expanded document. The short version is at
 https://a-identity.xyz/llms.txt. Authentication is at
@@ -759,9 +763,9 @@ https://a-identity.xyz/.well-known/ai-agent-manifest.json
 - Seven more mainnets carry settlements of their own: Arc Mainnet, Robinhood Chain,
   Arbitrum One, Base, Celo, Stellar pubnet and Algorand. Section 8 describes each, and every
   rail is counted on its own proof page rather than summed with the others.
-- Public policy counters currently read **zero**, because no live third-party
-  agent has produced a production decision yet. We publish the zero rather than a
-  number nobody can reproduce.
+- Public policy counters are still very small. Read them live at
+  https://a-identity-backend.onrender.com/api/traction. Our own monitoring runs are
+  counted apart there, under `ci`.
 - The Circle API account is in **sandbox**.
 
 We would rather be checked than believed. Everything above is either reproducible

@@ -1,40 +1,21 @@
 import { CAPABILITIES } from '../register-constants'
+import { Choice } from '../Field'
 
 /**
- * Wizard step 2, capabilities: what the agent is allowed to do. Each pick
- * becomes a service the agent can be hired for. Pure props pane: the
- * selection state and its toggle stay in RegisterForm so hook order never
- * changes.
+ * Wizard step 2: what the agent is allowed to do. Each pick becomes a service the agent can be
+ * hired for. The selection and its toggle live in RegisterForm.
  */
-export default function CapabilitiesStep({
-  caps,
-  toggleCap,
-  label,
-}: {
-  caps: string[]
-  toggleCap: (c: string) => void
-  label: string
-}) {
+export default function CapabilitiesStep({ caps, toggleCap }: { caps: string[]; toggleCap: (c: string) => void }) {
   return (
-    <div>
-      <div className={label}>What it is allowed to do</div>
-      <div className="mt-2 flex flex-wrap gap-2">
+    <div role="group" aria-label="What it is allowed to do">
+      <p className="text-body">What it is allowed to do. Pick at least one: each becomes a service this agent can be hired for.</p>
+      <div className="mt-4 flex flex-wrap gap-2.5">
         {CAPABILITIES.map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => toggleCap(c)}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-              caps.includes(c)
-                ? 'bg-accent text-white'
-                : 'border border-foreground/15 text-foreground/60 hover:bg-foreground/5'
-            }`}
-          >
+          <Choice key={c} on={caps.includes(c)} onClick={() => toggleCap(c)}>
             {c}
-          </button>
+          </Choice>
         ))}
       </div>
-      <p className="mt-2 text-[11px] text-foreground/45">Pick at least one. Capabilities become the services this agent can be hired for.</p>
     </div>
   )
 }

@@ -1,22 +1,62 @@
-import { useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { ArrowUpRight, Check, Link2, Languages } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import { ArrowLeft, Check, Languages, Link2 } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
-import BlogCover from '../components/BlogCover'
-import Logo from '../components/brand/Logo'
-import { ChainChip } from './Blog'
-import { getPost, POSTS, localized, hasTranslation, postPath, alternatesFor, type Lang } from '../lib/blog'
+import ThemeScope from '../components/ThemeScope'
+import PageStage from '../components/site/PageStage'
+import { Band, BandHead } from '../components/site/Band'
+import { Fold, Folds } from '../components/site/Fold'
+import { Shelf } from '../components/site/Shelf'
+import { Button } from '../components/ui/button'
+import { CoverScene } from '../components/BlogCover'
+import { PostBlock } from '../components/blog/PostBlock'
+import { ReadingRail } from '../components/blog/ReadingRail'
+import { coverOf, holdsToken, isObject, type CoverTone } from '../components/blog/covers'
+import { CALL } from '../components/blog/words'
+import { getPost, localized, postDate, postsIn, hasTranslation, postPath, alternatesFor, type BlogPost as Post, type Lang } from '../lib/blog'
 import { t } from '../lib/blog-strings'
 import { usePageMeta } from '../lib/head'
-import { EASE_OUT_EXPO } from '../lib/brand'
-import ThemeScope from '../components/ThemeScope'
+import { cn } from '../lib/utils'
 
-const reveal = {
-  initial: { opacity: 0, y: 20 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.6, ease: EASE_OUT_EXPO },
+/**
+ * One post. The stage takes the ground of its own cover and the same scene stands on it. The text
+ * runs on columns 5 to 12, and beside it, on 1 to 4, its headings are stops on an upright rail.
+ * The last floor comes back to the ground of the cover, with one post in each other colour.
+ */
+const IN_POST = { en: 'In this post', tr: 'Bu yazıda' } as const
+
+/** A paragraph that is a dated note about the post itself and not part of its story. */
+const NOTE = /^\((Corrected|Added|\d{4}-\d{2}-\d{2} (düzeltmesi|notu))[^]*\)$/
+
+/** Four grounds, and a floor of one of them always leaves three covers that stand out on it. */
+const TONES: readonly CoverTone[] = ['ink', 'violet', 'lilac', 'sand']
+
+/** One post in each colour that is not the floor's: the same topic first, then the newest. */
+function keepReading(post: Post, lang: Lang, floor: CoverTone): Post[] {
+  const others = postsIn(lang).filter((p) => p.slug !== post.slug)
+  const near = others.filter((p) => p.chain === post.chain).concat(others.filter((p) => p.chain !== post.chain))
+  return TONES.filter((x) => x !== floor)
+    .flatMap((x) => near.find((p) => coverOf(p).tone === x) ?? [])
+    .sort((a, b) => near.indexOf(a) - near.indexOf(b))
+}
+
+/** Code marks, hashes and our own addresses in the plain text of a post. A long hash is set in
+ *  mono and may break anywhere, so it never makes the page wider than a phone. */
+const MARKED = /(`[^`]+`|\b0x[0-9a-fA-F]{16,}\b|\b[A-Z0-9]{40,}\b|\ba-identity\.xyz\/[a-z/]*[a-z])/g
+function words(text: string): ReactNode[] {
+  return text.split(MARKED).map((part, i) =>
+    i % 2 && part.startsWith('a-identity.xyz') ? (
+      <Link key={i} to={part.slice('a-identity.xyz'.length)} data-names className="whitespace-nowrap underline decoration-foreground/40 underline-offset-4 hover:decoration-current">
+        {part}
+      </Link>
+    ) : i % 2 ? (
+      <code key={i} className="rounded-md box-decoration-clone bg-foreground/[0.06] px-[0.3em] py-[0.08em] font-mono text-[0.86em] [overflow-wrap:anywhere]">
+        {part.replace(/`/g, '')}
+      </code>
+    ) : (
+      part
+    ),
+  )
 }
 
 export default function BlogPost() {
@@ -33,8 +73,8 @@ export default function BlogPost() {
   // redirect: duplicate content under two languages is the exact thing hreflang
   // exists to prevent, and it costs both pages their standing.
   usePageMeta({
-    title: post ? `${localized(post, lang).title} · ${t(lang).metaSuffix}` : t(lang).blogTitle,
-    description: post ? localized(post, lang).excerpt : undefined,
+    title: post ? `${localized(post, lang).title} | ${t(lang).metaSuffix}` : t(lang).blogTitle,
+    description: post ? localized(post, lang).description : undefined,
     canonical: post ? `https://a-identity.xyz${postPath(post.slug, lang)}` : undefined,
     lang,
     alternates: post ? alternatesFor(post) : undefined,
@@ -48,7 +88,7 @@ export default function BlogPost() {
           '@context': 'https://schema.org',
           '@type': 'BlogPosting',
           headline: localized(post, lang).title,
-          description: localized(post, lang).excerpt,
+          description: localized(post, lang).description,
           inLanguage: lang,
           ...(Number.isFinite(new Date(post.date).getTime())
             ? { datePublished: new Date(post.date).toISOString().slice(0, 10) }
@@ -63,194 +103,127 @@ export default function BlogPost() {
 
   if (!post) return <Navigate to={lang === 'tr' ? '/tr/blog' : '/blog'} replace />
   if (missingTranslation) return <Navigate to={`/blog/${post.slug}`} replace />
+  return <Article key={`${lang}-${post.slug}`} post={post} lang={lang} />
+}
 
+function Article({ post, lang }: { post: Post; lang: Lang }) {
   const L = t(lang)
   const view = localized(post, lang)
   const other: Lang = lang === 'tr' ? 'en' : 'tr'
-  const canSwitch = hasTranslation(post, other)
+  const { scene, tone } = coverOf(post)
+  const stops = useMemo(() => view.sections.map((s, i) => ({ id: `part-${i + 1}`, label: s.heading })), [view])
 
-  const more = POSTS.filter((p) => p.slug !== post.slug && hasTranslation(p, lang) && p.chain === post.chain)
-    .concat(POSTS.filter((p) => p.slug !== post.slug && hasTranslation(p, lang) && p.chain !== post.chain))
-    .slice(0, 3)
+  // The page ends on the ground it began on. Violet is the one exception: the call that follows
+  // is violet already.
+  const floor: CoverTone = tone === 'violet' ? 'sand' : tone
+  const more = keepReading(post, lang, floor)
+  // Two sizes of the scale, so that a long title keeps to three lines and the rail to its place.
+  const long = view.title.length > 50
 
   return (
-    <ThemeScope surface="card" className="w-full" style={{ fontFamily: 'var(--font-body)' }}>
-      <PageHeader />
-
-      <main className="mx-auto w-full max-w-[1160px] px-5 py-10 sm:px-8 sm:py-14">
-        {/* Breadcrumb */}
-        <motion.nav {...reveal} className="flex flex-wrap items-center gap-1.5 text-sm">
-          <Link to="/" className="text-accent hover:underline">
-            {L.home}
-          </Link>
-          <span className="text-foreground/30">/</span>
-          <Link to={lang === 'tr' ? '/tr/blog' : '/blog'} className="text-accent hover:underline">
-            {L.blog}
-          </Link>
-          <span className="text-foreground/30">/</span>
-          <span className="truncate text-foreground/50">{view.title}</span>
-        </motion.nav>
-
-        {/* Language switch, shown only when the other version actually exists. */}
-        {canSwitch && (
-          <motion.div {...reveal} className="mt-6">
-            <Link
-              to={postPath(post.slug, other)}
-              hrefLang={other}
-              className="inline-flex items-center gap-2 rounded-full border border-border px-3.5 py-1.5 text-sm text-foreground/70 transition-colors hover:border-accent/40 hover:text-accent"
-            >
-              <Languages size={15} />
-              {other === 'tr' ? L.readInTurkish : L.readInEnglish}
+    <ThemeScope className="min-h-screen">
+      <main lang={lang}>
+        <PageStage
+          tone={tone}
+          above={
+            <Link to={lang === 'tr' ? '/tr/blog' : '/blog'} className="-ml-1 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-foreground/80 transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+              <ArrowLeft size={17} aria-hidden="true" />
+              {L.blog}, {view.chain}
             </Link>
-          </motion.div>
-        )}
-
-        {/* Date, huge title, category chip */}
-        <motion.div {...reveal} className="mt-10">
-          <div className="text-sm text-foreground/50">{post.date}</div>
-          <h1
-            className="mt-4 max-w-4xl font-bold tracking-tight text-foreground"
-            style={{
-              fontFamily: 'var(--font-heading)',
-              fontSize: 'clamp(2.2rem, 5.5vw, 3.6rem)',
-              lineHeight: 1.08,
-            }}
-          >
-            {view.title}
-          </h1>
-          <div className="mt-5">
-            <ChainChip chain={view.chain} accent={post.accent} />
+          }
+          title={long ? <span className="block text-section">{view.title}</span> : view.title}
+          coin={!holdsToken(scene)}
+          prop={isObject(scene) ? { object: scene } : { node: <CoverScene scene={scene} className="cover-scene-stage cover-block stage-rise w-full" /> }}
+        >
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            {hasTranslation(post, other) && (
+              <Button asChild variant="secondary">
+                <Link to={postPath(post.slug, other)} hrefLang={other} lang={other}>
+                  <Languages size={17} aria-hidden="true" />
+                  {other === 'tr' ? L.readInTurkish : L.readInEnglish}
+                </Link>
+              </Button>
+            )}
+            <p className="text-small text-foreground/80">
+              {postDate(post, lang)}, {view.readingTime}
+            </p>
           </div>
-        </motion.div>
+        </PageStage>
 
-        {/* Two-column: article + sidebar */}
-        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <article className="min-w-0">
-            {/* What you'll learn */}
-            <motion.div {...reveal} className="rounded-2xl border border-border bg-card p-6">
-              <div className="text-[11px] font-bold uppercase tracking-widest text-foreground/50">
-                {L.whatYoullLearn}
+        <Band as="div">
+          <div className="grid-12">
+            <div className="hidden lg:col-span-4 lg:block" data-dev={post.forDevelopers}>
+              <ReadingRail stops={stops} label={IN_POST[lang]} className="no-scrollbar sticky top-[104px] max-h-[calc(100svh-140px)] overflow-y-auto pr-6" />
+            </div>
+
+            <article className="min-w-0 [overflow-wrap:break-word] lg:col-span-8">
+              {/* The whole post in a few plain sentences, for whoever does not need the rest. */}
+              <div className="rounded-panel bg-card p-6 sm:p-8">
+                <p className="text-sub font-semibold">{L.inShort}</p>
+                <p className="mt-3 max-w-[60ch] text-lead">{view.excerpt}</p>
               </div>
-              <p className="mt-2 leading-relaxed text-foreground/70">{view.excerpt}</p>
-            </motion.div>
+              {post.forDevelopers && <p className="mt-6 text-small text-foreground/80">{L.forDevelopers}</p>}
 
-            {/* Cover */}
-            <motion.div {...reveal} className="mt-8 aspect-[16/9] w-full overflow-hidden rounded-2xl">
-              <BlogCover accent={post.accent} seed={post.seed} className="h-full w-full" />
-            </motion.div>
+              <Folds className="mt-8 lg:hidden">
+                <Fold size="sm" title={IN_POST[lang]}>
+                  <ol className="-mt-2" data-dev={post.forDevelopers}>
+                    {stops.map((s) => (
+                      <li key={s.id}>
+                        <a href={`#${s.id}`} className="flex min-h-11 items-center rounded-lg underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                          {s.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </Fold>
+              </Folds>
 
-            {/* Body */}
-            <div className="mt-10 flex flex-col gap-10">
-              {view.sections.map((s) => (
-                <section key={s.heading}>
-                  <h2
-                    className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-                    style={{ fontFamily: 'var(--font-heading)' }}
-                  >
+              {view.sections.map((s, i) => (
+                <section key={s.heading} aria-labelledby={`part-${i + 1}`} data-dev={post.forDevelopers} className="mt-12 sm:mt-16">
+                  <span aria-hidden="true" className={cn('draw-line mb-8 block h-px bg-foreground/20', i === 0 && 'max-lg:hidden')} />
+                  <h2 id={`part-${i + 1}`} className="rise max-w-[28ch] text-title font-semibold [text-wrap:balance]">
                     {s.heading}
                   </h2>
-                  <div className="mt-4 flex flex-col gap-4">
-                    {s.body.map((p, i) => (
-                      <p key={i} className="text-[17px] leading-relaxed text-foreground/70">
-                        {p}
-                      </p>
-                    ))}
-                  </div>
+                  {s.body.map((p, k) => (
+                    <p key={k} className={cn('max-w-[68ch] text-body', NOTE.test(p) ? 'mt-6 rounded-card bg-row p-6 font-medium' : 'mt-5 text-foreground/85')}>
+                      {words(NOTE.test(p) ? p.slice(1, -1) : p)}
+                    </p>
+                  ))}
                 </section>
               ))}
-            </div>
-          </article>
 
-          {/* Sidebar */}
-          <aside className="flex flex-col gap-5">
-            <div className="lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-5">
-              {/* Author */}
-              <div className="rounded-2xl border border-border bg-card p-6">
-                <div className="text-[11px] font-bold uppercase tracking-widest text-foreground/50">
-                  {L.author}
-                </div>
-                <div className="mt-4 flex items-center gap-3">
-                  <div className="grid h-11 w-11 place-items-center rounded-full bg-background">
-                    <Logo size={22} />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-foreground">{post.author.name}</div>
-                    <div className="text-xs text-foreground/50">{post.author.role}</div>
-                  </div>
-                </div>
-                <div className="mt-5 border-t border-border pt-4">
-                  <ShareRow title={view.title} lang={lang} />
-                </div>
-                <div className="mt-4 text-xs text-foreground/40">{view.readingTime}</div>
+              <div className="rise mt-16 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-panel bg-card px-6 py-5 text-body sm:px-8">
+                <p className="font-medium">{post.author.name}</p>
+                <ShareRow title={view.title} lang={lang} />
               </div>
-
-              {/* CTA card (subscribe slot in the reference) */}
-              <div
-                className="mt-5 rounded-2xl p-6 lg:mt-0"
-                style={{ background: 'linear-gradient(135deg, #EEF4FF 0%, #F4F1FB 100%)' }}
-              >
-                <div className="text-[11px] font-bold uppercase tracking-widest text-foreground/55">
-                  {lang === 'tr' ? "A-Identity ile geliştir" : 'Build with A-Identity'}
-                </div>
-                <p className="mt-3 text-sm leading-relaxed text-foreground/70">
-                  {lang === 'tr'
-                    ? 'Ajanınıza doğrulanmış bir kimlik ve bir cüzdan verin. Önce doğrulayın, sonra makine hızında ödeyin.'
-                    : 'Give your agent a verified identity and a wallet. Verify first, pay at machine speed.'}
-                </p>
-                <Link
-                  to="/login"
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2.5 text-sm font-semibold text-background transition-transform hover:scale-[1.03]"
-                >
-                  {lang === 'tr' ? 'Ajan kimliğini al' : 'Get Your Agent ID'} <ArrowUpRight size={14} />
-                </Link>
-              </div>
-            </div>
-          </aside>
-        </div>
-
-        {/* Keep reading */}
-        <section className="mt-20 border-t border-border pt-12">
-          <h2 className="text-[11px] font-bold uppercase tracking-widest text-foreground/50">
-            {L.keepReading}
-          </h2>
-          <div className="mt-6 grid gap-x-8 gap-y-10 sm:grid-cols-3">
-            {more.map((p) => (
-              <Link key={p.slug} to={postPath(p.slug, lang)} className="group block">
-                <div className="aspect-[16/9] w-full overflow-hidden rounded-2xl">
-                  <BlogCover
-                    accent={p.accent}
-                    seed={p.seed}
-                    className="h-full w-full transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                </div>
-                <div
-                  className="mt-3 text-[11px] font-bold uppercase tracking-widest"
-                  style={{ color: p.accent }}
-                >
-                  {localized(p, lang).chain}
-                </div>
-                <h3 className="mt-1.5 text-lg font-bold leading-snug tracking-tight text-foreground transition-colors group-hover:text-accent">
-                  {localized(p, lang).title}
-                </h3>
-                <div className="mt-1.5 text-sm text-foreground/45">{p.date}</div>
-              </Link>
-            ))}
+            </article>
           </div>
-        </section>
-      </main>
+        </Band>
 
-      <SiteFooter />
+        <Band tone={floor} stand>
+          <BandHead title={L.keepReading} />
+          <Shelf cols={3} label={L.keepReading} from="right">
+            {more.map((p, i) => (
+              <PostBlock key={p.slug} post={p} lang={lang} as="h3" className={i === 2 ? 'md:max-lg:col-span-2' : undefined} />
+            ))}
+          </Shelf>
+        </Band>
+      </main>
+      <SiteFooter call={CALL[lang]} />
     </ThemeScope>
   )
 }
+
+const round = 'grid h-11 w-11 place-items-center rounded-full text-small font-semibold text-foreground/80 transition-colors hover:bg-foreground/[0.08] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
 
 /** Copy-link plus X and LinkedIn share intents, on the canonical site origin. The page's own
  *  origin would be the prerender server's while the snapshot is taken, and hydration keeps
  *  the attribute it finds, so a shared link would point at localhost. */
 function ShareRow({ title, lang }: { title: string; lang: Lang }) {
   const L = t(lang)
+  const { pathname } = useLocation()
   const [copied, setCopied] = useState(false)
-  const url = typeof window !== 'undefined' ? `https://a-identity.xyz${window.location.pathname}` : ''
+  const url = `https://a-identity.xyz${pathname}`
 
   const copy = async () => {
     try {
@@ -263,32 +236,15 @@ function ShareRow({ title, lang }: { title: string; lang: Lang }) {
   }
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="text-[11px] font-bold uppercase tracking-widest text-foreground/50">{L.share}</span>
-      <button
-        type="button"
-        onClick={copy}
-        aria-label={L.copyLink}
-        className="grid h-8 w-8 place-items-center rounded-full bg-foreground/5 text-foreground/60 transition-colors hover:bg-foreground/10"
-      >
-        {copied ? <Check size={14} className="text-emerald-600" /> : <Link2 size={14} />}
+    <div className="-mr-2 flex items-center gap-1">
+      <span className="mr-2 text-foreground/75">{L.share}</span>
+      <button type="button" onClick={copy} aria-label={L.copyLink} className={round}>
+        {copied ? <Check size={18} className="text-ok" aria-hidden="true" /> : <Link2 size={18} aria-hidden="true" />}
       </button>
-      <a
-        href={`https://x.com/intent/post?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={L.shareOnX}
-        className="grid h-8 w-8 place-items-center rounded-full bg-foreground/5 text-xs font-bold text-foreground/60 transition-colors hover:bg-foreground/10"
-      >
+      <a href={`https://x.com/intent/post?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer" aria-label={L.shareOnX} className={round}>
         X
       </a>
-      <a
-        href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={L.shareOnLinkedIn}
-        className="grid h-8 w-8 place-items-center rounded-full bg-foreground/5 text-xs font-bold text-foreground/60 transition-colors hover:bg-foreground/10"
-      >
+      <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer" aria-label={L.shareOnLinkedIn} className={round}>
         in
       </a>
     </div>

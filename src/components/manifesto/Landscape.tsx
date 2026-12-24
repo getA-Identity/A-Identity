@@ -1,73 +1,55 @@
 import { Fragment, type ReactNode } from 'react'
-import { motion } from 'framer-motion'
-import { reveal } from '../ui/section'
 import { cn } from '../../lib/utils'
 import { CHAINS } from '../../lib/chains'
-import { LANDSCAPE, ourRow, REVISED, SOURCES, type LandscapeGroup, type LandscapeRow } from './content'
+import { nth } from '../site/Band'
+import { LANDSCAPE, ourRow, SOURCES, SOURCES_READ, type LandscapeGroup } from './content'
 
 const COLUMNS = ['Approach', 'Who runs it', 'Identity model', 'Where limits live', 'Open or permissioned', 'Status, dated'] as const
-const FIELDS: readonly (keyof Pick<LandscapeRow, 'who' | 'identity' | 'limits' | 'access' | 'status'>)[] = [
-  'who',
-  'identity',
-  'limits',
-  'access',
-  'status',
-]
 
-function sourceId(n: number) {
-  return `manifesto-source-${n}`
-}
+const sourceId = (n: number) => `manifesto-source-${n}`
 
 /** Footnote marks after a cell, each one a jump to the numbered source. */
 function Refs({ refs }: { refs: readonly number[] }) {
   if (refs.length === 0) return null
   return (
-    <sup className="ml-1 whitespace-nowrap font-mono text-[10px] text-accent">
+    <span className="ml-1.5 whitespace-nowrap">
+      [
       {refs.map((n, i) => (
         <Fragment key={n}>
           {i > 0 && ', '}
-          <a href={`#${sourceId(n)}`} className="hover:underline">
+          <a href={`#${sourceId(n)}`} aria-label={`Source ${n}`} className="rounded font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             {n}
           </a>
         </Fragment>
       ))}
-    </sup>
+      ]
+    </span>
   )
 }
 
-function Cell({ children, ours }: { children: ReactNode; ours?: boolean }) {
-  return (
-    <td
-      className={cn(
-        'border-t border-border px-4 py-3.5 align-top text-[13px] leading-relaxed [overflow-wrap:anywhere]',
-        ours ? 'text-foreground/85' : 'text-foreground/70',
-      )}
-    >
-      {children}
-    </td>
-  )
-}
+const cell = 'border-t border-border px-4 py-4 align-top text-small'
+const Cell = ({ children }: { children: ReactNode }) => <td className={cn(cell, 'text-foreground/80')}>{children}</td>
 
-function Table({ groups }: { groups: readonly LandscapeGroup[] }) {
+/**
+ * A real table that scrolls inside its own frame where it does not fit. The first column stays
+ * in place, so a reader who is far to the right still knows whose row it is.
+ */
+function Table({ groups }: { groups: readonly Pick<LandscapeGroup, 'label' | 'rows'>[] }) {
   return (
-    <div className="hidden overflow-hidden rounded-2xl border border-border bg-card lg:block">
-      <table className="w-full table-fixed border-collapse">
+    <div role="region" aria-label="The full landscape table" tabIndex={0} className="overflow-x-auto rounded-panel bg-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+      <table className="w-full min-w-[1100px] table-fixed border-separate border-spacing-0">
         <colgroup>
-          <col className="w-[17%]" />
+          <col className="w-[164px]" />
+          <col className="w-[15.5%]" />
+          <col className="w-[20.5%]" />
           <col className="w-[15%]" />
-          <col className="w-[24%]" />
-          <col className="w-[16%]" />
-          <col className="w-[14%]" />
-          <col className="w-[14%]" />
+          <col className="w-[14.5%]" />
+          <col />
         </colgroup>
         <thead>
           <tr>
-            {COLUMNS.map((c) => (
-              <th
-                key={c}
-                scope="col"
-                className="px-4 py-3 text-left font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-foreground/45"
-              >
+            {COLUMNS.map((c, i) => (
+              <th key={c} scope="col" className={cn('px-4 py-4 text-left text-small font-medium text-foreground/75', i === 0 && 'sticky left-0 z-[1] bg-card')}>
                 {c}
               </th>
             ))}
@@ -77,27 +59,20 @@ function Table({ groups }: { groups: readonly LandscapeGroup[] }) {
           {groups.map((g) => (
             <Fragment key={g.label}>
               <tr>
-                <th
-                  colSpan={COLUMNS.length}
-                  scope="colgroup"
-                  className="border-t border-border bg-foreground/[0.03] px-4 py-2 text-left font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-accent"
-                >
-                  {g.label}
+                <th colSpan={COLUMNS.length} scope="colgroup" className="border-t border-border bg-foreground/[0.05] px-4 py-3 text-left text-body font-semibold">
+                  <span className="sticky left-4">{g.label}</span>
                 </th>
               </tr>
               {g.rows.map((r) => (
-                <tr key={r.name} className={r.ours ? 'bg-accent/[0.05]' : undefined}>
-                  <th
-                    scope="row"
-                    className="border-t border-border px-4 py-3.5 text-left align-top text-[13px] font-semibold leading-relaxed text-foreground [overflow-wrap:anywhere]"
-                  >
+                <tr key={r.name}>
+                  <th scope="row" className={cn(cell, 'sticky left-0 z-[1] bg-card text-left font-semibold')}>
                     {r.name}
                   </th>
-                  <Cell ours={r.ours}>{r.who}</Cell>
-                  <Cell ours={r.ours}>{r.identity}</Cell>
-                  <Cell ours={r.ours}>{r.limits}</Cell>
-                  <Cell ours={r.ours}>{r.access}</Cell>
-                  <Cell ours={r.ours}>
+                  <Cell>{r.who}</Cell>
+                  <Cell>{r.identity}</Cell>
+                  <Cell>{r.limits}</Cell>
+                  <Cell>{r.access}</Cell>
+                  <Cell>
                     {r.status}
                     <Refs refs={r.refs} />
                   </Cell>
@@ -111,74 +86,18 @@ function Table({ groups }: { groups: readonly LandscapeGroup[] }) {
   )
 }
 
-const FIELD_LABEL: Record<(typeof FIELDS)[number], string> = {
-  who: 'Who runs it',
-  identity: 'Identity model',
-  limits: 'Where limits live',
-  access: 'Open or permissioned',
-  status: 'Status, dated',
-}
-
-function Cards({ groups }: { groups: readonly LandscapeGroup[] }) {
-  return (
-    <div className="flex flex-col gap-8 lg:hidden">
-      {groups.map((g) => (
-        <div key={g.label}>
-          <div className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-accent">{g.label}</div>
-          <ul className="mt-3 flex flex-col gap-3">
-            {g.rows.map((r) => (
-              <li
-                key={r.name}
-                className={cn(
-                  'rounded-2xl border p-4 sm:p-5',
-                  r.ours ? 'border-accent/40 bg-accent/[0.05]' : 'border-border bg-card',
-                )}
-              >
-                <div className="text-base font-bold tracking-tight text-foreground" style={{ fontFamily: 'var(--font-heading)' }}>
-                  {r.name}
-                </div>
-                <dl className="mt-3 grid grid-cols-[92px_1fr] gap-x-3 gap-y-2 text-[13px] leading-relaxed sm:grid-cols-[120px_1fr]">
-                  {FIELDS.map((f) => (
-                    <Fragment key={f}>
-                      <dt className="pt-0.5 font-mono text-[10px] uppercase leading-snug tracking-[0.12em] text-foreground/45">
-                        {FIELD_LABEL[f]}
-                      </dt>
-                      <dd className="text-foreground/75 [overflow-wrap:anywhere]">
-                        {r[f]}
-                        {f === 'status' && <Refs refs={r.refs} />}
-                      </dd>
-                    </Fragment>
-                  ))}
-                </dl>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 function Sources() {
   return (
-    <div className="mt-10">
-      <div className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-foreground/45">Sources</div>
-      <p className="mt-2 max-w-[760px] text-[13px] leading-relaxed text-foreground/55">
-        Each row cites what we read, by number. Every page below was read on {REVISED}; the date after a
-        title is the date the source itself carries.
-      </p>
-      <ol className="mt-4 grid gap-x-8 gap-y-2 text-[12.5px] leading-relaxed text-foreground/60 md:grid-cols-2">
+    <div>
+      <h3 className="text-title font-semibold text-foreground">Sources</h3>
+      <p className="mt-2 max-w-[62ch]">Each row cites what we read, by number. Every page below was read on {SOURCES_READ}; the date after a title is the date the source itself carries.</p>
+      <ol className="mt-5 grid gap-x-12 gap-y-3 text-small md:grid-cols-2">
         {SOURCES.map((s, i) => (
-          <li key={s.href} id={sourceId(i + 1)} className="flex gap-2 scroll-mt-24 [overflow-wrap:anywhere]">
-            <span className="shrink-0 font-mono text-accent">{String(i + 1).padStart(2, '0')}</span>
-            <span>
+          <li key={s.href} id={sourceId(i + 1)} className="flex gap-3 rounded target:bg-accent/10">
+            <span className="w-6 shrink-0 text-right tabular-nums text-foreground/75">{i + 1}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">
               {s.org},{' '}
-              <a
-                href={s.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-foreground/80 underline decoration-foreground/20 underline-offset-4 transition-colors hover:text-foreground"
-              >
+              <a href={s.href} target="_blank" rel="noopener noreferrer" className="text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-current">
                 {s.title}
               </a>
               {s.date ? `, ${s.date}` : ''}.
@@ -191,22 +110,55 @@ function Sources() {
 }
 
 /**
- * The landscape as of REVISED: every approach we could verify against a dated source,
- * grouped by the kind of answer it gives, with our own row last and stated in the same
- * terms. The chain counts in that row come from the generated registry mirror, so they
- * move when the registry does rather than when someone remembers to edit this file.
+ * Who else works on the question, in one look: what each group works on and who is in it. The
+ * table with what each approach does about identity and limits is LandscapeTable, which stands
+ * behind the page's fold for developers.
  */
 export function Landscape() {
+  return (
+    <>
+      <dl>
+        {LANDSCAPE.map((g, n) => (
+          <div key={g.label} className="grid-12 relative !gap-y-4 py-7 lg:py-8">
+            <span aria-hidden="true" className="draw-line absolute inset-x-0 top-0 h-px bg-border" style={nth(n)} />
+            <dt className="lg:col-span-4">
+              <span className="block text-title font-semibold">{g.plain.label}</span>
+              <span className="mt-2 block max-w-[34ch] text-body text-foreground/75">{g.plain.what}</span>
+            </dt>
+            <dd className="lg:col-span-8">
+              <ul className="flex flex-wrap gap-3">
+                {g.rows.map((r, i) => (
+                  <li key={r.name} className="rise rounded-card bg-card px-5 py-3 text-body font-medium" style={nth(i)}>
+                    {r.short}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="grid-12 relative pt-8">
+        <span aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-border" />
+        <p className="text-lead lg:col-span-8 lg:col-start-5">
+          What we add is the question before the payment: who gets the money? We build on the open standards in this list and do not replace them.
+        </p>
+      </div>
+    </>
+  )
+}
+
+/** Every approach with a dated source, our own row last in the same terms. The counts in that row
+ *  come from the generated registry mirror, so they move when the registry does. */
+export function LandscapeTable() {
   const counts = {
     live: CHAINS.filter((c) => c.status === 'live').length,
     beta: CHAINS.filter((c) => c.status === 'beta').length,
   }
-  const groups: readonly LandscapeGroup[] = [...LANDSCAPE, { label: 'This project', rows: [ourRow(counts)] }]
+  const groups: readonly Pick<LandscapeGroup, 'label' | 'rows'>[] = [...LANDSCAPE, { label: 'This project', rows: [ourRow(counts)] }]
   return (
-    <motion.div {...reveal} className="mt-10">
+    <div className="grid gap-12">
       <Table groups={groups} />
-      <Cards groups={groups} />
       <Sources />
-    </motion.div>
+    </div>
   )
 }

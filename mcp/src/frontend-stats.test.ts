@@ -38,6 +38,8 @@ test('the landing proof block quotes the settlement count and the test count the
     stats.includes(String(SETTLEMENTS.length)),
     `LiveProof quotes ${stats.join(', ')}; the X Layer ledger has ${SETTLEMENTS.length} settlements`,
   )
+  // The line that opens the list says how long it is before the list has been read.
+  assert.match(repo('src/components/sections/SettlementTicker.tsx'), new RegExp(`\\nconst TOTAL = ${SETTLEMENTS.length}\\n`))
   // The test count is the one asp/proof.ts already publishes, so read it from there rather
   // than counting again and inventing a second source of truth for the same number.
   const proof = repo('mcp/src/asp/proof.ts')
@@ -66,6 +68,11 @@ test('no landing surface calls a scripted illustration a live read', () => {
   // ledger carrying an animated live-pulse dot. Both read as a feed to anybody scanning.
   const surfaces = [
     'src/components/sections/VerifyPayFlow.tsx',
+    // The scene on the first screen plays made-up payments through the check, and the use-case
+    // pages play their own.
+    'src/components/site/GateScene.tsx',
+    'src/components/landing/Hero.tsx',
+    'src/components/product/StoryGate.tsx',
   ]
   for (const file of surfaces) {
     const text = repo(file)

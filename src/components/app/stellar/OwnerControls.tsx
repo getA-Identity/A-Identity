@@ -7,8 +7,9 @@
  * not run the first contract version, and the real-money box must be ticked. The signing
  * code checks that box again on its own (vault.ts), so no mainnet control signs without it.
  *
- * When our backend cannot prepare calls (no session, or it is not reachable), the freeze is
- * still offered: built here, signed by the wallet, sent straight to a public RPC.
+ * When our backend cannot prepare calls (no session), two things are still offered, because
+ * neither needs it: a freeze and a deposit, built here, signed by the wallet and sent straight
+ * to a public RPC.
  *
  * Each action is prepared by the backend, signed by the wallet as a whole transaction whose
  * source is the owner account (so the owner pays the fee and no separate auth entry exists),
@@ -22,6 +23,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Loader2, LogIn } from 'lucide-react'
 import { useLiveField } from '../arc/useLiveField'
+import { DEPOSIT, FREEZE_DIRECT, REAL_MONEY_OWNER } from '../../../lib/stellar/owner-copy'
 import { ownerAction, STEP_LABEL } from '../../../lib/stellar/vault'
 import { vaultBuildFor } from '../../../lib/stellar/vault-direct'
 import { parseAmount, type VaultRead } from '../../../lib/stellar/vault-read'
@@ -31,7 +33,10 @@ import FailureNotice from './FailureNotice'
 import FreezeButton from './FreezeButton'
 import type { Receipt } from './TxReceipt'
 import WithdrawFlow from './WithdrawFlow'
-import { Mono } from './bits'
+import { Button } from '../../ui/button'
+import { Action, ActionList } from './Action'
+import { Mono, OpenMark } from './bits'
+import { INPUT, LABEL, NOTE, SAY, SUMMARY, TICK, TICK_BOX } from './look'
 import { useOwnerSession } from './useOwnerSession'
 import { receiptOf, useOwnerRun } from './useOwnerRun'
 
@@ -56,28 +61,29 @@ export default function OwnerControls({
   // what stands between the owner and a withdrawal. On testnet the backend builds the calls
   // and only does that for a signed-in session.
   const needsSession = !vault.realMoney
+  const sym = vault.tokenSymbol || 'USDC'
+  const addMoney = (
+    <Action title={`Add ${sym}`} about={DEPOSIT.about(sym)}>
+      <DepositForm vault={vault} depositor={signer.address} onReceipt={onReceipt} held={pending} />
+    </Action>
+  )
 
   const signInButton = (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={() => void session.signIn()}
-        disabled={session.signingIn}
-        className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-      >
-        {session.signingIn ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <LogIn size={12} aria-hidden="true" />}
+    <span className="mt-2 flex flex-wrap items-center gap-3">
+      <Button onClick={() => void session.signIn()} disabled={session.signingIn}>
+        {session.signingIn ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <LogIn size={16} aria-hidden="true" />}
         {session.signingIn ? 'Waiting for your wallet...' : 'Sign in with this wallet'}
-      </button>
-      {session.error && <span className="text-xs font-semibold text-danger">{session.error}</span>}
+      </Button>
+      {session.error && <span className="text-small font-medium text-danger">{session.error}</span>}
     </span>
   )
 
   if (needsSession && session.cover === 'checking')
-    return <p className="text-sm text-foreground/65">Checking whether your session can prepare calls for this account...</p>
+    return <p className={SAY}>Checking whether you are signed in with this wallet...</p>
 
   if (needsSession && session.cover !== 'covered')
     return (
-      <div className="space-y-2">
+      <div className="space-y-4">
         <FailureNotice
           failure={{ code: 'no_session', message: '' }}
           owner={vault.owner}
@@ -85,19 +91,14 @@ export default function OwnerControls({
           signIn={signInButton}
         />
         {session.cover === 'other-account' && (
-          <p className="text-xs text-foreground/65">
+          <p className={SAY}>
             You are signed in as {session.sessionAddress ? <Mono>{session.sessionAddress}</Mono> : 'another account'}, which is not this
             wallet and does not have it linked. Signing in with this wallet replaces that session. To keep it instead, link this wallet
             from your Profile page.
           </p>
         )}
-        <section aria-label="Freeze without our backend" className="rounded-xl border border-border bg-background/60 p-4">
-          <h4 className="text-sm font-semibold text-foreground">Freeze without our backend</h4>
-          <p className="mt-1 text-xs text-foreground/65">
-            A freeze does not need a session or our server: the call is built in this browser, your wallet signs it, and it goes straight
-            to a public Stellar RPC.
-          </p>
-          <div className="mt-2">
+        <ActionList>
+          <Action title={FREEZE_DIRECT.title} about={FREEZE_DIRECT.about}>
             <FreezeButton
               network={vault.network}
               contract={vault.contract}
@@ -107,22 +108,24 @@ export default function OwnerControls({
               held={pending}
               transport="direct"
             />
-          </div>
-        </section>
-        <DepositForm vault={vault} depositor={signer.address} onReceipt={onReceipt} held={pending} />
+          </Action>
+          {addMoney}
+        </ActionList>
       </div>
     )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {pending && (
-        <p className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
-          A transaction is still pending. The controls come back once it lands or fails, so nothing is signed twice.
+        <p className={NOTE.careful}>
+          Your last step is still on its way. The controls come back once it arrives or fails, so nothing is signed twice.
         </p>
       )}
-      <section aria-label="Freeze" className="rounded-xl border border-border bg-background/60 p-4">
-        <h4 className="text-sm font-semibold text-foreground">Freeze</h4>
-        <div className="mt-2">
+      <p className="max-w-[70ch] text-body text-foreground/80">
+        You sign each step in your own wallet. The network fee is a small amount of XLM, and your wallet shows it before you sign anything.
+      </p>
+      <ActionList>
+        <Action title="Freeze" about="Stops every payment by the agent, or lets the limits decide again. The money stays in the vault.">
           <FreezeButton
             network={vault.network}
             contract={vault.contract}
@@ -132,12 +135,9 @@ export default function OwnerControls({
             signIn={signInButton}
             held={pending}
           />
-        </div>
-      </section>
-
-      <section aria-label="Withdraw" className="rounded-xl border border-border bg-background/60 p-4">
-        <h4 className="text-sm font-semibold text-foreground">Withdraw {vault.tokenSymbol || 'USDC'} to an account</h4>
-        <div className="mt-2">
+        </Action>
+        {addMoney}
+        <Action title={`Withdraw ${sym}`} about={`Sends ${sym} out of the vault, to your account or to an address you type.`}>
           <WithdrawFlow
             network={vault.network}
             contract={vault.contract}
@@ -149,12 +149,9 @@ export default function OwnerControls({
             signIn={signInButton}
             held={pending}
           />
-        </div>
-      </section>
-
-      <DepositForm vault={vault} depositor={signer.address} onReceipt={onReceipt} held={pending} />
-
-      <PolicyForm vault={vault} onReceipt={onReceipt} signIn={signInButton} held={pending} />
+        </Action>
+        <PolicyForm vault={vault} onReceipt={onReceipt} signIn={signInButton} held={pending} />
+      </ActionList>
     </div>
   )
 }
@@ -196,14 +193,14 @@ function PolicyForm({
       return
     }
     if (c === 0n || a === 0n) {
-      setInvalid('A limit of 0 means NO LIMIT in this contract, not no spending, so this page refuses it. Set both above 0. To stop the agent, freeze the vault.')
+      setInvalid('A limit of 0 means NO LIMIT in this vault, not no spending, so this page refuses it. Set both above 0. To stop the agent, freeze the vault.')
       return
     }
     if (limits) {
       const maxCap = parseAmount(limits.dailyCap, vault.decimals)
       const maxPay = parseAmount(limits.perPayment, vault.decimals)
       if (maxCap === null || maxPay === null || c > maxCap || a > maxPay) {
-        setInvalid(`On mainnet this page sets at most ${limits.dailyCap} ${sym} a day and ${limits.perPayment} ${sym} a payment.`)
+        setInvalid(REAL_MONEY_OWNER.limits(limits.dailyCap, limits.perPayment, sym))
         return
       }
     }
@@ -217,7 +214,7 @@ function PolicyForm({
         args: { dailyCapUsd: Number(cap.trim()), autoApproveUsd: Number(ceiling.trim()), allowlistEnabled: allowlist },
         onStep,
       })
-      onReceipt(receiptOf('Policy change', vault.network, r))
+      onReceipt(receiptOf('Change of the limits', vault.network, r))
       clearCap()
       clearCeiling()
       clearAllowlist()
@@ -226,76 +223,68 @@ function PolicyForm({
   }
 
   return (
-    <details className="rounded-xl border border-border bg-background/60 p-4">
-      <summary className="cursor-pointer text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        Change the policy (daily cap, per-payment ceiling, allowlist)
+    <details className="group py-4 last:pb-0">
+      <summary className={SUMMARY}>
+        Change the limits and the approved list
+        <OpenMark />
       </summary>
-      <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-3 sm:items-end">
+      <form onSubmit={submit} className="grid gap-x-5 gap-y-5 pb-4 pt-3 xl:grid-cols-3 xl:items-end">
         <div>
-          <label htmlFor={`cap-${id}`} className="text-[11px] font-semibold text-foreground/65">
-            Daily cap ({sym}, above 0)
+          <label htmlFor={`cap-${id}`} className={LABEL}>
+            Daily limit ({sym}, above 0)
           </label>
           <input
             id={`cap-${id}`}
             inputMode="decimal"
             value={cap}
             onChange={(e) => setCap(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring"
+            className={INPUT}
           />
         </div>
         <div>
-          <label htmlFor={`ceiling-${id}`} className="text-[11px] font-semibold text-foreground/65">
-            Largest auto-approved payment ({sym}, above 0)
+          <label htmlFor={`ceiling-${id}`} className={LABEL}>
+            Largest payment without you ({sym}, above 0)
           </label>
           <input
             id={`ceiling-${id}`}
             inputMode="decimal"
             value={ceiling}
             onChange={(e) => setCeiling(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring"
+            className={INPUT}
           />
         </div>
-        <label className="flex items-center gap-2 text-sm text-foreground">
-          <input type="checkbox" checked={allowlist} onChange={(e) => setAllowlist(e.target.checked)} className="h-4 w-4 accent-accent" />
-          Enforce the allowlist
+        <label className={`${TICK} min-h-[52px] items-center`}>
+          <input type="checkbox" checked={allowlist} onChange={(e) => setAllowlist(e.target.checked)} className={`${TICK_BOX} mt-0`} />
+          Pay only receivers on the approved list
         </label>
         {!allowlist && vault.allowlistEnabled && (
-          <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85 sm:col-span-3">
-            This turns the allowlist off: the agent key can then pay any address, within the cap and the ceiling. The list itself stays on the
-            contract, so turning it on again brings the same payees back.
+          <p className={`${NOTE.careful} xl:col-span-3`}>
+            This turns the approved list off: the agent can then pay anyone, within the two limits. The list itself stays in the vault, so
+            turning it on again brings the same receivers back.
           </p>
         )}
-        {limits && (
-          <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85 sm:col-span-3">
-            Mainnet, real money: this page sets a daily cap of at most {limits.dailyCap} {sym} and a single payment of at most{' '}
-            {limits.perPayment} {sym}.
-          </p>
-        )}
-        <p className="text-xs text-foreground/75 sm:col-span-3">
-          The day resets at 00:00 UTC. Around that reset up to twice the cap can go within seconds, so set it to half the most you would accept
-          losing quickly. Lowering it does not undo what was already spent today, and the new cap applies again after 00:00 UTC. To stop the
-          agent now, freeze the vault. A payment you send as the owner (owner_pay) counts toward the agent's day and can stop the agent until
-          00:00 UTC, unless you raise the cap. A withdrawal does not count.
+        {limits && <p className={`${NOTE.careful} xl:col-span-3`}>{REAL_MONEY_OWNER.limits(limits.dailyCap, limits.perPayment, sym)}</p>}
+        <p className="max-w-[75ch] text-small text-foreground/75 xl:col-span-3">
+          The day resets at 00:00 UTC. Around that reset up to twice the cap can go within seconds, so set the daily limit to half the most
+          you would accept losing quickly. Lowering it does not undo what was already spent today, and the new one applies again after 00:00
+          UTC. To stop the agent now, freeze the vault. A payment you send as the owner counts toward the agent's day and can stop the agent
+          until 00:00 UTC, unless you raise the daily limit. A withdrawal does not count.
         </p>
-        <div className="sm:col-span-3">
-          <button
-            type="submit"
-            disabled={busy !== null || held}
-            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          >
-            {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-            {busy ? `${step ? STEP_LABEL[step] : 'Working'}...` : 'Set the policy'}
-          </button>
-          <span className="ml-2 text-xs text-foreground/60">Your wallet prompt shows the call and the fee before anything is signed.</span>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 xl:col-span-3">
+          <Button type="submit" variant="inverse" disabled={busy !== null || held}>
+            {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+            {busy ? `${step ? STEP_LABEL[step] : 'Working'}...` : 'Save the limits'}
+          </Button>
+          <span className="text-small text-foreground/75">Your wallet shows the change and the fee before anything is signed.</span>
         </div>
       </form>
       {invalid && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-danger">
+        <p role="alert" className="pb-3 text-small font-medium text-danger">
           {invalid}
         </p>
       )}
       {failure && (
-        <div className="mt-3">
+        <div className="pb-4">
           <FailureNotice failure={failure} owner={vault.owner} network={vault.network} signIn={signIn} />
         </div>
       )}

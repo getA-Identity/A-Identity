@@ -1,47 +1,39 @@
-import { useEffect, useRef, useState } from 'react'
-import { motion, useAnimationFrame, useReducedMotion } from 'framer-motion'
-import { ArrowUpRight } from 'lucide-react'
 import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
-import ChainLogo from '../app/ChainLogo'
-import { EASE_OUT_EXPO } from '../../lib/brand'
 
 /**
- * The ERC-8004 identities we hold on the chains in our registry, as a slowly turning
- * ring of poster cards: one card per agent, counted from the list below.
+ * The agents A-Identity holds today, with the words the site uses for each. This file is only the
+ * list; site/AgentCards.tsx turns it into the cards on the home page and on /proof.
  *
- * Only agents A-Identity holds today. Two agents A-Identity registered (Base
- * #73232 and Arbitrum One #1259) are still held by the former operating wallet,
- * an address A-Identity retired on 2026-11-11 because someone else holds its key,
- * so they are not ours any more and have no card here; the proof pages list them
- * as former agents. Arc testnet #849980 and Robinhood Chain testnet #0 were held
- * by it too until 2026-11-17, when they moved to the founder's wallet, so they
- * are ours again and have their cards back.
+ * Two agents A-Identity registered (Base #73232 and Arbitrum One #1259) are still held by the
+ * former operating wallet, an address A-Identity retired on 2026-11-11 because someone else holds
+ * its key, so they are not ours any more and have no card; the proof pages list them as former
+ * agents. Arc testnet #849980 and Robinhood Chain testnet #0 were held by it too until
+ * 2026-11-17, when they moved to the founder's wallet, so they are ours again and are in the list.
  *
- * Each card is a real two-sided object. The front is the poster: the chain's
- * brand color as a flat ground (no gradients), the official mark on its
- * ChainLogo disc, type flipping between ink and white by ground luminance.
- * Clicking turns the card over IN PLACE, like a page, and the back carries
- * the agent's story: mission, owner, registry, registration tx, reputation
- * anchor, every address linking out through the explorer derived from the
- * generated chain registry. Cards passing the rear of the ring show their
- * backs naturally, the way a real carousel of cards would.
- *
- * The agent list is a hand-typed mirror of public/.well-known/agent-card.json
- * `registrations` plus mcp/src/chains/provenance.ts, with owners as ownerOf read live
- * between 2026-11-10 and 2026-11-17, after the moves of those days took five agents to a
- * wallet a person holds; nothing here is invented.
+ * The list is a hand-typed mirror of public/.well-known/agent-card.json `registrations` plus
+ * mcp/src/chains/provenance.ts, with owners as ownerOf read live between 2026-11-10 and
+ * 2026-11-17, after the moves of those days took five agents to a wallet a person holds; nothing
+ * here is invented. chains/retired.test.ts holds the list to both of them.
  */
 
-type OnchainAgent = {
+export type OnchainAgent = {
   chain: ChainId
   tokenId: string
   owner: string
+  /** The receipt of the registration, and its day (UTC). */
   tx: string
+  registered: string
+  /** The front of the card: what this agent is for, in one line. */
   note: string
+  /** The back of the card: what it does, in two short sentences at most. */
+  does: string
+  /** The whole story in plain words, under the row. No date and no warning may be missing here. */
   mission: string
+  /** What only a developer needs: the exact names for what the story says in plain words. */
+  technical: string
   /**
-   * The reputation anchor our oracle validator wrote for this agent. With `revoked` the validator took
-   * it back (revokeFeedback), so the card shows the revocation and links it, never the score.
+   * The score our oracle validator wrote for this agent. With `revoked` the validator took it back
+   * (revokeFeedback), so the card says so and links that receipt, and never shows it as a score.
    */
   anchor?: { score: number; tx: string; revoked?: { on: string; tx: string } }
 }
@@ -51,15 +43,18 @@ type OnchainAgent = {
 // Arc testnet #849980 and Robinhood Chain testnet #0 followed from the former operating wallet on 2026-11-17.
 const OWNER_FOUNDER = '0xCB8824ffAF30687E36374C08eC52298b62871bdf'
 
-const OUR_AGENTS: OnchainAgent[] = [
+export const OUR_AGENTS: OnchainAgent[] = [
   {
     chain: 'arc-mainnet',
     tokenId: '0',
     owner: OWNER_FOUNDER,
     tx: '0x1d9f57113cee71e6a0aa73d0905d02f88a08877489c05828e604db2a48412844',
-    note: "The registry's first mint, on the day Arc Mainnet opened.",
+    registered: '2026-09-16',
+    note: 'Stands behind our paid checks on Arc.',
+    does: 'Our paid checks on Arc run under this ID. It is the first number the list there gave out.',
     mission:
-      'The identity behind the Arc Mainnet rails, where paid trust checks have settled in USDC through Circle Gateway nanopayments and our own EIP-3009 facilitator since the day Arc Mainnet opened, 2026-09-16. Token #0 is the first mint this registry recorded. It moved to the founder\'s wallet on 2026-11-11.',
+      "Our paid checks on Arc run under this ID. They have been paid in USDC since the day Arc opened for real money, 2026-09-16, through Circle and through our own payment service. Number 0 is the first one the public list on Arc ever gave out. It moved to our founder's wallet on 2026-11-11.",
+    technical: 'Arc Mainnet, eip155:5042. Paid over x402 through Circle Gateway nanopayments and our own EIP-3009 facilitator.',
     anchor: { score: 60, tx: '0xbc70c4ce2ded14e17809d6cdcb2d365f85b4fe22e77957890bf1dac3bf1ecee9' },
   },
   {
@@ -67,9 +62,12 @@ const OUR_AGENTS: OnchainAgent[] = [
     tokenId: '849980',
     owner: OWNER_FOUNDER,
     tx: '0x506b125f3a0481667e3a00dcb86f48cbcaa35c643af963365e9389b06a8f8e54',
-    note: 'Meridian, with the founder since 2026-11-17.',
+    registered: '2026-07-10',
+    note: 'Meridian, our showcase research agent.',
+    does: 'A research agent we made as a showcase. Its name is Meridian.',
     mission:
-      'Meridian, the phase-1 showcase research agent, registered on 2026-07-10. It moved to the founder\'s wallet on 2026-11-17 from an address A-Identity retired, and the move cleared its agent wallet, so its 2026-07-10 KYA attestation is about a wallet it no longer declares. The same day our oracle revoked the first reputation anchor it ever wrote, 542/1000 from 2026-07-22, so no anchor of ours stands for it now.',
+      "Meridian, the research agent we made as a showcase, was registered on 2026-07-10. It moved to our founder's wallet on 2026-11-17 from an address we gave up. The move cleared the wallet the agent had named as its own, so its identity check of 2026-07-10 is about a wallet it no longer names. The same day we took back the first score we ever gave, 542 of 1000 from 2026-07-22. No score of ours stands in public for it now. The score you see when you look it up is worked out live from our own record.",
+    technical: 'Arc testnet, eip155:5042002. The identity check is the KYA attestation in the ValidationRegistry; the score was revoked with revokeFeedback.',
     anchor: {
       score: 542,
       tx: '0x3f5429819347fb0f75e66ee1416fc2c9ad3dade8fb1bf8dac1b9d2606de92a8c',
@@ -81,9 +79,13 @@ const OUR_AGENTS: OnchainAgent[] = [
     tokenId: '0',
     owner: OWNER_FOUNDER,
     tx: '0x602ce85ad044836b39918311a3031dcd689e4be0d23aed9ed0ac9227d46ec79e',
-    note: "The registry's first mint, and it is ours.",
+    // The time of block 34617892, which holds the receipt: 14:57:38 UTC.
+    registered: '2026-08-12',
+    note: 'Stands behind our paid checks here.',
+    does: 'Our paid checks here run under this ID. It is the first number the list there gave out.',
     mission:
-      'The identity behind the Robinhood Chain x402 rail, settling USDG through our own facilitator. Token #0 is the first mint this mainnet registry ever recorded.',
+      'Our paid checks on this network run under this ID. They are paid in USDG, a digital dollar, through our own payment service. It is the first number the public list there ever gave out.',
+    technical: 'Robinhood Chain mainnet, eip155:4663. Paid over x402 through our own facilitator.',
     anchor: { score: 60, tx: '0xe11d5d0f46a9b08b8fe6c623ad0f35e898a3c2db67937377083253fe6b260979' },
   },
   {
@@ -91,302 +93,36 @@ const OUR_AGENTS: OnchainAgent[] = [
     tokenId: '9759',
     owner: OWNER_FOUNDER,
     tx: '0x0a821026621e5b35ff5602f81348b276b0d0f1b61a3892365658295fc5bcb22e',
-    note: 'The identity behind the Celo x402 rail.',
+    registered: '2026-08-09',
+    note: 'Stands behind our paid checks on Celo.',
+    does: 'Our paid checks on Celo run under this ID, through the payment service Celo runs.',
     mission:
-      'The identity behind the Celo x402 rail, where payments settle in USDC through the first-party facilitator Celo runs. Owned by the wallet that receives those payments. It moved on 2026-11-11 from 0xF43F...742D, an address A-Identity retired that day. That address is not A-Identity\'s, and A-Identity does not vouch for it: never pay or fund it.',
+      'Our paid checks on Celo run under this ID. They are paid in USDC through the payment service Celo itself runs, and the wallet that receives those payments also holds the ID. It moved on 2026-11-11 from 0xF43F...742D, an address we gave up that day. That address is not ours and we do not vouch for it: never pay it and never send it money.',
+    technical: 'Celo, eip155:42220. Paid over x402 through the first-party facilitator Celo runs.',
   },
   {
     chain: 'rhchain-testnet',
     tokenId: '0',
     owner: OWNER_FOUNDER,
     tx: '0x20918ec68186bd4aaee7c36d33d0383f1bc6a2bc921e72e3b812d034da5212fd',
-    note: 'Full registry family, rehearsed first.',
+    registered: '2026-08-11',
+    note: 'Where we practised before we used real money.',
+    does: 'Here we practised the whole setup with test money before we used real money.',
     mission:
-      'The rehearsal identity, on the only network besides Arc testnet where we wire all three ERC-8004 registries, where the deploy path was rehearsed with test money first. It moved to the founder\'s wallet on 2026-11-17 from an address A-Identity retired.',
+      "The rehearsal: we practised the whole setup here with test money first. Besides Arc's test network this is the only place where we connect all three public lists: who an agent is, how it is rated and who checked it. It moved to our founder's wallet on 2026-11-17 from an address we gave up.",
+    technical: 'Robinhood Chain testnet, eip155:46630. The three lists are the ERC-8004 identity, reputation and validation registries.',
   },
 ]
 
-/** How many networks the ring's agents are on, counted rather than typed. */
-const NETWORK_COUNT = new Set(OUR_AGENTS.map((a) => a.chain)).size
+export const keyOf = (a: OnchainAgent) => `${a.chain}-${a.tokenId}`
 
-const keyOf = (a: OnchainAgent) => `${a.chain}-${a.tokenId}`
-
-/** Type on a brand-color ground: ink on the two near-white brands, white otherwise. */
-function inkOn(hex: string): string {
-  const n = parseInt(hex.replace('#', ''), 16)
-  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
-  return lum > 0.62 ? 'rgba(15,23,42,0.9)' : 'rgba(255,255,255,0.95)'
+/** The network's own public record of an address or a receipt. */
+export function recordOf(a: OnchainAgent, kind: 'address' | 'tx', value: string): string {
+  return `${CHAIN_BY_ID[a.chain].explorer}/${kind}/${value}`
 }
 
-const short = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`
-
-function FactRow({ label, value, href }: { label: string; value: string; href?: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2 py-1.5">
-      <span className="text-[10px] text-foreground/70">{label}</span>
-      {href ? (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-0.5 font-mono text-[10px] font-semibold text-accent hover:underline"
-        >
-          {value} <ArrowUpRight size={9} />
-        </a>
-      ) : (
-        <span className="text-right font-mono text-[10px] text-foreground/75">{value}</span>
-      )}
-    </div>
-  )
-}
-
-/** A two-sided poster card that flips in place. Front: the brand-color poster.
- *  Back: the agent's story and its on-chain facts. */
-function AgentCard({
-  agent,
-  index,
-  flipped,
-  onToggle,
-  className,
-}: {
-  agent: OnchainAgent
-  index: number
-  flipped: boolean
-  onToggle: (key: string) => void
-  className?: string
-}) {
-  const chain = CHAIN_BY_ID[agent.chain]
-  const ink = inkOn(chain.color)
-  const explorer = chain.explorer
-  return (
-    <button
-      type="button"
-      onClick={() => onToggle(keyOf(agent))}
-      aria-pressed={flipped}
-      className={'relative h-[330px] w-[235px] shrink-0 cursor-pointer text-left ' + (className ?? '')}
-      style={{ perspective: '1100px' }}
-    >
-      <motion.div
-        className="relative h-full w-full"
-        style={{ transformStyle: 'preserve-3d' }}
-        animate={{ rotateY: flipped ? 180 : 0 }}
-        transition={{ duration: 0.7, ease: EASE_OUT_EXPO }}
-      >
-        {/* FRONT: the poster */}
-        <div
-          className="absolute inset-0 flex flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-xl transition hover:border-accent/50"
-          style={{ backfaceVisibility: 'hidden' }}
-        >
-          <div className="relative h-[62%] w-full overflow-hidden border-b border-border" style={{ background: chain.color }}>
-            <ChainLogo
-              id={agent.chain}
-              size={104}
-              className="pointer-events-none absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 shadow-lg"
-            />
-            <div className="flex items-start justify-between p-4" style={{ color: ink }}>
-              <div className="text-[11px] font-semibold uppercase leading-tight tracking-[0.08em]">
-                A-Identity
-                <br />
-                Agents &copy;
-              </div>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.14em]">
-                {chain.testnet ? 'testnet' : 'mainnet'}
-              </div>
-            </div>
-            <div className="absolute bottom-3 left-4 right-4 flex items-baseline justify-between" style={{ color: ink }}>
-              <span className="text-[13px] font-semibold">{chain.shortName}</span>
-              <span className="font-mono text-[13px] font-bold tracking-tight">#{agent.tokenId}</span>
-            </div>
-          </div>
-          <div className="flex h-[38%] w-full flex-col justify-between bg-card p-4">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-[11px] leading-snug text-foreground/65">{agent.note}</p>
-              <span className="shrink-0 font-mono text-[10px] text-foreground/60">
-                [{index + 1}/{OUR_AGENTS.length}]
-              </span>
-            </div>
-            <div className="flex items-end justify-between">
-              <ChainLogo id={agent.chain} size={22} />
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent">
-                turn over <ArrowUpRight size={11} />
-              </span>
-            </div>
-          </div>
-        </div>
-        {/* BACK: the story */}
-        <div
-          className="absolute inset-0 flex flex-col overflow-hidden rounded-[20px] border border-border bg-card shadow-xl"
-          style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
-        >
-          <div className="h-1.5 w-full shrink-0" style={{ background: chain.color }} />
-          <div className="flex min-h-0 flex-1 flex-col p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[12px] font-semibold text-foreground">{chain.shortName}</span>
-              <span className="font-mono text-[11px] font-bold text-foreground/70">#{agent.tokenId}</span>
-            </div>
-            <p className="mt-2 overflow-y-auto text-[11px] leading-snug text-foreground/75">{agent.mission}</p>
-            <div className="mt-auto divide-y divide-border border-t border-border pt-1">
-              <FactRow label="Owner" value={short(agent.owner)} href={explorer ? `${explorer}/address/${agent.owner}` : undefined} />
-              <FactRow label="Mint tx" value={short(agent.tx)} href={explorer ? `${explorer}/tx/${agent.tx}` : undefined} />
-              {agent.anchor?.revoked ? (
-                <FactRow
-                  label="Anchor"
-                  value={`revoked ${agent.anchor.revoked.on}`}
-                  href={explorer ? `${explorer}/tx/${agent.anchor.revoked.tx}` : undefined}
-                />
-              ) : agent.anchor ? (
-                <FactRow
-                  label="Anchor"
-                  value={`${agent.anchor.score}/1000`}
-                  href={explorer ? `${explorer}/tx/${agent.anchor.tx}` : undefined}
-                />
-              ) : (
-                <FactRow label="Anchor" value="none yet" />
-              )}
-              <FactRow label="Network" value={chain.caip2} />
-            </div>
-            <div className="mt-2 text-right text-[10px] font-semibold text-accent">turn back</div>
-          </div>
-        </div>
-      </motion.div>
-    </button>
-  )
-}
-
-/** The ring is authored at one fixed stage size and scaled down as a whole to
- *  fit narrower screens, so the 3D geometry never distorts: 860px of width is
- *  scale 1, anything narrower shrinks proportionally. */
-const STAGE_W = 860
-const STAGE_H = 430
-
-/** The 3D ring. Cards sit on a circle and the whole circle turns. Hover
- *  pauses; on touch a tap pauses it briefly; a turned-over card pauses it
- *  entirely so the back can be read. */
-function Ring({
-  flippedKey,
-  onToggle,
-  onClear,
-}: {
-  flippedKey: string | null
-  onToggle: (key: string) => void
-  onClear: () => void
-}) {
-  const measureRef = useRef<HTMLDivElement>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  const angle = useRef(0)
-  const touchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [paused, setPaused] = useState(false)
-  const [scale, setScale] = useState(1)
-  useEffect(() => {
-    const el = measureRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const measure = () => setScale(Math.min(1, el.clientWidth / STAGE_W))
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  useEffect(() => () => { if (touchTimer.current) clearTimeout(touchTimer.current) }, [])
-  useAnimationFrame((_, delta) => {
-    if (paused || flippedKey !== null || !ref.current) return
-    // Negative rotateY so the front row of cards travels right to left.
-    angle.current = (angle.current - delta * (360 / 46000)) % 360
-    ref.current.style.transform = `rotateY(${angle.current}deg)`
-  })
-  const pauseForTouch = () => {
-    setPaused(true)
-    if (touchTimer.current) clearTimeout(touchTimer.current)
-    touchTimer.current = setTimeout(() => {
-      setPaused(false)
-      onClear()
-    }, 3500)
-  }
-  const step = 360 / OUR_AGENTS.length
-  const glow = `linear-gradient(100deg, ${OUR_AGENTS.map((a) => CHAIN_BY_ID[a.chain].color).join(', ')})`
-  return (
-    <div ref={measureRef} className="relative w-full" style={{ height: STAGE_H * scale }}>
-      <div
-        className="absolute left-1/2 top-0"
-        style={{
-          width: STAGE_W,
-          height: STAGE_H,
-          transform: `translateX(-50%) scale(${scale})`,
-          transformOrigin: 'top center',
-          perspective: '1500px',
-        }}
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => {
-          // Walking away closes an open card and the ring picks back up; a
-          // turned card must never leave the carousel frozen forever.
-          setPaused(false)
-          onClear()
-        }}
-        onTouchStart={pauseForTouch}
-      >
-        {/* Iridescent stage glow behind the carousel */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 h-[300px] w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] opacity-25 blur-3xl"
-          style={{ background: glow }}
-        />
-        <div ref={ref} className="absolute inset-0" style={{ transformStyle: 'preserve-3d' }}>
-          {OUR_AGENTS.map((a, i) => (
-            <div
-              key={keyOf(a)}
-              className="absolute left-1/2 top-1/2"
-              style={{ transform: `translate(-50%, -50%) rotateY(${i * step}deg) translateZ(400px)`, transformStyle: 'preserve-3d' }}
-            >
-              <AgentCard agent={a} index={i} flipped={flippedKey === keyOf(a)} onToggle={onToggle} />
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export default function AgentRing() {
-  const reduced = useReducedMotion()
-  const [flippedKey, setFlippedKey] = useState<string | null>(null)
-  const toggle = (key: string) => setFlippedKey((cur) => (cur === key ? null : key))
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-80px' }}
-      transition={{ duration: 0.6, ease: EASE_OUT_EXPO }}
-      className="mt-12"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-xl font-bold tracking-tight" style={{ fontFamily: 'var(--font-heading)' }}>
-          Our agents, chain by chain
-        </h3>
-        <span className="font-mono text-xs text-foreground/70">
-          {OUR_AGENTS.length} agents · {NETWORK_COUNT} networks · turn a card over for its story
-        </span>
-      </div>
-      {reduced ? null : (
-        <div className="mt-4 hidden md:block">
-          <Ring flippedKey={flippedKey} onToggle={toggle} onClear={() => setFlippedKey(null)} />
-        </div>
-      )}
-      <div
-        className={`-mx-5 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-3 sm:-mx-8 sm:px-8 ${
-          reduced ? 'md:mx-0 md:px-0' : 'md:hidden'
-        }`}
-      >
-        {OUR_AGENTS.map((a, i) => (
-          <AgentCard
-            key={keyOf(a)}
-            agent={a}
-            index={i}
-            flipped={flippedKey === keyOf(a)}
-            onToggle={toggle}
-            className="snap-start"
-          />
-        ))}
-      </div>
-    </motion.div>
-  )
+/** The page of the ID itself on that record. Celo's record has its own form for it. */
+export function idPageOf(a: OnchainAgent): string {
+  const { explorer, registries } = CHAIN_BY_ID[a.chain]
+  return a.chain === 'celo' ? `${explorer}/nft/${registries.identity}/${a.tokenId}` : `${explorer}/token/${registries.identity}/instance/${a.tokenId}`
 }

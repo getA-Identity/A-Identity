@@ -13,9 +13,11 @@
  */
 import { useState } from 'react'
 import { Loader2, RefreshCw, Wallet } from 'lucide-react'
-import { isInstalledExtension, stellarNetworkLabel } from '../../../lib/stellar/kit'
+import { isInstalledExtension } from '../../../lib/stellar/kit'
 import { FREIGHTER_URL, shortId } from '../../../lib/stellar/vault-read'
+import { Button, buttonVariants } from '../../ui/button'
 import { Chip, CopyButton } from './bits'
+import { BLOCK, netPlace, WALLET_ROW } from './look'
 import type { StellarWalletState } from './useStellarWallet'
 
 export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
@@ -27,102 +29,75 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
   const choices = [...installed, ...web]
 
   return (
-    <section aria-label="Stellar wallet" className="rounded-2xl border border-border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-            <Wallet size={16} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-foreground">
-              {signer ? `${signer.walletName || 'Stellar wallet'} connected` : 'Stellar wallet'}
+    <section aria-label="Stellar wallet" className={signer || picking || error ? BLOCK : undefined}>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <div className="min-w-0 max-w-[68ch] flex-1 basis-[320px]">
+          <h2 className={signer ? 'text-sub font-semibold' : 'sr-only'}>
+            {signer ? `${signer.walletName || 'Stellar wallet'} connected` : 'Stellar wallet'}
+          </h2>
+          {signer ? (
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-foreground/75">
+              <span className="font-mono text-small" title={signer.address}>
+                {shortId(signer.address)}
+              </span>
+              <CopyButton text={signer.address} label="Copy address" />
+              {network === null ? (
+                <Chip tone="muted">Reading network...</Chip>
+              ) : !network.reported ? (
+                <Chip tone="warn">This wallet does not say its network</Chip>
+              ) : network.network ? (
+                <Chip tone={network.network === 'stellar:testnet' ? 'muted' : 'warn'}>
+                  Wallet is on {netPlace(network.network)}
+                </Chip>
+              ) : (
+                <Chip tone="warn">Wallet is on a network we do not know</Chip>
+              )}
+              <button
+                type="button"
+                onClick={() => void wallet.recheckNetwork()}
+                aria-label="Read the wallet's network again"
+                title="Read the wallet's network again"
+                className="-my-2 grid h-11 w-11 place-items-center rounded-full text-foreground/75 transition-colors duration-150 hover:bg-foreground/[0.07] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <RefreshCw size={16} aria-hidden="true" />
+              </button>
             </div>
-            {signer ? (
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-foreground/70">
-                <span className="font-mono" title={signer.address}>
-                  {shortId(signer.address)}
-                </span>
-                <CopyButton text={signer.address} label="Copy address" />
-                {network === null ? (
-                  <Chip tone="muted">Reading network...</Chip>
-                ) : !network.reported ? (
-                  <Chip tone="warn">Network not reported by this wallet</Chip>
-                ) : network.network ? (
-                  <Chip tone={network.network === 'stellar:testnet' ? 'accent' : 'warn'}>
-                    Wallet reports {stellarNetworkLabel(network.network)}
-                  </Chip>
-                ) : (
-                  <Chip tone="warn">Wallet is on a network that is neither testnet nor pubnet</Chip>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void wallet.recheckNetwork()}
-                  aria-label="Read the wallet's network again"
-                  title="Read the wallet's network again"
-                  className="rounded-md p-1 text-foreground/55 hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <RefreshCw size={12} />
-                </button>
-              </div>
-            ) : (
-              <div className="mt-0.5 text-xs text-foreground/65">
-                {detect === 'checking'
-                  ? 'Looking for Stellar wallets in this browser...'
-                  : detect === 'none'
-                    ? 'No Stellar wallet extension is installed. Reading vaults works without one.'
-                    : detect === 'failed'
-                      ? 'Could not load the wallet list. Reading vaults works without it.'
-                      : wallet.rememberedAddress
-                        ? `${wallet.rememberedName ?? 'A wallet'} (${shortId(wallet.rememberedAddress)}) was connected earlier. Connect again to sign in this tab.`
-                        : 'Optional. Connect to see whether you own a vault and to act on a vault you own.'}
-              </div>
-            )}
-          </div>
+          ) : (
+            <p className="text-small text-foreground/75">
+              {detect === 'checking'
+                ? 'Looking for Stellar wallets in this browser...'
+                : detect === 'none'
+                  ? 'No Stellar wallet extension is installed. Reading vaults works without one.'
+                  : detect === 'failed'
+                    ? 'Could not load the wallet list. Reading vaults works without it.'
+                    : wallet.rememberedAddress
+                      ? `${wallet.rememberedName ?? 'A wallet'} (${shortId(wallet.rememberedAddress)}) was connected earlier. Connect again to sign in this tab.`
+                      : 'Optional. Connect to see whether you own a vault, to create one, and to use one you own.'}
+            </p>
+          )}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {signer ? (
-            <button
-              type="button"
-              onClick={() => void wallet.disconnect()}
-              disabled={busy}
-              className="rounded-full border border-border px-3.5 py-1.5 text-xs font-semibold text-foreground/75 hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
+            <Button variant="secondary" onClick={() => void wallet.disconnect()} disabled={busy}>
               Disconnect
-            </button>
+            </Button>
           ) : detect === 'none' || detect === 'failed' ? (
             <>
               {detect === 'none' && web.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setPicking((v) => !v)}
-                  disabled={busy}
-                  aria-expanded={picking}
-                  className="rounded-full border border-border px-3.5 py-1.5 text-xs font-semibold text-foreground/75 hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                >
+                <Button variant="secondary" onClick={() => setPicking((v) => !v)} disabled={busy} aria-expanded={picking}>
                   {busy ? 'Waiting for the wallet...' : 'Use a web wallet'}
-                </button>
+                </Button>
               )}
-              <a
-                href={freighter?.url || FREIGHTER_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <a href={freighter?.url || FREIGHTER_URL} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'inverse' })}>
                 Install Freighter
               </a>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => setPicking((v) => !v)}
-              disabled={busy || detect === 'checking'}
-              aria-expanded={picking}
-              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              {busy && <Loader2 size={12} className="animate-spin" aria-hidden="true" />}
+            <Button variant="inverse" onClick={() => setPicking((v) => !v)} disabled={busy || detect === 'checking'} aria-expanded={picking}>
+              {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Wallet size={17} aria-hidden="true" />}
               {busy ? 'Waiting for the wallet...' : 'Connect wallet'}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -130,7 +105,7 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
       {/* The module picker: installed extensions, then web wallets labelled as such, with
           the kit's own names and icons. Wallets that are not installed are not listed. */}
       {picking && !signer && choices.length > 0 && (
-        <ul className="mt-3 grid gap-1.5 sm:grid-cols-2" aria-label="Stellar wallets you can connect">
+        <ul className="mt-5 grid gap-2 sm:grid-cols-2" aria-label="Stellar wallets you can connect">
           {choices.map((w) => (
             <li key={w.id}>
               <button
@@ -140,9 +115,9 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
                   setPicking(false)
                   void wallet.connect(w.id)
                 }}
-                className="flex w-full items-center gap-2.5 rounded-xl border border-border px-3 py-2 text-left text-sm font-semibold text-foreground hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className={WALLET_ROW}
               >
-                {w.icon ? <img src={w.icon} alt="" className="h-5 w-5 rounded object-contain" /> : <Wallet size={16} aria-hidden="true" />}
+                {w.icon ? <img src={w.icon} alt="" className="h-6 w-6 rounded object-contain" /> : <Wallet size={18} aria-hidden="true" />}
                 {w.name}
                 {w.web && <Chip tone="muted">Web wallet</Chip>}
               </button>
@@ -151,14 +126,14 @@ export default function WalletBar({ wallet }: { wallet: StellarWalletState }) {
         </ul>
       )}
       {picking && !signer && web.length > 0 && (
-        <p className="mt-2 text-[11px] text-foreground/60">
-          A web wallet ({web.map((w) => w.name).join(', ')}) does not report which network it is on. Connecting one shows whether you
-          own a vault; signing owner calls here needs a wallet that reports its network, such as Freighter.
+        <p className="mt-4 max-w-[75ch] text-small text-foreground/75">
+          A web wallet ({web.map((w) => w.name).join(', ')}) does not say which network it is on. Connecting one shows whether you
+          own a vault; to sign as the owner here you need a wallet that says its network, such as Freighter.
         </p>
       )}
 
       {error && (
-        <p role="alert" className="mt-3 text-xs font-semibold text-danger">
+        <p role="alert" className="mt-4 text-small font-medium text-danger">
           {error}
         </p>
       )}

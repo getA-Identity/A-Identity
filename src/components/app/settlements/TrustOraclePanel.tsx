@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { ShieldCheck, Loader2, Coins } from 'lucide-react'
 import { apiFetch } from '../../../lib/api'
 import { Button } from '../../ui/button'
+import { usdc } from '../money'
 import { authHeaders } from '../../../store/auth'
-import { Panel } from '../../ui/panel'
-import { VerdictBadge } from '../../ui/badge'
+import { Input } from '../../ui/input'
+import { Notice } from '../../site/Notice'
+import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
 type Decision = 'ALLOW' | 'WARN' | 'DENY'
 type Result =
@@ -20,10 +21,12 @@ type Result =
 
 const short = (a?: string) => (a ? `${a.slice(0, 6)}...${a.slice(-4)}` : '-')
 
-/* The verdict pill is the SHARED one (ui/badge.tsx). This panel used to draw its own out
-   of raw emerald / amber / red literals, which made it a THIRD ALLOW/WARN/DENY style in the
-   product: the same decision looked different depending on which screen you read it on. A
-   verdict is a decision about money and has to be recognisable on sight everywhere. */
+/** The answer in the words of the paid check, and what the buying agent does with it. */
+const SAID: Record<Decision, { word: string; tone: 'good' | 'careful' | 'stop'; next: string }> = {
+  ALLOW: { word: 'OK to pay', tone: 'good', next: 'The agent may go on and pay.' },
+  WARN: { word: 'Be careful', tone: 'careful', next: 'The agent holds the payment for a person.' },
+  DENY: { word: "Don't pay", tone: 'stop', next: 'The agent will not pay it.' },
+}
 
 /**
  * Trust Oracle dogfood: one of our own agents BUYS a risk_check over x402 (a gasless Arc
@@ -50,16 +53,16 @@ export default function TrustOraclePanel() {
         timeoutMs: 120_000,
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in with a wallet or email link to run a real x402 purchase (guests are read-only).')
+        setError('Sign in with a wallet or email link to buy a real check (guests are read-only).')
         return
       }
       if (res.status === 400) {
-        setError('Enter a counterparty agent id (platform id, ERC-8004 token id like #849980, or a 0x address).')
+        setError('Enter the agent to look at: its number, like #849980, or its wallet address.')
         return
       }
-      setResult((await res.json()) as Result)
+      setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the risk check (the backend may be waking up, try again).')
+      setError('Could not run the check (our server may be waking up, try again).')
     } finally {
       setBusy(false)
     }
@@ -68,81 +71,49 @@ export default function TrustOraclePanel() {
   const decision = result?.executed ? result.riskCheck.decision : null
 
   return (
-<Panel className="mt-8">
-      <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-usdc/10 text-usdc">
-          <ShieldCheck size={18} />
+    <DemoPanel
+      title="An agent buys a check before it pays"
+      says="It pays 0.005 USDC, gets an answer about the receiver, and acts on it."
+      more={
+        <p>
+          Before it pays a counterparty, a buyer agent buys a risk check from our Trust Oracle over x402 (a gasless Arc
+          nanopayment via Circle Gateway) and acts on the ALLOW / WARN / DENY verdict. The same service we list on Circle's
+          Agent Marketplace, used here by one of our own agents.
+        </p>
+      }
+    >
+      <DemoRow>
+        <div className="w-full max-w-[220px]">
+          <label htmlFor="oracle-agent" className="text-small font-medium">Which agent</label>
+          <Input id="oracle-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="#849980 or 0x..." spellCheck={false} autoCapitalize="off" className="mt-2 font-mono text-small" />
         </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-foreground">Trust Oracle · an agent pays an agent (x402)</h3>
-          <p className="mt-0.5 text-sm text-foreground/55">
-            Before it pays a counterparty, a buyer agent <b>buys a risk check</b> from our Trust Oracle over
-            x402 (a gasless Arc nanopayment via Circle Gateway) and acts on the <b>ALLOW / WARN / DENY</b> verdict.
-            The same service we list on <b>Circle's Agent Marketplace</b>, dogfooded on-chain.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-xs font-semibold text-foreground/50">
-          Counterparty agent
-          <input
-            value={agentId}
-            onChange={(e) => setAgentId(e.target.value)}
-            placeholder="#849980 or 0x…"
-            className="w-44 rounded-xl border border-border bg-background/40 px-3 py-2 font-mono text-sm outline-none"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-semibold text-foreground/50">
-          About to pay
-          <div className="flex items-center gap-1 rounded-xl border border-border bg-background/40 px-3 py-2">
-            <span className="text-sm text-foreground/50">$</span>
-            <input type="number" min="0" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-20 bg-transparent text-sm outline-none" />
-            <span className="text-xs font-semibold text-usdc">USDC</span>
-          </div>
-        </label>
-        <Button type="button" size="sm" className="text-sm" onClick={run} disabled={busy}>
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <Coins size={15} />}
-          {busy ? 'Paying & checking' : 'Buy a risk check ($0.005)'}
+        <DemoAmount label="About to pay" value={amount} onChange={setAmount} step="1" />
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
+          {busy ? 'Paying and checking...' : 'Buy a check, 0.005 USDC'}
         </Button>
-      </div>
+      </DemoRow>
 
-      {error && <div className="mt-4 rounded-xl border border-warn/35 bg-warn/[0.08] p-3 text-sm text-foreground/70">{error}</div>}
-
-      {result && result.executed === false && (
-        <div className="mt-4 rounded-xl border border-border bg-background/40 p-3 text-sm text-foreground/70">
-          Prepared (no signer configured on the server): {result.reason}
-        </div>
-      )}
-
+      {error && <DemoError>{error}</DemoError>}
+      {result && result.executed === false && <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>}
       {result && result.executed && decision && (
-        <div className="mt-4 space-y-2 text-sm">
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-foreground/8 bg-background/40 px-3 py-2">
-            <Coins size={13} className="shrink-0 text-usdc" />
-            <span className="text-foreground/75">
-              Paid <b>${result.payment.amountUsd}</b> over x402 (gasless nanopayment) to {short(result.payTo)}
-            </span>
-            <span className="ml-auto rounded bg-usdc/10 px-1.5 py-0.5 text-[10px] font-semibold text-usdc">Arc · Gateway-batched</span>
-          </div>
-
-          <div className="rounded-lg border border-border bg-background/40 px-3 py-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <VerdictBadge verdict={result.riskCheck.decision} />
-              <span className="text-xs text-foreground/65">
-                counterparty <span className="font-mono text-foreground/80">{result.riskCheck.agentId}</span> · risk {result.riskCheck.risk}
-              </span>
-            </div>
-            <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs leading-relaxed text-foreground/65">
+        <>
+          <DemoLines>
+            <DemoLine>
+              Paid {usdc(result.payment.amountUsd)} for the check, with no fee, to {short(result.payTo)}.
+            </DemoLine>
+          </DemoLines>
+          <Notice tone={SAID[decision].tone} title={SAID[decision].word} className="mt-4">
+            <p>
+              Agent <span className="font-mono text-small">{result.riskCheck.agentId}</span>, risk {result.riskCheck.risk}. {SAID[decision].next}
+            </p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-small leading-snug">
               {result.riskCheck.reasons.map((r, i) => (
                 <li key={i}>{r}</li>
               ))}
             </ul>
-          </div>
-          <p className="text-[11px] leading-relaxed text-foreground/60">
-            The agent paid for the check and can now act on the verdict, {result.riskCheck.decision === 'DENY' ? 'it will not pay this counterparty.' : result.riskCheck.decision === 'WARN' ? 'it holds the payment for a person.' : 'safe to proceed.'}
-          </p>
-        </div>
+          </Notice>
+        </>
       )}
-    </Panel>
+    </DemoPanel>
   )
 }

@@ -29,10 +29,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Loader2, RefreshCw, ShieldAlert } from 'lucide-react'
 import { getAddress, isAddress } from 'viem'
 import AppPage from '../../components/app/AppPage'
-import { Skeleton } from '../../components/ui/skeleton'
+import { Notice } from '../../components/site/Notice'
 import { Button } from '../../components/ui/button'
 import DeployFlow from '../../components/app/arc/DeployFlow'
 import FundForm from '../../components/app/arc/FundForm'
@@ -50,6 +49,8 @@ import { useArcSetup } from '../../components/app/arc/useArcSetup'
 import { useArcWallet, type ArcWalletState } from '../../components/app/arc/useArcWallet'
 import { useVaultCount } from '../../components/app/arc/useVaultCount'
 import { Chip, Mono } from '../../components/app/stellar/bits'
+import { BLOCK, BLOCK_ABOUT, BLOCK_TITLE, LINK, NOTE, SAY, TICK, TICK_BOX } from '../../components/app/stellar/look'
+import { Problem, ReadingSoon, VaultHead } from '../../components/app/stellar/PagePieces'
 import { track } from '../../lib/analytics'
 import type { Chain } from '../../lib/chains'
 import { listKnownVaults, seededKnownVaults, type KnownVaults } from '../../lib/arc/known-vaults'
@@ -163,10 +164,10 @@ export default function ArcVault() {
   const openDeploy = useCallback((net: string) => setParams({ network: net, deploy: '1' }), [setParams])
   const closeDeploy = useCallback(() => setParams(network ? { network } : {}), [setParams, network])
 
-  // With no vault in the link, open one so the page lands on live values: the one this browser
-  // deployed, else the connected account's own, else the ledger's launch-day vault (labelled as
-  // deployed by A-Identity and retired), on the network the link named. Never a stranger's, and never
-  // once someone has started typing an address of their own.
+  // With no vault in the link, open the visitor's own, so an owner lands on live values: the one this
+  // browser deployed, else the connected account's, on the network the link named. Never a stranger's,
+  // never the retired launch-day vault, and never once someone has started typing an address of their
+  // own. A visitor with none sees what a vault does for them (VaultPicker's start).
   const refused = Boolean(networkParam && !chain) || Boolean(contractParam && !contract)
   useEffect(() => {
     if (deployMode || contractParam || refused || !known || typing.current) return
@@ -286,67 +287,65 @@ export default function ArcVault() {
 
   return (
     <AppPage
+      tone="violet"
       title="Arc vault"
-      description="See what any spending vault on Arc holds and what its agent can do, read live from the network with no wallet and no account. Or deploy a vault you own, from your own wallet, and run it: A-Identity holds no key and signs nothing on this page."
+      description="A vault is a locked box that holds an agent's money and keeps your limits. Read any of them on Arc, with no wallet and no account. Or set up one you own: A-Identity holds no key and signs nothing on this page."
     >
-      <div className="space-y-4">
-        <WalletBar wallet={wallet} target={deployMode && setup ? (arcChainFor(setup.network) ?? target) : target} />
+      <div className="flex flex-col gap-6">
+        <WalletBar wallet={wallet} target={deployMode && setup ? (arcChainFor(setup.network) ?? target) : target} lead={deployMode} />
 
         {setup && alert && !deployMode && (
-          <div
+          <Notice
+            tone={alert === 'unbounded' ? 'stop' : 'careful'}
             role="alert"
-            className={`space-y-3 rounded-2xl border p-4 text-sm ${alert === 'unbounded' ? 'border-danger/30 bg-danger/[0.08]' : 'border-warn/30 bg-warn/10'}`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-start gap-2">
-                <ShieldAlert size={16} className={`mt-0.5 shrink-0 ${alert === 'unbounded' ? 'text-danger' : 'text-warn'}`} aria-hidden="true" />
-                <div className="min-w-0 text-foreground">
-                  {alert === 'unbounded' ? (
-                    <>
-                      <span className="font-semibold">This browser has not seen an end date set for the agent key of the vault you deployed.</span>{' '}
-                      <span className="break-all font-mono text-xs">{setupAt}</span>. Until one is set, its agent key has no time bound.
-                    </>
-                  ) : alert === 'untracked' ? (
-                    <>
-                      <span className="font-semibold">A vault deploy from this browser is no longer tracked, and no receipt was seen.</span> If it
-                      still lands, it creates a vault
-                      {setupAt ? (
-                        <>
-                          {' '}
-                          at <Mono>{setupAt}</Mono>
-                        </>
-                      ) : null}{' '}
-                      whose agent key has no time bound until one is set.
-                    </>
-                  ) : alert === 'deploying' ? (
-                    <>
-                      <span className="font-semibold">A vault deploy from this browser has no receipt yet.</span> Once it lands, the vault
-                      {setupAt ? (
-                        <>
-                          {' '}
-                          (expected at <Mono>{setupAt}</Mono>)
-                        </>
-                      ) : null}{' '}
-                      exists with an agent key that has no time bound until the setup sets one.
-                    </>
-                  ) : (
-                    <>
-                      <span className="font-semibold">Your wallet was asked to create a vault from this browser, and this page has not heard back.</span>{' '}
-                      If it sent the deploy, the vault appears at <Mono>{setupAt ?? 'the address your next transaction creates'}</Mono> with an agent key
-                      that has no time bound until the setup sets one.
-                    </>
-                  )}
-                </div>
+            action={
+              <div className="space-y-3">
+                <Button variant="inverse" onClick={() => openDeploy(setup.network)}>
+                  Finish the setup
+                </Button>
+                {/* The deploy is asked about here too, so leaving the setup view never stops its receipt being read. */}
+                {alert === 'deploying' && setup.deploy && (
+                  <TxReceipt record={setup.deploy} onUpdate={(r) => store.patch(setup.startedAt, (s) => withRecord(s, 'deploy', r))} />
+                )}
               </div>
-              <Button size="sm" onClick={() => openDeploy(setup.network)}>
-                Finish the setup
-              </Button>
-            </div>
-            {/* The deploy is asked about here too, so leaving the setup view never stops its receipt being read. */}
-            {alert === 'deploying' && setup.deploy && (
-              <TxReceipt record={setup.deploy} onUpdate={(r) => store.patch(setup.startedAt, (s) => withRecord(s, 'deploy', r))} />
+            }
+          >
+            {alert === 'unbounded' ? (
+              <>
+                <span className="font-semibold">This browser has not seen an end date for the agent's key in the vault you set up.</span>{' '}
+                <span className="break-all font-mono text-small">{setupAt}</span>. Until one is set, the agent's key has no end.
+              </>
+            ) : alert === 'untracked' ? (
+              <>
+                <span className="font-semibold">A vault you set up from this browser is no longer followed, and no receipt was seen.</span> If it
+                still arrives, it creates a vault
+                {setupAt ? (
+                  <>
+                    {' '}
+                    at <Mono>{setupAt}</Mono>
+                  </>
+                ) : null}{' '}
+                whose agent key has no end until you set one.
+              </>
+            ) : alert === 'deploying' ? (
+              <>
+                <span className="font-semibold">A vault you set up from this browser has no receipt yet.</span> Once it arrives, the vault
+                {setupAt ? (
+                  <>
+                    {' '}
+                    (expected at <Mono>{setupAt}</Mono>)
+                  </>
+                ) : null}{' '}
+                exists with an agent key that has no end until the setup sets one.
+              </>
+            ) : (
+              <>
+                <span className="font-semibold">Your wallet was asked to create a vault from this browser, and this page has not heard back.</span>{' '}
+                If it was sent, the vault appears at {setupAt ? <Mono>{setupAt}</Mono> : 'an address we do not know yet'}, with an agent key that has no
+                end until the setup sets one.
+              </>
             )}
-          </div>
+          </Notice>
         )}
 
         {deployRefused ? (
@@ -365,50 +364,39 @@ export default function ArcVault() {
             />
           </VaultBoundary>
         ) : (
-          <VaultPicker known={known} network={network} contract={contract} onPick={pick} onDeploy={openDeploy} onTyping={() => (typing.current = true)} />
+          <VaultPicker known={known} network={network} contract={contract} mustChoose={refused || Boolean(contract && !network)} start={!contractParam && !refused} onPick={pick} onDeploy={openDeploy} onTyping={() => (typing.current = true)} />
         )}
 
         {networkParam && !chain && !deployRefused && (
-          <FailureLine
+          <Problem
             title={`"${networkParam}" is not an Arc network we know.`}
-            next={`Pick ${ARC_CHAINS.map(networkName).join(' or ')} in the box above. The network is never guessed: the same address means different things on each.`}
+            next={`Pick ${ARC_CHAINS.map((c) => `${c.shortName}, ${c.testnet ? 'test money' : 'real money'}`).join(' or ')} in the box above. We never guess it: the same address means different things on each.`}
           />
         )}
         {contractParam && !contract && (
-          <FailureLine title="That is not a vault address." next="A vault address is 0x followed by 40 hexadecimal characters. Paste it in the box above." />
+          <Problem title="That is not a vault address." next="A vault address starts with 0x and is 42 characters long. Paste it in the box above." />
         )}
         {contract && !networkParam && !deployMode && (
-          <FailureLine
+          <Problem
             title="The link names a vault but no network."
-            next="Pick Arc Mainnet or Arc testnet above and press Read live. The network is never guessed: the same address means different things on each."
+            next="Pick real money or test money above and press Read live. We never guess it: the same address means different things on each."
           />
         )}
 
         {!deployMode && chain && contract && (
           <VaultBoundary key={key} what="This vault">
-          <section aria-label="Vault" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <h2 className="text-base font-semibold text-foreground">Vault on {networkName(chain)}</h2>
-                {chain.testnet ? (
-                  <Chip tone="muted">Test USDC: rehearsal</Chip>
-                ) : (
-                  <span className="rounded-full border border-warn/40 bg-warn/15 px-3 py-1 text-xs font-bold uppercase tracking-wide text-warn">
-                    Arc Mainnet - real USDC
-                  </span>
-                )}
-                {ours && <Chip tone="warn">Ours: retired</Chip>}
-              </div>
-              <button
-                type="button"
-                onClick={() => void load()}
-                disabled={read.loading}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-              >
-                {read.loading ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={12} aria-hidden="true" />}
-                {read.loading ? 'Reading the chain...' : 'Refresh'}
-              </button>
-            </div>
+          <section aria-label="Vault" className="mt-4 space-y-6">
+            <VaultHead
+              title="Vault on Arc"
+              tags={
+                <>
+                  {chain.testnet ? <Chip tone="muted">Test money</Chip> : <Chip tone="warn">Real money</Chip>}
+                  {ours && <Chip tone="warn">Launch-day vault, retired</Chip>}
+                </>
+              }
+              busy={read.loading ? 'Reading...' : null}
+              onRefresh={() => void load()}
+            />
 
             {/* Above the values and outside anything the refetch replaces, so the hash stays on
                 screen while the vault's new state loads under it. */}
@@ -423,9 +411,8 @@ export default function ArcVault() {
                   }}
                 />
                 {readBehind && v && landedBlock !== undefined && (
-                  <p role="status" className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
-                    This landed in block {landedBlock.toLocaleString('en-US')}, and the values below are still from block {v.block.toLocaleString('en-US')}, just before it.
-                    They may not show it yet. The vault is being read again every {BEHIND_MS / 1000} seconds, and the controls wait until then.
+                  <p role="status" className={NOTE.careful}>
+                    This arrived, and the values below are from just before it, so they may not show it yet. The vault is being read again every {BEHIND_MS / 1000} seconds, and the controls wait until then.
                   </p>
                 )}
                 {shownTx.outcome !== 'pending' && (
@@ -435,7 +422,7 @@ export default function ArcVault() {
                       clearTx(chain.caip2, contract)
                       setTx(null)
                     }}
-                    className="text-xs font-semibold text-accent underline underline-offset-2"
+                    className={`${LINK} min-h-11 text-small`}
                   >
                     Dismiss this receipt
                   </button>
@@ -461,7 +448,7 @@ export default function ArcVault() {
                   <button
                     type="button"
                     onClick={() => setDismissedFund(setupFundEnded.hash)}
-                    className="text-xs font-semibold text-accent underline underline-offset-2"
+                    className={`${LINK} min-h-11 text-small`}
                   >
                     Dismiss this receipt
                   </button>
@@ -470,62 +457,28 @@ export default function ArcVault() {
             )}
 
             {read.failure && read.key === key && (
-              <div role="alert" className="rounded-2xl border border-danger/25 bg-danger/[0.07] p-4 text-sm">
-                <div className="font-semibold text-foreground">
-                  Read failed at {localTime(read.failure.at)}: {readFailureTitle(read.failure)}.
-                </div>
-                <div className="mt-1 break-words text-foreground/80">{read.failure.reason}.</div>
-                <div className="mt-2 text-foreground/80">
-                  <span className="font-semibold text-foreground">Next step: </span>
-                  {readFailureNext(read.failure, 'press Refresh, or wait: this page tries again by itself')}
-                </div>
-                {read.lastGood && (
-                  <div className="mt-2 text-xs text-foreground/60">
-                    The last good read was at block {read.lastGood.block.toLocaleString('en-US')}, {localTime(read.lastGood.readAt)}. Its numbers
-                    are not shown because they may no longer be true.
-                  </div>
-                )}
-              </div>
-            )}
-
-            {!v && read.loading && !read.failure && (
-              <div className="space-y-3" aria-busy="true" aria-label="Reading the vault">
-                <Skeleton className="h-20 w-full rounded-2xl" />
-                <div className="grid gap-3 lg:grid-cols-2">
-                  <Skeleton className="h-32 w-full rounded-2xl" />
-                  <Skeleton className="h-32 w-full rounded-2xl" />
-                </div>
-              </div>
-            )}
-
-            {v && !chain.testnet && ((!ours && !ownerIsOurKey && !ownerIsRetired) || flowParam) && (
-              <OwnerApprovals
-                key={`${key}:${flowParam ?? ''}`}
-                chain={chain}
-                vault={v}
-                wallet={wallet}
-                canAct={!ours && !ownerIsOurKey && !ownerIsRetired && v.knownBuild && v.usdcMatches}
-                oursKey={ours || ownerIsOurKey || isOurKey(v.network, v.operator, known?.ourKeys)}
-                whyNot={
-                  ownerIsRetired
-                    ? `${NAMES_RETIRED_KEY} This page offers no approval for it, whoever is connected.`
-                    : ours || ownerIsOurKey
-                      ? 'This vault is ours, so this page offers no approval for it, whoever is connected.'
-                      : !v.knownBuild || !v.usdcMatches
-                        ? "This vault's code is not the build this page deploys, or it holds another token, so this page builds no calls for it."
-                        : undefined
+              <Problem
+                title={
+                  <>
+                    Read failed at {localTime(read.failure.at)}: {readFailureTitle(read.failure)}.
+                  </>
                 }
-                flowParam={flowParam}
-                held={shownTx?.outcome === 'pending' || setupTx !== null || readBehind}
-                onHoldChange={setHandoffHeld}
-                onLanded={onHandoffLanded}
-              />
-            )}
-            {v && chain.testnet && flowParam && (
-              <FailureLine title="This link names a payment on a test network." next="Payments that wait for an owner exist on Arc Mainnet only. Nothing on this page comes from this link." />
+                next={readFailureNext(read.failure, 'press Refresh, or wait: this page tries again by itself')}
+              >
+                <p>This page only failed to look. Reading a vault moves nothing, so what is in it is not affected.</p>
+                {read.lastGood && (
+                  <p className="mt-2">
+                    The last good read was at {localTime(read.lastGood.readAt)}. Its numbers are not shown because they may no longer be true.
+                  </p>
+                )}
+                <p className="mt-2 break-words text-small">What the network answered: {read.failure.reason}.</p>
+              </Problem>
             )}
 
-            {v && <VaultStatus
+            {!v && read.loading && !read.failure && <ReadingSoon />}
+
+            {v && (
+              <VaultStatus
                 v={v}
                 chain={chain}
                 ours={ours}
@@ -533,85 +486,111 @@ export default function ArcVault() {
                 operatorIsOurKey={isOurKey(v.network, v.operator, known?.ourKeys)}
                 ownerKind={listedRow?.ownerKind}
                 refreshing={read.loading}
-              />}
+              >
+                {v && !chain.testnet && ((!ours && !ownerIsOurKey && !ownerIsRetired) || flowParam) && (
+                  <OwnerApprovals
+                    key={`${key}:${flowParam ?? ''}`}
+                    chain={chain}
+                    vault={v}
+                    wallet={wallet}
+                    canAct={!ours && !ownerIsOurKey && !ownerIsRetired && v.knownBuild && v.usdcMatches}
+                    oursKey={ours || ownerIsOurKey || isOurKey(v.network, v.operator, known?.ourKeys)}
+                    whyNot={
+                      ownerIsRetired
+                        ? `${NAMES_RETIRED_KEY} This page offers no approval for it, whoever is connected.`
+                        : ours || ownerIsOurKey
+                          ? 'This vault is ours, so this page offers no approval for it, whoever is connected.'
+                          : !v.knownBuild || !v.usdcMatches
+                            ? "This vault was not made with our own code, or it holds other money than USDC, so this page offers nothing to sign for it."
+                            : undefined
+                    }
+                    flowParam={flowParam}
+                    held={shownTx?.outcome === 'pending' || setupTx !== null || readBehind}
+                    onHoldChange={setHandoffHeld}
+                    onLanded={onHandoffLanded}
+                  />
+                )}
+                {v && chain.testnet && flowParam && (
+                  <Problem title="This link names a payment on a test network." next="Payments that wait for an owner exist only where there is real money. Nothing on this page comes from this link." />
+                )}
+
+                <section aria-label="Owner" className={BLOCK}>
+                  <h3 className={BLOCK_TITLE}>Owner</h3>
+                  <div className="mt-4 space-y-5">
+                    <OwnerSection
+                      v={v}
+                      chain={chain}
+                      wallet={wallet}
+                      ours={ours}
+                      ownerIsOurKey={ownerIsOurKey}
+                      ownerIsRetired={ownerIsRetired}
+                      pending={held}
+                      inFlight={inFlight}
+                      onSubmitted={onSubmitted}
+                    />
+                    {ownersVault && <VaultCountLine chain={chain} expiry={v.sessionKeyExpiry} expired={v.expired} hash={deployHash} listing={listingOf(known, chain.caip2, v.address)} onReadListAgain={readListAgain} />}
+                  </div>
+                </section>
+
+                {v && !ours && !ownerIsOurKey && !ownerIsRetired && v.knownBuild && v.usdcMatches && (
+                  <section aria-label="Fund" className={BLOCK}>
+                    <h3 className={BLOCK_TITLE}>Put money in this vault</h3>
+                    <p className={BLOCK_ABOUT}>{FUND_RISK} Send only after the agent's key has an end date.</p>
+                    <div className="mt-5">
+                      {setupFundInDoubt && setup ? (
+                        <div className="space-y-4 text-body">
+                          <p role="alert">
+                            {setup.fundIntent
+                              ? 'Your wallet was asked to put USDC in this vault during its setup, and this page never heard back, so it may already be on its way.'
+                              : "This vault's setup sent USDC, and this page no longer knows what happened to it, so it may still arrive. Check your wallet's activity."}{' '}
+                            Nothing is offered here until the setup has that sorted out.
+                          </p>
+                          <Button variant="inverse" onClick={() => openDeploy(setup.network)}>
+                            Finish the setup
+                          </Button>
+                        </div>
+                      ) : !wallet.account || !wallet.wallet ? (
+                        <p className={SAY}>Connect a wallet above to send USDC into it.</p>
+                      ) : wallet.chainId !== chain.chainId ? (
+                        <p className={SAY}>Your wallet is on another network. Switch it to {networkName(chain)} in the strip above.</p>
+                      ) : v.sessionKeyExpiry === 0n ? (
+                        <p className="text-body font-medium text-danger">
+                          Not offered: the agent's key in this vault has no end date. Its owner should set one first.
+                        </p>
+                      ) : (
+                        <>
+                          {!isOwner && (
+                            <label className={`${NOTE.careful} ${TICK} mb-5`}>
+                              <input
+                                type="checkbox"
+                                className={TICK_BOX}
+                                checked={fundAcked}
+                                onChange={(e) => setFundAck(e.target.checked ? `${key}:${wallet.account ?? ''}` : null)}
+                              />
+                              <span>
+                                Your connected account is not this vault's owner, so you would have no way to take USDC back out. {NOT_MY_VAULT}
+                              </span>
+                            </label>
+                          )}
+                          {(isOwner || fundAcked) && (
+                            <FundForm
+                              chain={chain}
+                              vault={v}
+                              provider={wallet.wallet.provider}
+                              account={wallet.account}
+                              onSubmitted={onSubmitted}
+                              held={held}
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </section>
+                )}
+              </VaultStatus>
+            )}
 
             {v && <VaultEvents key={key} chain={chain} vault={v.address} decimals={v.decimals} refreshKey={eventsRound} />}
-
-            {v && (
-              <section aria-label="Owner" className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-                <h3 className="text-sm font-semibold text-foreground">Owner</h3>
-                <div className="mt-2 space-y-3">
-                  <OwnerSection
-                    v={v}
-                    chain={chain}
-                    wallet={wallet}
-                    ours={ours}
-                    ownerIsOurKey={ownerIsOurKey}
-                    ownerIsRetired={ownerIsRetired}
-                    pending={held}
-                    inFlight={inFlight}
-                    onSubmitted={onSubmitted}
-                  />
-                  {ownersVault && <VaultCountLine chain={chain} expiry={v.sessionKeyExpiry} expired={v.expired} hash={deployHash} listing={listingOf(known, chain.caip2, v.address)} onReadListAgain={readListAgain} />}
-                </div>
-              </section>
-            )}
-
-            {v && !ours && !ownerIsOurKey && !ownerIsRetired && v.knownBuild && v.usdcMatches && (
-              <section aria-label="Fund" className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-                <h3 className="text-sm font-semibold text-foreground">Fund this vault</h3>
-                <p className="mt-1 text-xs text-foreground/70">{FUND_RISK} Send only after its session key has an expiry.</p>
-                <div className="mt-3">
-                  {setupFundInDoubt && setup ? (
-                    <div className="space-y-2 text-xs text-foreground/85">
-                      <p role="alert">
-                        {setup.fundIntent
-                          ? 'Your wallet was asked to put USDC in this vault during its setup, and this page never heard back, so it may already be on its way.'
-                          : "This vault's setup sent USDC, and this page no longer knows what happened to it, so it may still land. Check your wallet's activity."}{' '}
-                        Nothing is offered here until the setup has that sorted out.
-                      </p>
-                      <Button size="sm" onClick={() => openDeploy(setup.network)}>
-                        Finish the setup
-                      </Button>
-                    </div>
-                  ) : !wallet.account || !wallet.wallet ? (
-                    <p className="text-xs text-foreground/65">Connect an EVM wallet above to send USDC into it.</p>
-                  ) : wallet.chainId !== chain.chainId ? (
-                    <p className="text-xs text-foreground/65">Your wallet is on another chain. Switch it to {networkName(chain)} in the strip above.</p>
-                  ) : v.sessionKeyExpiry === 0n ? (
-                    <p className="text-xs font-semibold text-danger">
-                      Not offered: this vault's agent key has no time bound. Its owner should set an expiry first.
-                    </p>
-                  ) : (
-                    <>
-                      {!isOwner && (
-                        <label className="mb-3 flex items-start gap-2 rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
-                          <input
-                            type="checkbox"
-                            className="mt-0.5"
-                            checked={fundAcked}
-                            onChange={(e) => setFundAck(e.target.checked ? `${key}:${wallet.account ?? ''}` : null)}
-                          />
-                          <span>
-                            Your connected account is not this vault's owner, so you would have no way to take USDC back out. {NOT_MY_VAULT}
-                          </span>
-                        </label>
-                      )}
-                      {(isOwner || fundAcked) && (
-                        <FundForm
-                          chain={chain}
-                          vault={v}
-                          provider={wallet.wallet.provider}
-                          account={wallet.account}
-                          onSubmitted={onSubmitted}
-                          held={held}
-                        />
-                      )}
-                    </>
-                  )}
-                </div>
-              </section>
-            )}
           </section>
           </VaultBoundary>
         )}
@@ -626,21 +605,21 @@ export default function ArcVault() {
  */
 function DeployLinkRefused({ networkParam }: { networkParam: string }) {
   return (
-    <section aria-label="Choose a network" role="alert" className="rounded-2xl border border-danger/25 bg-danger/[0.07] p-4 text-sm">
-      <div className="font-semibold text-foreground">"{networkParam}" is not an Arc network we know, so this page shows no deploy form for it.</div>
-      <p className="mt-1 text-foreground/80">
-        The network is never guessed. Arc Mainnet uses real USDC and Arc testnet uses free test USDC, so you choose. Nothing has been sent.
+    <section aria-label="Choose a network" role="alert" className="rounded-panel bg-danger/10 p-5 text-body sm:p-7">
+      <div className="text-sub font-semibold">"{networkParam}" is not an Arc network we know, so this page does not start a setup on it.</div>
+      <p className="mt-2 max-w-[70ch] text-foreground/80">
+        We never guess it. One network uses real USDC and the other uses free test USDC, so you choose. Nothing has been sent.
       </p>
-      <ul className="mt-2 space-y-1">
+      <ul className="mt-3">
         {ARC_CHAINS.map((c) => (
           <li key={c.caip2}>
-            <Link to={{ search: `?network=${encodeURIComponent(c.caip2)}&deploy=1` }} className="font-semibold text-accent underline underline-offset-2">
-              {c.testnet ? 'Practice on Arc testnet (free test USDC)' : 'Deploy on Arc Mainnet (real USDC)'}
+            <Link to={{ search: `?network=${encodeURIComponent(c.caip2)}&deploy=1` }} className={`${LINK} inline-flex min-h-11 items-center`}>
+              {c.testnet ? 'Practice on Arc with free test USDC' : 'Set up a vault on Arc with real USDC'}
             </Link>
           </li>
         ))}
         <li>
-          <Link to={{ search: '' }} className="font-semibold text-accent underline underline-offset-2">
+          <Link to={{ search: '' }} className={`${LINK} inline-flex min-h-11 items-center`}>
             Back to the vault list
           </Link>
         </li>
@@ -652,19 +631,7 @@ function DeployLinkRefused({ networkParam }: { networkParam: string }) {
 /** Whether this vault counts on /proof/arc, asked for and said here too: an owner may never go back to the setup. Inside the owner box, and nothing in it depends on the answer. */
 function VaultCountLine({ chain, expiry, expired, hash, listing, onReadListAgain }: { chain: Chain; expiry: bigint; expired: boolean; hash: string | null; listing: Listing; onReadListAgain: () => void }) {
   const { count, retry } = useVaultCount({ hash, stage: vaultPageStage(hash, expiry), listing, onReadListAgain })
-  return <VaultCountNotice testnet={chain.testnet} networkName={networkName(chain)} count={count} onRetry={retry} endDate={endDateOf(expiry, expired)} />
-}
-
-function FailureLine({ title, next }: { title: string; next: string }) {
-  return (
-    <div role="alert" className="rounded-2xl border border-danger/25 bg-danger/[0.07] p-4 text-sm">
-      <div className="font-semibold text-foreground">{title}</div>
-      <div className="mt-1 text-foreground/80">
-        <span className="font-semibold text-foreground">Next step: </span>
-        {next}
-      </div>
-    </div>
-  )
+  return <VaultCountNotice testnet={chain.testnet} count={count} onRetry={retry} endDate={endDateOf(expiry, expired)} />
 }
 
 /**
@@ -694,19 +661,20 @@ function OwnerSection({
 }) {
   const ownerLine = <OwnerMatch vault={v} account={wallet.account} ownerIsOurKey={ownerIsOurKey} ownerIsRetired={ownerIsRetired} />
 
-  // First, before ours: the launch-day vault's owner is retired too, and it is not ours any more.
+  // First, before ours: the launch-day vault's owner is retired too, and it is not ours any more. The
+  // warning itself stands once on the page, right under the reading (VaultStatus).
   if (ownerIsRetired)
     return (
       <>
-        {ownerLine}
-        <p className="text-sm text-foreground/75">{`${NAMES_RETIRED_KEY} This page offers no controls for it, whoever is connected.`}</p>
+        {wallet.account && ownerLine}
+        <p className={SAY}>The owner is a retired address, so this page offers no controls for it, whoever is connected.</p>
       </>
     )
   if (ours || ownerIsOurKey)
     return (
       <>
         {ownerLine}
-        <p className="text-sm text-foreground/75">
+        <p className={SAY}>
           {ours ? 'This is our own vault, so this page offers no controls for it, whoever is connected.' : `${NAMES_OUR_KEY} This page offers no controls for it, whoever is connected.`}
         </p>
       </>
@@ -715,8 +683,8 @@ function OwnerSection({
     return (
       <>
         {ownerLine}
-        <p className="text-sm text-foreground/75">
-          This vault's code is not the build this page deploys, so the page builds no owner calls for it, whoever is connected.
+        <p className={SAY}>
+          This vault was not made with our own code, so this page offers no controls for it, whoever is connected.
         </p>
       </>
     )
@@ -724,7 +692,7 @@ function OwnerSection({
     return (
       <>
         {ownerLine}
-        <p className="text-sm text-foreground/75">This vault holds a token that is not the registry's USDC, so the page builds no calls for it.</p>
+        <p className={SAY}>The money in this vault is not the USDC we know, so this page offers no controls for it.</p>
       </>
     )
   if (!wallet.account || !wallet.wallet || !sameAddress(wallet.account, v.owner)) return ownerLine
@@ -732,16 +700,16 @@ function OwnerSection({
     return (
       <>
         {ownerLine}
-        <p className="text-sm text-foreground/75">Your wallet has not said which chain it is on. Press the refresh icon in the wallet strip, or reconnect.</p>
+        <p className={SAY}>Your wallet has not said which network it is on. Press the refresh icon in the wallet strip, or reconnect.</p>
       </>
     )
   if (wallet.chainId !== chain.chainId)
     return (
       <>
         {ownerLine}
-        <div className="flex flex-wrap items-center gap-3 text-sm text-foreground/80">
-          Your wallet is on chain {wallet.chainId}; this vault is on {networkName(chain)} (chain {chain.chainId}).
-          <Button size="sm" onClick={() => void wallet.switchTo(chain)} disabled={wallet.busy}>
+        <div className="flex flex-wrap items-center gap-4 text-body text-foreground/80">
+          Your wallet is on network {wallet.chainId}, and this vault is on {networkName(chain)}, which is network {chain.chainId}.
+          <Button onClick={() => void wallet.switchTo(chain)} disabled={wallet.busy}>
             Switch to {networkName(chain)}
           </Button>
         </div>

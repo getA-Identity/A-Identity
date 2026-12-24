@@ -1,53 +1,40 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  CheckCircle2,
-  Circle,
-  Hourglass,
-  Info,
-  ShieldQuestion,
-} from 'lucide-react'
-import { useAuth } from '../../store/auth'
 import { useAgentReputation, useMcpHealth, useResolveAgent } from '../../hooks/useMcp'
 import { pickPrimaryAgent } from '../../lib/pickAgent'
 import { CHAIN_BY_ID } from '../../lib/chains'
-import { fetchPlatformAgents, subscribePlatformAgents } from '../../lib/platformAgents'
-import { REPUTATION_LEVELS, levelIndexOf } from '../../lib/reputation-bands'
-import { kyaPresentation, type KyaStatus, type KyaTone } from '../../lib/kya'
+import { fetchPlatformAgents, noteRead, subscribePlatformAgents } from '../../lib/platformAgents'
+import { type KyaStatus } from '../../lib/kya'
+import { useKya } from '../../store/holders'
 import { apiFetch } from '../../lib/api'
 import { useSelectedAgent } from '../../store/agent'
-import AgentAvatar from '../../components/AgentAvatar'
 import AgentSelect from '../../components/app/AgentSelect'
 import AppPage from '../../components/app/AppPage'
-import { Badge } from '../../components/ui/badge'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip'
-import { Skeleton } from '../../components/ui/skeleton'
-import ReputationCard from '../../components/app/agent/ReputationCard'
-import RegisterForm from '../../components/app/agent/RegisterForm'
+import AgentsUnread from '../../components/app/agent/AgentsUnread'
 import AvatarCard from '../../components/app/agent/AvatarCard'
+import Passport from '../../components/app/agent/Passport'
+import PassportPicture from '../../components/app/agent/PassportPicture'
+import RegisterForm from '../../components/app/agent/RegisterForm'
+import Reputation from '../../components/app/agent/Reputation'
+import { proofDay } from '../../components/app/profile/activity'
+import { Notice } from '../../components/site/Notice'
+import { RailSteps } from '../../components/site/RailSteps'
+import { Tag } from '../../components/site/Tag'
+import { Button } from '../../components/ui/button'
+import { DisplayHeading } from '../../components/ui/display'
+import { Panel } from '../../components/ui/panel'
+import { Skeleton } from '../../components/ui/skeleton'
 
 type Stage = 'register' | 'verify' | 'live'
 
 const STAGES: { key: Stage; label: string; desc: string }[] = [
-  { key: 'register', label: 'Register', desc: 'Create your on-chain agent identity via ERC-8004.' },
-  { key: 'verify', label: 'KYA Verify', desc: 'Pass Know Your Agent checks. No personal data exposed.' },
-  { key: 'live', label: 'Go Live', desc: 'Agent is verified and ready to pay and receive.' },
+  { key: 'register', label: 'Register', desc: 'It gets a public ID that anyone can look up.' },
+  { key: 'verify', label: 'Prove its wallet', desc: 'It signs once to show that it controls its wallet. No personal data is shown.' },
+  { key: 'live', label: 'Go live', desc: 'It is ready to pay and to be paid.' },
 ]
-
 
 /** A REAL agent registered on Arc (ERC-8004 token #849980), shown as an example only
  *  when the signed-in account has no agent of its own yet. Resolved live on-chain. */
 const DEMO_AGENT_ID = 'eip155:5042002:8004/849980'
-
-/**
- * The KYA chip's paint on a themed card. The label, glyph and tone come from lib/kya,
- * shared with the profile hero; this table only says which Badge variant carries the
- * tone here, where the raw semantic tokens are readable in both themes.
- */
-const KYA_BADGE: Record<KyaTone, 'success' | 'neutral' | 'danger'> = {
-  ok: 'success',
-  neutral: 'neutral',
-  danger: 'danger',
-}
 
 /** The subset of a real platform agent the identity card renders. */
 type RealAgent = {
@@ -61,15 +48,18 @@ type RealAgent = {
   onchainAgentId?: string
   walletAddress: string | null
   createdAt: string
+  activity?: { at: string; text: string }[]
   /** The uploaded profile image, when the owner set one (a small data: URL). */
   logoUrl?: string
 }
 
 export default function AgentId() {
-  const user = useAuth((s) => s.user)
   const [showReg, setShowReg] = useState(false)
+  /** Where the form stood when it was opened. It stays there until it is closed: moving it would
+   *  throw away what was typed, or the private key that is shown only once. */
+  const [openedOnTop, setOpenedOnTop] = useState(false)
 
-  const mcpOnline = useMcpHealth() === 'online'
+  const health = useMcpHealth()
 
   // The user's first real agent (from the platform), when available. Drives the
   // identity card below; falls back to the live example agent (#849980) only when there are none.
@@ -79,6 +69,8 @@ export default function AgentId() {
   const syncRoster = useSelectedAgent((s) => s.syncRoster)
   const [realAgent, setRealAgent] = useState<RealAgent | null>(null)
   const [realChecked, setRealChecked] = useState(false)
+  /** The last read of the list failed. Then nobody knows whether there is an agent. */
+  const [failed, setFailed] = useState(false)
   const [realRep, setRealRep] = useState<{
     score: number
     breakdown: { settlement: number; validation: number; tenure: number }
@@ -94,17 +86,26 @@ export default function AgentId() {
     try {
       const list = await fetchPlatformAgents<RealAgent>({ force: opts.force })
       setAgents(list.agents)
+      setFailed(false)
       if (opts.select && list.agents.some((a) => a.id === opts.select)) {
         setSelectedId(opts.select)
       } else {
         syncRoster(list.agents.map((a) => a.id), pickPrimaryAgent(list.agents)?.id)
       }
     } catch {
-      /* keep the fallbacks */
+      // Not the same as an empty list: the example must not stand in for an agent we failed to read.
+      setFailed(true)
     } finally {
       setRealChecked(true)
     }
   }, [setSelectedId, syncRoster])
+
+  const [retrying, setRetrying] = useState(false)
+  const retry = async () => {
+    setRetrying(true)
+    await loadAgents({ force: true })
+    setRetrying(false)
+  }
 
   useEffect(() => {
     loadAgents()
@@ -125,9 +126,13 @@ export default function AgentId() {
     ;(async () => {
       try {
         const rep = await apiFetch(`/api/agents/reputation?agentId=${a.id}`).then((r) => r.json())
-        if (!cancelled && rep && !('error' in rep)) setRealRep({ score: rep.score, breakdown: rep.breakdown })
+        if (cancelled) return
+        const ok = typeof rep?.score === 'number' && Boolean(rep.breakdown)
+        noteRead('score', ok)
+        if (ok) setRealRep({ score: rep.score, breakdown: rep.breakdown })
       } catch {
-        /* leave reputation null */
+        // The score stays unknown, and the page says so.
+        if (!cancelled) noteRead('score', false)
       } finally {
         if (!cancelled) setRepSettled(true)
       }
@@ -140,443 +145,163 @@ export default function AgentId() {
   // Only resolve the live example agent (#849980, a real ERC-8004 token read on-chain) as a
   // fallback, and only once we've confirmed the account has no real agent. Avoids two throwaway
   // requests on every mount when a real agent already exists.
-  const useExampleFallback = realChecked && !realAgent
-  const { agent: liveAgent, source, loading: agentLoading } = useResolveAgent(DEMO_AGENT_ID, useExampleFallback)
-  const { reputation: liveRep, loading: repLoading } = useAgentReputation(DEMO_AGENT_ID, useExampleFallback)
+  const isSample = realChecked && !failed && agents.length === 0
+  const { agent: liveAgent, source, loading: exampleLoading, error: exampleError } = useResolveAgent(DEMO_AGENT_ID, isSample)
+  const { reputation: liveRep, loading: repLoading } = useAgentReputation(DEMO_AGENT_ID, isSample)
 
   // Real reputation when available; no fabricated fallback (show '-' if we have none).
   // The cards were stuck on skeletons for real agents: `repLoading` belongs to the
   // sample fallback hook, which never runs when a real agent exists.
   const scoreLoading = realAgent ? !repSettled : repLoading || !realChecked
-  const score = realRep?.score ?? liveRep?.score ?? null
-  const breakdown = realRep?.breakdown ?? liveRep?.breakdown ?? { settlement: 0, validation: 0, tenure: 0 }
+  // One or the other, never mixed: the example's score is not a stand-in for one we could not read.
+  const rep = isSample ? liveRep : realRep
+  const score = rep?.score ?? null
+  const breakdown = rep?.breakdown ?? { settlement: 0, validation: 0, tenure: 0 }
 
   // Identity-card fields: prefer the real agent, else the live example resolve / placeholders.
-  const agentName = realAgent?.name ?? `${liveAgent?.domain?.split('.')[0] ?? user?.name ?? 'My Agent'} Agent`
+  /** Nothing is known about this account's agents, so nothing is said about them. */
+  const unread = failed && agents.length === 0
+  const reading = isSample ? exampleLoading || (!liveAgent && !exampleError) : !realAgent
+  const agentName = realAgent?.name ?? `${liveAgent?.domain?.split('.')[0] || 'Example'} Agent`
   const agentIdLabel = realAgent?.onchainAgentId
-    ? `ERC-8004 #${realAgent.onchainAgentId}`
-    : realAgent?.id ?? liveAgent?.agentId ?? '-'
+    ? `Public ID ${realAgent.onchainAgentId}`
+    : realAgent?.id ?? (liveAgent ? `Public ID ${liveAgent.agentId.split('/').pop()}` : '-')
   const category = realAgent?.category ?? 'Trading / Finance'
   // One read of the KYA state, shared with the marketplace profile hero, so verified,
   // pending and revoked each get their own word, glyph and tone on both surfaces.
-  const kya = kyaPresentation(realAgent?.kya)
+  const kya = useKya(realAgent)
+  const proved = kya.status === 'verified' ? proofDay(realAgent?.activity) : null
   const registeredLabel = realAgent?.createdAt
     ? new Date(realAgent.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-    : liveAgent?.registeredAt || '-' // '' is the backend's "undated", not a date
+    : liveAgent?.registeredAt || 'No date' // '' is the backend's "undated", not a date
   // Platform agents are minted on Arc, but the label is derived rather than typed: the
   // registry is what knows a chain's name, and a hand-typed one is how a page ends up
   // calling some other chain's agent an Arc agent.
-  const networkLabel = `${CHAIN_BY_ID.arc.shortName} ${CHAIN_BY_ID.arc.testnet ? 'testnet' : 'mainnet'}`
+  const networkLabel = `${CHAIN_BY_ID.arc.shortName}, ${CHAIN_BY_ID.arc.testnet ? 'test money' : 'real money'}`
   // Honest progress: only a REAL agent advances the stepper. The illustrative sample
   // (shown when the account has no agent yet) sits at stage 0: the user hasn't
-  // registered anything, so nothing is "done".
+  // registered anything, so nothing is "done". A registered agent with a proven wallet has
+  // nothing left to do: all three are done and the token has left the rail.
   const stageIndex = !realAgent
     ? 0
     : realAgent.onchain === 'registered' && realAgent.kya === 'verified'
-      ? 2
+      ? STAGES.length
       : realAgent.kya === 'verified' || realAgent.onchain === 'registered'
         ? 1
         : 0
-  // The card is the user's own agent when we found one; otherwise it renders a REAL
-  // example agent (resolved live from Arc's ERC-8004 registry) so the layout isn't empty.
-  const isSample = realChecked && !realAgent
+  const owner = realAgent?.name ?? 'the example agent'
+  const live = Boolean(realAgent) && !failed && health !== 'offline' && health !== 'waking'
+  const registerOnTop = showReg ? openedOnTop : isSample
+  // Nobody is asked to register before we know whether there is an agent already.
+  const mayRegister = showReg || (realChecked && !unread)
+  const sourceWord = isSample ? 'Example' : live ? 'Live' : 'Read earlier'
+
+  const register = (
+    <Panel data-tour="register" id="register" tone={showReg ? 'default' : 'violet'} className="rise">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
+        <div className="min-w-0 max-w-[62ch]">
+          <DisplayHeading size="title" as="h2">
+            {isSample ? 'Register your first agent' : 'Register a new agent'}
+          </DisplayHeading>
+          <p className="mt-2 text-body text-foreground/85">
+            Give it a name, limits and a wallet. Its public ID is written on Arc, where anyone can see it, only after you approve that.
+          </p>
+        </div>
+        <Button type="button" size={showReg ? 'default' : 'lg'} variant={showReg ? 'outline' : 'default'} aria-expanded={showReg} onClick={() => { setOpenedOnTop(isSample); setShowReg((v) => !v) }}>
+          {showReg ? 'Cancel' : 'New agent'}
+        </Button>
+      </div>
+      {showReg && <RegisterForm onClose={() => setShowReg(false)} onCreated={(id) => loadAgents({ force: true, select: id })} />}
+    </Panel>
+  )
 
   return (
     <AppPage
-      ambient
-      width="form"
+      tone="violet"
       title="Agent ID"
-      description="Your agent's on-chain passport. ERC-8004 gives every agent a verifiable identity, so others can trust it before transacting."
+      description="Who your agent is, on a public list. Anyone who is about to pay it can look it up and see who holds it."
+      actions={agents.length > 1 ? <AgentSelect agents={agents} /> : undefined}
     >
-      <AgentSelect agents={agents} className="mt-6" />
+      {unread && <AgentsUnread busy={retrying} onRetry={retry} />}
+      {failed && agents.length > 0 && (
+        <Notice tone="careful" role="alert" title="Your agents could not be read again" action={<Button type="button" variant="secondary" onClick={retry} disabled={retrying}>{retrying ? 'Reading...' : 'Try again'}</Button>}>
+          What you see here is from the last time they were read.
+        </Notice>
+      )}
 
-      {/* Sample notice: no real agent yet -> the card below is illustrative, not yours. */}
       {isSample && (
-        <>
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-warn/25 bg-warn/10 p-4 text-sm text-foreground/75">
-            <ShieldQuestion size={18} className="mt-0.5 shrink-0 text-warn" />
-            <p>
-              <span className="font-semibold">This is a real example agent</span> (ERC-8004 #849980 on
-              Arc testnet), resolved live on-chain. A-Identity registered it and holds it. You haven't
-              created an agent yet. Register one below to get your own on-chain passport.
-            </p>
-          </div>
-        </>
+        <Notice title="This is a real example agent, not yours">
+          Public ID 849980 on Arc, with test money{liveAgent ? ', read live just now' : exampleError ? '. It could not be read right now' : ''}. A-Identity registered it and holds it. You have no agent yet. Register one below and it gets a passport of its own.
+        </Notice>
       )}
 
-      {/* Identity card. A quiet bordered surface with one accent edge: the passport
-          reads as a document now, not a poster. The category avatar identifies the
-          agent; the reputation figure holds the right edge; the registry facts run
-          along the bottom as a label/value strip. */}
-      <div data-tour="passport" className="relative mt-6 overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-accent via-accent/40 to-transparent" aria-hidden="true" />
-        {/* Data source, written on the passport itself: a breathing dot and one word. */}
-        <div className="absolute right-4 top-3 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em]">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              !mcpOnline ? 'bg-foreground/25' : realAgent ? 'animate-pulse bg-ok' : 'animate-pulse bg-warn'
-            }`}
+      {!unread && !(isSample && exampleError && !liveAgent) && (
+        <Passport
+          tour="passport"
+          name={reading ? <Skeleton className="h-12 w-64 max-w-full" /> : agentName}
+          id={reading ? <Skeleton className="h-5 w-44" /> : <span className="break-all">{agentIdLabel}</span>}
+          tags={reading ? <Skeleton className="h-7 w-40 rounded-full" /> : (
+            <>
+              <Tag tone={kya.tone === 'ok' ? 'live' : kya.tone === 'danger' ? 'stop' : 'onInk'} className="gap-1.5">
+                <kya.Icon size={16} aria-hidden="true" />
+                {kya.label}
+              </Tag>
+              <Tag tone={live ? 'live' : 'onInk'}>{sourceWord}</Tag>
+            </>
+          )}
+          about={reading ? 'Reading who this agent is.' : proved ? `${kya.detail} Checked on ${proved}.` : kya.detail}
+          picture={<PassportPicture src={realAgent?.logoUrl} verdict={kya.verdict} />}
+          facts={[
+            ['Category', reading ? null : category],
+            ['Registered', reading ? null : registeredLabel],
+            ['Network', networkLabel],
+            ['Registered by', 'A-Identity'],
+          ]}
+        />
+      )}
+
+      {registerOnTop && mayRegister && register}
+
+      {!unread && <Reputation score={score} breakdown={breakdown} loading={scoreLoading} missing={`The score of ${owner} did not load. Reload the page to try again.`} />}
+
+      {!unread && <div className={realAgent ? 'grid gap-[var(--gap)] xl:grid-cols-2' : ''}>
+        <Panel data-tour="stages" className="rise">
+          <DisplayHeading size="title" as="h2">
+            Registration
+          </DisplayHeading>
+          <RailSteps
+            name="stages"
+            size="sm"
+            className="mt-6"
+            steps={STAGES.map(({ key, label, desc }, i) => ({
+              id: `stage-${key}`,
+              title: label,
+              state: !realChecked ? 'next' : i < stageIndex ? 'done' : i === stageIndex ? 'now' : 'next',
+              children: desc,
+            }))}
           />
-          <span className={!mcpOnline ? 'text-foreground/40' : realAgent ? 'text-ok' : 'text-warn'}>
-            {!mcpOnline ? 'Offline' : realAgent ? 'Live' : 'Sample'}
-          </span>
-        </div>
-        <div className="p-6">
-          <div className="flex flex-wrap items-start justify-between gap-5">
-            <div className="flex min-w-0 items-start gap-4">
-              <AgentAvatar
-                seed={realAgent?.onchainAgentId || realAgent?.id || 'sample'}
-                category={category}
-                size={52}
-                verdict={kya.verdict}
-                src={realAgent?.logoUrl}
-              />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-xl font-bold tracking-tight text-foreground">{agentName}</h3>
-                  <Badge variant={KYA_BADGE[kya.tone]} title={kya.detail}>
-                    <kya.Icon size={12} />
-                    {kya.label}
-                  </Badge>
-                </div>
-                {realChecked ? (
-                  <div className="mt-1 break-all font-mono text-xs text-foreground/45">{agentIdLabel}</div>
-                ) : (
-                  <Skeleton className="mt-1.5 h-3.5 w-40" />
-                )}
-                <div className="mt-2 text-sm text-foreground/60">{category}</div>
-              </div>
-            </div>
+          {stageIndex === STAGES.length && <p className="mt-6 text-body text-foreground/80">All three are done. Nothing is left to do here.</p>}
+        </Panel>
+        {/* Only for an agent you own: the example has no owner here, so nothing to change. */}
+        {realAgent && (
+          <AvatarCard
+            agentId={realAgent.id}
+            name={realAgent.name}
+            category={realAgent.category}
+            logoUrl={realAgent.logoUrl}
+            verdict={kya.verdict}
+            onChanged={() => loadAgents({ force: true, select: realAgent.id })}
+          />
+        )}
+      </div>}
 
-            <div className="shrink-0 text-right">
-              <div className="text-[11px] font-bold text-foreground/60">Reputation</div>
-              {scoreLoading ? (
-                <Skeleton className="ml-auto mt-1.5 h-9 w-20" />
-              ) : (
-                <div className="mt-0.5 text-3xl font-bold leading-none tabular-nums text-foreground">
-                  {score ?? '-'}
-                  <span className="ml-1 text-sm font-semibold text-foreground/35">/ 1000</span>
-                </div>
-              )}
-              {score != null && (
-                <div className="ml-auto mt-2 h-1 w-28 overflow-hidden rounded-full bg-foreground/10">
-                  <div
-                    className="h-full rounded-full bg-accent transition-all duration-500"
-                    style={{ width: `${Math.max(0, Math.min(100, score / 10))}%` }}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
+      {!registerOnTop && mayRegister && register}
 
-          <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">
-            {(
-              [
-                ['Registered', realChecked ? registeredLabel : null],
-                ['Network', networkLabel],
-                ['Standard', 'ERC-8004'],
-                ['Issuer', 'A-Identity'],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-[11px] font-bold text-foreground/60">{label}</dt>
-                {value == null ? (
-                  <Skeleton className="mt-1 h-4 w-20" />
-                ) : (
-                  <dd className="mt-0.5 text-sm font-semibold text-foreground">{value}</dd>
-                )}
-              </div>
-            ))}
-          </dl>
-        </div>
-      </div>
-
-      {/* Profile image: only for an agent you actually own. The illustrative sample has
-          no owner here, so there is nothing to change and no control to offer. */}
-      {realAgent && (
-        <AvatarCard
-          agentId={realAgent.id}
-          category={realAgent.category}
-          logoUrl={realAgent.logoUrl}
-          verdict={kya.verdict}
-          onChanged={() => loadAgents({ force: true, select: realAgent.id })}
-        />
-      )}
-
-      {/* Stage progress */}
-      <div data-tour="stages" className="mt-4 rounded-2xl border border-border bg-card p-6">
-        <h3 className="mb-4 font-semibold">Registration progress</h3>
-        <div className="flex items-start">
-          {STAGES.map(({ key, label, desc }, i) => {
-            const done = i < stageIndex
-            const active = i === stageIndex
-            return (
-              <div key={key} className="flex flex-1 flex-col items-center">
-                <div className="flex w-full items-center">
-                  {i > 0 && (
-                    <div className={`h-0.5 flex-1 ${done || active ? 'bg-accent' : 'bg-foreground/15'}`} />
-                  )}
-                  <div
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 ${
-                      done
-                        ? 'border-accent bg-accent text-white'
-                        : active
-                          ? 'border-accent bg-card text-accent'
-                          : 'border-foreground/15 bg-card text-foreground/25'
-                    }`}
-                  >
-                    {done ? <CheckCircle2 size={16} /> : <Circle size={16} />}
-                  </div>
-                  {i < STAGES.length - 1 && (
-                    <div className={`h-0.5 flex-1 ${done ? 'bg-accent' : 'bg-foreground/15'}`} />
-                  )}
-                </div>
-                <div className="mt-2 text-center">
-                  <div className={`text-xs font-bold ${done || active ? 'text-accent' : 'text-foreground/55'}`}>
-                    {label}
-                  </div>
-                  <div className="mt-0.5 hidden text-xs leading-relaxed text-foreground/65 sm:block">{desc}</div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Reputation breakdown */}
-      <div data-tour="scores" className="mt-4 grid gap-4 sm:grid-cols-3">
-        <ReputationCard
-          label="Settlement Score"
-          value={breakdown.settlement}
-          max={600}
-          color="var(--accent)"
-          loading={scoreLoading}
-          owl="/mascots/owl-card.png"
-        />
-        <ReputationCard
-          label="Validation Score"
-          value={breakdown.validation}
-          max={240}
-          color="var(--usdc)"
-          loading={scoreLoading}
-          owl="/mascots/owl-officer.png"
-        />
-        <ReputationCard
-          label="Tenure Score"
-          value={breakdown.tenure}
-          max={160}
-          color="var(--ok)"
-          loading={scoreLoading}
-          owl="/mascots/owl-soft.png"
-        />
-      </div>
-
-      {/* Source detail */}
-      {(agentLoading || !mcpOnline) ? null : (
-        <p className="mt-2 text-xs text-foreground/40">
-          {mcpOnline
-            ? `Identity resolved live on-chain (source: ${source ?? 'rpc'}). Reputation: settlement + validation + tenure, max 1000.`
-            : 'Start the MCP server to read live on-chain data.'}
+      {(realAgent?.onchainAgentId || liveAgent) && (
+        <p data-dev className="max-w-[80ch] text-small text-foreground/75">
+          For developers: the public ID is an ERC-8004 token on {CHAIN_BY_ID.arc.name}.{!realAgent && ` Read live from its registry (source: ${source ?? 'rpc'}).`}
         </p>
       )}
-
-      {/* Human-on-the-loop */}
-      <div className="mt-4 flex items-start gap-3 rounded-2xl border border-accent/20 bg-accent/[0.05] p-5">
-        <ShieldQuestion size={20} className="mt-0.5 shrink-0 text-accent" />
-        <div>
-          <p className="text-sm font-semibold text-foreground">Human approval required for deployment</p>
-          <p className="mt-1 text-sm text-foreground/65">
-            Registering an ERC-8004 identity on-chain (Arc) requires your explicit approval. This
-            card reads live from Arc's ERC-8004 registry. No mock data.
-          </p>
-        </div>
-      </div>
-
-      {/* Register new agent: one slim row; the form expands only when asked for. */}
-      <div data-tour="register" className="mt-4 rounded-2xl border border-border bg-card px-5 py-3.5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Register a new agent</h3>
-          <button
-            type="button"
-            onClick={() => setShowReg((v) => !v)}
-            className="rounded-full border border-accent/30 px-4 py-2 text-sm font-semibold text-accent transition-colors hover:bg-accent/5"
-          >
-            {showReg ? 'Cancel' : 'New agent'}
-          </button>
-        </div>
-        {showReg && (
-          <RegisterForm
-            onClose={() => setShowReg(false)}
-            onCreated={(id) => loadAgents({ force: true, select: id })}
-          />
-        )}
-      </div>
-
-      {/* Reputation level + standing among real agents */}
-      <ReputationStanding score={score} loading={scoreLoading} />
-
-      {/* Reputation milestones: tight rows, real completion, explanations on hover
-          instead of parentheses squeezed into the label. */}
-      <div data-tour="milestones" className="mt-4 rounded-2xl border border-border bg-card p-5">
-        <h3 className="mb-3 text-sm font-bold text-foreground/80">Reputation Milestones</h3>
-        <TooltipProvider delayDuration={150}>
-          <ul className="flex flex-col gap-1.5">
-            {(() => {
-              // `done` reflects the agent's REAL reputation score, not a hardcoded flag:
-              // a milestone is achieved only once score >= its threshold (-/unknown -> not done).
-              const has = score != null
-              const s = score ?? 0
-              const base = REPUTATION_LEVELS.filter((l) => l.threshold > 0).map((l) => ({
-                threshold: l.threshold,
-                label: l.milestone,
-                info: l.info,
-                done: has && s >= l.threshold,
-                current: false,
-              }))
-              const rows = has
-                ? [...base, { threshold: s, label: 'You are here', info: '', done: true, current: true }]
-                : base
-              return rows.sort((a, b) => a.threshold - b.threshold)
-            })().map(({ threshold, label, info, done, current }) => (
-              <li
-                key={label}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2 ${
-                  current ? 'border border-accent/25 bg-accent/[0.05]' : 'bg-background/40'
-                }`}
-              >
-                <div
-                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                    done ? 'bg-accent text-white' : 'bg-foreground/10 text-foreground/50'
-                  }`}
-                >
-                  {done ? <CheckCircle2 size={13} /> : <Hourglass size={12} />}
-                </div>
-                <div className="flex flex-1 items-center gap-1.5">
-                  <span className="text-sm font-semibold text-foreground">{label}</span>
-                  {info && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button type="button" aria-label={`What "${label}" means`} className="text-foreground/40 hover:text-foreground/70">
-                          <Info size={13} />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent>{info}</TooltipContent>
-                    </Tooltip>
-                  )}
-                </div>
-                <span className="text-xs font-bold tabular-nums text-foreground/60">{threshold} pts</span>
-              </li>
-            ))}
-          </ul>
-        </TooltipProvider>
-      </div>
     </AppPage>
-  )
-}
-
-/**
- * Level + percentile card, in the spirit of an "agent readiness" score.
- *
- * The level comes from the score ladder above; the standing is computed against
- * the REAL roster (every marketplace agent's live reputation), so "top X%" is a
- * measured claim, not a vibe. When the roster cannot be read, the standing row
- * is omitted rather than invented.
- */
-function ReputationStanding({ score, loading }: { score: number | null; loading: boolean }) {
-  const [roster, setRoster] = useState<number[] | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      try {
-        const res = await apiFetch('/api/marketplace?all=1')
-        const data = (await res.json()) as { agents?: { reputation?: { score: number } }[] }
-        if (cancelled || !Array.isArray(data.agents)) return
-        setRoster(data.agents.map((a) => a.reputation?.score).filter((v): v is number => typeof v === 'number'))
-      } catch {
-        /* leave standing out rather than fabricate it */
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  if (loading) {
-    return (
-      <div className="mt-4 rounded-2xl border border-border bg-card p-5">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="mt-3 h-7 w-40" />
-        <Skeleton className="mt-3 h-1.5 w-full rounded-full" />
-      </div>
-    )
-  }
-  if (score == null) return null
-
-  const levelIdx = levelIndexOf(score)
-  const level = REPUTATION_LEVELS[levelIdx]
-  const next = REPUTATION_LEVELS[levelIdx + 1] ?? null
-
-  // Standing among the real roster (including this agent).
-  const n = roster?.length ?? 0
-  const atOrAbove = roster ? roster.filter((v) => v >= score).length : 0
-  const topPct = n > 0 ? Math.max(1, Math.ceil((atOrAbove / n) * 100)) : null
-  const passCount = next && roster ? roster.filter((v) => v > score && v < next.threshold + 1).length : 0
-  const projectedTop =
-    next && roster && n > 0
-      ? Math.max(1, Math.ceil(((roster.filter((v) => v >= next.threshold).length + 1) / n) * 100))
-      : null
-
-  return (
-    <div data-tour="level" className="mt-4 rounded-2xl border border-border bg-card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-bold text-foreground/80">Reputation Level</h3>
-        {topPct != null && (
-          <Badge variant="default">Top {topPct}% of {n} live agents</Badge>
-        )}
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <span className="rounded-full bg-accent px-3.5 py-1.5 text-sm font-bold text-white">
-          Level {levelIdx + 1} · {level.name}
-        </span>
-        <span className="text-sm font-semibold tabular-nums text-foreground/70">{score} / 1000</span>
-      </div>
-
-      {/* Progress to the next level, on the same ladder the milestones use. */}
-      {next && (
-        <>
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
-            <div
-              className="h-full rounded-full bg-accent transition-all duration-700"
-              style={{
-                width: `${Math.min(100, ((score - level.threshold) / (next.threshold - level.threshold)) * 100)}%`,
-              }}
-            />
-          </div>
-          <p className="mt-2.5 text-xs leading-relaxed text-foreground/65">
-            <b className="text-foreground">{next.threshold - score} points</b> to Level {levelIdx + 2} ·{' '}
-            {next.name}
-            {roster && n > 0 && (
-              <>
-                {passCount > 0 && (
-                  <>
-                    {' '}
-                    · that run passes <b className="text-foreground">{passCount}</b> more agent{passCount === 1 ? '' : 's'}
-                  </>
-                )}
-                {projectedTop != null && (
-                  <>
-                    {' '}
-                    and puts this agent in the top <b className="text-foreground">{projectedTop}%</b>
-                  </>
-                )}
-              </>
-            )}
-            . Settle real payments and pass validations to climb.
-          </p>
-        </>
-      )}
-    </div>
   )
 }

@@ -1,54 +1,47 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import {
-  Activity,
-  ArrowUpRight,
-  BadgeCheck,
-  Bookmark,
-  Clock,
-  Heart,
-  LayoutGrid,
-  List,
-  Plus,
-  Search,
-  Sparkles,
-  Trophy,
-  X,
-} from 'lucide-react'
 import { authHeaders, useAuth } from '../../store/auth'
-
 import { BACKEND_UNREACHABLE } from '../../lib/mcpBase'
 import { apiFetch, readJson, explainError } from '../../lib/api'
-import { humanizeActivity } from '../../lib/format'
+import { noteRead } from '../../lib/platformAgents'
 import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
-import AgentAvatar from '../../components/AgentAvatar'
-import FeaturedCarousel, { RankBadge, Stars, type FeaturedAgent } from '../../components/app/marketplace/FeaturedCarousel'
-import WorkerCatalog from '../../components/app/marketplace/WorkerCatalog'
+import AppPage from '../../components/app/AppPage'
 import AgentCard from '../../components/app/marketplace/AgentCard'
-import { OwnerLine, TagRow } from '../../components/app/marketplace/AgentCardChrome'
-import { CommerceRow } from '../../components/app/marketplace/CommerceRow'
-import { MetaChips } from '../../components/app/marketplace/MetaChips'
-import { PriceLine } from '../../components/app/marketplace/PriceLine'
+import AgentRow from '../../components/app/marketplace/AgentRow'
+import { DontPayNote } from '../../components/app/marketplace/AgentFace'
+import Filters from '../../components/app/marketplace/Filters'
+import Ranking from '../../components/app/marketplace/Ranking'
+import TopAgents from '../../components/app/marketplace/TopAgents'
+import WorkerCatalog from '../../components/app/marketplace/WorkerCatalog'
 import {
-  bannerStyle,
-  cardTint,
-  CIRCLE_MARK,
+  hasRecord,
+  PAY_LABELS,
+  RECORD_SCORE,
   reviveSavedSearches,
-  SORT_KEYS,
   SORT_LABELS,
   type MarketAgent,
   type PayFilter,
+  type RankedAgent,
   type SavedSearch,
   type SortKey,
 } from '../../components/app/marketplace/types'
-import { categoryDescription } from '../../components/app/agent/register-constants'
-import AppPage from '../../components/app/AppPage'
-import { Badge } from '../../components/ui/badge'
+import { TabRow, paneId, tabId, type TabItem } from '../../components/app/settlements/TabRow'
+import { EmptyState } from '../../components/site/EmptyState'
+import { Notice } from '../../components/site/Notice'
+import { Button } from '../../components/ui/button'
+import { Panel } from '../../components/ui/panel'
 import { Skeleton } from '../../components/ui/skeleton'
+import { cn } from '../../lib/utils'
 
-// One row of GET /api/marketplace/leaderboard: the server's composite ranking over
-// the same KYA-verified showcase the Agent House feed serves.
-type LeaderboardRow = FeaturedAgent
+type View = 'hire' | 'house' | 'leaderboard'
+const TABS: readonly TabItem<View>[] = [
+  { id: 'hire', label: 'Hire' },
+  { id: 'house', label: 'Browse' },
+  { id: 'leaderboard', label: 'Ranking' },
+]
+
+/** How many agents stand on the page before "Show more": whole rows at three across and at two. */
+const FIRST = 12
 
 export default function Marketplace() {
   const user = useAuth((s) => s.user)
@@ -60,21 +53,22 @@ export default function Marketplace() {
   const [agents, setAgents] = useState<MarketAgent[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [openActivity, setOpenActivity] = useState<string | null>(null)
+  const [everyone, setEveryone] = useState(false)
   const [anchoringId, setAnchoringId] = useState<string | null>(null)
   const [anchorNote, setAnchorNote] = useState<Record<string, string>>({})
-  // Default view is the KYA-verified showcase; the toggle reveals pending agents too.
+  // Off, all three views show the agents with a record (types.ts hasRecord). On, everybody: the new
+  // ones, and on Browse the unproved and the retired too.
   const [showAll, setShowAll] = useState(false)
-  const [counts, setCounts] = useState({ total: 0, totalAll: 0 })
-  // Agent House opens first: the storefront cards carry the identity, chains, rails,
-  // rating and price of every worker, so they answer "who can do this" far better than
-  // the plain service table did. The hire table and the Leaderboard stay one tap away.
+  /** How many agents there are at all, whatever list was asked for. */
+  const [totalAll, setTotalAll] = useState(0)
+  // Browsing opens first: a card carries the identity, chains, rails, rating and price of
+  // an agent, so it answers "who can do this" better than the list of services does.
   // The tab is addressable. Without this a link could ask for the hire form and land
   // wherever the default happened to be, which is how "Hire" on a profile became a loop
-  // back into Agent House. `?agent=` and `?service=` name the row to open.
+  // back to browsing. `?agent=` and `?service=` name the row to open.
   const [params, setParams] = useSearchParams()
   const askedTab = params.get('tab')
-  const [tab, setTab] = useState<'hire' | 'house' | 'leaderboard'>(
+  const [tab, setTab] = useState<View>(
     askedTab === 'hire' || askedTab === 'leaderboard' || askedTab === 'house' ? askedTab : 'house',
   )
   const preselect = useMemo(() => {
@@ -90,51 +84,47 @@ export default function Marketplace() {
     if (askedTab === 'hire' || askedTab === 'leaderboard' || askedTab === 'house') setTab(askedTab)
   }, [askedTab])
 
-  const selectTab = useCallback((t: 'hire' | 'house' | 'leaderboard') => {
+  const selectTab = useCallback((t: View) => {
     setTab(t)
     if (params.has('tab') || params.has('agent') || params.has('service')) setParams({}, { replace: true })
   }, [params, setParams])
 
-  // Leaderboard: ONE server-computed composite ranking, fetched lazily the first time
-  // a surface that shows it opens (the Leaderboard tab, or the featured carousel on the
-  // Agent House pane). The weekly wording on the carousel frames this same data.
-  const [lbRows, setLbRows] = useState<LeaderboardRow[]>([])
+  // Leaderboard: ONE server-computed composite ranking.
+  const [lbRows, setLbRows] = useState<RankedAgent[]>([])
   const [lbComputedAt, setLbComputedAt] = useState<string | null>(null)
-  const [lbLoading, setLbLoading] = useState(false)
+  const [lbLoading, setLbLoading] = useState(true)
   const [lbError, setLbError] = useState<string | null>(null)
-  const [lbLoadedOnce, setLbLoadedOnce] = useState(false)
 
   const loadLeaderboard = useCallback(async () => {
     setLbLoading(true)
     try {
       const res = await apiFetch('/api/marketplace/leaderboard')
-      const data = await readJson<{ agents?: LeaderboardRow[]; computedAt?: string; error?: string }>(res)
-      if (!res.ok) {
-        setLbError(explainError(res.status, data.error))
-        return
-      }
-      setLbRows(data.agents ?? [])
+      const data = await readJson<{ agents?: RankedAgent[]; computedAt?: string } | null>(res)
+      // An answer without a list is not a ranking with nobody in it.
+      if (!res.ok || !data || !Array.isArray(data.agents)) throw new Error('no list')
+      setLbRows(data.agents.filter((r) => typeof r?.reputation?.score === 'number' && r.feedback))
       setLbComputedAt(data.computedAt ?? null)
       setLbError(null)
+      noteRead('ranking', true)
     } catch {
       setLbError(BACKEND_UNREACHABLE)
+      noteRead('ranking', false)
     } finally {
       setLbLoading(false)
     }
   }, [])
 
-  // Same deferred pattern as the Agent House roster below: nobody pays for a
-  // leaderboard request while they are still on the hire tab.
+  // Every view reads it once: the ranking and the shelf show it, and the hire list takes from it
+  // which agents have a record.
   useEffect(() => {
-    if (lbLoadedOnce || (tab !== 'leaderboard' && tab !== 'house')) return
-    setLbLoadedOnce(true)
-    loadLeaderboard()
-  }, [tab, lbLoadedOnce, loadLeaderboard])
+    void loadLeaderboard()
+  }, [loadLeaderboard])
+  const proven = useMemo(
+    () => (lbError ? null : lbLoading ? undefined : new Set(lbRows.filter((r) => hasRecord(r.reputation.score, r.tasksDone)).map((r) => r.id))),
+    [lbRows, lbLoading, lbError],
+  )
 
-  // The proportional rank-score bars scale against the leader.
-  const lbMax = lbRows.reduce((m, r) => Math.max(m, r.rankScore), 0)
-
-  // House toolbar: search, sort, structural filters, view mode, and saved searches
+  // Finding an agent: search, sort, structural filters, view mode, and saved searches
   // (all client-side, over the real roster; the view mode and presets persist per browser).
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('default')
@@ -143,7 +133,7 @@ export default function Marketplace() {
   const [pay, setPay] = useState<PayFilter>('all')
   const [chainF, setChainF] = useState<string>('all')
   // Cards are the primary view and the list is the secondary toggle, so a first visit
-  // lands on the rich storefront. An explicit stored choice still wins in BOTH
+  // lands on the cards. An explicit stored choice still wins in BOTH
   // directions: someone who picked the list keeps the list.
   const [view, setView] = useState<'list' | 'grid'>(() => {
     try {
@@ -170,11 +160,11 @@ export default function Marketplace() {
   const saveCurrentSearch = () => {
     const parts = [query.trim() || 'all agents', SORT_LABELS[sort]]
     if (cats.length > 0) parts.push(cats.join('+'))
-    if (onlineOnly) parts.push('online')
-    if (pay !== 'all') parts.push(pay)
+    if (onlineOnly) parts.push('can be called')
+    if (pay !== 'all') parts.push(`paid ${PAY_LABELS[pay]}`)
     if (chainF !== 'all') parts.push(CHAIN_BY_ID[chainF as ChainId]?.shortName ?? chainF)
-    if (showAll) parts.push('incl. pending')
-    const name = parts.join(' · ')
+    if (showAll) parts.push('everybody')
+    const name = parts.join(', ')
     const entry: SavedSearch = { name, query: query.trim(), sort, showAll, view, cats, online: onlineOnly, pay, chain: chainF }
     const next = [...savedSearches.filter((x) => x.name !== name), entry]
     setSavedSearches(next)
@@ -204,18 +194,33 @@ export default function Marketplace() {
     }
   }
 
-  // Filter options are computed from the loaded roster, never a hardcoded list:
+  // Semantic mode: a metered natural-language search on the backend (5 free per
+  // day, then a hard 402). Results carry match reasons; the roster rows reorder
+  // to the server's ranking and show why each one matched.
+  const [semantic, setSemantic] = useState(false)
+  const [semBusy, setSemBusy] = useState(false)
+  const [semRemaining, setSemRemaining] = useState<number | null>(null)
+  const [semNote, setSemNote] = useState<string | null>(null)
+  const [semMatches, setSemMatches] = useState<Record<string, { score: number; reasons: string[] }> | null>(null)
+  const [semOrder, setSemOrder] = useState<string[] | null>(null)
+
+  // With a search in your own words in hand the server's answer decides, so nobody it named is left out.
+  const base = useMemo(
+    () => (showAll || (semantic && semOrder) ? agents : agents.filter((a) => hasRecord(a.reputation?.score, a.soldCount))),
+    [agents, showAll, semantic, semOrder],
+  )
+  // Filter options are computed from the agents on the page, never a hardcoded list:
   // a category or chain appears here only when at least one real agent carries it.
   const catOptions = useMemo(() => {
     const m = new Map<string, number>()
-    for (const a of agents) {
+    for (const a of base) {
       const c = a.category || 'Uncategorized'
       m.set(c, (m.get(c) ?? 0) + 1)
     }
     return [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
-  }, [agents])
-  const chainOptions = useMemo(() => [...new Set(agents.map((a) => a.chain))], [agents])
-  const anyX402 = useMemo(() => agents.some((a) => (a.payments ?? []).includes('x402')), [agents])
+  }, [base])
+  const chainOptions = useMemo(() => [...new Set(base.map((a) => a.chain))], [base])
+  const anyX402 = useMemo(() => base.some((a) => (a.payments ?? []).includes('x402')), [base])
 
   const toggleCat = (c: string) =>
     setCats((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]))
@@ -226,16 +231,6 @@ export default function Marketplace() {
     setPay('all')
     setChainF('all')
   }
-
-  // Semantic mode: a metered natural-language search on the backend (5 free per
-  // day, then a hard 402). Results carry match reasons; the roster rows reorder
-  // to the server's ranking and show why each one matched.
-  const [semantic, setSemantic] = useState(false)
-  const [semBusy, setSemBusy] = useState(false)
-  const [semRemaining, setSemRemaining] = useState<number | null>(null)
-  const [semNote, setSemNote] = useState<string | null>(null)
-  const [semMatches, setSemMatches] = useState<Record<string, { score: number; reasons: string[] }> | null>(null)
-  const [semOrder, setSemOrder] = useState<string[] | null>(null)
 
   const runSemantic = async () => {
     const q = query.trim()
@@ -255,7 +250,7 @@ export default function Marketplace() {
       }>(res)
       if (res.status === 402) {
         setSemNote(
-          `${data.error ?? 'Free semantic searches used up.'} Resets ${data.resetsAt ? new Date(data.resetsAt).toLocaleString() : 'at UTC midnight'}. ${data.premium?.note ?? ''}`,
+          `${data.error ?? 'Your free searches of this kind are used up.'} Resets ${data.resetsAt ? new Date(data.resetsAt).toLocaleString() : 'at midnight UTC'}. ${data.premium?.note ?? ''}`,
         )
         setSemRemaining(0)
         return
@@ -281,7 +276,7 @@ export default function Marketplace() {
     setSemNote(null)
   }
 
-  const shown = agents
+  const shown = base
     // Structural filters ALWAYS apply, semantic mode included: asking for "online
     // x402 sellers" and then describing a job should intersect the two, not race them.
     .filter((a) => {
@@ -328,18 +323,22 @@ export default function Marketplace() {
     try {
       const url = `/api/marketplace?viewer=${encodeURIComponent(viewer)}${showAll ? '&all=1' : ''}`
       const res = await apiFetch(url)
-      const data = (await res.json()) as { agents: MarketAgent[]; total?: number; totalAll?: number }
+      const data = (await res.json()) as { agents?: MarketAgent[]; totalAll?: number } | null
+      // An error body has no list in it, and drawing one would break the page.
+      if (!res.ok || !data || !Array.isArray(data.agents)) throw new Error('no list')
       setAgents(data.agents)
-      setCounts({ total: data.total ?? data.agents.length, totalAll: data.totalAll ?? data.agents.length })
+      setTotalAll(typeof data.totalAll === 'number' ? data.totalAll : data.agents.length)
       setError(null)
+      noteRead('market', true)
     } catch {
       setError(BACKEND_UNREACHABLE)
+      noteRead('market', false)
     } finally {
       setLoading(false)
     }
   }, [viewer, showAll])
 
-  // The Agent House roster loads when its tab is first opened (or a filter changes),
+  // The list of agents loads when its tab is first opened (or a filter changes),
   // not on mount: someone hiring a worker should not pay for a request they never see.
   const [houseLoadedOnce, setHouseLoadedOnce] = useState(false)
   useEffect(() => {
@@ -383,7 +382,7 @@ export default function Marketplace() {
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ agentId }),
         timeoutMs: 90_000, // an on-chain ERC-8004 register can take a while to confirm
-        onWaking: () => setAnchorNote((n) => ({ ...n, [agentId]: 'Waking up the backend (free tier)…' })),
+        onWaking: () => setAnchorNote((n) => ({ ...n, [agentId]: 'Our server is waking up...' })),
       })
       const data = await readJson<{
         agent?: { onchain?: string; onchainTx?: string; onchainExplorer?: string; onchainAgentId?: string }
@@ -399,667 +398,219 @@ export default function Marketplace() {
       } else {
         setAnchorNote((n) => ({
           ...n,
-          [agentId]: data.result?.reason ?? data.error ?? 'Could not broadcast. The server needs a funded ARC_SIGNER_KEY.',
+          [agentId]: data.result?.reason ?? data.error ?? 'Its public ID could not be written right now. Nothing was changed. Try again later.',
         }))
       }
     } catch {
-      setAnchorNote((n) => ({ ...n, [agentId]: 'Anchoring timed out. The backend may be waking up, try again in a moment.' }))
+      setAnchorNote((n) => ({ ...n, [agentId]: 'No answer came back in time. Our server may be waking up. Try again in a moment.' }))
     } finally {
       setAnchoringId(null)
     }
   }
 
+  const page = everyone ? shown : shown.slice(0, FIRST)
+  const left = shown.length - page.length
+  const inPane = (t: View) => ({ id: paneId('market', t), role: 'tabpanel', 'aria-labelledby': tabId('market', t), className: '@container' }) as const
+  const loaded = !loading && !error
+  const everybody = Math.max(totalAll, agents.length)
+  const leftOut = showAll ? 0 : everybody - base.length
+  // Four agents on the shelf and the same four in the list right under it would be one list twice.
+  const shelf = showAll ? lbRows : lbRows.filter((r) => proven?.has(r.id))
+  const withShelf = loaded && base.length > 4 && shelf.length > 0
+
   return (
     <AppPage
-      ambient
+      tone="sand"
       title="Marketplace"
-      description="Hire a verified agent to do a job, or browse the agents already working on Arc."
+      description="Hire an agent to do a job, or look through the agents already working on Arc."
+      actions={
+        <Button asChild variant="secondary">
+          <Link to="/app/agent-id">List your agent</Link>
+        </Button>
+      }
     >
-      {/* Segmented control with a sliding thumb: the console's one overshoot curve. */}
-      <div data-tour="views" className="relative inline-grid max-w-full grid-cols-3 rounded-full border border-border bg-card p-1 text-sm font-semibold" role="tablist" aria-label="Marketplace views">
-        <span
-          aria-hidden="true"
-          className={`cn-seg-thumb absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-accent ${
-            tab === 'leaderboard' ? 'translate-x-[200%]' : tab === 'house' ? 'translate-x-full' : 'translate-x-0'
-          }`}
-        />
-        {(['hire', 'house', 'leaderboard'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => selectTab(t)}
-            className={`relative z-10 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs transition-colors duration-[240ms] sm:px-4 sm:text-sm ${
-              tab === t ? 'text-white' : 'text-foreground/60 hover:text-foreground'
-            }`}
-          >
-            {t === 'hire' ? 'Hire a worker' : t === 'house' ? 'Agent House' : 'Leaderboard'}
-          </button>
-        ))}
-      </div>
+      <TabRow tabs={TABS} active={tab} onSelect={selectTab} label="Marketplace views" name="market" tour="views" />
 
       {tab === 'hire' && (
-        <div className="mt-6" data-tour="catalog">
-          <WorkerCatalog preselect={preselect} />
+        <div {...inPane('hire')} data-tour="catalog">
+          <WorkerCatalog preselect={preselect} ranked={lbRows} proven={proven} showAll={showAll} onShowAll={() => setShowAll((v) => !v)} />
         </div>
       )}
 
-      {/* Leaderboard pane: the server's composite ranking, rendered as an
-          e-commerce style rank table. Rendered fresh on each visit so the row
-          stagger replays like the other tab panes. */}
       {tab === 'leaderboard' && (
-        <div className="mt-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Leaderboard</h3>
-              <p className="mt-1 max-w-xl text-sm text-foreground/55">
-                Every KYA-verified agent, ranked by one composite score. Delivered paid work and
-                verified ratings move it far more than followers, so finishing jobs beats popularity.
-              </p>
-            </div>
-            {lbComputedAt && !lbError && (
-              <span className="text-xs font-medium text-foreground/45">
-                Computed {new Date(lbComputedAt).toLocaleString()}
-              </span>
+        <div {...inPane('leaderboard')}>
+          <Ranking
+            rows={lbRows}
+            showAll={showAll}
+            onShowAll={() => setShowAll((v) => !v)}
+            computedAt={lbComputedAt}
+            loading={lbLoading}
+            error={lbError}
+            onRetry={() => {
+              setLbError(null)
+              loadLeaderboard()
+            }}
+          />
+        </div>
+      )}
+
+      {tab === 'house' && (
+        <div {...inPane('house')} data-tour="roster">
+          {withShelf && <TopAgents rows={shelf} onMore={() => selectTab('leaderboard')} />}
+
+          <section aria-labelledby="all-agents" className={withShelf ? 'mt-16' : ''}>
+            <h2 id="all-agents" className="text-title font-semibold">
+              {showAll ? 'Every agent' : 'Agents with a record'}
+            </h2>
+            <p className="mb-6 mt-2 max-w-[62ch] text-body text-foreground/80">
+              {!showAll && `Each one has a finished paid job or a score of ${RECORD_SCORE} or more. `}"Wallet proved" means the agent signed for us with its own wallet. It says nothing about the quality of its work.
+              <DontPayNote rows={page} />
+            </p>
+
+            {error && (
+              <Notice tone="careful" role="alert" action={<Button type="button" variant="outline" onClick={load}>Try again</Button>}>
+                {error}
+              </Notice>
             )}
-          </div>
 
-          {lbError && (
-            <div className="mt-6 rounded-2xl border border-warn/25 bg-warn/10 p-5 text-sm text-foreground/70">
-              {lbError}
-              <button
-                type="button"
-                onClick={() => {
-                  setLbError(null)
-                  loadLeaderboard()
-                }}
-                className="ml-3 font-semibold text-accent hover:underline"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {lbLoading && !lbError && (
-            <div className="mt-4 flex flex-col gap-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex items-center gap-4 rounded-2xl border border-border bg-card px-5 py-4">
-                  <Skeleton className="h-7 w-7 rounded-full" />
-                  <Skeleton className="h-9 w-9 rounded-xl" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-40" />
-                    <Skeleton className="h-3 w-24" />
-                  </div>
-                  <Skeleton className="h-3 w-28" />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!lbLoading && !lbError && lbRows.length === 0 && (
-            <div className="mt-6 rounded-3xl border border-dashed border-foreground/15 bg-card p-12 text-center">
-              <Trophy size={28} className="mx-auto text-foreground/25" />
-              <h3 className="mt-4 text-lg font-bold text-foreground">No ranked agents yet.</h3>
-              <p className="mx-auto mt-2 max-w-md text-sm text-foreground/55">
-                Only KYA-verified showcase agents can place. Register an agent and pass
-                verification to claim the first spot.
-              </p>
-              <Link
-                to="/app/agent-id"
-                className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03]"
-              >
-                <Plus size={15} /> Register an agent
-              </Link>
-            </div>
-          )}
-
-          {!lbLoading && !lbError && lbRows.length > 0 && (
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-card">
-              <div className="min-w-[860px]">
-                <div className="grid grid-cols-[3.5rem_minmax(230px,1.8fr)_minmax(180px,1.1fr)_6.5rem_6rem_6rem_minmax(150px,1fr)] items-center gap-3 border-b border-border px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground/40">
-                  <span>Rank</span>
-                  <span>Agent</span>
-                  <span>Rating</span>
-                  <span className="text-right">Reputation</span>
-                  <span className="text-right">Tasks done</span>
-                  <span className="text-right">Followers</span>
-                  <span className="text-right">Rank score</span>
-                </div>
-                <div className="cn-lb-rows">
-                  {lbRows.map((r) => (
-                    <div
-                      key={r.id}
-                      className="grid grid-cols-[3.5rem_minmax(230px,1.8fr)_minmax(180px,1.1fr)_6.5rem_6rem_6rem_minmax(150px,1fr)] items-center gap-3 border-b border-border px-5 py-3.5 transition-colors duration-[120ms] last:border-b-0 hover:bg-foreground/[0.03]"
-                    >
-                      <RankBadge rank={r.rank} />
-                      <Link to={`/app/marketplace/${r.id}`} className="flex min-w-0 items-center gap-3 hover:opacity-90">
-                        <AgentAvatar
-                          seed={r.onchainAgentId || r.id}
-                          category={r.category}
-                          size={36}
-                          verdict={r.kya === 'verified' ? 'allow' : 'warn'}
-                          src={r.logoUrl}
-                        />
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-bold text-foreground hover:text-accent">{r.name}</span>
-                          <span className="block truncate text-[11px] text-foreground/50">{r.category}</span>
-                        </span>
-                      </Link>
-                      <Stars avg={r.feedback.avg} count={r.feedback.count} />
-                      <span className="text-right text-sm font-semibold tabular-nums text-foreground">{r.reputation.score}</span>
-                      <span className="text-right text-sm tabular-nums text-foreground/70">{r.tasksDone}</span>
-                      <span className="text-right text-sm tabular-nums text-foreground/70">{r.followers}</span>
-                      <span className="block">
-                        <span className="block text-right text-sm font-bold tabular-nums text-foreground">{r.rankScore}</span>
-                        <span className="ml-auto mt-1 block h-1 w-full max-w-[140px] overflow-hidden rounded-full bg-foreground/10">
-                          <span
-                            className="cn-lb-bar block h-full rounded-full bg-accent"
-                            style={{ width: `${lbMax > 0 ? (r.rankScore / lbMax) * 100 : 0}%` }}
-                          />
-                        </span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
+            {loading && !error && (
+              <div role="status" aria-label="Reading the agents" className="grid gap-[var(--gap)] @xl:grid-cols-2 @4xl:grid-cols-3">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <Skeleton key={i} className="h-[380px] rounded-panel" />
+                ))}
               </div>
-              {lbRows.length < 10 && (
-                <p className="border-t border-border px-5 py-3 text-[11px] font-medium text-foreground/45">
-                  Only KYA-verified showcase agents can place, so a short list means a strict gate, not missing data.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+            )}
 
-      <div data-tour="roster" className={tab === 'house' ? 'mt-6' : 'hidden'}>
-      {/* Featured carousel: the top of the SAME composite ranking the Leaderboard tab
-          shows, framed for the storefront. Only real leaderboard rows render; there is
-          no separate paid placement. The strip never touches the strict default filter
-          of the roster below it. */}
-      {lbRows.length > 0 && (
-        <FeaturedCarousel
-          rows={lbRows}
-          title="Featured this week"
-          subnote="Top of the same composite ranking as the Leaderboard tab"
-          className="mb-6"
-        />
-      )}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h3 className="text-lg font-bold tracking-tight">Agent House</h3>
-          <p className="mt-1 max-w-xl text-sm text-foreground/55">
-            The showcase for verified agents on Arc. Follow the ones you rely on and watch
-            what they do. Each agent shows its real KYA status: green once it has proven control of its wallet.
-          </p>
-        </div>
-        <Link
-          to="/app/agent-id"
-          className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03]"
-        >
-          <Plus size={15} /> Register an agent
-        </Link>
-      </div>
+            {loaded && agents.length === 0 && (
+              <EmptyState
+                title="No agent is here yet."
+                action={
+                  <Button asChild>
+                    <Link to="/app/agent-id">Register the first agent</Link>
+                  </Button>
+                }
+              >
+                Be the first. Register an agent, prove its wallet, and it appears here.
+              </EmptyState>
+            )}
 
-      {/* Toolbar: search, sort, KYA filter, saved presets, and the view switch, plus
-          the structural filter row (categories, endpoint, payment rail, chain).
-          Everything operates client-side on the real roster. */}
-      {!loading && !error && agents.length > 0 && (
-        <div className="mt-4 space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[220px] flex-1">
-              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground/40" />
-              <input
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value)
+            {loaded && agents.length > 0 && (
+              <Filters
+                query={query}
+                onQuery={(q) => {
+                  setQuery(q)
                   if (semOrder) clearSemantic()
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && semantic) runSemantic()
+                semantic={semantic}
+                onSemantic={() => {
+                  setSemantic((v) => !v)
+                  clearSemantic()
                 }}
-                placeholder={semantic ? 'Describe what kind of agent you need...' : 'Search name, category, capability...'}
-                aria-label="Search agents"
-                className={`w-full rounded-xl border bg-card py-2.5 pl-9 pr-20 text-sm outline-none transition-colors duration-[120ms] ${
-                  semantic ? 'border-accent/50 focus:border-accent' : 'border-border focus:border-accent'
-                }`}
+                onAsk={runSemantic}
+                asking={semBusy}
+                remaining={semRemaining}
+                note={semNote}
+                sort={sort}
+                onSort={setSort}
+                categories={catOptions}
+                picked={cats}
+                onCategory={toggleCat}
+                onlineOnly={onlineOnly}
+                onOnlineOnly={setOnlineOnly}
+                pay={anyX402 ? pay : null}
+                onPay={setPay}
+                chains={chainOptions}
+                chain={chainF}
+                onChain={setChainF}
+                showAll={showAll}
+                onShowAll={() => setShowAll((v) => !v)}
+                active={structuralActive}
+                onClear={clearFilters}
+                view={view}
+                onView={setViewPersist}
+                saved={savedSearches}
+                onSave={saveCurrentSearch}
+                onApply={applySaved}
+                onRemove={removeSaved}
+                count={`${shown.length} of ${everybody} agents.${leftOut > 0 ? ` Left out: ${leftOut} that are new or have no finished paid work yet, have no proved wallet, say almost nothing about themselves, or are retired.` : ''}`}
               />
-              <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
-                {semantic && (
-                  <button
-                    type="button"
-                    onClick={runSemantic}
-                    disabled={semBusy || !query.trim()}
-                    className="rounded-lg bg-accent px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-40"
-                  >
-                    {semBusy ? '...' : 'Ask'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSemantic((v) => !v)
-                    clearSemantic()
-                  }}
-                  aria-pressed={semantic}
-                  title={semantic ? 'Back to standard search' : 'Switch to semantic search (5 free per day)'}
-                  className={`rounded-lg p-1.5 transition-colors duration-[120ms] ${
-                    semantic ? 'bg-accent/15 text-accent' : 'text-foreground/40 hover:bg-foreground/[0.05] hover:text-accent'
-                  }`}
-                >
-                  <Sparkles size={15} />
-                </button>
-              </div>
-            </div>
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as SortKey)}
-              aria-label="Sort agents"
-              className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm font-semibold text-foreground/75 outline-none"
-            >
-              {SORT_KEYS.map((k) => (
-                <option key={k} value={k}>
-                  {SORT_LABELS[k]}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setShowAll((v) => !v)}
-              aria-pressed={showAll}
-              className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors duration-[120ms] ${
-                showAll ? 'border-warn/40 bg-warn/10 text-foreground/80' : 'border-border bg-card text-foreground/65 hover:bg-foreground/[0.04]'
-              }`}
-            >
-              {showAll ? 'Incl. pending' : 'Verified only'}
-            </button>
-            <button
-              type="button"
-              onClick={saveCurrentSearch}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2.5 text-xs font-semibold text-foreground/65 transition-colors duration-[120ms] hover:bg-foreground/[0.04]"
-            >
-              <Bookmark size={13} /> Save
-            </button>
-            {/* View switch: two ways to read the same roster. */}
-            <div className="ml-auto inline-flex overflow-hidden rounded-xl border border-border" role="tablist" aria-label="Roster view">
-              {(
-                [
-                  ['list', List, 'List view'],
-                  ['grid', LayoutGrid, 'Grid view'],
-                ] as const
-              ).map(([v, Icon, label]) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === v}
-                  aria-label={label}
-                  onClick={() => setViewPersist(v)}
-                  className={`p-2.5 transition-colors duration-[120ms] ${
-                    view === v ? 'bg-accent text-white' : 'bg-card text-foreground/55 hover:text-foreground'
-                  }`}
-                >
-                  <Icon size={15} />
-                </button>
-              ))}
-            </div>
-          </div>
+            )}
 
-          {/* Structural filters, computed from the loaded roster. These compose with the
-              verified-only toggle above AND with semantic mode: a semantic result is
-              still intersected with whatever is toggled here. */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {catOptions.map(([c, n]) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => toggleCat(c)}
-                aria-pressed={cats.includes(c)}
-                // What this category sells, for a category we have copy for. Undefined
-                // (no tooltip at all) for one we do not, rather than a guess.
-                title={categoryDescription(c) ?? undefined}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-[120ms] ${
-                  cats.includes(c)
-                    ? 'border-accent/40 bg-accent/10 text-accent'
-                    : 'border-border bg-card text-foreground/60 hover:bg-foreground/[0.04]'
-                }`}
-              >
-                {c} <span className="tabular-nums opacity-70">({n})</span>
-              </button>
-            ))}
-            <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground/65 transition-colors duration-[120ms] hover:bg-foreground/[0.04]">
-              <input
-                type="checkbox"
-                checked={onlineOnly}
-                onChange={(e) => setOnlineOnly(e.target.checked)}
-                className="h-3 w-3"
-                style={{ accentColor: 'var(--color-accent)' }}
+            {loaded && agents.length > 0 && shown.length === 0 && (
+              <EmptyState
+                className="mt-6"
+                title={base.length > 0 || structuralActive || query.trim() ? 'No agents match these filters.' : 'No agent has a record yet.'}
+                action={
+                  <>
+                  {leftOut > 0 && (
+                    <Button type="button" onClick={() => setShowAll(true)}>
+                      Look through all {everybody}
+                    </Button>
+                  )}
+                  {(structuralActive || query.trim() !== '') && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      clearFilters()
+                      setQuery('')
+                      clearSemantic()
+                    }}
+                  >
+                    Clear filters and search
+                  </Button>
+                  )}
+                  </>
+                }
               />
-              Online only
-            </label>
-            {anyX402 && (
-              <select
-                value={pay}
-                onChange={(e) => setPay(e.target.value as PayFilter)}
-                aria-label="Filter by payment rail"
-                className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground/65 outline-none"
-              >
-                <option value="all">Any payment</option>
-                <option value="escrow">Escrow</option>
-                <option value="x402">x402</option>
-              </select>
             )}
-            {chainOptions.length > 0 && (
-              <select
-                value={chainF}
-                onChange={(e) => setChainF(e.target.value)}
-                aria-label="Filter by chain"
-                className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-foreground/65 outline-none"
-              >
-                <option value="all">All chains</option>
-                {chainOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {CHAIN_BY_ID[c as ChainId]?.shortName ?? c}
-                  </option>
-                ))}
-              </select>
-            )}
-            {structuralActive && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-foreground/50 transition-colors duration-[120ms] hover:text-danger"
-              >
-                <X size={11} /> Clear filters
-              </button>
-            )}
-          </div>
 
-          {savedSearches.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-foreground/50">Saved:</span>
-              {savedSearches.map((sv) => (
-                <span key={sv.name} className="inline-flex items-center overflow-hidden rounded-full border border-border bg-card text-[11px] font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => applySaved(sv)}
-                    className="px-2.5 py-1 text-foreground/70 transition-colors duration-[120ms] hover:bg-accent/10 hover:text-accent"
-                  >
-                    {sv.name}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeSaved(sv.name)}
-                    aria-label={`Delete saved search ${sv.name}`}
-                    className="px-1.5 py-1 text-foreground/35 hover:bg-danger/10 hover:text-danger"
-                  >
-                    <X size={11} />
-                  </button>
-                </span>
+            {page.length > 0 &&
+              (view === 'grid' ? (
+                <div className="mt-6">
+                  <ul aria-label="Agents" className={cn('shelf @xl:grid-cols-2', page.length === 4 ? '@4xl:grid-cols-4' : '@4xl:grid-cols-3')}>
+                    {page.map((a) => (
+                      <li key={a.id} className="min-w-0">
+                        <AgentCard a={a} matchReasons={semantic ? semMatches?.[a.id]?.reasons : undefined} onToggleFollow={toggleFollow} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <Panel padding="none" className="mt-6 px-6 sm:px-8">
+                  <ul aria-label="Agents" className="divide-y divide-border">
+                    {page.map((a) => (
+                      <AgentRow
+                        key={a.id}
+                        a={a}
+                        matchReasons={semantic ? semMatches?.[a.id]?.reasons : undefined}
+                        onToggleFollow={toggleFollow}
+                        onAnchor={anchorAgent}
+                        anchoring={anchoringId === a.id}
+                        anchorNote={anchorNote[a.id]}
+                      />
+                    ))}
+                  </ul>
+                </Panel>
               ))}
-            </div>
-          )}
 
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-foreground/55">
-            <span>
-              {shown.length} of {showAll ? counts.totalAll : counts.total} agents
-              {!showAll && counts.totalAll > counts.total && ` · ${counts.totalAll - counts.total} pending hidden`}
-            </span>
-            {semantic && semRemaining != null && (
-              <Badge variant={semRemaining > 0 ? 'default' : 'warning'}>
-                <Sparkles size={11} /> {semRemaining} free semantic search{semRemaining === 1 ? '' : 'es'} left today
-              </Badge>
+            {left === 0 && leftOut > 0 && page.length > 0 && (
+              <div className="mt-8">
+                <Button type="button" variant="secondary" size="lg" onClick={() => setShowAll(true)}>
+                  Show the other {leftOut}
+                </Button>
+              </div>
             )}
-          </div>
-          {semNote && (
-            <div className="rounded-xl border border-warn/25 bg-warn/10 px-3.5 py-2.5 text-xs font-medium text-foreground/75">
-              {semNote}
-            </div>
-          )}
-        </div>
-      )}
-
-      {error && (
-        <div className="mt-6 rounded-2xl border border-amber-200 dark:border-amber-500/25 bg-amber-50/60 dark:bg-amber-500/10 p-5 text-sm text-foreground/70">
-          {error}
-        </div>
-      )}
-
-      {loading && !error && (
-        <div className="mt-4 grid items-start gap-4 sm:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="flex flex-col rounded-2xl border border-border bg-card p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <Skeleton className="h-11 w-11 rounded-xl" />
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-3 w-20" />
-                  </div>
-                </div>
-                <Skeleton className="h-7 w-24 rounded-full" />
+            {left > 0 && (
+              <div className="mt-8">
+                <Button type="button" variant="secondary" size="lg" onClick={() => setEveryone(true)}>
+                  Show {left} more
+                </Button>
               </div>
-              <div className="mt-3 space-y-2">
-                <Skeleton className="h-3.5 w-full" />
-                <Skeleton className="h-3.5 w-4/5" />
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Skeleton className="h-6 w-24 rounded-full" />
-                <Skeleton className="h-6 w-20 rounded-full" />
-              </div>
-            </div>
-          ))}
+            )}
+          </section>
         </div>
       )}
-
-      {/* Empty state: the lean-startup honest zero */}
-      {!loading && !error && agents.length === 0 && (
-        <div className="mt-6 rounded-3xl border border-dashed border-foreground/15 bg-card p-12 text-center">
-          <h3 className="text-lg font-bold text-foreground">The house is open, the floor is empty.</h3>
-          <p className="mx-auto mt-2 max-w-md text-sm text-foreground/55">
-            Be the first: register an agent, pass KYA, and it appears here with its own
-            follower count and activity feed.
-          </p>
-          <Link
-            to="/app/agent-id"
-            className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03]"
-          >
-            <Plus size={15} /> Register the first agent
-          </Link>
-        </div>
-      )}
-
-      {/* Filters that matched nobody: a real zero over a loaded roster, with the way out. */}
-      {!loading && !error && agents.length > 0 && shown.length === 0 && (
-        <div className="mt-6 rounded-2xl border border-dashed border-foreground/15 bg-card p-10 text-center">
-          <p className="text-sm font-semibold text-foreground/70">No agents match these filters.</p>
-          <button
-            type="button"
-            onClick={() => {
-              clearFilters()
-              setQuery('')
-              clearSemantic()
-            }}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground/65 transition-colors duration-[120ms] hover:bg-foreground/[0.04]"
-          >
-            <X size={12} /> Clear filters and search
-          </button>
-        </div>
-      )}
-
-      {/* Agent listing. One card or row per agent, product-card grade: identity,
-          rating and social proof, price, and the trust chips (chain, rails, live
-          endpoint), all from real backend state. */}
-      {view === 'grid' ? (
-        /* Grid: storefront product cards, two up. The full record lives one click in. */
-        <div className="mt-4 grid items-stretch gap-4 sm:grid-cols-2">
-          {shown.map((a) => (
-            <AgentCard
-              key={a.id}
-              a={a}
-              matchReasons={semantic ? semMatches?.[a.id]?.reasons : undefined}
-              onToggleFollow={toggleFollow}
-            />
-          ))}
-        </div>
-      ) : (
-      <div className="mt-4 flex flex-col gap-3">
-        {shown.map((a) => (
-          <div
-            key={a.id}
-            className="cn-glow-wrap"
-          >
-          <div className="cn-glow-card relative overflow-hidden rounded-2xl border border-border bg-card p-5 pl-6">
-            {/* The grid card's banner, turned on its side: the same tint rail so a
-                roster reads as one storefront in either view. */}
-            <span className="absolute inset-y-0 left-0 w-1.5" style={bannerStyle(cardTint(a))} aria-hidden="true" />
-            <div className="flex flex-wrap items-start gap-4">
-              <Link
-                to={`/app/marketplace/${a.id}`}
-                aria-label={`${a.name} profile`}
-                className="shrink-0 rounded-full ring-4 ring-card transition-transform duration-[120ms] hover:scale-[1.04]"
-              >
-                <AgentAvatar
-                  seed={a.onchainAgentId || a.id}
-                  category={a.category}
-                  size={56}
-                  verdict={a.kya === 'verified' ? 'allow' : 'warn'}
-                  src={a.logoUrl}
-                  className={CIRCLE_MARK}
-                />
-              </Link>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link to={`/app/marketplace/${a.id}`} className="truncate text-base font-bold text-foreground hover:text-accent">
-                    {a.name}
-                  </Link>
-                  {a.kya === 'verified' ? (
-                    <Badge variant="success">
-                      <BadgeCheck size={11} /> KYA verified
-                    </Badge>
-                  ) : (
-                    <Badge variant="warning">KYA pending</Badge>
-                  )}
-                  {a.onchain === 'registered' ? (
-                    a.onchainExplorer ? (
-                      <a href={a.onchainExplorer} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                        <Badge variant="info">On-chain #{a.onchainAgentId ?? ''}</Badge>
-                      </a>
-                    ) : (
-                      <Badge variant="info">On-chain #{a.onchainAgentId ?? ''}</Badge>
-                    )
-                  ) : (
-                    <Badge variant="warning">
-                      <Clock size={11} /> queued
-                    </Badge>
-                  )}
-                </div>
-                <div className="mt-0.5 text-xs text-foreground/45">{a.category}</div>
-                <p className="mt-2 line-clamp-2 max-w-2xl text-sm leading-relaxed text-foreground/60">
-                  {a.description || 'No description yet.'}
-                </p>
-                {semantic && semMatches?.[a.id] && (
-                  <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-accent">
-                    <Sparkles size={11} />
-                    {semMatches[a.id].reasons.join(' · ') || 'semantic match'}
-                  </p>
-                )}
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <CommerceRow a={a} />
-                  <PriceLine a={a} />
-                </div>
-                <MetaChips a={a} className="mt-2" />
-                {/* Agent tags: the full declared list, this row has the width for it. */}
-                <TagRow tags={a.capabilities} max={Number.POSITIVE_INFINITY} className="mt-2.5" />
-                <OwnerLine walletAddress={a.walletAddress} chainId={a.chain} className="mt-2.5" />
-              </div>
-
-              {/* The numbers column: reputation, the one primary action, then the social one. */}
-              <div className="flex shrink-0 flex-col items-end gap-2.5">
-                <div className="text-right">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground/40">Reputation</div>
-                  <div className="mt-0.5 text-2xl font-bold leading-none tabular-nums text-foreground">
-                    {a.reputation ? a.reputation.score : '-'}
-                    <span className="ml-1 text-xs font-semibold text-foreground/35">/ 1000</span>
-                  </div>
-                  {a.reputation && (
-                    <div className="ml-auto mt-1.5 h-1 w-24 overflow-hidden rounded-full bg-foreground/10">
-                      <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(a.reputation.score / 1000) * 100}%` }} />
-                    </div>
-                  )}
-                </div>
-                <Link
-                  to={`/app/marketplace/${a.id}`}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-[120ms] hover:bg-accent-deep"
-                >
-                  View profile <ArrowUpRight size={14} />
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => toggleFollow(a.id)}
-                  aria-pressed={a.followedByViewer}
-                  aria-label={`${a.followedByViewer ? 'Unfollow' : 'Follow'} ${a.name}`}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-colors duration-[120ms] ${
-                    a.followedByViewer
-                      ? 'bg-accent text-white hover:bg-accent-deep'
-                      : 'border border-foreground/15 text-foreground/70 hover:bg-foreground/5'
-                  }`}
-                >
-                  <Heart size={12} fill={a.followedByViewer ? 'currentColor' : 'none'} />
-                  {a.followedByViewer ? 'Following' : 'Follow'} ({a.followers})
-                </button>
-              </div>
-            </div>
-
-            {/* Row footer: anchor (when queued) + activity toggle. */}
-            <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-3">
-              <button
-                type="button"
-                onClick={() => setOpenActivity(openActivity === a.id ? null : a.id)}
-                aria-expanded={openActivity === a.id}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent"
-              >
-                <Activity size={13} />
-                {openActivity === a.id ? 'Hide activity' : `Activity (${a.activity.length})`}
-              </button>
-              {a.onchain !== 'registered' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => anchorAgent(a.id)}
-                    disabled={anchoringId === a.id}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-usdc/30 px-3 py-1.5 text-xs font-semibold text-usdc transition-colors duration-[120ms] hover:bg-usdc/5 disabled:opacity-50"
-                  >
-                    {anchoringId === a.id ? 'Anchoring on Arc...' : 'Anchor on Arc'}
-                  </button>
-                  {anchorNote[a.id] && <p className="text-[11px] text-warn">{anchorNote[a.id]}</p>}
-                </>
-              )}
-            </div>
-            <div className={`cn-collapse ${openActivity === a.id ? 'cn-open' : ''}`}>
-              <ul className="mt-2 flex max-h-56 flex-col gap-2 overflow-y-auto pr-1">
-                {a.activity.map((ev, i) => (
-                  <li key={i} className="flex items-start gap-2 text-xs text-foreground/60">
-                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />
-                    <span className="min-w-0 break-words">
-                      {humanizeActivity(ev.text)}
-                      <span className="ml-1.5 font-medium text-accent/80">
-                        {new Date(ev.at).toLocaleString()}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          </div>
-        ))}
-      </div>
-      )}
-      </div>
     </AppPage>
   )
 }

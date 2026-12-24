@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { Gauge, ExternalLink, Loader2, Zap } from 'lucide-react'
 import { apiFetch } from '../../../lib/api'
 import { Button } from '../../ui/button'
+import { usdc } from '../money'
 import { authHeaders } from '../../../store/auth'
-import { DataRow } from '../../ui/data-row'
-import { Panel } from '../../ui/panel'
+import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
 type Result =
   | { executed: false; reason: string; verifyingContract?: string }
@@ -45,12 +44,12 @@ export default function NanopayPanel() {
         timeoutMs: 120_000,
       })
       if (res.status === 401 || res.status === 403) {
-        setError('Sign in with a wallet or email link to run a real nanopayment (guests are read-only).')
+        setError('Sign in with a wallet or email link to make a real small payment (guests are read-only).')
         return
       }
-      setResult((await res.json()) as Result)
+      setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the nanopayment (the backend may be waking up, try again).')
+      setError('Could not make the payment (our server may be waking up, try again).')
     } finally {
       setBusy(false)
     }
@@ -60,93 +59,48 @@ export default function NanopayPanel() {
   const short = (a?: string) => (a ? `${a.slice(0, 6)}...${a.slice(-4)}` : '-')
 
   return (
-<Panel className="mt-8">
-      <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-          <Gauge size={18} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-foreground">Gasless nanopayments (Circle Nanopayments)</h3>
-          <p className="mt-0.5 text-sm text-foreground/55">
-            The second x402 rail: the payer signs an <b>EIP-3009 authorization off-chain (zero gas)</b> and
-            Circle Gateway settles it in a <b>batch</b>, making true sub-cent USDC payments economical for
-            high-frequency agent traffic.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <label className="text-xs font-semibold text-foreground/50">Amount</label>
-        <div className="flex items-center gap-1 rounded-xl border border-border bg-background/40 px-3 py-2">
-          <span className="text-sm text-foreground/50">$</span>
-          <input
-            type="number"
-            min="0"
-            step="0.001"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="w-24 bg-transparent text-sm outline-none"
-          />
-          <span className="text-xs font-semibold text-accent">USDC</span>
-        </div>
-        <Button type="button" size="sm" className="text-sm" onClick={run} disabled={busy}>
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <Zap size={15} />}
-          {busy ? 'Signing & settling' : 'Pay gasless (nanopayment)'}
+    <DemoPanel
+      title="Pay a tenth of a cent, with no fee"
+      says="The payer only signs. Circle sends many such payments together, so a very small one is worth making."
+      more={
+        <p>
+          The second x402 rail: the payer signs an EIP-3009 authorization off-chain (zero gas) and Circle Gateway settles
+          it in a batch, making true sub-cent USDC payments economical for high-frequency agent traffic.
+        </p>
+      }
+    >
+      <DemoRow>
+        <DemoAmount label="Amount" value={amount} onChange={setAmount} step="0.001" />
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
+          {busy ? 'Paying...' : 'Pay it with no fee'}
         </Button>
-      </div>
+      </DemoRow>
 
-      {error && <div className="mt-4 rounded-xl border border-warn/35 bg-warn/[0.08] p-3 text-sm text-foreground/70">{error}</div>}
-
+      {error && <DemoError>{error}</DemoError>}
       {result && result.executed === false && (
-        <div className="mt-4 rounded-xl border border-border bg-background/40 p-3 text-sm text-foreground/70">
-          Prepared (no signer configured on the server): {result.reason}
-          {result.verifyingContract && (
-            <div className="mt-1 font-mono text-[11px] text-foreground/45">GatewayWalletBatched: {result.verifyingContract}</div>
-          )}
-        </div>
+        <DemoPrepared>
+          Our server has no wallet set up for this:  {result.reason}
+          
+        </DemoPrepared>
       )}
-
       {result && result.executed && (
-        <div className="mt-4 space-y-2 text-sm">
-          {result.deposit && (
-            <DataRow label={`Topped up Gateway balance +${result.deposit.amountUsd} USDC`} link={result.deposit.explorerUrl} linkText="tx" />
-          )}
-          <DataRow
-            label="EIP-3009 authorization signed, 0 gas"
-            value={`nonce ${short(result.authorization.nonce)}`}
-            badge={<span className="rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent">offchain</span>}
-          />
-          <DataRow label={`Paid ${result.amountUsd} USDC -> ${short(result.payTo)}`} value={`from Gateway balance`} />
-          <div
-            className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
-              settled ? 'border-ok/30 bg-ok/[0.08]' : 'border-warn/35 bg-warn/[0.08]'
-            }`}
+        <DemoLines>
+          {result.deposit && <DemoLine href={result.deposit.explorerUrl}>{usdc(result.deposit.amountUsd)} was put into the balance at Circle first.</DemoLine>}
+          <DemoLine>The payer signed. That cost nothing.</DemoLine>
+          {/* What was signed for, not yet a payment: the last line says whether it was paid. */}
+          <DemoLine state={settled ? 'done' : 'wait'}>
+            {usdc(result.amountUsd)} to {short(result.payTo)}, from the balance at Circle.
+          </DemoLine>
+          <DemoLine
+            state={settled ? 'done' : 'fail'}
+            
+            href={result.settle.explorerUrl}
+            link="See the receipt"
           >
-            {settled ? <Zap size={14} className="text-ok" /> : <Loader2 size={14} className="animate-spin text-warn" />}
-            <span className="text-foreground/75">
-              {settled ? (
-                <>Settled through Circle Gateway, <b>batched on-chain</b>, gasless for buyer &amp; seller</>
-              ) : (
-                <>Not settled{result.settle.errorReason ? `: ${result.settle.errorReason}` : ''}</>
-              )}
-            </span>
-            {settled && result.settle.transaction && (
-              <span className="ml-auto font-mono text-[10px] text-foreground/40">batch {result.settle.transaction.slice(0, 8)}...</span>
-            )}
-            {result.settle.explorerUrl && (
-              <a
-                href={result.settle.explorerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ml-auto inline-flex items-center gap-0.5 text-[11px] font-semibold text-accent hover:underline"
-              >
-                settlement <ExternalLink size={9} />
-              </a>
-            )}
-          </div>
-        </div>
+            {settled ? 'Paid through Circle, together with other payments. Neither side paid a fee.' : `Not paid${result.settle.errorReason ? `: ${result.settle.errorReason}` : '.'}`}
+          </DemoLine>
+        </DemoLines>
       )}
-    </Panel>
+    </DemoPanel>
   )
 }
-

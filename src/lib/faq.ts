@@ -1,16 +1,14 @@
 /**
  * Every question the site answers, in one place.
  *
- * The reference set below is the 2026-07-30 rewrite (authored by the team): short, lean,
- * plain sentences, grouped by what a reader is actually worried about. Answers that are
- * really lists carry a `bullets` array so /faq can render them as lists instead of prose
- * pretending to be one. The landing's objection questions live in LandingFaq (they carry
- * links and markup) and /faq appends them as a closing category. Their count is not
- * restated here, because it has already gone stale once: read it off LANDING_FAQ.length,
- * which is what the heading, the meta description and the schema all derive from.
+ * Written for somebody who thinks about putting the check into their own product (2026-12-24):
+ * the first group is what a product lead asks before anything else, the last one is the only
+ * place where the exact technical names stand. Every answer starts with the answer itself.
+ * The home page's own questions live in LandingFaq (they carry links and markup), and /faq shows
+ * them as its second group, so nothing they answer is asked again here. How many there are is read
+ * off LANDING_FAQ.length and never restated here, because a restated count has already gone stale once.
  *
- * This file is the single source. The landing renders a cut of it, /faq renders all of it,
- * and neither can drift from the other.
+ * This file is the single source for /faq and for the count the home page shows.
  */
 
 type Item = {
@@ -21,262 +19,232 @@ type Item = {
   bullets?: string[]
   /** Optional closing sentence after the list. */
   after?: string
-  /** Optional one-line accent takeaway. */
-  tag?: string
+  /** Where to go on from this answer. Not part of the answer itself. */
+  more?: { to: string; label: string }
 }
-type Group = { category: string; items: Item[] }
+/** `dev` marks the one group written for developers, in their words. */
+type Group = { category: string; items: Item[]; dev?: true }
 
 const GROUPS: Group[] = [
   {
-    category: 'The Basics',
+    category: 'Before you put it in your product',
     items: [
       {
-        q: `What is A-Identity?`,
-        a: `A-Identity is an identity and payment layer for AI agents. It gives every agent:`,
-        bullets: [`A verified identity`, `Clear permissions`, `A payment wallet`, `A record of its actions`],
+        q: `What do you say about a receiver you have never seen?`,
+        a: `Usually Be careful, or that there is not enough history yet. If we know nothing about a receiver, we never say OK to pay. That is not a bad mark: it only means that there is no record yet. Many receivers are new, so at first many answers are Be careful. Your rule decides whether a person looks first.`,
       },
       {
-        q: `Why do agents need identity?`,
-        a: `AI agents can already use apps, APIs, and digital services. But many cannot prove who they are or who controls them. Without identity, trust is weak. Without trust, agent payments cannot grow safely.`,
-      },
-      {
-        q: `What does KYA mean?`,
-        a: `KYA means Know Your Agent. It checks:`,
-        bullets: [`Who the agent is`, `Who operates it`, `What it can do`, `Which limits it must follow`],
-      },
-      {
-        q: `Is KYA the same as KYC?`,
-        a: `No. KYC verifies a person or company. KYA verifies an AI agent, its owner, and its permissions.`,
-      },
-      {
-        q: `What is ERC-8004?`,
-        a: `ERC-8004 is a standard for agent identity, reputation, and validation. It helps systems recognize an agent and review its past activity. It provides proof, but it does not guarantee that every action is safe.`,
-      },
-    ],
-  },
-  {
-    category: 'Trust and Permissions',
-    items: [
-      {
-        q: `Does verification mean an agent is safe?`,
-        a: `Not always. Identity proves who the agent is. Permissions decide what it may do. Policy checks decide whether one action should be allowed.`,
-      },
-      {
-        q: `Who sets the limits?`,
-        a: `The agent's owner or organization. Limits may control:`,
-        bullets: [`Spending amount`, `Approved recipients`, `Allowed tools`, `Daily activity`, `Human approval`, `Blocked actions`],
-      },
-      {
-        q: `Can an agent change these rules?`,
-        a: `No. The rules are checked outside the AI model. The agent cannot change them through conversation or prompts.`,
-      },
-      {
-        q: `What decisions can the system return?`,
-        a: `There are three possible results:`,
+        q: `What do you look at?`,
+        a: `At what can be known about the receiver before the money moves:`,
         bullets: [
-          `Allow: the action is within the rules.`,
-          `Ask: a person must approve it.`,
-          `Block: the action is not allowed.`,
+          `Is it on a public list of agents, and who holds that entry`,
+          `Has it proved that the wallet is its own`,
+          `Which jobs and payments we have seen from it, and for how long`,
+          `Is the same person on both sides of the payment`,
+          `Is it the real digital dollar, or one that only uses the name`,
         ],
+        after: `Not every check reads all of this. The free check on Arbitrum One and Robinhood Chain reads the coin, the address and the public list of agents, not past payments. So a listed agent can look right there without any history. Only the check on Algorand reads who has paid an address before. Every answer says what it found.`,
       },
       {
-        q: `When is human approval needed?`,
-        a: `Human approval may be required when:`,
-        bullets: [
-          `The amount is high`,
-          `The recipient is new`,
-          `The action is unusual`,
-          `Money leaves an approved account`,
-          `A setting is changed`,
-          `The action is hard to reverse`,
-        ],
-        after: `The agent can work quickly, but people keep control of important decisions.`,
+        q: `Do we have to ask before every payment?`,
+        a: `No. You choose when to ask. Good moments are a new receiver, a changed address or an unusual amount. Many small payments to the same receiver do not each need a question. An answer describes the moment you asked, so ask again from time to time.`,
       },
-    ],
-  },
-  {
-    category: 'Payments',
-    items: [
+      {
+        q: `How long does an answer take?`,
+        a: `Between half a second and three and a half seconds when we measured it on 24 December 2026. We asked the free check 20 times, on Arbitrum One and Robinhood Chain, with a pause between them. Half of the answers came within 1.6 seconds. That is a measurement, not a promise.`,
+      },
+      {
+        q: `Can the answer be wrong, and can we pay anyway?`,
+        a: `Yes to both. An answer is information, not a guarantee. A bad receiver can come back with a new address, and then all we can say is that it is new. Every answer comes with its reasons, and your rule decides what happens.`,
+      },
+      {
+        q: `How much work is it to add?`,
+        a: `One question before a payment, and one rule for each of the three answers. If there is no answer, treat it like Be careful. A developer adds our package or asks our service directly. You do not move your money, change your wallet or replace your limits.`,
+        more: { to: '/how-it-works', label: 'See how it works' },
+      },
+      // The exception stays in the same string: /how-it-works shows `a` alone.
+      {
+        q: `What do you see, and what do you keep?`,
+        a: `We see what you send us: the address, number or link, and the amount if you add it. We never ask for a password, recovery words or a key. A free check is not stored in our database. For a paid check we keep which check it was, the amount, the paying wallet and the payment, and recent ones are public. The public list does not show who you asked about, with one exception. A check bought for a payment from a vault, a locked box that keeps your limits, is published with the receiver, the amount and our answer.`,
+        more: { to: '/privacy', label: 'Read what we keep' },
+      },
+      // The numbers are the budgets of the free checks in mcp/src/rate-budget.ts, per visitor. The two
+      // networks named together share one budget there.
+      {
+        q: `Can you look at all our sellers at once?`,
+        a: `Not in one go with the free check. Start with ten: send us their addresses, and we go through the answers with you. After that your product can ask about each new seller. The free check answers a limited number of questions a minute, 30 on Arbitrum One and Robinhood Chain together and 20 on Algorand. So for a long list, write to us first.`,
+        more: { to: '/contact', label: 'Talk to us' },
+      },
       // /pricing lands here, at /faq#what-does-it-cost. A new wording is a new address, so the
       // redirects in vercel.json and App.tsx have to follow it (short-addresses.test.ts).
       {
         q: `What does it cost?`,
-        a: `Looking up an agent is free, and so are the checks on Arbitrum One and Robinhood Chain. A paid check is paid per call, mostly in USDC, starting at $0.001, and you see the price before you pay. There is no subscription, and you do not need an account.`,
-      },
-      {
-        q: `How do agents pay each other?`,
-        a: `A-Identity uses x402 for agent payments. The agent receives a payment request, proves its identity, passes the policy check, and completes the payment.`,
-      },
-      {
-        q: `What does x402 do?`,
-        a: `x402 handles the payment request and response. A-Identity adds the trust around it. It checks:`,
-        bullets: [`Who is paying`, `Who is receiving`, `Whether the amount is allowed`, `Whether approval is needed`],
-      },
-      {
-        q: `Does A-Identity make money from x402?`,
-        a: `Not in any amount that matters, and we do not present it that way. The settlements on our proof pages are fractions of a cent each. They are published as evidence that an open payment rail works end to end and composes with an identity layer, which is the thing we are building. Across the market, x402 volume is growing while revenue stays small, so we treat it as infrastructure to build on rather than as a business line.`,
-      },
-      {
-        q: `What does "Web2 trust, Web3 rails" mean?`,
-        a: `The product should feel simple and familiar. Behind the interface, blockchain systems handle payments and settlement. Users see clear rules. The infrastructure works in the background.`,
-      },
-      {
-        q: `Which asset is used?`,
-        a: `USDC is the main settlement asset. Other stablecoins may be added when the selected network and payment system support them.`,
-      },
-      {
-        q: `What role does Arc play?`,
-        a: `Arc provides the blockchain infrastructure. It supports USDC based fees and fast transaction finality. A-Identity uses Arc to connect agent identity, payment, and settlement in one flow.`,
-      },
-      {
-        q: `Is Arc live on mainnet?`,
-        a: `Yes, since 2026-09-16. Our paid checks settle on Arc Mainnet in USDC, and an owner can deploy a spending vault there. Hosted wallets, escrow and KYA records still run on Arc testnet.`,
+        a: `Looking up an agent on this site is free, and so are the quick checks on Arbitrum One, Robinhood Chain and Algorand. A check that costs money, such as the one on Celo, shows its price before you pay, and you pay no network fee. For a company: write to us, and we agree on it together.`,
+        more: { to: '/contact', label: 'Talk to us' },
       },
     ],
   },
   {
-    category: 'Wallets and Keys',
+    category: 'What it is',
     items: [
       {
-        q: `Is A-Identity only a wallet?`,
-        a: `No. A wallet moves money. A-Identity also checks identity, permissions, risk, and approval.`,
+        q: `What is A-Identity?`,
+        a: `Before an agent pays, we check who gets the money. You get one of three answers, with the reason, and your rule decides what happens. We never hold your money or your keys.`,
+        after: `An agent can also get its own public ID and its own spending limits here.`,
       },
       {
-        q: `Does A-Identity hold my money?`,
-        a: `No. Funds remain in the user's or company's own account or wallet.`,
+        q: `Who is it for?`,
+        a: `For companies whose product lets an AI agent send money to somebody the customer may never have dealt with. For example a wallet for agents, a marketplace, a payment service, a shopping agent or a company spending tool.`,
       },
       {
-        q: `Does A-Identity store private keys?`,
-        a: `No. Private keys stay with the selected wallet or account provider.`,
-      },
-      {
-        q: `Does A-Identity need my account password?`,
-        a: `No. It does not need account passwords, wallet recovery phrases, or private keys.`,
-      },
-      {
-        q: `Does A-Identity place transactions?`,
-        a: `A-Identity checks whether an action is allowed. The connected wallet or payment provider completes the action.`,
-      },
-    ],
-  },
-  {
-    category: 'Privacy',
-    items: [
-      {
-        q: `Does verification expose private data?`,
-        a: `Only the required information should be shared. The goal is to prove a fact without revealing the full record behind it.`,
-      },
-      {
-        q: `Does A-Identity use zero knowledge proofs?`,
-        a: `Zero knowledge verification is part of the roadmap. It may allow an agent to prove that it is approved or trusted without sharing all private data.`,
-      },
-      {
-        q: `Does A-Identity store my portfolio?`,
-        a: `No. A policy check may read the account state it needs, such as what was spent today. That state is not stored. A cryptographic hash is kept to show which data was used for the decision.`,
-      },
-      {
-        q: `What is stored in the decision log?`,
-        a: `A record may include:`,
-        bullets: [`Agent identity`, `Requested action`, `Decision`, `Time`, `Policy version`, `Reason for the result`],
-        after: `Private keys and full account credentials are never included.`,
-      },
-    ],
-  },
-  {
-    category: 'Safety',
-    items: [
-      {
-        q: `What happens if the system is unavailable?`,
-        a: `The action stops. If the system cannot return a clear decision, the agent should not continue. It fails in the safer direction.`,
-      },
-      {
-        q: `Can an agent bypass a blocked action?`,
-        a: `No. A blocked action cannot be changed by the agent. Attempts to avoid the rule can also be recorded.`,
-      },
-      {
-        q: `Are indirect actions checked?`,
-        a: `Yes. The system can also check:`,
+        q: `What are the three answers?`,
+        a: `Each one says what we found and why:`,
         bullets: [
-          `Scheduled payments`,
-          `Recurring purchases`,
-          `New recipients`,
-          `Account changes`,
-          `Transfers`,
+          `OK to pay: the receiver has a record, and we found nothing against it.`,
+          `Be careful: it is new or unusual, or we know too little. A person should look first.`,
+          `Don't pay: there is a clear reason to stop.`,
         ],
-        after: `The same rules apply even when the agent tries a different path.`,
+        after: `Sometimes there is no answer: we could not read enough, or there is not enough history yet. We say so, and it never counts as an OK. Treat it like Be careful. The free check on Arbitrum One and Robinhood Chain says Looks right instead of OK to pay, because it reads the coin, the address and the public list of agents, not past payments.`,
+      },
+      {
+        q: `Does OK to pay mean that nothing can go wrong?`,
+        a: `No. It means that the receiver has a record, and that we found nothing against it. We do not know whether the work will be good or the goods will arrive. Compare the amount and the address with what was agreed, and then decide.`,
+      },
+      {
+        q: `Is A-Identity a wallet?`,
+        a: `No. A wallet moves money. We look at who gets it, just before it moves. You keep the wallet you have.`,
       },
     ],
   },
   {
-    category: 'For Builders',
+    category: 'Your rules and limits',
     items: [
       {
-        q: `Who is A-Identity for?`,
-        a: `A-Identity is built for:`,
+        q: `Who sets the limits?`,
+        a: `The owner of the agent, or their company. With our limits you can set:`,
+        bullets: [`How much the agent may spend in a day`, `From which amount a person has to approve`, `Who may be paid at all`, `A stop for every payment`],
+      },
+      {
+        q: `Can an agent talk its way past the limits?`,
+        a: `No. The limits sit outside the AI, so words cannot move them. Our server compares every payment it sends with your daily limit, the amount from which a person has to approve, and your approved list. A vault, a locked box with your limits, checks again, and refuses a payment above them even if our server is wrong. What is over a limit waits for you, and only you can approve it. In a vault you set up yourself, only you can change the limits. A refusal cannot be marked as paid later, and every try is counted.`,
+      },
+      {
+        q: `When should a person decide?`,
+        a: `That is your rule. These are good moments:`,
+        bullets: [`The amount is high`, `The receiver is new`, `The payment is unusual for this agent`, `A setting is about to change`, `It would be hard to undo`],
+      },
+      {
+        q: `Do the rules cover more than single payments?`,
+        a: `Yes, when your product asks about them. The rules can also look at standing payments, purchases, transfers and changes to settings, so an agent does not get past them by taking another way.`,
+      },
+    ],
+  },
+  {
+    category: 'Money and records',
+    items: [
+      {
+        q: `Which money is used?`,
+        a: `Mostly USDC, digital dollars issued by Circle. On Robinhood Chain it is USDG, another digital dollar.`,
+      },
+      {
+        q: `Has somebody outside checked the vault?`,
+        a: `No, it has not been audited by an outside company. So the vaults we run ourselves hold small amounts, on purpose. The money in a vault you set up is yours, and you can take it out. Put in only what your agent needs.`,
+      },
+      {
+        q: `What is in the record of a decision?`,
+        a: `Enough to explain it later:`,
+        bullets: [`Which agent asked`, `What it wanted to do`, `The answer, and why`, `When`, `Which version of your rules was used`],
+        after: `Keys and passwords are never in it.`,
+      },
+    ],
+  },
+  {
+    category: 'Where we are today',
+    items: [
+      {
+        q: `Which parts still run on test money?`,
+        a: `The wallets we set up for agents, holding a payment until the work is done, and the record that an agent controls its wallet. Everything else that costs money is real: checks have been paid with real money on Arc since 2026-09-16, and an owner can set up a vault there with real money.`,
+        after: `Each page says what is live, what is test money, what is an example and what is planned.`,
+      },
+      {
+        q: `Why is the public count so small?`,
+        a: `Because few decisions about spending rules have been made so far. We show the true number, however small, and our own test runs are counted apart.`,
+      },
+      {
+        q: `Do you earn money with the payments you show?`,
+        a: `Not in an amount that matters. Most of them are our own, and many are fractions of a cent. We show them because they prove that paying works from start to end. They do not prove that many people buy.`,
+        more: { to: '/proof', label: 'See the payments' },
+      },
+    ],
+  },
+  {
+    category: 'For developers',
+    dev: true,
+    items: [
+      {
+        q: `How do developers connect it?`,
+        a: `There are three ways:`,
         bullets: [
-          `AI agent developers`,
-          `Fintech products`,
-          `Agent marketplaces`,
-          `Automation platforms`,
-          `Enterprise systems`,
-          `AI commerce products`,
+          `The package @a-identity/trust-guard: one line before the payment. The service it asks by default answers for free. On Arc and Algorand each check is paid, from your own wallet.`,
+          `The MCP server, for agents that use tools through MCP.`,
+          `The HTTP API. The free check is GET /api/arbitrum/check?q= or /api/robinhood/check?q=.`,
         ],
-        after: `It is useful wherever agents need to prove, act, and pay.`,
+        more: { to: '/intro', label: 'Set it up' },
       },
       {
-        q: `How can developers connect it?`,
-        a: `Developers can use:`,
-        bullets: [`An SDK`, `An MCP server`, `The HTTP API`],
+        q: `What does the package do with each answer?`,
+        a: `guard() returns on ALLOW and throws on WARN and DENY. To go on after WARN, pass denyOn: ['DENY'] and read the reasons it returns. DENY always throws. An answer that is not a clear verdict, such as an error page or an empty body, throws as well.`,
       },
       {
-        q: `What is MCP?`,
-        a: `MCP helps AI applications connect to tools and services. It provides the connection. A-Identity provides identity, permission, and payment control around that connection.`,
+        q: `How is a single check paid?`,
+        a: `Over x402, in USDC, or in USDG on Robinhood Chain. The cheapest check is $0.001 per call. Algorand has its own price list, in whole dollars. The service answers with the price first, the agent signs, and the check runs. The buyer pays no network fee. When a payment comes straight from a wallet on Arc or Robinhood Chain, a small fixed fee of ours is part of that price. There is no subscription and no account.`,
+      },
+      {
+        q: `Which technical names will I meet?`,
+        a: `Four of them:`,
+        bullets: [
+          `ERC-8004: the open standard for public lists of agents, their scores and their checks.`,
+          `KYA, Know Your Agent: a record that an agent controls the wallet it names.`,
+          `x402: a way to charge for a single request.`,
+          `MCP: how AI apps connect to tools.`,
+        ],
+      },
+      {
+        q: `Is KYA the same as KYC?`,
+        a: `No. KYC verifies a person or a company. KYA is about an agent, its owner and what it may do.`,
       },
       {
         q: `Is the MCP server read only?`,
         a: `No. Reading needs no key and no account. A tool that changes something, such as setting a policy or hiring an agent, needs a verified session.`,
       },
       {
+        q: `What role does Arc play?`,
+        a: `Arc is the network we build for first. Network fees there are in USDC, the buyer of a check pays none, and a payment is final in under a second. KYA records and escrow still run on Arc testnet.`,
+      },
+      {
         q: `Can new payment providers be added?`,
-        a: `Yes. A new wallet or payment service can be connected through an adapter. The core policy system does not need to be rebuilt each time.`,
-      },
-    ],
-  },
-  {
-    category: 'Current Status',
-    items: [
-      {
-        q: `Is A-Identity live?`,
-        a: `Yes. The check before a payment and the USDC spend limits are live, and paid checks settle on Arc Mainnet. Hosted wallets, escrow and KYA records run on Arc testnet. The site separates clearly between:`,
-        bullets: [`Live features`, `Testnet features`, `Demo features`, `Planned features`],
+        a: `Yes. A wallet or payment service is connected through an adapter, and the rules stay as they are.`,
       },
       {
-        q: `Why are public counters at zero?`,
-        a: `Because no public production decision has been recorded yet. A real zero is better than a number that cannot be verified.`,
-      },
-      {
-        q: `What does the system cover today?`,
-        a: `Two things:`,
-        bullets: [`A check before a payment`, `USDC spend limits`],
-        after: `Every answer comes with its reasons.`,
+        q: `Do you use zero knowledge proofs?`,
+        a: `Not today. It is planned: an agent could then prove that it is approved without showing everything behind it.`,
       },
     ],
   },
 ]
 
-/** The closing block on /faq: the six questions that must have answers before an agent acts. */
+/** The closing block on /faq: what should be clear before money moves. */
 export const PRINCIPLE = {
-  title: `The A-Identity Principle`,
-  intro: `Before an agent acts, six questions should have clear answers:`,
+  title: `Six questions before money moves.`,
+  intro: `We look into the first three. The last three are yours to decide.`,
   questions: [
-    `Who is the agent?`,
-    `Who controls it?`,
-    `What may it do?`,
-    `What limits apply?`,
-    `Who approves the action?`,
-    `Can the decision be reviewed later?`,
+    `Who gets the money?`,
+    `Did they prove it is them?`,
+    `What have they done before?`,
+    `Is the amount within your limit?`,
+    `Who decides when it is unclear?`,
+    `Can you show later why you paid?`,
   ],
-  tag: `Verified identity. Clear authority. Controlled value.`,
 }
 
 /** Flat list in reading order, for counts and for the FAQPage schema. */
@@ -292,7 +260,7 @@ export function faqSlug(s: string): string {
 
 /** The answer as one plain string, for structured data. */
 export function plainAnswer(item: Item): string {
-  return [item.a, item.bullets?.join('; '), item.after, item.tag].filter(Boolean).join(' ')
+  return [item.a, item.bullets?.map((b) => b.replace(/\.$/, '')).join('; ').concat('.'), item.after].filter(Boolean).join(' ')
 }
 
 export type { Item, Group }

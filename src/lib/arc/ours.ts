@@ -57,7 +57,7 @@ export function earlierBuildLine(network: string, address: string): string | nul
   const v = ARC_LEDGER_VAULTS.find((x) => x.network === network && sameAddress(x.address, address))
   if (!v?.builtFromCommit) return null
   const verified = v.sourcifyVerified ? ' Its source is verified on Sourcify against that commit.' : ''
-  return `Built from an earlier source (commit ${v.builtFromCommit}) than the one this page deploys, so its code is not this page's build.${verified} View only here.`
+  return `Built from an earlier source (commit ${v.builtFromCommit}) than the one this page creates vaults from, so it is not a vault of this page's kind.${verified} View only here.`
 }
 
 /**
@@ -72,27 +72,28 @@ export function ledgerKnownVaults(): { vaults: { network: string; address: `0x${
 }
 
 /**
- * Which listed vault a link with no vault opens. The ledger's own, which is labelled for what it is
- * (the launch-day vault A-Identity deployed, retired since 2026-11-11) and offers no fund form, or
- * the connected account's own. Never someone else's owner-held vault: a first-time visitor would
- * land on a stranger's vault and a form to send it money.
+ * Which listed vault a link with no vault opens: the connected account's own, and no other. Never
+ * someone else's owner-held vault: a first-time visitor would land on a stranger's vault and a form to
+ * send it money. Not the ledger's own either: the only one is the launch-day vault, retired since
+ * 2026-11-11 and empty, and a company that opens the page for the first time took its red warnings for
+ * the state of the product. With nothing of the visitor's own, the page says what a vault does for them.
  */
 export function autoLandVault<T extends { network: string; kind: string; owner?: string }>(rows: readonly T[], network: string, account: string | null): T | null {
   const here = rows.filter((v) => v.network === network)
   const mine = account ? here.find((v) => v.kind === 'owner-held' && v.owner && sameAddress(v.owner, account)) : undefined
-  return mine ?? here.find((v) => v.kind === 'ours') ?? null
+  return mine ?? null
 }
 
 /** What sending USDC to a vault means, said the same way wherever funding is offered. */
-export const FUND_RISK = 'Once sent, the owner can withdraw it and the agent key can spend it within the caps until the key expires.'
+export const FUND_RISK = "Once sent, the owner can take it out and the agent's key can spend it within the limits until that key ends."
 /** What someone who does not own the vault ticks before the form is shown. */
 export const NOT_MY_VAULT = 'This is not my vault, and I cannot get this back.'
 /** For a contract that names one of our keys as its owner and is not on our list. Anyone can
  *  deploy that, so it says nothing about who deployed it. */
-export const NAMES_OUR_KEY = 'This contract names one of our keys as its owner; it is not in our ledger and we did not list it.'
+export const NAMES_OUR_KEY = 'This vault names one of our keys as its owner; it is not in our ledger and we did not list it.'
 /** For a contract whose owner() is a retired address. Never "one of our keys": someone else holds it. */
 export const NAMES_RETIRED_KEY =
-  "This contract names a retired address as its owner. That address is not A-Identity's, and A-Identity does not vouch for it. Do not fund this contract."
+  "This vault names a retired address as its owner. That address is not A-Identity's, and A-Identity does not vouch for it. Do not put money in it."
 
 /**
  * For a vault whose agent key (operator) is a retired address. The server deployed vaults for their owners

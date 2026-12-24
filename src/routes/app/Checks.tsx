@@ -1,19 +1,31 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowUpRight, Search } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import AppPage from '../../components/app/AppPage'
-import CopyBlock from '../../components/app/CopyBlock'
-import { Input } from '../../components/ui/input'
+import { usdc } from '../../components/app/money'
+import TextLink from '../../components/app/TextLink'
+import { AddressField } from '../../components/site/AddressField'
+import { CodeBlock } from '../../components/site/CodeBlock'
+import { EmptyState } from '../../components/site/EmptyState'
+import { Notice } from '../../components/site/Notice'
+import { StandingObject } from '../../components/site/ObjectPicture'
+import { Rail } from '../../components/site/Rail'
+import { DisplayHeading } from '../../components/ui/display'
+import { Panel } from '../../components/ui/panel'
 import { Skeleton } from '../../components/ui/skeleton'
-import { apiFetch } from '../../lib/api'
+import { apiFetch, readJson } from '../../lib/api'
+import { noteRead } from '../../lib/platformAgents'
 import { ago } from '../../lib/format'
+import { cn } from '../../lib/utils'
 import { authHeaders } from '../../store/auth'
+import '../../styles/vault.css'
 
 /**
- * Checks: every agent check an Algorand account paid for, each with its on-chain receipt.
+ * Checks: the free check first, because that is what someone opening "Checks" came to do. Under it
+ * every agent check an Algorand account paid for, each with its receipt, and how to connect an agent
+ * that pays for its own.
  *
  * The addresses come from the signed-in person's own linked wallets. Payers are public on
- * the ledger, so any address can also be pasted and read; nothing here needs a key.
+ * the network, so any address can also be pasted and read; nothing here needs a key.
  */
 
 type Receipt = { ts: string; tool: string; amountUsd: number; tx?: string; explorerUrl?: string }
@@ -28,7 +40,7 @@ const ASKED: Record<string, string> = {
   reputation_score: 'How has it behaved?',
   agent_passport: 'Everything, in one answer',
   agent_batch_audit: 'A whole shortlist',
-  pay_check: 'Is it safe to pay this address?',
+  pay_check: 'Should I pay this address?',
 }
 
 const MCP_COMMAND = 'claude mcp add a-identity-trust \\\n  -e A_IDENTITY_ALGORAND_MNEMONIC="your 25 words" \\\n  -e A_IDENTITY_MAX_USD_PER_CALL=10 \\\n  -- npx -y @a-identity/trust-mcp'
@@ -39,31 +51,44 @@ export default function Checks() {
   const [addresses, setAddresses] = useState<string[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [input, setInput] = useState('')
+  /** The other field of the page: someone to check, answered on /check. */
+  const [ask, setAsk] = useState('')
+  const navigate = useNavigate()
   const [data, setData] = useState<Receipts | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [walletsRead, setWalletsRead] = useState(false)
+  const [fieldError, setFieldError] = useState<string | null>(null)
+  const [walletsRead, setWalletsRead] = useState<'no' | 'yes' | 'failed'>('no')
 
   // The signed-in person's Algorand addresses: the one they signed in with, then any linked.
   useEffect(() => {
     let alive = true
     apiFetch('/api/user/wallets', { headers: authHeaders() })
-      .then((res) => (res.ok ? (res.json() as Promise<WalletListing>) : null))
+      .then(async (res) => {
+        // A guest has no wallets to list, and the server says so with a 401 or a 403. Any other
+        // refusal is a read that failed, and "none is linked" would not be true then.
+        if (res.status === 401 || res.status === 403) return {} as WalletListing
+        const listing = await readJson<WalletListing | null>(res)
+        if (!res.ok || !listing || !Array.isArray(listing.wallets)) throw new Error('unread')
+        return listing
+      })
       .then((listing) => {
         if (!alive) return
         const found = [
-          ...(listing?.session?.ecosystem === 'algorand' ? [listing.session.address] : []),
-          ...(listing?.wallets ?? []).filter((w) => w.ecosystem === 'algorand').map((w) => w.address),
+          ...(listing.session?.ecosystem === 'algorand' ? [listing.session.address] : []),
+          ...(listing.wallets ?? []).filter((w) => w.ecosystem === 'algorand').map((w) => w.address),
         ]
         const unique = [...new Set(found)]
         setAddresses(unique)
         setSelected((cur) => cur ?? unique[0] ?? null)
+        setWalletsRead('yes')
+        noteRead('wallets', true)
       })
       .catch(() => {
-        /* a guest or a cold backend simply has no linked address; pasting still works */
-      })
-      .finally(() => {
-        if (alive) setWalletsRead(true)
+        // Pasting an address still works, and the page says what it could not read.
+        if (!alive) return
+        setWalletsRead('failed')
+        noteRead('wallets', false)
       })
     return () => {
       alive = false
@@ -75,11 +100,15 @@ export default function Checks() {
     setError(null)
     try {
       const res = await apiFetch(`/api/x402/algorand/receipts?payer=${encodeURIComponent(payer)}`)
-      if (!res.ok) throw new Error(res.status === 400 ? 'That is not an Algorand address.' : `The receipts could not be read (HTTP ${res.status}).`)
-      setData((await res.json()) as Receipts)
-    } catch (e) {
+      const body = await readJson<Receipts | null>(res)
+      if (res.status === 400) setError('That is not an Algorand address.')
+      else if (!res.ok || !body || !Array.isArray(body.receipts) || typeof body.payer !== 'string') throw new Error('unread')
+      setData(res.ok ? body : null)
+      noteRead('receipts', true)
+    } catch {
       setData(null)
-      setError(e instanceof Error ? e.message : 'The receipts could not be read.')
+      noteRead('receipts', false)
+      setError('The receipts could not be read just now. This says nothing about whether there are any. Choose the address again to ask once more.')
     } finally {
       setLoading(false)
     }
@@ -89,121 +118,196 @@ export default function Checks() {
     if (selected) void load(selected)
   }, [selected, load])
 
+  /** The same address again is a second try, which a state change alone would not start. */
+  const show = (addr: string) => {
+    if (addr === selected) void load(addr)
+    else setSelected(addr)
+  }
+
   const onLookup = (e: FormEvent) => {
     e.preventDefault()
     const addr = input.trim().toUpperCase()
     if (!ALGORAND_ADDRESS.test(addr)) {
-      setError('Paste a 58-character Algorand address.')
+      setFieldError('Paste a 58-character Algorand address.')
       return
     }
-    setSelected(addr)
+    setFieldError(null)
+    show(addr)
   }
 
   const last = data?.receipts[0]
+  const count = data?.count ?? 0
+
+  /** One field for any address. It stands in the wide block while nothing is chosen, and beside the slip after that. */
+  const whose = (
+    <>
+      {addresses.length > 0 ? (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {addresses.map((a) => (
+            <button
+              key={a}
+              type="button"
+              aria-pressed={selected === a}
+              title={a}
+              onClick={() => show(a)}
+              className={cn(
+                'min-h-11 rounded-full px-4 font-mono text-small transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                selected === a ? 'bg-foreground text-background' : 'bg-foreground/[0.1] hover:bg-foreground/[0.18]',
+              )}
+            >
+              {shortAddr(a)}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 max-w-[44ch] text-body text-foreground/80">
+          {walletsRead === 'yes'
+            ? 'No Algorand wallet is linked to this account. Link one in your profile, or paste any address. Nothing here needs a key.'
+            : walletsRead === 'failed'
+              ? 'We could not read the wallets of your account just now. You can paste any address. Nothing here needs a key.'
+              : 'Reading the wallets of your account.'}
+        </p>
+      )}
+      <AddressField
+        id="checks-address"
+        className="mt-6"
+        label="Any Algorand address"
+        hint={<span role={fieldError ? 'alert' : undefined}>{fieldError ?? 'Payments on Algorand are public, so you can read any address.'}</span>}
+        placeholder="58 characters"
+        button="Show"
+        busy={loading}
+        busyLabel="Reading"
+        value={input}
+        onChange={setInput}
+        onSubmit={onLookup}
+      />
+      {walletsRead === 'yes' && addresses.length === 0 && (
+        <TextLink to="/app/profile" className="mt-3 min-h-11">
+          Link an Algorand wallet
+        </TextLink>
+      )}
+    </>
+  )
 
   return (
-    <AppPage title="Checks" description="Every agent check your account paid for on Algorand, with its receipt.">
-      <div className="mt-6 flex flex-col gap-4">
-        {/* Whose checks: the linked addresses as one-click chips, plus any address pasted in. */}
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            {!walletsRead && <Skeleton className="h-7 w-40" />}
-            {addresses.map((a) => (
-              <button
-                key={a}
-                type="button"
-                onClick={() => setSelected(a)}
-                className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${
-                  selected === a ? 'border-accent bg-accent/10 text-foreground' : 'border-border text-foreground/65 hover:text-foreground'
-                }`}
-              >
-                {shortAddr(a)}
-              </button>
-            ))}
-            {walletsRead && addresses.length === 0 && (
-              <span className="text-sm text-foreground/60">
-                No Algorand wallet linked.{' '}
-                <Link to="/app/profile" className="font-semibold text-accent hover:underline">
-                  Link one
-                </Link>{' '}
-                or paste an address.
-              </span>
-            )}
+    <AppPage
+      tone="ink"
+      title="Checks"
+      description="Check who gets the money before you pay. Further down are the checks your account paid for on Algorand. Paid checks on other networks are not listed here."
+    >
+      <Panel tone="lilac" className="min-w-0">
+        <div className="grid gap-x-[var(--gap)] gap-y-6 lg:grid-cols-2">
+          <div className="min-w-0">
+            <DisplayHeading as="h2" className="max-w-[14ch]">
+              Check one before you pay
+            </DisplayHeading>
+            <p className="mt-4 max-w-[44ch] text-body text-foreground/80">Paste who is about to get the money. You get an answer and its reason, free and with no account.</p>
           </div>
-          <form onSubmit={onLookup} className="mt-3 flex gap-2">
-            <div className="relative flex-1">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground/40" />
-              <Input
-                id="checks-address"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                aria-label="Algorand address"
-                placeholder="Any Algorand address"
-                className="h-10 rounded-lg pl-9 font-mono text-xs"
-              />
-            </div>
-            <button type="submit" className="h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90">
-              Show
-            </button>
-          </form>
+          <div className="min-w-0 self-end">
+            <AddressField
+              id="checks-ask"
+              action="/check"
+              label="Address, agent number or payment link"
+              hint="It reads Arbitrum One. The next page has the other networks."
+              value={ask}
+              onChange={setAsk}
+              onSubmit={(e) => {
+                e.preventDefault()
+                navigate(ask.trim() ? `/check?q=${encodeURIComponent(ask.trim())}` : '/check')
+              }}
+            />
+            <TextLink to="/check/algorand" className="mt-3 min-h-11">
+              Prices and a free try
+            </TextLink>
+          </div>
         </div>
+      </Panel>
 
-        {error && <div className="rounded-xl border border-warn/25 bg-warn/10 p-4 text-sm text-foreground/75">{error}</div>}
-
-        {/* The numbers, then the receipts. */}
-        {selected && !error && (
-          <>
-            <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
-              <div className="bg-card p-5">
-                {loading ? <Skeleton className="h-8 w-12" /> : <div className="text-2xl font-bold tabular-nums text-foreground">{data?.count ?? 0}</div>}
-                <div className="mt-1 text-[12px] text-foreground/55">checks paid</div>
-              </div>
-              <div className="bg-card p-5">
-                {loading ? <Skeleton className="h-8 w-16" /> : <div className="text-2xl font-bold tabular-nums text-foreground">${data?.totalUsd ?? 0}</div>}
-                <div className="mt-1 text-[12px] text-foreground/55">USDC spent on checks</div>
-              </div>
-              <div className="bg-card p-5">
-                {loading ? <Skeleton className="h-8 w-20" /> : <div className="text-2xl font-bold text-foreground">{last ? ago(last.ts) : '-'}</div>}
-                <div className="mt-1 text-[12px] text-foreground/55">last check</div>
-              </div>
+      {!selected ? (
+        <Panel tone="ink" padding="none" className="overflow-hidden">
+          <div className="grid gap-x-[var(--gap)] gap-y-8 lg:grid-cols-12">
+            <div className="relative z-10 min-w-0 px-6 pt-7 sm:px-8 sm:pt-10 lg:col-span-7 lg:pb-10">
+              <DisplayHeading as="h2">
+                Checks paid on Algorand
+              </DisplayHeading>
+              {whose}
             </div>
-
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              {loading ? (
-                <div className="flex flex-col gap-3 p-5">
-                  <Skeleton className="h-5 w-full" />
-                  <Skeleton className="h-5 w-full" />
+            <div className="mx-auto w-full max-w-[420px] self-end px-6 lg:col-span-5 lg:max-w-none lg:pl-0 lg:pr-8">
+              <StandingObject name="record" size={0.86} eager decorative sizes="(min-width: 1024px) 720px, 130vw" />
+            </div>
+          </div>
+          <Rail height={16} />
+        </Panel>
+      ) : (
+        <section aria-labelledby="paid-title">
+          <DisplayHeading size="title" as="h2" id="paid-title">
+            Checks paid on Algorand
+          </DisplayHeading>
+        <div className="mt-6 grid items-start gap-[var(--gap)] xl:grid-cols-12">
+          {/* The slip: one strip of paper, one line per check, the total where a till prints it. */}
+          <section aria-live="polite" aria-busy={loading} className="min-w-0 xl:col-span-7">
+            {error ? (
+              <Notice tone="careful" title="No receipts to show">
+                {error}
+              </Notice>
+            ) : loading || !data ? (
+              <div className="receipt-slip bg-card px-6 pb-14 pt-8 sm:px-8">
+                <span className="sr-only">Reading the receipts</span>
+                <Skeleton className="h-7 w-48" />
+                <Skeleton className="mt-8 h-6 w-full" />
+                <Skeleton className="mt-6 h-6 w-full" />
+                <Skeleton className="mt-6 h-6 w-2/3" />
+              </div>
+            ) : data.receipts.length > 0 ? (
+              <div key={data.payer} className="receipt-slip slip-out bg-card px-6 pb-14 pt-8 sm:px-8">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <h2 className="text-title font-semibold">{count === 1 ? '1 check paid' : `${count} checks paid`}</h2>
+                  {last && <p className="text-small text-foreground/75">last one {ago(last.ts)}</p>}
                 </div>
-              ) : data && data.receipts.length > 0 ? (
-                data.receipts.map((r) => (
-                  <div key={r.tx ?? r.ts} className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-5 py-3.5 last:border-0">
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-foreground">{ASKED[r.tool] ?? r.tool}</div>
-                      <div className="text-[11px] text-foreground/45">
-                        <span className="font-mono">{r.tool}</span> · {ago(r.ts)}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className="text-sm font-bold tabular-nums text-foreground">${r.amountUsd}</span>
+                <p className="mt-1 text-small text-foreground/75">
+                  by <span className="font-mono">{shortAddr(data.payer)}</span>
+                </p>
+                <ul className="mt-6 border-t border-border">
+                  {data.receipts.map((r) => (
+                    <li key={r.tx ?? r.ts} title={r.tool} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-border py-4">
+                      <span className="text-body font-medium leading-snug">{ASKED[r.tool] ?? r.tool}</span>
+                      <span className="justify-self-end text-body font-semibold tabular-nums">{usdc(r.amountUsd)}</span>
+                      <span className="mt-0.5 text-small text-foreground/75">
+                        {ago(r.ts)}
+                      </span>
                       {r.explorerUrl && (
-                        <a href={r.explorerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-                          receipt <ArrowUpRight size={12} />
-                        </a>
+                        <TextLink href={r.explorerUrl} className="justify-self-end" title="The payment on Algorand's public record">
+                          Receipt
+                        </TextLink>
                       )}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="p-5 text-sm text-foreground/60">No paid checks from this account yet. Connect your agent below and its first check shows up here.</p>
-              )}
-            </div>
-          </>
-        )}
+                    </li>
+                  ))}
+                </ul>
+                <p className="flex items-baseline justify-between gap-5 pt-6">
+                  <span className="text-body text-foreground/80">Total</span>
+                  <span className="text-section font-semibold tabular-nums">{usdc(data.totalUsd)}</span>
+                </p>
+              </div>
+            ) : (
+              <Panel>
+                <EmptyState title="No paid checks from this account yet">Connect your agent, and its first check shows up here.</EmptyState>
+              </Panel>
+            )}
+          </section>
 
-        <CopyBlock title="Connect your agent" subtitle="It pays from its own account, and never above its limit" text={MCP_COMMAND} />
-        <Link to="/check/algorand" className="inline-flex w-fit items-center gap-1 text-sm font-semibold text-accent hover:underline">
-          Prices and a free try <ArrowUpRight size={14} />
-        </Link>
+          {/* Whose checks: the linked addresses as one press each, plus any address pasted in. */}
+          <Panel tone="ink" className="min-w-0 xl:col-span-5">
+            <DisplayHeading size="title" as="h2">
+              Whose checks
+            </DisplayHeading>
+            {whose}
+          </Panel>
+        </div>
+        </section>
+      )}
+
+      <div className="rise min-w-0">
+        <CodeBlock title="Connect your agent" note="It pays for its checks on Algorand from its own account, and never above its limit" code={MCP_COMMAND} />
       </div>
     </AppPage>
   )

@@ -558,7 +558,7 @@ test('nothing a contract answers for a time can crash the page: it reads as unre
   assert.doesNotMatch(status, /new Date\(/, 'a date built from a contract value without the guard')
   assert.match(status, /const resets = readableDate\(v\.resetsAt\)/)
   assert.match(status, /\{resets \? \(\s*`[^`]*resets\.toISOString\(\)/, 'toISOString only behind the guard')
-  assert.match(status, /Unreadable: this contract's today\(\) answered <Mono>\{v\.today\.toString\(\)\}<\/Mono>/)
+  assert.match(status, /a time we cannot read: the vault answered <Mono>\{v\.today\.toString\(\)\}<\/Mono>, which is not a day/)
   assert.match(status, /readableDate\(v\.sessionKeyExpiry\) === null \?/)
   const read = codeOnly(repo('src/lib/arc/vault-read.ts'))
   assert.match(read, /export function utcDateTime[^\n]*\s*const d = readableDate\(unixSeconds\)\s*if \(d === null\) return String\(unixSeconds\)/)
@@ -915,19 +915,21 @@ type OursModule = {
   NAMES_OUR_KEY: string
 }
 
-test('a link with no vault opens ours or the connected account\'s own, never a stranger\'s', async () => {
+test('a link with no vault opens the connected account\'s own, never a stranger\'s and never the retired one', async () => {
   const ours = (await import(repoUrl('src/lib/arc/ours.ts').href)) as OursModule
   const net = ARC_MAINNET?.caip2 ?? ''
   const stranger = { network: net, address: VAULT, kind: 'owner-held', owner: OWNER }
   const our = { network: net, address: '0x' + '77'.repeat(20), kind: 'ours' }
-  assert.equal(ours.autoLandVault([stranger, our], net, null), our)
-  assert.equal(ours.autoLandVault([stranger, our], net, '0x' + '99'.repeat(20)), our)
+  assert.equal(ours.autoLandVault([stranger, our], net, null), null, 'the vault the ledger lists is retired and empty: a first visit does not land on it')
+  assert.equal(ours.autoLandVault([stranger, our], net, '0x' + '99'.repeat(20)), null, 'an account that owns none of them lands on none of them')
+  assert.equal(ours.autoLandVault(ours.ledgerKnownVaults().vaults, net, null), null, 'nor does the list as the build knows it')
   assert.equal(ours.autoLandVault([stranger], net, null), null, 'nothing to land on is better than someone else\'s vault with a fund form')
   assert.equal(ours.autoLandVault([stranger, our], net, OWNER.toUpperCase().replace('0X', '0x')), stranger, 'your own vault, whatever the address case')
-  assert.equal(ours.autoLandVault([our], 'eip155:1', null), null, 'the network the link named')
+  assert.equal(ours.autoLandVault([stranger, our], 'eip155:1', OWNER), null, 'the network the link named')
   const page = codeOnly(repo('src/routes/app/ArcVault.tsx'))
   assert.match(page, /autoLandVault\(known\.vaults, network \?\? ARC_MAINNET\.caip2, wallet\.account\)/)
   assert.match(page, /\|\| typing\.current\) return/, 'never once someone has started typing an address')
+  assert.match(page, /start=\{!contractParam && !refused\}/, 'a page with no vault says what a vault does, and a link that names one still opens it')
 })
 
 test('the build\'s own vaults are on the page from its first render, before any backend answer', async () => {
@@ -954,8 +956,8 @@ test('funding someone else\'s vault takes an explicit tick, and the page says wh
   const ours = (await import(repoUrl('src/lib/arc/ours.ts').href)) as OursModule
   const raw = repo('src/routes/app/ArcVault.tsx')
   assert.doesNotMatch(raw, /only its owner can take it out/, 'false: the agent key can pay it out within the caps')
-  assert.match(ours.FUND_RISK, /owner can withdraw/)
-  assert.match(ours.FUND_RISK, /agent key can spend it within the caps until the key expires/)
+  assert.match(ours.FUND_RISK, /owner can take it out/)
+  assert.match(ours.FUND_RISK, /agent's key can spend it within the limits until that key ends/)
   assert.match(ours.NOT_MY_VAULT, /not my vault/)
   const page = codeOnly(raw)
   assert.match(page, /\{FUND_RISK\}/)
@@ -1007,7 +1009,7 @@ test('a vault whose owner or agent key is a retired address says so, is never ca
     }
   }
   for (const other of [OWNER, VAULT, '', null, undefined]) assert.equal(ours.isRetiredKey(other), false, String(other))
-  assert.equal(ours.NAMES_RETIRED_KEY, "This contract names a retired address as its owner. That address is not A-Identity's, and A-Identity does not vouch for it. Do not fund this contract.")
+  assert.equal(ours.NAMES_RETIRED_KEY, "This vault names a retired address as its owner. That address is not A-Identity's, and A-Identity does not vouch for it. Do not put money in it.")
   const cutItOut = ours.operatorRetiredLine(retiredPublic()[0])
   assert.match(cutItOut, /^This vault's agent key \(operator\) is the former operating wallet, which A-Identity retired on 2026-11-11\. It is not A-Identity's, and A-Identity does not vouch for it/)
   for (const call of ['setOperator', 'setFrozen', 'withdraw']) assert.ok(cutItOut.includes(`(${call})`), `the owner is told about ${call}`)
@@ -1036,10 +1038,11 @@ test('a vault whose owner or agent key is a retired address says so, is never ca
   const section = page.slice(page.indexOf('function OwnerSection'))
   const retiredFirst = section.indexOf('if (ownerIsRetired)')
   assert.ok(retiredFirst > 0 && retiredFirst < section.indexOf('if (ours || ownerIsOurKey)'), 'a retired owner is answered before ours, so the launch-day vault is never called our own')
-  assert.match(section, /\$\{NAMES_RETIRED_KEY\} This page offers no controls for it, whoever is connected\./)
+  assert.match(section, /The owner is a retired address, so this page offers no controls for it, whoever is connected\./)
   // The status panel: the line and a danger chip for a retired owner, never "One of our keys"; for a retired agent key, how to cut it out.
   const status = codeOnly(repo('src/components/app/arc/VaultStatus.tsx'))
-  assert.match(status, /\{ownerRetired && \([\s\S]{0,300}\{NAMES_RETIRED_KEY\}/)
+  assert.match(status, /\{!ours && ownerRetired && \([\s\S]{0,300}\{NAMES_RETIRED_KEY\}/)
+  assert.match(status, /\{ours && \([\s\S]{0,400}\{ownerRetired && " Its owner is an address that is not A-Identity's, and a vault can never change its owner, so do not put money in it\."\}/, 'the launch-day vault is warned about in one sentence of its own')
   assert.match(status, /\{operatorRetired && !ownerRetired && \([\s\S]{0,300}\{operatorRetiredLine\(operatorRetired, v\)\}/, 'the line is given the vault as read, so it says whether the key can pay now')
   assert.match(status, /\{ownerRetired && <Chip tone="danger">/)
   assert.match(status, /\{operatorRetired && <Chip tone="danger">/)
@@ -1047,7 +1050,7 @@ test('a vault whose owner or agent key is a retired address says so, is never ca
   assert.match(match, /ownerIsOurKey \|\| ownerIsRetired \? '' : ' To act on this vault, pick the owner account in your wallet\.'/, 'nobody is told to pick a retired key in their wallet')
   // The launch-day vault is labelled for what it is: deployed by A-Identity, retired, not ours.
   const kv = repo('src/lib/arc/known-vaults.ts')
-  assert.match(kv, /export const OURS_LABEL = 'Deployed by A-Identity, retired on 2026-11-11, and not ours any more\.'/)
+  assert.match(kv, /export const OURS_LABEL = 'Set up by A-Identity, retired on 2026-11-11, and not ours any more\.'/)
   assert.match(kv, /export const OURS_DETAIL =\s*"Its owner is the former operating wallet, an address A-Identity retired that day\. That address is not A-Identity's, and A-Identity does not vouch for it\./)
   assert.doesNotMatch(kv, /our former|our operating/)
   assert.doesNotMatch(repo('src/components/app/arc/VaultPicker.tsx'), /Launch-day vault \(ours\)/)
@@ -1463,7 +1466,7 @@ test('a deploy whose receipt names a contract is never no vault: it stays in the
   const branch = flow.slice(flow.indexOf("step === 'deploy-failed' && setup?.deploy && created"), flow.indexOf("step === 'deploy-failed' && setup?.deploy && !created"))
   assert.ok(branch.length > 0, 'the contract branch of the deploy-failed step is gone')
   assert.doesNotMatch(branch, /No vault came out|Start again/)
-  assert.match(branch, /no time bound/)
+  assert.match(branch, /no end date/)
   assert.match(branch, /onOpenVault\(setup\.network, created\)/)
 })
 
@@ -1706,7 +1709,7 @@ test('the receipt says the network did not answer and keeps asking, and its stat
   assert.match(page, /record\.unseen && !silent && \(/)
   // A receipt that is in is never "no receipt after 3 minutes".
   assert.match(page, /record\.outcome === 'pending' && receiptIn \?/)
-  assert.match(page, /record\.block !== undefined\s*\? `\$\{record\.what\}: landed in block/)
+  assert.match(page, /record\.block !== undefined\s*\? `\$\{record\.what\}: went through/)
 })
 
 test('a receipt that is in is an answer: a landed transaction waiting on its read-back is never told the network did not answer', async () => {
@@ -2203,6 +2206,6 @@ test('a 0 typed anywhere on the Arc page stops at the same rule, wired in every 
 test('a 0 typed on the Stellar owner form is refused too, and the label no longer reads as "none"', () => {
   const form = repo('src/components/app/stellar/OwnerControls.tsx')
   assert.match(form, /if \(c === 0n \|\| a === 0n\) \{/)
-  assert.match(form, /means NO LIMIT in this contract, not no spending/)
+  assert.match(form, /means NO LIMIT in this vault, not no spending/)
   assert.doesNotMatch(form, /0 = none/)
 })

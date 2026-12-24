@@ -1,22 +1,26 @@
 /**
- * The public traction panel (Phase 5.5).
+ * The guardrail in numbers, live.
  *
  * Everything shown here is measured, aggregate and free of anything that identifies an agent,
  * an owner, a holding or an individual amount. That is what makes it publishable.
  *
- * The headline is `protectedNotionalUsd`: USD of intended action the policy actually refused.
- * It is deliberately labeled as protected value and NOT as revenue, because conflating the
- * two would be the easiest and most dishonest number to inflate in this whole product.
+ * The first number is `protectedNotionalUsd`: USD of intended action the policy actually
+ * refused. It is labelled as money stopped and NOT as revenue, because mixing the two would be
+ * the easiest and most dishonest number to inflate in this whole product.
  *
- * With no decisions recorded yet it does NOT hide, and it does not show a row of zeroes
- * dressed up as a dashboard either. It shows the live engine self-check, which has real
- * content even at zero usage, and says plainly that no decisions have been recorded. Hiding
- * would make a shipped guardrail look absent; faking numbers would be worse. It renders
+ * With no decisions recorded yet it does not hide, and it does not show a row of zeroes either:
+ * it says that none have been recorded and still shows the engine's own self-check. Totals that
+ * could not be read are said to be unread, never to be none. It renders
  * nothing only when the backend cannot be reached at all.
  */
 import { useEffect, useState } from 'react'
-import { Activity, ShieldCheck, ShieldAlert } from 'lucide-react'
 import { apiFetch } from '../../lib/api'
+import { TWO_TRIES, isList, isNum, isObj, maybe } from '../../lib/shape'
+import { Band, BandHead } from '../site/Band'
+import { Figures } from '../site/Figures'
+import { Fold, Folds } from '../site/Fold'
+import { Notice } from '../site/Notice'
+import { Tag } from '../site/Tag'
 
 type Traction = {
   activeAgents: number
@@ -27,15 +31,22 @@ type Traction = {
   deny: number
   overrideAttempts: number
   protectedNotionalUsd: number
-  bySurface: Record<string, number>
-  ci: { agents: number; checks: number }
-  disclosure: string[]
+  bySurface?: Record<string, number>
+  ci?: { agents: number; checks: number }
 }
 
 type Status = { enforcing: boolean; vectors: { pass: boolean }[] }
 
+const isTraction = (v: unknown): v is Traction =>
+  isObj(v) &&
+  [v.activeAgents, v.registeredAgents, v.checks, v.warn, v.deny, v.protectedNotionalUsd].every(isNum) &&
+  maybe(v.bySurface, (s) => isObj(s) && Object.values(s).every(isNum)) &&
+  maybe(v.ci, isObj)
+const isStatus = (v: unknown): v is Status => isObj(v) && typeof v.enforcing === 'boolean' && isList(v.vectors)
+
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
-const pct = (part: number, total: number) => (total > 0 ? Math.round((part / total) * 100) : 0)
+/** A share of a handful sounds like more than it is, so under a hundred answers they are counted. */
+const share = (part: number, total: number) => (total >= 100 ? `${Math.round((part / total) * 100)}%` : part.toLocaleString('en-US'))
 
 export default function TractionPanel() {
   const [t, setT] = useState<Traction | null>(null)
@@ -43,19 +54,16 @@ export default function TractionPanel() {
 
   useEffect(() => {
     let active = true
-    void (async () => {
-      try {
-        const [tr, st] = await Promise.all([apiFetch('/api/traction'), apiFetch('/api/guardrail-status')])
-        if (!active) return
-        if (tr.ok) setT((await tr.json()) as Traction)
-        // The status endpoint answers 503 when the engine is NOT enforcing, and that body is
-        // the interesting one, so it is read either way.
-        setStatus((await st.json()) as Status)
-      } catch {
-        // A public panel that cannot load is simply not shown. No error banner on a
-        // marketing surface for something nobody asked for.
-      }
-    })()
+    // Each read on its own, so one that failed does not hide the other. The status endpoint answers
+    // 503 when the engine is NOT enforcing, and that body is the interesting one, so its status is
+    // not asked: only a body of the expected shape is kept.
+    void Promise.allSettled([apiFetch('/api/traction', TWO_TRIES).then(async (r) => (r.ok ? ((await r.json()) as unknown) : null)), apiFetch('/api/guardrail-status', TWO_TRIES).then((r) => r.json() as Promise<unknown>)]).then(([tr, st]) => {
+      // A public panel that cannot load is simply not shown. No error banner for something
+      // nobody asked for.
+      if (!active) return
+      if (tr.status === 'fulfilled' && isTraction(tr.value)) setT(tr.value)
+      if (st.status === 'fulfilled' && isStatus(st.value)) setStatus(st.value)
+    })
     return () => {
       active = false
     }
@@ -67,93 +75,70 @@ export default function TractionPanel() {
   const surfaces = Object.entries(t?.bySurface ?? {}).filter(([, n]) => n > 0)
   const hasActivity = (t?.checks ?? 0) > 0
 
-  return (
-    <div className="mt-12">
-      {/* The heading was 11px micro-caps at 70% foreground with a mono qualifier beside
-          it at the same size, so the section had no visible entry point on the light ground.
-          The shared panel header shape: icon tile, full-contrast title, and the
-          qualifier demoted rather than competing. */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-            <Activity size={16} strokeWidth={2} />
-          </span>
-          <h2 className="text-lg font-bold tracking-tight text-foreground">Guardrails at work</h2>
-        </div>
-        <span className="text-xs font-medium text-foreground/60">Measured, not projected</span>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        {hasActivity && t ? (
-          <div className="grid gap-px bg-border sm:grid-cols-4">
-            {[
-              ['Value stopped', usd(t.protectedNotionalUsd), 'action the policy refused'],
-              ['Decisions', t.checks.toLocaleString('en-US'), `${t.activeAgents} active agent${t.activeAgents === 1 ? '' : 's'}`],
-              ['Needed a human', `${pct(t.warn, t.checks)}%`, `${t.warn.toLocaleString('en-US')} paused for approval`],
-              ['Stopped', `${pct(t.deny, t.checks)}%`, `${t.deny.toLocaleString('en-US')} refused`],
-            ].map(([k, v, sub]) => (
-              <div key={k} className="bg-card p-4">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-foreground/70">{k}</div>
-                <div className="mt-1.5 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground">{v}</div>
-                <div className="mt-1.5 text-xs leading-relaxed text-foreground/65">{sub}</div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="p-4">
-            <div className="text-sm font-medium text-foreground/80">
-              The engine is live and answering, and no policy decisions have been recorded yet.
-            </div>
-            <div className="mt-1.5 text-xs leading-relaxed text-foreground/65">
-              Numbers appear here once agents start asking for verdicts. We would rather show none than invent any.
-              {t ? ` ${t.registeredAgents} agent${t.registeredAgents === 1 ? '' : 's'} registered so far, which is not the same as traction.` : ''}
-            </div>
-          </div>
+  const words = {
+    title: 'The limits, at work.',
+    lede: 'Owners set the limits. We compare every payment that goes through us with them. These are the real answers so far, not a forecast.',
+    aside: status && (
+      <Tag tone={status.enforcing ? 'live' : 'stop'}>
+        {status.enforcing ? 'Limits are on' : 'Limits are off'}, {status.vectors.filter((v) => v.pass).length} of {status.vectors.length} live tests pass
+      </Tag>
+    ),
+  }
+  const counted = (
+    <Folds>
+      <Fold title="How these are counted">
+        <p>
+          Stopped is the money in actions the limits turned down. It is protected money, not our revenue. These are totals only: nothing here shows an agent, an owner, what anyone holds or a single amount.
+          {(t?.ci?.checks ?? 0) > 0 && ` Our own daily tests (${t?.ci?.checks} of them) are left out of every number above.`}
+        </p>
+        {surfaces.length > 0 && <p className="mt-3">By kind of action: {surfaces.map(([s, n]) => `${s} ${n.toLocaleString('en-US')}`).join(', ')}.</p>}
+        {(t?.overrideAttempts ?? 0) > 0 && (
+          <p className="mt-3">
+            {t?.overrideAttempts} attempt{t?.overrideAttempts === 1 ? '' : 's'} to overwrite a refusal, each one refused.
+          </p>
         )}
+      </Fold>
+    </Folds>
+  )
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-4 py-3 text-xs text-foreground/65">
-          {status && (
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              {status.enforcing ? (
-                <>
-                  <ShieldCheck size={13} className="text-ok" />
-                  <span className="text-ok">enforcing now</span>
-                </>
-              ) : (
-                <>
-                  <ShieldAlert size={13} className="text-danger" />
-                  <span className="text-danger">not enforcing</span>
-                </>
-              )}
-              <span className="font-normal text-foreground/60">
-                ({status.vectors.filter((v) => v.pass).length}/{status.vectors.length} live checks)
-              </span>
-            </span>
-          )}
-          {surfaces.length > 0 && (
-            <span>
-              by surface:{' '}
-              {surfaces.map(([s, n], i) => (
-                <span key={s}>
-                  {i > 0 && ', '}
-                  <span className="font-mono">{s}</span> {n.toLocaleString('en-US')}
-                </span>
-              ))}
-            </span>
-          )}
-          {(t?.overrideAttempts ?? 0) > 0 && (
-            <span className="text-warn">
-              {t?.overrideAttempts} refused attempt{t?.overrideAttempts === 1 ? '' : 's'} to overwrite a refusal
-            </span>
-          )}
-        </div>
+  // The totals did not come, which is not the same as none.
+  if (!t)
+    return (
+      <Band tone="ink">
+        <BandHead {...words} />
+        <Notice title="The numbers could not be read just now.">We would rather show none than invent any. Open this page again in a minute to see them.</Notice>
+      </Band>
+    )
 
-        <div className="border-t border-border px-4 py-3 text-xs leading-relaxed text-foreground/65">
-          Value stopped is USD of intended action the policy refused. It is protected value, not revenue. Aggregate
-          only: nothing here identifies an agent, an owner, a holding or an individual amount.
-          {(t?.ci.checks ?? 0) > 0 && ` Monitoring activity (${t?.ci.checks} canary checks) is excluded from every number above.`}
-        </div>
-      </div>
-    </div>
+  if (!hasActivity)
+    return (
+      <Band tone="ink">
+        <BandHead {...words} />
+        <Notice title="The limits are live, and no answer has been recorded yet.">
+          Numbers appear here once agents start to ask. We would rather show none than invent any.
+          {` ${t.registeredAgents} agent${t.registeredAgents === 1 ? ' is' : 's are'} registered so far, which does not mean that they are in use.`}
+        </Notice>
+        <div className="mt-[var(--head)]">{counted}</div>
+      </Band>
+    )
+
+  return (
+    <>
+      <Band tone="ink" stand>
+        <BandHead {...words} />
+        <Figures
+          label="The limits in numbers"
+          items={[
+            { value: usd(t.protectedNotionalUsd), label: 'stopped', note: 'turned down by the limits, not our revenue', tone: 'accent' },
+            { value: t.checks.toLocaleString('en-US'), label: t.checks === 1 ? 'answer' : 'answers', note: `for ${t.activeAgents} active agent${t.activeAgents === 1 ? '' : 's'}` },
+            { value: share(t.deny, t.checks), label: 'refused', note: `${t.deny.toLocaleString('en-US')} of ${t.checks.toLocaleString('en-US')} answers` },
+            { value: share(t.warn, t.checks), label: 'waited for a person', note: `${t.warn.toLocaleString('en-US')} of ${t.checks.toLocaleString('en-US')} answers` },
+          ]}
+        />
+      </Band>
+      <Band tone="cream" size="tight">
+        {counted}
+      </Band>
+    </>
   )
 }

@@ -10,7 +10,8 @@
  * ships, and the silhouettes are CSS masks of the real raster mark: the logo is
  * never redrawn, only recolored through its own alpha channel.
  *
- * Run:  node scripts/gen-brand-logos.mjs
+ * Run:  node scripts/gen-brand-logos.mjs                    (every file)
+ *       node scripts/gen-brand-logos.mjs lockup-vertical    (only the files whose names begin so)
  * Then: (cd public/brand && zip -j a-identity-logo-kit.zip *.png ../logo/*.png)
  *
  * The outputs are committed. Re-run when the mark, the brand palette, or the set of
@@ -25,6 +26,7 @@ import { pathToFileURL } from 'node:url'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const OUT = resolve(ROOT, 'public/brand')
+const only = process.argv[2] ?? ''
 mkdirSync(OUT, { recursive: true })
 
 // ---- colors -----------------------------------------------------------------------
@@ -108,6 +110,11 @@ const html = `<!doctype html><meta charset="utf-8"><style>
   .tile.row { gap: 56px; }
   .tile.col { flex-direction: column; gap: 36px; }
   .word { font-family: 'Helvetica Now Display', sans-serif; font-weight: 700; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }
+  /* The y is the last letter, and the box of a line is smaller than it: under it by the line height
+     and beside it by the tightened spacing. Without this room its tail and its corner are cut off.
+     Whole pixels, or the tiles below would start between two rows. */
+  .word { padding-right: 4px; }
+  .tile.col .word { padding-bottom: 15px; }
   .sil { -webkit-mask: url('file://${mark}') center / contain no-repeat; mask: url('file://${mark}') center / contain no-repeat; }
 </style><body>${tiles.join('\n')}</body>`
 
@@ -140,6 +147,7 @@ if (!ok.font || !ok.imgs) {
 
 for (const tile of await page.locator('.tile').all()) {
   const out = await tile.getAttribute('data-out')
+  if (!out.startsWith(only)) continue
   await tile.screenshot({ path: resolve(OUT, out), omitBackground: true })
   console.log('wrote', out)
 }

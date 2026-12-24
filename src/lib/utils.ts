@@ -1,6 +1,12 @@
 import { clsx, type ClassValue } from 'clsx'
-import { twMerge } from 'tailwind-merge'
+import { extendTailwindMerge } from 'tailwind-merge'
 import { short } from './format'
+
+/** The site's own type steps and corners. Without this a size like `text-title` would be taken for
+ *  a colour, and the next text colour in the same list would remove it. */
+const twMerge = extendTailwindMerge({
+  extend: { theme: { text: ['hero', 'display', 'section', 'figure', 'title', 'sub', 'lead', 'body', 'small', 'tiny'], radius: ['panel', 'card'] } },
+})
 
 /**
  * Merge Tailwind class strings with correct precedence (clsx for conditionals,

@@ -7,7 +7,7 @@
  * Reading further back is a button rather than a loop, so a page left open asks nothing of the RPCs.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ExternalLink, Loader2, RefreshCw } from 'lucide-react'
+import { Loader2, RefreshCw } from 'lucide-react'
 import type { Chain } from '../../../lib/chains'
 import {
   EVENTS_SHOWN,
@@ -17,23 +17,23 @@ import {
   covered,
   historyStatement,
   nextWindowTop,
+  oneHostRanges,
   type EventHistory,
   type VaultEvent,
 } from '../../../lib/arc/event-history'
 import { readVaultEvents } from '../../../lib/arc/vault-events'
 import { addressUrl, shortAddress, txUrl, utcDateTime } from '../../../lib/arc/vault-read'
 import { formatUnitsExact } from '../../../lib/arc/vault-rules'
-import { Chip, Group } from '../stellar/bits'
-
-const BUTTON =
-  'inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+import { Fold } from '../../site/Fold'
+import { Button } from '../../ui/button'
+import { Chip, Group, Out } from '../stellar/bits'
 
 function Linked({ href, children, title }: { href: string | null; children: React.ReactNode; title?: string }) {
   if (!href) return <span title={title}>{children}</span>
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" title={title} className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
-      {children} <ExternalLink size={11} aria-hidden="true" />
-    </a>
+    <Out href={href} title={title}>
+      {children}
+    </Out>
   )
 }
 
@@ -42,7 +42,7 @@ function EventLine({ e, chain, decimals }: { e: VaultEvent; chain: Chain; decima
   const usd = (x: bigint) => `${formatUnitsExact(x, decimals)} USDC`
   const to = (a: string) => (
     <Linked href={addressUrl(chain, a)} title={a}>
-      <span className="font-mono">{shortAddress(a)}</span>
+      <span className="font-mono text-small">{shortAddress(a)}</span>
     </Linked>
   )
   if (e.kind === 'Paid')
@@ -117,37 +117,46 @@ export default function VaultEvents({
   const toTime = range ? when(range.to) : null
   const windowsRead = history?.windows.length ?? 0
 
+  // The same statement in plain words. The exact one, with the blocks and the hosts, opens at the foot.
+  const count = history?.events.length ?? 0
+  const during = fromTime && toTime ? `from ${fromTime} to ${toTime}` : 'in the stretch of time this page read'
+  const claim = !range
+    ? "The network did not answer, so this says nothing about the vault's activity."
+    : count === 0
+      ? `No payment, withdrawal or freeze ${during}.`
+      : `${count} ${count === 1 ? 'payment, withdrawal or freeze' : 'payments, withdrawals and freezes'} ${during}.`
+  const limits = [
+    range && history?.failed && 'The network stopped answering, so the read ended there.',
+    range && range.from > 0n && 'Anything before that was not read, so this says nothing about it.',
+    range && history && oneHostRanges(history).length > 0 && 'Part of it was answered by one network computer only, so what is missing there proves less.',
+    history && history.dropped > 0 && `${history.dropped} ${history.dropped === 1 ? 'entry' : 'entries'} could not be read and ${history.dropped === 1 ? 'is' : 'are'} not listed.`,
+  ].filter((l): l is string => typeof l === 'string')
+
   return (
     <Group title="Recent activity">
       <div aria-live="polite">
         {statement ? (
-          <p className="text-sm font-semibold text-foreground">{statement.claim}</p>
+          <p className="text-body font-medium">{claim}</p>
         ) : (
-          <p className="flex items-center gap-2 text-sm text-foreground/70">
-            <Loader2 size={13} className="animate-spin" aria-hidden="true" /> Reading this vault's events from the chain...
-          </p>
-        )}
-        {range && fromTime && toTime && (
-          <p className="mt-0.5 text-xs text-foreground/65">
-            That range runs from {fromTime} to {toTime}, in chain time.
+          <p className="flex items-center gap-2 text-body text-foreground/75">
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Reading what this vault did...
           </p>
         )}
       </div>
 
       {listed.length > 0 && (
-        <ol className="mt-3 divide-y divide-border/60 border-y border-border/60">
+        <ol className="mt-5 divide-y divide-foreground/10 border-t border-foreground/10">
           {listed.map((e) => (
-            <li key={`${e.txHash}:${e.logIndex}`} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-xs text-foreground/85">
-              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <li key={`${e.txHash}:${e.logIndex}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3.5 text-body">
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                 <EventLine e={e} chain={chain} decimals={decimals} />
               </span>
-              <span className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-foreground/60">
+              <span className="flex flex-wrap items-center gap-3 text-small tabular-nums text-foreground/75">
                 <span>
-                  block {e.block.toLocaleString('en-US')}
-                  {when(e.block) ? `, ${when(e.block)}` : ''}
+                  {when(e.block) ?? 'time not read'}
                 </span>
                 <Linked href={txUrl(chain, e.txHash)} title={e.txHash}>
-                  tx
+                  See the receipt
                 </Linked>
               </span>
             </li>
@@ -155,38 +164,54 @@ export default function VaultEvents({
         </ol>
       )}
       {history && history.events.length > listed.length && (
-        <p className="mt-2 text-xs text-foreground/65">
-          The newest {listed.length} of {history.events.length} are listed here. The explorer has the rest.
+        <p className="mt-2 text-small text-foreground/75">
+          The newest {listed.length} of {history.events.length} are listed here. The public record has the rest.
         </p>
       )}
 
-      {statement && statement.limits.length > 0 && (
-        <ul className="mt-3 space-y-1 text-[11px] leading-relaxed text-foreground/60">
-          {statement.limits.map((l) => (
-            <li key={l} className="break-words">
-              {l}
-            </li>
+      {limits.length > 0 && (
+        <ul className="mt-4 max-w-[75ch] space-y-1 text-small text-foreground/75">
+          {limits.map((l) => (
+            <li key={l}>{l}</li>
           ))}
         </ul>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => start()} disabled={reading} className={BUTTON}>
-          {reading ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={12} aria-hidden="true" />}
-          {reading ? `Reading windows of ${LOG_WINDOW_BLOCKS.toLocaleString('en-US')} blocks (${windowsRead} done)...` : 'Read again from the newest block'}
-        </button>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <Button variant="secondary" className="max-w-full whitespace-normal text-left" onClick={() => start()} disabled={reading}>
+          {reading ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}
+          {reading ? `Reading, ${windowsRead} ${windowsRead === 1 ? 'part' : 'parts'} done...` : 'Read again'}
+        </Button>
         {history && more !== null && (
-          <button type="button" onClick={() => start(history)} disabled={reading} className={BUTTON}>
-            Read {(LOG_WINDOW_BLOCKS * BigInt(WINDOWS_PER_READ)).toLocaleString('en-US')} blocks further back
-          </button>
+          <Button variant="ghost" className="max-w-full whitespace-normal text-left" onClick={() => start(history)} disabled={reading}>
+            Read further back
+          </Button>
         )}
         {history && more === null && windowsRead >= MAX_WINDOWS && (
-          <span className="text-xs text-foreground/65">This page reads no further back than this, so it does not overload the public RPCs.</span>
+          <span className="text-small text-foreground/75">This page reads no further back than this.</span>
         )}
         <Linked href={addressUrl(chain, vault)}>
-          <span className="text-xs">Full history on the explorer</span>
+          <span className="text-small">Full history on the public record</span>
         </Linked>
       </div>
+
+      {statement && (
+        <div data-dev className="mt-6 border-t border-border">
+          <Fold size="sm" title="Exactly what was read" className="-mb-3 border-b-0">
+            <p>{statement.claim}</p>
+            <ul className="mt-2 space-y-1">
+              {statement.limits.map((l) => (
+                <li key={l} className="break-words">
+                  {l}
+                </li>
+              ))}
+              <li>
+                One step further back reads {(LOG_WINDOW_BLOCKS * BigInt(WINDOWS_PER_READ)).toLocaleString('en-US')} blocks.
+              </li>
+            </ul>
+          </Fold>
+        </div>
+      )}
     </Group>
   )
 }

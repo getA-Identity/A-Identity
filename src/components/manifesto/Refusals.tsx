@@ -1,38 +1,31 @@
-import { motion } from 'framer-motion'
-import { Ban } from 'lucide-react'
-import { reveal } from '../ui/section'
+import { StandingObject } from '../site/ObjectPicture'
+import type { ObjectName } from '../site/objects'
+import { Shelf } from '../site/Shelf'
 import { REFUSALS } from './content'
 
 /**
- * Four refusals, one line each, with where the code says no written in words rather than
- * file paths: a reader of this page should not need the repository open to follow it.
+ * Four refusals, each with where the code says no and the object that stands for it: the open
+ * safe (we hold nothing), the lever (a person set the limit), the stack of records (no receipt, not
+ * paid) and the token with its tag (a number carries where it comes from).
  */
+const PICTURE: readonly ObjectName[] = ['safe', 'switch', 'record', 'reason']
+
 export function Refusals() {
   return (
-    <ul className="mt-10 overflow-hidden rounded-2xl border border-border bg-card">
-      {REFUSALS.map((r) => (
-        <motion.li
-          {...reveal}
-          key={r.title}
-          className="flex gap-4 border-t border-border p-5 first:border-t-0 sm:gap-5 sm:p-6"
-        >
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger ring-1 ring-inset ring-danger/25">
-            <Ban size={15} strokeWidth={2.4} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h3
-              className="text-base font-bold tracking-tight text-foreground sm:text-lg"
-              style={{ fontFamily: 'var(--font-heading)' }}
-            >
-              {r.title}
-            </h3>
-            <p className="mt-1.5 text-[14.5px] leading-relaxed text-foreground/65">
-              <span className="font-semibold text-foreground/80">Where the code says no: </span>
-              {r.enforced}
-            </p>
+    <Shelf cols={2} from="right">
+      {REFUSALS.map((r, i) => (
+        <li key={r.title}>
+          <div className="tone tone-ink rise flex h-full flex-col overflow-hidden rounded-t-panel px-6 pt-6 sm:px-8 sm:pt-8">
+            <div className="relative z-10 lg:min-h-[208px]">
+              <h3 className="max-w-[24ch] text-title font-semibold lg:min-h-[2.3em]">{r.title}</h3>
+              <p className="mt-4 max-w-[56ch] text-body text-foreground/80">{r.enforced}</p>
+            </div>
+            <span className="drift mt-auto block pt-6">
+              <StandingObject name={PICTURE[i]} size={0.42} decorative sizes="(min-width: 1024px) 560px, 120vw" />
+            </span>
           </div>
-        </motion.li>
+        </li>
       ))}
-    </ul>
+    </Shelf>
   )
 }

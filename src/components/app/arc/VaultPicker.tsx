@@ -12,14 +12,18 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Loader2, Plus } from 'lucide-react'
 import { isAddress } from 'viem'
 import { OURS_DETAIL, OURS_LABEL, type KnownVaults } from '../../../lib/arc/known-vaults'
-import { ARC_CHAINS, arcChainFor, networkName, shortAddress } from '../../../lib/arc/vault-read'
+import { ARC_CHAINS, arcChainFor, shortAddress } from '../../../lib/arc/vault-read'
 import { Button } from '../../ui/button'
 import { Chip } from '../stellar/bits'
+import { Chooser, VaultGroup, VaultRow } from '../stellar/Chooser'
+import { INPUT, INPUT_MONO, LABEL } from '../stellar/look'
 
 export default function VaultPicker({
   known,
   network,
   contract,
+  mustChoose,
+  start = false,
   onPick,
   onDeploy,
   onTyping,
@@ -28,6 +32,10 @@ export default function VaultPicker({
   known: KnownVaults | null
   network: string | null
   contract: string | null
+  /** Nothing is on screen to read, or the link named something this page refused. */
+  mustChoose: boolean
+  /** No vault is named and none is refused: the page begins with what a vault does. */
+  start?: boolean
   onPick: (network: string, contract: string) => void
   onDeploy: (network: string) => void
   /** The person has started on an address of their own, so nothing should move the page for them. */
@@ -55,7 +63,7 @@ export default function VaultPicker({
     e.preventDefault()
     const a = address.trim()
     if (!isAddress(a, { strict: false })) {
-      setInvalid('A vault address is 0x followed by 40 hexadecimal characters.')
+      setInvalid('A vault address is 0x followed by 40 digits and letters from a to f.')
       return
     }
     setInvalid(null)
@@ -68,81 +76,70 @@ export default function VaultPicker({
   )
 
   return (
-    <section aria-label="Pick a vault" className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-foreground">Vaults</h2>
-        <Button size="sm" onClick={() => onDeploy(net)}>
-          <Plus size={14} aria-hidden="true" /> Deploy a vault you own
+    <Chooser
+      current={network && contract ? `${network}:${contract.toLowerCase()}` : null}
+      mustChoose={mustChoose || invalid !== null}
+      start={
+        start
+          ? {
+              title: 'Your agent pays from a box that keeps your limits.',
+              about: 'You put USDC in a vault, and your agent can pay from it only up to the limits you set. You hold the account that owns it, so you can freeze it or take the money back at any time.',
+            }
+          : undefined
+      }
+      action={
+        <Button onClick={() => onDeploy(net)}>
+          <Plus size={17} aria-hidden="true" /> Set up your own
         </Button>
-      </div>
-
-      {known?.loading && (
-        <p className="mt-2 flex items-center gap-2 text-xs text-foreground/65">
-          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
-          Loading the vaults the backend lists (the free tier can take up to a minute to wake)...
-        </p>
-      )}
-      {known?.partial && (
-        <p className="mt-2 text-xs text-foreground/65">
-          Not every list loaded: {known.partial}. Paste a vault address below to read one directly; reads go straight to the chain.
-        </p>
-      )}
+      }
+      aside={
+        known?.loading ? (
+          <span className="inline-flex items-center gap-2">
+            <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden="true" />
+            Loading the vaults our server lists. It can take up to a minute to wake up...
+          </span>
+        ) : known?.partial ? (
+          <>Not every list loaded: {known.partial}. Paste a vault address to read one directly from the network.</>
+        ) : undefined
+      }
+    >
+      <h2 className="sr-only">Vaults</h2>
       {known && !known.loading && !known.partial && known.vaults.every((v) => v.kind !== 'owner-held') && (
-        <p className="mt-2 text-xs text-foreground/65">No owner-held vault is listed yet. The first ones are deployed from this page.</p>
+        <p className="mb-6 text-small text-foreground/75">No vault held by its owner is listed yet. The first ones are set up on this page.</p>
       )}
 
       {groups.map((g) => (
-        <div key={g.chain.caip2} className="mt-3">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-foreground/55">
-            {networkName(g.chain)}
-            {g.chain.testnet ? <Chip tone="muted">Test USDC</Chip> : <Chip tone="warn">Real USDC</Chip>}
-          </div>
-          <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
-            {g.rows.map((r) => {
-              const active = contract?.toLowerCase() === r.address.toLowerCase() && network === r.network
-              return (
-                <li key={`${r.network}:${r.address}`}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDirty(false)
-                      onPick(r.network, r.address)
-                    }}
-                    aria-current={active ? 'true' : undefined}
-                    className={`w-full rounded-xl border px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      active ? 'border-accent bg-accent/[0.06]' : 'border-border hover:bg-foreground/[0.04]'
-                    }`}
-                  >
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-semibold text-foreground">
-                        {r.kind === 'ours' ? 'Launch-day vault' : r.ownerKind === 'team' ? 'Team-owned vault' : 'Owner-held vault'}
-                      </span>
-                      {r.kind === 'ours' ? (
-                        <Chip tone="warn">Retired, not ours</Chip>
-                      ) : r.ownerKind === 'team' ? (
-                        <Chip tone="muted">Our team member's wallet</Chip>
-                      ) : (
-                        <Chip tone="ok">Owner-held</Chip>
-                      )}
-                    </span>
-                    <span className="mt-0.5 block font-mono text-[11px] text-foreground/60">{shortAddress(r.address)}</span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-foreground/65">
-                      {r.kind === 'ours'
-                        ? `${OURS_LABEL} ${OURS_DETAIL}`
-                        : `Deployed ${r.deployedAt ?? ''} by ${r.ownerKind === 'team' ? "a team member's own wallet" : "the owner's own wallet"}.`}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
+        <VaultGroup key={g.chain.caip2} name="Arc" money={g.chain.testnet ? <Chip tone="muted">Test money</Chip> : <Chip tone="warn">Real money</Chip>}>
+          {g.rows.map((r) => (
+            <VaultRow
+              key={`${r.network}:${r.address}`}
+              active={contract?.toLowerCase() === r.address.toLowerCase() && network === r.network}
+              onPick={() => {
+                setDirty(false)
+                onPick(r.network, r.address)
+              }}
+              name={r.kind === 'ours' ? 'Launch-day vault' : r.ownerKind === 'team' ? 'Team-owned vault' : 'Vault held by its owner'}
+              address={shortAddress(r.address)}
+              tag={
+                r.kind === 'ours' ? (
+                  <Chip tone="warn">Retired, not ours</Chip>
+                ) : r.ownerKind === 'team' ? (
+                  <Chip tone="muted">Our team member's wallet</Chip>
+                ) : (
+                  <Chip tone="ok">Held by its owner</Chip>
+                )
+              }
+              about={r.kind === 'ours' ? `${OURS_LABEL} ${OURS_DETAIL}` : undefined}
+              aside={r.kind === 'ours' ? undefined : `Set up ${r.deployedAt ?? ''} from ${r.ownerKind === 'team' ? "a team member's own wallet" : "the owner's own wallet"}`}
+            />
+          ))}
+        </VaultGroup>
       ))}
 
-      <form onSubmit={read} className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+      <form onSubmit={read} className="mt-8 grid gap-4 border-t border-foreground/10 pt-7 first:mt-0 first:border-0 first:pt-0 md:grid-cols-[minmax(0,1fr)_280px_auto] md:items-end">
         <div className="min-w-0">
-          <label htmlFor="arc-vault-address" className="text-[11px] font-semibold text-foreground/65">
-            Or read any AgentSpendPolicy vault by its address
+          <label htmlFor="arc-vault-address" className={LABEL}>
+            Or read any vault of this kind by its address
           </label>
           <input
             id="arc-vault-address"
@@ -155,11 +152,11 @@ export default function VaultPicker({
               setAddress(e.target.value)
             }}
             placeholder="0x..."
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 font-mono text-xs text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring"
+            className={INPUT_MONO}
           />
         </div>
         <div>
-          <label htmlFor="arc-vault-network" className="text-[11px] font-semibold text-foreground/65">
+          <label htmlFor="arc-vault-network" className={LABEL}>
             Network
           </label>
           <select
@@ -169,24 +166,24 @@ export default function VaultPicker({
               typed()
               setNet(e.target.value)
             }}
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring"
+            className={`${INPUT} pr-10`}
           >
             {ARC_CHAINS.map((c) => (
               <option key={c.caip2} value={c.caip2}>
-                {c.testnet ? 'Arc testnet (test USDC, rehearsal)' : 'Arc Mainnet (real USDC)'}
+                {c.testnet ? 'Arc, test money' : 'Arc, real money'}
               </option>
             ))}
           </select>
         </div>
-        <Button type="submit" size="sm" className="py-2.5">
+        <Button type="submit" variant="inverse" className="min-h-[52px]">
           Read live
         </Button>
       </form>
       {invalid && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-danger">
+        <p role="alert" className="mt-3 text-small font-medium text-danger">
           {invalid}
         </p>
       )}
-    </section>
+    </Chooser>
   )
 }

@@ -11,8 +11,12 @@
  * is copied here unchanged. Dashboard and Explorer agreed verbatim on the credit
  * grade scale (200/350/500/650/800), which is deliberately a different reading of
  * the same score: a grade answers "how much does this score show now", a level
- * answers "what has this agent unlocked". Both scales live here so neither pair
- * can drift again, and every consumer renders exactly what it rendered before.
+ * answers "how far has this agent come". Both scales live here so neither pair can drift again.
+ *
+ * A LEVEL SAYS ONLY WHAT ITS SCORE PROVES (mcp/src/reputation.ts). A public ID and time alone
+ * reach 100, so that level may not speak of payments, and it may not be called verified: that is
+ * the word for the separate identity check, which is no part of the score. No level changes what
+ * an agent may spend, because owners set limits by hand.
  */
 
 export type ReputationLevel = {
@@ -25,32 +29,32 @@ export type ReputationLevel = {
   info: string
 }
 
-/** The reputation ladder: milestone names, level names, and what each unlocks. */
+/** The reputation ladder: milestone names, level names, and what each one tells a reader. */
 export const REPUTATION_LEVELS: readonly ReputationLevel[] = [
   { threshold: 0, name: 'Newcomer', milestone: '', info: '' },
   {
     threshold: 100,
-    name: 'Verified',
-    milestone: 'First verified agent',
-    info: 'Reputation 100+. The agent has a verified identity and its first real settlements behind it.',
+    name: 'Started',
+    milestone: 'Started',
+    info: 'Score 100 and up. The agent has been here for a while, often with a public ID. It may not have paid anything yet.',
   },
   {
     threshold: 300,
-    name: 'Trusted',
-    milestone: 'Trusted agent',
-    info: 'Reputation 300+. Counterparties can safely auto-approve small payments from this agent without a manual click.',
+    name: 'Known',
+    milestone: 'Known',
+    info: 'Score 300 and up. Usually its first payments have arrived, with test money or real money. Below 500 our check never says OK to pay.',
   },
   {
     threshold: 500,
     name: 'Established',
-    milestone: 'Established agent',
-    info: 'Reputation 500+. A settlement track record long enough to justify a raised daily cap.',
+    milestone: 'Established',
+    info: 'Score 500 and up. From here our check can say OK to pay, if the agent also proved its wallet and we found nothing against it.',
   },
   {
     threshold: 900,
     name: 'Elite',
-    milestone: 'Elite agent',
-    info: 'Reputation 900+. The top autonomy tier: broad limits with minimal supervision.',
+    milestone: 'Elite',
+    info: 'Score 900 and up. The highest level. It takes recent payments that arrived, few that were refused, and time.',
   },
 ]
 

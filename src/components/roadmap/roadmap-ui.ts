@@ -1,84 +1,47 @@
-import {
-  CalendarCheck2,
-  CheckCircle2,
-  Fingerprint,
-  Handshake,
-  LayoutDashboard,
-  Link2,
-  ListOrdered,
-  LoaderCircle,
-  ShieldCheck,
-  SlidersHorizontal,
-  Telescope,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react'
-import type { ChainStatus } from '../../lib/chains'
-import type { RoadmapStatus, RoadmapTrackId } from '../../lib/roadmap'
+import type { Chain } from '../../lib/chains'
+import { resolveEvidence, type RoadmapItem, type RoadmapLink, type RoadmapStatus, type RoadmapTrackId } from '../../lib/roadmap'
 
-/**
- * How each status and track is drawn, in one place, so the legend, the summary tiles, the
- * filter buttons and the cards cannot disagree.
- *
- * Tone is meaning, drawn from the semantic tokens only. Shipped is `ok` because it is done
- * and checkable; in progress is the accent because it is the live edge of the product;
- * committed is `warn` because a date we owe is the one thing on this page to watch; next
- * and later are neutral, at two weights, because neither carries a date and the page should
- * not pretend otherwise. Every status also has its own glyph, so colour is never the only
- * channel.
- */
-export const STATUS_UI: Record<
-  RoadmapStatus,
-  { Icon: LucideIcon; chip: string; dot: string; number: string }
-> = {
-  shipped: {
-    Icon: CheckCircle2,
-    chip: 'bg-ok/10 text-ok ring-ok/25',
-    dot: 'border-ok bg-ok',
-    number: 'text-ok',
-  },
-  'in-progress': {
-    Icon: LoaderCircle,
-    chip: 'bg-accent/10 text-accent ring-accent/20',
-    dot: 'border-accent bg-accent',
-    number: 'text-accent',
-  },
-  committed: {
-    Icon: CalendarCheck2,
-    chip: 'bg-warn/12 text-warn ring-warn/30',
-    dot: 'border-warn bg-warn',
-    number: 'text-warn',
-  },
-  next: {
-    Icon: ListOrdered,
-    chip: 'bg-foreground/[0.06] text-foreground/70 ring-foreground/10',
-    dot: 'border-foreground/40 bg-background',
-    number: 'text-foreground/75',
-  },
-  later: {
-    Icon: Telescope,
-    chip: 'bg-transparent text-foreground/60 ring-foreground/20',
-    dot: 'border-foreground/25 bg-background',
-    number: 'text-foreground/50',
-  },
+export type StatusFilter = RoadmapStatus | 'all'
+export type TrackFilter = RoadmapTrackId | 'all'
+
+/** A network as a visitor knows it: its name, and whether the money on it is real. */
+export function networkName(c: Chain): string {
+  // This one goes by its whole name on every page of the site.
+  const name = c.id === 'arbitrum' ? c.name : c.shortName.replace(/ (Mainnet|Testnet|test|Sepolia)$/, '')
+  return c.testnet ? `${name}, test money` : name
 }
 
-export const TRACK_ICON: Record<RoadmapTrackId, LucideIcon> = {
-  identity: Fingerprint,
-  'spending-limits': SlidersHorizontal,
-  'payment-rails': Zap,
-  chains: Link2,
-  platform: LayoutDashboard,
-  'trust-security': ShieldCheck,
-  ecosystem: Handshake,
+/** The pages of this site a visitor can check an item on, by address, in plain words. A link that is
+ *  not here (a file, an answer for machines, a page of the docs) stands with the exact text. */
+const PAGES: Record<string, string> = {
+  '/': 'The home page',
+  '/manifesto': 'Who we are',
+  '/proof': 'All proof pages',
+  '/proof/arc': 'The record on Arc',
+  '/proof/stellar': 'The record on Stellar',
+  '/proof/algorand': 'The record on Algorand',
+  '/proof/base': 'The record on Base',
+  '/proof/arbitrum': 'The record on Arbitrum One',
+  '/proof/robinhood': 'The record on Robinhood Chain',
+  '/proof/celo': 'The record on Celo',
+  '/celo-proof': 'Payments on Celo, one by one',
+  '/arc': 'Our page about Arc',
+  '/stellar': 'Our page about Stellar',
+  '/stellar?network=testnet': 'Try it with test money',
+  '/app/vault/stellar': 'Look into a vault',
+  '/check/algorand': 'Check on Algorand',
+  '/check/robinhood': 'Check on Robinhood Chain',
+  '/check/arbitrum': 'Check on Arbitrum One',
+  '/explorer': 'Look up an agent',
+  '/login': 'Sign in',
+  'https://www.circle.com/alliance-program': 'The program at Circle',
 }
 
-/** The registry's lifecycle statuses, in the order the summary lists them. */
-export const CHAIN_STATUS_ORDER: readonly ChainStatus[] = ['live', 'beta', 'planned', 'deprecated']
-
-export const CHAIN_STATUS_UI: Record<ChainStatus, { label: string; cls: string }> = {
-  live: { label: 'Live', cls: 'text-ok' },
-  beta: { label: 'Beta', cls: 'text-warn' },
-  planned: { label: 'Planned', cls: 'text-foreground/55' },
-  deprecated: { label: 'Deprecated', cls: 'text-danger' },
+export function plainLinks(item: RoadmapItem): RoadmapLink[] {
+  return (item.evidence ?? []).flatMap((ev) => {
+    const label = PAGES[ev.href]
+    if (label) return [{ label, href: ev.href }]
+    // A page of this site that nobody has named yet keeps the label it came with.
+    return resolveEvidence(ev.href).kind === 'route' ? [ev] : []
+  })
 }

@@ -1,7 +1,7 @@
 /**
- * Programs A-Identity is a member of, in the order the landing shows them.
+ * Programs A-Identity is a member of, in the order the site shows them.
  *
- * One list, read by the "Member of" strip on the landing and the footer line, so a
+ * One list, read by the row under the home page's first screen and by the footer line, so a
  * membership is stated in one place and nowhere else. Only confirmed memberships belong
  * here: an application in flight is not a membership, and a badge for a program that has
  * not admitted us is exactly the kind of claim this site does not make. The Organization
@@ -28,15 +28,8 @@ export const MEMBERSHIPS: readonly Membership[] = [
     org: 'Circle',
     program: 'Alliance Program',
     href: 'https://www.circle.com/alliance-program',
-    // The same 512px mark the "Built on" rail uses, so Circle is drawn once on the site.
-    mark: { src: '/logos/circle-mark.webp', width: 512, height: 512 },
+    // Shown at 22 px: a copy of circle-mark.webp at four times that, for the sharpest screens.
+    mark: { src: '/logos/circle-mark-88.webp', width: 88, height: 88 },
     label: 'Member of the Circle Alliance Program',
   },
 ]
-
-/**
- * Below this many memberships the strip is a centred row; from here on it becomes a
- * marquee. A marquee of one or two badges is the same badge sliding past again and
- * again, which reads as padding rather than as a list.
- */
-export const MEMBERSHIP_MARQUEE_MIN = 4

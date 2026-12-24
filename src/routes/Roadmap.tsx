@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { ArrowRight, ArrowUpRight, Github, Milestone } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import { useMemo, useRef, useState } from 'react'
 import SiteFooter from '../components/sections/SiteFooter'
 import ThemeScope from '../components/ThemeScope'
-import { usePageMeta } from '../lib/head'
-import { Button } from '../components/ui/button'
-import { DisplayHeading, Eyebrow } from '../components/ui/display'
-import { reveal } from '../components/ui/section'
+import PageStage from '../components/site/PageStage'
+import { Fold, Folds } from '../components/site/Fold'
+import { Band, BandHead, Split } from '../components/site/Band'
+import { Skyline } from '../components/company/Skyline'
+import { Filters, Items, Months, Stretch } from '../components/company/RoadList'
+import { ChainList, EvidenceLink } from '../components/roadmap/RoadItem'
+import { type StatusFilter, type TrackFilter } from '../components/roadmap/roadmap-ui'
+import { CHAINS, CHAIN_SETTLEMENT_PAUSED, type Chain } from '../lib/chains'
 import {
   ROADMAP_INFLUENCE,
   ROADMAP_ITEMS,
@@ -18,71 +18,35 @@ import {
   ROADMAP_TRACKS,
   ROADMAP_UPDATED,
   countByStatus,
-  resolveEvidence,
-  shippedByMonth,
   trackMeta,
-  type RoadmapItem,
   type RoadmapStatus,
   type RoadmapTrackId,
 } from '../lib/roadmap'
-import { RoadmapFilters, type StatusFilter, type TrackFilter } from '../components/roadmap/RoadmapFilters'
-import { RoadmapItemCard } from '../components/roadmap/RoadmapItemCard'
-import { RoadmapSection } from '../components/roadmap/RoadmapSection'
-import { RoadmapSummary } from '../components/roadmap/RoadmapSummary'
-import { RoadmapTimeline } from '../components/roadmap/RoadmapTimeline'
-import { StatusBadge } from '../components/roadmap/StatusBadge'
+import { usePageMeta } from '../lib/head'
+import '../styles/company.css'
 
 /**
- * /roadmap: what shipped, with the day and the evidence; what is underway; the program
- * milestones we signed, with their due dates; and what comes next, undated on purpose.
- * The data is lib/roadmap.ts, which also generates the ROADMAP.md on GitHub, so the two
- * cannot drift. Counts and chain statuses are derived at render time, never typed.
+ * /roadmap: what is done, with the day and a place to check it; what we work on; the goals we signed
+ * with a partner program, with their due dates; and what comes next, without a date on purpose.
+ * The data is lib/roadmap.ts, which also generates the ROADMAP.md on GitHub. This page shows its
+ * plain words and keeps the exact ones, which that document prints, behind "For developers".
+ * The dates of both promised goals have passed. The page says so and says nothing about the outcome:
+ * the numbers stand on /proof/arc, which counts them. A third goal needs new words over that list.
+ * Counts and the state of each network are derived at render time, never typed.
  */
+const ROADMAP_MD: { label: string; href: string } = { label: 'ROADMAP.md on GitHub', href: `${ROADMAP_REPO}/blob/main/ROADMAP.md` }
 
-const ROADMAP_MD = `${ROADMAP_REPO}/blob/main/ROADMAP.md`
-
-/** The five status sections in page order, with the editorial copy each one opens on. */
-const SECTIONS: {
-  status: RoadmapStatus
-  index: string
-  label: string
-  heading: string
-  lede: string
-}[] = [
-  {
-    status: 'shipped',
-    index: '01',
-    label: 'Shipped',
-    heading: 'Landed, dated, and checkable.',
-    lede: 'Newest first. Every item names the day it landed and a place to check it: a proof page, a live API answer, a docs page or a file in the repository.',
-  },
-  {
-    status: 'in-progress',
-    index: '02',
-    label: 'Now',
-    heading: 'Underway today.',
-    lede: 'Work in flight, with what is already done inside it stated as done. No completion dates, on purpose.',
-  },
-  {
-    status: 'committed',
-    index: '03',
-    label: 'Committed',
-    heading: 'The dates we owe.',
-    lede: 'Program milestones with the due dates in the agreement. These are the only future dates on this page, and the progress against them is read from the settlement logs and published on the Arc proof page rather than promised here.',
-  },
+/** What lies ahead of the work in hand, the nearest first, each further from certain. */
+const AHEAD: readonly { status: RoadmapStatus; heading: string; lede: string }[] = [
   {
     status: 'next',
-    index: '04',
-    label: 'Next',
-    heading: 'What follows, in order.',
-    lede: 'Ordered and undated. The sequence is the commitment; a date would be a guess dressed as one.',
+    heading: 'Next',
+    lede: 'What follows, in this order. There is no date, because it would only be a guess.',
   },
   {
     status: 'later',
-    index: '05',
-    label: 'Later',
-    heading: 'Direction, not schedule.',
-    lede: 'Known and wanted, not dated. An item moves up this page when the work ahead of it lands, not when a calendar says so.',
+    heading: 'Later',
+    lede: 'We want these. They move up when the work before them is done.',
   },
 ]
 
@@ -90,12 +54,13 @@ export default function Roadmap() {
   usePageMeta({
     title: 'Roadmap | A-Identity',
     description:
-      'What A-Identity shipped, with dates and evidence; what is underway; the program milestones we committed to; and what comes next, undated on purpose. One data file renders this page and the ROADMAP.md on GitHub.',
+      'What A-Identity has done, with the day and a place to check it, what we are working on now, what we promised, and what comes next.',
     canonical: 'https://a-identity.xyz/roadmap',
   })
 
   const [status, setStatus] = useState<StatusFilter>('all')
   const [track, setTrack] = useState<TrackFilter>('all')
+  const list = useRef<HTMLDivElement>(null)
 
   const statusCounts = useMemo(() => countByStatus(ROADMAP_ITEMS), [])
   const trackCounts = useMemo(() => {
@@ -104,219 +69,193 @@ export default function Roadmap() {
     return counts
   }, [])
 
-  const inTrack = useMemo(
-    () => ROADMAP_ITEMS.filter((i) => track === 'all' || i.track === track),
-    [track],
-  )
-  const visibleItems = useMemo(
-    () => inTrack.filter((i) => status === 'all' || i.status === status),
-    [inTrack, status],
-  )
-  const months = useMemo(() => shippedByMonth(inTrack), [inTrack])
-  const ofStatus = (s: RoadmapStatus): RoadmapItem[] => inTrack.filter((i) => i.status === s)
-  const trackLabel = track === 'all' ? null : trackMeta(track).label
+  const inTrack = useMemo(() => ROADMAP_ITEMS.filter((i) => track === 'all' || i.track === track), [track])
+  const visible = inTrack.filter((i) => status === 'all' || i.status === status).length
+  const of = (s: RoadmapStatus) => inTrack.filter((i) => i.status === s)
+  // A part of the product with nothing under a status leaves that status out. One that was pressed
+  // stays and says that it is empty.
+  const shows = (s: RoadmapStatus) => (status === 'all' ? track === 'all' || of(s).length > 0 : status === s)
+  const nothing = (s: RoadmapStatus) => `Nothing ${track === 'all' ? '' : `under ${trackMeta(track).plain} `}here${s === 'shipped' ? ' yet' : ''}. Pick another part of the product, or show everything.`
+
+  const ahead = AHEAD.filter((s) => shows(s.status))
+
+  const pick = (s: StatusFilter) => {
+    setStatus(s)
+    // The answer is under the blocks. The page only moves when it is out of sight.
+    const top = list.current?.getBoundingClientRect().top ?? 0
+    if (top > window.innerHeight * 0.7) list.current?.scrollIntoView({ block: 'center' })
+  }
 
   return (
-    <ThemeScope surface="background" className="w-full" style={{ fontFamily: 'var(--font-body)' }}>
-      <PageHeader />
+    <ThemeScope className="min-h-screen">
+      <main>
+        <PageStage
+          tone="sand"
+          title={
+            <>
+              <span className="block">Done, with proof.</span> <span className="block">The rest in order.</span>
+            </>
+          }
+          lede="Everything we finished has its day and a place to check it. What comes later has no date, because we might not keep it."
+          prop={{ object: 'record' }}
+        />
 
-      <main className="w-full">
-        {/* Opening: the eyebrow, the claim, the dateline, the legend. */}
-        <section className="mx-auto w-full max-w-[1040px] px-5 pb-12 pt-16 sm:px-8 sm:pb-16 sm:pt-24">
-          <motion.div {...reveal}>
-            <Eyebrow icon={Milestone}>Roadmap</Eyebrow>
-          </motion.div>
-          <motion.div {...reveal} className="mt-6 max-w-[920px]">
-            <DisplayHeading size="display">Shipped with receipts. The rest in order.</DisplayHeading>
-          </motion.div>
-          <motion.p
-            {...reveal}
-            className="mt-7 max-w-[760px] text-lg font-medium leading-relaxed text-foreground/70 sm:text-xl"
-          >
-            Every shipped item carries the day it landed and a place to check it. Work underway is
-            labeled underway, the program milestones we signed carry their due dates, and nothing
-            further out gets a date it might not keep.
-          </motion.p>
-          <motion.div
-            {...reveal}
-            className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4 font-mono text-[11px] uppercase tracking-[0.14em] text-foreground/45"
-          >
-            <span>
-              Updated <time dateTime={ROADMAP_UPDATED}>{ROADMAP_UPDATED}</time>
-            </span>
-            <span className="hidden h-px w-5 bg-foreground/20 sm:block" aria-hidden="true" />
-            <span>One data file. This page and the GitHub document.</span>
-          </motion.div>
+        <Band tone="white" stand>
+          <BandHead title="How far we are." lede="Press a block to see only that part." className="!mb-0" />
+          <Skyline counts={statusCounts} status={status} onPick={pick} />
+        </Band>
 
-          {/* The legend: each status with the rule that earns it. */}
-          <motion.ul {...reveal} className="mt-8 grid gap-x-8 gap-y-3 sm:grid-cols-2" aria-label="Status legend">
-            {ROADMAP_STATUSES.map((s) => (
-              <li key={s.id} className="flex items-start gap-3">
-                <StatusBadge status={s.id} className="mt-0.5" />
-                <span className="text-[14px] leading-relaxed text-foreground/65">{s.rule}</span>
-              </li>
-            ))}
-          </motion.ul>
-        </section>
-
-        {/* The summary strip and the filters sit on the card surface, which is how the
-            page separates its instruments from its argument. */}
-        <section className="w-full border-y border-border bg-card/40 px-5 py-10 sm:px-8 sm:py-12">
-          <div className="mx-auto w-full max-w-[1040px] space-y-8">
-            <RoadmapSummary counts={statusCounts} />
-            <motion.div {...reveal}>
-              <RoadmapFilters
-                status={status}
-                track={track}
-                onStatus={setStatus}
-                onTrack={setTrack}
-                statusCounts={statusCounts}
-                trackCounts={trackCounts}
-                total={ROADMAP_ITEMS.length}
-                visible={visibleItems.length}
-              />
-            </motion.div>
-          </div>
-        </section>
-
-        {SECTIONS.filter((s) => status === 'all' || status === s.status).map((section) => {
-          const items = ofStatus(section.status)
-          const empty = (
-            <p className="mt-8 rounded-2xl border border-dashed border-border px-5 py-6 text-sm text-foreground/55">
-              Nothing {trackLabel ? `in ${trackLabel}` : ''} here{section.status === 'shipped' ? ' yet' : ''}.
-              {trackLabel ? ' Pick another track, or clear the filter above.' : ''}
-            </p>
-          )
-          return (
-            <RoadmapSection
-              key={section.status}
-              id={section.status === 'in-progress' ? 'now' : section.status}
-              index={section.index}
-              label={section.label}
-              heading={section.heading}
-              lede={section.lede}
-              aside={
-                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-foreground/45">
-                  {items.length} {items.length === 1 ? 'item' : 'items'}
-                  {trackLabel ? ` in ${trackLabel}` : ''}
-                </span>
-              }
-            >
-              {items.length === 0 ? (
-                empty
-              ) : section.status === 'shipped' ? (
-                <RoadmapTimeline months={months} />
-              ) : (
+        <Band tone="cream">
+          <div ref={list} className="scroll-mt-24">
+            <Filters
+              status={status}
+              track={track}
+              onTrack={setTrack}
+              onReset={() => {
+                setStatus('all')
+                setTrack('all')
+              }}
+              trackCounts={trackCounts}
+              total={ROADMAP_ITEMS.length}
+              visible={visible}
+              updated={
                 <>
-                  {section.status === 'committed' && (
-                    <motion.div {...reveal} className="mt-8 flex flex-wrap items-center gap-3">
-                      <Button asChild size="sm" variant="outline">
-                        <Link to="/proof/arc">
-                          Live progress on the Arc proof page <ArrowRight size={14} aria-hidden="true" />
-                        </Link>
-                      </Button>
-                      <Button asChild size="sm" variant="ghost">
-                        <a href="/api/arc/season" target="_blank" rel="noopener noreferrer">
-                          The computed report <ArrowUpRight size={14} aria-hidden="true" />
-                        </a>
-                      </Button>
-                    </motion.div>
-                  )}
-                  <ul className="mt-8 grid gap-4 sm:grid-cols-2 sm:gap-5">
-                    {items.map((item, i) => (
-                      <RoadmapItemCard key={item.id} item={item} index={i} />
+                  Last updated <time dateTime={ROADMAP_UPDATED}>{ROADMAP_UPDATED}</time>.
+                </>
+              }
+            />
+          </div>
+          {(shows('in-progress') || shows('committed')) && (
+            <div className="mt-[var(--head)] grid gap-y-20">
+              {shows('in-progress') && (
+                <Stretch id="now" heading="Now" lede="We are working on these. There is no end date, on purpose.">
+                  <Items items={of('in-progress')} empty={nothing('in-progress')} />
+                </Stretch>
+              )}
+              {shows('committed') && (
+                <Stretch
+                  id="committed"
+                  heading="Promised"
+                  lede="Two goals we signed with a partner program. Both dates have passed. The numbers so far stand on our page about Arc, counted from the payment records."
+                >
+                  <Items items={of('committed')} empty={nothing('committed')} />
+                  <div className="mt-4 flex flex-wrap gap-x-6">
+                    <EvidenceLink link={{ label: 'See the numbers on Arc', href: '/proof/arc' }} />
+                  </div>
+                </Stretch>
+              )}
+            </div>
+          )}
+        </Band>
+
+        {ahead.length > 0 && (
+          <Band tone="sand">
+            <div className="grid gap-y-20">
+              {ahead.map((s) => (
+                <Stretch key={s.status} id={s.status} heading={s.heading} lede={s.lede}>
+                  <Items outline items={of(s.status)} empty={nothing(s.status)} />
+                </Stretch>
+              ))}
+            </div>
+          </Band>
+        )}
+
+        {shows('shipped') && (
+          <Band tone="ink">
+            <Stretch id="shipped" heading="Done" lede="Newest first. Nearly every payment with real money so far came from our own wallets, and we label those as ours.">
+              <Months items={of('shipped')} open={track !== 'all'} empty={nothing('shipped')} />
+            </Stretch>
+          </Band>
+        )}
+
+        <Band tone="white">
+          <Split title="How this list works." lede="Tell us what you need. That moves things up.">
+            <Folds>
+              <Fold id="influence" title="How to move something up this list" open>
+                <p>Tell us what you need, and how we would both see that it is done. That is the fastest way to move it up.</p>
+                <div className="mt-2 flex flex-wrap gap-x-6">
+                  <EvidenceLink link={{ label: 'Write to us', href: '/contact' }} />
+                  {ROADMAP_INFLUENCE.filter((l) => l.href.includes('discord')).map((l) => (
+                    <EvidenceLink key={l.href} link={l} />
+                  ))}
+                </div>
+              </Fold>
+              <Fold title="What each word means">
+                <dl className="space-y-3">
+                  {ROADMAP_STATUSES.map((s) => (
+                    <div key={s.id} className="grid gap-x-6 sm:grid-cols-[7.5rem_1fr]">
+                      <dt className="font-medium text-foreground">{s.plain.label}</dt>
+                      <dd>{s.plain.rule}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Fold>
+              <Networks />
+              <Fold title="For developers">
+                <div data-dev>
+                  <p>
+                    Name the chain, the rail and the evidence you expect. An issue that says what it would take to call something shipped is the fastest way to move it up. A chain lands as a registry entry plus at most one adapter, never as scattered special cases; CONTRIBUTING.md carries the rule.
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-x-6">
+                    {ROADMAP_INFLUENCE.filter((l) => !l.href.includes('discord') && l.href !== '/contact').map((l) => (
+                      <EvidenceLink key={l.href} link={l} />
+                    ))}
+                  </div>
+                  <p className="mt-6 font-medium text-foreground">The rules this page keeps</p>
+                  <ul className="mt-2 space-y-3">
+                    {ROADMAP_PRINCIPLES.map((p) => (
+                      <li key={p}>{p}</li>
                     ))}
                   </ul>
-                </>
-              )}
-            </RoadmapSection>
-          )
-        })}
-
-        {/* Closing: how to move an item, the rules this page keeps, and the GitHub copy. */}
-        <section
-          id="influence"
-          className="mx-auto w-full max-w-[1040px] border-t border-border px-5 pb-20 pt-14 sm:px-8 sm:pb-28 sm:pt-20"
-        >
-          <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
-            <div>
-              <motion.div {...reveal}>
-                <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-foreground/45">
-                  <span className="text-accent">06</span>
-                  <span className="h-px w-4 bg-foreground/20" />
-                  How to influence this
-                </span>
-                <DisplayHeading size="section" className="mt-4">
-                  Name the chain, the rail and the evidence you expect.
-                </DisplayHeading>
-                <p className="mt-5 text-base leading-relaxed text-foreground/65 sm:text-lg">
-                  An issue that says what it would take to call something shipped is the fastest way to
-                  move it up this page. A chain lands as a registry entry plus at most one adapter, never
-                  as scattered special cases; CONTRIBUTING.md carries the rule.
-                </p>
-              </motion.div>
-              <motion.div {...reveal} className="mt-8 flex flex-wrap items-center gap-3">
-                {ROADMAP_INFLUENCE.map((link, i) => {
-                  const { href, kind } = resolveEvidence(link.href)
-                  const variant = i === 0 ? 'default' : i === 1 ? 'outline' : 'ghost'
-                  if (kind === 'route') {
-                    return (
-                      <Button asChild key={link.href} variant={variant} size="lg">
-                        <Link to={href}>
-                          {link.label} <ArrowRight size={16} aria-hidden="true" />
-                        </Link>
-                      </Button>
-                    )
-                  }
-                  return (
-                    <Button asChild key={link.href} variant={variant} size="lg">
-                      <a href={href} target="_blank" rel="noopener noreferrer">
-                        {link.label} <ArrowUpRight size={16} aria-hidden="true" />
-                      </a>
-                    </Button>
-                  )
-                })}
-              </motion.div>
-            </div>
-
-            <motion.aside {...reveal} className="rounded-2xl border border-border bg-card p-5 sm:p-6">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-foreground/45">
-                The rules this page keeps
-              </span>
-              <ol className="mt-3 space-y-3">
-                {ROADMAP_PRINCIPLES.map((p, i) => (
-                  <li key={p} className="flex gap-3 text-[14px] leading-relaxed text-foreground/70">
-                    <span className="mt-px shrink-0 font-mono text-[11px] font-bold tracking-[0.14em] text-accent">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    {p}
-                  </li>
-                ))}
-              </ol>
-              <div className="mt-5 border-t border-border pt-4">
-                <Button asChild variant="ghost" size="sm">
-                  <a href={ROADMAP_MD} target="_blank" rel="noopener noreferrer">
-                    <Github size={14} aria-hidden="true" /> ROADMAP.md on GitHub
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                  </a>
-                </Button>
-                <p className="mt-2 text-[12px] leading-relaxed text-foreground/50">
-                  Generated from the same data as this page. If the two ever disagree, the build fails.
-                </p>
-              </div>
-            </motion.aside>
-          </div>
-
-          <motion.p
-            {...reveal}
-            className="mt-12 font-mono text-[11px] uppercase tracking-[0.14em] text-foreground/45"
-          >
-            Dates only on things that happened.
-          </motion.p>
-        </section>
+                  <p className="mt-3">ROADMAP.md is generated from the same data as this page and prints the exact wording of every item. If it is out of date, the build fails.</p>
+                  <EvidenceLink link={ROADMAP_MD} />
+                  <EvidenceLink link={{ label: 'The computed report for the Arc program', href: '/api/arc/season' }} />
+                </div>
+              </Fold>
+            </Folds>
+          </Split>
+        </Band>
       </main>
-
-      <SiteFooter />
+      <SiteFooter call={{ title: 'Tell us what is missing.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
+  )
+}
+
+/**
+ * Every network by what a buyer asks about it: does real money go there? The registry calls a network
+ * live when our own agent or payment has been there, and that is also true of a test network and of
+ * the one where we have stopped selling. Read from the generated registry mirror, never typed.
+ */
+const PLACES: readonly { name: string; is: (c: Chain) => boolean }[] = [
+  { name: 'Real money', is: (c) => !c.testnet && c.status === 'live' && !CHAIN_SETTLEMENT_PAUSED[c.id] },
+  { name: 'Free check only', is: (c) => !c.testnet && c.status === 'live' && Boolean(CHAIN_SETTLEMENT_PAUSED[c.id]) },
+  { name: 'Test money', is: (c) => c.testnet && (c.status === 'live' || c.status === 'beta') },
+  { name: 'In testing', is: (c) => !c.testnet && c.status === 'beta' },
+  { name: 'Planned', is: (c) => c.status === 'planned' },
+  { name: 'Ended', is: (c) => c.status === 'deprecated' },
+]
+
+function Networks() {
+  const groups = PLACES.map((p) => ({ name: p.name, chains: CHAINS.filter(p.is) })).filter((g) => g.chains.length > 0)
+  const paused = CHAINS.flatMap((c) => (CHAIN_SETTLEMENT_PAUSED[c.id] ? [{ name: c.name, since: CHAIN_SETTLEMENT_PAUSED[c.id]?.since }] : []))
+  return (
+    <Fold title="Which networks take real money" aside={<span className="hidden sm:inline">{groups.map((g) => `${g.chains.length} ${g.name.toLowerCase()}`).join(', ')}</span>}>
+      <dl className="space-y-4">
+        {groups.map((g) => (
+          <div key={g.name} className="grid gap-x-6 gap-y-2 sm:grid-cols-[8.5rem_1fr]">
+            <dt className="font-medium text-foreground">{g.name}</dt>
+            <dd>
+              <ChainList chains={g.chains} label={`${g.name}: networks`} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-4">Real money means that our paid checks are sold there. On Base that is only through a service Circle runs, and no payment is recorded that came that way yet.</p>
+      {paused.map((p) => (
+        <p key={p.name} className="mt-3">
+          On {p.name} we have sold nothing since {p.since}. The free check still reads it.
+        </p>
+      ))}
+    </Fold>
   )
 }

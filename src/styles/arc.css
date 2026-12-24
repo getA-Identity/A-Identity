@@ -1,0 +1,25 @@
+/* /arc: the block on the stage, and the two priced rails. */
+@layer components {
+  /* The ring is as large as the stage lets it be once the four facts have their room. */
+  .arc-window { --w: 236px; }
+  .arc-ring { width: var(--w); margin-bottom: calc(var(--w) * -0.048); }
+  @media (min-width: 640px) { .arc-window { --w: 300px; } }
+  @media (min-width: 1024px) { .arc-window { --w: calc(var(--stage-h) - 270px); } }
+  @media (min-width: 1200px) { .arc-window { --w: calc(var(--stage-h) - 226px); } }
+
+  /* --share is the price over the dearest price on the page, and the train is as wide as its
+     lane, so moving it by a share of its own width puts the end of the rail, the token and the
+     price in the right place at any width. */
+  .pay-lane { --token: 72px; }
+  .pay-lane-train {
+    transform: translateX(calc((var(--share) - 1) * (100% - var(--token))));
+    transition: transform 900ms var(--ease-glide);
+  }
+  .pay-lane-coin { transition: rotate 900ms var(--ease-glide); }
+  @media (min-width: 640px) {
+    .pay-lane { --token: 92px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pay-lane-train, .pay-lane-coin { transition: none; }
+  }
+}

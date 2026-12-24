@@ -52,7 +52,8 @@ test('each one lands on a page the app has, and on a part of it that exists', ()
     const part = to.split('#')[1]
     assert.ok(app.includes(`<Route path="${path}" element={<`), `App.tsx has no ${path}`)
     if (path === '/faq') assert.ok(FAQ_ITEMS.some((i) => faqSlug(i.q) === part), `no question at /faq#${part}`)
-    if (path === '/privacy') assert.match(read('src/routes/Privacy.tsx'), new RegExp(`id="${part}"`))
+    // The parts of /privacy are listed with their words, and the page gives each floor its id.
+    if (path === '/privacy') assert.match(read('src/lib/legal/privacy-copy.tsx'), new RegExp(`id: '${part}'`))
   }
   // The form opens on Feedback for the address that asks for it.
   assert.match(read('src/routes/Contact.tsx'), /params\.get\('topic'\)/)
@@ -64,11 +65,19 @@ test('each one lands on a page the app has, and on a part of it that exists', ()
 test('/terms is a page of its own, and /privacy still answers at #terms and leads to it', () => {
   // Until 2026-12-24 /terms was a short address for /privacy#terms. A host redirect left behind
   // would answer before the app loads and hide the terms page for good.
-  assert.deepEqual(redirects.filter((r) => r.source === '/terms' || r.source === '/tr/terms'), [])
+  assert.deepEqual(redirects.filter((r) => /^\/(tr\/)?(terms|privacy)$/.test(r.source)), [])
   assert.ok(existsSync(new URL('../routes/Terms.tsx', import.meta.url)), 'the terms page is gone')
-  assert.match(read('src/routes/Privacy.tsx'), /id="terms"/)
-  assert.match(read('src/routes/legal/privacy-copy.tsx'), /<LegalLink page="terms" lang="en">/)
-  assert.match(read('src/routes/legal/privacy-copy.tsx'), /<LegalLink page="terms" lang="tr">/)
+  // Four addresses, each a page in the app and none of them a redirect inside it.
+  assert.ok(app.includes('<Route path="/privacy" element={<Privacy />} />'))
+  assert.ok(app.includes('<Route path="/terms" element={<Terms />} />'))
+  assert.ok(app.includes('<Route path="/tr/privacy" element={<Privacy lang="tr" />} />'))
+  assert.ok(app.includes('<Route path="/tr/terms" element={<Terms lang="tr" />} />'))
+  // The part is in the copy, in both languages, and the page gives every part its id.
+  const privacy = read('src/lib/legal/privacy-copy.tsx')
+  assert.equal(privacy.match(/id: 'terms'/g)?.length, 2)
+  assert.match(read('src/components/legal/LegalPart.tsx'), /<Band id=\{part\.id\}/)
+  assert.match(privacy, /<LegalLink page="terms" lang="en">/)
+  assert.match(privacy, /<LegalLink page="terms" lang="tr">/)
 })
 
 test('no redirect leads to another one', () => {
@@ -79,4 +88,10 @@ test('no redirect leads to another one', () => {
 test('every category and question on /faq has an address of its own', () => {
   const ids = [...GROUPS.map((g) => g.category), ...FAQ_ITEMS.map((i) => i.q)].map(faqSlug)
   assert.deepEqual(ids.filter((id, i) => !id || ids.indexOf(id) !== i), [])
+})
+
+test('an address with no saved page is answered by the empty shell, not by the saved home page', () => {
+  const { rewrites } = JSON.parse(read('vercel.json')) as { rewrites: { source: string; destination: string }[] }
+  assert.deepEqual(rewrites.at(-1), { source: '/(.*)', destination: '/shell.html' })
+  assert.match(read('scripts/apply-prerender.mjs'), /writeFileSync\(join\(DIST, 'shell\.html'\), freshShell\)/)
 })

@@ -1,17 +1,31 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import { ArrowRight, RefreshCw } from 'lucide-react'
+import '../styles/proof.css'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import PageHeader from '../components/PageHeader'
+import ChainLogo from '../components/app/ChainLogo'
+import Skyline, { type SkyView } from '../components/proof/Skyline'
+import { Chip, ForDevelopers, Net, OutLink, Stop, Waiting, linkClass, tapRow } from '../components/proof/parts'
+import { mergeNewest, newestOf, type Newest, type RawDoc } from '../components/proof/newest'
+import { towersOf, type Tower } from '../components/proof/sky'
+import { HERE, bought, networkName, plural, since } from '../components/proof/words'
+import LiveProof from '../components/sections/LiveProof'
+import SettlementTicker from '../components/sections/SettlementTicker'
 import SiteFooter from '../components/sections/SiteFooter'
-import ThemeScope from '../components/ThemeScope'
+import { Band, BandHead, nth } from '../components/site/Band'
+import { Fold, Folds } from '../components/site/Fold'
+import { Notice } from '../components/site/Notice'
+import PageStage from '../components/site/PageStage'
 import { LogTile, LogsReadLine } from '../components/stats/LogTile'
 import { NetworkSplitTable } from '../components/stats/NetworkSplitTable'
-import { DisplayHeading, Eyebrow, Lede } from '../components/ui/display'
-import { SectionShell, SectionIntro, reveal, revealAt } from '../components/ui/section'
+import ThemeScope from '../components/ThemeScope'
+import { Button } from '../components/ui/button'
+import { DisplayHeading, Lede } from '../components/ui/display'
 import { apiFetch } from '../lib/api'
+import { ArrowRight } from 'lucide-react'
 import { CHAINS } from '../lib/chains'
+import { ago } from '../lib/format'
 import { usePageMeta } from '../lib/head'
+import { TWO_TRIES, isList, isNum, isObj, isStr, maybe, readShape, useSteadyRead } from '../lib/shape'
+import { cn } from '../lib/utils'
 import { keepLastGoodSplit, readNetworkSplit, type NetworkSplit } from '../lib/settlement-networks'
 import {
   SETTLEMENT_LOGS,
@@ -24,26 +38,22 @@ import {
 } from '../lib/settlement-logs'
 
 /**
- * /proof: every chain in one place, and the one link the footer points at.
+ * /proof: every payment we can show, network by network, on one rail.
  *
- * The footer used to carry two live-proof links, one per surface, which meant the
- * evidence for eight chains was reachable only if you already knew which two to click.
- * This page is the index those links should have had: a card per published rail, every
- * settlement log's own count above them, and an explicit row for the chains
- * whose evidence lives somewhere else. Deep links to /proof/:rail still work and are
- * where the live re-read happens.
+ * The page answers three questions in order, each on a floor of its own: how much was paid and
+ * where (the skyline), whose money it was, and what is newest. Then it leads to each network's own
+ * page. How each log counts and what each network's ledger holds is for developers, and stands in
+ * the one part made for them.
  *
- * Two honesty rules shape it. The rail cards come from the rail index in GET
- * /api/proof/rails, which is local ledger data only, so this page never claims a live read
- * it did not perform: the per-rail pages do that and this one links to them. And the
- * coverage row is computed against the generated chain registry rather than a hand-written
- * list, so a live chain with no published rail shows up here saying exactly that instead
- * of quietly missing.
+ * Two honesty rules shape it. The counts of transactions and contracts come from the rail index
+ * in GET /api/proof/rails, which is local ledger data only, so this page never claims a live
+ * read it did not perform: the network pages do that and this one links to them. And networks
+ * with no page of their own are worked out against the generated chain registry rather than a
+ * hand-written list, so a live chain with no published page says exactly that.
  *
- * The same document carries settlementsByNetwork: the Gateway and facilitator settlement
- * logs split by network, internal apart from external, counted from those logs on each
- * request. It is a read of our own logs, not of a chain, and it is newer than the rail
- * index, so a backend that predates it simply sends none and the table is not drawn.
+ * The same document carries settlementsByNetwork: the Gateway and facilitator logs split by
+ * network, internal apart from external, counted on each request. A backend that predates it
+ * sends none, and those networks then show no answer instead of a guess.
  */
 
 type RailNetwork = {
@@ -69,21 +79,16 @@ type Rail = {
 }
 
 const REFRESH_MS = 60_000
+/** How long the two figures over all lists wait for a slow one. */
+const PATIENCE_MS = 6_000
 
-/**
- * The settlement logs come from src/lib/settlement-logs.ts, the one spec of what we publish.
- *
- * This strip used to show the EIP-3009 facilitator's totals alone, while other rails keep their
- * own logs and were simply not read. Summing every log into one number would be the opposite
- * mistake, a figure that describes no rail, so each log keeps its own tile and only the network
- * count spans them.
- */
+const isRails = (v: unknown) =>
+  isObj(v) &&
+  isList(v.rails, (r) => isObj(r) && isStr(r.slug) && maybe(r.chains, (c) => isList(c, isStr)) && maybe(r.networks, (n) => isList(n)) && maybe(r.totals, isObj))
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await apiFetch(path)
-  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
-  return (await res.json()) as T
-}
+/** A settlement log names its total in one of four ways (lib/settlement-logs.ts). A body with none of them is not a log, and must not be counted as zero. */
+const isLog = (v: unknown): v is RawDoc =>
+  isObj(v) && (isNum(v.totalSettlements) || isNum(v.credited) || isObj(v.byNetwork) || (isObj(v.realOnchainRevenue) && isNum(v.realOnchainRevenue.totalSettlements)))
 
 /**
  * Tolerate the older, thinner rail index.
@@ -92,7 +97,7 @@ async function getJson<T>(path: string): Promise<T> {
  * few minutes this page can be talking to a backend that still returns the pre-index
  * shape: slug, title and chains, with no networks or totals. Rather than crash on a
  * missing array, fill the gaps from the chain registry we already ship in the bundle and
- * show no counts at all. A card with fewer facts is honest; a blank page is not.
+ * show no counts at all. A line with fewer facts is honest; a blank page is not.
  */
 function normalize(raw: Partial<Rail>[]): Rail[] {
   return raw.map((r) => {
@@ -129,52 +134,115 @@ function normalize(raw: Partial<Rail>[]): Rail[] {
   })
 }
 
-const Bar = () => <span className="inline-block h-5 w-16 animate-pulse rounded bg-foreground/10 align-middle" />
-
-function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub: string }) {
+/** What the header can say in one glance, each read live. */
+function LiveFact({ value, children }: { value: React.ReactNode | null; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 rounded-2xl border border-border bg-card px-5 py-4">
-      <span className="text-[11px] uppercase tracking-wide text-foreground/45">{label}</span>
-      <span className="font-mono text-2xl font-bold tracking-tight text-foreground">{value}</span>
-      <span className="text-xs leading-relaxed text-foreground/55">{sub}</span>
+    <div>
+      <dt className="sr-only">{children}</dt>
+      <dd>
+        {/* As high while it waits as with its number, so the stage does not grow. */}
+        <span className="flex min-h-[1lh] items-center text-title font-semibold tabular-nums">
+          {value === null ? <span aria-label="Loading" className="block h-[0.8em] w-[2.2ch] animate-pulse rounded-md bg-current opacity-15 motion-reduce:animate-none" /> : value}
+        </span>
+        <span aria-hidden="true" className="mt-1.5 block max-w-[17ch] text-small leading-snug text-foreground/80">
+          {children}
+        </span>
+      </dd>
     </div>
   )
 }
 
-/**
- * A chain chip: brand color in the dot and the tint, never in the label.
- *
- * The registry asks every chain color to stay readable as chip text in both themes, and
- * Celo's #FCFF52 does not: yellow text on a yellow wash disappears on a light background.
- * Rather than dim one chain's brand to fit a rule the rule cannot enforce, the label uses
- * the foreground token and the color says its piece through the dot and the border. That
- * holds for any hue a future chain arrives with, including the next one that breaks it.
- */
-function ChainChip({ name, color, testnet }: { name: string; color: string; testnet: boolean }) {
+const WHO = {
+  own: 'From our own wallet',
+  retired: 'From an address we gave up',
+  other: 'From someone else',
+} as const
+
+const who = (r: Newest) => (r.payer ? WHO[r.payer] : 'Who paid is not recorded')
+
+/** The newest payment of each network, one row each: network, amount, whose, receipt. */
+function NewestList({ rows }: { rows: readonly Newest[] }) {
   return (
-    <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold text-foreground/75"
-      style={{
-        background: `color-mix(in srgb, ${color} 12%, transparent)`,
-        borderColor: `color-mix(in srgb, ${color} 32%, transparent)`,
-      }}
-    >
-      <span
-        aria-hidden
-        className="h-1.5 w-1.5 rounded-full"
-        style={{ background: color, opacity: testnet ? 0.5 : 1 }}
-      />
-      {name}
-    </span>
+    <ul className="border-t border-border">
+      {rows.map((r, i) => (
+        <li key={r.chain} className="proof-row rise grid min-h-[88px] grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-4 lg:grid-cols-12 lg:gap-x-[var(--gap)] lg:py-3" style={nth(i)}>
+          <span className="flex items-center gap-4 max-lg:contents lg:col-span-4">
+            <ChainLogo id={r.chain} size={44} className="ring-1 ring-border" />
+            <span className="min-w-0 text-sub font-semibold leading-tight">
+              <Net name={r.name} />
+              <span className="mt-0.5 block text-small font-normal text-foreground/75">
+                {ago(r.ts)}
+              </span>
+            </span>
+          </span>
+          <span className="col-span-2 col-start-2 text-small lg:col-span-3 lg:col-start-auto">
+            <span className="font-medium tabular-nums lg:block lg:text-body lg:leading-snug">{r.amount}</span>
+            <span className="text-foreground/75">
+              {' '}
+              for {bought(r.tool)}
+              <span className="lg:hidden">, {who(r).toLowerCase()}</span>
+            </span>
+          </span>
+          <span className="hidden text-small text-foreground/75 lg:col-span-3 lg:block">{who(r)}</span>
+          <span className="col-start-3 row-start-1 text-small lg:col-span-2 lg:col-start-auto lg:row-start-auto lg:text-right">
+            {r.href ? (
+              <OutLink href={r.href} mono={false} className={tapRow}>
+                Receipt
+              </OutLink>
+            ) : (
+              <span className="text-foreground/75">Receipt to follow</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
-function Count({ n, label }: { n: number; label: string }) {
+/** The skyline as rows and columns, for whoever would rather read it. */
+function TowerTable({ towers }: { towers: readonly Tower[] }) {
+  const cell = (t: Tower, n: number | null) => (t.state === 'ok' ? (n === null ? 'not told apart' : n.toLocaleString('en-US')) : t.state === 'none' ? 'no answer' : 'reading')
   return (
-    <span className="inline-flex items-baseline gap-1.5">
-      <span className="font-mono text-sm font-bold text-foreground">{n}</span>
-      <span className="text-[11px] uppercase tracking-wide text-foreground/45">{label}</span>
-    </span>
+    <div className="proof-scroll" tabIndex={0} role="region" aria-label="Payments by network">
+      <table className="w-full text-left text-small leading-snug sm:min-w-[33rem]">
+        <caption className="sr-only">Payments by network, our own apart from everyone else&apos;s</caption>
+        <thead className="border-b border-border text-foreground/75">
+          <tr>
+            <th scope="col" className="py-2.5 pr-3 font-medium">Network</th>
+            {[
+              ['All', 'Payments'],
+              ['Ours', 'From our own wallets'],
+              ['Others', 'From others'],
+            ].map(([short, long]) => (
+              <th key={long} scope="col" className="py-2.5 pl-3 text-right font-medium sm:pl-6">
+                <span className="sm:hidden">{short}</span>
+                <span className="max-sm:hidden">{long}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border tabular-nums">
+          {towers.map((t) => (
+            <tr key={t.chain}>
+              <th scope="row" className="py-3 pr-3 font-semibold text-foreground">
+                {t.page ? (
+                  <Link to={`/proof/${t.page}`} className="underline decoration-foreground/30 underline-offset-4 hover:decoration-current">
+                    <Net name={t.name} />
+                  </Link>
+                ) : (
+                  <Net name={t.name} />
+                )}
+                {t.cappedAt && <span className="block font-normal text-foreground/75">newest {t.cappedAt.toLocaleString('en-US')} its list keeps</span>}
+                {t.partial && <span className="block font-normal text-warn">one of its two lists did not answer</span>}
+              </th>
+              <td className="py-3 pl-3 text-right font-semibold text-foreground sm:pl-6">{cell(t, t.count)}</td>
+              <td className="py-3 pl-3 text-right sm:pl-6">{cell(t, t.external === null ? null : t.count - t.external)}</td>
+              <td className="py-3 pl-3 text-right sm:pl-6">{cell(t, t.external)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -183,41 +251,55 @@ export default function ProofIndex() {
   // Keyed by log. A log that failed to answer is marked so, never shown as zero.
   const [logs, setLogs] = useState<LogResults>({})
   const [logsReadAt, setLogsReadAt] = useState<number | null>(null)
+  const [newest, setNewest] = useState<Record<string, Newest[]>>({})
   const [season, setSeason] = useState<SeasonSummary | null>(null)
   // The Gateway and facilitator logs split by network, from the rail index. Null until a
   // backend sends one, and a backend deployed before the split sends none.
   const [split, setSplit] = useState<NetworkSplit | null>(null)
+  const [railsAsked, setRailsAsked] = useState(false)
   const [failure, setFailure] = useState(false)
-  const loadSeq = useRef(0)
+  /** Every list has answered or failed, or the slow ones have had their time. */
+  const [allRead, setAllRead] = useState(false)
+  const [view, setView] = useState<SkyView>('all')
 
   usePageMeta({
-    title: 'Live proof: every chain, every claim, one page | A-Identity',
+    title: 'Real payments, with receipts | A-Identity',
     description:
-      'One index of every on-chain claim A-Identity makes: the agents registered, the contracts deployed, the x402 settlements, and the transaction behind each one, per chain.',
+      'Real payments, network by network: how many, whose money it was, and receipts anyone can open. Most of them are our own, and we say which.',
     canonical: 'https://a-identity.xyz/proof',
   })
 
-  const load = useCallback(() => {
-    const seq = loadSeq.current + 1
-    loadSeq.current = seq
-    getJson<{ rails: Partial<Rail>[]; settlementsByNetwork?: unknown }>('/api/proof/rails')
+  const read = useCallback((live: () => boolean) => {
+    const index = readShape<{ rails: Partial<Rail>[]; settlementsByNetwork?: unknown }>('/api/proof/rails', isRails)
       .then((data) => {
-        if (seq !== loadSeq.current) return
-        setRails(normalize(data.rails ?? []))
-        // Like the tiles: a refresh that loses a log keeps the last split that had them all.
+        if (!live()) return
+        setRails(normalize(data.rails))
+        // Like the logs: a refresh that loses a log keeps the last split that had them all.
         setSplit((prev) => keepLastGoodSplit(prev, readNetworkSplit(data.settlementsByNetwork)))
+        setRailsAsked(true)
         setFailure(false)
       })
       .catch(() => {
-        if (seq !== loadSeq.current) return
+        if (!live()) return
+        setRailsAsked(true)
         setFailure(true)
       })
+    // The rows are in the same document as the count, so the newest payments are read off a copy
+    // of it and nothing is asked for twice. A body that is no log counts as no answer.
+    const whole = async (res: Response, path?: string) => {
+      if (!res.ok) return res
+      const doc: unknown = await res.clone().json()
+      if (!isLog(doc)) throw new Error('The answer is not a log')
+      if (path && live()) setNewest((prev) => ({ ...prev, [path]: newestOf(doc) }))
+      return res
+    }
     // Every log, through the shared spec, each landing on its own. A refresh that fails
     // keeps the last good read; only a log never read says so.
-    void fetchSettlementLogs({
-      backend: (path) => apiFetch(path),
+    const lists = fetchSettlementLogs({
+      backend: async (path) => whole(await apiFetch(path, TWO_TRIES), path),
+      fetcher: async (url) => whole(await fetch(url, { signal: AbortSignal.timeout(12_000) })),
       onEach: (result) => {
-        if (seq !== loadSeq.current) return
+        if (!live()) return
         setLogs((prev) => {
           const last = prev[result.spec.key]
           if (result.status === 'failed' && last?.status === 'ok') return prev
@@ -225,26 +307,26 @@ export default function ProofIndex() {
         })
         setLogsReadAt(result.readAt)
       },
+    }).then(() => {
+      if (live()) setAllRead(true)
     })
     // The season document counts Arc Mainnet checks from the same two logs; shown only
     // when it was actually read, never from a copy.
-    void fetchSeason((path) => apiFetch(path)).then((s) => {
-      if (seq === loadSeq.current && s) setSeason(s)
+    const counted = fetchSeason((path) => apiFetch(path, TWO_TRIES)).then((s) => {
+      if (live() && s && (s.internalChecks !== null || s.externalChecks !== null)) setSeason(s)
     })
+    return Promise.all([index, lists, counted])
   }, [])
+  const load = useSteadyRead(read, REFRESH_MS)
 
   useEffect(() => {
-    load()
-    const id = window.setInterval(load, REFRESH_MS)
-    return () => {
-      loadSeq.current += 1
-      window.clearInterval(id)
-    }
-  }, [load])
+    const enough = window.setTimeout(() => setAllRead(true), PATIENCE_MS)
+    return () => window.clearTimeout(enough)
+  }, [])
 
   /**
-   * Live chains the published rails do not cover. Computed rather than listed, so the
-   * day a chain goes live without a rail this row says so on its own.
+   * Live chains the published pages do not cover. Computed rather than listed, so the
+   * day a chain goes live without a page this says so on its own.
    */
   const uncovered = useMemo(() => {
     if (!rails) return []
@@ -254,236 +336,213 @@ export default function ProofIndex() {
 
   /** Registry mainnets with a settled payment in any log. A count of networks, not of payments,
    *  so it can span logs without adding one log's payments to another's. X Layer is not one of
-   *  them: its tile is a fixed record, not a network we run on. */
-  const read = okReads(logs)
+   *  them: its log is a fixed record, not a network we run on. */
+  const answered = okReads(logs)
+  /** Every list has answered or failed: from here on nothing is still on its way. */
+  const asked = SETTLEMENT_LOGS.every((s) => logs[s.key] !== undefined)
   const settledMainnets = [
-    ...new Set(read.flatMap((l) => l.networks).filter((caip) => CHAINS.some((c) => c.caip2 === caip && !c.testnet))),
+    ...new Set(answered.flatMap((l) => l.networks).filter((caip) => CHAINS.some((c) => c.caip2 === caip && !c.testnet))),
   ]
+  const towers = useMemo(() => towersOf({ logs, split, railsAsked, pages: rails }), [logs, split, railsAsked, rails])
+  const latest = useMemo(() => mergeNewest(Object.values(newest)), [newest])
+  const newestSaid = latest.length > 0 ? since(ago(latest[0].ts), 'the newest payment') : null
+  // Every network was asked and none answered: the words for it, where a number would stand.
+  const silent = towers.every((t) => t.state === 'none') ? 'No answer' : null
+  const known = towers.filter((t) => t.state === 'ok' && t.external !== null)
+  const mostlyOurs = known.length > 0 && known.filter((t) => t.count - (t.external ?? 0) > (t.external ?? 0)).length > known.length / 2
+  const withOthers = known.filter((t) => (t.external ?? 0) > 0)
 
   return (
-    <ThemeScope surface="background" className="w-full" style={{ fontFamily: 'var(--font-body)' }}>
-      <PageHeader />
+    <ThemeScope className="min-h-screen">
+      <main className="proof-page">
+        <PageStage tone="ink" title="Real payments, with receipts." lede="How many payments there are on each network, whose money it was, and a receipt you can open." prop={{ object: 'record' }}>
+          <dl className="grid max-w-[560px] grid-cols-3 gap-x-5 sm:gap-x-8">
+            {/* Two figures over all lists. From one or two of them they would be wrong, so they wait;
+                the third counts up in the open and says how many lists they rest on. */}
+            <LiveFact value={!allRead ? null : settledMainnets.length > 0 || towers.some((t) => t.state === 'ok') ? settledMainnets.length : silent ?? (asked ? 'Not known' : null)}>networks with payments</LiveFact>
+            <LiveFact value={!allRead ? null : newestSaid ? newestSaid.value : (silent ?? (asked ? 'Not known' : null))}>{(allRead && newestSaid?.label) || 'newest payment'}</LiveFact>
+            <LiveFact value={answered.length === 0 && !asked ? null : `${answered.length} of ${SETTLEMENT_LOGS.length}`}>payment lists read just now</LiveFact>
+          </dl>
+        </PageStage>
 
-      <main>
-        <SectionShell size="lg">
-          <SectionIntro
-            eyebrow={<Eyebrow>Live proof</Eyebrow>}
-            heading={
-              <DisplayHeading size="display" className="max-w-[15ch]">
-                Every chain. Every claim. One page.
-              </DisplayHeading>
-            }
-            lede={
-              <Lede>
-                We run on more than one chain, so the evidence should not be scattered across
-                more than one page. This is the index: what we registered, what we deployed and
-                what we settled, per chain, each with the transaction behind it. Open a rail to
-                have its facts re-read from the chain while you watch.
-              </Lede>
-            }
+        <Band id="skyline" tone="lilac" size="tight">
+          <Skyline
+            towers={towers}
+            view={view}
+            onView={setView}
+            newest={latest}
+            asked={asked}
+            who={who}
+            title={<DisplayHeading>Taller means more payments.</DisplayHeading>}
+            text={<Lede className="mt-3">Press a block to see whose payments they were.</Lede>}
           />
 
-          {/* Every settlement log, each on its own tile, read live. Only the network count
-              spans them, because it counts chains rather than adding payments. */}
-          <motion.div {...reveal} className="mt-12">
-            <h2 className="text-lg font-bold tracking-tight text-foreground">Settlement logs</h2>
-            <p className="mt-2 max-w-[75ch] text-sm leading-relaxed text-foreground/55">
-              Each rail keeps its own log and is counted on its own, never added to another, because one
-              figure across rails describes none of them. A log keeps a retained window, so its count is the
-              rows it holds rather than an all-time total. Payments from wallets we own are labeled wherever
-              the log can tell.
-            </p>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat
-                label="Mainnets settling"
-                value={read.length === 0 ? <Bar /> : settledMainnets.length}
-                sub={
-                  read.length === 0
-                    ? 'Mainnets we run on where a payment has actually cleared.'
-                    : `Mainnets we run on where a payment has actually cleared: ${settledMainnets.map(chainName).join(', ') || 'none yet'}.`
-                }
-              />
-              {SETTLEMENT_LOGS.map((spec) => (
-                <LogTile key={spec.key} spec={spec} result={logs[spec.key]} />
-              ))}
-            </div>
-            {split && <NetworkSplitTable split={split} />}
-            {season && (
-              <p className="mt-4 max-w-[75ch] text-xs leading-relaxed text-foreground/50">
-                The Arc Mainnet rows in the facilitator and Gateway logs include the{' '}
-                {season.programName ?? 'Arc Acceleration Season'} checks the season endpoint counts from the same two
-                logs: {season.internalChecks ?? 0} internal and {season.externalChecks ?? 0} external as of{' '}
-                {season.asOf ? season.asOf.slice(0, 10) : 'this read'}.{' '}
-                <Link to={season.evidenceHref} className="font-semibold text-accent underline-offset-4 hover:underline">
-                  Progress against each metric is on /proof/arc
-                </Link>
-                .
-              </p>
-            )}
-            <div className="mt-4">
-              <LogsReadLine readAt={logsReadAt} answered={read.length} total={SETTLEMENT_LOGS.length} />
-            </div>
-          </motion.div>
-
           {failure && !rails && (
-            <motion.div
-              {...reveal}
-              className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-5 py-4"
+            <Notice
+              className="mt-8"
+              action={
+                <Button variant="secondary" onClick={load}>
+                  Try again
+                </Button>
+              }
             >
-              {/* What is true at any read, the prerendered snapshot included (made with no backend to read):
-                  the index loads live and has not loaded yet. Nothing about the backend being down. */}
-              <p className="text-sm text-foreground/60">
-                The rail index on this page loads live from GET /api/proof/rails and the settlement logs, and it has not
-                loaded yet. Give it a few seconds, or use the button to try again.
-              </p>
-              <button
-                type="button"
-                onClick={load}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-semibold text-foreground/70 transition-colors hover:bg-foreground/[0.04]"
-              >
-                <RefreshCw size={13} /> Retry now
-              </button>
-            </motion.div>
+              The numbers on this page are read live from our service, and it gave no full answer just now. This page asks
+              again every minute, or press the button to ask now.
+            </Notice>
           )}
+        </Band>
 
-          <div className="mt-14">
-            <h2 className="text-lg font-bold tracking-tight text-foreground">Published rails</h2>
-            <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-foreground/55">
-              One card per rail. The counts come from our own ledger; the live re-read of every
-              address and token id happens on the rail page itself.
+        <Stop
+          id="whose"
+          tone="white"
+          title={mostlyOurs ? 'Most of these payments are our own.' : 'We say which payments are our own.'}
+          aside={
+            <Button asChild variant="secondary">
+              <a href="#skyline" onClick={() => setView('others')}>
+                See it without ours
+              </a>
+            </Button>
+          }
+        >
+          <p className="rise text-lead">
+            We paid ourselves to show that paying works on each network. The money moved, and that is all it proves: it says nothing about demand. So we mark every payment from a wallet we own, wherever our list can tell.
+            {withOthers.length > 0 && ` Other people paid on ${withOthers.map((t) => `${networkName(t.name)} (${(t.external ?? 0).toLocaleString('en-US')})`).join(' and ')}.`}
+          </p>
+          <div className="mt-8 grid gap-x-[var(--gap)] gap-y-5 text-body text-foreground/80 sm:grid-cols-2">
+            <p className="rise">
+              Each network is counted on its own. We never add them up, because one figure for all of them would describe none. A list that is full keeps its newest payments, so its number is not an all-time total.
             </p>
-
-            <div className="mt-6 grid gap-5 md:grid-cols-2">
-              {!rails &&
-                !failure &&
-                [0, 1, 2, 3].map((i) => (
-                  <div key={i} className="h-56 animate-pulse rounded-3xl border border-border bg-card" />
-                ))}
-
-              {rails?.map((rail, i) => (
-                <motion.article
-                  key={rail.slug}
-                  {...revealAt(i)}
-                  className="flex flex-col rounded-3xl border border-border bg-card p-6 transition-colors duration-[160ms] hover:border-accent/40"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="text-base font-bold tracking-tight text-foreground">{rail.title}</h3>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                        rail.mainnet ? 'bg-ok/10 text-ok' : 'bg-warn/10 text-warn'
-                      }`}
-                    >
-                      {rail.mainnet ? 'mainnet' : 'testnet only'}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {rail.networks.map((n) => (
-                      <ChainChip key={n.chain} name={n.name} color={n.color} testnet={n.testnet} />
-                    ))}
-                  </div>
-
-                  {rail.lede && (
-                    <p className="mt-4 line-clamp-4 text-sm leading-relaxed text-foreground/60">{rail.lede}</p>
-                  )}
-
-                  <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border/60 pt-4">
-                    {rail.totals.artifacts + rail.totals.contracts + rail.totals.caveats > 0 ? (
-                      <>
-                        <Count n={rail.totals.artifacts} label="transactions" />
-                        <Count n={rail.totals.contracts} label="contracts" />
-                        <Count n={rail.totals.caveats} label="caveats" />
-                      </>
-                    ) : (
-                      <span className="text-xs text-foreground/45">Counts load with the ledger.</span>
-                    )}
-                    {rail.networks.some((n) => n.agentTokenId) && (
-                      <span className="font-mono text-[11px] text-foreground/45">
-                        {rail.networks
-                          .filter((n) => n.agentTokenId)
-                          .map((n) => `#${n.agentTokenId}`)
-                          .join(' ')}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-4">
-                    <Link
-                      to={`/proof/${rail.slug}`}
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline"
-                    >
-                      Open the ledger <ArrowRight size={14} />
-                    </Link>
-                    {rail.slug === 'celo' && (
-                      <Link
-                        to="/celo-proof"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground/55 underline-offset-4 hover:text-foreground hover:underline"
-                      >
-                        Live settlement log
-                      </Link>
-                    )}
-                  </div>
-                </motion.article>
-              ))}
-            </div>
+            <p className="rise" style={nth(1)}>
+              Every network&apos;s page opens with what it does not prove: what is only test money, what is not audited, which payments went from one wallet of ours to another. We cannot publish a page while that list is empty.
+            </p>
           </div>
+          <Folds className="mt-10">
+            <Fold size="sm" title="The same numbers as a table" className="[&>div]:max-w-none [&>div]:pr-0">
+              <TowerTable towers={towers} />
+            </Fold>
+          </Folds>
+        </Stop>
 
-          {/* Chains that are live but carry no rail of their own. */}
+        <Band id="newest" tone="ink">
+          <BandHead title="The newest payment on each network." lede={`${latest.length > 0 ? 'Read a moment ago. ' : ''}A receipt opens on the network's own public record, which we do not run.`} />
+          {latest.length > 0 ? <NewestList rows={latest} /> : <Waiting>{silent || asked ? 'The lists of payments gave no answer just now. This page asks again every minute.' : 'The payments are read live. One moment.'}</Waiting>}
+        </Band>
+
+        <Stop id="pages" title="Open one network." text={<p>Its limits, its latest payments, whose money it was, and a receipt for each.</p>}>
+          <ul className="border-t border-border">
+            {(rails ? rails.map((r) => r.slug) : Object.keys(HERE)).map((slug, i) => {
+              const here = HERE[slug]
+              const rail = rails?.find((r) => r.slug === slug)
+              return (
+                <li key={slug} className="proof-row rise" style={nth(Math.min(i, 5))}>
+                  <Link to={`/proof/${slug}`} className="group grid min-h-[104px] grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-card py-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:gap-x-6">
+                    {here ? <ChainLogo id={here.chain} size={44} /> : <span aria-hidden="true" />}
+                    <span className="min-w-0">
+                      <span className="block text-sub font-semibold leading-tight">
+                        <Net name={here?.name ?? rail?.title ?? slug} />
+                      </span>
+                      {here && <span className="mt-1 block max-w-[62ch] text-small text-foreground/80">{here.runs}</span>}
+                    </span>
+                    <ArrowRight size={20} aria-hidden="true" className="transition-transform duration-200 ease-[var(--ease-enter)] group-hover:translate-x-1 motion-reduce:transition-none" />
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="mt-6">
+            <Link to="/celo-proof" className={cn(linkClass, tapRow)}>
+              See the payments on Celo, one by one
+            </Link>
+          </p>
           {uncovered.length > 0 && (
-            <motion.section
-              {...reveal}
-              className="mt-14 rounded-3xl border border-border bg-card p-6 sm:p-8"
-            >
-              <h2 className="text-lg font-bold tracking-tight text-foreground">Live, with no rail published yet</h2>
-              <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-foreground/55">
-                These chains are live in the registry but have no provenance rail published on
-                this site yet. Listing them empty-handed beats leaving them off the page.
-              </p>
-              <div className="mt-5 flex flex-col gap-3">
-                {uncovered.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-background px-5 py-4"
-                  >
-                    <div className="flex flex-wrap items-center gap-3">
-                      <ChainChip name={c.name} color={c.color} testnet={c.testnet} />
-                      <span className="font-mono text-[11px] text-foreground/45">{c.caip2}</span>
-                    </div>
-                    <span className="text-xs text-foreground/50">No published proof surface yet.</span>
-                  </div>
-                ))}
-              </div>
-            </motion.section>
+            <Notice className="mt-8" title="In use, with no page yet">
+              {uncovered.map((c) => networkName(c.name)).join(', ')}: we work there, and we have not published its payments on this site yet.
+            </Notice>
           )}
+        </Stop>
 
-          <motion.section {...reveal} className="mt-8 rounded-3xl border border-border bg-card p-6 sm:p-8">
-            <h2 className="text-lg font-bold tracking-tight text-foreground">What a caveat count means</h2>
-            <p className="mt-2 max-w-[75ch] text-sm leading-relaxed text-foreground/60">
-              Every rail carries a caveat list, and a test fails our build if one is empty. The
-              number on each card is how many things we say are NOT true on that chain: what is
-              testnet, what has no identity registry to anchor to, which payments were between
-              wallets we both own. A proof page that only lists wins is a brochure, so those
-              counts are printed next to the transaction counts rather than under them.
+        <LiveProof />
+
+        <ForDevelopers id="logs" aside="How it is counted" before={<SettlementTicker />}>
+          {asked && answered.length === 0 ? (
+            <p className="text-small leading-relaxed text-foreground/75">The settlement logs gave no answer just now. This page asks again every minute.</p>
+          ) : (
+            <LogsReadLine readAt={logsReadAt} answered={answered.length} total={SETTLEMENT_LOGS.length} />
+          )}
+          <p className="mt-2">
+            <Link to="/architecture" className={linkClass}>
+              How the rails are built
+            </Link>
+          </p>
+          <Folds className="mt-6">
+            <Fold size="sm" title="What a payment has to pass before it counts" aside={plural(SETTLEMENT_LOGS.length, 'log', 'logs')} className="[&>div]:max-w-none">
+              <p>
+                Mainnets we run on where a payment has actually cleared: {settledMainnets.map(chainName).join(', ') || (answered.length > 0 ? 'none yet' : asked ? 'no answer just now' : 'reading')}.
+              </p>
+              <ul className="mt-3">
+                {SETTLEMENT_LOGS.map((spec) => (
+                  <LogTile key={spec.key} spec={spec} result={logs[spec.key]} />
+                ))}
+              </ul>
+            </Fold>
+            {split && (
+              <Fold size="sm" title="Circle Gateway and our facilitator, by network" className="[&>div]:max-w-none [&>div]:pr-0">
+                <NetworkSplitTable split={split} />
+              </Fold>
+            )}
+            <Fold size="sm" title="What our ledger holds for each network" className="[&>div]:max-w-none">
+              {rails ? (
+                <ul>
+                  {rails.map((rail) => (
+                    <li key={rail.slug} className="border-b border-border py-5 last:border-0">
+                      <h3 className="mb-3 text-body font-semibold text-foreground">{rail.title}</h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {rail.networks.map((n) => (
+                          <Chip key={n.chain} tone={n.testnet ? 'warn' : 'muted'}>
+                            {n.testnet && !/testnet/i.test(n.name) ? `${n.name}, testnet` : n.name}
+                          </Chip>
+                        ))}
+                        {!rail.mainnet && <Chip tone="warn">testnet only</Chip>}
+                      </div>
+                      {rail.lede && <p className="mt-4">{rail.lede}</p>}
+                      <p className="mt-4">
+                        {rail.totals.artifacts + rail.totals.contracts + rail.totals.caveats > 0
+                          ? `${plural(rail.totals.artifacts, 'transaction', 'transactions')}, ${plural(rail.totals.contracts, 'contract', 'contracts')} and ${plural(rail.totals.caveats, 'limit', 'limits')} in our own ledger.`
+                          : 'Counts load with the ledger.'}
+                        {rail.networks.some((n) => n.agentTokenId) &&
+                          ` Our agent there: ${rail.networks
+                            .filter((n) => n.agentTokenId)
+                            .map((n) => `#${n.agentTokenId} on ${n.name}`)
+                            .join(', ')}.`}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : failure ? (
+                <p>The rail index gave no answer just now. This page asks again every minute.</p>
+              ) : (
+                <p>The rail index on this page loads live from GET /api/proof/rails and the settlement logs, and it has not loaded yet.</p>
+              )}
+              {uncovered.length > 0 && (
+                <p className="mt-4">
+                  {uncovered.map((c) => `${c.name} (${c.caip2})`).join(', ')}: live in the registry, with no proof published on this site yet.
+                </p>
+              )}
+            </Fold>
+          </Folds>
+          {season && (
+            <p className="mt-6 max-w-[70ch] text-small text-foreground/75">
+              The Arc Mainnet rows in the facilitator and Gateway logs include the {season.programName ?? 'Arc Acceleration Season'} checks the season endpoint counts from the same two logs: {season.internalChecks ?? 'an unknown number of'} internal and{' '}
+              {season.externalChecks ?? 'an unknown number of'} external as of {season.asOf ? season.asOf.slice(0, 10) : 'this read'}.{' '}
+              <Link to={season.evidenceHref} className={linkClass}>
+                Progress against each measure is on the Arc page
+              </Link>
+              .
             </p>
-            <div className="mt-5 flex flex-wrap gap-4">
-              <Link
-                to="/explorer"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-accent underline-offset-4 hover:underline"
-              >
-                Resolve any agent yourself <ArrowRight size={14} />
-              </Link>
-              <Link
-                to="/architecture"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground/55 underline-offset-4 hover:text-foreground hover:underline"
-              >
-                How the rails are built
-              </Link>
-            </div>
-          </motion.section>
-        </SectionShell>
+          )}
+        </ForDevelopers>
       </main>
-
-      <SiteFooter />
+      <SiteFooter call={{ title: 'Know who gets the money before you pay.', to: '/contact', label: 'Talk to us', second: { href: '/how-it-works', label: 'See how it works' } }} />
     </ThemeScope>
   )
 }

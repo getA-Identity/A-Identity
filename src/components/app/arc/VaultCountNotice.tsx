@@ -4,24 +4,24 @@
  * failed the line says that too.
  */
 import { useEffect, useState } from 'react'
+import { LINK, NOTE } from '../stellar/look'
 import { readSweepSays } from '../../../lib/arc/known-vaults'
 import { noHashWords, type EndDate, type SweepSays, type VaultCount } from '../../../lib/arc/vault-count'
 
 const PROOF_LINK = (
-  <a href="/proof/arc" className="font-semibold text-accent underline underline-offset-2">
+  <a href="/proof/arc" className={LINK}>
     a-identity.xyz/proof/arc
   </a>
 )
 
 export default function VaultCountNotice({
-  testnet,
-  networkName,
+    testnet,
   count,
   onRetry,
   endDate,
 }: {
-  testnet: boolean
-  networkName: string
+    testnet: boolean
+
   count: VaultCount
   onRetry: () => void
   /** What the vault's agent key end date reads as. No default: "has one" is a claim to the owner, and only a read can make it. */
@@ -44,20 +44,20 @@ export default function VaultCountNotice({
     }
   }, [needsSweep])
   const retry = (
-    <button type="button" onClick={onRetry} className="font-semibold text-accent underline underline-offset-2">
+    <button type="button" onClick={onRetry} className={LINK}>
       Try again
     </button>
   )
   // With no hash the list is all this line has. Refresh on the page reads only the chain, so a vault the server has since counted says so through this.
   const lookAgain = (
-    <button type="button" onClick={onRetry} className="font-semibold text-accent underline underline-offset-2">
+    <button type="button" onClick={onRetry} className={LINK}>
       Look again
     </button>
   )
-  const box = 'mt-2 rounded-xl border border-border bg-background/60 px-3 py-2 text-xs text-foreground/80'
+  const box = NOTE.plain
 
   if (testnet) {
-    return <div className={box}>This vault is on {networkName}, so it is not counted on {PROOF_LINK}. Only vaults on Arc Mainnet are.</div>
+    return <div className={box}>This vault holds test money, so it is not counted on {PROOF_LINK}. Only vaults with real money are.</div>
   }
   if (count.state === 'needs-end-date') {
     return <div className={box}>This vault can count on {PROOF_LINK} once its agent key has an end date. When this page reads one it asks by itself, and you do not have to send anything to anyone.</div>
@@ -79,12 +79,12 @@ export default function VaultCountNotice({
     return (
       <div className={box}>
         This vault is not counted on {PROOF_LINK}, for {count.reasons.length === 1 ? 'this reason' : 'these reasons'}:
-        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+        <ul className="mt-2 list-disc space-y-1 pl-5">
           {count.reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ul>
-        <div className="mt-1">Being counted or not changes nothing in how it works. {count.retryable && retry}</div>
+        <div className="mt-2">Being counted or not changes nothing in how it works. {count.retryable && retry}</div>
       </div>
     )
   }

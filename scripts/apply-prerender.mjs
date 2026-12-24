@@ -23,6 +23,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SRC = join(ROOT, 'prerendered')
 const DIST = join(ROOT, 'dist')
 
+// The shell Vite wrote for THIS build. Read it before the copy overwrites it.
+const freshShell = readFileSync(join(DIST, 'index.html'), 'utf8')
+
+// The answer for every address that has no saved page: sign-in, the console, a link that leads
+// nowhere. vercel.json sends them here. The saved home page answered them once, so whoever
+// opened the console saw the home page for a moment first.
+writeFileSync(join(DIST, 'shell.html'), freshShell)
+
 if (!existsSync(join(SRC, 'index.html'))) {
   console.warn('[prerender] no snapshot in prerendered/; shipping the client-rendered shell')
   process.exit(0)
@@ -31,8 +39,6 @@ if (!existsSync(join(SRC, 'index.html'))) {
 /** Every /assets/… reference in a document, in order of appearance. */
 const assetRefs = (html) => [...html.matchAll(/\/assets\/([A-Za-z0-9._-]+)/g)].map((m) => m[1])
 
-// The shell Vite wrote for THIS build. Read it before the copy overwrites it.
-const freshShell = readFileSync(join(DIST, 'index.html'), 'utf8')
 const fresh = assetRefs(freshShell)
 
 /** Map a hashed filename to its stable prefix: "index-BbhZ.js" -> "index|js". */

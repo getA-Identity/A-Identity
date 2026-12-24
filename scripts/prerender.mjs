@@ -12,7 +12,14 @@
  * the browser we already depend on for tests, and writes what it rendered. The
  * output is a normal static file per route, which Vercel serves from the
  * filesystem before it ever consults the SPA rewrite, so nothing about routing
- * or hydration changes for a visitor with JavaScript.
+ * changes for a visitor with JavaScript.
+ *
+ * What is saved is the FIRST render (window.firstRender in src/main.tsx), not the
+ * finished page: React can only take over the page it would have drawn itself. A page
+ * that reads live data is therefore saved while it waits, which is also the honest
+ * version, because a number saved last week is not live. At the end every saved page is
+ * opened the way a visitor opens it, on a wide screen and on a phone, and the run fails
+ * if React threw one away and drew it again.
  *
  * Deliberately excluded: everything under /app (auth-gated, nothing to show a
  * crawler) and the internal design surfaces.
@@ -129,6 +136,7 @@ await ctx.addInitScript(() => {
 })
 
 const problems = []
+const saved = new Map()
 let written = 0
 
 for (const route of routes()) {
@@ -138,36 +146,32 @@ for (const route of routes()) {
   try {
     await page.goto(BASE + route, { waitUntil: 'networkidle', timeout: 60_000 })
 
-    // Scroll the whole page so scroll-triggered reveals have run. Without this
-    // every section below the fold is snapshotted at opacity 0, which is exactly
-    // the content a crawler came for.
-    await page.evaluate(async () => {
-      const step = window.innerHeight
-      for (let y = 0; y < document.body.scrollHeight; y += step) {
-        window.scrollTo(0, y)
-        await new Promise((r) => setTimeout(r, 120))
-      }
-      window.scrollTo(0, 0)
-    })
-    await page.waitForTimeout(600)
-
-    // Strip the inline animation state framer leaves behind, so the static file
-    // is not a page of invisible text if JavaScript never arrives.
-    await page.evaluate(() => {
-      for (const el of document.querySelectorAll('[style*="opacity"]')) {
-        const s = el.style
-        if (s.opacity && Number(s.opacity) < 1) s.opacity = ''
-        if (s.transform) s.transform = ''
-      }
+    // The head comes from the page that is open: its title, its description, its stylesheets.
+    // The body is the first render, put into a copy so that the open page never notices.
+    const { page: whole, first } = await page.evaluate(async () => {
+      const first = await window.firstRender()
+      const copy = document.implementation.createHTMLDocument('')
+      copy.replaceChild(copy.importNode(document.documentElement, true), copy.documentElement)
+      // Where scripts run, what stands in a <noscript> is one piece of text. The copy runs none and
+      // would write that text out as words, for everybody to read on a page without scripts.
+      for (const el of copy.querySelectorAll('noscript')) el.innerHTML = el.textContent
+      const root = copy.getElementById('root')
+      root.innerHTML = first
+      // React asks for the first pictures once more, in front of the page. They are in it.
+      for (const el of root.querySelectorAll(':scope > link')) el.remove()
+      return { page: `<!DOCTYPE html>\n${copy.documentElement.outerHTML}\n`, first }
     })
 
     // Vite 8 writes the modulepreload links it adds for a lazy route with this server's origin
     // (http://localhost:4317/assets/...), where Vite 6 wrote /assets/.... Only our own assets
     // lose the origin here, so any other localhost address a page holds still trips the guard.
-    const html = (await page.content()).split(`${BASE}/assets/`).join('/assets/')
+    const html = whole.split(`${BASE}/assets/`).join('/assets/')
 
-    const words = await page.evaluate(() => (document.body.innerText || '').split(/\s+/).filter(Boolean).length)
+    const words = first.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length
     if (words < 30) problems.push(`${route}: only ${words} words rendered`)
+    // The mark React leaves where a part was not there yet, or broke.
+    if (/<!--\$[!?]-->/.test(first)) problems.push(`${route}: a part of the page was missing in the first render`)
+    if (/<noscript>\s*&lt;/.test(html)) problems.push(`${route}: what <noscript> holds was saved as words`)
     if (errors.length) problems.push(`${route}: page error ${errors[0].slice(0, 90)}`)
     // A local .env file can point a VITE_ variable at localhost (the docs site in dev), and
     // hydration keeps the href it finds, so the live page would link there until a reload.
@@ -177,6 +181,7 @@ for (const route of routes()) {
     const dir = route === '/' ? DIST : join(DIST, route)
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'index.html'), html)
+    saved.set(route, html)
     written++
     console.log(`  ${route.padEnd(50)} ${String(words).padStart(5)} words`)
   } catch (e) {
@@ -186,6 +191,60 @@ for (const route of routes()) {
   }
 }
 
+/**
+ * Open every saved page as a visitor does, and see whether React kept it.
+ *
+ * The heading and the last thing on the page are remembered before any script runs. If React
+ * finds one difference anywhere, it drops the whole page and draws a new one: these two are then
+ * no longer part of the document. For the visitor that is a page that blinks and loses their place.
+ */
+async function takenOver(route, html, viewport) {
+  const visitor = await browser.newContext({ viewport })
+  try {
+    await visitor.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+      document.addEventListener('DOMContentLoaded', () => {
+        const all = document.querySelectorAll('#root *')
+        window.savedParts = [document.querySelector('#root h1') ?? all[0], all[all.length - 1]]
+      })
+    })
+    await visitor.route((url) => url.href === BASE + route, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }))
+    const page = await visitor.newPage()
+    await page.goto(BASE + route, { waitUntil: 'load', timeout: 60_000 })
+    // React writes its own key on every element it takes over.
+    const known = await page
+      .waitForFunction(() => window.savedParts.every((el) => Object.keys(el).some((k) => k.startsWith('__reactFiber'))), null, { timeout: 8000 })
+      .then(() => true, () => false)
+    await page.waitForTimeout(250)
+    const kept = known && (await page.evaluate(() => window.savedParts.every((el) => el.isConnected)))
+    if (!kept) problems.push(`${route}: React did not take over the saved page at ${viewport.width} px, it drew it again`)
+  } catch (e) {
+    problems.push(`${route}: could not be opened as a visitor, ${e.message.slice(0, 100)}`)
+  } finally {
+    await visitor.close()
+  }
+}
+
+/**
+ * Addresses with a question in them, as our own links and our visitors carry them. They get the
+ * same saved page, so what the page reads from its address has to come after the first render.
+ */
+const asking = ['/explorer?q=849980', '/check?q=%231259', '/check/algorand?q=1', '/check/celo?q=1', '/stellar?network=testnet', '/contact?topic=feedback']
+
+const visits = [...saved].flatMap(([route, html]) => [
+  [route, html, { width: 1280, height: 900 }],
+  [route, html, { width: 390, height: 844 }],
+])
+for (const address of asking) {
+  const html = saved.get(address.split('?')[0])
+  if (html) visits.push([address, html, { width: 1280, height: 900 }])
+}
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    for (let visit = visits.shift(); visit; visit = visits.shift()) await takenOver(...visit)
+  }),
+)
+
 await browser.close()
 server.kill()
 
@@ -194,7 +253,7 @@ if (!existsSync(join(DIST, 'index.html'))) {
   process.exit(1)
 }
 
-console.log(`\nprerendered ${written} routes`)
+console.log(`\nprerendered ${written} routes, and opened each one as a visitor at 1280 and 390 px, and ${asking.length} addresses with a question`)
 if (problems.length) {
   console.error('\nprerender problems:')
   for (const p of problems) console.error(`  - ${p}`)

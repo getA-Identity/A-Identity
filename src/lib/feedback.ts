@@ -13,7 +13,7 @@ import { apiFetch, explainError, readJson } from './api'
 import { CONTACT } from './brand'
 
 export const FEEDBACK_KINDS = [
-  { id: 'bug', label: 'Bug' },
+  { id: 'bug', label: 'Problem' },
   { id: 'idea', label: 'Idea' },
   { id: 'question', label: 'Question' },
   { id: 'other', label: 'Other' },
@@ -107,18 +107,36 @@ export function feedbackMailto(draft: FeedbackDraft): string {
 }
 
 /**
- * Pages where the corner button stays away. The deck is presented full screen, live, and the
- * button would sit on every slide.
+ * The dialog lives in the widget, outside the pages. A line in the menu or in the footer opens it
+ * from here and says what takes the focus when it closes.
  */
-export function hidesFeedbackWidget(pathname: string): boolean {
-  return pathname === '/deck'
+type Opener = (back: HTMLElement | null) => void
+let opener: Opener | null = null
+
+export function openFeedback(back: HTMLElement | null): void {
+  opener?.(back)
+}
+
+/** For the widget alone, which is mounted once. Returns how to stop listening. */
+export function onOpenFeedback(open: Opener): () => void {
+  opener = open
+  return () => {
+    if (opener === open) opener = null
+  }
 }
 
 /**
- * Pages whose bottom-right corner already holds a floating control (the landing's
- * "Verify an agent" FAB), so the feedback button and the back-to-top button stack one
- * slot higher there. Shared by both so the stack is decided in exactly one place.
+ * On a phone the button would lie on the ends of the lines, so on the public pages it floats from
+ * 768 px up only. The console has no footer to hold it and keeps it at every width.
  */
-export function hasCornerFab(pathname: string): boolean {
-  return pathname === '/'
+export function feedbackFloatsOnPhones(pathname: string): boolean {
+  return pathname === '/app' || pathname.startsWith('/app/')
+}
+
+/**
+ * Pages where the corner button stays away. The deck is presented full screen, live, and the
+ * button would sit on every slide. The sign-in page has one thing to do.
+ */
+export function hidesFeedbackWidget(pathname: string): boolean {
+  return pathname === '/deck' || pathname === '/login'
 }

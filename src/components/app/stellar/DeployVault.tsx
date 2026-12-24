@@ -13,7 +13,9 @@
  * uploaded there the button is disabled with the one sentence that says why.
  */
 import { useState, type FormEvent } from 'react'
-import { Loader2, PlusCircle } from 'lucide-react'
+import { ArrowRight, Loader2, X } from 'lucide-react'
+import { cn } from '../../../lib/utils'
+import { CREATE, NETWORK_CHOICE, TICK_FIRST } from '../../../lib/stellar/owner-copy'
 import {
   ownerAction,
   prepareDeployVault,
@@ -23,34 +25,34 @@ import {
 } from '../../../lib/stellar/vault'
 import { vaultBuildFor } from '../../../lib/stellar/vault-direct'
 import { ACCOUNT_ID, CONTRACT_ID, networkWord, stellarChains } from '../../../lib/stellar/vault-read'
+import { Button, buttonVariants } from '../../ui/button'
 import FailureNotice from './FailureNotice'
 import MainnetDisclosure from './MainnetDisclosure'
 import type { Receipt } from './TxReceipt'
 import { Chip, Mono } from './bits'
+import { BLOCK, BLOCK_ABOUT, BLOCK_TITLE, INPUT, INPUT_MONO, LABEL, NOTE, SAY, WELL, moneyWord } from './look'
 import { useMainnetAck } from './useMainnetAck'
 import { receiptOf, useOwnerRun } from './useOwnerRun'
 import type { StellarWalletState } from './useStellarWallet'
 
-const INPUT =
-  'mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring'
-const LABEL = 'text-[11px] font-semibold text-foreground/65'
-const BTN =
-  'inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
-const BTN_QUIET =
-  'inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-foreground/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
-
 type Created = { network: string; contract: string; owner: string; dailyCap: string; perPayment: string; allowlistOn: boolean }
+
+const ABOUT = 'mt-1.5 max-w-[60ch] text-small text-foreground/75'
+const TERM = 'text-small text-foreground/75'
 
 export default function DeployVault({
   wallet,
   onReceipt,
   onCreated,
+  onClose,
 }: {
   wallet: StellarWalletState
   /** Every transaction this section sends is handed up, so its hash outlives a reread. */
   onReceipt: (r: Receipt) => void
   /** Open the new vault in the panel once it exists. */
   onCreated: (network: string, contract: string) => void
+  /** Put the section away. What it holds (a review, a vault just created) is kept. */
+  onClose?: () => void
 }) {
   const chains = stellarChains()
   // Testnet first: stellarChains() sorts it first, and the switch never starts on real money.
@@ -75,6 +77,7 @@ export default function DeployVault({
   const open = Boolean(build?.newVaultWasmHash)
   const needsTick = Boolean(build?.realMoney) && !ticked
   const label = (idle: string, key: string) => (busy === key ? `${step ? STEP_LABEL[step] : 'Working'}...` : idle)
+  const spin = (key: string) => busy === key && <Loader2 size={16} className="animate-spin" aria-hidden="true" />
 
   const pickNetwork = (next: string) => {
     setNetwork(next)
@@ -120,14 +123,14 @@ export default function DeployVault({
     if (!created) return
     const who = payee.trim()
     if (!ACCOUNT_ID.test(who) && !CONTRACT_ID.test(who)) {
-      setInvalid('A payee is a Stellar account (it starts with G) or a contract (it starts with C), 56 characters long.')
+      setInvalid(CREATE.receiverInvalid)
       return
     }
     setInvalid(null)
     const c = created
     void run('allow', async (onStep) => {
       const r = await ownerAction({ network: c.network, contract: c.contract, source: c.owner, action: 'set_allowed', args: { payee: who, allowed: true }, transport: 'direct', onStep })
-      onReceipt(receiptOf(r.outcome === 'settled' ? 'Payee allowed' : 'Allowing a payee', c.network, r))
+      onReceipt(receiptOf(r.outcome === 'settled' ? 'Receiver approved' : 'Approving a receiver', c.network, r))
       // The payee is listed as allowed only once the ledger has the call.
       if (r.outcome !== 'settled') return r
       setAllowedPayees((list) => (list.includes(who) ? list : [...list, who]))
@@ -149,225 +152,242 @@ export default function DeployVault({
         transport: 'direct',
         onStep,
       })
-      onReceipt(receiptOf(r.outcome === 'settled' ? 'Allowlist switched on' : 'Switching the allowlist on', c.network, r))
+      onReceipt(receiptOf(r.outcome === 'settled' ? 'Approved list switched on' : 'Switching the approved list on', c.network, r))
       if (r.outcome === 'settled') setCreated({ ...c, allowlistOn: true })
       return r
     })
   }
 
   return (
-    <section aria-label="Create a vault" className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">Create your own vault</h2>
-        <div role="group" aria-label="Network" className="inline-flex rounded-full border border-border p-0.5">
-          {chains.map((c) => (
-            <button
-              key={c.caip2}
-              type="button"
-              onClick={() => pickNetwork(c.caip2)}
-              aria-pressed={network === c.caip2}
-              className={`rounded-full px-3 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                network === c.caip2 ? 'bg-accent text-white' : 'text-foreground/70 hover:bg-foreground/[0.05]'
-              }`}
-            >
-              {c.testnet ? 'Testnet' : 'Mainnet'}
-            </button>
-          ))}
+    <section aria-label="Create a vault" className={BLOCK}>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 flex-1 basis-[320px]">
+          <h2 className={BLOCK_TITLE}>{CREATE.title}</h2>
+          <p className={BLOCK_ABOUT}>{CREATE.about}</p>
         </div>
+        {onClose && (
+          <Button variant="ghost" onClick={onClose}>
+            <X size={17} aria-hidden="true" /> Close
+          </Button>
+        )}
       </div>
-      <p className="mt-1 text-xs text-foreground/65">
-        Your wallet's own account creates the vault, pays the network fee and becomes its owner. We hold no key for it, and the
-        transaction goes from this browser straight to a public Stellar RPC.
-      </p>
 
-      <div className="mt-3 space-y-3">
+      <div className="mt-6 space-y-5">
+        {!created && (
+          <div role="group" aria-label="Which money the vault holds" className="inline-flex rounded-full bg-foreground/[0.07] p-1">
+            {chains.map((c) => (
+              <button
+                key={c.caip2}
+                type="button"
+                onClick={() => pickNetwork(c.caip2)}
+                aria-pressed={network === c.caip2}
+                disabled={busy !== null}
+                className={cn(
+                  'min-h-11 cursor-pointer rounded-full px-5 text-small font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default',
+                  network === c.caip2 ? 'bg-foreground text-background' : 'text-foreground/80 hover:bg-foreground/[0.07]',
+                )}
+              >
+                {c.testnet ? NETWORK_CHOICE.test : NETWORK_CHOICE.real}
+              </button>
+            ))}
+          </div>
+        )}
+
         {build?.realMoney && <MainnetDisclosure id="stellar-mainnet-ack-deploy" />}
 
         {!open && (
-          <p className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-foreground/85">
+          <p role="status" className={NOTE.careful}>
             {build?.newVaultClosedReason ?? 'New vaults are not open on this network.'}
           </p>
         )}
 
-        {!owner && <p className="text-sm text-foreground/70">Connect a Stellar wallet above first. Its account will own the vault.</p>}
+        {!owner && !created && <p className={SAY}>{CREATE.connectFirst}</p>}
 
-        {owner && (
-          <form onSubmit={prepare} className="grid gap-3 sm:grid-cols-2">
+        {owner && !created && !review && (
+          <form onSubmit={prepare} className="grid gap-x-5 gap-y-6 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <div className={LABEL}>Owner (your connected account)</div>
-              <div className="mt-1">
+              <div className={LABEL}>{CREATE.ownerLabel}</div>
+              <div className="mt-1.5">
                 <Mono>{owner}</Mono>
               </div>
-              <p className="mt-1 text-[11px] text-foreground/60">
-                The owner sets the limits, freezes and withdraws. It can never be changed after the vault is created.
-              </p>
+              <p className={ABOUT}>{CREATE.ownerAbout}</p>
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="deploy-operator" className={LABEL}>
-                Agent key (the account your agent signs payments with)
+                {CREATE.agentLabel}
               </label>
               <input
                 id="deploy-operator"
+                type="text"
                 spellCheck={false}
                 autoComplete="off"
                 value={operator}
                 onChange={(e) => setOperator(e.target.value)}
                 placeholder="G..."
-                className={`${INPUT} font-mono text-xs`}
+                aria-describedby="deploy-operator-about"
+                className={INPUT_MONO}
               />
-              <p className="mt-1 text-[11px] text-foreground/60">
-                This key can only pay, and only inside the limits below. It cannot change a limit, unfreeze the vault or withdraw. It
-                must be a different account from yours.
+              <p id="deploy-operator-about" className={ABOUT}>
+                {CREATE.agentAbout}
               </p>
             </div>
             <div>
               <label htmlFor="deploy-cap" className={LABEL}>
-                Daily cap ({sym}{limits ? `, at most ${limits.dailyCap}` : ', above 0'})
+                Daily limit ({sym}
+                {limits ? `, at most ${limits.dailyCap}` : ', above 0'})
               </label>
-              <input id="deploy-cap" inputMode="decimal" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} className={INPUT} />
+              <input id="deploy-cap" inputMode="decimal" autoComplete="off" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} className={INPUT} />
             </div>
             <div>
               <label htmlFor="deploy-pay" className={LABEL}>
-                Largest single payment ({sym}{limits ? `, at most ${limits.perPayment}` : ', above 0'})
+                Largest single payment ({sym}
+                {limits ? `, at most ${limits.perPayment}` : ', above 0'})
               </label>
-              <input id="deploy-pay" inputMode="decimal" value={perPayment} onChange={(e) => setPerPayment(e.target.value)} className={INPUT} />
+              <input id="deploy-pay" inputMode="decimal" autoComplete="off" value={perPayment} onChange={(e) => setPerPayment(e.target.value)} className={INPUT} />
             </div>
-            <p className="text-xs text-foreground/65 sm:col-span-2">
-              The vault holds {sym} ({build?.token ? <Mono>{build.token.address}</Mono> : 'no token is recorded for this network'}) on
-              Stellar {networkWord(network)}
-              {build?.newVaultVersion ? `, and runs contract build ${build.newVaultVersion}` : ''}.
-              {limits ? ` On mainnet this page creates vaults with at most ${limits.dailyCap} ${sym} a day and ${limits.perPayment} ${sym} a payment.` : ''}
-            </p>
-            <div className="sm:col-span-2">
-              <button type="submit" disabled={!open || needsTick || busy !== null} className={BTN_QUIET}>
-                {busy === 'prepare' ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <PlusCircle size={14} aria-hidden="true" />}
-                {label('Check and show the fee', 'prepare')}
+            {limits && <p className={`${NOTE.careful} sm:col-span-2`}>{CREATE.realLimits(limits.dailyCap, limits.perPayment, sym)}</p>}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 sm:col-span-2">
+              <button type="submit" disabled={!open || needsTick || busy !== null} className={buttonVariants({ variant: 'inverse' })}>
+                {spin('prepare')}
+                {label(CREATE.check, 'prepare')}
+                {busy !== 'prepare' && <ArrowRight size={17} aria-hidden="true" />}
               </button>
-              {open && needsTick && <span className="ml-2 text-xs text-foreground/60">Tick the box above first.</span>}
+              <span className="max-w-[46ch] text-small text-foreground/75">{open && needsTick ? TICK_FIRST : 'Nothing is signed yet: the next screen shows what your wallet will be asked.'}</span>
             </div>
+            <p data-dev className="text-small text-foreground/75 sm:col-span-2">
+              For developers: the vault holds {sym} ({build?.token ? <Mono>{build.token.address}</Mono> : 'no token is recorded for this network'}) on
+              Stellar {networkWord(network)}
+              {build?.newVaultVersion ? `, and runs contract build ${build.newVaultVersion}` : ''}. The transaction is built in this browser, simulated
+              on a public Stellar RPC and sent there.
+            </p>
           </form>
         )}
 
         {review && (
-          <div className="rounded-xl border border-accent/35 bg-accent/[0.05] p-3 text-sm">
-            <div className="font-semibold text-foreground">Review before your wallet opens</div>
-            <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+          <div className={WELL}>
+            <h3 className="text-sub font-semibold">{CREATE.reviewTitle}</h3>
+            <dl className="mt-5 grid gap-5 text-body sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <dt className={LABEL}>The vault will be created at</dt>
-                <dd>
+                <dt className={TERM}>The vault will be created at</dt>
+                <dd className="mt-0.5">
                   <Mono>{review.contract}</Mono>
                 </dd>
               </div>
               <div>
-                <dt className={LABEL}>Network</dt>
-                <dd className="flex items-center gap-1.5 text-foreground">
-                  Stellar {networkWord(review.input.network)}
+                <dt className={TERM}>Network</dt>
+                <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-foreground">
+                  Stellar, {moneyWord(review.input.network)}
                   {vaultBuildFor(review.input.network)?.realMoney && <Chip tone="warn">Real money</Chip>}
                 </dd>
               </div>
               <div>
-                <dt className={LABEL}>Network fee, paid by your account</dt>
-                <dd className="text-foreground">{review.feeXlm} XLM</dd>
+                <dt className={TERM}>Network fee, paid by your account</dt>
+                <dd className="mt-0.5 text-foreground">{review.feeXlm} XLM</dd>
               </div>
               <div>
-                <dt className={LABEL}>Daily cap / largest single payment</dt>
-                <dd className="text-foreground">
-                  {review.input.dailyCap} {review.tokenSymbol} / {review.input.perPayment} {review.tokenSymbol}
+                <dt className={TERM}>Daily limit</dt>
+                <dd className="mt-0.5 tabular-nums text-foreground">
+                  {review.input.dailyCap} {review.tokenSymbol}
                 </dd>
               </div>
               <div>
-                <dt className={LABEL}>Contract build</dt>
-                <dd className="text-foreground">{review.version}</dd>
+                <dt className={TERM}>Largest single payment</dt>
+                <dd className="mt-0.5 tabular-nums text-foreground">
+                  {review.input.perPayment} {review.tokenSymbol}
+                </dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className={LABEL}>Agent key</dt>
-                <dd>
+                <dt className={TERM}>Agent's key</dt>
+                <dd className="mt-0.5">
                   <Mono>{review.input.operator}</Mono>
                 </dd>
               </div>
             </dl>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <button type="button" onClick={sign} disabled={busy !== null} className={BTN}>
-                {busy === 'deploy' && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-                {label('Create the vault in my wallet', 'deploy')}
-              </button>
-              <button type="button" onClick={() => setReview(null)} disabled={busy !== null} className={BTN_QUIET}>
+            <p data-dev className="mt-4 text-small text-foreground/75">
+              For developers: contract build {review.version}.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              <Button onClick={sign} disabled={busy !== null}>
+                {spin('deploy')}
+                {label(CREATE.confirm, 'deploy')}
+              </Button>
+              <Button variant="ghost" onClick={() => setReview(null)} disabled={busy !== null}>
                 Cancel
-              </button>
-              <span className="text-xs text-foreground/60">Your wallet shows the same call and fee before anything is signed.</span>
+              </Button>
             </div>
+            <p className="mt-3 text-small text-foreground/75">{CREATE.walletShows}</p>
           </div>
         )}
 
         {waiting && !created && (
-          <p className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-foreground/85">
-            The transaction was sent and had no ledger when this page stopped waiting, so no vault is shown as created. The receipt below keeps checking. Do
-            not sign it again. Once the receipt shows a ledger, the vault is at <Mono>{waiting.contract}</Mono> on Stellar{' '}
-            {networkWord(waiting.network)}: paste that address into the picker above to open it.
+          <p role="status" className={NOTE.careful}>
+            Your wallet signed it and it was sent, but the network had not confirmed it when this page stopped waiting, so no vault is shown as
+            created. The receipt below keeps checking. Do not sign it again. Once the receipt shows it confirmed, the vault is at{' '}
+            <Mono>{waiting.contract}</Mono> on Stellar, {moneyWord(waiting.network)}: paste that address into the box under Read another vault to open it.
           </p>
         )}
 
         {created && (
-          <div className="rounded-xl border border-ok/35 bg-ok/[0.06] p-3 text-sm">
-            <div className="font-semibold text-foreground">Your vault exists on Stellar {networkWord(created.network)}</div>
-            <div className="mt-1">
+          <div className="rounded-card bg-ok/10 p-5 sm:p-6">
+            <h3 className="text-sub font-semibold">Your vault exists on Stellar, {moneyWord(created.network)}</h3>
+            <div className="mt-1.5">
               <Mono>{created.contract}</Mono>
             </div>
-            <p className="mt-2 text-xs text-foreground/75">
-              Next, the allowlist. Add each payee the agent may pay, then switch the allowlist on. Until it is on, the agent key can pay
-              any address inside the two limits. The vault holds nothing yet: send it {sym} from your wallet when you are ready.
-            </p>
-            <form onSubmit={allow} className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <p className="mt-4 max-w-[70ch] text-body text-foreground/80">{CREATE.next(sym)}</p>
+            <form onSubmit={allow} className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
               <div className="min-w-0">
                 <label htmlFor="deploy-payee" className={LABEL}>
-                  Payee to allow (set_allowed)
+                  {CREATE.receiverLabel}
                 </label>
                 <input
                   id="deploy-payee"
+                  type="text"
                   spellCheck={false}
                   autoComplete="off"
                   value={payee}
                   onChange={(e) => setPayee(e.target.value)}
                   placeholder="G... or C..."
-                  className={`${INPUT} font-mono text-xs`}
+                  className={INPUT_MONO}
                 />
               </div>
-              <button type="submit" disabled={busy !== null} className={BTN_QUIET}>
-                {busy === 'allow' && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-                {label('Allow this payee', 'allow')}
-              </button>
+              <Button type="submit" variant="inverse" disabled={busy !== null} className="min-h-[52px]">
+                {spin('allow')}
+                {label(CREATE.approve, 'allow')}
+              </Button>
             </form>
             {allowedPayees.length > 0 && (
-              <ul className="mt-2 space-y-1 text-xs text-foreground/75">
+              <ul className="mt-4 space-y-2" aria-label="Approved receivers">
                 {allowedPayees.map((p) => (
-                  <li key={p} className="flex flex-wrap items-center gap-1.5">
-                    <Chip tone="ok">Allowed</Chip>
+                  <li key={p} className="flex flex-wrap items-center gap-2">
+                    <Chip tone="ok">Approved</Chip>
                     <Mono>{p}</Mono>
                   </li>
                 ))}
               </ul>
             )}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-6 flex flex-wrap items-center gap-2">
               {created.allowlistOn ? (
-                <Chip tone="ok">Allowlist is on</Chip>
+                <Chip tone="ok">{CREATE.listIsOn}</Chip>
               ) : (
-                <button type="button" onClick={enforce} disabled={busy !== null || allowedPayees.length === 0} className={BTN_QUIET}>
-                  {busy === 'enforce' && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-                  {label('Switch the allowlist on (set_policy)', 'enforce')}
-                </button>
+                <Button variant="secondary" onClick={enforce} disabled={busy !== null || allowedPayees.length === 0}>
+                  {spin('enforce')}
+                  {label(CREATE.listOn, 'enforce')}
+                </Button>
               )}
-              <button type="button" onClick={() => onCreated(created.network, created.contract)} className={BTN}>
-                Open this vault in the panel
-              </button>
+              <Button onClick={() => onCreated(created.network, created.contract)}>
+                {CREATE.open} <ArrowRight size={17} aria-hidden="true" />
+              </Button>
             </div>
-            {!created.allowlistOn && allowedPayees.length === 0 && (
-              <p className="mt-1 text-[11px] text-foreground/60">Allow at least one payee first: an allowlist with nobody on it refuses every payment.</p>
-            )}
+            {!created.allowlistOn && allowedPayees.length === 0 && <p className="mt-3 text-small text-foreground/75">{CREATE.listNeedsOne}</p>}
+            <p data-dev className="mt-4 text-small text-foreground/75">
+              For developers: approving a receiver is the vault's own set_allowed, and switching the list on is its set_policy. Both are built in
+              this browser and sent straight to a public Stellar RPC.
+            </p>
           </div>
         )}
 
         {invalid && (
-          <p role="alert" className="text-xs font-semibold text-danger">
+          <p role="alert" className="text-small font-medium text-danger">
             {invalid}
           </p>
         )}

@@ -1,5 +1,9 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { KeyRound, ShieldCheck } from 'lucide-react'
+import { cn } from '../../../../lib/utils'
+import { Tag } from '../../../site/Tag'
+import { Button } from '../../../ui/button'
+import { usdc } from '../../money'
+import TextLink from '../../TextLink'
 
 /** What GET /api/agents/circle-wallet/status says before anything is created. */
 export type HostedWalletStatus = {
@@ -17,8 +21,7 @@ export type HostedWalletStatus = {
  *
  * Own key: a key pair RegisterForm generates in the browser. This pane shows the address, the
  * reveal-once private key (never stored, never sent to the server) and the faucet and balance
- * helpers. Pure props pane: state and the async handlers stay in RegisterForm so hook order
- * never changes.
+ * helpers. The state and the async handlers live in RegisterForm.
  */
 export default function WalletStep({
   mode,
@@ -38,7 +41,6 @@ export default function WalletStep({
   fundBusy,
   fundBal,
   checkFunded,
-  label,
 }: {
   mode: 'hosted' | 'own'
   setMode: (m: 'hosted' | 'own') => void
@@ -56,65 +58,44 @@ export default function WalletStep({
   keySaved: boolean
   setKeySaved: (v: boolean) => void
   fundBusy: boolean
-  fundBal: number | null
+  /** Null until it was asked for; 'unread' when the balance did not come back. */
+  fundBal: number | 'unread' | null
   checkFunded: () => void
-  label: string
 }) {
   const hostedOffered = Boolean(hosted?.configured)
   // A key generated in this browser decides it: that wallet is the agent's wallet.
   const shown = wallet ? 'own' : hostedOffered ? mode : 'own'
-  const choice = (active: boolean) =>
-    `flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors ${
-      active ? 'border-accent bg-accent/5' : 'border-border bg-background/40 hover:border-foreground/25'
-    } disabled:cursor-not-allowed disabled:opacity-50`
+  const card = (active: boolean) =>
+    cn(
+      'flex w-full flex-col items-start rounded-card p-5 text-left transition-[background-color,box-shadow] duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+      active ? 'bg-foreground/[0.06] shadow-[inset_0_0_0_2.5px_var(--foreground)]' : 'bg-foreground/[0.04] hover:bg-foreground/[0.08]',
+    )
 
   return (
     <div>
-      <div className={label}>Arc testnet wallet</div>
+      <p className="text-body">A wallet on Arc, with test money, so the agent has a balance of its own.</p>
 
       {hostedOffered && (
-        <div role="radiogroup" aria-label="How the agent gets its wallet" className="mt-2 grid gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={shown === 'hosted'}
-            disabled={Boolean(wallet)}
-            onClick={() => setMode('hosted')}
-            className={choice(shown === 'hosted')}
-          >
-            <ShieldCheck size={18} className="mt-0.5 shrink-0 text-accent" />
-            <span>
-              <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-                Hosted wallet
-                <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">Recommended</span>
-              </span>
-              <span className="mt-1 block text-xs text-foreground/60">
-                Created with the agent. There is no key to save: Circle holds it, and A-Identity moves funds only
-                within the limits you set. The agent can pay and hire, but cannot be KYA verified or listed for hire.
-              </span>
+        <div role="radiogroup" aria-label="How the agent gets its wallet" className="mt-4 grid gap-3 sm:grid-cols-2">
+          <button type="button" role="radio" aria-checked={shown === 'hosted'} disabled={Boolean(wallet)} onClick={() => setMode('hosted')} className={card(shown === 'hosted')}>
+            <span className="flex flex-wrap items-center gap-2.5 text-body font-semibold text-foreground">
+              Hosted wallet <Tag>Recommended</Tag>
+            </span>
+            <span className="mt-2 block text-small">
+              Created with the agent. There is no key to save: Circle holds it, and A-Identity moves funds only within the limits you set. The agent can pay and hire, but it cannot prove its wallet or be listed for hire.
             </span>
           </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={shown === 'own'}
-            onClick={() => setMode('own')}
-            className={choice(shown === 'own')}
-          >
-            <KeyRound size={18} className="mt-0.5 shrink-0 text-foreground/60" />
-            <span>
-              <span className="block text-sm font-semibold text-foreground">My own key</span>
-              <span className="mt-1 block text-xs text-foreground/60">
-                Generated in this browser and shown once. You keep it, and nobody can recover it for you. Needed to
-                verify the agent (KYA) and offer it for hire.
-              </span>
+          <button type="button" role="radio" aria-checked={shown === 'own'} onClick={() => setMode('own')} className={card(shown === 'own')}>
+            <span className="flex min-h-7 items-center text-body font-semibold text-foreground">My own key</span>
+            <span className="mt-2 block text-small">
+              Generated in this browser and shown once. You keep it, and nobody can recover it for you. Needed to prove its wallet and to offer it for hire.
             </span>
           </button>
         </div>
       )}
 
       {shown === 'hosted' && hosted && (
-        <p className={`mt-3 text-xs ${hosted.starterFunding.available ? 'text-ok' : 'text-warn'}`}>
+        <p className={cn('mt-4 text-body', hosted.starterFunding.available ? 'text-foreground' : 'text-warn')}>
           {hosted.starterFunding.available
             ? `It starts with ${hosted.starterFunding.amountUsd} test USDC, sent when the agent is created.`
             : hosted.starterFunding.reason}
@@ -122,50 +103,39 @@ export default function WalletStep({
       )}
 
       {hosted && !hosted.configured && (
-        <p className="mt-2 text-[11px] text-foreground/50">
-          Hosted wallets are not available on this server right now, so the wallet is generated in your browser.
-        </p>
+        <p className="mt-3 text-small">Hosted wallets are not available right now, so the wallet is generated in your browser.</p>
       )}
 
       {shown === 'own' &&
         (!wallet ? (
-          <>
-            <button
-              type="button"
-              onClick={createWallet}
-              disabled={walletBusy}
-              className="mt-3 rounded-full border border-usdc/30 px-4 py-2.5 text-sm font-semibold text-usdc transition-colors hover:bg-usdc/5 disabled:opacity-50"
-            >
-              {walletBusy ? 'Creating...' : 'Create wallet (generated in your browser)'}
-            </button>
-            <p className="mt-2 text-[11px] text-foreground/45">
-              Optional. Without a wallet the agent registers fine, but it has no balance of its own and other agents
-              cannot pay it.
+          <div className="mt-5">
+            <Button type="button" variant="secondary" onClick={createWallet} disabled={walletBusy}>
+              {walletBusy ? 'Creating...' : 'Create a wallet in this browser'}
+            </Button>
+            <p className="mt-3 max-w-[60ch] text-small">
+              Optional. Without a wallet the agent registers fine, but it has no balance of its own and other agents cannot pay it.
             </p>
-          </>
+          </div>
         ) : (
-          <div className="mt-3 rounded-xl border border-usdc/25 bg-usdc/[0.04] p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-bold text-foreground/50">Address</div>
-              <button type="button" onClick={copyAddress} className="text-[11px] font-semibold text-usdc hover:underline">
-                {copiedAddr ? 'Copied' : 'Copy'}
-              </button>
+          <div className="mt-5 rounded-card bg-foreground/[0.05] p-5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-body font-medium text-foreground">Address</p>
+              <Button type="button" variant="ghost" size="sm" onClick={copyAddress}>
+                {copiedAddr ? 'Copied' : 'Copy the address'}
+              </Button>
             </div>
-            <div className="break-all font-mono text-xs text-foreground">{wallet.address}</div>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <div className="text-[11px] font-bold text-red-600">
-                Private key (generated in your browser, the server never sees it)
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <button
+            <p className="break-all font-mono text-small text-foreground">{wallet.address}</p>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-x-3">
+              <p className="text-body font-medium text-danger">Private key</p>
+              <div className="flex shrink-0 items-center">
+                <Button type="button" variant="ghost" size="sm" aria-pressed={showKey} onClick={() => setShowKey((s) => !s)}>
+                  {showKey ? 'Hide the key' : 'Show the key'}
+                </Button>
+                <Button
                   type="button"
-                  onClick={() => setShowKey((s) => !s)}
-                  className="text-[11px] font-semibold text-usdc hover:underline"
-                >
-                  {showKey ? 'Hide' : 'Reveal'}
-                </button>
-                <button
-                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(wallet.privateKey)
@@ -175,52 +145,31 @@ export default function WalletStep({
                       setShowKey(true) // clipboard blocked, reveal so it can be copied by hand
                     }
                   }}
-                  className="text-[11px] font-semibold text-usdc hover:underline"
                 >
-                  {copiedKey ? 'Copied' : 'Copy'}
-                </button>
+                  {copiedKey ? 'Copied' : 'Copy the key'}
+                </Button>
               </div>
             </div>
-            <div className="break-all font-mono text-xs text-foreground/70">
-              {showKey ? wallet.privateKey : '•'.repeat(48)}
-            </div>
-            <p className="mt-1 text-[11px] text-foreground/45">
-              Save it now. It is shown once and never stored. Reveal only somewhere no one can see your screen.
+            <p className="break-all font-mono text-small text-foreground/80">{showKey ? wallet.privateKey : '•'.repeat(48)}</p>
+            <p className="mt-2 text-small">
+              Made in your browser. We never see it. Save it now: it is shown once and never stored. Show it only somewhere no one can see your screen.
             </p>
-            <label className="mt-2 flex items-start gap-2 text-[11px] font-medium text-foreground/70">
-              <input
-                type="checkbox"
-                checked={keySaved}
-                onChange={(e) => setKeySaved(e.target.checked)}
-                className="mt-0.5 accent-accent"
-              />
+            <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 text-body text-foreground">
+              <input type="checkbox" checked={keySaved} onChange={(e) => setKeySaved(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-accent" />
               I saved this private key somewhere safe. A-Identity never stores it and cannot recover it.
             </label>
-            <a
-              href="https://faucet.circle.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-block text-xs font-semibold text-usdc hover:underline"
-            >
-              Fund it with testnet USDC at faucet.circle.com
-            </a>
-            <p className="mt-1 text-[11px] text-foreground/45">
-              When the agent is created it is also sent a little test USDC, while the daily allowance lasts.
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={checkFunded}
-                disabled={fundBusy}
-                className="rounded-full border border-usdc/30 px-3 py-1.5 text-[11px] font-semibold text-usdc transition-colors hover:bg-usdc/5 disabled:opacity-50"
-              >
-                {fundBusy ? 'Checking...' : 'I funded it, check balance'}
-              </button>
-              {fundBal != null && (
-                <span className={`text-[11px] font-semibold ${fundBal > 0 ? 'text-emerald-600' : 'text-foreground/50'}`}>
-                  {fundBal > 0 ? `Funded: ${fundBal.toFixed(4)} USDC` : 'Still 0 USDC, give the faucet a moment and check again'}
+
+            <div className="mt-5 border-t border-border pt-4">
+              <TextLink href="https://faucet.circle.com">Get free test USDC for it at faucet.circle.com</TextLink>
+              <p className="mt-1 text-small">When the agent is created it is also sent a little test USDC, while the daily allowance lasts.</p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Button type="button" variant="outline" size="sm" onClick={checkFunded} disabled={fundBusy}>
+                  {fundBusy ? 'Checking...' : 'I sent it, check the balance'}
+                </Button>
+                <span aria-live="polite" className={cn('text-small font-medium', typeof fundBal === 'number' && fundBal > 0 && 'text-ok')}>
+                  {fundBal === 'unread' ? 'The balance could not be read. Try again in a moment.' : fundBal != null && (fundBal > 0 ? `It has ${usdc(fundBal)}` : 'Still 0 USDC. Give it a moment and check again.')}
                 </span>
-              )}
+              </div>
             </div>
           </div>
         ))}

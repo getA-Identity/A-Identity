@@ -12,8 +12,13 @@
  * without navigating away and back.
  *
  * Errors are NOT cached. They propagate so each screen's own try/catch still shows
- * its "backend offline" message.
+ * its "could not be read" message. An answer that is not a list of agents is such an error:
+ * read as an empty list it told people with a running agent that they had none.
+ *
+ * It also keeps which of the console's reads failed last, because the menu may only say
+ * "Live data" while every one of them came back.
  */
+import { useSyncExternalStore } from 'react'
 import { apiFetch, readJson } from './api'
 
 const TTL_MS = 6000
@@ -34,10 +39,18 @@ export async function fetchPlatformAgents<T = unknown>(opts: { force?: boolean }
   // the pre-mutation list. Only unforced callers join the shared in-flight request.
   if (inflight && !opts.force) return inflight as Promise<{ agents: T[] }>
   const p = (async () => {
-    const res = await apiFetch('/api/platform-agents')
-    const data = await readJson<{ agents: unknown[] }>(res)
-    cache = { at: Date.now(), data: { agents: data.agents ?? [] } }
-    return cache.data
+    try {
+      // Already said at the first try that failed: the later ones can take over a minute.
+      const res = await apiFetch('/api/platform-agents', { onWaking: () => noteRead('agents', false) })
+      const data = await readJson<{ agents?: unknown } | null>(res)
+      if (!res.ok || !data || !Array.isArray(data.agents)) throw new Error('agents could not be read')
+      cache = { at: Date.now(), data: { agents: data.agents } }
+      noteRead('agents', true)
+      return cache.data
+    } catch (e) {
+      noteRead('agents', false)
+      throw e
+    }
   })()
   // Clear only our own registration: an older overlapping request finishing late must
   // not null out the newer in-flight promise later callers are sharing. Attached on
@@ -50,7 +63,6 @@ export async function fetchPlatformAgents<T = unknown>(opts: { force?: boolean }
   inflight = p
   return p as Promise<{ agents: T[] }>
 }
-
 
 /** Drop the cache so the next fetch hits the backend, and notify subscribed screens so
  *  they re-fetch now (call after list-changing mutations: create / anchor / KYA). */
@@ -69,4 +81,40 @@ export function invalidatePlatformAgents(): void {
 export function subscribePlatformAgents(fn: () => void): () => void {
   listeners.add(fn)
   return () => listeners.delete(fn)
+}
+
+// ── which reads failed ───────────────────────────────────────────────────────
+
+let failed: ReadonlySet<string> = new Set()
+const readListeners = new Set<() => void>()
+
+function setFailed(next: ReadonlySet<string>): void {
+  failed = next
+  readListeners.forEach((fn) => fn())
+}
+
+/** A screen says how one of its reads ended. `what` is the same word every time ('payments'). */
+export function noteRead(what: string, ok: boolean): void {
+  if (failed.has(what) === !ok) return
+  const next = new Set(failed)
+  if (ok) next.delete(what)
+  else next.add(what)
+  setFailed(next)
+}
+
+/** The next screen reads for itself, so what failed on the last one is forgotten. */
+export function forgetReads(): void {
+  if (failed.size > 0) setFailed(new Set())
+}
+
+/** True while something the open screen asked for did not come back. */
+export function useReadFailed(): boolean {
+  return useSyncExternalStore(
+    (fn) => {
+      readListeners.add(fn)
+      return () => readListeners.delete(fn)
+    },
+    () => failed.size > 0,
+    () => false,
+  )
 }

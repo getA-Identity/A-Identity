@@ -141,6 +141,6 @@ export function explainError(status: number, bodyError?: string): string {
   if (status === 404) return bodyError ?? 'Not found.'
   if (status === 501) return bodyError ?? 'This feature is not configured on the server yet.'
   if (status >= 502 && status <= 504)
-    return 'The backend is waking up or briefly unavailable (free tier). Give it a few seconds and try again.'
+    return 'Our server is waking up or briefly unavailable. Give it a few seconds and try again.'
   return bodyError ?? `Request failed (${status}).`
 }

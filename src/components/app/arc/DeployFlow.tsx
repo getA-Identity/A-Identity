@@ -1,5 +1,5 @@
 /**
- * Deploy a vault you own, from your own wallet, in three transactions:
+ * Set up a vault you own, from your own wallet, in three transactions:
  *
  *   1. deploy AgentSpendPolicy with owner = the connected account and the operator the owner
  *      pastes (never preset: whose key the agent uses is the owner's decision),
@@ -21,8 +21,8 @@
  * an end date (useVaultCount), as the vault's own page does for an owner who left this view. No
  * signature, best effort, and nothing above depends on it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react'
 import type { Chain } from '../../../lib/chains'
 import { track } from '../../../lib/analytics'
 import { countableDeploy, endDateFromRead, setupStage, type Listing } from '../../../lib/arc/vault-count'
@@ -38,7 +38,6 @@ import {
   addressUrl,
   arcChainFor,
   localTime,
-  networkName,
   networkWord,
   READ_FAILURE_TITLE,
   readFailureNext,
@@ -73,8 +72,12 @@ import {
   type PreparedTx,
   type TxStep,
 } from '../../../lib/arc/vault-write'
+import { Fold, Folds } from '../../site/Fold'
+import { RailSteps, type RailStep } from '../../site/RailSteps'
 import { Button } from '../../ui/button'
 import { Chip, CopyButton, Mono } from '../stellar/bits'
+import { INPUT, INPUT_MONO, LABEL, LINK, NOTE, SAY, WELL } from '../stellar/look'
+import { networkWords } from './words'
 import FailureNotice from './FailureNotice'
 import FundForm from './FundForm'
 import PreparedView from './PreparedView'
@@ -85,8 +88,9 @@ import type { ArcWalletState } from './useArcWallet'
 import { recordOf, useArcTx } from './useArcTx'
 import { useVaultCount } from './useVaultCount'
 
-const INPUT =
-  'mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60'
+const ABOUT = 'mt-2.5 max-w-[60ch] text-small text-foreground/75'
+const PLAIN = 'max-w-[70ch] text-small text-foreground/75'
+const SUB = 'text-sub font-semibold text-foreground'
 
 /** While a deploy has no hash, the address it should create is looked at this often. */
 const LOOK_MS = 15_000
@@ -97,23 +101,23 @@ const SENDING_NEXT =
   "Check your wallet's activity. If this page finds the vault at its address it carries on from there. If your wallet shows nothing was sent, use the start again button below."
 /** After a wallet failure at step 3 with the funding still open: "try again" could send the USDC twice. */
 const FUND_ASKED_NEXT =
-  "Do not send it again yet: your wallet may have sent it before it stopped. Check your wallet's activity, as the box above says. If the USDC left, this page sees it land and carries on."
+  "Do not send it again yet: your wallet may have sent it before it stopped. Check your wallet's activity, as the box above says. If the USDC left, this page sees it arrive and carries on."
 
 /** What the last look at a deploy's address found. Only an answer can say a vault is not there. */
 function lookedLine(l: { at: string; status: DeployBack['status']; why: string | null } | null): string {
   if (!l || l.status === 'ok') return ''
   const when = new Date(l.at).toLocaleTimeString()
   if (l.status === 'unreadable') return ` Last look at ${when}: the network did not answer, which says nothing about your vault. This page looks again by itself.`
-  if (l.status === 'mismatch') return ` Last look at ${when}: a contract is there, but it does not read back as asked${l.why ? ` (${l.why})` : ''}.`
+  if (l.status === 'mismatch') return ` Last look at ${when}: something is there, but it does not read back as you set it${l.why ? ` (${l.why})` : ''}.`
   return ` Last look at ${when}: no vault there yet.`
 }
 
-const STEPS: { key: string; label: string }[] = CONFIRMATIONS.map((c, i) => ({ key: String(i), label: `${i + 1}. ${c.title}` }))
+const STEPS: { key: string; label: string }[] = CONFIRMATIONS.map((c, i) => ({ key: String(i + 1), label: `${i + 1}. ${c.title}` }))
 
 /** Why nothing can be signed right now, and what to do. Shown wherever a step needs the wallet. */
 function WalletGap({ wrongAccount }: { wrongAccount?: boolean }) {
   return (
-    <p role="alert" className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground">
+    <p role="alert" className={NOTE.careful}>
       {wrongAccount ? WRONG_ACCOUNT : WALLET_GONE}
     </p>
   )
@@ -363,7 +367,7 @@ export default function DeployFlow({
       return
     }
     if (!usdc) {
-      setInvalid(`${chain.name} has no USDC in the registry.`)
+      setInvalid(`${chain.name} has no USDC we know.`)
       return
     }
     const bad =
@@ -398,19 +402,19 @@ export default function DeployFlow({
     }
     if (parsed.c === null || parsed.a === null || parsed.f === null) {
       setPrepared(null)
-      setInvalid('The amounts in the form are no longer valid. Check them, then review the deploy again.')
+      setInvalid('The amounts in the form are no longer valid. Check them, then review it again.')
       return
     }
     // The owner is the one the review showed. A wallet that changed account since then gets the
     // review again rather than a deploy for an owner nobody looked at.
     if (!sameAddress(account, review.from)) {
       setPrepared(null)
-      setInvalid(`Your wallet's account changed since the review (it was ${review.from}). Review the deploy again.`)
+      setInvalid(`Your wallet's account changed since the review (it was ${review.from}). Review it again.`)
       return
     }
     // One setup per browser: a second one is never started over an unfinished one (another tab's included).
     if (setup) {
-      setInvalid('This browser already holds a vault setup. Finish it, or forget it below, before deploying another vault.')
+      setInvalid('This browser already holds a vault setup. Finish it, or forget it below, before setting up another vault.')
       return
     }
     // Everything about the deploy comes from the review, its network above all: the page's
@@ -418,7 +422,7 @@ export default function DeployFlow({
     const on = review.chain
     const onUsdc = usdcOf(on)
     if (!onUsdc) {
-      setInvalid(`${on.name} has no USDC in the registry, so no vault is deployed there.`)
+      setInvalid(`${on.name} has no USDC we know, so no vault is set up there.`)
       return
     }
     setInvalid(null)
@@ -430,7 +434,7 @@ export default function DeployFlow({
         onStep('simulating')
         p = await prepareDeploy(on, input)
       }
-      if (p.nonce === undefined || !p.predicted) throw new TxStop({ code: 'refused', message: 'The prepared deploy has no predicted address. Nothing was sent; review it again.' })
+      if (p.nonce === undefined || !p.predicted) throw new TxStop({ code: 'refused', message: 'The address of the new vault could not be worked out. Nothing was sent; review it again.' })
       const now = new Date().toISOString()
       const base: SetupState = {
         v: 1,
@@ -521,200 +525,155 @@ export default function DeployFlow({
   const predicted = setup ? predictedVault(setup) : null
   const doubtedFund = fundingUnresolved(setup?.fundTx) ? setup?.fundTx : pageTx
 
-  return (
-    <section aria-label="Deploy a vault you own" className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">Deploy a vault you own</h2>
-          <p className="mt-1 max-w-2xl text-sm text-foreground/75">{WHAT_IS_A_VAULT}</p>
-        </div>
-        <Button size="sm" variant="outline" onClick={onClose}>
-          <ArrowLeft size={14} aria-hidden="true" /> Back to vaults
-        </Button>
-      </div>
-
-      <ol className="grid gap-1.5 sm:grid-cols-3" aria-label="Setup steps">
-        {STEPS.map((s, i) => (
-          <li
-            key={s.key}
-            className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
-              i < stepIndex ? 'border-ok/30 bg-ok/[0.06] text-foreground' : i === stepIndex ? 'border-accent bg-accent/[0.06] text-foreground' : 'border-border text-foreground/55'
-            }`}
-            aria-current={i === stepIndex ? 'step' : undefined}
-          >
-            {i < stepIndex && <CheckCircle2 size={12} className="mr-1 inline text-ok" aria-hidden="true" />}
-            {s.label}
-          </li>
-        ))}
-      </ol>
-
-      {setup && !setupChain && (
-        <p role="alert" className="rounded-xl border border-danger/25 bg-danger/[0.07] px-3 py-2 text-xs text-foreground">
-          The setup saved in this browser names the network "{setup.network}", which this page does not know. Forget it below to start again.
+  /** What stopped the last press, said at the stop it happened on and beside the button it is about. */
+  const stopped = (invalid || failure) && (
+    <>
+      {invalid && (
+        <p role="alert" className="max-w-[70ch] text-body font-medium text-danger">
+          {invalid}
         </p>
       )}
-
-      {!chain.testnet ? (
-        <p className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
-          <span className="font-semibold text-foreground">{networkName(chain)}: real USDC.</span> {REVIEW_LINE} Start small: the defaults are a 1
-          USDC daily limit and a 0.25 USDC largest payment on purpose.
-        </p>
-      ) : (
-        <p className="rounded-xl border border-border bg-background/60 px-3 py-2 text-xs text-foreground/75">
-          <span className="font-semibold text-foreground">{networkName(chain)}: a practice run.</span> It uses free test USDC, from
-          faucet.circle.com, so nothing here costs real money. A vault here is not an Arc Mainnet vault and does not count for anything. {REVIEW_LINE}
-        </p>
-      )}
-
-      {(step === 'form' || step === 'review') && (
-        <div className="grid gap-3 lg:grid-cols-2">
-          <div className="rounded-xl border border-border bg-background/60 p-4 text-xs text-foreground/80">
-            <h3 className="text-sm font-semibold text-foreground">Your wallet will ask you to confirm up to three transactions</h3>
-            <ol className="mt-2 space-y-2">
-              {CONFIRMATIONS.map((c, i) => (
-                <li key={c.title}>
-                  <span className="font-semibold text-foreground">
-                    {i + 1}. {c.title}.
-                  </span>{' '}
-                  {c.does} <span className="font-semibold text-foreground">{c.cost}</span>
-                </li>
-              ))}
-            </ol>
-            <p className="mt-2">{networkPrompt(walletChainName(chain), chain.chainId)}</p>
-            <p className="mt-2">{FEES_LINE}</p>
-          </div>
-          <div className="rounded-xl border border-border bg-background/60 p-4 text-xs text-foreground/80">
-            <h3 className="text-sm font-semibold text-foreground">Who holds which key</h3>
-            <p className="mt-2">
-              <span className="font-semibold text-foreground">You: </span>
-              {OWNER_KEY_LINE}
-            </p>
-            <p className="mt-2">
-              <span className="font-semibold text-foreground">Your agent: </span>
-              {AGENT_KEY_CAN} {AGENT_KEY_CANNOT} {AGENT_KEY_FEES}
-            </p>
-          </div>
+      {failure && (
+        <div ref={failureRef}>
+          <FailureNotice failure={failure} next={step === 'sending' ? SENDING_NEXT : step === 'fund' && setup?.fundIntent ? FUND_ASKED_NEXT : undefined} />
         </div>
       )}
-
-      {ownerMismatch && setup && (
-        <p role="alert" className="rounded-xl border border-danger/25 bg-danger/[0.07] px-3 py-2 text-xs text-foreground">
-          This setup belongs to <Mono>{setup.owner}</Mono>, but your wallet is on <Mono>{account}</Mono>. Pick the owner account in your wallet
-          to continue; if your wallet will not switch here, press {USE_ANOTHER_ACCOUNT} at the top of this page. Nothing is sent from any other account.
+    </>
+  )
+  /** The stop's own line, what it holds, and what went wrong there if anything did. */
+  const stop = (i: number, holds: ReactNode) => (
+    <div className="space-y-5">
+      {i >= stepIndex && i < CONFIRMATIONS.length && (
+        <p className="max-w-[62ch] text-body text-foreground/80">
+          {CONFIRMATIONS[i].does} <span className="font-medium text-foreground">{CONFIRMATIONS[i].cost}</span>
         </p>
       )}
+      {holds}
+      {i === stepIndex && stopped}
+    </div>
+  )
+  const stateOf = (i: number) => (i < stepIndex ? 'done' : i === stepIndex ? 'now' : 'next') as RailStep['state']
 
+  const first = (
+    <>
       {/* Step 1: the form, then the review. */}
       {step === 'form' && (
-        <form onSubmit={submitReview} className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label htmlFor="deploy-network" className="text-[11px] font-semibold text-foreground/65">
-              Network
-            </label>
-            <select
-              id="deploy-network"
-              value={chain.caip2}
-              onChange={(e) => onChainChange(e.target.value)}
-              disabled={busy !== null}
-              className={INPUT}
-            >
-              {ARC_CHAINS.map((c) => (
-                <option key={c.caip2} value={c.caip2}>
-                  {c.testnet ? 'Arc testnet: free test USDC, for a practice run' : 'Arc Mainnet: real USDC (the default)'}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="sm:col-span-2">
-            <div className="text-[11px] font-semibold text-foreground/65">Owner</div>
-            <div className="mt-1 text-sm text-foreground">
+        <form onSubmit={submitReview}>
+          <div className="divide-y divide-foreground/10 border-y border-foreground/10">
+            <Setting id="deploy-network" label="Network" about={chain.testnet ? 'A practice run with free test USDC.' : 'Real USDC. To practise first, choose test money.'}>
+              <select
+                id="deploy-network"
+                value={chain.caip2}
+                onChange={(e) => onChainChange(e.target.value)}
+                disabled={busy !== null}
+                className={INPUT}
+              >
+                {ARC_CHAINS.map((c) => (
+                  <option key={c.caip2} value={c.caip2}>
+                    {c.testnet ? 'Arc, test money: free, for a practice run' : 'Arc, real money (the default)'}
+                  </option>
+                ))}
+              </select>
+            </Setting>
+            <div className="py-6">
+              <div className={LABEL}>Owner</div>
               {account ? (
                 <>
-                  <Mono>{account}</Mono> <span className="text-xs text-foreground/60">(your connected account: the only one that can freeze the vault, change its limits, take USDC out or replace the agent key. {WRONG_OWNER_WAY_OUT})</span>
+                  <div className="mt-1.5">
+                    <Mono>{account}</Mono>
+                  </div>
+                  <p className={ABOUT}>
+                    Your connected account: the only one that can freeze the vault, change its limits, take USDC out or replace the agent key.{' '}
+                    {WRONG_OWNER_WAY_OUT}
+                  </p>
                 </>
               ) : (
-                <span className="text-foreground/70">Connect your wallet at the top of this page. The account you connect becomes the owner.</span>
+                <p className="mt-1.5 max-w-[60ch] text-body text-foreground/80">
+                  Connect your wallet at the top of this page. The account you connect becomes the owner.
+                </p>
               )}
             </div>
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="deploy-operator" className="text-[11px] font-semibold text-foreground/65">
-              Agent key address (the contract calls it the operator)
-            </label>
-            <input
-              id="deploy-operator"
-              type="text"
-              spellCheck={false}
-              autoComplete="off"
-              value={operator}
-              onChange={(e) => setOperator(e.target.value)}
-              placeholder="0x... (paste the agent's address; it must not be your owner account)"
-              className={`${INPUT} font-mono text-xs`}
-            />
-            <p className="mt-1 text-[11px] text-foreground/60">Get this from whoever runs your agent. It is an address, not a secret. Never paste a private key here.</p>
-          </div>
-          <div>
-            <label htmlFor="deploy-cap" className="text-[11px] font-semibold text-foreground/65">
-              Daily limit (USDC, above 0)
-            </label>
-            <input id="deploy-cap" inputMode="decimal" value={cap} onChange={(e) => setCap(e.target.value)} className={INPUT} />
-            <p className="mt-1 text-[11px] text-foreground/60">The most the agent can spend in one UTC day. It applies again every day, so it is not a total. The day resets at 00:00 UTC. {DAILY_LIMIT_TWICE} {OWNER_PAYMENT_COUNTS}</p>
-          </div>
-          <div>
-            <label htmlFor="deploy-ceiling" className="text-[11px] font-semibold text-foreground/65">
-              Largest single payment (USDC, above 0)
-            </label>
-            <input id="deploy-ceiling" inputMode="decimal" value={ceiling} onChange={(e) => setCeiling(e.target.value)} className={INPUT} />
-            <p className="mt-1 text-[11px] text-foreground/60">The contract refuses any agent payment above this. Your agent can ask you to approve more on the vault's page, or you can withdraw to that address yourself.</p>
-          </div>
-          <div>
-            <label htmlFor="deploy-session" className="text-[11px] font-semibold text-foreground/65">
-              The agent's key ends after (counted from step 2)
-            </label>
-            <select id="deploy-session" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className={INPUT}>
-              {SESSION_CHOICES.map((c) => (
-                <option key={c.seconds} value={c.seconds}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <p className="mt-1 text-[11px] text-foreground/60">You can extend it or end it early later, from the vault's page.</p>
-          </div>
-          <div>
-            <label htmlFor="deploy-funding" className="text-[11px] font-semibold text-foreground/65">
-              USDC to put in at step 3 (0 to add it later)
-            </label>
-            <input id="deploy-funding" inputMode="decimal" value={funding} onChange={(e) => setFunding(e.target.value)} className={INPUT} />
-            <p className="mt-1 text-[11px] text-foreground/60">Only you can take it back out. Your agent can spend it within your limits.</p>
+            <div className="py-6">
+              <label htmlFor="deploy-operator" className={LABEL}>
+                Address of your agent's key
+              </label>
+              <input
+                id="deploy-operator"
+                type="text"
+                spellCheck={false}
+                autoComplete="off"
+                value={operator}
+                onChange={(e) => setOperator(e.target.value)}
+                placeholder="0x..."
+                aria-describedby="deploy-operator-about"
+                className={INPUT_MONO}
+              />
+              <p id="deploy-operator-about" className={ABOUT}>
+                Get this from whoever runs your agent. It is an address, not a secret, and it must not be your owner account. Never paste a private key here.
+              </p>
+            </div>
+            <Setting
+              id="deploy-cap"
+              label="Daily limit (USDC, above 0)"
+              about={
+                <>
+                  The most the agent can spend in one UTC day. It applies again every day, so it is not a total. The day resets at 00:00 UTC. {DAILY_LIMIT_TWICE}{' '}
+                  {OWNER_PAYMENT_COUNTS}
+                </>
+              }
+            >
+              <input id="deploy-cap" inputMode="decimal" autoComplete="off" value={cap} onChange={(e) => setCap(e.target.value)} aria-describedby="deploy-cap-about" className={INPUT} />
+            </Setting>
+            <Setting
+              id="deploy-ceiling"
+              label="Largest single payment (USDC, above 0)"
+              about="The vault refuses any payment by the agent above this. Your agent can ask you to approve more on the vault's page, or you can withdraw to that address yourself."
+            >
+              <input id="deploy-ceiling" inputMode="decimal" autoComplete="off" value={ceiling} onChange={(e) => setCeiling(e.target.value)} aria-describedby="deploy-ceiling-about" className={INPUT} />
+            </Setting>
+            <Setting id="deploy-session" label="The agent's key ends after (counted from step 2)" about="You can extend it or end it early later, from the vault's page.">
+              <select id="deploy-session" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} aria-describedby="deploy-session-about" className={INPUT}>
+                {SESSION_CHOICES.map((c) => (
+                  <option key={c.seconds} value={c.seconds}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </Setting>
+            <Setting id="deploy-funding" label="USDC to put in at step 3 (0 to add it later)" about="Only you can take it back out. Your agent can spend it within your limits.">
+              <input id="deploy-funding" inputMode="decimal" autoComplete="off" value={funding} onChange={(e) => setFunding(e.target.value)} aria-describedby="deploy-funding-about" className={INPUT} />
+            </Setting>
           </div>
           {parsed.c !== null && parsed.a !== null && parsed.c > 0n && parsed.a > 0n && capsWarning(parsed.c, parsed.a) && (
-            <p className="text-xs text-foreground/75 sm:col-span-2">{capsWarning(parsed.c, parsed.a)}</p>
+            <p className={`mt-5 ${NOTE.careful}`}>{capsWarning(parsed.c, parsed.a)}</p>
           )}
           {parsed.f !== null && aboveSoftWarn(parsed.f, decimals) && (
-            <p className="text-xs font-semibold text-warn sm:col-span-2">
+            <p className={`mt-5 font-medium ${NOTE.careful}`}>
               More than 10 USDC. The limits cap what the agent can spend per day, not what the vault holds. Put in only what you are ready to
-              lose to a bug in a contract with no outside audit.
+              lose to a bug in a vault with no outside audit.
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <Button type="submit" size="sm" disabled={busy !== null}>
-              {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-              {label ?? 'Review the deploy'}
+          <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Button type="submit" size="lg" disabled={busy !== null}>
+              {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+              {label ?? 'Check it first, free'}
             </Button>
-            <span className="text-xs text-foreground/60">This does a free practice run of the deploy and checks you have enough USDC for the fees. Nothing is signed or sent.</span>
+            <span className="max-w-[46ch] text-small text-foreground/75">
+              A free practice run. It also checks you have enough USDC for the fees. Nothing is signed or sent.
+            </span>
           </div>
         </form>
       )}
 
       {step === 'review' && review && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <PreparedView p={review} decimals={decimals} title="Review: create your vault (confirmation 1 of 3)" />
-          <div className="rounded-xl border border-border bg-background/60 p-4 text-xs text-foreground/80">
-            <div className="font-semibold text-foreground">Then, once your vault exists:</div>
-            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          <div className={`${WELL} text-body text-foreground/80`}>
+            <h4 className={SUB}>Then, once your vault exists</h4>
+            <ul className="mt-2 list-disc space-y-2 pl-5">
               <li>
                 Confirmation 2: the agent's key ends about {SESSION_CHOICES.find((c) => c.seconds === seconds)?.label ?? `${seconds} seconds`} after your wallet asks for this step.
-                Until it lands, the agent's key has no time bound, and the page says so.
+                Until it goes through, the agent's key has no end date, and the page says so.
               </li>
               <li>
                 Confirmation 3: {parsed.f && parsed.f > 0n ? `${formatUnitsExact(parsed.f, decimals)} USDC goes from your account into the vault.` : 'none, because you chose to add USDC later.'}
@@ -725,23 +684,28 @@ export default function DeployFlow({
               </li>
             </ul>
           </div>
+          <div className={WELL}>
+            <h4 className={SUB}>Who holds which key</h4>
+            <div className="mt-3">
+              <Keys />
+            </div>
+          </div>
           {walletGone && <WalletGap />}
-          {!walletGone && wallet.chainId !== chain.chainId && <p className="text-xs text-foreground/80">{networkPrompt(walletChainName(chain), chain.chainId)}</p>}
+          {!walletGone && wallet.chainId !== chain.chainId && <p className={PLAIN}>{networkPrompt(walletChainName(chain), chain.chainId)}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={confirmDeploy} disabled={busy !== null || ownerMismatch || walletGone}>
-              {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-              {label ?? 'Deploy from my wallet'}
+            <Button onClick={confirmDeploy} disabled={busy !== null || ownerMismatch || walletGone}>
+              {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+              {label ?? 'Create it from my wallet'}
             </Button>
             <Button
-              size="sm"
-              variant="outline"
+              variant="ghost"
               onClick={() => {
                 setPrepared(null)
                 setFailure(null)
               }}
               disabled={busy !== null}
             >
-              <ArrowLeft size={14} aria-hidden="true" /> Edit
+              <ArrowLeft size={16} aria-hidden="true" /> Edit
             </Button>
           </div>
         </div>
@@ -749,21 +713,21 @@ export default function DeployFlow({
 
       {/* Step 1, handed to the wallet with no hash back yet. */}
       {step === 'sending' && setup?.intent && (
-        <div role="status" className="rounded-2xl border border-warn/30 bg-warn/10 p-4 text-sm text-foreground">
+        <div role="status" className={NOTE.careful}>
           {busy === 'deploy' ? (
             <>
               <div className="flex items-center gap-2 font-semibold">
-                <Loader2 size={14} className="animate-spin" aria-hidden="true" /> Waiting for you to confirm in your wallet.
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" /> Waiting for you to confirm in your wallet.
               </div>
               {walletSlow && (
                 <>
-                  <div className="mt-1 text-xs text-foreground/80">
+                  <div className="mt-1 text-small text-foreground/80">
                     A phone wallet can send it and never tell this page. This page looks for your vault at <Mono>{setup.intent.predicted}</Mono> every{' '}
                     {LOOK_MS / 1000} seconds and carries on when it is there. Reloading this page is safe: the setup is kept in this browser.
                     {lookedLine(looked)}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Button size="sm" variant="outline" onClick={() => void lookForVault()}>
+                    <Button variant="secondary" onClick={() => void lookForVault()}>
                       Look again now
                     </Button>
                   </div>
@@ -773,22 +737,21 @@ export default function DeployFlow({
           ) : (
             <>
               <div className="font-semibold">Your wallet was asked to create this vault, and this page has not heard back.</div>
-              <div className="mt-1 text-xs text-foreground/80">
+              <div className="mt-1 text-small text-foreground/80">
                 If your wallet sent it (a phone wallet can approve after this tab closed), the vault appears at <Mono>{setup.intent.predicted}</Mono>,
-                the address your account's next transaction creates, and this page picks it up from there. It looks every {LOOK_MS / 1000} seconds.
+                and this page picks it up from there. It looks every {LOOK_MS / 1000} seconds.
                 {lookedLine(looked)}
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="outline" onClick={() => void lookForVault()}>
+                <Button variant="secondary" onClick={() => void lookForVault()}>
                   Look again now
                 </Button>
-                <Button size="sm" variant="outline" onClick={forget}>
+                <Button variant="secondary" onClick={forget}>
                   My wallet shows nothing was sent: start again
                 </Button>
               </div>
-              <div className="mt-2 text-xs text-foreground/70">
-                Use that only if your wallet's activity shows no such transaction, pending included. One still in its queue can land later and create a vault
-                whose key has no time bound.
+              <div className="mt-2 text-small text-foreground/75">
+                Use that only if your wallet's activity does not show it, not even as waiting. One still waiting can go through later and create a vault whose key has no end date.
               </div>
             </>
           )}
@@ -800,85 +763,88 @@ export default function DeployFlow({
         <TxReceipt record={setup.deploy} onUpdate={(r) => updateRecord('deploy', r)} onSettled={(r) => onFinal('deploy', r)} />
       )}
       {step === 'deploy-failed' && setup?.deploy && created && (
-        <div className="space-y-2">
+        <div className="space-y-4">
           {snapshot && sameAddress(snapshot.address, created) && snapshot.sessionKeyExpiry !== 0n ? (
-            <p className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
-              <span className="font-semibold text-foreground">A contract came out of this deploy, and it reads a session key expiry.</span> Contract{' '}
-              <Mono>{created}</Mono>. It could not be confirmed as what this setup asked, so the setup stops here. Its page shows what it really is.
+            <p className={NOTE.careful}>
+              <span className="font-semibold text-foreground">This step created something, and its agent key has an end date.</span> It is at{' '} <Mono>{created}</Mono>. It could not be confirmed as what this setup asked, so the setup stops here. Its page shows what it really is.
             </p>
           ) : (
-            <div role="alert" className="rounded-2xl border border-danger/30 bg-danger/[0.08] p-4 text-sm">
+            <div role="alert" className={NOTE.stop}>
               <div className="flex items-start gap-2">
-                <ShieldAlert size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+                <ShieldAlert size={20} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
                 <div className="min-w-0">
-                  <div className="font-semibold text-foreground">A contract came out of this deploy, and its agent key has no time bound yet.</div>
+                  <div className="font-semibold text-foreground">This step created something, and its agent key has no end date yet.</div>
                   <div className="mt-1 text-foreground/80">
-                    Contract <Mono>{created}</Mono>. It could not be confirmed as what this setup asked, so the setup stops here and funds nothing. Its
-                    page shows what it really is: if it runs this page's build and you own it, set an expiry there, and send it no USDC before you
-                    have looked.
+                    It is at <Mono>{created}</Mono>. It could not be confirmed as what this setup asked, so the setup stops here and puts no money in. Its page shows what it really is: if it is this page's vault and you own it, set an end date there, and send it no USDC before you have looked.
                   </div>
-                  {snapshotNote && <div className="mt-1 text-xs text-foreground/70">{snapshotNote}</div>}
+                  {snapshotNote && <div className="mt-1 text-small text-foreground/75">{snapshotNote}</div>}
                 </div>
               </div>
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => onOpenVault(setup.network, created)}>
+            <Button onClick={() => onOpenVault(setup.network, created)}>
               Open its vault page
             </Button>
-            <Button size="sm" variant="outline" onClick={forget}>
+            <Button variant="secondary" onClick={forget}>
               Forget this setup
             </Button>
           </div>
-          <p className="text-[11px] text-foreground/55">Forgetting the setup leaves the contract on chain, and this browser stops warning about it.</p>
+          <p className={PLAIN}>Forgetting the setup does not remove what was created, and this browser stops warning about it.</p>
         </div>
       )}
       {step === 'deploy-failed' && setup?.deploy && !created && (
-        <div className="space-y-2">
+        <div className="space-y-4">
           {ended?.kind === 'untracked' ? (
-            <p className="text-xs text-foreground/80">
-              This page stopped tracking the deploy without seeing a receipt. If it lands later, it creates a vault
+            <p className={PLAIN}>
+              This page stopped tracking this step without seeing a receipt. If it goes through later, it creates a vault
               {predicted ? (
                 <>
                   {' '}
                   at <Mono>{predicted}</Mono>
                 </>
               ) : null}{' '}
-              whose agent key has no time bound until you set one. While this view is open it looks there every {LOOK_MS / 1000} seconds, and
-              picks the vault up at step 2 if it appears. Look at that address before you deploy again.
+              whose agent key has no end date until you set one. While this view is open it looks there every {LOOK_MS / 1000} seconds, and
+              picks the vault up at step 2 if it appears. Look at that address before you start again.
             </p>
           ) : ended?.kind === 'replaced' ? (
-            <p className="text-xs text-foreground/80">
-              This transaction can no longer land, and no vault that reads back as asked came from it. This page cannot tell what replaced it:
-              check your wallet's activity before you deploy again.
+            <p className={PLAIN}>
+              This step can no longer go through, and no vault that reads back as you set it came from it. This page cannot tell what replaced it: check your wallet's activity before you start again.
             </p>
           ) : (
-            <p className="text-xs text-foreground/75">No vault came out of this deploy, so there is nothing to bound or fund. Start again when ready.</p>
+            <p className={PLAIN}>No vault was created, so there is nothing to protect or to put money in. Start again when ready.</p>
           )}
           <div className="flex flex-wrap items-center gap-2">
             {(ended?.kind === 'untracked' || ended?.kind === 'replaced') && predicted && (
-              <Button size="sm" variant="outline" onClick={() => onOpenVault(setup.network, predicted)}>
+              <Button variant="secondary" onClick={() => onOpenVault(setup.network, predicted)}>
                 Look at that address
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={forget}>
+            <Button variant="secondary" onClick={forget}>
               Start again
             </Button>
           </div>
         </div>
       )}
 
+      {setup?.vault && setup.deploy && (step === 'expiry' || step === 'expiry-pending') && (
+        <TxReceipt record={setup.deploy} onUpdate={(r) => updateRecord('deploy', r)} />
+      )}
+    </>
+  )
+
+  const second = (
+    <>
       {/* Step 2. The loud part: the vault exists and its key has no time bound until this lands. */}
       {setup?.vault && (step === 'expiry' || step === 'expiry-pending') && (
-        <div className="space-y-3">
-          {setup.deploy && <TxReceipt record={setup.deploy} onUpdate={(r) => updateRecord('deploy', r)} />}
-          <div role="alert" className="rounded-2xl border border-danger/30 bg-danger/[0.08] p-4 text-sm">
+        <div className="space-y-4">
+          <div role="alert" className={NOTE.stop}>
             <div className="flex items-start gap-2">
-              <ShieldAlert size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
+              <ShieldAlert size={20} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
               <div className="min-w-0">
-                <div className="font-semibold text-foreground">Your vault exists, but its agent key has no time bound yet.</div>
+                <div className="font-semibold text-foreground">Your vault exists, but its agent key has no end date yet.</div>
                 <div className="mt-1 text-foreground/80">
-                  Vault <Mono>{setup.vault}</Mono>. Until confirmation 2 lands, the agent's key can pay within your limits with no end date. Set the
+                  Vault <Mono>{setup.vault}</Mono>. Until confirmation 2 goes through, the agent's key can pay within your limits with no end date. Set the
                   end date now. No USDC goes in before it. This moves no USDC and costs {CALL_FEE_ABOUT} in network fees. {COUNTS_ONCE_END_DATE}
                 </div>
               </div>
@@ -888,46 +854,52 @@ export default function DeployFlow({
             <TxReceipt record={setup.expiryTx} onUpdate={(r) => updateRecord('expiryTx', r)} onSettled={(r) => onFinal('expiryTx', r)} />
           )}
           {step === 'expiry-pending' && (
-            <p className="text-xs text-foreground/65">
-              The vault is read again every {REREAD_MS / 1000} seconds as well: once its expiry reads set, this step is done, whatever the receipt
+            <p className={PLAIN}>
+              The vault is read again every {REREAD_MS / 1000} seconds as well: once it shows an end date, this step is done, whatever the receipt
               above says.
             </p>
           )}
           {step === 'expiry' && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={setExpiry} disabled={busy !== null || !liveVault || ownerMismatch || walletGone}>
-                {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+              <Button onClick={setExpiry} disabled={busy !== null || !liveVault || ownerMismatch || walletGone}>
+                {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
                 {label ??
                   `Set it now: valid for ${SESSION_CHOICES.find((c) => c.seconds === setup.sessionSeconds)?.label ?? `${setup.sessionSeconds} seconds`}`}
               </Button>
-              {!liveVault && <span className="text-xs text-foreground/60">{snapshotNote ?? 'Reading the new vault back...'}</span>}
+              {!liveVault && <span className={PLAIN}>{snapshotNote ?? 'Reading the new vault back...'}</span>}
               {!liveVault && (
-                <Button size="sm" variant="outline" onClick={() => void readBack()}>
+                <Button variant="secondary" onClick={() => void readBack()}>
                   Read again
                 </Button>
               )}
               {busy === 'expiry' && walletSlow && (
-                <p className="w-full text-xs text-foreground/80">
-                  Your wallet has not answered. A phone wallet can send it and never tell this page. This page reads the vault every {REREAD_MS / 1000} seconds and carries on once
-                  the end date reads set. Reloading this page is safe: the setup is kept in this browser.
-                </p>
+                <div className="basis-full"><p className={PLAIN}>
+                  Your wallet has not answered. A phone wallet can send it and never tell this page. This page reads the vault every {REREAD_MS / 1000} seconds and carries on once it shows an end date. Reloading this page is safe: the setup is kept in this browser.
+                </p></div>
               )}
               {(walletGone || ownerMismatch) && <div className="w-full"><WalletGap wrongAccount={!walletGone} /></div>}
-              <p className="w-full text-[11px] text-foreground/60">{WALLET_MAY_REPRICE}</p>
+              <div className="basis-full"><p className={PLAIN}>{WALLET_MAY_REPRICE}</p></div>
             </div>
           )}
         </div>
       )}
 
+      {setup?.vault && setup.expiryTx && (step === 'fund' || step === 'fund-pending') && (
+        <TxReceipt record={setup.expiryTx} onUpdate={(r) => updateRecord('expiryTx', r)} />
+      )}
+    </>
+  )
+
+  const third = (
+    <>
       {/* Step 3. */}
       {setup?.vault && (step === 'fund' || step === 'fund-pending') && (
-        <div className="space-y-3">
-          {setup.expiryTx && <TxReceipt record={setup.expiryTx} onUpdate={(r) => updateRecord('expiryTx', r)} />}
+        <div className="space-y-4">
           {setup.fundTx && (
             <TxReceipt record={setup.fundTx} onUpdate={(r) => updateRecord('fundTx', r)} onSettled={(r) => onFinal('fundTx', r)} />
           )}
           {step === 'fund-pending' && (
-            <p className="text-xs text-foreground/65">
+            <p className={PLAIN}>
               The vault is read again every {REREAD_MS / 1000} seconds as well: once its balance holds the funding, this step is done, whatever
               the receipt above says.
             </p>
@@ -943,27 +915,26 @@ export default function DeployFlow({
             />
           )}
           {step === 'fund' && liveVault && (
-            <p className="text-xs text-foreground/70">
+            <p className={PLAIN}>
               The vault holds {formatUnitsExact(liveVault.balance, decimals)} USDC, read at {localTime(liveVault.readAt)}. This page reads it again every {REREAD_MS / 1000} seconds.
               {snapshotNote && ` The last read failed: ${snapshotNote} Nothing new can be sent until a read comes back.`}
             </p>
           )}
           {step === 'fund' && fundingInDoubt(setup, pageTx) && !fundAsking && !refundConfirmed && (
-            <div role="alert" className="rounded-xl border border-warn/30 bg-warn/10 p-4 text-xs text-foreground/85">
+            <div role="alert" className={NOTE.careful}>
               <div className="font-semibold text-foreground">
                 {setup.fundIntent ? 'Your wallet was asked to send USDC, and this page never heard back.' : 'This page does not know what happened to the first USDC transfer.'}
               </div>
               <div className="mt-1">
                 {setup.fundIntent
-                  ? `It may have sent ${formatUnitsExact(setup.fundIntent.amount, decimals)} USDC: if it did, this page sees it land in the vault and carries on.`
+                  ? `It may have sent ${formatUnitsExact(setup.fundIntent.amount, decimals)} USDC: if it did, this page sees it arrive in the vault and carries on.`
                   : doubtedFund?.outcome === 'replaced' || doubtedFund?.likelyReplaced
-                    ? 'Your wallet appears to have sent another transaction in its place: if that was a speed-up, the USDC may already be in the vault.'
-                    : 'You stopped tracking it with no receipt seen: it may still land.'}{' '}
+                    ? 'Your wallet appears to have sent another one in its place: if that was a speed-up, the USDC may already be in the vault.'
+                    : 'You stopped tracking it with no receipt seen: it may still go through.'}{' '}
                 Check your wallet's activity before sending USDC again.
               </div>
               <Button
-                size="sm"
-                variant="outline"
+                variant="secondary"
                 className="mt-2"
                 onClick={() => {
                   patch((s) => ({ ...s, fundIntent: undefined }))
@@ -976,15 +947,15 @@ export default function DeployFlow({
             </div>
           )}
           {step === 'fund' && liveVault && liveVault.balance > 0n && (
-            <p role="status" className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-xs text-foreground/85">
+            <p role="status" className={NOTE.careful}>
               The vault already holds {formatUnitsExact(liveVault.balance, decimals)} USDC, less than the {formatUnitsExact(setup.funding, decimals)} USDC you
               planned. Check your wallet's activity before you send more.
             </p>
           )}
           {step === 'fund' && liveVault && provider && account && !ownerMismatch && (!fundingInDoubt(setup, pageTx) || fundAsking || refundConfirmed) && (
-            <div className="rounded-xl border border-border bg-background/60 p-4">
-              <h3 className="text-sm font-semibold text-foreground">Confirmation 3 of 3: put USDC in the vault</h3>
-              <p className="mt-1 text-xs text-foreground/70">
+            <div className={WELL}>
+              <h4 className={SUB}>Confirmation 3 of 3: put USDC in the vault</h4>
+              <p className="mt-1.5 max-w-[70ch] text-small text-foreground/75">
                 This sends USDC from your account to <Mono>{setup.vault}</Mono>, plus a network fee of {CALL_FEE_ABOUT}. The agent's key has an end
                 date now. {FUND_RISK} {REVIEW_LINE}
               </p>
@@ -1022,16 +993,16 @@ export default function DeployFlow({
             </div>
           )}
           {step === 'fund' && fundAsking && walletSlow && (
-            <p className="text-xs text-foreground/80">
+            <p className={PLAIN}>
               Your wallet has not answered. A phone wallet can send it and never tell this page. This page reads the vault every {REREAD_MS / 1000} seconds and carries on once the USDC
               is there. Reloading this page is safe: the setup is kept in this browser, and it remembers your wallet was asked.
             </p>
           )}
           {step === 'fund' && (walletGone || ownerMismatch) && <WalletGap wrongAccount={!walletGone} />}
           {step === 'fund' && !liveVault && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-foreground/60">
+            <div className="flex flex-wrap items-center gap-2 text-small text-foreground/75">
               {snapshotNote ?? 'Reading the vault back...'}
-              <Button size="sm" variant="outline" onClick={() => void readBack()}>
+              <Button variant="secondary" onClick={() => void readBack()}>
                 Read again
               </Button>
             </div>
@@ -1042,7 +1013,7 @@ export default function DeployFlow({
             <button
               type="button"
               onClick={() => patch((s) => ({ ...s, fundSkipped: true }))}
-              className="text-xs font-semibold text-accent underline underline-offset-2"
+              className={`${LINK} min-h-11 text-left text-small`}
             >
               Skip this for now: add USDC later from the vault's page
             </button>
@@ -1050,104 +1021,194 @@ export default function DeployFlow({
         </div>
       )}
 
-      {setup?.vault && step === 'done' && (
-        <div className="space-y-3">
-          {setup.fundTx && <TxReceipt record={setup.fundTx} onUpdate={(r) => updateRecord('fundTx', r)} />}
-          <div className="rounded-2xl border border-ok/30 bg-ok/[0.06] p-4 text-sm">
-            <div className="font-semibold text-foreground">Your vault is set up.</div>
-            <div className="mt-1 text-foreground/80">
-              <Mono>{setup.vault}</Mono> on {networkName(chain)}, owned by <Mono>{setup.owner}</Mono>
-              {liveVault ? (
-                <>
-                  , agent key {expiryReadBehind ? 'with its end date still being read' : liveVault.sessionKeyExpiry === 0n ? <Chip tone="danger">no time bound</Chip> : 'with an end date'}
-                  {fundedReadBehind ? ', its balance still being read.' : `, balance ${formatUnitsExact(liveVault.balance, decimals)} USDC.`}
-                </>
-              ) : (
-                '.'
-              )}
-              {setup.fundSkipped && ' You skipped putting USDC in: send it to the vault from its page when ready.'}
-            </div>
-            {setup.deploy?.outcome === 'settled' ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-foreground/75">
-                <span className="font-semibold text-foreground/60">Created by transaction:</span>
-                <Mono>{setup.deploy.hash}</Mono>
-                <CopyButton text={setup.deploy.hash} label="Copy hash" />
-              </div>
-            ) : (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-foreground/75">
-                {NO_HASH_LINE}
-                {addressUrl(chain, setup.vault) && (
-                  <a href={addressUrl(chain, setup.vault) as string} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline underline-offset-2">
-                    Open its explorer page
-                  </a>
-                )}
-              </div>
-            )}
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-foreground/75">
-              {SAVE_LINK_LINE}
-              <CopyButton text={`${window.location.origin}${window.location.pathname}?network=${encodeURIComponent(setup.network)}&contract=${setup.vault}`} label="Copy link" />
-            </div>
-            <div className="mt-2 text-foreground/80">{GIVE_THE_AGENT}</div>
-            <div className="mt-1 text-foreground/80">{AFTER_SETUP}</div>
-            <VaultCountNotice testnet={chain.testnet} networkName={networkName(chain)} count={vaultCount.count} onRetry={vaultCount.retry} endDate={endDateFromRead(liveVault, expiryReadBehind)} />
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => onOpenVault(setup.network, setup.vault as string)}>
-                Open the vault
-              </Button>
-              <Button size="sm" variant="outline" onClick={forget}>
-                Set up another vault
-              </Button>
-            </div>
-          </div>
+      {setup?.vault && setup.fundTx && step === 'done' && (
+        <TxReceipt record={setup.fundTx} onUpdate={(r) => updateRecord('fundTx', r)} />
+      )}
+    </>
+  )
+
+  const setUp = 'Your vault is set up.'
+  const last = setup?.vault && step === 'done' && (
+    <>
+      <p className={SAY}>
+        <Mono>{setup.vault}</Mono> on {networkWords(chain)}, owned by <Mono>{setup.owner}</Mono>
+        {liveVault ? (
+          <>
+            , agent key {expiryReadBehind ? 'with its end date still being read' : liveVault.sessionKeyExpiry === 0n ? <Chip tone="danger">no end date</Chip> : 'with an end date'}
+            {fundedReadBehind ? ', its balance still being read.' : `, balance ${formatUnitsExact(liveVault.balance, decimals)} USDC.`}
+          </>
+        ) : (
+          '.'
+        )}
+        {setup.fundSkipped && ' You skipped putting USDC in: send it to the vault from its page when ready.'}
+      </p>
+      {setup.deploy?.outcome === 'settled' ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-foreground/80">
+          <span>Receipt number</span>
+          <Mono>{setup.deploy.hash}</Mono>
+          <CopyButton text={setup.deploy.hash} label="Copy number" />
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-foreground/80">
+          {NO_HASH_LINE}
+          {addressUrl(chain, setup.vault) && (
+            <a href={addressUrl(chain, setup.vault) as string} target="_blank" rel="noopener noreferrer" className={LINK}>
+              Open its public record
+            </a>
+          )}
         </div>
       )}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-foreground/80">
+        {SAVE_LINK_LINE}
+        <CopyButton text={`${window.location.origin}${window.location.pathname}?network=${encodeURIComponent(setup.network)}&contract=${setup.vault}`} label="Copy link" />
+      </div>
+      <p className={SAY}>{GIVE_THE_AGENT}</p>
+      <p className={SAY}>{AFTER_SETUP}</p>
+      <VaultCountNotice testnet={chain.testnet} count={vaultCount.count} onRetry={vaultCount.retry} endDate={endDateFromRead(liveVault, expiryReadBehind)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => onOpenVault(setup.network, setup.vault as string)}>
+          Open the vault
+        </Button>
+        <Button variant="secondary" onClick={forget}>
+          Set up another vault
+        </Button>
+      </div>
+    </>
+  )
 
-      {invalid && (
-        <p role="alert" className="text-xs font-semibold text-danger">
-          {invalid}
+  const steps: RailStep[] = [first, second, third].map((holds, i) => ({
+    id: `deploy-step-${STEPS[i].key}`,
+    title: STEPS[i].label,
+    state: stateOf(i),
+    children: stop(i, holds),
+  }))
+  if (step === 'done') steps.push({ id: 'deploy-done', title: setUp, state: 'now', children: stop(3, last) })
+
+  return (
+    <section aria-label="Set up a vault you own" className="space-y-7">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 className="text-title font-semibold">Set up a vault you own</h2>
+            {chain.testnet ? <Chip tone="muted">Test money</Chip> : <Chip tone="warn">Real money</Chip>}
+          </div>
+          <p className="mt-2 max-w-[62ch] text-body text-foreground/80">{WHAT_IS_A_VAULT}</p>
+        </div>
+        <Button variant="secondary" onClick={onClose}>
+          <ArrowLeft size={16} aria-hidden="true" /> Back to vaults
+        </Button>
+      </div>
+
+      {setup && !setupChain && (
+        <p role="alert" className={NOTE.stop}>
+          The setup saved in this browser names the network "{setup.network}", which this page does not know. Forget it below to start again.
         </p>
       )}
-      {failure && (
-        <div ref={failureRef}>
-          <FailureNotice failure={failure} next={step === 'sending' ? SENDING_NEXT : step === 'fund' && setup?.fundIntent ? FUND_ASKED_NEXT : undefined} />
-        </div>
+
+      {!chain.testnet ? (
+        <p className={NOTE.careful}>
+          <span className="font-semibold">Real money.</span> {REVIEW_LINE} Start small: the defaults are a 1
+          USDC daily limit and a 0.25 USDC largest payment on purpose.
+        </p>
+      ) : (
+        <p className={NOTE.plain}>
+          <span className="font-semibold">A practice run.</span> It uses free test USDC, from
+          faucet.circle.com, so nothing here costs real money. A vault here holds no real money and does not count for anything. {REVIEW_LINE}
+        </p>
       )}
 
-      <details className="rounded-xl border border-border bg-background/60 p-3 text-xs text-foreground/80">
-        <summary className="cursor-pointer font-semibold text-foreground">What to do if a step fails</summary>
-        <ul className="mt-2 space-y-1.5">
-          {IF_A_STEP_FAILS.map((f) => (
-            <li key={f.when}>
-              <span className="font-semibold text-foreground">{f.when}: </span>
-              {f.then}
-            </li>
-          ))}
-        </ul>
-      </details>
+      {ownerMismatch && setup && (
+        <p role="alert" className={NOTE.stop}>
+          This setup belongs to <Mono>{setup.owner}</Mono>, but your wallet is on <Mono>{account}</Mono>. Pick the owner account in your wallet
+          to continue; if your wallet will not switch here, press {USE_ANOTHER_ACCOUNT} at the top of this page. Nothing is sent from any other account.
+        </p>
+      )}
+
+      {step !== 'done' && <h3 className={SUB}>Your wallet will ask you to confirm up to three steps</h3>}
+      <RailSteps name="arc-deploy" steps={steps} className="max-sm:[--stop:40px] max-sm:[--rail-w:12px]" />
+
+      <Folds className="mt-12">
+        {(step === 'form' || step === 'review') && (
+          <>
+            {step === 'form' && (
+              <Fold size="sm" title="Who holds which key, and what happens if one is lost">
+                <Keys />
+              </Fold>
+            )}
+            <Fold size="sm" title="What your wallet shows first, and the USDC you need for fees">
+              <p>{networkPrompt(walletChainName(chain), chain.chainId)}</p>
+              <p className="mt-3">{FEES_LINE}</p>
+            </Fold>
+          </>
+        )}
+        <Fold size="sm" title="What to do if a step fails">
+          <dl className="space-y-3">
+            {IF_A_STEP_FAILS.map((f) => (
+              <div key={f.when}>
+                <dt className="font-semibold text-foreground">{f.when}</dt>
+                <dd>{f.then}</dd>
+              </div>
+            ))}
+          </dl>
+        </Fold>
+      </Folds>
 
       {setup && step !== 'done' && step !== 'deploy-failed' && (
-        <p className="text-[11px] text-foreground/55">
+        <p className="max-w-[75ch] text-small text-foreground/75">
           This setup is saved in this browser and shared by its tabs, so a reload resumes it. Forgetting it cancels nothing in your wallet
           {predicted ? (
             <>
-              {' '}and leaves anything already on chain where it is
+              {' '}and leaves anything already created where it is
               {setup.vault ? (
                 <>
-                  : the vault at <Mono>{predicted}</Mono> stays, and if its key has no time bound, set one from its page
+                  : the vault at <Mono>{predicted}</Mono> stays, and if its key has no end date, set one from its page
                 </>
               ) : (
                 <>
-                  : a deploy still in your wallet's queue can land later and create a vault at <Mono>{predicted}</Mono> whose key has no time bound
+                  : a step still waiting in your wallet can go through later and create a vault at <Mono>{predicted}</Mono> whose key has no end date
                 </>
               )}
             </>
           ) : null}
           .{' '}
-          <button type="button" onClick={forget} disabled={busy !== null && !walletSlow} className="font-semibold text-accent underline underline-offset-2 disabled:opacity-50">
+          <button type="button" onClick={forget} disabled={busy !== null && !walletSlow} className={`${LINK} disabled:opacity-50`}>
             Forget this setup
           </button>
         </p>
       )}
     </section>
+  )
+}
+
+/** One thing the owner decides: its field, and beside it what that number does. */
+function Setting({ id, label, about, children }: { id: string; label: string; about: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-10 py-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="max-w-[420px]">
+        <label htmlFor={id} className={LABEL}>
+          {label}
+        </label>
+        {children}
+      </div>
+      <p id={`${id}-about`} className={`${ABOUT} xl:mt-[41px]`}>
+        {about}
+      </p>
+    </div>
+  )
+}
+
+/** Whose key does what. Folded beside the form, and in full on the review, before anything is signed. */
+function Keys() {
+  return (
+    <div className="grid gap-x-10 gap-y-5 text-body text-foreground/80 xl:grid-cols-2">
+      <p>
+        <span className="font-semibold text-foreground">You: </span>
+        {OWNER_KEY_LINE}
+      </p>
+      <p>
+        <span className="font-semibold text-foreground">Your agent: </span>
+        {AGENT_KEY_CAN} {AGENT_KEY_CANNOT} {AGENT_KEY_FEES}
+      </p>
+    </div>
   )
 }

@@ -124,14 +124,14 @@ function knownFrom(proof: { networks?: ProofNetwork[] } | null, season: SeasonRe
   // The report answers with the curated list alone when the admitted list is unreadable, and a list
   // that did not load is no answer about any vault that is not on it.
   const partial = !season
-    ? 'the owner-held vaults could not be listed (GET /api/arc/season gave no list)'
+    ? 'the vaults held by their owners could not be listed'
     : season.logs?.admittedVaults?.readable === false
-      ? 'the admitted vaults could not be listed just now'
+      ? 'some vaults held by their owners could not be listed just now'
       : null
   return { vaults, ourKeys, partial }
 }
 
 /** The label every view of the launch-day vault carries, word for word, wherever it appears. */
-export const OURS_LABEL = 'Deployed by A-Identity, retired on 2026-11-11, and not ours any more.'
+export const OURS_LABEL = 'Set up by A-Identity, retired on 2026-11-11, and not ours any more.'
 export const OURS_DETAIL =
-  "Its owner is the former operating wallet, an address A-Identity retired that day. That address is not A-Identity's, and A-Identity does not vouch for it. This contract has no owner transfer, so the founder emptied it on 2026-11-11: do not send it USDC. View only here, and not counted as an owner-held vault."
+  "Its owner is the former operating wallet, an address A-Identity retired that day. That address is not A-Identity's, and A-Identity does not vouch for it. The owner of a vault can never be changed, so the founder emptied it on 2026-11-11: do not send it USDC. View only here, and not counted as an owner-held vault."

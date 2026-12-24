@@ -23,66 +23,88 @@ export const MEETING_URL = 'https://calendar.app.google/V4ZWdcrRSn3aTfro7'
 
 export const DOCS_URL = DOCS_ENV ? DOCS_ENV.replace(/\/$/, '') : 'https://a-identity.mintlify.site'
 
-export type NavLink = { label: string; href: string; external?: boolean }
+/** The page for AI programs in the docs. The menu and the footer both lead here. */
+export const AI_READERS_URL = `${DOCS_URL}/developers/agent-manifest`
 
-/** What anyone can try with no account. Plain links, first in the desktop bar and in the sheet. */
-export const NAV_DIRECT: readonly NavLink[] = [
-  { label: 'Explorer', href: '/explorer' },
-  { label: 'Check', href: '/check' },
-]
+export type NavLink = {
+  label: string
+  href: string
+  external?: boolean
+  /** Opens the feedback dialog over the page. Under 768 px only: above that the round button floats. */
+  feedback?: boolean
+}
 
-// The landing stays lean; the deeper material lives off it, reachable here. Order matters
-// (left to right): try the product, read how it works, then the developer surfaces.
-export const NAV_LINKS: readonly NavLink[] = [
-  ...NAV_DIRECT,
-  { label: 'Developers', href: `${DOCS_URL}/developers/quickstart`, external: true },
-  { label: 'Blog', href: '/blog' },
-  { label: 'Docs', href: DOCS_URL, external: true },
-]
-
-export type NavMenuItem = { label: string; href: string; desc: string; external?: boolean }
-export type NavMenuGroup = { label: string; items: NavMenuItem[] }
+/** What the round button in the corner says on a wide window, said in the lists on a phone. */
+const SEND_FEEDBACK: NavLink = { label: 'Send feedback', href: '/contact?topic=feedback', feedback: true }
 
 /**
- * Desktop dropdown groups. The most important footer destinations, promoted
- * into the top nav: each item carries a one-line description so a dropdown
- * panel reads as a map, not a list of words. NAV_LINKS above stays the flat
- * fallback (mobile sheet).
+ * The bar holds what a visitor needs first and nothing else: understand it, try it, ask about it,
+ * see that it is real. Everything else, the docs too, is one press away in the menu, on every
+ * page and at every width.
  */
-export const NAV_MENU: readonly NavMenuGroup[] = [
+export const NAV_MAIN: readonly NavLink[] = [
+  { label: 'How it works', href: '/how-it-works' },
+  { label: 'Check', href: '/check' },
+  { label: 'Questions', href: '/faq' },
+  { label: 'Proof', href: '/proof' },
+]
+
+/** The large links of the menu, each with the half-sentence that says why to press it. */
+export const MENU_MAIN: readonly (NavLink & { desc: string })[] = [
+  { label: 'How it works', href: '/how-it-works', desc: 'One question before every payment' },
+  { label: 'Check a receiver', href: '/check', desc: 'Free, no account' },
+  { label: 'Questions', href: '/faq', desc: 'Short answers first' },
+  { label: 'Proof', href: '/proof', desc: 'Every payment, with its receipt' },
+  { label: 'Contact', href: '/contact', desc: 'Write, or book a call' },
+]
+
+export type NavMenuGroup = { label: string; items: NavLink[] }
+
+/** The smaller links of the menu. A page that is worth keeping is worth finding here. */
+export const MENU_MORE: readonly NavMenuGroup[] = [
   {
-    label: 'Protocol',
+    label: 'Product',
     items: [
-      { label: 'ERC-8004 Identity', href: `${DOCS_URL}/protocols/erc-8004`, desc: 'The on-chain agent passport', external: true },
-      { label: 'x402 Payments', href: `${DOCS_URL}/protocols/x402`, desc: 'Pay-per-call over HTTP 402', external: true },
-      { label: 'MCP', href: `${DOCS_URL}/protocols/mcp`, desc: 'The tool layer agents call', external: true },
-      { label: 'Reputation', href: `${DOCS_URL}/concepts/reputation`, desc: 'A deterministic 0-1000 score', external: true },
+      { label: 'Look up an agent', href: '/explorer' },
+      { label: 'Connect your agent', href: '/intro' },
+      { label: 'How it is built', href: '/architecture' },
+      { label: 'Stories', href: '/use-cases/know-your-agent' },
+    ],
+  },
+  {
+    label: 'Networks',
+    items: [
+      { label: 'Arc', href: '/arc' },
+      { label: 'Stellar', href: '/stellar' },
+      { label: 'Celo', href: '/check/celo' },
+      { label: 'Base', href: '/proof/base' },
+      { label: 'Algorand', href: '/check/algorand' },
+      { label: 'All networks', href: '/proof' },
     ],
   },
   {
     label: 'Developers',
     items: [
-      { label: 'Quickstart', href: `${DOCS_URL}/developers/quickstart`, desc: 'Register and verify in minutes', external: true },
-      { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, desc: 'Check a payee before you pay, in TypeScript', external: true },
-      { label: 'Agent Manifest', href: `${DOCS_URL}/developers/agent-manifest`, desc: 'Machine-readable discovery', external: true },
-      { label: 'Docs', href: DOCS_URL, desc: 'Everything, in one place', external: true },
-      { label: 'Live Proof', href: '/proof', desc: 'Every chain, every claim, one page' },
+      { label: 'Docs', href: DOCS_URL, external: true },
+      { label: 'Quickstart', href: `${DOCS_URL}/developers/quickstart`, external: true },
+      { label: 'Our package', href: `${DOCS_URL}/developers/sdk`, external: true },
+      { label: 'For AI readers', href: AI_READERS_URL, external: true },
     ],
   },
   {
     label: 'Company',
     items: [
-      { label: 'Manifesto', href: '/manifesto', desc: 'Why agents need a passport' },
-      { label: 'Roadmap', href: '/roadmap', desc: 'What shipped, and what is next' },
-      { label: 'Blog', href: '/blog', desc: 'Notes from the build' },
-      { label: 'FAQ', href: '/faq', desc: 'The questions we actually get' },
-      { label: 'Brand', href: '/brand', desc: 'The owl, the marks, the rules' },
-      { label: 'Contact', href: '/contact', desc: 'Write to us, or book a call' },
+      { label: 'Who we are', href: '/manifesto' },
+      { label: 'Roadmap', href: '/roadmap' },
+      { label: 'Blog', href: '/blog' },
+      { label: 'Brand', href: '/brand' },
+      { label: 'Privacy and terms', href: '/privacy' },
+      SEND_FEEDBACK,
     ],
   },
 ]
 
-export type FooterLink = { label: string; href: string; external?: boolean }
+export type FooterLink = NavLink
 export type FooterColumn = { title: string; links: FooterLink[] }
 
 /**
@@ -91,48 +113,53 @@ export type FooterColumn = { title: string; links: FooterLink[] }
  *
  * Trimmed deliberately. The footer used to repeat the entire top nav, eighteen links
  * over three columns, which is how a footer stops being read. What went: the docs
- * deep links a reader reaches from Docs itself (Reputation, Agent Manifest),
- * each of which is still one hover away in the navbar dropdowns. What stayed: every
- * page that only exists here, and the live-proof index, because an honest-status claim
- * that is hard to find is not much of a claim.
+ * deep links a reader reaches from Docs itself. What stayed: every page that only exists
+ * here, and the proof index, because an honest-status claim that is hard to find is not
+ * much of a claim.
  *
- * Protocol points into the docs site (external); Developers and Company are mostly
- * pages on this site.
+ * Every label says what you do there, in words a buyer knows. The names of the standards
+ * (ERC-8004, x402, MCP) are the docs' business.
  */
 export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   {
-    title: 'Protocol',
+    title: 'Product',
     links: [
-      { label: 'Verify (ERC-8004)', href: `${DOCS_URL}/protocols/erc-8004`, external: true },
-      { label: 'Pay (x402)', href: `${DOCS_URL}/protocols/x402`, external: true },
-      { label: 'Connect (MCP)', href: `${DOCS_URL}/protocols/mcp`, external: true },
+      { label: 'How it works', href: '/how-it-works' },
+      { label: 'Check a receiver', href: '/check' },
+      { label: 'Look up an agent', href: '/explorer' },
+      // One link, not two. The footer used to carry a separate entry per proof surface,
+      // which meant the evidence for eight chains was reachable only if you already knew
+      // which two to click. /proof is the index over all of them, and it links onward to
+      // the surfaces that live elsewhere (the X Layer record, the Celo log).
+      { label: 'Proof', href: '/proof' },
+      // What answers right now, asked live when the page opens. It only exists here.
+      { label: 'Status', href: '/status' },
+      { label: 'Questions', href: '/faq' },
     ],
   },
   {
     title: 'Developers',
     links: [
       { label: 'Docs', href: DOCS_URL, external: true },
-      { label: 'SDK', href: `${DOCS_URL}/developers/sdk`, external: true },
-      { label: 'Trust Explorer', href: '/explorer' },
-      { label: 'Check', href: '/check' },
-      { label: 'For agents', href: '/intro' },
-      // One link, not two. The footer used to carry a separate entry per proof surface,
-      // which meant the evidence for eight chains was reachable only if you already knew
-      // which two to click. /proof is the index over all of them, and it links onward to
-      // the surfaces that live elsewhere (the X Layer record, the Celo log).
-      { label: 'Live proof', href: '/proof' },
+      { label: 'Connect your agent', href: '/intro' },
+      { label: 'Our package', href: `${DOCS_URL}/developers/sdk`, external: true },
+      { label: 'How it is built', href: '/architecture' },
+      // The list of what stands between the Stellar vault and real money, item by item. A
+      // reviewer's page, so it stands with the developers' links and not in the menu.
+      { label: 'Stellar readiness', href: '/stellar/readiness' },
     ],
   },
   {
     title: 'Company',
     links: [
-      { label: 'Manifesto', href: '/manifesto' },
+      { label: 'Who we are', href: '/manifesto' },
       { label: 'Roadmap', href: '/roadmap' },
       { label: 'Blog', href: '/blog' },
-      { label: 'FAQ', href: '/faq' },
       { label: 'Brand', href: '/brand' },
       { label: 'Contact', href: '/contact' },
+      SEND_FEEDBACK,
       { label: 'Privacy and terms', href: '/privacy' },
+      // The full terms have a page of their own; /privacy carries the short version and leads there.
       { label: 'Terms', href: '/terms' },
     ],
   },
@@ -194,9 +221,3 @@ export const CONTACT = {
   hello: 'hello@a-identity.xyz',
   ceo: 'ceo@a-identity.xyz',
 } as const
-
-export const BACKGROUND_VIDEO =
-  'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260518_003132_8b7edcb6-c64d-4a52-a9ca-879942e122ad.mp4'
-
-/** Shared cubic-bezier easing used by the entry + sheet animations. */
-export const EASE_OUT_EXPO = [0.22, 1, 0.36, 1] as [number, number, number, number]

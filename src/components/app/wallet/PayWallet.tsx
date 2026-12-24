@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, QrCode, Wallet, X } from 'lucide-react'
 import type { Chain } from '../../../lib/chains'
+import { Notice } from '../../site/Notice'
+import { Button } from '../../ui/button'
+import { useFocusTrap } from '../../../hooks/useFocusTrap'
 import {
   connectWalletConnect,
   currentEvmWallet,
@@ -116,6 +119,9 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
   const [wallets, setWallets] = useState<WalletOption[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The keyboard stays in the window, Escape closes it, and the focus goes back to the pay button.
+  const panel = useRef<HTMLDivElement>(null)
+  useFocusTrap(open, panel, { onClose })
 
   useEffect(() => {
     if (!open) return
@@ -125,21 +131,14 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
     setWallets(getInjectedWallets())
     // Extensions announce a beat late; read again before calling anything "not installed".
     const t = setTimeout(() => setWallets(getInjectedWallets()), 200)
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      clearTimeout(t)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open, onClose])
+    return () => clearTimeout(t)
+  }, [open])
 
   if (!open) return null
 
   const pickInjected = (w: WalletOption) => {
     if (!w.provider) {
-      setError(`${w.name} exposed no provider. Unlock it, then try again.`)
+      setError(`${w.name} did not answer. Unlock it, then try again.`)
       return
     }
     onPicked(rememberEvmWallet({ ...w, provider: w.provider }))
@@ -159,66 +158,54 @@ function PayWalletPicker({ open, chain, onPicked, onClose }: { open: boolean; ch
     }
   }
 
+  const row =
+    'flex min-h-14 items-center gap-4 rounded-card px-3 py-2 text-left text-body font-medium transition-colors duration-150 hover:bg-foreground/[0.06] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/45 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center cn-scrim bg-[rgb(15_26_38/0.6)] p-4" onClick={onClose}>
       <div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="pay-wallet-title"
-        className="w-full max-w-sm overflow-hidden rounded-3xl border border-border bg-card shadow-xl"
+        className="cn-pop-in w-full max-w-sm rounded-panel bg-card p-3 focus:outline-hidden shadow-[0_24px_60px_-20px_rgba(15,26,38,0.55)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 px-5 pt-5">
+        <div className="flex items-start justify-between gap-4 pb-3 pl-3 pt-3">
           <div>
-            <h3 id="pay-wallet-title" className="text-lg font-bold tracking-tight text-foreground">
+            <h3 id="pay-wallet-title" className="text-title font-semibold">
               Pay with
             </h3>
-            <p className="mt-0.5 text-sm text-foreground/55">Pick the EVM wallet to pay from.</p>
+            <p className="mt-1 text-body text-foreground/75">Pick the wallet to pay from.</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border text-foreground/50 transition-colors hover:text-foreground"
-          >
-            <X size={15} />
-          </button>
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+            <X size={20} aria-hidden="true" />
+          </Button>
         </div>
-        <div className="flex flex-col gap-1 p-3">
+        <div className="flex flex-col gap-1">
           {error && (
-            <p role="alert" className="mb-1 rounded-xl border border-danger/25 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger">
+            <Notice tone="stop" role="alert" className="mb-2">
               {error}
-            </p>
+            </Notice>
           )}
           {wallets.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              onClick={() => pickInjected(w)}
-              disabled={busy !== null}
-              className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-foreground/[0.04] disabled:opacity-50"
-            >
-              <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-background/60">
-                {w.icon ? <img src={w.icon} alt="" className="h-6 w-6 object-contain" /> : <Wallet size={18} className="text-foreground/55" />}
+            <button key={w.id} type="button" onClick={() => pickInjected(w)} disabled={busy !== null} className={row}>
+              <span className="grid h-9 w-9 shrink-0 place-items-center">
+                {w.icon ? <img src={w.icon} alt="" className="h-8 w-8 object-contain" /> : <Wallet size={22} aria-hidden="true" className="text-foreground/75" />}
               </span>
-              <span className="text-sm font-semibold text-foreground">{w.name}</span>
+              {w.name}
             </button>
           ))}
           {walletConnectEnabled() && (
-            <button
-              type="button"
-              onClick={() => void pickWalletConnect()}
-              disabled={busy !== null}
-              className="flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-foreground/[0.04] disabled:opacity-50"
-            >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-background/60">
-                {busy === 'walletconnect' ? <Loader2 size={18} className="animate-spin text-accent" /> : <QrCode size={18} className="text-foreground/55" />}
+            <button type="button" onClick={() => void pickWalletConnect()} disabled={busy !== null} className={row}>
+              <span className="grid h-9 w-9 shrink-0 place-items-center">
+                {busy === 'walletconnect' ? <Loader2 size={22} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <QrCode size={22} aria-hidden="true" className="text-foreground/75" />}
               </span>
-              <span className="text-sm font-semibold text-foreground">Phone wallet (WalletConnect)</span>
+              Phone wallet (WalletConnect)
             </button>
           )}
           {wallets.length === 0 && !walletConnectEnabled() && (
-            <p className="px-3 py-3 text-sm text-foreground/60">No EVM wallet in this browser. Install Rabby or MetaMask, then reload.</p>
+            <p className="px-3 pb-4 pt-1 text-body text-foreground/80">No wallet in this browser. Install Rabby or MetaMask, then reload.</p>
           )}
         </div>
       </div>

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Fuel, ShieldQuestion } from 'lucide-react'
 import { apiFetch } from '../../../lib/api'
-import { Panel } from '../../ui/panel'
+import { DemoPanel } from './DemoPanel'
 
 type GasStory = {
   chain: string
@@ -24,68 +23,49 @@ type GasStory = {
  */
 export default function GasPanel() {
   const [gas, setGas] = useState<GasStory | null>(null)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let alive = true
     apiFetch('/api/arc/gas')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => alive && d && setGas(d as GasStory))
-      .catch(() => {})
+      .then((d: GasStory | null) => {
+        if (typeof d?.gasPaidIn !== 'string') throw new Error('no fee')
+        if (alive) setGas(d)
+      })
+      .catch(() => alive && setFailed(true))
     return () => {
       alive = false
     }
   }, [])
 
+  // The server adds a technical note in brackets after the name of the money. It stays below, for developers.
+  const money = gas?.gasPaidIn.replace(/\s*\(.*\)$/, '')
+
   return (
-    <Panel className="mt-8">
-      <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-          <Fuel size={18} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-foreground">Who pays the agent's gas</h3>
-          <p className="mt-0.5 text-sm text-foreground/55">
-            An agent that has to hold a second token just to pay fees is not really autonomous.
-            This is checked against the chain, not copied from a doc.
-          </p>
-        </div>
-      </div>
-
-      {gas ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-ok/30 bg-ok/[0.08] p-4">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-foreground/45">
-              {gas.chain} · gas paid in
+    <DemoPanel
+      title="What a payment costs to send"
+      says={gas ? `Every network charges a small fee. Here it is paid in ${money}, so your agent needs no second currency just to pay fees.` : failed ? 'The network gave no answer about its fee. Open this tab again in a moment.' : 'Asking the network...'}
+      where={null}
+      moreTitle={gas ? `Circle Paymaster: ${(gas.paymasterRelevant ? (gas.paymasterDeployed ? 'Deployed and useful here' : 'Published, but no contract at the address') : 'Not needed on this chain').replace(/^./, (c) => c.toLowerCase())}` : undefined}
+      more={
+        gas ? (
+          <>
+            <p>
+              On {gas.chain}, fees are paid in {gas.gasPaidIn}. {gas.note}
             </p>
-            <p className="mt-1 text-lg font-bold tracking-tight text-foreground">{gas.gasPaidIn}</p>
-            <p className="mt-2 text-sm leading-relaxed text-foreground/60">{gas.note}</p>
-          </div>
-
-          <div className="rounded-xl border border-border bg-background/40 p-4">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-foreground/45">
-              <ShieldQuestion size={12} /> Circle Paymaster
+            <p className="mt-3">
+              An agent that has to hold a second token just to pay fees is not really autonomous. The paymaster's job is
+              letting an account pay gas in USDC where the native token is something else.
             </p>
-            <p className="mt-1 text-sm font-semibold text-foreground">
-              {gas.paymasterRelevant
-                ? gas.paymasterDeployed
-                  ? 'Deployed and useful here'
-                  : 'Published, but no contract at the address'
-                : 'Not needed on this chain'}
+            <p className="mt-3">
+              We probed the published address with <span className="font-mono text-small">eth_getCode</span> and report what came back, so
+              this line is checked against the chain and not copied from a page.
             </p>
-            <p className="mt-2 text-sm leading-relaxed text-foreground/55">
-              The paymaster's job is letting an account pay gas in USDC where the native token is
-              something else. We probed the published address with{' '}
-              <span className="font-mono text-xs">eth_getCode</span> and report what came back,
-              so this line can never drift from the chain.
-            </p>
-            <p className="mt-2 truncate font-mono text-[11px] text-foreground/35">{gas.address}</p>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-4 rounded-xl border border-border bg-background/40 p-4 text-sm text-foreground/45">
-          Probing the chain…
-        </div>
-      )}
-    </Panel>
+            <p className="mt-3 break-all font-mono text-tiny">{gas.address}</p>
+          </>
+        ) : undefined
+      }
+    />
   )
 }

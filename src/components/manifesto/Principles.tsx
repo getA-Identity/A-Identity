@@ -1,40 +1,89 @@
-import { motion } from 'framer-motion'
-import { revealAt } from '../ui/section'
+import { useEffect, useRef, useState } from 'react'
+import { cn } from '../../lib/utils'
+import { nth } from '../site/Band'
+import { OwlOnDisc, OwlSwitch, type OwlPose } from '../site/Owl'
+import { Rail } from '../site/Rail'
+import { Named } from '../company/Named'
 import { PRINCIPLES } from './content'
 
 /**
- * The ten laws as numbered cards: the law in one line, one sentence of why, and the part
- * of the product that keeps it. Two columns from the sm breakpoint, one below it; the
- * "in the product" line is pinned to the card's foot so a row of two cards aligns.
+ * The ten laws, one after the other: the law, why it is one, and how the product keeps it.
+ *
+ * On a wide screen the owl stands beside them on its block and changes with the law you are at.
+ * What it says there is a gloss on the law, not a new claim, and a screen reader is spared it.
+ * The three poses with coloured eyes belong to the answers, so no law uses them.
  */
+const SAYS: readonly { pose: OwlPose; words: string }[] = [
+  { pose: 'down', words: 'Show me.' },
+  { pose: 'thinking', words: 'For whom?' },
+  { pose: 'neutral', words: 'This far, no further.' },
+  { pose: 'pointing', words: 'You decide.' },
+  { pose: 'down', words: 'Who did it?' },
+  { pose: 'thinking', words: 'It depends.' },
+  { pose: 'down', words: 'Where is the receipt?' },
+  { pose: 'pointing', words: 'It goes with you.' },
+  { pose: 'neutral', words: 'No one owns it.' },
+  { pose: 'resting', words: 'One question.' },
+]
+const POSES: readonly OwlPose[] = ['down', 'thinking', 'neutral', 'pointing', 'resting']
+
 export function Principles() {
+  const list = useRef<HTMLOListElement>(null)
+  const [at, setAt] = useState(0)
+
+  useEffect(() => {
+    let frame = 0
+    const look = () => {
+      frame = 0
+      const line = window.innerHeight * 0.5
+      let now = 0
+      Array.from(list.current?.children ?? []).forEach((el, i) => {
+        if (el.getBoundingClientRect().top <= line) now = i
+      })
+      setAt(now)
+    }
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(look)
+    }
+    look()
+    window.addEventListener('scroll', soon, { passive: true })
+    window.addEventListener('resize', soon)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', soon)
+      window.removeEventListener('resize', soon)
+    }
+  }, [])
+
+  const says = SAYS[at] ?? SAYS[0]
   return (
-    <ol className="mt-10 grid gap-4 sm:grid-cols-2 sm:gap-5">
-      {PRINCIPLES.map((p, i) => (
-        <motion.li
-          {...revealAt(i % 2)}
-          key={p.n}
-          className="flex flex-col rounded-2xl border border-border bg-card p-5 sm:p-6"
-        >
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[11px] font-bold tracking-[0.14em] text-accent">{p.n}</span>
-            <span className="h-px flex-1 bg-foreground/10" />
-          </div>
-          <h3
-            className="mt-3 text-[1.15rem] font-bold leading-snug tracking-tight text-foreground sm:text-xl"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            {p.law}
-          </h3>
-          <p className="mt-2 text-[14.5px] leading-relaxed text-foreground/65">{p.why}</p>
-          <div className="mt-auto border-t border-border pt-3">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-foreground/45">
-              In the product
+    <div className="grid-12">
+      <div aria-hidden="true" className="hidden lg:col-span-4 lg:block">
+        <div className="sticky top-[max(120px,calc(100svh-640px))]">
+          <OwlOnDisc className="relative z-[1] mx-auto -mb-[7px] w-[94%]">
+            <OwlSwitch pose={says.pose} poses={POSES} className="w-full" />
+          </OwlOnDisc>
+          <div className="tone tone-ink grid h-[168px] place-items-center rounded-t-panel px-6 text-center">
+            <span key={at} className="gate-words max-w-[12ch] text-title font-semibold [text-wrap:balance]">
+              {says.words}
             </span>
-            <p className="mt-1 text-[13.5px] leading-relaxed text-foreground/80">{p.product}</p>
           </div>
-        </motion.li>
-      ))}
-    </ol>
+          <Rail height={24} />
+        </div>
+      </div>
+
+      <ol ref={list} className="lg:col-span-8">
+        {PRINCIPLES.map((p, i) => (
+          <li key={p.law} className={cn('relative pb-9', i > 0 && 'pt-9')}>
+            {i > 0 && <span aria-hidden="true" className="draw-line absolute inset-x-0 top-0 h-px bg-border" />}
+            <h3 className="text-title font-semibold">{p.law}</h3>
+            <p className="rise mt-3 max-w-[60ch] text-body font-medium">{p.why}</p>
+            <p className="rise mt-2 max-w-[66ch] text-body text-foreground/75" style={nth(1)}>
+              <Named text={p.product} />
+            </p>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }

@@ -94,10 +94,10 @@ Newest first. Each item names the day it landed and where to check it.
 
 - **Member of the Circle Alliance Program** (2026-10-19; Ecosystem)
 
-  The landing's Member of band and the footer line read one memberships list, and only
-  programs that have admitted us are on it.
+  The home page and the footer read one memberships list, and only programs that have
+  admitted us are on it.
 
-  Evidence: [The program](https://www.circle.com/alliance-program), [The band on the landing](https://a-identity.xyz/).
+  Evidence: [The program](https://www.circle.com/alliance-program), [The line on the home page](https://a-identity.xyz/).
 
 - **Every proof surface re-read against its chain** (2026-10-11; Trust and security)
 

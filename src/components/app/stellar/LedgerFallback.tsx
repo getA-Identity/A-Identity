@@ -2,18 +2,22 @@
  * What is left when our backend cannot be reached: the vault's owner and its freeze switch,
  * read from the ledger by this browser, and a freeze the owner can still sign.
  *
- * The full panel reads through our backend. This card does not: it asks a public RPC for
+ * The full reading comes through our backend. This block does not: it asks a public RPC for
  * owner() and frozen(), and, when the connected wallet is that owner, offers the one control
  * an owner reaches for when something is wrong. The freeze is built here, signed by the
  * wallet and sent straight to the RPC, so it works with our server down or blocked.
  */
 import { useCallback, useEffect, useState } from 'react'
+import { Loader2 } from 'lucide-react'
+import { FALLBACK } from '../../../lib/stellar/owner-copy'
 import { loadVaultTx, isRealMoney, rpcUrlsFor, vaultBuildFor } from '../../../lib/stellar/vault-direct'
-import { networkWord } from '../../../lib/stellar/vault-read'
+import { localTime } from '../../../lib/stellar/vault-read'
+import { Button } from '../../ui/button'
 import FreezeButton from './FreezeButton'
 import MainnetDisclosure from './MainnetDisclosure'
 import type { Receipt } from './TxReceipt'
-import { Chip, Mono } from './bits'
+import { Chip, Field, Mono, Rows } from './bits'
+import { BLOCK, BLOCK_ABOUT, BLOCK_TITLE, SAY, moneyWord } from './look'
 import { useMainnetAck } from './useMainnetAck'
 
 type Read = { state: 'reading' } | { state: 'read'; owner: string; frozen: boolean; readAt: string } | { state: 'failed'; reason: string }
@@ -38,7 +42,7 @@ export default function LedgerFallback({
   const load = useCallback(async () => {
     const build = vaultBuildFor(network)
     if (!build) {
-      setRead({ state: 'failed', reason: 'that is not a Stellar network this console knows' })
+      setRead({ state: 'failed', reason: 'that is not a Stellar network this page knows' })
       return
     }
     setRead({ state: 'reading' })
@@ -49,7 +53,7 @@ export default function LedgerFallback({
       const frozen = (await tx.readVaultView({ ...at, method: 'frozen' })) === true
       setRead({ state: 'read', owner, frozen, readAt: new Date().toISOString() })
     } catch (e) {
-      setRead({ state: 'failed', reason: e instanceof Error ? e.message : 'the ledger read did not answer' })
+      setRead({ state: 'failed', reason: e instanceof Error ? e.message : 'the network did not answer' })
     }
   }, [network, contract])
 
@@ -63,41 +67,56 @@ export default function LedgerFallback({
   }
 
   return (
-    <section aria-label="Read from the ledger directly" className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <h3 className="text-sm font-semibold text-foreground">Read from the ledger directly, without our backend</h3>
-      {read.state === 'reading' && <p className="mt-2 text-sm text-foreground/65">Asking a public Stellar RPC for the owner and the freeze switch...</p>}
-      {read.state === 'failed' && (
-        <p className="mt-2 text-sm text-foreground/75">
-          The direct read did not answer either ({read.reason}).{' '}
-          <button type="button" onClick={() => void load()} className="font-semibold text-accent underline underline-offset-2">
-            Read again
-          </button>
-        </p>
-      )}
-      {read.state === 'read' && (
-        <div className="mt-2 space-y-3 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            {read.frozen ? <Chip tone="danger">Frozen</Chip> : <Chip tone="ok">Not frozen</Chip>}
-            <span className="text-foreground/75">
-              Owner <Mono>{read.owner}</Mono>, read live from Stellar {networkWord(network)} by this browser.
-            </span>
-          </div>
-          {!signerAddress && <p className="text-foreground/70">Connect the owner wallet above to freeze or unfreeze from here.</p>}
-          {signerAddress && signerAddress !== read.owner && (
-            <p className="text-foreground/75">
-              The connected account <Mono>{signerAddress}</Mono> is not the owner, so no control is offered.
+    <section aria-label={FALLBACK.title} className={BLOCK}>
+      <h3 className={BLOCK_TITLE}>{FALLBACK.title}</h3>
+      <p className={BLOCK_ABOUT}>{FALLBACK.about}</p>
+
+      <div className="mt-6 space-y-5">
+        {read.state === 'reading' && (
+          <p role="status" className={`${SAY} flex items-center gap-2.5`}>
+            <Loader2 size={16} className="shrink-0 animate-spin" aria-hidden="true" />
+            {FALLBACK.reading}
+          </p>
+        )}
+        {read.state === 'failed' && (
+          <div className="space-y-4">
+            <p role="alert" className={SAY}>
+              That did not answer either ({read.reason}). Nothing is shown as read.
             </p>
-          )}
-          {signerAddress === read.owner && (
-            <>
-              {realMoney && <MainnetDisclosure id="stellar-mainnet-ack-fallback" />}
-              {(!realMoney || ticked) && (
-                <FreezeButton network={network} contract={contract} owner={read.owner} frozen={read.frozen} onReceipt={relay} held={pending} transport="direct" />
-              )}
-            </>
-          )}
-        </div>
-      )}
+            <Button variant="secondary" onClick={() => void load()}>
+              Read again
+            </Button>
+          </div>
+        )}
+        {read.state === 'read' && (
+          <>
+            <Rows>
+              <Field label="Right now">{read.frozen ? <Chip tone="danger">Frozen</Chip> : <Chip tone="ok">Not frozen</Chip>}</Field>
+              <Field label="Owner">
+                <Mono>{read.owner}</Mono>
+              </Field>
+              <Field label="Read">
+                Live from Stellar, {moneyWord(network)}, by this browser at {localTime(read.readAt)}. The balance and the limits are not shown: only
+                our server reads those.
+              </Field>
+            </Rows>
+            {!signerAddress && <p className={SAY}>{FALLBACK.connect}</p>}
+            {signerAddress && signerAddress !== read.owner && (
+              <p className={SAY}>
+                The connected account <Mono>{signerAddress}</Mono> is not the owner, so no control is offered.
+              </p>
+            )}
+            {signerAddress === read.owner && (
+              <>
+                {realMoney && <MainnetDisclosure id="stellar-mainnet-ack-fallback" />}
+                {(!realMoney || ticked) && (
+                  <FreezeButton network={network} contract={contract} owner={read.owner} frozen={read.frozen} onReceipt={relay} held={pending} transport="direct" />
+                )}
+              </>
+            )}
+          </>
+        )}
+      </div>
     </section>
   )
 }

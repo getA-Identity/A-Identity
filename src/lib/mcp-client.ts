@@ -4,23 +4,23 @@
  * enableJsonResponse is true on the server so responses are plain JSON, not SSE.
  */
 
-import { readRecord, type RecordRead } from './trust-preview'
+import { readRecord, type ListRead, type RecordRead } from './trust-preview'
 import { MCP_BASE as BASE } from './mcpBase'
 import { wakeBackend } from './api'
 
 let _reqId = 1
 
 /**
- * Cold-start-resilient fetch for this module's READ-ONLY calls (the tools called here
- * never mutate, so retrying the POST is safe). Mirrors the GET posture in lib/api.ts:
- * a 502/503/504 from the Vercel proxy or a network throw during Render's ~50s free-tier
- * wake is retried with a wake ping between attempts, instead of surfacing a false
- * "MCP server offline" on the public Explorer / TrustSpotlight surfaces.
+ * The fetch of this module's READ-ONLY calls (the tools called here never mutate, so retrying the
+ * POST is safe). A 502/503/504 from the Vercel proxy or a network throw is tried once more, with a
+ * wake ping in between. Two tries of 12 seconds and no more, as on the pages of payments
+ * (TWO_TRIES in shape.ts): somebody is waiting for the answer, and after half a minute "could not
+ * check, try again" helps them more than "Reading" does.
  * Credentials ride along like every other backend call (harmless on public reads).
  */
 const RETRY_STATUS = new Set([502, 503, 504])
 
-async function fetchWithWake(url: string, init: RequestInit, timeoutMs: number, retries = 4): Promise<Response> {
+async function fetchWithWake(url: string, init: RequestInit, timeoutMs = 12_000, retries = 1): Promise<Response> {
   let lastErr: unknown = null
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0) {
@@ -60,7 +60,7 @@ async function callTool<T>(
         method: 'tools/call',
         params: { name, arguments: args },
       }),
-    }, 8000)
+    })
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` }
     const json = (await res.json()) as {
       result?: { content?: { type: string; text: string }[] }
@@ -169,48 +169,65 @@ export async function getReputation(
   return callTool('get_reputation', { agentId })
 }
 
+/** One look at the public lists: the agent, or whether there is none or there was no answer. */
+async function onLists(query: string): Promise<{ identity: AgentIdentity | null; list: ListRead }> {
+  const res = await resolveAgent(query)
+  if (!res.ok) return { identity: null, list: 'unreadable' }
+  const identity = res.data.found ? (res.data.agent ?? null) : null
+  return { identity, list: identity ? 'found' : 'none' }
+}
+
 /**
  * The two free reads a preview makes about a payee. The identity is read through the wallet the record
  * proved when the query reached a record and no identity, so a row looked up by platform id does not
  * say "we do not know who this is" about an agent whose address gets ALLOW.
+ *
+ * That second look is made twice when it finds nothing. The backend answers "no match" also when the
+ * network itself gave it no answer, and one such miss told a visitor "on no public list" about an
+ * agent our own ranking calls OK to pay (seen 2026-12-24).
  */
-export async function readPayee(query: string): Promise<{ identity: AgentIdentity | null; reputation: Reputation | null; read: RecordRead; unreachable: boolean }> {
-  const [idRes, repRes] = await Promise.all([resolveAgent(query), getReputation(query)])
+export async function readPayee(query: string): Promise<{ identity: AgentIdentity | null; list: ListRead; reputation: Reputation | null; read: RecordRead; unreachable: boolean }> {
+  const [first, repRes] = await Promise.all([onLists(query), getReputation(query)])
   const { read, reputation } = readRecord(repRes)
-  let identity = idRes.ok && idRes.data.found ? (idRes.data.agent ?? null) : null
-  if (!identity && reputation?.provenWallet) {
-    const viaWallet = await resolveAgent(reputation.provenWallet)
-    identity = viaWallet.ok && viaWallet.data.found ? (viaWallet.data.agent ?? null) : null
+  let seen = first
+  if (!seen.identity && reputation?.provenWallet) {
+    seen = await onLists(reputation.provenWallet)
+    if (seen.list === 'none') {
+      await new Promise((r) => setTimeout(r, 700))
+      seen = await onLists(reputation.provenWallet)
+    }
   }
-  return { identity, reputation, read, unreachable: !idRes.ok && !repRes.ok }
+  return { ...seen, reputation, read, unreachable: first.list === 'unreadable' && !repRes.ok }
 }
 
-export type FeedAgent = {
+export type RankedAgent = {
   id: string
   name: string
   category: string
   kya?: 'verified' | 'unverified' | 'revoked'
-  onchain?: string
   onchainAgentId?: string | null
-  reputation?: { score: number; breakdown?: { settlement: number; validation: number; tenure: number; behavior?: number } }
-  walletAddress?: string | null
-  followers?: number
-  /** Guardrail standing. Only populated when the owner published their badge (Phase 1.5
-   *  made that opt-in), so `published: false` is the normal case, not an error. */
-  guardrails?: { published: boolean; level?: string; label?: string; surfaces?: string[] }
+  /** settledOnchain counts the agent's payments that arrived, on test networks too. */
+  reputation?: { score: number; settledOnchain?: number }
 }
 
-/** The public Agent House feed: KYA-verified agents ranked by trust. Backs the leaderboard. */
-export async function getLeaderboard(): Promise<{ ok: true; data: FeedAgent[] } | { ok: false; error: string }> {
+/** The public ranking of the marketplace: agents that proved their wallet, with the score of each. */
+export async function getRanking(): Promise<{ ok: true; data: RankedAgent[] } | { ok: false; error: string }> {
   try {
-    const res = await fetchWithWake(`${BASE}/api/marketplace`, {}, 8000)
+    const res = await fetchWithWake(`${BASE}/api/marketplace/leaderboard`, {})
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` }
-    const json = (await res.json()) as { agents?: FeedAgent[] }
+    const json = (await res.json()) as { agents?: RankedAgent[] }
     return { ok: true, data: json.agents ?? [] }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     return { ok: false, error: msg.includes('fetch') ? 'MCP server offline' : msg }
   }
+}
+
+/** The wallet behind a row of the ranking: who holds its number, or the wallet its record proved. Null when the read did not say. */
+export async function holderOf(a: Pick<RankedAgent, 'id' | 'onchainAgentId'>): Promise<string | null> {
+  if (a.onchainAgentId) return (await onLists(a.onchainAgentId)).identity?.owner ?? null
+  const res = await getReputation(a.id)
+  return res.ok ? (res.data.reputation?.provenWallet ?? null) : null
 }
 
 export async function checkHealth(): Promise<boolean> {

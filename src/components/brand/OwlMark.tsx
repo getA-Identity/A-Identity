@@ -1,10 +1,9 @@
 /**
  * The owl as a flat vector mark.
  *
- * The PNG cutouts in OwlMascot are renders: they carry shading, they weigh 200-300 KB, and
- * below roughly 48px the concentric ring eyes turn to mush. This is the same owl redrawn as
- * geometry so it survives a 16px avatar, and so it can be recoloured at runtime, which a
- * render cannot.
+ * The owl of the pictures (site/Owl) is a render: it carries shading, and below roughly 48px its
+ * ring eyes turn to mush. This is the same owl redrawn as geometry so it survives a 16px avatar,
+ * and so it can be recoloured at runtime, which a render cannot.
  *
  * The eyes are the verdict. That is the whole point of giving a trust product a mascot: the
  * ALLOW / WARN / DENY colours here are the same ones the explorer's risk pill uses, so the
@@ -31,9 +30,9 @@ const SAND = '#cfc8c5'
 
 const LABEL: Record<OwlVerdict, string> = {
   neutral: 'A-Identity owl',
-  allow: 'Verdict: allow',
-  warn: 'Verdict: warn',
-  deny: 'Verdict: deny',
+  allow: 'OK to pay',
+  warn: 'Be careful',
+  deny: "Don't pay",
 }
 
 export default function OwlMark({

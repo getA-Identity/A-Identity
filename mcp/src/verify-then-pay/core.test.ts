@@ -1004,7 +1004,7 @@ test('the words on approvalUrl say what the server can see, and that the page ca
   const rules = said('src/lib/arc/handoff-rules.ts')
   assert.match(rules, /This page does not send this one\. To pay it, send ownerPay from the owner key/)
   assert.match(rules, /A stopped key does not get to ask, so this is not offered\. If you still mean to pay it, give your agent a working key and ask it for a new check\./)
-  assert.match(said('src/components/app/arc/OwnerApprovals.tsx'), /so it cannot be approved\. If this still needs paying, ask your agent to check the payee again/)
+  assert.match(said('src/components/app/arc/OwnerApprovals.tsx'), /so it cannot be approved\. If this still needs paying, ask your agent to check the receiver again/)
 
   // What the guide says of the read is what it does: the link stays on a flow of any age, because it looks at no chain.
   const { s, deps } = setup({ gw: { scored: verdict('WARN') } })

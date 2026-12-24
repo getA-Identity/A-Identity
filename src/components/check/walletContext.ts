@@ -5,7 +5,7 @@ import type { UsdcHolding } from '../../lib/algorand/x402pay'
 /** The USDC balance of the connected wallet, read from algod; `address` says whose it is. */
 export type Balance = { s: 'loading'; address: string } | { s: 'ok'; address: string; holding: UsdcHolding } | { s: 'error'; address: string }
 
-/** The one Algorand wallet /check/algorand pays from, connected once at the top of the page. */
+/** The one Algorand wallet /check/algorand pays from, connected once for the whole page. */
 export type CheckWallet = {
   wallet: PayWallet | null
   /** A wallet used earlier in this tab is being picked up again, silently. */

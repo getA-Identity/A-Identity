@@ -271,8 +271,8 @@ test('the failure list does not promise a clean slate to a wallet error, and nam
   assert.match(errored.then, /activity list/)
   assert.match(errored.then, /do not send it again/)
   const reload = c.IF_A_STEP_FAILS.find((f) => /reloaded/.test(f.when))
-  assert.match(reload?.then ?? '', /press Deploy a vault you own/)
-  assert.match(repo('src/components/app/arc/VaultPicker.tsx'), /Deploy a vault you own/, 'the button that sentence names')
+  assert.match(reload?.then ?? '', /press Set up your own and it carries on/)
+  assert.match(repo('src/components/app/arc/VaultPicker.tsx'), /<Plus[^>]*\/> Set up your own\s*<\/Button>/, 'the button that sentence names')
 })
 
 test('a wallet error with no hash is followed on the chain at steps 2 and 3, so the page does carry on', async () => {
@@ -421,7 +421,7 @@ test('the wallet is asked to add Arc Mainnet under the public name, and the page
   assert.ok(said.includes(String(mainnet.chainId)))
   assert.match(said, /moves no USDC and has no fee/)
   const flow = repo(FLOW)
-  assert.match(flow, /<h3[^>]*>Your wallet will ask you to confirm up to three transactions<\/h3>/)
+  assert.match(flow, /<h3[^>]*>Your wallet will ask you to confirm up to three steps<\/h3>/)
   assert.equal(flow.match(/networkPrompt\(walletChainName\(chain\), chain\.chainId\)/g)?.length, 2, 'once with the steps, once beside the Deploy button')
 })
 
@@ -568,11 +568,8 @@ test('a read with nothing to show is an answer when we looked, and says so on ev
   assert.match(UNKNOWN_PAYEE_NOTE, /does not mean it is bad/)
   assert.match(UNKNOWN_PAYEE_NOTE, /does not mean it is clean/)
   assert.match(UNKNOWN_PAYEE_NOTE, /register it and prove control/)
-  for (const page of ['src/routes/Explorer.tsx', 'src/components/rail/RailKit.tsx', 'src/components/landing/TrustSpotlight.tsx']) {
-    assert.doesNotMatch(repo(page), /No agent found|No verified agent found/, page)
-  }
+  assert.doesNotMatch(repo('src/routes/Explorer.tsx'), /No agent found|No verified agent found/)
   assert.match(repo('src/components/landing/VerifyStepper.tsx'), /UNKNOWN_PAYEE_NOTE/)
-  assert.match(repo('src/components/landing/TrustSpotlight.tsx'), /UNKNOWN_PAYEE_NOTE/)
 })
 
 test('a record with no token shows the identity of the wallet it proved, and the site never reads a wallet it only names', () => {
@@ -585,7 +582,7 @@ test('the stepper does not tell a reader a refused agent is clean, and names evi
   const stepper = repo('src/components/landing/VerifyStepper.tsx')
   assert.match(stepper, /const heldAgainstIt = kya === 'revoked' \|\| sybil === 'high'/)
   assert.match(stepper, /adverseRecord === false && !heldAgainstIt/)
-  assert.match(stepper, /holds evidence against it: rejected settlements or guardrail override attempts/)
+  assert.match(stepper, /holds something against it: payments its owner refused, or attempts to get around a limit/)
   assert.match(stepper, /a payment over \$100 to it would be refused/)
 })
 
@@ -658,21 +655,18 @@ test('the site reads the same evidence the scorer reads, from the fields the bac
 })
 
 test('no page that previews a verdict keeps its own copy of the line, or denies on a score alone', () => {
-  for (const page of ['src/routes/Explorer.tsx', 'src/components/landing/TrustSpotlight.tsx', 'src/components/landing/VerifyStepper.tsx']) {
+  for (const page of ['src/routes/Explorer.tsx', 'src/components/landing/VerifyStepper.tsx']) {
     assert.doesNotMatch(repo(page), /score < 200 \? 'deny'|s < 200 \? 'DENY'|score < 200\) return 'DENY'|riskOf\(/, page)
   }
   assert.match(repo('src/routes/Explorer.tsx'), /rosterVerdict\(s, a\.kya\)/)
-  assert.match(repo('src/components/landing/TrustSpotlight.tsx'), /rosterVerdict\(s, a\.kya\)/)
   // The grade beside a score does not call a low score a risk it has not shown.
   assert.doesNotMatch(repo('src/lib/reputation-bands.ts'), /label: 'High risk'/)
 })
 
 test('every page that previews a verdict goes through the record read', () => {
   const src = repo
-  for (const page of ['src/routes/Explorer.tsx', 'src/components/landing/TrustSpotlight.tsx', 'src/components/rail/RailKit.tsx']) {
-    assert.match(src(page), /readPayee\(/, page)
-    assert.doesNotMatch(src(page), /reputation !== null\)/, page)
-  }
+  assert.match(src('src/routes/Explorer.tsx'), /readPayee\(/)
+  assert.doesNotMatch(src('src/routes/Explorer.tsx'), /reputation !== null\)/)
   assert.match(src('src/lib/mcp-client.ts'), /readRecord\(repRes\)/)
   assert.doesNotMatch(src('src/components/landing/VerifyStepper.tsx'), /onPlatform = reputation !== null/)
 })
@@ -768,7 +762,7 @@ test('an owner is told a payment they approve counts toward the agent day and a 
   assert.match(ownerPay, /spentOnDay\[d\] \+= amount;/)
   assert.doesNotMatch(ownerPay, /dailyCap/)
   assert.doesNotMatch(sol.slice(sol.indexOf('function withdraw')), /spentOnDay/)
-  assert.match(c.OWNER_PAYMENT_COUNTS, /counts toward the agent's day and can stop the agent until 00:00 UTC, unless you raise the cap/)
+  assert.match(c.OWNER_PAYMENT_COUNTS, /counts toward the agent's day and can stop the agent until 00:00 UTC, unless you raise the limit/)
   assert.match(c.OWNER_PAYMENT_COUNTS, /A withdrawal does not count/)
   assert.match(repo(FLOW), /\{OWNER_PAYMENT_COUNTS\}/)
   assert.match(repo('src/components/app/arc/OwnerControls.tsx'), /\{OWNER_PAYMENT_COUNTS\}/)
@@ -791,9 +785,9 @@ test('turning the allowlist off is said before it is signed, on both owner forms
   for (const page of ['src/components/app/arc/OwnerControls.tsx', 'src/components/app/stellar/OwnerControls.tsx']) {
     const form = repo(page)
     assert.match(form, /\{!allowlist && vault\.allowlistEnabled && \(/, page)
-    assert.match(form.replace(/\s+/g, ' '), /This turns the allowlist off: the agent key can then pay any address/, page)
+    assert.match(form.replace(/\s+/g, ' '), /This turns the approved list off: the agent can then pay anyone/, page)
   }
-  assert.match(repo('src/components/app/arc/OwnerControls.tsx'), /This one call writes both limits and the allowlist setting/)
+  assert.match(repo('src/components/app/arc/OwnerControls.tsx'), /This one step saves both limits and the approved list setting/)
 })
 
 test('a leak has a remedy that keeps the agent running, and the page names it', async () => {
@@ -802,14 +796,14 @@ test('a leak has a remedy that keeps the agent running, and the page names it', 
   assert.match(c.AGENT_KEY_CANNOT, /until you freeze the vault, replace the key, the key ends or the vault is empty/)
   assert.match(r.operatorRefusal(r.ZERO_ADDRESS, { owner: null, usdc: '0x3333333333333333333333333333333333333333' }) ?? '', /replace it with a new key/)
   for (const panel of ['src/components/app/permissions/VaultPanel.tsx', 'src/components/app/permissions/StellarVaultPanel.tsx'])
-    assert.match(repo(panel).replace(/\s+/g, ' '), /A new date turns the current key back on, even after Revoke/, panel)
+    assert.match(repo(panel).replace(/\s+/g, ' '), /A new date turns the current key back on, even after you stopped it/, panel)
 })
 
 test('the leak advice names a remedy the owner can reach from the screen that gives it', () => {
   const said = (page: string) => repo(page).replace(/\s+/g, ' ')
   // The Stellar console and its prepare route have no replace control, so the page does not promise one.
   const stellarPanel = said('src/components/app/permissions/StellarVaultPanel.tsx')
-  assert.match(stellarPanel, /freeze the vault and keep it frozen: this page cannot replace the key, that takes a set_operator call signed by the owner key/)
+  assert.match(stellarPanel, /freeze the vault and keep it frozen: this page cannot replace the key, that takes a request to the vault itself, signed by the owner/)
   assert.doesNotMatch(stellarPanel, /replace the key first/)
   assert.doesNotMatch(repo('mcp/src/stellar-vault.ts'), /'set_operator',/, 'the prepare route gained set_operator: the page can now say so')
   const stellarDoc = said('docs/chains/stellar.mdx')
@@ -817,7 +811,7 @@ test('the leak advice names a remedy the owner can reach from the screen that gi
   assert.doesNotMatch(stellarDoc, /replace a key that may have leaked first/)
   // The Arc control exists, on another page, so the sentence links to it.
   const arcPanel = said('src/components/app/permissions/VaultPanel.tsx')
-  assert.match(arcPanel, /freeze the vault and\{' '\} <Link to=\{arcPanel \?\? '\/app\/vault\/arc'\}[^>]*> replace the key <\/Link>\{' '\} on the Arc vault page first/)
+  assert.match(arcPanel, /freeze the vault and\{' '\} <Link to=\{arcPanel \?\? '\/app\/vault\/arc'\}[^>]*> replace the key <\/Link>\{' '\} on the vault page first/)
 })
 
 test('the public docs state the five vault behaviours, without calling the contracts audited', () => {
@@ -848,14 +842,16 @@ test('the public docs state the five vault behaviours, without calling the contr
 })
 
 test('the prerendered /proof never claims that no settlement log answered, or that the backend is down', () => {
-  // The snapshot is made with no backend to read (scripts/prerender.mjs), so whatever a failed read prints is
-  // baked into the static page. It used to print "0 of 6 answering" and the free-tier outage line, and a reader
-  // of the static page took both for an outage that was not happening.
+  // The snapshot used to be a page that had tried to read with no backend there, so whatever a failed read
+  // prints was baked into the static page: "0 of 6 answering" and the free-tier outage line, and a reader
+  // of the static page took both for an outage that was not happening. Now it is the first render, in which
+  // no read has failed yet, so the words of a failed read may say what happened, but only behind one.
+  assert.match(repo('scripts/prerender.mjs'), /window\.firstRender\(\)/, 'the saved page is the first render')
   const tile = repo('src/components/stats/LogTile.tsx')
   assert.match(tile, /\{readAt && answered > 0\s*\?\s*`Settlement logs last read at/, 'the count of logs answering is shown only once one has answered')
   assert.match(tile, /: 'Settlement logs: checking live sources\.'\}/)
-  assert.doesNotMatch(tile, /did not answer just now/)
-  assert.match(tile, /\? `Checking this log live\. \$\{spec\.basis\}`/)
+  assert.match(tile, /\{failed\s*\?\s*`This log gave no answer just now\. \$\{spec\.basis\}`/)
+  assert.equal(tile.split('no answer just now').length, 2, 'said once, behind a failed read')
   const text = repo('src/routes/ProofIndex.tsx')
   assert.doesNotMatch(text, /BACKEND_UNREACHABLE/)
   assert.match(text.replace(/\s+/g, ' '), /loads live from GET \/api\/proof\/rails and the settlement logs, and it has not loaded yet\./)

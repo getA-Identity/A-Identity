@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Bot, CheckCircle2, Loader2, Hand, Coins, XCircle } from 'lucide-react'
 import { apiFetch } from '../../../lib/api'
 import { Button } from '../../ui/button'
 import { authHeaders } from '../../../store/auth'
-import { Panel } from '../../ui/panel'
+import { Notice } from '../../site/Notice'
+import { Rail } from '../../site/Rail'
+import { digits, usdc } from '../money'
+import { RollingToken } from './RollingToken'
+import { DemoAmount, DemoError, DemoLine, DemoLines, DemoPanel, DemoPrepared, DemoRow, readDemo } from './DemoPanel'
 
 type Payment = { n: number; amountUsd: number; cumulativeUsd: number; ok: boolean; transaction?: string; reason?: string }
 type Result =
@@ -81,9 +84,9 @@ export default function AutopilotPanel() {
         setError('Sign in with a wallet or email link to run the agent (guests are read-only).')
         return
       }
-      setResult((await res.json()) as Result)
+      setResult(await readDemo<Result>(res))
     } catch {
-      setError('Could not run the agent (the backend may be waking up, try again).')
+      setError('Could not run the agent (our server may be waking up, try again).')
     } finally {
       setBusy(false)
     }
@@ -95,160 +98,85 @@ export default function AutopilotPanel() {
   const revealing = executed ? revealed < executed.payments.length : false
   const allRevealed = executed ? revealed >= executed.payments.length : false
   // Cumulative spend through the payments revealed so far, and its share of the budget,
-  // so the bar fills live as each payment appears and pins near the line at the stop.
+  // so the token rolls a little further with each payment and stands at the end when it stops.
   const revealedPayments = executed ? executed.payments.slice(0, revealed) : []
   const spent = revealedPayments.length ? revealedPayments[revealedPayments.length - 1].cumulativeUsd : 0
-  const budgetPct = executed && executed.budgetUsd > 0 ? Math.min(100, (spent / executed.budgetUsd) * 100) : 0
+  const share = executed && executed.budgetUsd > 0 ? spent / executed.budgetUsd : 0
 
   return (
-<Panel tone="accent" className="mt-8">
-      <div className="flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent">
-          <Bot size={18} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-foreground">Autonomous agent run</h3>
-          <p className="mt-0.5 text-sm text-foreground/55">
-            Set a budget once, then the agent runs <b>on its own</b>: a burst of real gasless
-            nanopayments to a service (pay-per-inference), stopping <b>itself</b> the moment the
-            next payment would breach your budget. A protocol fee is routed to the treasury on each run.
+    <DemoPanel
+      title="An agent pays on its own"
+      says="You give it a budget once. It pays a service again and again, and stops itself before a payment would go past the budget."
+      more={
+        <>
+          <p>
+            Set a budget once, then the agent runs on its own: a burst of real gasless nanopayments to a service
+            (pay-per-inference), stopping itself the moment the next payment would breach your budget. A protocol fee is
+            routed to the treasury on each run.
           </p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-end gap-3">
-        <Field label="Budget (agent stops itself here)" value={budget} onChange={setBudget} step="0.005" />
-        <Field label="Per call" value={amount} onChange={setAmount} step="0.001" />
-        <Button type="button" size="sm" className="text-sm" onClick={run} disabled={busy}>
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <Bot size={15} />}
-          {busy ? 'Agent running' : 'Run the agent'}
+          <p className="mt-3">The payments settle on the server in one batch. The page then shows them one after the other, in order.</p>
+        </>
+      }
+    >
+      <DemoRow>
+        <DemoAmount label="Budget" value={budget} onChange={setBudget} step="0.005" />
+        <DemoAmount label="Each payment" value={amount} onChange={setAmount} step="0.001" />
+        <Button type="button" variant="inverse" onClick={run} disabled={busy} size="lg">
+          {busy ? 'The agent is paying...' : 'Let it run'}
         </Button>
-      </div>
+      </DemoRow>
 
-      {busy && (
-        <div className="mt-4 flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/[0.04] p-3 text-sm text-foreground/60">
-          <Loader2 size={14} className="shrink-0 animate-spin text-accent" />
-          <span>The agent is paying autonomously on Arc. Real gasless nanopayments settle in a batch.</span>
-        </div>
-      )}
-
-      {error && <div className="mt-4 rounded-xl border border-warn/35 bg-warn/[0.08] p-3 text-sm text-foreground/70">{error}</div>}
-
-      {result && result.executed === false && (
-        <div className="mt-4 rounded-xl border border-border bg-background/40 p-3 text-sm text-foreground/70">
-          Prepared (no signer configured on the server): {result.reason}
-        </div>
-      )}
+      {busy && <p role="status" className="mt-4 text-small text-foreground/80">The agent is paying on its own. The payments are sent together, with no fee.</p>}
+      {error && <DemoError>{error}</DemoError>}
+      {result && result.executed === false && <DemoPrepared>Our server has no wallet set up for this:  {result.reason}</DemoPrepared>}
 
       {executed && (
-        <div className="mt-4 space-y-2 text-sm">
-          <div className="flex items-center gap-2 text-xs font-semibold text-foreground/45">
-            {revealing ? (
-              <>
-                <Loader2 size={12} className="shrink-0 animate-spin text-accent" />
-                <span>Agent paying {short(executed.service)} autonomously ({revealed}/{executed.payments.length})</span>
-              </>
-            ) : (
-              <span>
-                Agent paid {short(executed.service)} autonomously · {executed.settledCount} payments · volume{' '}
-                {executed.volumeUsd} USDC
-              </span>
+        <div className="mt-7">
+          <div className="relative h-[52px]">
+            <RollingToken
+              at={share}
+              size={52}
+              beside={
+                <span className="block leading-tight">
+                  <span className="block text-body font-semibold tabular-nums">{digits(spent)}</span>
+                  <span className="block text-tiny text-foreground/75">spent</span>
+                </span>
+              }
+            />
+          </div>
+          <Rail height={14} className="rounded-[3px]" />
+          <p className="mt-3 flex flex-wrap justify-between gap-x-6 gap-y-1 text-small text-foreground/80">
+            <span>
+              {revealing
+                ? `Paying ${short(executed.service)}, ${revealed} of ${executed.payments.length}`
+                : `Paid ${short(executed.service)} ${executed.settledCount} times, ${usdc(executed.volumeUsd)} in all`}
+            </span>
+            <span className="tabular-nums">Budget: {usdc(executed.budgetUsd)}</span>
+          </p>
+
+          <DemoLines>
+            {revealedPayments.map((p) => (
+              <DemoLine key={p.n} state={p.ok ? 'done' : 'fail'}>
+                Payment {p.n}: {usdc(p.amountUsd)}, {digits(p.cumulativeUsd)} so far.
+                {p.reason && <span className="block text-danger">{p.reason}</span>}
+              </DemoLine>
+            ))}
+            {revealing && <DemoLine state="wait">The agent looks whether the next one still fits the budget.</DemoLine>}
+            {allRevealed && (
+              <DemoLine state={executed.protocolFee.settled ? 'done' : 'wait'}>
+                Our fee of {usdc(executed.protocolFee.accruedUsd)} ({executed.feeBps / 100} percent) to {short(executed.treasury)}
+                {executed.protocolFee.settled ? ', paid.' : executed.protocolFee.note ? `: ${executed.protocolFee.note}` : ', not paid.'}
+              </DemoLine>
             )}
-          </div>
-
-          {/* Live budget bar: fills as payments reveal, turns amber at the self-stop line. */}
-          <div>
-            <div className="flex items-center justify-between text-[11px] text-foreground/50">
-              <span>Budget ${executed.budgetUsd.toFixed(3)}</span>
-              <span>spent ${spent.toFixed(3)}</span>
-            </div>
-            <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-foreground/8">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  allRevealed && executed.pausedForHuman ? 'bg-warn' : 'bg-accent'
-                }`}
-                style={{ width: `${budgetPct}%` }}
-              />
-            </div>
-          </div>
-
-          {executed.payments.slice(0, revealed).map((p) => (
-            <div
-              key={p.n}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
-                p.ok ? 'border-ok/30 bg-ok/[0.08]' : 'border-danger/30 bg-danger/[0.08]'
-              } motion-safe:animate-[fadeIn_0.35s_ease-out]`}
-            >
-              {p.ok ? (
-                <CheckCircle2 size={13} className="shrink-0 text-ok" />
-              ) : (
-                <XCircle size={13} className="shrink-0 text-danger" />
-              )}
-              <span className="text-foreground/75">
-                Payment #{p.n}: ${p.amountUsd.toFixed(3)}
-              </span>
-              <span className="text-xs text-foreground/60">cumulative ${p.cumulativeUsd.toFixed(3)}</span>
-              {p.transaction && <span className="ml-auto font-mono text-[10px] text-foreground/55">batch {p.transaction.slice(0, 8)}...</span>}
-              {p.reason && <span className="ml-auto text-[11px] text-danger">{p.reason}</span>}
-            </div>
-          ))}
-
-          {revealing && (
-            <div className="flex items-center gap-2 rounded-lg border border-dashed border-foreground/15 px-3 py-2 text-foreground/40">
-              <span className="h-1.5 w-1.5 animate-ping rounded-full bg-accent" />
-              <span className="text-xs">agent deciding whether the next payment fits the budget</span>
-            </div>
-          )}
+          </DemoLines>
 
           {allRevealed && executed.pausedForHuman && (
-            <div className="flex items-center gap-2 rounded-lg border border-warn/40 bg-warn/[0.1] px-3 py-2 text-warn motion-safe:animate-[fadeIn_0.4s_ease-out]">
-              <Hand size={14} className="shrink-0" />
-              <span>
-                <b>Bounded authority:</b> the agent hit your ${executed.budgetUsd} budget and stopped itself.
-                Further spend now needs a human.
-              </span>
-            </div>
-          )}
-
-          {allRevealed && (
-            <div className="flex items-center gap-2 rounded-lg border border-usdc/25 bg-usdc/[0.05] px-3 py-2 text-foreground/75 motion-safe:animate-[fadeIn_0.4s_ease-out]">
-              <Coins size={14} className="shrink-0 text-usdc" />
-              <span>
-                Protocol fee <b>{executed.protocolFee.accruedUsd} USDC</b> ({executed.feeBps} bps) paid to{' '}
-                {short(executed.treasury)}
-                {executed.protocolFee.settled
-                  ? ', settled'
-                  : executed.protocolFee.note
-                    ? `, ${executed.protocolFee.note}`
-                    : ''}
-              </span>
-              {executed.protocolFee.settled && executed.protocolFee.transaction && (
-                <span className="ml-auto font-mono text-[10px] text-foreground/40">batch {executed.protocolFee.transaction.slice(0, 8)}...</span>
-              )}
-            </div>
+            <Notice tone="careful" title="It stopped itself." className="mt-4">
+              The next payment would have gone past budget of {usdc(executed.budgetUsd)}. Spending more now needs a person.
+            </Notice>
           )}
         </div>
       )}
-    </Panel>
-  )
-}
-
-function Field({ label, value, onChange, step }: { label: string; value: string; onChange: (v: string) => void; step: string }) {
-  return (
-    <div>
-      <label className="text-xs font-semibold text-foreground/50">{label}</label>
-      <div className="mt-1 flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-2">
-        <span className="text-sm text-foreground/50">$</span>
-        <input
-          type="number"
-          min="0"
-          step={step}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-20 bg-transparent text-sm outline-none"
-        />
-        <span className="text-xs font-semibold text-accent">USDC</span>
-      </div>
-    </div>
+    </DemoPanel>
   )
 }

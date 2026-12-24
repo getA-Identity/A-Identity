@@ -1,31 +1,45 @@
 /**
- * One vault's live state, owner's question first.
+ * One Stellar vault's live state, owner's question first.
  *
- * The headline answers "can my agent pay, and how much more today?" in one sentence, from
- * the same read as everything under it. The fields follow in a fixed order: status, today,
- * the per-payment ceiling, the allowlist, the session key, the balance, then the contract's
- * own identity. Every group carries the ledger and time it was read at.
+ * The ink block answers "can my agent pay, and how much more today?" in one sentence, from the
+ * same read as everything around it, with the balance, the day's limit, the owner and the ledger
+ * and time of the read. Under it stand whatever the page puts there (`children`: the owner's
+ * controls), the rules in words, and the part for developers.
  *
  * Amounts are compared in base units (BigInt over the raw strings), never as floats, so a
  * headline cannot round a balance that is a stroop short into "can spend".
  */
-import { ExternalLink } from 'lucide-react'
+import type { ReactNode } from 'react'
 import {
   addressExplorerUrl,
   isZero,
   localDateTime,
   money,
-  networkWord,
   relativeTo,
+  stellarChainFor,
   viewerTimeZone,
   vaultHeadline,
   type VaultRead,
 } from '../../../lib/stellar/vault-read'
+import { Fold, Folds } from '../../site/Fold'
+import { Notice } from '../../site/Notice'
 import AllowlistChecker from './AllowlistChecker'
 import ReadStamp from './ReadStamp'
-import { Chip, CopyButton, Field, Group, Mono } from './bits'
+import VaultReading from './VaultReading'
+import { keyFigure, moneyWord, shareOf } from './look'
+import { Chip, CopyButton, Field, Group, Mono, Out, Rows } from './bits'
 
-export default function VaultStatus({ v, refreshing }: { v: VaultRead; refreshing?: boolean }) {
+/** The share of the day's limit that is spent, or null with no limit. Amounts nothing can parse read as no share. */
+function spentShare(v: VaultRead): number | null {
+  if (isZero(v.dailyCap)) return null
+  try {
+    return shareOf(BigInt(v.spentToday.raw), BigInt(v.dailyCap.raw))
+  } catch {
+    return 0
+  }
+}
+
+export default function VaultStatus({ v, refreshing, children }: { v: VaultRead; refreshing?: boolean; /** What stands between the reading and the rules: the owner's controls. */ children?: ReactNode }) {
   const sym = v.tokenSymbol || 'USDC'
   const stamp = <ReadStamp ledger={v.ledger} readAt={v.readAt} refreshing={refreshing} />
   const h = vaultHeadline(v)
@@ -33,28 +47,137 @@ export default function VaultStatus({ v, refreshing }: { v: VaultRead; refreshin
   const tokenHref = addressExplorerUrl(v.network, v.token)
   const ownerHref = addressExplorerUrl(v.network, v.owner)
   const operatorHref = addressExplorerUrl(v.network, v.operator)
+  // Both have to say testnet before anything here is called test money.
+  const real = v.realMoney || stellarChainFor(v.network)?.testnet !== true
 
   return (
-    <div className="space-y-3">
-      {/* The owner's question, answered first. */}
-      <section
-        aria-label="Can the agent pay"
-        className={`rounded-2xl border p-4 sm:p-5 ${h.tone === 'ok' ? 'border-ok/30 bg-ok/[0.06]' : h.tone === 'warn' ? 'border-warn/30 bg-warn/[0.08]' : 'border-danger/30 bg-danger/[0.07]'}`}
-      >
-        <p className="text-base font-semibold leading-snug text-foreground sm:text-lg">{h.text}</p>
-        {!isZero(v.autoApproveMax) && !v.frozen && (
-          <p className="mt-1 text-sm text-foreground/75">
-            A single payment above {money(v.autoApproveMax, sym)} is refused by the contract unless the owner makes it.
-          </p>
-        )}
-        <div className="mt-2">{stamp}</div>
-      </section>
+    <div className="space-y-6">
+      <VaultReading
+        frozen={v.frozen}
+        text={h.text}
+        state={
+          <>
+            {v.frozen ? <Chip tone="danger">Frozen</Chip> : <Chip tone="ok">Active</Chip>}
+          </>
+        }
+        aside={
+          !isZero(v.autoApproveMax) &&
+          !v.frozen && <>A single payment above {money(v.autoApproveMax, sym)} is refused by the vault, unless the owner makes it.</>
+        }
+        figures={[
+          { label: real ? 'in the vault, real money' : 'in the vault, test money', value: v.balance.display, unit: sym },
+          { label: "left of today's limit", ...(v.remainingToday ? { value: v.remainingToday.display, unit: sym } : { value: 'No limit' }) },
+          { label: 'largest single payment', ...(isZero(v.autoApproveMax) ? { value: 'No limit' } : { value: v.autoApproveMax.display, unit: sym }) },
+          keyFigure(v.sessionKeyExpiry === 0 ? 'Never' : v.sessionKeyExpired ? 'Expired' : relativeTo(v.sessionKeyExpiry)),
+        ]}
+        share={spentShare(v)}
+        spent={money(v.spentToday, sym)}
+        spentLabel="Spent today (agent and owner payments, not withdrawals)"
+        limit={isZero(v.dailyCap) ? 'No daily cap' : money(v.dailyCap, sym)}
+        limitLabel={isZero(v.dailyCap) ? 'In this vault 0 means no limit' : 'Daily limit'}
+        resets={
+          <>
+            The day resets at{' '}
+            {Number.isNaN(resets.getTime()) ? (
+              v.resetsAt
+            ) : (
+              <>
+                {localDateTime(v.resetsAt)} ({viewerTimeZone(resets)}), which is 00:00 UTC.
+              </>
+            )}
+          </>
+        }
+        foot={
+          <dl className="grid gap-x-8 gap-y-4 xl:grid-cols-2">
+            <div>
+              <dt className="text-foreground/75">Owner</dt>
+              <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Mono>{v.owner}</Mono>
+                <CopyButton text={v.owner} label="Copy" />
+                {ownerHref && <Out href={ownerHref}>Public record</Out>}
+                {v.ownerKind === 'smart-account' && <Chip tone="accent">Signs with a passkey</Chip>}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-foreground/75">The agent's key</dt>
+              <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Mono>{v.operator}</Mono>
+                <CopyButton text={v.operator} label="Copy" />
+                {operatorHref && <Out href={operatorHref}>Public record</Out>}
+              </dd>
+            </div>
+          </dl>
+        }
+        stamp={stamp}
+      />
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Group title="Status" stamp={stamp}>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <Field label="State">
-              {v.frozen ? <Chip tone="danger">Frozen</Chip> : <Chip tone="ok">Active</Chip>}
+      {children}
+
+      <Group title="The rules of this vault" stamp={stamp}>
+        <Rows>
+          <Field label="Largest payment without the owner">
+            {isZero(v.autoApproveMax)
+              ? 'No limit: 0 means the vault does not limit a single payment. The daily limit still applies.'
+              : `${money(v.autoApproveMax, sym)} per payment. Anything above it is refused unless the owner pays it.`}
+          </Field>
+          <Field label="When the agent's key ends">
+            {v.sessionKeyExpiry === 0 ? (
+              "Never: the agent's key has no time limit."
+            ) : (
+              <>
+                It ends {localDateTime(v.sessionKeyExpiry)} ({relativeTo(v.sessionKeyExpiry)}){' '}
+                {v.sessionKeyExpired ? <Chip tone="danger">Expired</Chip> : <Chip tone="ok">Active</Chip>}
+              </>
+            )}
+          </Field>
+          <Field label="Approved receivers">
+            {v.allowlistEnabled ? (
+              <>
+                <Chip tone="accent">On</Chip> Only receivers on the approved list can be paid.
+              </>
+            ) : (
+              <>
+                <Chip tone="muted">Off</Chip> Any receiver can be paid. The daily limit and the limit for one payment still apply.
+              </>
+            )}
+            <AllowlistChecker network={v.network} contract={v.contract} />
+          </Field>
+        </Rows>
+      </Group>
+
+      {/* Two things an owner has to know even with the line below closed. */}
+      {!v.knownBuild && (
+        <Notice tone="careful" title="This vault was not made with our own code">
+          It answers like one of our vaults, but we did not publish what it runs. Do not put money in it on our word.
+        </Notice>
+      )}
+      {v.ttl.archived && (
+        <Notice tone="careful" title="Part of this vault is asleep">
+          Stellar puts a vault aside when nobody used it for a long time. Nothing in it is lost. The next payment or change wakes it, and that one costs a higher network fee.
+        </Notice>
+      )}
+
+      <Folds>
+        <Fold title="For developers" open={!v.knownBuild || v.ttl.archived}>
+          <div data-dev>
+          <Rows>
+            <Field label="Vault contract">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Mono>{v.contract}</Mono>
+                <CopyButton text={v.contract} label="Copy id" />
+                <Out href={v.explorer.contract}>Explorer</Out>
+              </span>
+            </Field>
+            <Field label="Network">
+              Stellar, {moneyWord(v.network)} <span className="text-foreground/75">({v.network})</span>
+            </Field>
+            <Field label="Read at">Ledger {v.ledger.toLocaleString('en-US')}</Field>
+            {v.roleLabel && <Field label="Its place in our registry">{v.roleLabel}</Field>}
+            <Field label="Token contract">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Mono>{v.token}</Mono>
+                {tokenHref && <Out href={tokenHref}>Explorer</Out>}
+              </span>
             </Field>
             <Field label="Instance entry">
               {v.ttl.archived ? (
@@ -65,137 +188,24 @@ export default function VaultStatus({ v, refreshing }: { v: VaultRead; refreshin
                 'Not reported'
               )}
             </Field>
-          </dl>
-        </Group>
-
-        <Group title="Today (UTC day)" stamp={stamp}>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <Field label="Daily cap">{isZero(v.dailyCap) ? 'No cap set' : money(v.dailyCap, sym)}</Field>
-            <Field label="Spent today (agent and owner payments, not withdrawals)">{money(v.spentToday, sym)}</Field>
-            <Field label="Still allowed today">
-              {v.remainingToday ? money(v.remainingToday, sym) : 'No cap, so no daily limit'}
-            </Field>
-            <Field label="Resets at">
-              {Number.isNaN(resets.getTime()) ? (
-                v.resetsAt
+            <Field label="Build">
+              {v.knownBuild ? (
+                <>AgentSpendPolicy {v.build ?? '(version not recorded)'}</>
               ) : (
-                <>
-                  {localDateTime(v.resetsAt)} ({viewerTimeZone(resets)}), which is 00:00 UTC
-                </>
+                <>Not a build we published: its views answer like the vault, but the code hash is not in our list.</>
               )}
             </Field>
-          </dl>
-        </Group>
-
-      </div>
-
-      <Group title="Largest auto-approved payment" stamp={stamp}>
-        <p className="text-sm text-foreground">
-          {isZero(v.autoApproveMax)
-            ? 'No ceiling: 0 means the contract does not cap a single payment. The daily cap still applies.'
-            : `${money(v.autoApproveMax, sym)} per payment. Anything above it is refused unless the owner pays it.`}
-        </p>
-      </Group>
-
-      <Group title="Allowlist" stamp={stamp}>
-        <p className="text-sm text-foreground">
-          {v.allowlistEnabled ? (
-            <>
-              <Chip tone="accent">Enforced</Chip> Only payees on the list can be paid.
-            </>
-          ) : (
-            <>
-              <Chip tone="muted">Not enforced</Chip> Any payee passes this gate; the cap and ceiling still apply.
-            </>
-          )}
-        </p>
-        <AllowlistChecker network={v.network} contract={v.contract} />
-      </Group>
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Group title="Session key" stamp={stamp}>
-          {v.sessionKeyExpiry === 0 ? (
-            <p className="text-sm text-foreground">None: the operator's authority has no time limit.</p>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
-              <span>
-                Expires {localDateTime(v.sessionKeyExpiry)} ({relativeTo(v.sessionKeyExpiry)})
+            <Field label="Code hash">
+              <span className="flex flex-wrap items-center gap-2">
+                <Mono>{v.wasmHash}</Mono>
+                <CopyButton text={v.wasmHash} label="Copy" />
               </span>
-              {v.sessionKeyExpired ? <Chip tone="danger">Expired</Chip> : <Chip tone="ok">Active</Chip>}
-            </div>
-          )}
-        </Group>
-        <Group title={`${sym} balance`} stamp={stamp}>
-          <p className="text-lg font-semibold tabular-nums text-foreground">{money(v.balance, sym)}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-foreground/65">
-            Token contract <Mono>{v.token}</Mono>
-            {tokenHref && (
-              <a href={tokenHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-accent hover:underline">
-                Explorer <ExternalLink size={11} />
-              </a>
-            )}
-          </p>
-        </Group>
-
-      </div>
-
-      <Group title="Contract" stamp={stamp}>
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <Field label="Vault contract" wide>
-            <span className="flex flex-wrap items-center gap-2">
-              <Mono>{v.contract}</Mono>
-              <CopyButton text={v.contract} label="Copy id" />
-              <a
-                href={v.explorer.contract}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
-              >
-                Explorer <ExternalLink size={11} />
-              </a>
-            </span>
-          </Field>
-          <Field label="Network">
-            Stellar {networkWord(v.network)} <span className="text-foreground/55">({v.network})</span>
-          </Field>
-          <Field label="Build">
-            {v.knownBuild ? (
-              <>AgentSpendPolicy {v.build ?? '(version not recorded)'}</>
-            ) : (
-              <>Not a build we published: its views answer like the vault, but the code hash is not in our list.</>
-            )}
-          </Field>
-          <Field label="Owner" wide>
-            <span className="flex flex-wrap items-center gap-2">
-              <Mono>{v.owner}</Mono>
-              <CopyButton text={v.owner} label="Copy" />
-              {v.ownerKind === 'smart-account' && <Chip tone="accent">Passkey smart account</Chip>}
-              {ownerHref && (
-                <a href={ownerHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-                  Explorer <ExternalLink size={11} />
-                </a>
-              )}
-            </span>
-          </Field>
-          <Field label="Operator (the agent's key)" wide>
-            <span className="flex flex-wrap items-center gap-2">
-              <Mono>{v.operator}</Mono>
-              {operatorHref && (
-                <a href={operatorHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-                  Explorer <ExternalLink size={11} />
-                </a>
-              )}
-            </span>
-          </Field>
-          <Field label="Code hash" wide>
-            <span className="flex flex-wrap items-center gap-2">
-              <Mono>{v.wasmHash}</Mono>
-              <CopyButton text={v.wasmHash} label="Copy" />
-            </span>
-          </Field>
-        </dl>
-        {v.note && <p className="mt-3 text-xs text-foreground/60">{v.note}</p>}
-      </Group>
+            </Field>
+          </Rows>
+          {v.note && <p className="mt-5 text-small text-foreground/75">{v.note}</p>}
+          </div>
+        </Fold>
+      </Folds>
     </div>
   )
 }

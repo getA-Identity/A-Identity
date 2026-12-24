@@ -1,211 +1,172 @@
-import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Loader2, Check, X, AlertTriangle, Fingerprint, BadgeCheck, Gauge, Scale, ListChecks } from 'lucide-react'
+import { type ReactNode } from 'react'
+import { Check, CircleAlert, X } from 'lucide-react'
 import { CHAIN_BY_ID, type ChainId } from '../../lib/chains'
-import { Badge, VerdictBadge } from '../ui/badge'
 import type { AgentIdentity, Reputation } from '../../lib/mcp-client'
-import { adverseRecordOf, NO_VERDICT_NOTE, previewVerdict, UNKNOWN_PAYEE_NOTE, type RecordRead } from '../../lib/trust-preview'
+import { gaveUp } from '../../lib/own-wallets'
+import { adverseRecordOf, hasPublicId, NO_LIST_NOTE, NO_VERDICT_NOTE, previewVerdict, UNKNOWN_PAYEE_NOTE, type ListRead, type RecordRead } from '../../lib/trust-preview'
+import { cn } from '../../lib/utils'
+import { named, networkWithMoney } from '../check/plain'
+import { answerOf } from '../product/answer'
 
 /**
- * VerifyStepper, the step-by-step "verify an agent" walkthrough.
+ * The four live reads behind an answer, in the order a payer should ask them:
  *
- * Takes the already-fetched on-chain data for one query and REVEALS the logical
- * verification pipeline one stage at a time, the way an agent (or a human) should
- * reason about a counterparty:
+ *   1. Is it on a public list of agents (ERC-8004)?
+ *   2. Did it prove its wallet (KYA, Know Your Agent), or was that proof taken back?
+ *   3. How has it behaved, as a score from 0 to 1000?
+ *   4. What follows from that, with the reasons.
  *
- *   1. Resolve , does a real ERC-8004 identity exist on-chain?
- *   2. KYA     , is wallet control attested (Know Your Agent), or revoked?
- *   3. Score   , the deterministic 0-1000 reputation from real settlements
- *   4. Verdict , ALLOW / WARN / DENY, with the reasons that produced it
- *
- * The checks themselves already ran (live reads, no mocks); this component stages
- * the presentation so each signal and the standard behind it is legible.
+ * They are shown together the moment they are here. An earlier version let them appear one by
+ * one on a timer, which made a finished read look like work and kept the answer back for three
+ * seconds.
  */
 
-type StepState = 'idle' | 'running' | 'done'
-const STEP_MS = 850
-
-function verdictReasons(score: number, kya: string | undefined, verified: boolean, sybil: string | undefined, onPlatform: boolean, adverseRecord: boolean | null, contested: number): string[] {
+function verdictReasons(score: number, kya: string | undefined, verified: boolean | null, sybil: string | undefined, onPlatform: boolean, adverseRecord: boolean | null, contested: number, given: string | null): string[] {
   const r: string[] = []
-  if (kya === 'revoked') r.push('KYA attestation revoked (flagged as an incident)')
-  if (!onPlatform) r.push('we hold no platform record of this agent, so we do not know how it has behaved; that does not mean it is bad, and it does not mean it is clean')
-  if (!verified) r.push('no on-chain ERC-8004 identity found')
-  if (sybil === 'high') r.push('Sybil signals: reputation mostly self-dealt')
-  if (sybil === 'medium') r.push('Sybil signals: partial same-operator activity')
+  // Nothing else about it matters then, and "its proof stands" beside this would be false comfort.
+  if (given) return [`it is held by an address we gave up on ${given}. That address is not ours any more. Do not pay it`]
+  if (kya === 'revoked') r.push('its identity check was taken back, and it is flagged after an incident')
+  if (!onPlatform) r.push('we hold no record of this agent, so we do not know how it has behaved. That does not mean it is bad, and it does not mean it is clean')
+  if (verified === false) r.push('we found it on no public list of agents')
+  if (verified === null) r.push('the public lists of agents gave no answer just now, so we do not know who holds it')
+  if (sybil === 'high') r.push('most of its record comes from jobs its own owner ordered')
+  if (sybil === 'medium') r.push('a part of its record comes from jobs its own owner ordered')
   // Revoked and Sybil high are held against it, so "holds nothing against it" would be false there.
   const heldAgainstIt = kya === 'revoked' || sybil === 'high'
   // With no record, a score only says we have no history for it, so it is no reason.
   if (onPlatform && score < 200) {
-    if (adverseRecord === true) r.push(`reputation ${score} is below 200, and our record of it holds evidence against it`)
-    else if (adverseRecord === false && !heldAgainstIt) r.push(`our record of it ${contested > 0 ? 'holds no evidence against it' : 'holds nothing against it'}, and not enough to vouch for it: reputation ${score} is below 200`)
+    if (adverseRecord === true) r.push(`its score of ${score} is under 200, and our record holds something against it`)
+    else if (adverseRecord === false && !heldAgainstIt) r.push(`our record of it ${contested > 0 ? 'holds nothing proven against it' : 'holds nothing against it'}, and not enough to vouch for it: its score of ${score} is under 200`)
   }
   else if (onPlatform && score < 500) {
-    r.push(`reputation ${score} is in the caution band (200-500)`)
-    if (adverseRecord === true) r.push(`our record of it holds evidence against it: rejected settlements or guardrail override attempts${score < 400 ? ', so a payment over $100 to it would be refused' : ''}`)
+    r.push(`its score of ${score} is between 200 and 500, which is not enough for us to vouch for it`)
+    if (adverseRecord === true) r.push(`our record holds something against it: payments its owner refused, or attempts to get around a limit${score < 400 ? ', so a payment over $100 to it would be refused' : ''}`)
   }
-  if (kya === 'unverified' && verified) r.push('KYA (wallet control) not attested yet')
-  if (onPlatform && contested > 0) r.push(`our record holds ${contested} job${contested === 1 ? '' : 's'} a client refunded or disputed; a contest costs the client nothing while we fund the escrow, so it lowers the score and is not counted as evidence`)
-  if (r.length === 0) r.push('verified identity, attested KYA, strong reputation')
+  if (kya === 'unverified' && verified) r.push('nobody has proved yet that they control its wallet')
+  if (onPlatform && contested > 0) r.push(`${contested === 1 ? '1 job was' : `${contested} jobs were`} refunded or disputed by a customer. A dispute costs the customer nothing while we put up the money, so it lowers the score and is not counted as proof`)
+  if (r.length === 0) r.push('it is registered, it proved that it controls its wallet, and its score is strong')
   return r
 }
 
 /**
- * How a finished step turned out. Three outcomes, not two, because the Decide step can end
- * in WARN: rendering that as the same red cross a DENY gets said "refused" in the gutter
- * while the pill beside it said "caution", and the gutter is read first.
+ * How a read turned out. Three outcomes, not two: the last one can end in "be careful", and
+ * drawing that with the same cross a refusal gets would say "refused" next to a caution.
  */
 type Outcome = 'pass' | 'caution' | 'fail'
 
-const OUTCOME: Record<Outcome, { ring: string; glyph: React.ReactNode }> = {
-  pass: { ring: 'bg-ok/10 ring-ok/30', glyph: <Check size={15} strokeWidth={2.6} className="text-ok" /> },
-  caution: { ring: 'bg-warn/10 ring-warn/40', glyph: <AlertTriangle size={14} strokeWidth={2.6} className="text-warn" /> },
-  fail: { ring: 'bg-danger/10 ring-danger/35', glyph: <X size={15} strokeWidth={2.6} className="text-danger" /> },
+const OUTCOME: Record<Outcome, { cls: string; Icon: typeof Check; said: string }> = {
+  pass: { cls: 'bg-ok/10 text-ok', Icon: Check, said: 'Good: ' },
+  caution: { cls: 'bg-warn/12 text-warn', Icon: CircleAlert, said: 'Open: ' },
+  fail: { cls: 'bg-danger/10 text-danger', Icon: X, said: 'Bad: ' },
 }
 
-function StepRow({ state, outcome, Icon, title, standard, children }: {
-  state: StepState
-  /** How the completed step turned out: passed, passed with a caution, or refused. */
-  outcome: Outcome
-  Icon: typeof Fingerprint
-  title: string
-  standard: string
-  children?: React.ReactNode
-}) {
+function Read({ outcome, title, standard, children }: { outcome: Outcome; title: string; standard?: string; children: ReactNode }) {
+  const { cls, Icon, said } = OUTCOME[outcome]
   return (
-    <div className={`flex gap-3.5 px-5 py-4 transition-opacity ${state === 'idle' ? 'opacity-40' : 'opacity-100'}`}>
-      <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${
-        state === 'done' ? OUTCOME[outcome].ring : 'bg-background ring-border'
-      }`}>
-        {state === 'running' ? (
-          <Loader2 size={15} className="animate-spin text-accent" />
-        ) : state === 'done' ? (
-          OUTCOME[outcome].glyph
-        ) : (
-          <Icon size={14} className="text-foreground/60" />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-[15px] font-bold tracking-tight text-foreground">{title}</span>
-          <Badge variant="neutral" className="font-mono text-[10px] uppercase tracking-[0.08em]">{standard}</Badge>
+    <li className="rise grid grid-cols-[40px_minmax(0,1fr)] gap-x-4 border-b border-border py-5">
+      <span aria-hidden="true" className={cn('grid h-10 w-10 place-items-center rounded-full', cls)}>
+        <Icon size={19} strokeWidth={2.4} />
+      </span>
+      <div className="min-w-0 pt-1.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h4 className="text-sub font-semibold">
+            <span className="sr-only">{said}</span>
+            {title}
+          </h4>
+          {standard && <span className="text-small text-foreground/75">{standard}</span>}
         </div>
-        <AnimatePresence>
-          {state === 'done' && (
-            <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
-              className="mt-1.5 text-sm leading-relaxed text-foreground/70">
-              {children}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <div className="mt-1.5 text-body text-foreground/80">{children}</div>
       </div>
-    </div>
+    </li>
   )
 }
 
-export default function VerifyStepper({ identity, reputation, recordRead, query, onComplete }: {
+const strong = 'font-semibold text-foreground'
+
+export default function VerifyStepper({ identity, list, reputation, recordRead, query, className }: {
   identity: AgentIdentity | null
+  /** How the look at the public lists went; see lib/trust-preview.ts. */
+  list: ListRead
   reputation: Reputation | null
   /** What the reputation read found; see lib/trust-preview.ts. */
   recordRead: RecordRead
+  /** What was looked up; it names the list for a screen reader. */
   query: string
-  onComplete?: () => void
+  className?: string
 }) {
-  const [stage, setStage] = useState(0) // 0..4 = how many steps have completed
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-
-  useEffect(() => {
-    setStage(0)
-    timers.current.forEach(clearTimeout)
-    timers.current = [1, 2, 3, 4].map((i) => setTimeout(() => {
-      setStage(i)
-      if (i === 4) onComplete?.()
-    }, i * STEP_MS))
-    return () => timers.current.forEach(clearTimeout)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query])
-
-  const state = (i: number): StepState => (stage >= i ? 'done' : stage === i - 1 ? 'running' : 'idle')
-
-  const verified = Boolean(identity) || reputation?.onchain === 'registered'
+  const verified = hasPublicId(list, reputation?.onchain)
+  const given = gaveUp(identity?.owner)?.retiredOn ?? null
   const kya = reputation?.kya
   const score = reputation?.score ?? 0
   const sybil = reputation?.sybil?.level
   const onPlatform = recordRead === 'record'
   const unreadable = recordRead === 'unreadable'
   const adverseRecord = adverseRecordOf(reputation)
-  const verdict = previewVerdict({ score, kya, verified, sybil, read: recordRead, adverseRecord })
-  const reasons = verdictReasons(score, kya, verified, sybil, onPlatform, adverseRecord, reputation?.behavioral?.contestedJobs ?? 0)
+  const verdict = previewVerdict({ score, kya, verified, sybil, read: recordRead, adverseRecord, gaveUp: given !== null })
+  const reasons = verdictReasons(score, kya, verified, sybil, onPlatform, adverseRecord, reputation?.behavioral?.contestedJobs ?? 0, given)
   const bd = reputation?.breakdown
-  // Name the chain the read actually happened on. The old copy knew two chains
-  // and nothing else, so an identity resolved on Celo or Robinhood was reported as Arc.
+  // Name the network the read actually happened on. An earlier version knew two chains and
+  // nothing else, so an identity resolved on Celo or Robinhood was reported as Arc.
   const chain = identity?.chain ? CHAIN_BY_ID[identity.chain as ChainId] : undefined
-  const chainName = chain?.name ?? identity?.chain ?? 'chain'
+  const where = chain ? named(networkWithMoney(chain)) : (identity?.chain ?? 'its network')
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      {/* Card header, the shared panel header: an accent icon tile, a
-          full-contrast title at a real size, and the qualifier on its own muted line.
-          It used to be 11px micro-caps at 50% foreground, which on the light ground was a
-          heading you had to hunt for. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-4">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-            <ListChecks size={16} strokeWidth={2} />
-          </span>
-          <div className="min-w-0">
-            <h3 className="text-base font-bold tracking-tight text-foreground">Verification pipeline</h3>
-            <p className="text-xs font-medium text-foreground/60">Four live reads, in the order a payer should ask them</p>
-          </div>
-        </div>
-        <span className="truncate font-mono text-xs text-foreground/60">{query}</span>
-      </div>
-      <div className="divide-y divide-border/60">
-        <StepRow state={state(1)} outcome={verified ? 'pass' : 'caution'} Icon={Fingerprint} title="Resolve identity" standard="ERC-8004">
-          {verified && identity?.partial ? (
-            <>Live read from the ERC-8004 IdentityRegistry on {chainName}: this wallet <b className="text-foreground">holds an ERC-8004 identity token</b>. The public RPC cannot enumerate the token id; search by agent id for the full record.</>
-          ) : verified && identity ? (
-            <>Live read from the IdentityRegistry on {chainName}: token <b className="font-mono text-foreground">#{identity.tokenId}</b>, owner <b className="font-mono text-foreground">{identity.owner.slice(0, 6)}…{identity.owner.slice(-4)}</b>. The identity exists on-chain.</>
-          ) : verified ? (
-            <>Registered on the platform with a verified on-chain anchor.</>
-          ) : (
-            <>No ERC-8004 identity found for this query, so we do not know who this is. That alone does not mean it is bad.</>
-          )}
-        </StepRow>
+    <ol aria-label={`Four live reads about ${query}`} className={cn('border-t border-border', className)}>
+      <Read outcome={verified ? 'pass' : 'caution'} title="Is it registered?">
+        {verified && identity?.partial ? (
+          <>Yes. This wallet <b className={strong}>holds a registered agent</b> ({where}). We could not read its number, so search by the agent&apos;s number for the full record.</>
+        ) : verified && identity ? (
+          <>Yes. It is number <b className={cn('font-mono text-small', strong)}>#{identity.tokenId}</b> on the public list ({where}), held by <b className={cn('font-mono text-small', strong)}>{identity.owner.slice(0, 6)}...{identity.owner.slice(-4)}</b>.</>
+        ) : verified ? (
+          <>Yes. It is registered with us, and its public ID was confirmed.</>
+        ) : verified === null ? (
+          <>The public lists gave no answer just now, so we do not know. Try again in a few seconds.</>
+        ) : (
+          <>We found it on no public list of agents, so we do not know who it is. That alone does not mean it is bad.</>
+        )}
+      </Read>
 
-        <StepRow state={state(2)} outcome={kya === 'verified' ? 'pass' : onPlatform ? 'fail' : 'caution'} Icon={BadgeCheck} title="Know Your Agent" standard="KYA">
-          {kya === 'verified' && <>Wallet control attested in the ValidationRegistry. The operator proved they hold the agent&apos;s keys.</>}
-          {kya === 'revoked' && <>KYA attestation was <b className="text-danger">revoked</b>. This agent is flagged as an incident.</>}
-          {unreadable && <>Could not be read just now, so we do not know its KYA status.</>}
-          {!unreadable && (kya === 'unverified' || !kya) && (verified ? <>No KYA attestation yet. Identity exists, but wallet control is not proven.</> : <>No KYA attestation, and no identity to attach one to.</>)}
-        </StepRow>
+      <Read outcome={given || kya === 'revoked' ? 'fail' : kya === 'verified' ? 'pass' : 'caution'} title="Did it prove its wallet?">
+        {given && <>That no longer counts. We gave up the wallet that holds it on {given}, and it is not ours any more.</>}
+        {!given && kya === 'verified' && <>Yes. Whoever runs it proved that they control its wallet, and the proof is written in public.</>}
+        {!given && kya === 'revoked' && <>The proof was <b className="font-semibold text-danger">taken back</b>. This agent is flagged after an incident.</>}
+        {!given && unreadable && <>Could not be read just now, so we do not know.</>}
+        {!given && !unreadable && (kya === 'unverified' || !kya) && (verified !== false ? <>Not yet. Nobody has proved that they control its wallet.</> : <>No, and without a registered agent there is nothing to prove it for.</>)}
+      </Read>
 
-        <StepRow state={state(3)} outcome={!onPlatform ? 'caution' : score >= 200 ? 'pass' : adverseRecord === true ? 'fail' : 'caution'} Icon={Gauge} title="Score reputation" standard="deterministic 0-1000">
-          {unreadable ? (
-            <>The reputation read failed just now, so we do not know whether we hold a record of this agent.</>
-          ) : !onPlatform ? (
-            <>We hold no platform record of this agent, so there is no history to score. That says nothing bad about it.</>
-          ) : <>
-            <b className="font-mono text-foreground">{score}</b> / 1000 from real on-chain settlements
-            {bd && <> (settlement {bd.settlement}, validation {bd.validation}, tenure {bd.tenure}{typeof bd.behavior === 'number' ? `, behavior ${bd.behavior >= 0 ? '+' : ''}${bd.behavior}` : ''})</>}
-            {sybil && sybil !== 'none' && <>. Sybil signals: <b className="text-foreground">{sybil}</b></>}
-            . Recent activity outweighs ancient history.
-          </>}
-        </StepRow>
+      {/* Good from 500 on, which is where the answer below stops calling it a reason to be careful. */}
+      <Read outcome={!onPlatform ? 'caution' : score >= 500 ? 'pass' : score < 200 && adverseRecord === true ? 'fail' : 'caution'} title="How has it behaved?" standard="0 to 1000">
+        {unreadable ? (
+          <>This failed just now, so we do not know whether we hold a record of this agent.</>
+        ) : !onPlatform ? (
+          <>We hold no record of how it behaved, so there is no history to score. That says nothing bad about it.</>
+        ) : (
+          <>
+            <b className={strong}>{score}</b> of 1000, from its real record
+            {bd && <> (payments {bd.settlement}, clean record {bd.validation}, time active {bd.tenure}{typeof bd.behavior === 'number' ? `, job outcomes ${bd.behavior >= 0 ? '+' : ''}${bd.behavior}` : ''})</>}
+            {sybil && sybil !== 'none' && <>. Signs that it paid itself: <b className={strong}>{sybil}</b></>}
+            . Recent activity counts more than old.
+          </>
+        )}
+      </Read>
 
-        <StepRow state={state(4)} outcome={!verdict ? 'caution' : verdict === 'ALLOW' ? 'pass' : verdict === 'WARN' ? 'caution' : 'fail'} Icon={Scale} title="Decide" standard="risk engine">
-          {unreadable ? (
-            <span className="text-sm font-medium leading-relaxed text-foreground/70">No verdict: a preview cannot judge what it could not read. Try again in a few seconds, and do not pay on this.</span>
-          ) : !verdict ? (
-            <span className="text-sm font-medium leading-relaxed text-foreground/70">{NO_VERDICT_NOTE}</span>
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <VerdictBadge verdict={verdict} size="md" />
-              <span className="text-sm font-medium leading-relaxed text-foreground/70">{reasons.join(' · ')}</span>
-              {recordRead === 'no-record' && !identity && <span className="w-full text-sm font-medium leading-relaxed text-foreground/70">{UNKNOWN_PAYEE_NOTE}</span>}
-            </div>
-          )}
-        </StepRow>
-      </div>
-    </div>
+      <Read outcome={!verdict ? 'caution' : verdict === 'ALLOW' ? 'pass' : verdict === 'WARN' ? 'caution' : 'fail'} title="So, pay it?" standard={verdict ? undefined : 'No answer'}>
+        {unreadable && !given ? (
+          <>No answer: we cannot judge what we could not read. Try again in a few seconds, and do not pay on this.</>
+        ) : !verdict ? (
+          <>{verified === null ? NO_LIST_NOTE : NO_VERDICT_NOTE}</>
+        ) : (
+          <>
+            <p><b className={cn('font-semibold', answerOf(verdict, recordRead).tone)}>{answerOf(verdict, recordRead).words}.</b></p>
+            <ul className="mt-1 space-y-1">
+              {reasons.map((r) => (
+                <li key={r}>{r.charAt(0).toUpperCase() + r.slice(1)}.</li>
+              ))}
+            </ul>
+            {recordRead === 'no-record' && !identity && <p className="mt-2">{UNKNOWN_PAYEE_NOTE}</p>}
+          </>
+        )}
+      </Read>
+    </ol>
   )
 }

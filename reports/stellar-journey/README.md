@@ -4,6 +4,13 @@ The dated public record of the reference journey on Stellar: one owner, one vaul
 paid call, one refusal, one freeze, one withdrawal. Each report says what was reviewed,
 what ran, and what was found broken.
 
+> Note of 2026-12-24, late evening: after the fourth release of that day a redesigned
+> frontend replaced the pages of a-identity.xyz. The review of cycle 1 and the rows of the
+> broken list describe the pages that were live until then; the captures listed in section 7
+> of the cycle report show them. The evidence pages keep their addresses (/proof/stellar,
+> /stellar/readiness, /status, the legal pages, the vault page). The redesigned pages have
+> not been through a review cycle of their own.
+
 ## What is here
 
 | File | What it is | State on 2026-12-24 |
