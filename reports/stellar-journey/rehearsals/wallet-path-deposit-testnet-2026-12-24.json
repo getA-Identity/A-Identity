@@ -1,0 +1,149 @@
+{
+  "network": "stellar:testnet",
+  "startedAt": "2026-12-24T16:06:02.980Z",
+  "wasmHash": "6bb24241f440ad75a42f65a4bda1b71fa9d6609d0f62e5b065637d3637a023c8",
+  "version": "v0.1.2",
+  "steps": [
+    {
+      "step": "deploy",
+      "outcome": "settled",
+      "hash": "eae896d9dc1fa5409158ab82acaa441d79678f2d80191a2d42e1d99219fedfa6",
+      "ledger": 6420942,
+      "feeXlm": "0.1419689",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/eae896d9dc1fa5409158ab82acaa441d79678f2d80191a2d42e1d99219fedfa6"
+    },
+    {
+      "step": "set_allowed",
+      "outcome": "settled",
+      "hash": "9d621d34deb35719706745992694c906c278ea29fa6538e849318a084b2a039c",
+      "ledger": 6420943,
+      "feeXlm": "0.0336146",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/9d621d34deb35719706745992694c906c278ea29fa6538e849318a084b2a039c"
+    },
+    {
+      "step": "set_policy (allowlist on)",
+      "outcome": "settled",
+      "hash": "bebf291d3e7c3923099059d18bdc5ad8b346a20573190859c7601bd30b1b0d33",
+      "ledger": 6420944,
+      "feeXlm": "0.0008931",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/bebf291d3e7c3923099059d18bdc5ad8b346a20573190859c7601bd30b1b0d33"
+    },
+    {
+      "step": "freeze",
+      "outcome": "settled",
+      "hash": "2478c0265f3885742210b2c306a9e59bcffb0f66073f293aca3cc9b3ea7d2f91",
+      "ledger": 6420945,
+      "feeXlm": "0.000846",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/2478c0265f3885742210b2c306a9e59bcffb0f66073f293aca3cc9b3ea7d2f91"
+    },
+    {
+      "step": "unfreeze",
+      "outcome": "settled",
+      "hash": "d788ae3031710bd40f05b064d3c8e80246dbbf188c95b8a16191416fc719f052",
+      "ledger": 6420946,
+      "feeXlm": "0.000846",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/d788ae3031710bd40f05b064d3c8e80246dbbf188c95b8a16191416fc719f052"
+    },
+    {
+      "step": "trustline + buy test USDC on the testnet order book",
+      "outcome": "settled",
+      "hash": "4df820a46c50dced06bbda58320778a2aaccf1c589ca0e614a8c727fc92277f1",
+      "ledger": 6420947,
+      "feeXlm": "0.0002",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4df820a46c50dced06bbda58320778a2aaccf1c589ca0e614a8c727fc92277f1"
+    },
+    {
+      "step": "deposit 0.05 USDC (token transfer into the vault)",
+      "outcome": "settled",
+      "hash": "3ab0ada6cd9d1b584bdaaa2ad0272f2e7efb2fb052cd8b8c74ea23a5d27fa7cb",
+      "ledger": 6420948,
+      "feeXlm": "0.0121125",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/3ab0ada6cd9d1b584bdaaa2ad0272f2e7efb2fb052cd8b8c74ea23a5d27fa7cb"
+    },
+    {
+      "step": "withdraw 0.05 USDC (owner call)",
+      "outcome": "settled",
+      "hash": "3635abe5f067037fb7b1986af1c6711f61ed931bd765f5067b5272b47042e54a",
+      "ledger": 6420949,
+      "feeXlm": "0.0012085",
+      "rpc": "https://soroban-testnet.stellar.org",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/3635abe5f067037fb7b1986af1c6711f61ed931bd765f5067b5272b47042e54a"
+    }
+  ],
+  "wasm": {
+    "live": true,
+    "liveUntilLedger": 8774854,
+    "latestLedger": 6420940
+  },
+  "owner": "GDJQIP2FWLSABKUJL5USD4WPVRPSMUYZMJNZWSABDDM46HNR7XOBVTUC",
+  "operator": "GDK7WSB4CT7IWT2CVTZE7BXM4466RVAP3GGXIL2PSBXX5CRGARBMLSG5",
+  "payee": "GDI7WWOXGEWLHJUYQEBBKIRS645ZRFKFHBFGBWI3LGXGTQLPNH343A24",
+  "contract": "CCZX45LKWWKOD7V3XR7GBXPKACATPOMYET2Z6VKUWSTB2Q3KXZJMBPYL",
+  "ownerReadBack": "GDJQIP2FWLSABKUJL5USD4WPVRPSMUYZMJNZWSABDDM46HNR7XOBVTUC",
+  "ownerMatches": true,
+  "policyReadBack": {
+    "dailyCap": "10000000",
+    "autoApproveMax": "2500000",
+    "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  },
+  "allowlistEnabled": true,
+  "frozenAfterFreeze": true,
+  "frozenAfterUnfreeze": false,
+  "withdrawFromEmptyVault": {
+    "refusedInSimulation": true,
+    "code": "refused",
+    "errorName": "InsufficientBalance",
+    "errorCode": 9,
+    "signed": false
+  },
+  "money": {
+    "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "bought": "0.2",
+    "deposit": "0.05",
+    "ownerBalanceBeforeTrustline": "no_trustline",
+    "depositBeforeTrustline": {
+      "refusedByPlan": true,
+      "code": "no_trustline",
+      "reason": "The sending account has no USDC trustline on this network, so it holds no USDC to add.",
+      "signed": false
+    },
+    "ownerBalanceAfterBuy": "0.2",
+    "depositAboveBalance": {
+      "plan": {
+        "refusedByPlan": true,
+        "code": "insufficient_balance",
+        "reason": "The sending account holds 0.2 USDC, which is less than the 1000 USDC entered.",
+        "signed": false
+      },
+      "token": {
+        "refusedInSimulation": true,
+        "code": "refused",
+        "errorName": "BalanceError",
+        "errorCode": 10,
+        "reason": "The USDC contract refused this transfer in simulation: the sending account does not hold that much USDC. Nothing was signed.",
+        "signed": false
+      }
+    },
+    "depositArgs": {
+      "from": "GDJQIP2FWLSABKUJL5USD4WPVRPSMUYZMJNZWSABDDM46HNR7XOBVTUC",
+      "to": "CCZX45LKWWKOD7V3XR7GBXPKACATPOMYET2Z6VKUWSTB2Q3KXZJMBPYL",
+      "amountBaseUnits": "500000"
+    },
+    "vaultBalanceAfterDeposit": "0.05",
+    "vaultTokenBalanceAfterDeposit": "0.05",
+    "ownerBalanceAfterDeposit": "0.15",
+    "vaultBalanceAfterWithdraw": "0",
+    "ownerBalanceAfterWithdraw": "0.2",
+    "balancesMatch": true
+  },
+  "ok": true,
+  "finishedAt": "2026-12-24T16:06:46.359Z"
+}

@@ -21,6 +21,7 @@ import { ownerAction, STEP_LABEL } from '../../../lib/stellar/vault'
 import { vaultBuildFor } from '../../../lib/stellar/vault-direct'
 import { parseAmount, type VaultRead } from '../../../lib/stellar/vault-read'
 import type { WalletSigner } from '../../../lib/wallet/types'
+import DepositForm from './DepositForm'
 import FailureNotice from './FailureNotice'
 import FreezeButton from './FreezeButton'
 import type { Receipt } from './TxReceipt'
@@ -99,6 +100,7 @@ export default function OwnerControls({
             />
           </div>
         </section>
+        <DepositForm vault={vault} depositor={signer.address} onReceipt={onReceipt} held={pending} />
       </div>
     )
 
@@ -140,6 +142,8 @@ export default function OwnerControls({
           />
         </div>
       </section>
+
+      <DepositForm vault={vault} depositor={signer.address} onReceipt={onReceipt} held={pending} />
 
       <PolicyForm vault={vault} onReceipt={onReceipt} signIn={signInButton} held={pending} />
     </div>
