@@ -63,6 +63,8 @@ export default function DeployVault({
   const [perPayment, setPerPayment] = useState('0.25')
   const [review, setReview] = useState<PreparedDeploy | null>(null)
   const [created, setCreated] = useState<Created | null>(null)
+  /** A deploy that was sent and has no ledger yet: not a vault until the network says so. */
+  const [waiting, setWaiting] = useState<{ network: string; contract: string } | null>(null)
   const [payee, setPayee] = useState('')
   const [allowedPayees, setAllowedPayees] = useState<string[]>([])
   const [invalid, setInvalid] = useState<string | null>(null)
@@ -98,8 +100,15 @@ export default function DeployVault({
     const p = review
     void run('deploy', async (onStep) => {
       const r = await signAndSubmitDeploy(p, onStep)
-      onReceipt(receiptOf('Vault created', p.input.network, r))
+      onReceipt(receiptOf(r.outcome === 'settled' ? 'Vault created' : 'Vault creation', p.input.network, r))
       setReview(null)
+      // Only a ledger makes it a vault. A transaction that is still pending is shown as
+      // pending, with the address it would create, and nothing is drawn as existing.
+      if (r.outcome !== 'settled') {
+        setWaiting({ network: p.input.network, contract: p.contract })
+        return r
+      }
+      setWaiting(null)
       setCreated({ network: p.input.network, contract: p.contract, owner: p.input.owner, dailyCap: p.input.dailyCap, perPayment: p.input.perPayment, allowlistOn: false })
       setAllowedPayees([])
       return r
@@ -118,7 +127,9 @@ export default function DeployVault({
     const c = created
     void run('allow', async (onStep) => {
       const r = await ownerAction({ network: c.network, contract: c.contract, source: c.owner, action: 'set_allowed', args: { payee: who, allowed: true }, transport: 'direct', onStep })
-      onReceipt(receiptOf('Payee allowed', c.network, r))
+      onReceipt(receiptOf(r.outcome === 'settled' ? 'Payee allowed' : 'Allowing a payee', c.network, r))
+      // The payee is listed as allowed only once the ledger has the call.
+      if (r.outcome !== 'settled') return r
       setAllowedPayees((list) => (list.includes(who) ? list : [...list, who]))
       setPayee('')
       return r
@@ -138,8 +149,8 @@ export default function DeployVault({
         transport: 'direct',
         onStep,
       })
-      onReceipt(receiptOf('Allowlist switched on', c.network, r))
-      setCreated({ ...c, allowlistOn: true })
+      onReceipt(receiptOf(r.outcome === 'settled' ? 'Allowlist switched on' : 'Switching the allowlist on', c.network, r))
+      if (r.outcome === 'settled') setCreated({ ...c, allowlistOn: true })
       return r
     })
   }
@@ -286,6 +297,14 @@ export default function DeployVault({
               <span className="text-xs text-foreground/60">Your wallet shows the same call and fee before anything is signed.</span>
             </div>
           </div>
+        )}
+
+        {waiting && !created && (
+          <p className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-sm text-foreground/85">
+            The transaction was sent and had no ledger when this page stopped waiting, so no vault is shown as created. The receipt below keeps checking. Do
+            not sign it again. Once the receipt shows a ledger, the vault is at <Mono>{waiting.contract}</Mono> on Stellar{' '}
+            {networkWord(waiting.network)}: paste that address into the picker above to open it.
+          </p>
         )}
 
         {created && (

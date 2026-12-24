@@ -22,6 +22,7 @@ import {
   Account,
   Address,
   Contract,
+  Keypair,
   Operation,
   StrKey,
   TransactionBuilder,
@@ -137,11 +138,14 @@ export type DeployPlanResult = { ok: true; plan: DeployPlan } | { ok: false; cod
  */
 export function limitProblem(build: StellarVaultBuild, dailyCapRaw: bigint, perPaymentRaw: bigint): string | null {
   const limits = build.newVaultLimits
-  if (!limits || !build.token) return null
+  if (!limits) return null
+  if (!build.token) return 'The limits recorded for this network cannot be read, so nothing was built.'
   const sym = build.token.symbol
   const maxCap = parseUnits(limits.dailyCap, build.token.decimals)
   const maxPay = parseUnits(limits.perPayment, build.token.decimals)
   if (maxCap === null || maxPay === null) return 'The limits recorded for this network cannot be read, so nothing was built.'
+  // In this contract a limit of 0 means NO LIMIT, which is above every limit there is.
+  if (dailyCapRaw <= 0n || perPaymentRaw <= 0n) return 'A limit of 0 means NO LIMIT in this contract, so on mainnet this page refuses it. Set both above 0.'
   if (dailyCapRaw > maxCap) return `On mainnet this page sets a daily cap of at most ${limits.dailyCap} ${sym}.`
   if (perPaymentRaw > maxPay) return `On mainnet this page sets a per-payment limit of at most ${limits.perPayment} ${sym}.`
   return null
@@ -348,12 +352,17 @@ export function contractErrorIn(text: string): { errorCode: number; errorName: s
   return { errorCode, errorName: VAULT_ERROR_NAMES[errorCode] ?? `contract error ${errorCode}` }
 }
 
+/** How long one RPC request may take. The SDK sets no limit of its own, and an RPC that
+ *  accepts a connection and never answers would otherwise hold a freeze forever instead of
+ *  letting the next RPC of the list take it. */
+export const RPC_TIMEOUT_MS = 20_000
+
 /** Run `fn` against each RPC in turn until one answers. A typed refusal is an answer. */
 async function withRpc<T>(rpcUrls: readonly string[], fn: (server: rpc.Server, url: string) => Promise<T>): Promise<T> {
   let last: unknown = null
   for (const url of rpcUrls) {
     try {
-      return await fn(new rpc.Server(url), url)
+      return await fn(new rpc.Server(url, { timeout: RPC_TIMEOUT_MS }), url)
     } catch (e) {
       if (e instanceof DirectTxError) throw e
       last = e
@@ -389,19 +398,22 @@ export async function prepareVaultTx(input: {
   build: (source: SourceAccount) => Transaction
 }): Promise<PreparedDirectTx> {
   return withRpc(input.rpcUrls, async (server, rpcUrl) => {
-    let account: Account
-    try {
-      account = await server.getAccount(input.source)
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e)
-      if (/not found/i.test(message))
-        throw new DirectTxError(
-          'insufficient_xlm',
-          `${input.source} does not exist on this network yet. An account has to hold its XLM reserve before it can pay for a transaction. Fund it, then try again.`,
-        )
-      throw e
-    }
-    const tx = input.build({ accountId: account.accountId(), sequence: account.sequenceNumber() })
+    // Read with getLedgerEntries, not the SDK's getAccount: that one reports EVERY failure, a
+    // dead RPC included, as "Account not found", which would tell an owner to fund an account
+    // that exists and would stop the walk down the RPC list. Here an RPC that does not answer
+    // throws, so the next one is tried, and only an RPC that answers with no entry means the
+    // account is missing.
+    const found = await server.getLedgerEntries(
+      xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(input.source).xdrPublicKey() })),
+    )
+    const entry = found.entries[0]?.val
+    if (!entry)
+      throw new DirectTxError(
+        'insufficient_xlm',
+        `${input.source} does not exist on this network yet. An account has to hold its XLM reserve before it can pay for a transaction. Fund it, then try again.`,
+      )
+    if (entry.type !== 'account') throw new Error('the RPC answered the account read with another kind of entry')
+    const tx = input.build({ accountId: input.source, sequence: entry.value.seqNum.toString() })
     const sim = await server.simulateTransaction(tx)
     if (rpc.Api.isSimulationError(sim)) {
       const typed = contractErrorIn(sim.error)
@@ -456,7 +468,17 @@ export async function submitVaultTx(input: {
   if (signed.signatures.length === 0) throw new DirectTxError('failed', 'The wallet returned the transaction without a signature. Nothing was sent.')
 
   const urls = [prepared.rpcUrl, ...input.rpcUrls.filter((u) => u !== prepared.rpcUrl)]
-  const sent = await withRpc(urls, (server) => server.sendTransaction(signed))
+  let sent: Awaited<ReturnType<rpc.Server['sendTransaction']>>
+  try {
+    sent = await withRpc(urls, (server) => server.sendTransaction(signed))
+  } catch (e) {
+    // The envelope is signed, and a request whose answer was lost may still have reached
+    // the network. Saying "nothing was sent" here could make someone sign the same
+    // withdrawal twice, so it is reported as pending with its hash, which the receipt
+    // keeps checking until the envelope's time bound has passed.
+    if (e instanceof DirectTxError && e.code === 'unreachable') return { outcome: 'pending', hash: hashHex }
+    throw e
+  }
   if (sent.status === 'ERROR') {
     const resultCode = sent.errorResult?.result.type
     throw new DirectTxError('not_accepted', `The network did not accept the transaction${resultCode ? ` (${resultCode})` : ''}. Nothing moved.`, { hash: hashHex, resultCode })

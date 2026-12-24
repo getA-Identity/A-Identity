@@ -151,6 +151,12 @@ test('mainnet, once a current build is recorded: the dust policy passes and anyt
   assert.match(limitProblem(open, 10_000_001n, 2_500_000n) ?? '', /daily cap of at most 1 USDC/)
   assert.match(limitProblem(open, 10_000_000n, 2_500_001n) ?? '', /per-payment limit of at most 0\.25 USDC/)
   assert.equal(limitProblem(testnet, 10n ** 12n, 10n ** 12n), null)
+  // 0 means NO LIMIT in the contract, so it is never inside the mainnet limits; a test network has none.
+  assert.match(limitProblem(open, 0n, 2_500_000n) ?? '', /NO LIMIT/)
+  assert.match(limitProblem(open, 10_000_000n, 0n) ?? '', /NO LIMIT/)
+  assert.equal(limitProblem(testnet, 0n, 0n), null)
+  // Limits with no token to read them against refuse, they do not pass.
+  assert.match(limitProblem({ ...open, token: null }, 1n, 1n) ?? '', /cannot be read/)
 })
 
 test('what a person can get wrong in the form is refused before anything is built', () => {
