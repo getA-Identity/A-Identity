@@ -9,7 +9,7 @@ import { AIdentityFacilitatorClient, FacilitatorHttpError } from './facilitator.
 import { classifySettleError } from './paywall.js'
 import { decodeReceipt, encodeReceipt, buildReceipt, explorerTxUrl } from './receipt.js'
 import { payeeCheckHook } from './trust.js'
-import { KIT_NAME, KIT_VERSION } from './version.js'
+import { KIT_ID, KIT_NAME, KIT_VERSION } from './version.js'
 
 const payTo = Keypair.random().publicKey()
 const quiet = () => {}
@@ -110,10 +110,10 @@ test('a receipt survives its header encoding and links to the right explorer', (
 })
 
 function fakeFetch(answer: (url: string, init?: RequestInit) => { status: number; body: unknown }) {
-  const seen: { url: string; body: unknown }[] = []
+  const seen: { url: string; body: unknown; headers: Headers }[] = []
   const f = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
-    seen.push({ url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : null })
+    seen.push({ url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : null, headers: new Headers(init?.headers) })
     const a = answer(url, init)
     return new Response(JSON.stringify(a.body), { status: a.status, headers: { 'content-type': 'application/json' } })
   }) as typeof fetch
@@ -153,6 +153,12 @@ test('the A-Identity adapter sends both wire shapes and states fee sponsorship',
   assert.equal(sent.paymentRequirements.amount, '100000')
   const settled = await client.settle(payload, requirements)
   assert.deepEqual(settled, { success: true, transaction: 'ab'.repeat(32), network: 'stellar:testnet', payer: payTo })
+  // The settle call names the released kit, in the form the facilitator accepts as a label
+  // (its rule: one of A-Z a-z 0-9 @, then up to 63 of A-Z a-z 0-9 @ / . _ -).
+  assert.equal(net.seen[2]?.url, 'https://backend.example/api/x402/stellar/facilitator/settle')
+  assert.equal(net.seen[2]?.headers.get('x-a-identity-kit'), KIT_ID)
+  assert.equal(KIT_ID, `${KIT_NAME}@${KIT_VERSION}`)
+  assert.match(KIT_ID, /^[A-Za-z0-9@][A-Za-z0-9@/._-]{0,63}$/)
 })
 
 test('the A-Identity adapter keeps unconfirmed, refused and failed apart', async () => {
