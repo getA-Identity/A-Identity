@@ -562,7 +562,15 @@ Live today:
   2026-12-24 (https://www.npmjs.com/package/@a-identity/stellar-paywall/v/0.1.0, release
   https://github.com/getA-Identity/A-Identity/releases/tag/stellar-paywall-v0.1.0); install it
   with `npm install @a-identity/stellar-paywall express`.
-  The first mainnet paid call through the released kit is not recorded yet.
+  One mainnet paid call through the released kit is recorded (added here on 2026-12-24 after
+  20:24 UTC; until then this file said none was): at 20:24 UTC that day our operator account
+  paid 0.01 USDC to our own receiving account for one request at the kit's example seller,
+  settled by our own facilitator (tx cc367644...,
+  https://stellar.expert/explorer/public/tx/cc367644fa507425565aa825d06f50a7599c35b6dd280502c53440cc976f1fa0).
+  Both sides are accounts of ours and the seller ran on a machine of ours, not on a public
+  host: it shows that the path works, not demand. The call came 25 days after the date our
+  Statement of Work gave for it (29.11.2026). No API run by a team outside ours has taken
+  a paid call through the kit.
   A payee
   check answers before a payment:
   `GET https://a-identity.xyz/api/stellar/payee-check?account=<G or C address>&network=stellar:pubnet`

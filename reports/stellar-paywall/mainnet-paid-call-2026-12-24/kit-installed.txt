@@ -1,0 +1,3 @@
+  kit installed: @a-identity/stellar-paywall@0.1.0
+  resolved from: https://registry.npmjs.org/@a-identity/stellar-paywall/-/stellar-paywall-0.1.0.tgz
+  integrity: sha512-FvTRovcFy4hZgRKH4rulfJrTtwGNDlqD0QZ8rlS6MXl3jjn1FLdFoc06Ujkzo6ZFEeLBINP1AcrfQk4wpCXBgA==
