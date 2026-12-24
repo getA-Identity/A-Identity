@@ -981,6 +981,10 @@ const KNOWN_INTERNAL_PAYERS = [
   'CAXKRX6A2V4F2QGU5AM3R5P45HHO5PS5MXZRKOFTK3IFNKOBUGMQRCGV',
   'CCZAT2NNZW7OVN5T37RM2OR3VYTFFZIIFDHNVACBYICDWLEBFWTOAGY3',
   'CBHUVOBOBSUFRITTAYT2V3BQHABWM3KJO3BKPGIQS35JA3GHMYB44HSR',
+  // The throwaway testnet buyer of our own paywall kit test (2026-12-24). It paid the
+  // example seller twice through the facilitator, to our own testnet receiving account
+  // (8cd12473... and ee26718a...). Our test, not an outside payer.
+  'GDRGM3VWVILXDI2HBOXXUTGPOBJEBTYQW4FE5UDWRPL34JEXQI75XBBQ',
 ]
 
 /**
