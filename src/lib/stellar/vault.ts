@@ -16,12 +16,22 @@
  * a specific message and a next step for it instead of printing whatever text came back.
  * A wallet's own message is never swallowed: kits reject with plain { code, message }
  * objects rather than Errors, so the message is read off whatever was thrown.
+ *
+ * Two things were added for mainnet (SOW 3). First, a DIRECT path: when our backend does not
+ * answer, the same call is built in this browser, simulated against a public RPC from the
+ * registry list, signed by the same wallet and sent straight to that RPC, so a freeze never
+ * depends on our server being up. Creating a vault always takes that path. Second, the
+ * real-money gates: nothing is signed on mainnet before the owner has ticked the disclosure
+ * (mainnet-ack.ts), and a policy set from here on mainnet stays inside the coded limits.
  */
 import { apiFetch, readJson } from '../api'
 import { authHeaders } from '../../store/auth'
 import { getSigner } from '../../store/wallets'
 import { shortAddress } from '../wallet/types'
 import { readWalletNetwork, signStellarTransaction, stellarNetworkLabel, stellarPassphraseFor } from './kit'
+import { mainnetAcknowledged } from './mainnet-ack'
+import { isRealMoney, loadVaultTx, rpcHost, rpcUrlsFor, vaultBuildFor } from './vault-direct'
+import type { OwnerCall, PreparedDirectTx } from './vault-tx'
 
 /** The vault entry points an owner can call from the console. */
 export type StellarVaultAction =
@@ -57,6 +67,12 @@ export type OwnerActionInput = {
   action: StellarVaultAction
   args?: StellarVaultArgs
   onStep?: (step: OwnerActionStep) => void
+  /**
+   * 'direct' builds the call in this browser and sends it to a public RPC without asking
+   * our backend at all. Left unset, the backend is asked first and the direct path is the
+   * fallback when it does not answer.
+   */
+  transport?: 'direct'
 }
 
 export type OwnerActionResult = {
@@ -70,6 +86,8 @@ export type OwnerActionResult = {
   reason?: string
   /** The network the transaction went to, CAIP-2. */
   network?: string
+  /** How it was sent: through our backend, or straight to a public RPC from this browser. */
+  via?: 'backend' | 'direct'
 }
 
 /**
@@ -98,6 +116,10 @@ export type FailureCode =
   | 'unknown_vault'
   | 'unreachable'
   | 'wallet_error'
+  | 'mainnet_ack_needed'
+  | 'over_limit'
+  | 'deploy_closed'
+  | 'rpc_unreachable'
 
 export type VaultFailure = {
   code: FailureCode
@@ -316,7 +338,7 @@ async function walletPreflight(input: { network: string; source: string }) {
     throw new OwnerActionError({
       code: 'wallet_network_unknown',
       message:
-        'This wallet does not report which network it is on, so we cannot confirm it is on testnet. Use Freighter, or a wallet that reports its network.',
+        `This wallet does not report which network it is on, so we cannot confirm it is on ${stellarNetworkLabel(input.network)}. Use Freighter, or a wallet that reports its network.`,
     })
   if (reading.network !== input.network)
     throw new OwnerActionError({
@@ -325,7 +347,163 @@ async function walletPreflight(input: { network: string; source: string }) {
       walletNetwork: reading.network,
       targetNetwork: input.network,
     })
+  // Real money: the disclosure has to be ticked in this page session before any signature.
+  // Checked here, in the one function every signing path runs, and not only on a screen.
+  if (isRealMoney(input.network) && !mainnetAcknowledged())
+    throw new OwnerActionError({
+      code: 'mainnet_ack_needed',
+      message: 'This is Stellar mainnet and real money. Read the four points above the controls and tick the box first. Nothing was signed.',
+      targetNetwork: input.network,
+    })
   return signer
+}
+
+/** A direct-RPC step that stopped, as the same typed failure the backend path produces. */
+function directFailure(e: unknown, network: string): VaultFailure {
+  if (e instanceof OwnerActionError) return e.failure
+  const d = e as { name?: string; code?: string; message?: string; errorName?: string; errorCode?: number; hash?: string; landed?: boolean; resultCode?: string }
+  if (!d || d.name !== 'DirectTxError') return failureOf(e)
+  const code: FailureCode = d.code === 'unreachable' ? 'rpc_unreachable' : ((d.code ?? 'failed') as FailureCode)
+  const f: VaultFailure = { code, message: d.message ?? 'That did not go through.', targetNetwork: network }
+  if (d.errorName) f.errorName = d.errorName
+  if (typeof d.errorCode === 'number') f.errorCode = d.errorCode
+  if (d.hash) f.hash = d.hash
+  if (d.landed) f.landed = true
+  if (d.resultCode) f.resultCode = d.resultCode
+  return f
+}
+
+/** A number the console holds as a plain decimal string, never in exponent form. */
+function plainDecimal(n: number | undefined, decimals: number): string | null {
+  if (n === undefined || !Number.isFinite(n) || n < 0) return null
+  const s = String(n)
+  return /e/i.test(s) ? n.toFixed(decimals) : s
+}
+
+/** One sentence for a direct call, restated next to the receipt. */
+function directSummary(action: StellarVaultAction, rpcUrl: string): string {
+  return `${action} built in this browser and sent straight to a public Stellar RPC (${rpcHost(rpcUrl)}). Our backend was not in the path`
+}
+
+/**
+ * The coded limits on a real-money network: a policy set from this console on mainnet stays
+ * at or under the same dust policy a vault created here starts with. A test network has none.
+ */
+async function assertPolicyWithinLimits(input: OwnerActionInput): Promise<void> {
+  if (input.action !== 'set_policy' || !isRealMoney(input.network)) return
+  const build = vaultBuildFor(input.network)
+  if (!build?.token) throw new OwnerActionError({ code: 'bad_request', message: 'No limits are recorded for this network, so no policy is built here.' })
+  const { limitProblem, parseUnits } = await loadVaultTx()
+  const cap = parseUnits(plainDecimal(input.args?.dailyCapUsd, build.token.decimals) ?? '', build.token.decimals)
+  const pay = parseUnits(plainDecimal(input.args?.autoApproveUsd, build.token.decimals) ?? '', build.token.decimals)
+  if (cap === null || pay === null) throw new OwnerActionError({ code: 'bad_request', message: 'Enter both limits as plain numbers.' })
+  const over = limitProblem(build, cap, pay)
+  if (over) throw new OwnerActionError({ code: 'over_limit', message: `${over} Nothing was signed.` })
+}
+
+/** The console's arguments as the contract's own call, scaled by the vault's stored decimals. */
+async function directCall(input: OwnerActionInput, decimals: number): Promise<OwnerCall> {
+  const { parseUnits } = await loadVaultTx()
+  const a = input.args ?? {}
+  const bad = (message: string) => new OwnerActionError({ code: 'bad_request', message })
+  const units = (n: number | undefined, what: string): bigint => {
+    const raw = parseUnits(plainDecimal(n, decimals) ?? '', decimals)
+    if (raw === null) throw bad(`Enter ${what} as a plain number with at most ${decimals} decimal places.`)
+    return raw
+  }
+  switch (input.action) {
+    case 'set_frozen':
+      if (typeof a.frozen !== 'boolean') throw bad('Say whether to freeze or unfreeze.')
+      return { method: 'set_frozen', frozen: a.frozen }
+    case 'set_allowed':
+      if (!a.payee || typeof a.allowed !== 'boolean') throw bad('Name the payee and whether it is allowed.')
+      return { method: 'set_allowed', payee: a.payee.trim(), allowed: a.allowed }
+    case 'set_policy':
+      if (typeof a.allowlistEnabled !== 'boolean') throw bad('Say whether the allowlist is enforced.')
+      return { method: 'set_policy', dailyCapRaw: units(a.dailyCapUsd, 'the daily cap'), perPaymentRaw: units(a.autoApproveUsd, 'the per-payment limit'), allowlistEnabled: a.allowlistEnabled }
+    case 'withdraw':
+    case 'owner_pay':
+      if (!a.to) throw bad('Name the destination.')
+      return { method: input.action, to: a.to.trim(), amountRaw: units(a.amountUsd, 'the amount') }
+    case 'set_session_key_expiry':
+      if (typeof a.expiryUnix !== 'number') throw bad('Give the expiry as UNIX seconds.')
+      return { method: 'set_session_key_expiry', expiryUnix: a.expiryUnix }
+  }
+}
+
+/**
+ * Step one without our backend: read the vault's owner and decimals from the ledger, build
+ * the call here, simulate it on a public RPC. The owner read is the gate: a connected
+ * account that the ledger does not name as owner gets no envelope to sign.
+ */
+async function prepareOwnerActionDirect(input: OwnerActionInput): Promise<PreparedOwnerAction> {
+  const build = vaultBuildFor(input.network)
+  if (!build) throw new OwnerActionError({ code: 'bad_request', message: 'That is not a Stellar network this console knows.' })
+  const rpcUrls = rpcUrlsFor(build)
+  try {
+    const tx = await loadVaultTx()
+    const at = { rpcUrls, networkPassphrase: build.networkPassphrase, contract: input.contract }
+    const owner = await tx.readVaultOwner(at)
+    if (owner !== input.source)
+      throw new OwnerActionError({
+        code: 'not_owner',
+        message: `The ledger names ${shortAddress(owner)} as this vault's owner, and the wallet connected here is ${shortAddress(input.source)}.`,
+        owner,
+        connected: input.source,
+      })
+    const decimals = Number(await tx.readVaultView({ ...at, method: 'decimals' }))
+    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18)
+      throw new OwnerActionError({ code: 'failed', message: 'The vault reported decimals no amount can be scaled by, so nothing was built.' })
+    const call = await directCall(input, decimals)
+    const prepared = await tx.prepareVaultTx({
+      rpcUrls,
+      networkPassphrase: build.networkPassphrase,
+      source: input.source,
+      build: (source) => tx.buildOwnerCallTx({ networkPassphrase: build.networkPassphrase, contract: input.contract, source, call }),
+    })
+    return {
+      input,
+      xdr: prepared.xdr,
+      networkPassphrase: prepared.networkPassphrase,
+      summary: directSummary(input.action, prepared.rpcUrl),
+      feeXlm: prepared.feeXlm,
+      restoreNeeded: false,
+      validUntil: prepared.validUntil,
+      preparedAt: Date.now(),
+      via: 'direct',
+      direct: prepared,
+    }
+  } catch (e) {
+    throw new OwnerActionError(directFailure(e, input.network))
+  }
+}
+
+/** The wallet's signature on one envelope, with its refusals named. */
+async function signWithWallet(signer: NonNullable<ReturnType<typeof getSigner>>, xdr: string, networkPassphrase: string): Promise<string> {
+  try {
+    return signer.signTransaction
+      ? await signer.signTransaction(xdr, { networkPassphrase })
+      : await signStellarTransaction(xdr, { networkPassphrase, address: signer.address })
+  } catch (e) {
+    if (isWalletRejection(e))
+      throw new OwnerActionError({ code: 'rejected', message: walletErrorMessage(e) || 'The request was rejected in the wallet.' })
+    throw new OwnerActionError({ code: 'wallet_error', message: walletErrorMessage(e) || 'The wallet returned no signature.' })
+  }
+}
+
+/** Send a signed direct envelope to a public RPC and wait for its ledger. */
+async function submitDirect(prepared: PreparedDirectTx, signedXdr: string, network: string, summary?: string): Promise<OwnerActionResult> {
+  const build = vaultBuildFor(network)
+  if (!build) throw new OwnerActionError({ code: 'bad_request', message: 'That is not a Stellar network this console knows.' })
+  try {
+    const tx = await loadVaultTx()
+    const r = await tx.submitVaultTx({ rpcUrls: rpcUrlsFor(build), prepared, signedXdr })
+    return r.outcome === 'settled'
+      ? { outcome: 'settled', txHash: r.hash, ledger: r.ledger, summary, network, via: 'direct' }
+      : { outcome: 'pending', txHash: r.hash, summary, reason: 'Submitted, not in a ledger yet.', network, via: 'direct' }
+  } catch (e) {
+    throw new OwnerActionError(directFailure(e, network))
+  }
 }
 
 /** A prepared, unsigned owner call, with what the review screen needs to restate. */
@@ -341,12 +519,22 @@ export type PreparedOwnerAction = {
   /** When the envelope's time bound runs out, ISO. */
   validUntil?: string
   preparedAt: number
+  /** Who built it: our backend, or this browser against a public RPC. */
+  via?: 'backend' | 'direct'
+  /** direct: what the signed envelope must still hash to, and where it is sent. */
+  direct?: PreparedDirectTx
 }
 
-/** Step one: check the wallet, then have the backend build and simulate the exact call. */
+/**
+ * Step one: check the wallet, then have the backend build and simulate the exact call. When
+ * the backend does not answer at all, the same call is built here and simulated on a public
+ * RPC instead, so an owner is never locked out of a freeze by our server being down.
+ */
 export async function prepareOwnerAction(input: OwnerActionInput): Promise<PreparedOwnerAction> {
   await walletPreflight(input)
   input.onStep?.('preparing')
+  await assertPolicyWithinLimits(input)
+  if (input.transport === 'direct') return prepareOwnerActionDirect(input)
   let pres: Response
   try {
     pres = await apiFetch('/api/stellar/vault/prepare', {
@@ -362,9 +550,12 @@ export async function prepareOwnerAction(input: OwnerActionInput): Promise<Prepa
       timeoutMs: 60_000,
     })
   } catch {
-    throw new OwnerActionError({ code: 'unreachable', message: 'The backend did not answer the prepare request. Nothing was signed.' })
+    // Nothing was built and nothing was signed, so taking the other road is safe.
+    return prepareOwnerActionDirect(input)
   }
   const prep = await readJson<PrepareOk | FailBody>(pres)
+  // A gateway error with no verdict of ours in it is the backend being down, not a refusal.
+  if (pres.status >= 502 && pres.status <= 504 && !(prep as FailBody).code) return prepareOwnerActionDirect(input)
   if (!pres.ok || (prep as PrepareOk).ok !== true) throw new OwnerActionError(failureFromBody(pres.status, prep as FailBody, input.network))
   const ready = prep as PrepareOk
   if (!ready.xdr) throw new OwnerActionError({ code: 'failed', message: 'The server prepared no transaction to sign.' })
@@ -397,6 +588,7 @@ export async function prepareOwnerAction(input: OwnerActionInput): Promise<Prepa
     restoreNeeded: ready.restoreNeeded === true,
     validUntil: ready.validUntil,
     preparedAt: Date.now(),
+    via: 'backend',
   }
 }
 
@@ -420,18 +612,11 @@ export async function signAndSubmit(
   const signer = await walletPreflight(input)
 
   onStep?.('signing')
-  let signed: string
-  try {
-    signed = signer.signTransaction
-      ? await signer.signTransaction(prepared.xdr, { networkPassphrase: prepared.networkPassphrase })
-      : await signStellarTransaction(prepared.xdr, { networkPassphrase: prepared.networkPassphrase, address: signer.address })
-  } catch (e) {
-    if (isWalletRejection(e))
-      throw new OwnerActionError({ code: 'rejected', message: walletErrorMessage(e) || 'The request was rejected in the wallet.' })
-    throw new OwnerActionError({ code: 'wallet_error', message: walletErrorMessage(e) || 'The wallet returned no signature.' })
-  }
+  const signed = await signWithWallet(signer, prepared.xdr, prepared.networkPassphrase)
 
   onStep?.('submitting')
+  // An envelope built here goes where it was simulated: a public RPC, never our backend.
+  if (prepared.via === 'direct' && prepared.direct) return submitDirect(prepared.direct, signed, input.network, prepared.summary)
   let sres: Response
   try {
     sres = await apiFetch('/api/stellar/vault/submit', {
@@ -453,7 +638,7 @@ export async function signAndSubmit(
   const hash = out.txHash ?? out.hash
 
   if (sres.ok && state === 'settled')
-    return { outcome: 'settled', txHash: hash, ledger: out.ledger, explorerUrl: out.explorerUrl, summary: prepared.summary, network: input.network }
+    return { outcome: 'settled', txHash: hash, ledger: out.ledger, explorerUrl: out.explorerUrl, summary: prepared.summary, network: input.network, via: 'backend' }
   if (sres.status === 202 || state === 'pending' || out.code === 'pending')
     return {
       outcome: 'pending',
@@ -462,8 +647,99 @@ export async function signAndSubmit(
       summary: prepared.summary,
       reason: 'Submitted, not in a ledger yet.',
       network: input.network,
+      via: 'backend',
     }
   throw new OwnerActionError(failureFromBody(sres.status, out, input.network))
+}
+
+// -- creating a vault: always direct, the wallet's own account is source and fee payer --
+
+export type DeployVaultInput = {
+  /** CAIP-2. */
+  network: string
+  /** The connected wallet's account: owner, transaction source and fee payer. */
+  owner: string
+  /** The agent key the owner typed. */
+  operator: string
+  /** Token units as typed. */
+  dailyCap: string
+  perPayment: string
+}
+
+/** A simulated, unsigned deploy, with what the review restates before the wallet prompt. */
+export type PreparedDeploy = {
+  input: DeployVaultInput
+  direct: PreparedDirectTx
+  /** The address the vault will have, derived before anything is signed. */
+  contract: string
+  feeXlm: string
+  wasmHash: string
+  version: string
+  tokenSymbol: string
+  tokenAddress: string
+}
+
+/**
+ * Build and simulate the transaction that creates a vault. Every refusal the plan can give
+ * (a network with no current build, an agent key equal to the owner, a limit of 0 or one
+ * above the mainnet limits) stops here, before the wallet is asked for anything.
+ */
+export async function prepareDeployVault(input: DeployVaultInput, onStep?: (step: OwnerActionStep) => void): Promise<PreparedDeploy> {
+  const build = vaultBuildFor(input.network)
+  if (!build) throw new OwnerActionError({ code: 'bad_request', message: 'That is not a Stellar network this console knows.' })
+  if (!build.newVaultWasmHash)
+    throw new OwnerActionError({ code: 'deploy_closed', message: build.newVaultClosedReason ?? 'New vaults are not open on this network.', targetNetwork: input.network })
+  await walletPreflight({ network: input.network, source: input.owner })
+  onStep?.('preparing')
+  try {
+    const tx = await loadVaultTx()
+    const planned = tx.planDeploy({ build, owner: input.owner, operator: input.operator, dailyCap: input.dailyCap, perPayment: input.perPayment })
+    if (!planned.ok)
+      throw new OwnerActionError({
+        code: planned.code === 'closed' || planned.code === 'retired_build' ? 'deploy_closed' : planned.code === 'over_limit' ? 'over_limit' : 'bad_request',
+        message: planned.reason,
+        targetNetwork: input.network,
+      })
+    const salt = tx.randomSalt()
+    let contract = ''
+    const direct = await tx.prepareVaultTx({
+      rpcUrls: rpcUrlsFor(build),
+      networkPassphrase: build.networkPassphrase,
+      source: input.owner,
+      build: (source) => {
+        const built = tx.buildDeployTx(planned.plan, source, salt)
+        contract = built.contractId
+        return built.tx
+      },
+    })
+    return {
+      input,
+      direct,
+      contract,
+      feeXlm: direct.feeXlm,
+      wasmHash: planned.plan.wasmHash,
+      version: planned.plan.version,
+      tokenSymbol: planned.plan.token.symbol,
+      tokenAddress: planned.plan.token.address,
+    }
+  } catch (e) {
+    throw new OwnerActionError(directFailure(e, input.network))
+  }
+}
+
+/** The wallet signs the deploy it was shown; a public RPC takes it; the ledger answers. */
+export async function signAndSubmitDeploy(
+  prepared: PreparedDeploy,
+  onStep?: (step: OwnerActionStep) => void,
+): Promise<OwnerActionResult & { contract: string }> {
+  const { input } = prepared
+  const signer = await walletPreflight({ network: input.network, source: input.owner })
+  onStep?.('signing')
+  const signed = await signWithWallet(signer, prepared.direct.xdr, prepared.direct.networkPassphrase)
+  onStep?.('submitting')
+  const summary = `Vault ${prepared.contract} created from build ${prepared.version}, sourced and paid by ${shortAddress(input.owner)}, sent straight to a public Stellar RPC (${rpcHost(prepared.direct.rpcUrl)})`
+  const r = await submitDirect(prepared.direct, signed, input.network, summary)
+  return { ...r, contract: prepared.contract }
 }
 
 /** Prepare, sign, submit in one go, for the one-click actions (freeze, unfreeze). */

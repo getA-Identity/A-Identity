@@ -923,3 +923,126 @@ export class TtlCache<T> {
     this.entries.clear()
   }
 }
+
+// ── what the browser needs to deploy a vault with no backend in the path ─────────
+
+/**
+ * The build that may NOT be used for a new vault, by the version label the registry gives it.
+ *
+ * v0.1.0 is the first release: the vault deployed on pubnet on 2026-08-24 runs it and keeps
+ * running it, and it stays in knownVaultWasmHashes so that vault stays readable. A NEW vault
+ * is created from the current release only, so a chain whose newest published build is still
+ * v0.1.0 offers no new-vault build at all, and the console says so instead of deploying old
+ * code with a person's own money behind it.
+ */
+export const RETIRED_FOR_NEW_VAULTS: readonly string[] = ['v0.1.0']
+
+/** The largest policy a vault created from the console on a real-money network may carry:
+ *  the same dust policy as the first pubnet vault (1 USDC a day, 0.25 USDC a payment). */
+export const REAL_MONEY_NEW_VAULT_LIMITS = { dailyCap: '1', perPayment: '0.25' } as const
+
+/** One Stellar network, as the console's deploy form reads it. */
+export type FrontendVaultBuild = {
+  /** Registry chain id, the key into the generated chain module's RPC list. */
+  chainId: string
+  caip2: string
+  /** True where the token is real money: the disclosure and the coded caps apply. */
+  realMoney: boolean
+  networkPassphrase: string
+  /** The wasm a NEW vault is created from, or null when this network has no current build. */
+  newVaultWasmHash: string | null
+  newVaultVersion: string | null
+  /** Why `newVaultWasmHash` is null, in a sentence a person reads; null when it is set. */
+  newVaultClosedReason: string | null
+  /** Every build we published here, so a vault's own code can be named, and whether a new
+   *  vault may still be created from it. */
+  knownBuilds: { hash: string; version: string; retiredForNewVaults: boolean }[]
+  /** The USDC contract a new vault custodies, from settlementTokens; null when none is listed. */
+  token: { symbol: string; address: string; decimals: number } | null
+  /** The largest policy the deploy form accepts here, in token units; null on a test network. */
+  newVaultLimits: { dailyCap: string; perPayment: string } | null
+}
+
+/**
+ * The new-vault build of one chain: the NEWEST build published for it, which is the last entry
+ * of the append-only `contracts.knownVaultWasmHashes`, unless that entry carries a retired
+ * version label. So one appended entry opens new vaults on a network, and a network whose only
+ * published build is retired offers none. `spendVaultWasmHash` is not read here: it is the
+ * hash the backend's own deploy path instantiates, and it carries no version label to check.
+ */
+export function newVaultBuildOf(chain: ChainDescriptor): { hash: string | null; version: string | null; closedReason: string | null } {
+  const published = chain.contracts.knownVaultWasmHashes ?? []
+  const newest = published[published.length - 1]
+  if (!newest) return { hash: null, version: null, closedReason: 'No vault build is recorded for this network.' }
+  if (!/^[0-9a-f]{64}$/i.test(newest.hash))
+    return { hash: null, version: null, closedReason: 'The recorded vault build is not a wasm hash, so it is not offered.' }
+  if (RETIRED_FOR_NEW_VAULTS.includes(newest.version))
+    return {
+      hash: null,
+      version: null,
+      closedReason: `New vaults on ${chain.testnet ? 'this network' : 'mainnet'} open when the current contract version is uploaded there.`,
+    }
+  return { hash: newest.hash.toLowerCase(), version: newest.version, closedReason: null }
+}
+
+/** Every Stellar chain of the registry as the deploy form reads it. */
+export function frontendVaultBuilds(chains: readonly ChainDescriptor[], passphraseOf: (chain: ChainDescriptor) => string): FrontendVaultBuild[] {
+  return chains
+    .filter((c) => c.ecosystem === 'stellar')
+    .map((c) => {
+      const build = newVaultBuildOf(c)
+      const usdc = (c.settlementTokens ?? []).find((t) => t.symbol === 'USDC')
+      return {
+        chainId: c.id,
+        caip2: c.caip2,
+        realMoney: !c.testnet,
+        networkPassphrase: passphraseOf(c),
+        newVaultWasmHash: build.hash,
+        newVaultVersion: build.version,
+        newVaultClosedReason: build.closedReason,
+        knownBuilds: (c.contracts.knownVaultWasmHashes ?? []).map((k) => ({
+          hash: k.hash.toLowerCase(),
+          version: k.version,
+          retiredForNewVaults: RETIRED_FOR_NEW_VAULTS.includes(k.version),
+        })),
+        token: usdc ? { symbol: usdc.symbol, address: usdc.address, decimals: usdc.decimals } : null,
+        newVaultLimits: c.testnet ? null : { ...REAL_MONEY_NEW_VAULT_LIMITS },
+      }
+    })
+}
+
+/** Where the generated module lives, from the repository root. */
+export const FRONTEND_VAULT_BUILDS_MODULE = 'src/lib/stellar/vault-builds.generated.ts'
+
+/** The text of the generated module. `frontend-stellar.test.ts` fails when the file differs. */
+export function renderFrontendVaultBuilds(chains: readonly ChainDescriptor[], passphraseOf: (chain: ChainDescriptor) => string): string {
+  const builds = frontendVaultBuilds(chains, passphraseOf)
+  return [
+    '/**',
+    ' * GENERATED FILE - DO NOT EDIT BY HAND.',
+    ' *',
+    ' * Source of truth: mcp/src/chains/registry.ts, projected by frontendVaultBuilds in',
+    ' * mcp/src/stellar-vault.ts. Regenerate with: cd mcp && npm run gen:chains',
+    ' *',
+    ' * What the console needs to create a vault with the owner wallet as the source and no',
+    ' * backend in the path: the build a NEW vault is created from, the USDC contract it holds,',
+    ' * the network passphrase, and the coded limits on a real-money network. A network whose',
+    ' * newVaultWasmHash is null offers no deploy, and newVaultClosedReason says why.',
+    ' */',
+    'export type StellarVaultBuild = {',
+    '  chainId: string',
+    '  caip2: string',
+    '  realMoney: boolean',
+    '  networkPassphrase: string',
+    '  newVaultWasmHash: string | null',
+    '  newVaultVersion: string | null',
+    '  newVaultClosedReason: string | null',
+    '  knownBuilds: { hash: string; version: string; retiredForNewVaults: boolean }[]',
+    '  token: { symbol: string; address: string; decimals: number } | null',
+    '  newVaultLimits: { dailyCap: string; perPayment: string } | null',
+    '}',
+    '',
+    `export const STELLAR_VAULT_BUILDS: readonly StellarVaultBuild[] = ${JSON.stringify(builds, null, 2)}`,
+    '',
+  ].join('\n')
+}

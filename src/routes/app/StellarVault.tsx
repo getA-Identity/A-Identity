@@ -1,6 +1,7 @@
 /**
- * /app/vault/stellar: the live state of any AgentSpendPolicy vault on Stellar, and, for the
- * owner of a testnet vault, the controls to freeze it and withdraw from it.
+ * /app/vault/stellar: the live state of any AgentSpendPolicy vault on Stellar, a form to
+ * create your own vault from your own wallet, and, for a vault's owner, the controls to
+ * freeze it, withdraw from it and change its policy.
  *
  * Public on purpose. A vault's limits are on a public ledger already, and the point of
  * showing them is that a claim about a budget an agent cannot exceed should be checkable by
@@ -9,8 +10,11 @@
  * and they ask for one at the moment they need it.
  *
  * The order is the owner's: the one-sentence answer first, then every field with the ledger
- * it was read at, then who owns the vault, and only after that, any control. A pubnet vault
- * is real money and this page is view-only for it: its controls are never mounted.
+ * it was read at, then who owns the vault, and only after that, any control. A mainnet vault
+ * is real money: its controls are mounted only when the connected wallet is the owner the
+ * LEDGER names (read by this browser, not taken from our server), the vault does not run the
+ * first contract version, and the real-money box is ticked. For everyone else, and for the
+ * first mainnet vault (owned by a 2-of-3 multisig), the page stays view-only.
  *
  * Deep link: ?network=<CAIP-2 or registry id>&contract=<C...>. A network that is not a
  * Stellar chain in the registry is refused by name, and a missing one is asked for: never guessed.
@@ -20,7 +24,10 @@ import { useSearchParams } from 'react-router-dom'
 import { Loader2, RefreshCw } from 'lucide-react'
 import AppPage from '../../components/app/AppPage'
 import { Skeleton } from '../../components/ui/skeleton'
+import DeployVault from '../../components/app/stellar/DeployVault'
 import FailureNotice from '../../components/app/stellar/FailureNotice'
+import LedgerFallback from '../../components/app/stellar/LedgerFallback'
+import MainnetDisclosure from '../../components/app/stellar/MainnetDisclosure'
 import OwnerControls from '../../components/app/stellar/OwnerControls'
 import OwnerMatch from '../../components/app/stellar/OwnerMatch'
 import TxReceipt, { type Receipt } from '../../components/app/stellar/TxReceipt'
@@ -28,8 +35,11 @@ import VaultPicker from '../../components/app/stellar/VaultPicker'
 import VaultStatus from '../../components/app/stellar/VaultStatus'
 import WalletBar from '../../components/app/stellar/WalletBar'
 import { Chip } from '../../components/app/stellar/bits'
+import { useLedgerOwner } from '../../components/app/stellar/useLedgerOwner'
+import { useMainnetAck } from '../../components/app/stellar/useMainnetAck'
 import { useStellarWallet } from '../../components/app/stellar/useStellarWallet'
 import { track } from '../../lib/analytics'
+import { vaultBuildFor } from '../../lib/stellar/vault-direct'
 import {
   CONTRACT_ID,
   READ_FAILURE_NEXT,
@@ -68,6 +78,8 @@ export default function StellarVault() {
   const wallet = useStellarWallet()
   const [read, setRead] = useState<ReadState>(EMPTY)
   const [receipt, setReceipt] = useState<(Receipt & { key: string }) | null>(null)
+  /** The receipt of the last transaction the create-a-vault section sent, for any vault. */
+  const [deployReceipt, setDeployReceipt] = useState<Receipt | null>(null)
   const latestKey = useRef(key)
   latestKey.current = key
 
@@ -116,11 +128,13 @@ export default function StellarVault() {
   return (
     <AppPage
       title="Stellar vault"
-      description="The live state of any AgentSpendPolicy vault on Stellar, read from the ledger. The owner of a testnet vault can freeze it and withdraw from it here, signing in their own wallet."
+      description="The live state of any AgentSpendPolicy vault on Stellar, read from the ledger. Create your own vault from your own wallet, and, as its owner, freeze it and withdraw from it here. Your wallet signs every step."
     >
       <div className="space-y-4">
         <WalletBar wallet={wallet} />
         <VaultPicker network={network} contract={contract} autoPick={!contractParam && !(networkParam && !chain)} onPick={pick} />
+        <DeployVault wallet={wallet} onReceipt={setDeployReceipt} onCreated={(net, c) => pick(net, c)} />
+        {deployReceipt && <TxReceipt receipt={deployReceipt} onUpdate={setDeployReceipt} />}
 
         {networkParam && !chain && (
           <FailureLine
@@ -147,7 +161,7 @@ export default function StellarVault() {
                 </h2>
                 {((chain && !chain.testnet) || v?.realMoney) && (
                   <span className="rounded-full border border-warn/40 bg-warn/15 px-3 py-1 text-xs font-bold uppercase tracking-wide text-warn">
-                    Real money - view only
+                    Real money
                   </span>
                 )}
                 {v?.role === 'rehearsal' && <Chip tone="warn">Rehearsal</Chip>}
@@ -205,6 +219,18 @@ export default function StellarVault() {
                   </div>
                 )}
               </div>
+            )}
+
+            {/* The backend did not answer at all: the owner and the freeze switch are still
+                on the ledger, and an owner can still freeze from here. */}
+            {read.failure && read.key === key && (read.failure.kind === 'unreachable' || read.failure.kind === 'waking') && (
+              <LedgerFallback
+                network={network}
+                contract={contract}
+                signerAddress={signerAddress}
+                onReceipt={onReceipt}
+                pending={shownReceipt?.outcome === 'pending'}
+              />
             )}
 
             {!v && read.loading && !read.failure && (
@@ -273,15 +299,36 @@ function OwnerSection({
 }) {
   const ownerLine = <OwnerMatch vault={vault} address={signerAddress} />
 
-  // Real money: view only. The controls component is not mounted at all. The registry's own
-  // testnet flag is checked as well as the backend's realMoney, so neither alone can open it.
+  // Real money unless BOTH the registry's own testnet flag and the backend's read say
+  // otherwise, so neither alone can take a mainnet vault out of the real-money rules.
   const testnet = stellarChainFor(vault.network)?.testnet === true
-  if (vault.realMoney || !testnet)
+  const realMoney = vault.realMoney || !testnet
+  const ownBuild = vaultBuildFor(vault.network)?.knownBuilds.find((k) => k.hash === vault.wasmHash.toLowerCase()) ?? null
+  const firstVersion = ownBuild?.retiredForNewVaults === true
+  // The owner is asked of the ledger by this browser, and only when it could matter: a
+  // mainnet vault on a current build whose reported owner is the connected account.
+  const askLedger = realMoney && !firstVersion && vault.ownerKind !== 'smart-account' && Boolean(signerAddress) && signerAddress === vault.owner
+  const ledgerOwner = useLedgerOwner(vault.network, vault.contract, askLedger)
+  const ticked = useMainnetAck()
+
+  // The first mainnet vault runs the first contract version and is owned by a multisig
+  // account: no single wallet can act on it, so this page stays view-only for it.
+  if (realMoney && firstVersion)
     return (
       <>
         {signerAddress && ownerLine}
         <p className="text-sm text-foreground/75">
-          This is a pubnet vault holding real money. This panel is view-only for it and offers no controls, whoever is connected.
+          This mainnet vault holds real money and runs the first contract version ({ownBuild?.version}). Its owner is a multisig
+          account, so no single wallet can sign for it. This panel is view-only for it and offers no controls, whoever is connected.
+        </p>
+      </>
+    )
+  if (realMoney && (!signerAddress || signerAddress !== vault.owner) && vault.ownerKind !== 'smart-account')
+    return (
+      <>
+        {ownerLine}
+        <p className="text-sm text-foreground/75">
+          This is a mainnet vault holding real money. Only its owner account can act on it, so this panel is view-only here.
         </p>
       </>
     )
@@ -349,6 +396,40 @@ function OwnerSection({
         />
       </>
     )
+
+  if (realMoney) {
+    // The ledger's own answer decides, not the one our server relayed.
+    if (ledgerOwner.state === 'idle' || ledgerOwner.state === 'reading')
+      return (
+        <>
+          {ownerLine}
+          <p className="text-sm text-foreground/65">Reading the owner from the ledger in this browser before any control is shown...</p>
+        </>
+      )
+    if (ledgerOwner.state === 'failed' || ledgerOwner.owner !== signerAddress)
+      return (
+        <>
+          {ownerLine}
+          <p className="text-sm text-foreground/75">
+            {ledgerOwner.state === 'failed'
+              ? `The owner could not be read from the ledger just now (${ledgerOwner.reason}), so no control is offered. Press Refresh to try again.`
+              : 'The ledger names a different owner than the one shown above, so no control is offered.'}
+          </p>
+        </>
+      )
+    return (
+      <>
+        {ownerLine}
+        <p className="text-xs text-foreground/65">The ledger confirms it: owner() answered this account to this browser directly.</p>
+        <MainnetDisclosure id="stellar-mainnet-ack-owner" />
+        {ticked ? (
+          <OwnerControls key={`${vault.network}:${vault.contract}`} vault={vault} signer={wallet.signer} onReceipt={onReceipt} pending={pending} />
+        ) : (
+          <p className="text-sm text-foreground/70">The controls appear once the box above is ticked.</p>
+        )}
+      </>
+    )
+  }
 
   return (
     <>
