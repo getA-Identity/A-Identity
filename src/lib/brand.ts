@@ -133,6 +133,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Brand', href: '/brand' },
       { label: 'Contact', href: '/contact' },
       { label: 'Privacy and terms', href: '/privacy' },
+      { label: 'Terms', href: '/terms' },
     ],
   },
 ]

@@ -28,6 +28,7 @@ const Intro = lazy(() => import('./routes/Intro'))
 const Contact = lazy(() => import('./routes/Contact'))
 const Faq = lazy(() => import('./routes/Faq'))
 const Privacy = lazy(() => import('./routes/Privacy'))
+const Terms = lazy(() => import('./routes/Terms'))
 const Blog = lazy(() => import('./routes/Blog'))
 const BlogPost = lazy(() => import('./routes/BlogPost'))
 const UseCase = lazy(() => import('./routes/UseCase'))
@@ -139,7 +140,10 @@ export default function App() {
         <Route path="/stats" element={<Navigate to="/proof" replace />} />
         <Route path="/algorand" element={<Navigate to="/check/algorand" replace />} />
         <Route path="/pricing" element={<Navigate to="/faq#what-does-it-cost" replace />} />
-        <Route path="/terms" element={<Navigate to="/privacy#terms" replace />} />
+        {/* Terms, risk disclosure and pilot consent, with the Turkish pages beside the English ones. */}
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/tr/privacy" element={<Privacy lang="tr" />} />
+        <Route path="/tr/terms" element={<Terms lang="tr" />} />
         <Route path="/blog" element={<Blog />} />
         <Route path="/blog/instant-finality-algorand-agents" element={<Navigate to="/blog/x402-on-algorand-gasless-agent-payments" replace />} />
         <Route path="/blog/:slug" element={<BlogPost />} />

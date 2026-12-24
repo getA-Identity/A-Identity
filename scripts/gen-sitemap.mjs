@@ -80,6 +80,9 @@ const STATIC = [
   ['/login', 'yearly', '0.5'],
   ['/brand', 'monthly', '0.4'],
   ['/privacy', 'yearly', '0.3'],
+  ['/terms', 'yearly', '0.3'],
+  ['/tr/privacy', 'yearly', '0.3'],
+  ['/tr/terms', 'yearly', '0.3'],
   ['/intro', 'monthly', '0.7'],
   ['/celo-proof', 'weekly', '0.6'],
   // The index over every rail, and the only proof link the footer carries. Ranked above
