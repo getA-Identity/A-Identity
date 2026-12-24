@@ -1,0 +1,22 @@
+{
+  "name": "stellar-paywall-example-seller",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A minimal Express seller with one paid route, behind @a-identity/stellar-paywall.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "pay": "node --env-file-if-exists=.env pay.mjs"
+  },
+  "dependencies": {
+    "@a-identity/stellar-paywall": "file:../..",
+    "@x402/core": "~2.35.0",
+    "@x402/fetch": "~2.35.0",
+    "@x402/stellar": "~2.35.0",
+    "express": "^5.3.0"
+  }
+}

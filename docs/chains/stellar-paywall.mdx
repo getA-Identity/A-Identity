@@ -1,0 +1,261 @@
+---
+title: "Stellar paywall kit: sell an API for USDC in 10 minutes"
+description: "The seller guide for @a-identity/stellar-paywall: one Express middleware that takes USDC on Stellar through x402, fails closed, and returns a receipt with the transaction hash. HTTP codes and retry rules included."
+---
+
+`@a-identity/stellar-paywall` puts a USDC price on an Express route. An unpaid request is
+answered with HTTP 402 and the price; a paid request is verified, settled on Stellar and
+served; the response carries a receipt with the transaction hash and a stellar.expert link.
+
+It is thin glue over the official x402 packages, `@x402/express` and `@x402/stellar`
+(2.35.0), so the payment protocol stays on maintained code. What the kit adds is the part a
+seller would otherwise write by hand: a choice of facilitator, a paywall that refuses when
+it is not configured, one behaviour for a settlement that is not confirmed yet, an optional
+check on who is paying, and a receipt that names the kit version.
+
+{/* PUBLISH STATUS: after npm publish, replace the next sentence with the published one. */}
+**Status: version 0.1.0 is built and tested in the repository and is not yet published on npm.**
+
+| What | Status on 2026-12-24 |
+| --- | --- |
+| Source, tests and example seller | In the repository under [stellar-paywall](https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall) |
+| Stellar testnet | One end to end payment through the kit, [recorded below](#evidence) |
+| Stellar mainnet | Accepted by the kit as `stellar:pubnet`. No mainnet payment has been taken through the kit yet |
+| npm package | Planned. Until then, install from the repository |
+
+## The 10-minute guide
+
+You need Node 20 or newer, an Express app, and a Stellar account that will receive the
+money. Only the account's public address goes into your server. The kit never asks for a
+secret key.
+
+<Steps>
+  <Step title="Prepare the receiving account">
+    Use an account you control and add a USDC trustline to it with your own wallet. On
+    testnet, create one at [Stellar Lab](https://lab.stellar.org/account/create), fund it
+    with friendbot, and trust USDC from issuer
+    `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`.
+  </Step>
+  <Step title="Get a facilitator key">
+    The facilitator verifies the buyer's payment, pays the network fee and submits the
+    transaction. OpenZeppelin Channels is the default: generate a key at
+    `https://channels.openzeppelin.com/testnet/gen` for testnet or
+    `https://channels.openzeppelin.com/gen` for mainnet.
+  </Step>
+  <Step title="Install">
+    Until the package is on npm, build it from the repository and install it by path:
+
+    ```bash
+    git clone https://github.com/getA-Identity/A-Identity.git
+    cd A-Identity/stellar-paywall && npm install && npm run build
+    # in your own project
+    npm install /path/to/A-Identity/stellar-paywall express
+    ```
+
+    Once published, this becomes `npm install @a-identity/stellar-paywall express`.
+  </Step>
+  <Step title="Put a price on a route">
+    ```js
+    import express from 'express'
+    import { stellarPaywall } from '@a-identity/stellar-paywall'
+
+    const app = express()
+
+    app.use(
+      stellarPaywall({
+        network: 'stellar:testnet', // or 'stellar:pubnet' for mainnet
+        payTo: process.env.PAY_TO, // your public account, G...
+        facilitator: 'openzeppelin-channels',
+        facilitatorApiKey: process.env.FACILITATOR_API_KEY,
+        routes: { 'GET /weather': { priceUsd: '0.01' } },
+        onReceipt: (receipt) => console.log(receipt.transaction, receipt.explorerUrl),
+      }),
+    )
+
+    app.get('/weather', (req, res) => res.json({ sky: 'clear' }))
+    app.listen(4021)
+    ```
+
+    Mount the middleware at the application root, before the routes it protects.
+  </Step>
+  <Step title="Check it">
+    ```bash
+    curl -i http://localhost:4021/weather
+    ```
+
+    The answer is `402 Payment Required`. Its `PAYMENT-REQUIRED` header is base64 JSON
+    naming your account, the network and the amount: `100000` base units is 0.01 USDC,
+    because USDC on Stellar has 7 decimals. Any x402 client that supports Stellar can now
+    pay it. The example seller ships a test buyer built on the stock `@x402/fetch` client.
+  </Step>
+</Steps>
+
+A complete, runnable version is
+[examples/seller](https://github.com/getA-Identity/A-Identity/tree/main/stellar-paywall/examples/seller):
+one paid route, configured by environment variables for testnet or mainnet.
+
+## Choosing a facilitator
+
+| Choice | Auth | What to know |
+| --- | --- | --- |
+| `openzeppelin-channels` | An API key, sent as a bearer token | OpenZeppelin's public x402 facilitator for Stellar. It pays the network fee. Without a key it answers 401, so the kit refuses a configuration that has none |
+| `a-identity` | None | Our own facilitator at `https://a-identity-backend.onrender.com/api/x402/stellar/facilitator`. It pays the network fee, so its settle endpoint is allowlisted by receiving account: ask us to add your account first. Until then every payment ends as `503 facilitator_refused` and nothing is charged |
+| A URL | Optional key | Any facilitator that speaks x402 v2 for the `exact` scheme on Stellar |
+
+## It fails closed
+
+A paywall that is not sure refuses. It never serves the paid content for free.
+
+| Situation | Answer |
+| --- | --- |
+| No `payTo`, an invalid account id, or a secret key in its place | 503 `paywall_not_configured` |
+| A network that is not `stellar:pubnet` or `stellar:testnet` | 503 `paywall_not_configured` |
+| No facilitator, or OpenZeppelin Channels without a key | 503 `paywall_not_configured` |
+| A price of zero, a negative price, or one finer than 7 decimals | 503 `paywall_not_configured` |
+| The middleware mounted under a path prefix | 503 `paywall_mounted_under_prefix` |
+| The facilitator cannot be reached, or does not support the network | 503 `facilitator_unreachable` |
+| Verification errors | 503 `facilitator_unreachable` |
+| Settlement fails or is refused | 402, or 503 `facilitator_refused` |
+| Settlement is not confirmed inside the bounded wait | 503 `settlement_pending` |
+| The trust hook is on and it throws, stalls or answers without a verdict | 503 `trust_hook_failed` |
+
+The body of `paywall_not_configured` lists every problem in words, without echoing any
+configured value. When the route list is readable only the paid routes refuse, and your free
+routes keep working.
+
+## HTTP codes
+
+| HTTP | `error` in the body | Meaning | Was the buyer charged? |
+| --- | --- | --- | --- |
+| 200 | none | Verified, settled and served. Headers `PAYMENT-RESPONSE`, `X-Paywall-Receipt`, `X-Paywall-Kit` | Yes, once |
+| 402 | the x402 challenge | No payment, an invalid payment, or a settlement that failed. `PAYMENT-REQUIRED` carries the price | No |
+| 403 | `payer_refused` | The seller's trust hook refused this payer, before settlement | No |
+| 409 | `payment_already_used` | This payment header was already served, or is being used on another route | Not again |
+| 409 | `settlement_unresolved` | A broadcast payment could not be read before the pending window closed | Unknown: check the transaction |
+| 503 | `settlement_pending` | Broadcast, not confirmed yet. `Retry-After` is set | Not known yet |
+| 503 | `settlement_in_progress` | The same payment is being settled by another request. `Retry-After` is set | Not known yet |
+| 503 | `facilitator_unreachable` | The facilitator did not answer. `Retry-After` is set | No |
+| 503 | `facilitator_refused` | The facilitator answered and did not take the payment. `Retry-After` only when it said busy | No |
+| 503 | `trust_hook_failed` | The check on the payer could not be completed. `Retry-After` is set | No |
+| 503 | `paywall_not_configured` | The seller's configuration is invalid. No `Retry-After` | No |
+| The handler's own 4xx or 5xx | yours | The route handler failed after verification. The payment is not settled | No |
+
+Every refusal is JSON with `error`, `message`, `retryable`, and where they apply
+`retryAfterSeconds`, `transaction` and `explorerUrl`.
+
+## Retry rules
+
+For a buyer, or a buyer's agent:
+
+1. **402**: sign a payment for the price in `PAYMENT-REQUIRED` and send the request again
+   with it.
+2. **503 with `Retry-After`**: wait that many seconds and send **the same request with the
+   same payment header**. Do not sign a new payment. The kit recognises the header and
+   never sends it to settle a second time.
+3. **503 without `Retry-After`**: the seller has to fix something. Retrying does not help.
+4. **409 `payment_already_used`**: that payment bought one request and it was served. Sign
+   a new payment for a new request.
+5. **409 `settlement_unresolved`**: stop. Look the transaction up, or the paying account's
+   history, before paying again, and contact the seller with the response body.
+6. **403**: the seller refused this payer. The reasons are in the body. Nothing was charged.
+
+### A settlement that is broadcast and not confirmed
+
+The kit waits a bounded time for the facilitator (30 seconds by default) and holds the
+route's answer back for all of it. If the settlement is confirmed, the answer is released
+with its receipt. If it is not, the buyer gets `503 settlement_pending` with `Retry-After`,
+and the content stays with the seller.
+
+On the retry the kit does not settle again. It reads the outcome: the facilitator's late
+answer, or the transaction's status from Soroban RPC when the facilitator gave a hash. A
+confirmed payment is then served once, with its receipt. One the ledger refused goes back to
+a normal 402. One that is still unknown after the pending window (3 minutes by default) is
+closed as `409 settlement_unresolved`.
+
+A buyer is not charged twice for one request, for two reasons that do not depend on each
+other: the kit sends one payment header to settle at most once, and the signed
+authorization carries a nonce the Stellar ledger accepts once.
+
+Three limits to know before production:
+
+- The kit's record of payments is in memory, per process. After a restart, or on a second
+  instance, a retried header is treated as new: no second charge is possible, and the buyer
+  gets a 402 instead of the content.
+- The route handler runs before settlement, and may run again when a pending payment is
+  confirmed on retry. Keep paid handlers free of side effects that cannot be repeated.
+- On mainnet, set `rpcUrl` to your Soroban RPC provider. Without it the kit can only resolve
+  a pending settlement from the facilitator's late answer.
+
+## Optional: a verdict on the payer
+
+Off by default. Supply a function and it runs after verification and before the route:
+
+```js
+stellarPaywall({
+  // ...
+  trust: {
+    check: async ({ payer, network, amount }) => myPolicy(payer),
+    blockOn: 'DENY', // or 'WARN'
+  },
+})
+```
+
+The function returns a verdict of `ALLOW`, `WARN` or `DENY` with optional reasons. `ALLOW`
+and `WARN` are served and written on the receipt. `DENY` answers `403 payer_refused` before
+settlement. Once the hook is on, its failures refuse: a hook that throws or times out
+answers `503 trust_hook_failed`.
+
+The kit also exports `payeeCheckHook()`, a ready-made hook that asks our Stellar account
+check at `GET /api/stellar/payee-check`. On 2026-12-24 that endpoint was planned and
+answered 404 on the live backend, so the helper refuses every paid request until the
+endpoint is deployed. Turn it on only after the endpoint answers.
+
+## The receipt
+
+`X-Paywall-Receipt` is base64 JSON, and the same object is passed to `onReceipt`:
+
+```json
+{
+  "kit": { "name": "@a-identity/stellar-paywall", "version": "0.1.0" },
+  "network": "stellar:testnet",
+  "transaction": "0a0f321678cb5b6123d349589429b4904d4e4a03e7b10e0e50751baa0035b501",
+  "explorerUrl": "https://stellar.expert/explorer/testnet/tx/0a0f321678cb5b6123d349589429b4904d4e4a03e7b10e0e50751baa0035b501",
+  "payer": "GCJVCXWY2OR4KIOCA4CQ26VAXM2AN2R7UAOEKHLVV5WEAQX4XEHEOBA6",
+  "payTo": "GDJUY6UANB5J7DOCAFTGSIZGTKC7WPSXQGDYBIVHK2YRYX5BDTNOZVBW",
+  "amount": "100000",
+  "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "priceUsd": "0.01",
+  "resource": "GET /weather",
+  "facilitator": "openzeppelin-channels",
+  "settledAt": "2026-12-24T15:34:27.446Z"
+}
+```
+
+The kit name and version are on every receipt, so a published receipt can be matched to a
+release.
+
+## Security
+
+- **The seller needs no secret key to receive.** The server side of `@x402/stellar` takes
+  no signer; the facilitator assembles the transaction, pays the fee and submits it. The
+  kit asks for the public account only and refuses a `payTo` that looks like a secret key.
+- The facilitator API key is a credential. Keep it in the environment.
+- You trust the facilitator you choose to report settlements truthfully. The receipt gives
+  you the transaction hash so you can check the ledger yourself.
+- Only the listed routes are protected. A route you forget to list is free.
+- The kit holds no funds and signs nothing.
+
+## Evidence
+
+Stellar **testnet**, 2026-12-24. The example seller, with no key in its environment, was
+paid by the stock `@x402/fetch` client from a throwaway friendbot account, and OpenZeppelin
+Channels settled it:
+
+- [0a0f3216...35b501 on stellar.expert](https://stellar.expert/explorer/testnet/tx/0a0f321678cb5b6123d349589429b4904d4e4a03e7b10e0e50751baa0035b501):
+  0.01 test USDC to the seller's account, successful in ledger 6420561.
+- With `facilitator: 'a-identity'` and the same seller, our live facilitator verified the
+  stock client's payment and refused to settle for an account that is not on its
+  allowlist. The buyer got `503 facilitator_refused` and was not charged.
+
+This is test money on a network that is reset from time to time, after which the link stops
+opening. It is not a mainnet payment, and it does not count toward any mainnet claim.

@@ -1,0 +1,68 @@
+{
+  "name": "@a-identity/stellar-paywall",
+  "version": "0.1.0",
+  "description": "A fail-closed USDC paywall for Express on Stellar: thin glue over the official @x402/express and @x402/stellar, with a choice of facilitator, a bounded settlement wait, an optional payer trust hook and a receipt that names the kit version.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/config.test.js dist-test/paywall.test.js",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "a-identity",
+    "stellar",
+    "soroban",
+    "x402",
+    "paywall",
+    "usdc",
+    "express",
+    "http-402",
+    "micropayments"
+  ],
+  "homepage": "https://a-identity.xyz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getA-Identity/A-Identity.git",
+    "directory": "stellar-paywall"
+  },
+  "bugs": {
+    "url": "https://github.com/getA-Identity/A-Identity/issues"
+  },
+  "author": "A-Identity",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.4.0",
+    "@x402/core": "~2.35.0",
+    "@x402/express": "~2.35.0",
+    "@x402/stellar": "~2.35.0"
+  },
+  "peerDependencies": {
+    "express": "^4.22.3 || ^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.13.4",
+    "express": "^5.3.0",
+    "typescript": "^5.9.3"
+  }
+}
