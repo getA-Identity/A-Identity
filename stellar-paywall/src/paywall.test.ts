@@ -9,7 +9,7 @@ import { test } from 'node:test'
 
 import { Keypair } from '@stellar/stellar-sdk'
 import type { FacilitatorClient } from '@x402/core/server'
-import type { PaymentPayload, PaymentRequirements, SettleResponse, SupportedResponse, VerifyResponse } from '@x402/core/types'
+import { SettleError, type PaymentPayload, type PaymentRequirements, type SettleResponse, type SupportedResponse, type VerifyResponse } from '@x402/core/types'
 import express from 'express'
 
 import type { StellarPaywallConfig } from './config.js'
@@ -510,6 +510,85 @@ test('PENDING: a settlement the ledger refused goes back to the stock flow, and 
     assert.equal(g.calls.settle, 1)
   } finally {
     await unreadable.close()
+  }
+})
+
+test('PENDING: a settle answer that failed but names a broadcast transaction is not answered as "not charged"', async () => {
+  // The stock Stellar facilitator answers this way when it broadcast the transaction and
+  // its own poll did not see it confirmed: success false, WITH the transaction hash.
+  const shapes: [string, () => Promise<SettleResponse>][] = [
+    ['returned', async () => ({ success: false, errorReason: 'settle_exact_stellar_transaction_failed', transaction: TX, network: 'stellar:testnet', payer: PAYER })],
+    ['stock pending reason', async () => ({ success: false, errorReason: 'settlement_pending', transaction: TX, network: 'stellar:testnet', payer: PAYER })],
+    ['thrown', async () => { throw new SettleError(400, { success: false, errorReason: 'settlement_pending', transaction: TX, network: 'stellar:testnet' }) }],
+  ]
+  for (const [name, settle] of shapes) {
+    let ledger: 'pending' | 'confirmed' = 'pending'
+    const f = stub({ settle })
+    const s = await site({ facilitator: f.client, confirmSettlement: async () => ledger })
+    try {
+      const payment = await paymentFor(s)
+      const first = await get(s, '/weather', payment)
+      assert.equal(first.status, 503, name)
+      assert.equal(first.body.error, 'settlement_pending', name)
+      assert.equal(first.body.transaction, TX, name)
+      assert.equal(first.headers.get('retry-after'), '5', name)
+      assertNotServed(first)
+      // One payment, one settle call: the stock retry of a pending settlement is not used.
+      assert.equal(f.calls.settle, 1, name)
+
+      ledger = 'confirmed'
+      const second = await get(s, '/weather', payment)
+      assert.equal(second.status, 200, name)
+      assert.equal(decodeReceipt(second.headers.get('x-paywall-receipt') ?? '').transaction, TX, name)
+      assert.equal(f.calls.settle, 1, name)
+    } finally {
+      await s.close()
+    }
+  }
+})
+
+test('PENDING: a late answer that failed but names a transaction stays pending until the ledger is read', async () => {
+  let finish: (r: SettleResponse) => void = () => {}
+  let ledger: 'pending' | 'confirmed' = 'pending'
+  const asked: string[] = []
+  const f = stub({ settle: () => new Promise<SettleResponse>((resolve) => (finish = resolve)) })
+  const s = await site({
+    facilitator: f.client,
+    settleTimeoutMs: 60,
+    confirmSettlement: async (transaction) => {
+      asked.push(transaction)
+      return ledger
+    },
+  })
+  try {
+    const payment = await paymentFor(s)
+    assert.equal((await get(s, '/weather', payment)).status, 503)
+    finish({ success: false, errorReason: 'settle_exact_stellar_transaction_failed', transaction: TX, network: 'stellar:testnet' })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const second = await get(s, '/weather', payment)
+    assert.equal(second.status, 503)
+    assert.equal(second.body.error, 'settlement_pending')
+    assert.equal(second.body.transaction, TX)
+    assertNotServed(second)
+    ledger = 'confirmed'
+    assert.equal((await get(s, '/weather', payment)).status, 200)
+    assert.deepEqual(asked, [TX, TX])
+    assert.equal(f.calls.settle, 1)
+  } finally {
+    await s.close()
+  }
+})
+
+test('a facilitator URL never reaches the buyer with credentials or a query string on the receipt', async () => {
+  const withCredentials = await site({ facilitator: 'https://seller:hunter2@facilitator.example/x402' })
+  try {
+    const r = await get(withCredentials, '/weather')
+    assert.equal(r.status, 503)
+    assert.equal(r.body.error, 'paywall_not_configured')
+    assert.ok(!r.text.includes('hunter2'), 'the credential was sent to the buyer')
+    assert.ok(!withCredentials.logs.join('\n').includes('hunter2'), 'the credential was logged')
+  } finally {
+    await withCredentials.close()
   }
 })
 

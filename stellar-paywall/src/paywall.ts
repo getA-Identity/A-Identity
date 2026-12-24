@@ -104,6 +104,9 @@ export function classifySettleError(e: unknown): { kind: 'pending'; transaction?
   const transaction = typeof err.transaction === 'string' && err.transaction ? err.transaction : undefined
   const pending = { kind: 'pending' as const, ...(transaction ? { transaction } : {}) }
   if (err.name === 'TimeoutError' || err.name === 'FacilitatorTimeoutError' || err.name === 'AbortError') return pending
+  // A transaction hash means the payment was broadcast, whatever status came with it.
+  // Only the ledger can say what became of it.
+  if (transaction) return pending
   // The request may have left this machine before the connection failed.
   if (e instanceof TypeError) return pending
   let status = typeof err.statusCode === 'number' ? err.statusCode : undefined
@@ -291,13 +294,18 @@ class GuardedFacilitator implements FacilitatorClient {
               entry.state = 'settled'
               entry.transaction = late.transaction
               if (late.payer) entry.payer = late.payer
-            } else if (!late.success) {
+            } else if (late.transaction) {
+              // Broadcast, outcome not known to the facilitator: the ledger read decides.
+              entry.transaction = late.transaction
+            } else if (!late.success && (late.extra as { ambiguous?: unknown } | undefined)?.ambiguous !== true) {
               entry.state = 'failed'
-              if (late.transaction) entry.transaction = late.transaction
             }
           },
           (lateError) => {
-            if (entry.state === 'pending' && classifySettleError(lateError).kind !== 'pending') entry.state = 'failed'
+            if (entry.state !== 'pending') return
+            const c = classifySettleError(lateError)
+            if (c.kind !== 'pending') entry.state = 'failed'
+            else if (c.transaction) entry.transaction = c.transaction
           },
         )
         return toPending()
@@ -315,7 +323,10 @@ class GuardedFacilitator implements FacilitatorClient {
     }
 
     if (!result.success) {
-      if ((result.extra as { ambiguous?: unknown } | undefined)?.ambiguous === true) return toPending(result.transaction || undefined)
+      // The stock Stellar facilitator answers success false WITH the transaction hash when
+      // it broadcast the payment and its own poll did not see it confirmed. That is not a
+      // refusal: the payment may still land, so the buyer must not be told to pay again.
+      if (result.transaction || (result.extra as { ambiguous?: unknown } | undefined)?.ambiguous === true) return toPending(result.transaction || undefined)
       this.payments.delete(key)
       return result
     }

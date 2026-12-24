@@ -114,6 +114,17 @@ function isHttpUrl(v: string): boolean {
   }
 }
 
+/**
+ * A facilitator URL as it is checked and shown. The label goes on every receipt and so to
+ * every buyer: it carries no query string and no fragment, and a URL with a user name or
+ * password is refused, because fetch rejects it with an error that repeats the whole URL.
+ */
+function facilitatorUrl(v: string, problems: string[]): string {
+  const u = new URL(v)
+  if (u.username || u.password) problems.push('facilitator URL must not carry a user name or password: pass the key as facilitatorApiKey (or { url, apiKey }) instead')
+  return `${u.origin}${u.pathname}`
+}
+
 export function isFacilitatorClient(v: unknown): v is FacilitatorClient {
   return (
     isRecord(v) &&
@@ -204,9 +215,9 @@ export function validateConfig(input: unknown): ConfigResult {
   } else if (f === 'a-identity') {
     facilitatorLabel = 'a-identity'
   } else if (typeof f === 'string' && isHttpUrl(f)) {
-    facilitatorLabel = f
+    facilitatorLabel = facilitatorUrl(f, problems)
   } else if (isRecord(f) && typeof f.url === 'string' && isHttpUrl(f.url)) {
-    facilitatorLabel = f.url
+    facilitatorLabel = facilitatorUrl(f.url, problems)
   } else if (isFacilitatorClient(f)) {
     facilitatorLabel = 'custom client'
   } else {
