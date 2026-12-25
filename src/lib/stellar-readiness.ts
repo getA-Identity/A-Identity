@@ -58,8 +58,12 @@ export type ReadinessItem = {
   results: ReadinessResult[]
 }
 
-/** The day every status and every "read on" figure below was last checked. */
-export const LAST_REVIEWED = '2026-12-24'
+/**
+ * The day the statuses below were last set by hand. It is not the date of every read in this
+ * file: a figure that was read from a ledger, an endpoint or a job keeps the date of that read in
+ * its own sentence, and most of those reads are older than this day.
+ */
+export const LAST_REVIEWED = '2026-12-25'
 
 const SITE = 'https://a-identity.xyz'
 const DOCS = 'https://a-identity.mintlify.site'
@@ -148,36 +152,119 @@ const RUN1_FREEZE: ReadinessEvidence = {
   label: 'Run 1, step 6a: the owner freezes the vault',
   href: mainnetTx('ebfe29c07cff01308a5a73e33d73574531dc78e5cc6920056650ca191047d10f'),
   kind: 'tx',
-  caption: 'SUCCESS, ledger 66168680: the owner account calls set_frozen(true) on the vault, signed in the browser wallet.',
+  caption: 'SUCCESS, ledger 66168680, closed on 2026-12-24 at 17:53:49 UTC: the owner account GCX3NHMI... calls set_frozen(true) on the vault. The owner account signed it and paid the fee, 0.0103515 XLM. That it was signed in a browser wallet is the statement of the founder; the ledger does not show the wallet.',
 }
 const JOURNEY_VAULT_PAGE: ReadinessEvidence = {
-  label: 'The vault of run 1',
+  label: 'The vault of run 1 and run 2',
   href: mainnetContract(JOURNEY_VAULT),
   kind: 'page',
-  caption: 'The contract page of vault CCDUKAAC... on mainnet, the vault that run 1 created and used.',
+  caption: 'The contract page of vault CCDUKAAC... on mainnet, the vault that run 1 created on 2026-12-24 and that run 2 of 2026-12-25 used again. Run 2 created no vault.',
 }
 const JOURNEY_OWNER_PAGE: ReadinessEvidence = {
-  label: 'The owner account of run 1',
+  label: 'The owner account of run 1 and run 2',
   href: mainnetAccount(JOURNEY_OWNER_ACCOUNT),
   kind: 'page',
-  caption: 'The account GCX3NHMI... on mainnet, which created the vault, paid for it and signed the owner steps of run 1.',
+  caption: 'The account GCX3NHMI... on mainnet, which created the vault, paid for it and signed the owner steps of run 1 on 2026-12-24 and of run 2 on 2026-12-25. It is the account of the founder, not of an outside user.',
 }
 
 /**
- * RUN 2 GOES HERE. No second mainnet run had been made when this file was last updated
- * (2026-12-24, 20:51 UTC: read on Horizon then, the last transaction of the owner account was the
- * freeze of run 1, so that account had made no unfreeze and no withdrawal), and nothing in this
- * file assumes that one will be made or how it ends. The script was started a second time that
- * day at 20:24 UTC and stopped by itself before submitting anything; its report is linked on the
- * D1 card as what it is, a start and not a run, and it is not an entry of JOURNEY_RUN2. When the
- * report of a run 2 is on main, add one entry per on-ledger step to JOURNEY_RUN2 (the report file
- * first, then each transaction, kind 'tx'); the D1 card shows them right after the run 1 links.
- * Add the owner's unfreeze and withdrawal, from whichever run produced them, to
- * OWNER_UNFREEZE_AND_WITHDRAW; the row wallet-owner-actions shows those. Then rewrite the D1
- * caption and the notes of wallet-owner-actions to say what the links show.
+ * The mainnet reference journey, wallet owner path, run 2 of 2026-12-25, 01:57 to 01:59 UTC,
+ * verdict PASS. It ran on the vault of run 1: step 2 (create, limits, allowlist entry, deposit)
+ * was not repeated, so those four transactions stay run 1's and are not entries here. The owner
+ * is again the founder, and the agent steps were signed by our operator account through the
+ * corrected mcp/scripts/stellar-journey.mjs. Seven transactions, in ledger order. The first one,
+ * the owner's unfreeze of the vault that run 1 had left frozen, was made before the script
+ * started and is not in the table of the script's report.
+ *
+ * Every hash below was read back from Horizon on 2026-12-25: successful or not, ledger, close
+ * time, source account, fee account, fee charged and one signature each. The call and its
+ * arguments come from the decoded envelope in our archived copy (soroban/releases/tx-archive).
+ * The two typed errors are not in the result Horizon serves, which says only that the call
+ * trapped; they are in the diagnostic events of the Soroban RPC and in the archived copies.
+ *
+ * What no caption here may say or imply: that one run holds every step, that the owner is anyone
+ * but the founder, that the payee is anyone but our own receiving account, or that a ledger
+ * shows a wallet screen. Deliverable 1 stays in progress: a recorded run by a person outside the
+ * team and the second review cycle are still open.
+ *
+ * JOURNEY_RUN2 is what the D1 card shows right after the run 1 links: the report file first,
+ * then each transaction, kind 'tx'. OWNER_UNFREEZE_AND_WITHDRAW is what the row
+ * wallet-owner-actions shows beside the freeze of run 1.
  */
-const JOURNEY_RUN2: ReadinessEvidence[] = []
-const OWNER_UNFREEZE_AND_WITHDRAW: ReadinessEvidence[] = []
+const RUN2_REPORT: ReadinessEvidence = {
+  label: 'Run 2 report, mainnet, 2026-12-25',
+  href: repoFile('reports/stellar-journey/mainnet-runs/pubnet-2026-12-25-wallet-owner-run2.md'),
+  kind: 'file',
+  caption: 'The report the journey script wrote for run 2 (started 01:57:43 UTC, finished 01:59:04 UTC on 2026-12-25), verdict PASS, with a note added by hand at the top. One row per step with its result and transaction link. Its rows 2a to 2d are the four transactions of run 1 of 2026-12-24: the script reads them back from the ledger on every run, and run 2 did not make them again, so the count of 8 successes in the JSON record beside it includes those four. Its rows 4a, 4b, 5, 6a, 6b, 7a and 7b link transactions of 2026-12-25 (4a and 4b the same one); its rows 5-sim, 6-sim and 7-read have no transaction. The unfreeze the owner made before the script started is not in its table; the note at the top names it.',
+}
+const RUN2_UNFREEZE_BEFORE_START: ReadinessEvidence = {
+  label: 'Run 2, before the script started: the owner unfreezes the vault',
+  href: mainnetTx('8ceb4f7537e1ce3ff379cca1fc372dd1a9126e8a719a9672de45dc2e17253b93'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66174484, closed on 2026-12-25 at 01:57:34 UTC: the owner account GCX3NHMI... calls set_frozen(false) on the vault CCDUKAAC..., which had stayed frozen since run 1. The owner account signed it and paid the fee, 0.0003615 XLM. It was made before the script started (01:57:43 UTC), so it is not in the table of the report of the script; the note added at the top of that report names it.',
+}
+const RUN2_PAY: ReadinessEvidence = {
+  label: 'Run 2, step 4: the agent pays 0.001 USDC from the vault',
+  href: mainnetTx('16e6afe83da5cb8f74841b706fbc193f9d67cb7fa6c6d72c7cf95446953fb6f0'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66174487, closed on 2026-12-25 at 01:57:49 UTC: the agent key (our operator account GDLAJM25...) calls pay on the vault, and 0.001 USDC goes from the vault to the payee GARC7OFB..., the receiving account of our own Stellar rail. The operator account signed it and paid the fee, 0.0011942 XLM. The same payment was then redeemed on our x402 rail for one verify_agent check. The report of the script marks that step SUCCESS, and the JSON record beside it gives the answer as HTTP 200. Both sides are ours: this is not a payment by or to an outside party.',
+}
+const RUN2_REFUSAL_CAP: ReadinessEvidence = {
+  label: 'Run 2, step 5: a payment over the daily cap, refused by the ledger',
+  href: mainnetTx('2ddd668e7f38534ce867c5ca09520bef1793b93e1fe3a09e62d7474487058205'),
+  kind: 'tx',
+  caption: 'FAILED, ledger 66174489, closed on 2026-12-25 at 01:57:59 UTC, and that is the evidence, not a bug: the operator account GDLAJM25... calls pay on the vault for 0.01 USDC, which with the 0.001 USDC already spent that UTC day is over the daily cap of 0.01 USDC. The ledger included the payment and the vault refused it with its typed error DailyCapExceeded (contract error 5). No USDC moved. The operator account signed it and paid the fee, 0.0007929 XLM. Where the typed error can be read, for this refusal and for the one of step 6b: not in the result the ledger keeps, which says only that the call trapped. It is in the diagnostic events the Soroban RPC returns for the transaction, which the public RPC keeps for about seven days, and in our archived copy of the transaction, linked below the run 2 transactions.',
+}
+const RUN2_FREEZE: ReadinessEvidence = {
+  label: 'Run 2, step 6a: the owner freezes the vault',
+  href: mainnetTx('298ff8d0bc31b0ceffead82b6053ed31f931035258eea44369b3680d2eb84c5f'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66174491, closed on 2026-12-25 at 01:58:09 UTC: the owner account GCX3NHMI... calls set_frozen(true) on the vault. The owner account signed it and paid the fee, 0.0003615 XLM. It is the second freeze of this vault; the first is the freeze of run 1 of 2026-12-24.',
+}
+const RUN2_REFUSAL_FROZEN: ReadinessEvidence = {
+  label: 'Run 2, step 6b: a payment while the vault is frozen, refused by the ledger',
+  href: mainnetTx('ecaed073455529319b7f9bb911b10f578237a755031e4d3ef3f31bb7e7a17967'),
+  kind: 'tx',
+  caption: 'FAILED, ledger 66174492, closed on 2026-12-25 at 01:58:14 UTC, and that is the evidence, not a bug: the operator account GDLAJM25... calls pay on the vault for 0.001 USDC, an amount inside every limit, while the vault is frozen. The ledger included the payment and the vault refused it with its typed error Frozen (contract error 1). No USDC moved. The operator account signed it and paid the fee, 0.0007933 XLM. This is the step that reached no ledger in run 1. The typed error is read the same way as the one of step 5.',
+}
+const RUN2_UNFREEZE: ReadinessEvidence = {
+  label: 'Run 2, step 7a: the owner unfreezes the vault',
+  href: mainnetTx('9814a5fe3f2e5b7023eef7abf1b9dc0cd6be922783340b4421e3b60b92afa271'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66174495, closed on 2026-12-25 at 01:58:29 UTC: the owner account GCX3NHMI... calls set_frozen(false) on the vault. The owner account signed it and paid the fee, 0.0003615 XLM.',
+}
+const RUN2_WITHDRAW: ReadinessEvidence = {
+  label: 'Run 2, step 7b: the owner withdraws 0.048 USDC',
+  href: mainnetTx('6a033d19f604ea4c8c827533780625eddb5003d390aad2018aae4288619f2de0'),
+  kind: 'tx',
+  caption: 'SUCCESS, ledger 66174501, closed on 2026-12-25 at 01:58:59 UTC: the owner account GCX3NHMI... calls withdraw on the vault, and 0.048 USDC, all that was left in it, goes back to the owner account itself. The owner account signed it and paid the fee, 0.0007129 XLM.',
+}
+const JOURNEY_RUN2: ReadinessEvidence[] = [
+  RUN2_REPORT,
+  RUN2_UNFREEZE_BEFORE_START,
+  RUN2_PAY,
+  RUN2_REFUSAL_CAP,
+  RUN2_FREEZE,
+  RUN2_REFUSAL_FROZEN,
+  RUN2_UNFREEZE,
+  RUN2_WITHDRAW,
+]
+/** The unfreeze and the withdrawal the row wallet-owner-actions asks for: steps 7a and 7b of run 2. */
+const OWNER_UNFREEZE_AND_WITHDRAW: ReadinessEvidence[] = [
+  { ...RUN2_UNFREEZE, label: 'Unfreeze from the owner wallet, 2026-12-25' },
+  { ...RUN2_WITHDRAW, label: 'Withdrawal from the owner wallet, 2026-12-25' },
+]
+/**
+ * Our archived copies of the run 2 transactions: where a reader finds the two typed errors once
+ * the public RPC no longer serves the diagnostic events. A directory link, shown on the D1 card
+ * right after the run 2 transactions.
+ */
+const RUN2_ARCHIVE: ReadinessEvidence = {
+  label: 'The transactions of run 2, kept as files',
+  href: repoDir('soroban/releases/tx-archive/stellar'),
+  kind: 'file',
+  caption: 'The archive directory: one JSON file per mainnet transaction we cite, named by its hash. Each of the seven files of run 2 holds the raw envelope, the result and the result meta the RPC returned, and that meta contains the diagnostic events. The files 2ddd668e... and ecaed073... are the two refusals: in each, "resultCode" reads invokeHostFunctionTrapped for the operation and names the contract error, code 5 DailyCapExceeded in the first and code 1 Frozen in the second. The diagnostic events carry the number; the name comes from the error table in the source of the vault.',
+}
 
 /**
  * The second start of the journey script on mainnet, 2026-12-24, 20:24:58 to 20:24:59 UTC. It is
@@ -289,7 +376,13 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             label: 'Weekly job, first run of 2026-12-24, 17:33 UTC',
             href: workflowRun('51635301796'),
             kind: 'run',
-            caption: 'The first run of the weekly job in its current form, started by hand. It ended red, and its two error notes name the checks: an entry within 45 days of archival, and a calendar row under its threshold. The log needs a sign-in.',
+            caption: 'The first run of the weekly job in its current form, started by hand. It ended red, and its two error notes name the checks: an entry within 45 days of archival, and the calendar. The calendar note speaks of a row under its threshold; the log of the run marks two rows, the instance and the code of the Ed25519 verifier. The log needs a sign-in, so the next link is that log as a file.',
+          },
+          {
+            label: 'The output of the first run, as a file',
+            href: repoFile('soroban/releases/watch-runs/2026-12-24-stellar-ops-51635301796.log'),
+            kind: 'file',
+            caption: 'The log of run 51635301796. In the step "Rent watch", under stellar:pubnet, the instance and the code of the Ed25519 verifier each read about 37.9 days with "WARNING: under 45 days", and the step says that 2 gating entries are within 45 days of archival. The step "Key and balance calendar" ends with: rows 60: alerting 2, unreadable 0, past a threshold but report-only 11; the two alerting rows are that same instance and code. The last step prints archival=failure, allowlist=success, balance=success, calendar=failure. The vault CCDUKAAC... is not in this log: it did not exist yet.',
           },
           {
             label: 'Weekly job, second run of 2026-12-24, 19:57 UTC',
@@ -307,10 +400,10 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             label: 'What the watch read on 2026-12-24',
             href: `${DOCS}/chains/stellar-operations#what-the-watch-read-on-2026-12-24`,
             kind: 'page',
-            caption: 'The read as a table: every entry the journey depends on with its live-until ledger, and the one entry inside the 45-day window marked.',
+            caption: 'The read as a table: every entry the journey depends on with its live-until ledger, and the one row inside the 45-day window marked. That row holds two entries, the instance and the code of the Ed25519 verifier.',
           },
         ],
-        note: 'The watch is on main since 2026-12-24: the weekly workflow reads every entry the journey depends on and fails when one is under 45 days from archival. It ran twice that day, both times started by hand, and both runs ended red. The first (17:33 UTC) ended red on two checks, the rent watch and the calendar, with the allowlist and balance checks green. It did not read the entries of the vault created that day in item 4, CCDUKAAC..., which did not exist yet (it was created at 17:49 UTC). The second (run 51657186269, started at 19:57 UTC, after the release record soroban/releases/pubnet-journey-vault-2026-12-24.json had put that vault on the list) read them for the first time, at mainnet ledger 66170172: the vault instance is live until ledger 68242233, its USDC balance entry until ledger 68242251 and the v0.1.3 code 554219a7... until ledger 68241789, each about 119.9 days from archival (around 2027-04-23), and the calendar step read 0.049 USDC in the vault. Each of the three stands at the lifetime it was created with; we have extended none of them. That run ended red on the same two checks: the rent watch found two entries within 45 days of archival, the instance and the code of the Ed25519 verifier, a third-party entry our passkey path depends on (live until ledger 66824189, about 37.8 days), and the calendar marked the same two rows; the allowlist, balance and key role checks were green. The output of that run is now a file in the repository (soroban/releases/watch-runs/2026-12-24-stellar-ops-51657186269.log), because GitHub shows run logs only to signed-in readers and the run page shows only the two error notes; the output of the first run is not published. Missing before this row can be done: a run of the watch in its current form started by the schedule. Read with the GitHub command line on 2026-12-24 at 20:51 UTC, both runs of that day were started by hand, and the last run the schedule started (2026-12-21) was an older form of the watch; the schedule asks for one run a week, on Monday. Still true as well: the Ed25519 verifier is not extended yet. The alert is a failed-run email that GitHub sends to one account; there is no pager. A smart account is read only when it owns a published vault. The entries of a vault that only a release record names, as CCDUKAAC... is, are reported and never turn the job red.',
+        note: 'The watch is on main since 2026-12-24: the weekly workflow reads every entry the journey depends on and fails when one is under 45 days from archival. It ran twice that day, both times started by hand, and both runs ended red. The first (17:33 UTC) ended red on two checks, the rent watch and the calendar, with the allowlist and balance checks green. Its log names two entries and two calendar rows, not one: the instance and the code of the Ed25519 verifier, about 37.9 days from archival at that read. The error note on the run page speaks of a calendar row. It did not read the entries of the vault created that day in item 4, CCDUKAAC..., which did not exist yet (it was created at 17:49 UTC). The second (run 51657186269, started at 19:57 UTC, after the release record soroban/releases/pubnet-journey-vault-2026-12-24.json had put that vault on the list) read them for the first time, at mainnet ledger 66170172: the vault instance is live until ledger 68242233, its USDC balance entry until ledger 68242251 and the v0.1.3 code 554219a7... until ledger 68241789, each about 119.9 days from archival (around 2027-04-23), and the calendar step read 0.049 USDC in the vault (the owner withdrew what was left on 2026-12-25, item 4: read from the vault that day at 02:25 UTC, it held 0 USDC). Each of the three stands at the lifetime it was created with; we have extended none of them. That run ended red on the same two checks: the rent watch found two entries within 45 days of archival, the instance and the code of the Ed25519 verifier, a third-party entry our passkey path depends on (live until ledger 66824189, about 37.8 days), and the calendar marked the same two rows; the allowlist, balance and key role checks were green. The output of each of the two runs is now a file in the repository (soroban/releases/watch-runs/, named by the number of the run), because GitHub shows run logs only to signed-in readers and the run page shows only the two error notes. Missing before this row can be done: a run of the watch in its current form started by the schedule. Read with the GitHub command line on 2026-12-24 at 20:51 UTC, both runs of that day were started by hand, and the last run the schedule started (2026-12-21) was an older form of the watch; the schedule asks for one run a week, on Monday. Still true as well: the Ed25519 verifier is not extended yet. The alert is a failed-run email that GitHub sends to one account; there is no pager. A smart account is read only when it owns a published vault. The entries of a vault that only a release record names, as CCDUKAAC... is, are reported and never turn the job red.',
       },
       {
         id: 'rent-policy',
@@ -508,24 +601,33 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
           JOURNEY_OWNER_PAGE,
           RUN1_REPORT,
         ],
-        note: 'Read from Horizon on 2026-12-24: successful, ledger 66168634, source account and fee account both GCX3NHMI..., fee charged 0.0985929 XLM, so the owner account deployed the vault and paid for it. It was signed with the Freighter wallet on the live vault page. What the evidence does not show: the wallet screens, which are not recorded, and a person outside the team. The owner here is the founder. The vault is CCDUKAAC..., created from the v0.1.3 code.',
+        note: 'Read from Horizon on 2026-12-24: successful, ledger 66168634, source account and fee account both GCX3NHMI..., fee charged 0.0985929 XLM, so the owner account deployed the vault and paid for it. That it was signed in a browser wallet (Freighter) on the live vault page is the statement of the founder; the ledger does not show the wallet. What the evidence does not show: the wallet screens, which are not recorded, and a person outside the team. The owner here is the founder. The vault is CCDUKAAC..., created from the v0.1.3 code.',
       },
       {
         id: 'wallet-owner-actions',
         title: 'Freeze, unfreeze and withdraw signed in the browser',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
           {
             ...RUN1_FREEZE,
             label: 'Freeze from the owner wallet, 2026-12-24',
           },
           ...OWNER_UNFREEZE_AND_WITHDRAW,
+          {
+            ...RUN2_FREEZE,
+            label: 'A second freeze from the owner wallet, 2026-12-25',
+          },
+          {
+            ...RUN2_UNFREEZE_BEFORE_START,
+            label: 'The unfreeze before run 2 started, 2026-12-25',
+          },
           RUN1_SET_ALLOWED,
           RUN1_SET_POLICY,
           RUN1_DEPOSIT,
           RUN1_REPORT,
+          RUN2_REPORT,
         ],
-        note: 'One of the three is on the ledger: the freeze of 2026-12-24 (ledger 66168680), signed by the owner in a browser wallet on the live vault page. The same owner signed the allowlist entry, the limits and the deposit there, which the row does not ask for and which are linked as context. Missing: the unfreeze and the withdrawal, each as a mainnet transaction signed in the wallet. Run 1 of the journey stopped before them, because of a bug in our own journey script and not in the vault or the site (see the run report), and it left the vault frozen with 0.049 USDC in it, which is the owner\'s. No second mainnet run exists: read on Horizon on 2026-12-24 at 20:51 UTC, the freeze of run 1 was still the last transaction of the owner account, so that account had made no unfreeze and no withdrawal. The journey script was started again that day at 20:24 UTC and stopped by itself before submitting anything, because the vault was still frozen; its report is on the D1 card of the proof page and has no transaction.',
+        note: 'All three are on the ledger, each a mainnet transaction with the owner account GCX3NHMI... as its source account and with one signature, which is that account\'s: the freeze of 2026-12-24 (run 1, ledger 66168680), and the unfreeze (ledger 66174495) and the withdrawal of 0.048 USDC to the owner account itself (ledger 66174501) of 2026-12-25, the next calendar day and about eight hours after that freeze, in run 2 of the journey. From the freeze of run 1 until 2026-12-25, 01:57:34 UTC, the vault stayed frozen with 0.049 USDC in it. Run 2 holds two more owner calls, linked here too: an unfreeze made before the journey script started (ledger 66174484), which is the call that lifted the freeze of run 1, and a second freeze (ledger 66174491), made after the agent had paid 0.001 USDC from the vault. The unfreeze this row counts (ledger 66174495) lifts that second freeze, not the freeze of run 1. The same owner signed the allowlist entry, the limits and the deposit on 2026-12-24, which the row does not ask for and which are linked as context. What the links show: for each call the account that signed it and paid its fee, the call itself, the ledger and the time. What they do not show: the wallet and the page. That each call was signed in a browser wallet on the live vault page is the statement of the founder; the wallet screens were not recorded. The owner is the founder, not an outside user, and no person outside the team has made these calls. The three do not come from one run: run 1 stopped after its freeze, because of a bug in our own journey script and not in the vault or the site (see the run 1 report), and the unfreeze and the withdrawal are from run 2. Read from the vault on 2026-12-25 at 02:25 UTC (ledger 66174815): 0 USDC in it, not frozen.',
       },
       {
         id: 'wallet-backend-blocked',
@@ -692,7 +794,13 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             label: 'Weekly job, run of 2026-12-24',
             href: workflowRun('51635301796'),
             kind: 'run',
-            caption: 'The first run of the weekly job with the calendar step. It ended red, and one of its two error notes is the calendar check: a row under its threshold or unreadable. The table needs a sign-in.',
+            caption: 'The first run of the weekly job with the calendar step. It ended red, and one of its two error notes is the calendar check: a row under its threshold or unreadable. The note speaks of a row; the table of the run marks two, the instance and the code of the Ed25519 verifier on mainnet. The table needs a sign-in, so the log of the run is the next link, as a file.',
+          },
+          {
+            label: 'The calendar table of the first run of 2026-12-24, as a file',
+            href: repoFile('soroban/releases/watch-runs/2026-12-24-stellar-ops-51635301796.log'),
+            kind: 'file',
+            caption: 'The log of the first run of that day (run 51635301796, 17:33 UTC). Its step "Key and balance calendar" prints the table and ends with: rows 60: alerting 2, unreadable 0, past a threshold but report-only 11. The two alerting rows are the instance and the code of the Ed25519 verifier on mainnet, each at 37.9 days against a threshold of 45 days.',
           },
           {
             label: 'The calendar table of the second run of 2026-12-24, as a file',
@@ -707,7 +815,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'The issue the alert job opened for the test alert, labeled stellar-alert and test: the same path a real alert takes.',
           },
         ],
-        note: 'The calendar and its thresholds are live in the docs, and both jobs are on the default branch since 2026-12-24. The weekly job ran twice with the calendar step that day (17:33 and 19:57 UTC), both times started by hand and both times red on the calendar check, and one test alert is recorded. The calendar table of the second run is in the log of that run, which is a file in the repository since that evening, because GitHub shows a run summary only to signed-in readers; the table of the first run is not published. Missing: the figures on the docs page read again after the mainnet upload of that day. No vault has an agent key expiry set on chain, so there is no key date on the calendar today, and top-ups have no dates: they follow the balance thresholds. Alerts reach people through GitHub only; there is no pager.',
+        note: 'The calendar and its thresholds are live in the docs, and both jobs are on the default branch since 2026-12-24. The weekly job ran twice with the calendar step that day (17:33 and 19:57 UTC), both times started by hand and both times red on the calendar check, and one test alert is recorded. The calendar table of each run is in the log of that run, and both logs are files in the repository, because GitHub shows a run summary only to signed-in readers. Both tables mark the same two rows, the instance and the code of the Ed25519 verifier on mainnet, where the error note of the run page speaks of a row. Missing: the figures on the docs page read again after the mainnet upload of that day. No vault has an agent key expiry set on chain, so there is no key date on the calendar today, and top-ups have no dates: they follow the balance thresholds. Alerts reach people through GitHub only; there is no pager.',
       },
     ],
   },
@@ -720,8 +828,56 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
       {
         id: 'monitoring-alerts',
         title: 'Alerts on set_frozen, withdraw, set_policy, large payments and low fee-payer XLM',
-        status: 'in-progress',
+        status: 'done',
         evidence: [
+          {
+            label: 'Alert run of 2026-12-24, 22:10 UTC: the first run the schedule started',
+            href: workflowRun('51675921669'),
+            kind: 'run',
+            caption: 'The fourth run of the alert job and the first one the schedule started, with no person starting it: 22:10:19 to 22:10:52 UTC, green. Green means that it read both networks and found nothing new to raise, so this run opened no issue and shows no alert. The log needs a sign-in, so it is linked as a file below.',
+          },
+          {
+            label: 'The output of the first scheduled run, as a file',
+            href: repoFile('soroban/releases/watch-runs/2026-12-24-stellar-alerts-51675921669.log'),
+            kind: 'file',
+            caption: 'The log of run 51675921669. Near its end it prints what the job read: on stellar:pubnet the ledgers 66170161 to 66171763 (cursor 66170173), 2 vaults, 0 vault events, 1 USDC transfer to the receiving account GARC7OFB..., and the fee payer GAFVDEN6... at 2.9964417 XLM against a threshold of 2 XLM; on stellar:testnet 8 vaults and 0 vault events. Then the lines "alerts found 0: opened 0, already had an issue 0, prepared only 0" and "ok: nothing new."',
+          },
+          {
+            label: 'Alert run of 2026-12-25, 02:44 UTC: the second run the schedule started, with four alerts for run 2',
+            href: workflowRun('51711611768'),
+            kind: 'run',
+            caption: 'The fifth run of the alert job and the second one the schedule started, with no person starting it: 2026-12-25, 02:44:49 to 02:45:18 UTC. It read both networks and opened four alerts, one for each owner call of run 2 of the journey on the mainnet vault CCDUKAAC...: the issues 140 to 143, linked next. It is red on purpose; a red run is a run that raised an alert. The log needs a sign-in, so it is linked as a file after the four issues.',
+          },
+          {
+            label: 'Alert, run 2: the unfreeze before the script started',
+            href: issue(140),
+            kind: 'page',
+            caption: 'The issue the job opened on 2026-12-25 at 02:45:14 UTC, labeled stellar-alert, for the set_frozen call the owner made before the script of run 2 started, on the mainnet vault CCDUKAAC...: network stellar:pubnet, transaction 8ceb4f75..., ledger 66174484, closed at 01:57:34 UTC, event data frozen false.',
+          },
+          {
+            label: 'Alert, run 2: the freeze of step 6a',
+            href: issue(141),
+            kind: 'page',
+            caption: 'The issue the job opened on 2026-12-25 at 02:45:14 UTC, labeled stellar-alert, for the set_frozen call of step 6a of run 2 on the same vault: network stellar:pubnet, transaction 298ff8d0..., ledger 66174491, closed at 01:58:09 UTC, event data frozen true.',
+          },
+          {
+            label: 'Alert, run 2: the unfreeze of step 7a',
+            href: issue(142),
+            kind: 'page',
+            caption: 'The issue the job opened on 2026-12-25 at 02:45:15 UTC, labeled stellar-alert, for the set_frozen call of step 7a of run 2 on the same vault: network stellar:pubnet, transaction 9814a5fe..., ledger 66174495, closed at 01:58:29 UTC, event data frozen false.',
+          },
+          {
+            label: 'Alert, run 2: the withdrawal of step 7b',
+            href: issue(143),
+            kind: 'page',
+            caption: 'The issue the job opened on 2026-12-25 at 02:45:15 UTC, labeled stellar-alert, for the withdraw call of step 7b of run 2 on the same vault: network stellar:pubnet, transaction 6a033d19..., ledger 66174501, closed at 01:58:59 UTC, event data amount 480000, which is 0.048 USDC. It came about 46 minutes after the call.',
+          },
+          {
+            label: 'The output of the second scheduled run, as a file',
+            href: repoFile('soroban/releases/watch-runs/2026-12-25-stellar-alerts-51711611768.log'),
+            kind: 'file',
+            caption: 'The log of run 51711611768. Its step "Read events and raise alerts" prints what the job read: on stellar:pubnet the ledgers 66171751 to 66175054 (cursor 66171763), 2 vaults, 5 vault events, 1 USDC transfer to the receiving account GARC7OFB..., and the fee payer GAFVDEN6... at 2.9964417 XLM against a threshold of 2 XLM; on stellar:testnet 8 vaults and 0 vault events. Then four lines "ALERT opened" that name the issues 140, 141, 142 and 143, the line "alerts found 4: opened 4, already had an issue 0, prepared only 0" and the line "RED ON PURPOSE: an alert was raised. Read the issue."',
+          },
           {
             label: 'Alert run of 2026-12-24, 17:28 UTC',
             href: workflowRun('51634596633'),
@@ -780,10 +936,10 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             label: 'Release record of the run 1 vault',
             href: repoFile('soroban/releases/pubnet-journey-vault-2026-12-24.json'),
             kind: 'file',
-            caption: 'The record that names the mainnet vault CCDUKAAC... of run 1, written by hand from ledger reads. A vault named by a record in this directory is a published vault, which is what puts it on the watch list. The record shows that the vault is on the list; the alerts raised for it are the two mainnet issues linked above.',
+            caption: 'The record that names the mainnet vault CCDUKAAC... of run 1, written by hand from ledger reads. A vault named by a record in this directory is a published vault, which is what puts it on the watch list. The record shows that the vault is on the list. Read on 2026-12-25 at 02:48 UTC, the alerts raised for it were the six mainnet issues linked above: 137 and 138 for run 1, and 140 to 143 for run 2.',
           },
         ],
-        note: 'Missing: a run started by the schedule. Read with the GitHub command line on 2026-12-24 at 20:51 UTC, the alert job had run three times (17:28, 17:31 and 19:57 UTC), and a person started all three by hand; no scheduled run of it existed yet, so an alert that reaches us without anyone looking is not shown. Done when the first scheduled run is linked here. The alerts of the first run are real set_frozen, withdraw and set_policy events on a testnet rehearsal vault; the second run raised the test alert of the next row. The one mainnet vault on the watch list at the time of those two runs, CB5LYXFK..., had emitted no event in the seven days the network keeps when they read it. The vault created on 2026-12-24 in item 4, CCDUKAAC..., did not exist yet when those two runs read the network (it was created at 17:49 UTC), and neither the chain registry nor a release record named it until a record was added that evening, so its set_policy call (17:50 UTC) and its freeze (17:53 UTC) raised no alert when they happened. The third run (51657182095, started by hand at 19:57 UTC, after that record was on the default branch) read on from the last ledger the job had read, 66168413, which is before both calls. It read both calls and opened one issue for each at 19:58 UTC, about two hours after the calls: #137 for set_policy and #138 for set_frozen. They are the first alerts for a mainnet vault. That run ended red on purpose, which is what the job does when it raises an alert, and its log is now a file in the repository (soroban/releases/watch-runs/2026-12-24-stellar-alerts-51657182095.log). From here on the job watches that vault for set_frozen, withdraw, set_policy, set_operator and set_session_key_expiry calls and is built to open an issue for each in its next run. Shown so far: set_policy and set_frozen on this vault, and withdraw on a testnet vault only, each from a run a person started; set_operator and set_session_key_expiry have not been seen in a live event yet. No large-payment or low fee-payer alert has fired for real. The schedule asks for a run every 30 minutes; GitHub has been starting the scheduled jobs of this repository four to eight hours apart (read 2026-12-24), so an alert can arrive hours late. Nothing is lost in between, because the job resumes from the last ledger it read. Alerts are GitHub issues, seen by whoever watches the repository, and a failed-run email that GitHub sends to one account. There is no pager, and only published vaults are watched.',
+        note: 'Done by the rule this row gave itself, which was that the first run started by the schedule is linked here. Read with the GitHub command line on 2026-12-25 at 02:48 UTC, the alert job had run five times. A person started the first three by hand (2026-12-24 at 17:28, 17:31 and 19:57 UTC). The schedule started the other two. The fourth run (51675921669, 2026-12-24, 22:10:19 to 22:10:52 UTC) read the mainnet ledgers 66170161 to 66171763 and the testnet, found no vault event and nothing past a threshold, and ended green with "alerts found 0". The fifth run (51711611768, 2026-12-25, 02:44:49 to 02:45:18 UTC) read on from there, the mainnet ledgers 66171751 to 66175054 and the testnet, and raised one alert for each of the four owner calls of run 2 of the journey on the watched vault CCDUKAAC... (item 4): #140, #141 and #142 for the three set_frozen calls and #143 for the withdrawal. It ended red on purpose, which is what the job does when it raises an alert. So an alert raised by a run that no person started is shown now, for set_frozen and for withdraw on a mainnet vault. The four issues were opened at 02:45 UTC, about 46 minutes after the last of the four calls (01:58:59 UTC). What the evidence does not show: an alert within the half hour the schedule asks for. The schedule asks for a run every 30 minutes, and that is not kept: up to that read the schedule had started the job twice, 4 hours and 34 minutes apart (22:10:19 and 02:44:49 UTC), and GitHub has been starting the scheduled jobs of this repository four to eight hours apart (read 2026-12-24). The 46 minutes are the time until GitHub started the next run, not an interval the job keeps, so an alert can arrive hours late. Nothing is lost in between, because the job resumes from the last ledger it read. No large-payment alert and no low fee-payer alert has fired, on either network (same read, 02:48 UTC). The earlier runs: the alerts of the first run are real set_frozen, withdraw and set_policy events on a testnet rehearsal vault, and the second run raised the test alert of the next row. The one mainnet vault on the watch list at the time of those two runs, CB5LYXFK..., had emitted no event in the seven days the network keeps when they read it. The vault created on 2026-12-24 in item 4, CCDUKAAC..., did not exist yet when those two runs read the network (it was created at 17:49 UTC), and neither the chain registry nor a release record named it until a record was added that evening, so its set_policy call (17:50 UTC) and its freeze (17:53 UTC) raised no alert when they happened. The third run (51657182095, started by hand at 19:57 UTC, after that record was on the default branch) read on from the last ledger the job had read, 66168413, which is before both calls. It read both calls and opened one issue for each at 19:58 UTC, about two hours after the calls: #137 for set_policy and #138 for set_frozen. They are the first alerts for a mainnet vault. That run ended red on purpose too, and its log is a file in the repository (soroban/releases/watch-runs/2026-12-24-stellar-alerts-51657182095.log). The job watches that vault for set_frozen, withdraw, set_policy, set_operator and set_session_key_expiry calls. Shown so far on a mainnet vault: set_policy from a run a person started, set_frozen from a run a person started and from a run the schedule started, and withdraw from a run the schedule started. set_operator and set_session_key_expiry have not been seen in a live event yet. Alerts are GitHub issues, seen by whoever watches the repository, and a failed-run email that GitHub sends to one account. There is no pager, and only published vaults are watched.',
       },
       {
         id: 'monitoring-test-alert',
@@ -949,7 +1105,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'Everything found broken, confusing or stale in the review of 2026-12-24, each row with its fix link and its status.',
           },
         ],
-        note: 'The list is on main and the link opens. Missing: fixes for the rows about public copy that are still open on it (B-08 who paid on /proof/stellar, B-09 the rent extensions and the sale count on /proof/stellar, B-15 the hosting plan in render.yaml, B-23 one price source, B-29 the two counts of open findings); a status pass over the list itself, which still describes main before this release and shows B-11, B-12 and B-14 as in progress although those pages are live; and the caveat on /proof/stellar that says no Soroban identity registry exists.',
+        note: 'The list is on main and the link opens. Missing: fixes for the rows about public copy that are still open on it (B-08 who paid on /proof/stellar, B-09 the rent extensions and the sale count on /proof/stellar, B-15 the hosting plan in render.yaml, B-23 one price source, B-29 the two counts of open findings); and the caveat on /proof/stellar that says no Soroban identity registry exists.',
       },
     ],
   },
@@ -1215,7 +1371,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
             caption: 'One JSON file per mainnet transaction we cite, named by its hash, with the raw envelope and result.',
           },
         ],
-        note: 'Read on 2026-12-24 in the evening, after journey run 1 and a walk of every explorer transaction link in the reports, the docs pages, the release records, the paywall kit and this checklist, the archive held 40 mainnet transactions, among them the three rent extensions of item 1, the upload of the v0.1.3 code, the seven transactions of journey run 1 (item 4), the four funding transactions of the spend record and the account code upload of 2026-10-25 by a third party that item 5 cites. No mainnet transaction that walk found is without its file. One file was added after the walk: the paid call of the paywall kit of 20:24 UTC that day (cc367644..., between two accounts of ours and 25 days after the SOW date for that item, 29.11.2026; linked on the D2 card of the proof page), archived with its result meta. The walk itself was not run again, so it does not cover a link added to a page after it. Counted on 2026-12-24 at 20:51 UTC, the archive holds 41 mainnet transactions. Five of the 41 files hold the envelope and result without the result meta, because no free source still served it when the file was written; the index says which. The walk is a one-off: a mainnet transaction made or cited after it is covered only once its own file is added.',
+        note: 'Read on 2026-12-24 in the evening, after journey run 1 and a walk of every explorer transaction link in the reports, the docs pages, the release records, the paywall kit and this checklist, the archive held 40 mainnet transactions, among them the three rent extensions of item 1, the upload of the v0.1.3 code, the seven transactions of journey run 1 (item 4), the four funding transactions of the spend record and the account code upload of 2026-10-25 by a third party that item 5 cites. No mainnet transaction that walk found is without its file. One file was added after the walk: the paid call of the paywall kit of 20:24 UTC that day (cc367644..., between two accounts of ours and 25 days after the SOW date for that item, 29.11.2026; linked on the D2 card of the proof page), archived with its result meta. The walk itself was not run again, so it does not cover a link added to a page after it. Counted on 2026-12-24 at 20:51 UTC, the archive held 41 mainnet transactions. The seven transactions of journey run 2 (item 4 and the D1 card of the proof page) were added on 2026-12-25 at 02:00 UTC, minutes after they were made, each with its result meta, which for the two refused payments holds the diagnostic events that carry the typed error. Counted on 2026-12-25 at 02:59 UTC, the archive held 48 mainnet transactions. Five of the 48 files hold the envelope and result without the result meta, because no free source still served it when the file was written; the index says which. The walk is a one-off: a mainnet transaction made or cited after it is covered only once its own file is added.',
       },
       {
         id: 'archive-testnet',
@@ -1323,7 +1479,7 @@ export const SOW3_DELIVERABLES: readonly Sow3Deliverable[] = [
     title: 'One journey that works',
     status: 'in-progress',
     caption:
-      'The reference journey: an owner creates a vault, the agent pays inside the limit, the ledger refuses a payment outside it, the owner freezes and withdraws. Run 1 on Stellar mainnet, 2026-12-24: the founder as the owner, with a browser wallet on the live vault page, and our journey script as the agent. Seven transactions are on the ledger and linked below: the vault created by the owner account, the payee allowed, the limits set, 0.05 USDC deposited, 0.001 USDC paid from the vault for one check, a payment over the daily cap refused by the ledger (a FAILED transaction with DailyCapExceeded, which is the evidence), and the freeze. Step 3, the payee check, is a read and has no transaction. Run 1 then stopped at step 6b with verdict FAIL, because of a bug in our own journey script, not in the vault and not in the site: the agent payment held back for after the freeze was built on a sequence number that the refused payment of step 5 had already used, so the network rejected it (txBadSeq) and it never reached a ledger. Not evidenced yet: the refusal of the agent after the freeze, the unfreeze and the withdrawal. The script is fixed: the held payment is now built on the sequence number the run has reached. The corrected line sits only in the wallet owner mode of the script, and that mode passed a testnet rehearsal on 2026-12-24 at 19:11 UTC, with a throwaway key of ours as the owner and not a person in a wallet, in which the payment held back for after the freeze reached a ledger and was refused there with Frozen. That rehearsal is test money and counts for nothing toward the mainnet journey. No second mainnet run exists: read on Horizon on 2026-12-24 at 20:51 UTC, the last transaction of the owner account was still the freeze of run 1 (17:53 UTC), so that account has made no unfreeze and no withdrawal. The script was started again that day at 20:24 UTC and stopped by itself one second later, before submitting anything: the vault was still frozen, and a payment at the per-payment limit (0.01 USDC) no longer fit the daily cap of 0.01 USDC after the 0.001 USDC spent that UTC day, so the refused payment of step 5 could not be built. The report of that start is linked below; it is not a run 2 and has no transaction. Not done: the recorded run by a person outside the team, and the second review cycle. The SOW dates for the two reports (15.11.2026 and 06.12.2026) have passed.',
+      'The reference journey: an owner creates a vault, the agent pays inside the limit, the ledger refuses a payment outside it, the owner freezes and withdraws. Every step that makes a transaction is on Stellar mainnet for one vault, CCDUKAAC..., with the founder as the owner and our journey script as the agent. The ledger shows the owner account that signed each owner call, not the wallet: that they were signed in a browser wallet on the live vault page is the statement of the founder, and the wallet screens were not recorded. Run 1, 2026-12-24: the owner account created the vault, allowed one payee (our own receiving account), set the limits and deposited 0.05 USDC; the agent paid 0.001 USDC from the vault for one check; the ledger refused a payment over the daily cap (FAILED with DailyCapExceeded, which is the evidence); and the owner froze the vault. Run 1 stopped at step 6b with verdict FAIL, because of a bug in our own script, not in the vault or the site. The script was fixed the same evening and passed a testnet rehearsal, in test money and with a key of ours as the owner. Run 2, 2026-12-25, 01:57 to 01:59 UTC, on the same vault, verdict PASS: the owner unfroze the vault, the agent paid 0.001 USDC for one check, the ledger refused a payment over the daily cap (DailyCapExceeded), the owner froze the vault, the ledger refused a payment made while it was frozen (Frozen), and the owner unfroze it and withdrew the remaining 0.048 USDC. Step 2 was not repeated in run 2, so the steps come from two runs and not from one. Read from the vault on 2026-12-25 at 02:01 UTC (ledger 66174530): 0 USDC in it, not frozen. The scheduled alert job raised an alert for each of the four owner calls of run 2, at 02:45 UTC that day (checklist item 7). Still open: a recorded run by a person outside the team and the second review cycle; the SOW dates for the two reports (15.11.2026 and 06.12.2026) have passed.',
     links: [
       RUN1_REPORT,
       RUN1_CREATE,
@@ -1335,14 +1491,16 @@ export const SOW3_DELIVERABLES: readonly Sow3Deliverable[] = [
         label: 'Run 1, step 4: the same payment in the settlement log',
         href: `${BACKEND}/api/x402/stellar/proof?network=stellar:pubnet`,
         kind: 'endpoint',
-        caption: 'The live settlement log of our Stellar rail, which lists the latest 25 payments of both networks: the entry with transaction 76fc2da9... is on stellar:pubnet and names the vault CCDUKAAC... as the payer, the tool verify_agent and the outcome settled. That payer is the vault of the founder from run 1, so this is a payment by our own team and not by an outside buyer.',
+        caption: 'The live settlement log of our Stellar rail, which lists the latest 25 payments of both networks: the entry with transaction 76fc2da9... is on stellar:pubnet and names the vault CCDUKAAC... as the payer, the tool verify_agent and the outcome settled. That payer is the vault of the founder from run 1, so this is a payment by our own team and not by an outside buyer. Read on 2026-12-25 at 02:25 UTC, the payment of step 4 of run 2 (16e6afe8...) was the newest entry of the same log, with the same payer, tool and outcome. An entry leaves this list once 25 newer payments exist.',
       },
       RUN1_REFUSAL,
       RUN1_FREEZE,
       JOURNEY_VAULT_PAGE,
-      // A run 2, when there is one: its report and its transactions go here, see JOURNEY_RUN2 above.
+      // Run 2 of 2026-12-25, verdict PASS, on the vault of run 1: its report, then its seven transactions in ledger order, see JOURNEY_RUN2 above.
       ...JOURNEY_RUN2,
-      // The second start of 20:24 UTC, which submitted nothing: a report, never an entry of a run 2.
+      // The archived copies of those transactions, where the two typed errors of run 2 can be read.
+      RUN2_ARCHIVE,
+      // The second start of 2026-12-24, 20:24 UTC, between the two runs. It submitted nothing: a report, never an entry of run 2.
       SECOND_START_REPORT,
       {
         label: 'Testnet rehearsal of the fixed wallet owner mode, 2026-12-24, 19:11 UTC',
@@ -1378,7 +1536,7 @@ export const SOW3_DELIVERABLES: readonly Sow3Deliverable[] = [
         label: 'Broken list',
         href: repoFile('reports/stellar-journey/broken-list.md'),
         kind: 'file',
-        caption: 'Everything found broken, confusing or unused, with the fix or the removal of each row that has one: of the 35 rows found on 2026-12-24, 16 are fixed, 6 are fixed in one half, 1 is by design and 12 are open.',
+        caption: 'Everything found broken, confusing or unused, with the fix or the removal of each row that has one: of the 36 rows found on 2026-12-24 and 2026-12-25, 17 are fixed, 5 are fixed in one half, 1 is by design and 13 are open.',
       },
       {
         label: 'Pivot decision record',

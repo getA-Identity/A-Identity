@@ -156,13 +156,51 @@ site: `CCDUKAAC7UEBVW7YH6IUBFKBPAVKRHQAUADHKSJQNNDSJ655LLKKTIIQ`. Read from the 
 account above, `daily_cap` is 0.01 USDC, and `allowlist_enabled` is true. The owner can
 change those limits at any time; while they stand, the most the operator key can move out
 of that vault is 0.01 USDC per day, and only to a payee its owner allowlisted. The agent
-steps of that journey were signed with the operator key by
+steps of that journey, in both of its mainnet runs (2026-12-24 and 2026-12-25), were signed
+with the operator key by
 `mcp/scripts/stellar-journey.mjs`, run by hand on the founder's machine and not by the
 backend. The script reads the agent key from the environment variable
 `STELLAR_JOURNEY_PUBNET_AGENT_SECRET` and never holds an owner key. The public agent-pay
 endpoint refuses this vault, because its owner is an ordinary account. The machine-written
 reports of the journey runs are kept under
 [reports/stellar-journey](https://github.com/getA-Identity/A-Identity/tree/main/reports/stellar-journey).
+
+**Added on 2026-12-25: the second run.** In the second mainnet run of that journey
+(2026-12-25, 01:57 to 01:59 UTC) the operator key signed three `pay` calls on this vault,
+each with the operator account as source and fee payer:
+
+- [16e6afe8...](https://stellar.expert/explorer/public/tx/16e6afe83da5cb8f74841b706fbc193f9d67cb7fa6c6d72c7cf95446953fb6f0)
+  (successful, ledger 66174487): 0.001 USDC from the vault to `GARC7OFB...R6I5`, the one
+  allowlisted payee, which is an account of ours.
+- [2ddd668e...](https://stellar.expert/explorer/public/tx/2ddd668e7f38534ce867c5ca09520bef1793b93e1fe3a09e62d7474487058205)
+  (failed, ledger 66174489): 0.01 USDC more, which would have taken the day's total over
+  the 0.01 USDC daily cap. No USDC moved.
+- [ecaed073...](https://stellar.expert/explorer/public/tx/ecaed073455529319b7f9bb911b10f578237a755031e4d3ef3f31bb7e7a17967)
+  (failed, ledger 66174492): 0.001 USDC while the owner had the vault frozen. No USDC
+  moved.
+
+Horizon records the two refused calls as failed transactions and does not name the
+contract's error. The names, `DailyCapExceeded` and `Frozen`, are in our archived copies of
+the two transactions, one file per hash under
+[soroban/releases/tx-archive/stellar](https://github.com/getA-Identity/A-Identity/tree/main/soroban/releases/tx-archive/stellar).
+The three calls cost the operator account 0.0027804 XLM in network fees. Read on Horizon on
+2026-12-25 at 02:11 UTC it held 10.5483019 XLM and 0.3900000 USDC. Against its row in the
+table above, read on 2026-12-24 at about 18:20 UTC, that is those fees less in XLM and
+0.01 USDC less, the kit payment of 20:24 UTC that day, described above.
+
+The owner calls of that run were signed by the founder's wallet account, not by the
+operator key: an unfreeze before the script started, a freeze, a second unfreeze, and the
+withdrawal of the remaining 0.048 USDC to the owner's own account
+([6a033d19...](https://stellar.expert/explorer/public/tx/6a033d19f604ea4c8c827533780625eddb5003d390aad2018aae4288619f2de0),
+successful, ledger 66174501). Read from the contract on 2026-12-25 at 02:25 UTC (ledger
+66174812): `balance` is 0 and `frozen` is false, and `owner`, `operator`, `daily_cap` and
+`allowlist_enabled` are as in the read of 2026-12-24 above. While the vault holds 0 USDC,
+the operator key can move nothing out of it.
+
+What this record does not show: the owner in both runs was the founder and the payee is
+our own account, so no person outside the team took part. The vault's four setup
+transactions (create, limits, allowlist entry, deposit) are from 2026-12-24 and were not
+made again, so no single run holds every step.
 
 ### The relayer key
 
