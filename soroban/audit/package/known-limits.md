@@ -81,9 +81,9 @@ instance entry: threshold 60 days, extension to 150 days, counted at 17,280 ledg
 - The permissionless route is the `ExtendFootprintTTL` operation, which anyone can submit for
   any entry and which is not gated by the contract's threshold. The project records three
   such extensions on mainnet in December 2026: the vault instance (transaction
-  `07b771c8dfec476db581dc811402fdcbc3138029f79511993427829fece4a512`, 2026-12-17, live to
+  `07b771c8dfec476db581dc811402fdcbc3138029f79511993427829fece4a512`, 2026-12-16 UTC, live to
   ledger 69,144,633), the contract code (transaction
-  `5c9368e1bf5cb9e590a21eb02b94d06cdf8061ee9f515f9629296d0a49c11bf7`, 2026-12-20, live to
+  `5c9368e1bf5cb9e590a21eb02b94d06cdf8061ee9f515f9629296d0a49c11bf7`, 2026-12-19 UTC, live to
   ledger 69,196,769) and the vault's USDC balance entry (2026-12-23, live to ledger
   69,251,717). This package cites them as recorded and did not re-read the entries.
 - Three separate clocks matter for one vault: the instance entry, the contract code entry,
