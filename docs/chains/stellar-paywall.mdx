@@ -268,5 +268,43 @@ Channels settled it:
 This is test money on a network that is reset from time to time, after which the link stops
 opening. It is not a mainnet payment, and it does not count toward any mainnet claim.
 
-{/* MAINNET KIT CALL: when the first mainnet paid call through the released kit is recorded, replace the next sentence with the one that links its transaction. */}
-Stellar **mainnet**: the first mainnet paid call through the released kit is not recorded yet.
+{/* MAINNET KIT CALL: recorded on 2026-12-24 after 20:24 UTC. Until then the next sentence said that no mainnet paid call through the released kit was recorded. */}
+Stellar **mainnet**, 2026-12-24 at 20:24 UTC (this paragraph was added after that time;
+until then this page said that no mainnet paid call through the released kit was
+recorded). One paid call through the released kit has settled, between two accounts of our
+own:
+
+- [cc367644...6f1fa0 on stellar.expert](https://stellar.expert/explorer/public/tx/cc367644fa507425565aa825d06f50a7599c35b6dd280502c53440cc976f1fa0):
+  0.01 USDC from our operator account `GDLAJM25...ONO4S` to `GARC7OFB...R6I5`, the
+  receiving account of our own Stellar rail, successful in ledger 66170488, closed at
+  20:24:31 UTC.
+- The seller was the example seller, with the kit installed from the public npm registry
+  at version 0.1.0 and no key in its environment, serving `GET /weather` for 0.01 USD. It
+  answered HTTP 200 with a receipt that names `@a-identity/stellar-paywall` 0.1.0, network
+  `stellar:pubnet` and facilitator `a-identity`.
+- The buyer was the example's `pay.mjs`, built on the stock `@x402/core`, `@x402/fetch` and
+  `@x402/stellar` packages.
+- Our own facilitator settled the payment, and our own fee payer account
+  `GAFVDEN6...4SXY` broadcast it and paid the network fee (0.0012104 XLM). OpenZeppelin
+  Channels was not used.
+- The logs of the seller and the buyer, the installed kit version and the script that was
+  run are in the repository under
+  [reports/stellar-paywall/mainnet-paid-call-2026-12-24](https://github.com/getA-Identity/A-Identity/tree/main/reports/stellar-paywall/mainnet-paid-call-2026-12-24).
+  The live [receipts endpoint](https://a-identity-backend.onrender.com/api/x402/stellar/receipts)
+  lists the transaction as one of our own sales, with the kit label
+  `@a-identity/stellar-paywall@0.1.0` (read on 2026-12-24 at 20:44 UTC). That label is what
+  the sender of the settle call said about itself; our backend does not verify it.
+
+What this call does not show:
+
+- Both sides are accounts of ours. No outside party paid, and no outside party was paid.
+- The seller ran on a machine of ours (the founder's, at `http://localhost:4021`), not on a
+  public host.
+- It came 25 days after the date our Statement of Work gave for it (29.11.2026).
+- Only one of the two facilitator choices was used: ours, which settles only for receiving
+  accounts on its allowlist. We have settled no mainnet payment through the kit with
+  OpenZeppelin Channels.
+- No API run by a team outside ours has taken a paid call through the kit, which is what
+  the Statement of Work asks for in its item 2b: that item is not delivered. No integration
+  session with such a team was held, so the integration log the Statement of Work names in
+  its place does not exist either.

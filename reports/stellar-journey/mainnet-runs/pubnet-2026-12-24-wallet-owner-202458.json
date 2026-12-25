@@ -1,0 +1,60 @@
+{
+  "title": "Stellar reference journey, MAINNET RUN, owner in a browser wallet",
+  "disclaimer": "MAINNET (PUBNET) RUN. REAL USDC AND XLM MOVED, AT DUST AMOUNTS. WALLET OWNER MODE: the owner steps (create the vault, limits, allowlist, deposit, freeze, unfreeze, withdraw) were signed by the owner in a browser wallet and are read back from the ledger; this script signed the agent steps only.",
+  "network": "stellar:pubnet",
+  "chain": "Stellar",
+  "script": "mcp/scripts/stellar-journey.mjs",
+  "startedAt": "2026-12-24T20:24:58.596Z",
+  "finishedAt": "2026-12-24T20:24:59.682Z",
+  "verdict": "FAIL",
+  "backend": {
+    "baseUrl": "https://a-identity-backend.onrender.com",
+    "commit": "896de67"
+  },
+  "wasm": {
+    "hash": "554219a7c98aba903476fe2244bac0046435ac26841ef20028c506799b28b9bf",
+    "version": "v0.1.3",
+    "codeLiveUntilLedger": 68241789,
+    "source": "read from the vault's own instance entry on the ledger"
+  },
+  "token": {
+    "symbol": "USDC",
+    "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+    "decimals": 7
+  },
+  "policy": {
+    "source": "read from the vault on the ledger, not from options",
+    "depositRaw": "490000",
+    "dailyCapRaw": "100000",
+    "perPaymentRaw": "100000",
+    "allowlistEnabled": true,
+    "balanceAtStartRaw": "490000",
+    "spentTodayAtStartRaw": "10000",
+    "vaultDay": "20811",
+    "sessionKeyExpiry": "0",
+    "readAtLedger": 66170493
+  },
+  "accounts": {
+    "owner": "GCX3NHMIXQPY2NEWS2HQB2I6CIEWDIEM65LZJ4OOYHRPLKAKGXWVGLAW",
+    "agent": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+    "payTo": "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+    "vault": "CCDUKAAC7UEBVW7YH6IUBFKBPAVKRHQAUADHKSJQNNDSJ655LLKKTIIQ",
+    "keys": "only the agent key was read from the environment (STELLAR_JOURNEY_PUBNET_AGENT_SECRET); the owner signs in a browser wallet and this script never holds an owner key"
+  },
+  "setup": [],
+  "steps": [],
+  "found": [
+    "The run stopped: The vault is frozen: unfreeze it in the wallet, then run again. A payment at the per-payment limit (0.01 USDC) no longer fits the daily cap of 0.01 after the 0.001 spent this UTC day, so the refused payment of step 5 could not be built: in the wallet, set the per-payment limit to 0.009 or raise the daily cap. Nothing was submitted."
+  ],
+  "mode": "wallet-owner",
+  "error": "The vault is frozen: unfreeze it in the wallet, then run again. A payment at the per-payment limit (0.01 USDC) no longer fits the daily cap of 0.01 after the 0.001 spent this UTC day, so the refused payment of step 5 could not be built: in the wallet, set the per-payment limit to 0.009 or raise the daily cap. Nothing was submitted.",
+  "counts": {
+    "success": 0,
+    "refusedOnLedger": 0,
+    "unexpected": 0,
+    "notFound": 0,
+    "notRun": 0,
+    "signedInTheOwnersWallet": 0,
+    "signedByThisScript": 0
+  }
+}

@@ -1,0 +1,29 @@
+About to pay 0.01 USDC (100000 base units) to GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5 on stellar:pubnet for http://localhost:4021/weather
+{
+  "status": 200,
+  "retryAfter": null,
+  "body": {
+    "city": "Istanbul",
+    "temperatureC": 11,
+    "sky": "clear",
+    "servedAt": "2026-12-24T20:24:25.819Z"
+  },
+  "receipt": {
+    "kit": {
+      "name": "@a-identity/stellar-paywall",
+      "version": "0.1.0"
+    },
+    "network": "stellar:pubnet",
+    "transaction": "cc367644fa507425565aa825d06f50a7599c35b6dd280502c53440cc976f1fa0",
+    "payer": "GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S",
+    "payTo": "GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5",
+    "amount": "100000",
+    "asset": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+    "priceUsd": "0.01",
+    "resource": "GET /weather",
+    "facilitator": "a-identity",
+    "settledAt": "2026-12-24T20:24:32.486Z",
+    "explorerUrl": "https://stellar.expert/explorer/public/tx/cc367644fa507425565aa825d06f50a7599c35b6dd280502c53440cc976f1fa0"
+  }
+}
+exit of the buyer: 0

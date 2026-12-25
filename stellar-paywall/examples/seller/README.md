@@ -6,8 +6,12 @@ environment decides.
 
 Status: run end to end on **testnet** on 2026-12-24, with OpenZeppelin Channels and with
 the A-Identity facilitator (transactions in the
-[package README](../../README.md#evidence)). As of 2026-12-24 it has not been run on
-mainnet, and it is not deployed anywhere: this directory is the source, you run it.
+[package README](../../README.md#evidence)). Added on 2026-12-24 after 20:24 UTC: it was
+run on **mainnet** once that day, at 20:24 UTC, for one paid call with the A-Identity
+facilitator, between two accounts of A-Identity's own and on a machine of ours (the
+transaction and its limits are in the same section of the package README). Until then this
+line said it had not been run on mainnet. It is not deployed anywhere: this directory is
+the source, you run it.
 
 ## What you need
 
@@ -124,8 +128,15 @@ node pay.mjs http://localhost:4021/weather --i-understand-real-money
   facilitator.
 
 The same checks can be tried with test money first: on testnet, set `EXPECT_PAY_TO` (and,
-if you like, `MAX_PRICE_USD`) and run `npm run pay`. That path was run on 2026-12-24; the
-mainnet path has not been run as of that date.
+if you like, `MAX_PRICE_USD`) and run `npm run pay`. That path was run on 2026-12-24.
+Added on 2026-12-24 after 20:24 UTC: the mainnet path was run once that day, at 20:24 UTC,
+with the command above and the A-Identity facilitator. A-Identity's operator account paid
+0.01 USDC to A-Identity's own receiving account, so both sides were ours
+([cc367644...](https://stellar.expert/explorer/public/tx/cc367644fa507425565aa825d06f50a7599c35b6dd280502c53440cc976f1fa0)),
+and the call came 25 days after the date (29.11.2026) that the project's Statement of Work
+gave for it.
+For that run the kit was installed from the public npm registry at version 0.1.0, not from
+this repository. We have not run the mainnet path with OpenZeppelin Channels.
 
 ## If something is missing
 

@@ -78,8 +78,19 @@ is enough. They are two different accounts with two different keys.
 - The operator account opened a USDC trustline on 2026-12-24 in transaction
   [4fb28040...](https://stellar.expert/explorer/public/tx/4fb28040b07d38881a90069500e013f008b186990e92e36f65279df6c0aa902d)
   (successful, ledger 66168255), so that it can hold USDC: it seeds passkey demo vaults
-  from its own balance, and it is to be the buyer of the paywall kit's first mainnet paid
-  call, which has not happened at the time of writing.
+  from its own balance, and it was to be the buyer of the paywall kit's first mainnet paid
+  call, which had not happened when this line was first written. Added on 2026-12-24 after
+  20:24 UTC: that call has happened. In transaction
+  [cc367644...](https://stellar.expert/explorer/public/tx/cc367644fa507425565aa825d06f50a7599c35b6dd280502c53440cc976f1fa0)
+  (successful, ledger 66170488, closed at 20:24:31 UTC) the operator account paid 0.01 USDC
+  to `GARC7OFB...R6I5`, the receiving account of our own Stellar rail, for one request at
+  the kit's example seller. Both sides were accounts of ours, and the seller ran on the
+  founder's machine, not on a public host. The call came 25 days after the date our
+  Statement of Work gave for it (29.11.2026). The buyer was the example's `pay.mjs`, started
+  by hand in the founder's own terminal with the operator key in an environment variable
+  of that shell, so the buyer's authorization was signed there and not by the backend. Our
+  own facilitator settled it, and the fee payer account of the table above broadcast it
+  and paid its network fee.
 - Both of these keys sit on a server and sign without a person. That is why neither has any
   owner power over a vault. What the operator key can reach is its own account balance (the
   row above) and, in each vault that names it as operator, payments inside the limits that

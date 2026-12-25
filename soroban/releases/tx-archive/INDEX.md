@@ -14,6 +14,7 @@ script (see README.md), then run `--index` again. The dated notes below are the 
 - 2026-12-24, testnet reset: the reset announced for 2026-12-16 17:00 UTC had not happened when this was read (2026-12-24 15:34 UTC). Horizon testnet reported ledger 6420559 with its oldest ledger (128) closed 2025-12-17, the SOW 1 vault CAIL6ECRAB5FUURQ54R7OTZPXRRCDO2S353YT6N6UZUWIBDG2ZOEB4UI still had its contract instance (live until ledger 9398161), and the oldest archived testnet transaction (02290d96...) still answered HTTP 200 on Horizon. developers.stellar.org/docs/networks read the same day says no more resets are scheduled for 2026 and that 2027 dates are not announced. So every testnet file here is still checkable against the network today; after the next reset the files are what remains.
 - 2026-12-24, evening, a walk of every explorer transaction link: read were reports/stellar-journey, stellar-paywall, docs/chains, soroban/releases, soroban/audit, SECURITY.md, the two llms files and the links of the readiness checklist (src/lib/stellar-readiness.ts). 114 cited links were found and 68 had no file: 67 testnet transactions that the rehearsal reports of that day and the paywall kit README cite, and one mainnet transaction, d6c71a90... (the upload of the smart account code on 2026-10-25 by a third party, which the checklist cites). All 68 were archived the same evening; the 67 testnet ones carry their result meta, and d6c71a90... is older than the retention of Soroban RPC, so its file holds the envelope and result from Horizon and no result meta. After it no cited link is without a file. The walk is a one-off and not one of the scans of the script.
 - 2026-12-24, later the same evening: the wallet owner rehearsal of 19:11 UTC added 10 testnet transactions, and the spend record (soroban/releases/sow3-spend-2026-12-24.md) cites four mainnet funding transactions that no file covered. All 14 were archived, each with its result meta. A second walk of the same places then found 128 cited links and none without a file; the archive holds 40 mainnet and 175 testnet files.
+- 2026-12-24, 20:44 UTC, one file added after the evening walks of explorer links: cc367644..., a mainnet transaction made at 20:24 UTC the same day (the first paid call settled through the released paywall kit, 0.01 USDC between two accounts of ours, 25 days after the SOW date for that item, 29.11.2026). It was archived by hand with --chain and --hash, from Soroban RPC with its result meta, and its ledger, close time, result, fee and transfer were compared with Horizon. The walk itself was not run again after it, so a link added to a page later that evening is not covered by the count of the second walk. The archive holds 41 mainnet and 175 testnet files.
 - Scope of the claim: complete means complete for the scans named above. A hash cited only in a file those scans do not read (for example a new report under reports/) is not covered until it is archived by hand with --chain and --hash.
 
 Columns: "Stored" names what the file holds (the raw envelope and result always; the
@@ -23,10 +24,10 @@ week) or `horizon` (after it). "Fetched" is the day the file was first written.
 
 | Network | Directory | Transactions | With result meta | With fee meta |
 |---|---|---|---|---|
-| stellar:pubnet | `stellar/` | 40 | 35 | 20 |
+| stellar:pubnet | `stellar/` | 41 | 36 | 21 |
 | stellar:testnet | `stellar-testnet/` | 175 | 175 | 101 |
 
-## stellar:pubnet (`stellar/`, 40 transactions)
+## stellar:pubnet (`stellar/`, 41 transactions)
 
 | Hash | Ledger | Closed (UTC) | Status | Stored | Envelope and result from | Fetched | What it is |
 |---|---|---|---|---|---|---|---|
@@ -70,6 +71,7 @@ week) or `horizon` (after it). "Fetched" is the day the file was first written.
 | [`76fc2da947012385bfc4fa083f8939cfbc6ca4dbea2efed96b1228523e893f31`](stellar/76fc2da947012385bfc4fa083f8939cfbc6ca4dbea2efed96b1228523e893f31.json) | 66168672 | 2026-12-24 17:53:09 | success | envelope, result, meta (rpc), fee meta (horizon) | rpc | 2026-12-24 | Mainnet journey 2026-12-24, wallet owner path, run 1, step 4a: the agent pays 0.001 USDC from the vault for one verify_agent check |
 | [`78d2bcc2cea76d07fc156b850b62e0503f7f31e629d00a0cbecc2cdd0c232908`](stellar/78d2bcc2cea76d07fc156b850b62e0503f7f31e629d00a0cbecc2cdd0c232908.json) | 66168674 | 2026-12-24 17:53:19 | failed | envelope, result, meta (rpc), fee meta (horizon) | rpc | 2026-12-24 | Mainnet journey 2026-12-24, wallet owner path, run 1, step 5: a payment outside the limit, included by the ledger and failed with the vault's typed error DailyCapExceeded |
 | [`ebfe29c07cff01308a5a73e33d73574531dc78e5cc6920056650ca191047d10f`](stellar/ebfe29c07cff01308a5a73e33d73574531dc78e5cc6920056650ca191047d10f.json) | 66168680 | 2026-12-24 17:53:49 | success | envelope, result, meta (rpc), fee meta (horizon) | rpc | 2026-12-24 | Mainnet journey 2026-12-24, wallet owner path, run 1, step 6a: the owner freezes the vault in the wallet |
+| [`cc367644fa507425565aa825d06f50a7599c35b6dd280502c53440cc976f1fa0`](stellar/cc367644fa507425565aa825d06f50a7599c35b6dd280502c53440cc976f1fa0.json) | 66170488 | 2026-12-24 20:24:31 | success | envelope, result, meta (rpc), fee meta (horizon) | rpc | 2026-12-24 | The first paid call settled on Stellar mainnet through the released paywall kit @a-identity/stellar-paywall 0.1.0, 2026-12-24: 0.01 USDC from our operator account to the receiving account of our own rail for GET /weather of the kit's example seller, which ran on a machine of ours; both sides are accounts of ours, and the call came 25 days after the SOW date for this item (29.11.2026) |
 
 ## stellar:testnet (`stellar-testnet/`, 175 transactions)
 

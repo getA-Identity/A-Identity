@@ -30,9 +30,13 @@ publication and stays as it was: the copy in the repository is the current one.
 - Verified for this version: its unit tests, and end to end payments on Stellar **testnet**
   through this package, recorded under [Evidence](#evidence).
 - Stellar **mainnet**: the package accepts `stellar:pubnet`.
-  The first mainnet paid call through the released kit is not recorded yet.
-  Mainnet evidence, once it exists, is listed at https://a-identity.xyz/proof/stellar and in
-  the repository.
+  Added on 2026-12-24 after 20:24 UTC: one paid call through the released 0.1.0 has settled
+  on mainnet, between two accounts of A-Identity's own, with the seller on a machine of
+  ours. It is recorded under [Evidence](#evidence), with its limits. Until then this line
+  said that the first mainnet paid call through the released kit was not recorded yet. The
+  copy of this file inside the published 0.1.0 stays as it was published and says: "When
+  this version was prepared, no mainnet payment had been taken through it."
+  Mainnet evidence is listed at https://a-identity.xyz/proof/stellar and in the repository.
 
 ## Install
 
@@ -315,8 +319,37 @@ Stellar **testnet**, 2026-12-24, the example seller in this directory, paid by t
   `GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI`; Horizon reports it successful in ledger 6421434).
   Buyer and receiving account are both A-Identity's own: this shows the path works, not demand.
 
-Testnet is reset from time to time, after which the links above stop opening. Nothing in
-this section is a mainnet payment.
+Testnet is reset from time to time, after which the links above stop opening. None of the
+three testnet runs above is a mainnet payment.
+
+Stellar **mainnet**, added on 2026-12-24 after 20:24 UTC (until then this section said
+that nothing in it was a mainnet payment). One paid call through the released 0.1.0,
+between two accounts of A-Identity's own:
+
+- settlement: https://stellar.expert/explorer/public/tx/cc367644fa507425565aa825d06f50a7599c35b6dd280502c53440cc976f1fa0
+  (0.01 USDC from `GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S`, A-Identity's
+  operator account, to `GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5`, the
+  receiving account of A-Identity's own Stellar rail; Horizon reports it successful in
+  ledger 66170488, closed at 2026-12-24T20:24:31Z)
+- the seller: the example seller in this directory, with this package installed from the
+  public npm registry at version 0.1.0, `facilitator: "a-identity"` and no key in its
+  environment, serving `GET /weather` for 0.01 USD on the founder's machine. It answered
+  HTTP 200, and the receipt names this package, version 0.1.0 and `stellar:pubnet`.
+- the buyer: the example's `pay.mjs`, on the stock `@x402/core`, `@x402/fetch` and
+  `@x402/stellar` packages.
+- settled by A-Identity's own facilitator and broadcast by its own fee payer account,
+  which paid the network fee (12104 stroops, 0.0012104 XLM). OpenZeppelin Channels was not
+  used.
+- the logs of the seller and the buyer, and the script that was run, are in the repository:
+  https://github.com/getA-Identity/A-Identity/tree/main/reports/stellar-paywall/mainnet-paid-call-2026-12-24
+
+What that call does not show. Buyer and receiving account are both A-Identity's own: it
+shows that the path works on mainnet, not demand. The seller ran on a machine of ours, not
+on a public host. Only one of the two facilitator choices was used on mainnet, and the
+A-Identity facilitator settles only for receiving accounts on its allowlist. No API run by
+a team outside A-Identity has taken a paid call through this package, and no integration
+session with such a team was held. The call came 25 days after the date (29.11.2026) that
+the project's Statement of Work gave for it.
 
 ## Tests
 
