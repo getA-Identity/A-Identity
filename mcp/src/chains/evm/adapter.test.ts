@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createWalletClient, custom, decodeFunctionData, defineChain, keccak256, parseTransaction } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { createEvmAdapter, SETTLEMENT_WAIT_CEILING_MS } from './adapter.js'
-import { resolveRpcUrls, usdcUnits, fromUsdcUnits, txUrl, addressUrl } from './client.js'
+import { evmPublicClient, resolveRpcUrls, usdcUnits, fromUsdcUnits, txUrl, addressUrl } from './client.js'
 import { ARC_CHAIN, getChainById } from '../registry.js'
 import { AgentSpendPolicyAbi } from '../../contracts/AgentSpendPolicy.js'
 
@@ -22,7 +22,7 @@ test('usdcUnits / fromUsdcUnits round-trip at 6 decimals (Arc)', () => {
   assert.equal(fromUsdcUnits(ARC_CHAIN, 1_500_000n), 1.5)
 })
 
-test('resolveRpcUrls puts the primary first and honors the override env var', () => {
+test('resolveRpcUrls puts the primary first and honors the override env var', async () => {
   const def = resolveRpcUrls(ARC_CHAIN, {})
   assert.equal(def[0], 'https://rpc.testnet.arc.io')
   assert.equal(def.length, 4)
@@ -32,6 +32,8 @@ test('resolveRpcUrls puts the primary first and honors the override env var', ()
   assert.equal(overridden[0], 'https://my.node')
   assert.equal(overridden.length, 4)
   assert.ok(!overridden.includes('https://rpc.testnet.arc.io'))
+  // Those URLs are the only hosts a read may ask.
+  assert.equal((await evmPublicClient(ARC_CHAIN, {})).ccipRead, false)
 })
 
 test('explorer link helpers use the descriptor explorer', () => {
