@@ -10,13 +10,13 @@
  * the floor says so, with the day the statuses were set.
  */
 import { Link } from 'react-router-dom'
-import { LAST_REVIEWED, SOW3_DELIVERABLES, checklistComplete, readinessCounts, type ReadinessStatus, type Sow3Deliverable } from '../../lib/stellar-readiness'
+import { LAST_REVIEWED, SOW3_DELIVERABLES, checklistComplete, readinessCounts, sitePath, type ReadinessStatus, type Sow3Deliverable } from '../../lib/stellar-readiness'
 import { SOW3_BLOCK, d3Words, linksWord, sow3Lede } from '../../lib/stellar-readiness-words'
 import { nth, type Tone } from '../site/Band'
 import { Fold } from '../site/Fold'
 import { Button } from '../ui/button'
 import { CaptionedLink, StatusTag } from './ReadinessParts'
-import { Stop, linkClass } from './parts'
+import { OutLink, Stop, linkClass } from './parts'
 
 function Deliverable({ d, at, status, counted }: { d: Sow3Deliverable; at: number; status: ReadinessStatus; counted?: string }) {
   return (
@@ -30,15 +30,26 @@ function Deliverable({ d, at, status, counted }: { d: Sow3Deliverable; at: numbe
         <p className="mt-2 text-card-foreground/80 [overflow-wrap:anywhere]">{d.caption}</p>
         {counted && <p className="mt-2 text-card-foreground/80">{counted}</p>}
         {counted ? (
-          // The checklist is a page of this site, so its link opens in place and stands in the open.
-          d.links.map((link) => (
-            <div key={link.href} className="mt-2 text-small">
-              <Link to={new URL(link.href).pathname} className={`${linkClass} inline-flex min-h-11 items-center`}>
-                {link.label}
-              </Link>
-              <p className="text-card-foreground/80">{link.caption}</p>
-            </div>
-          ))
+          // These links stand in the open. The checklist is a page of this site, so it opens in
+          // place; a link that leaves the site (the spend record is a file in the repository)
+          // keeps its whole address and opens as an outside link.
+          d.links.map((link) => {
+            const to = sitePath(link.href)
+            return (
+              <div key={link.href} className="mt-2 text-small">
+                {to ? (
+                  <Link to={to} className={`${linkClass} inline-flex min-h-11 items-center`}>
+                    {link.label}
+                  </Link>
+                ) : (
+                  <OutLink href={link.href} mono={false} className="inline-flex min-h-11 items-center">
+                    {link.label}
+                  </OutLink>
+                )}
+                <p className="text-card-foreground/80">{link.caption}</p>
+              </div>
+            )
+          })
         ) : (
           <div data-dev className="mt-3">
             <Fold size="sm" title={SOW3_BLOCK.devTitle} aside={linksWord(d.links.length)} className="border-b-0 border-t [&>div]:max-w-none [&>div]:pr-0">

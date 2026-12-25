@@ -13,6 +13,7 @@ import {
   checklistComplete,
   itemStatus,
   readinessCounts,
+  sitePath,
   type ReadinessEvidence,
   type ReadinessItem,
 } from './stellar-readiness.ts'
@@ -138,6 +139,21 @@ test('the SOW 3 deliverables are D1, D2, D3, and a done one has a link', () => {
     d3.links.some((l) => l.href === 'https://a-identity.xyz/stellar/readiness'),
     'D3 links the checklist page',
   )
+})
+
+test('a link that leaves the site keeps its whole address, and a page of the site gives its path', () => {
+  assert.equal(sitePath('https://a-identity.xyz/stellar/readiness'), '/stellar/readiness')
+  assert.equal(sitePath('https://a-identity.xyz/terms#pilot-consent'), '/terms#pilot-consent')
+  assert.equal(sitePath('https://github.com/getA-Identity/A-Identity/blob/main/README.md'), null)
+  // The D3 card shows its links in the open and opens a page of this site in place. The spend
+  // record is a file in the repository: cut down to a path it would be a dead link on the page.
+  const d3 = SOW3_DELIVERABLES[2]
+  const checklist = d3.links.find((l) => l.href.endsWith('/stellar/readiness'))
+  const spend = d3.links.find((l) => l.href.includes('sow3-spend'))
+  assert.equal(checklist && sitePath(checklist.href), '/stellar/readiness')
+  assert.ok(spend, 'D3 links the spend record')
+  assert.equal(sitePath(spend.href), null)
+  assert.match(spend.href, /^https:\/\/github\.com\//)
 })
 
 test('the reviewed date is a real date, and the copy is plain ASCII', () => {

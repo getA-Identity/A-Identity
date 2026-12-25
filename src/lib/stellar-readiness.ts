@@ -72,6 +72,16 @@ const REPO = 'https://github.com/getA-Identity/A-Identity'
 const EXPLORER = CHAIN_BY_ID.stellar.explorer ?? ''
 const TESTNET_EXPLORER = CHAIN_BY_ID['stellar-testnet'].explorer ?? ''
 
+/**
+ * The path of a link that is a page of this site, or null for a link that leaves it (a file in
+ * the repository, an explorer page). A card that opens its links in place asks this first, so a
+ * link that leaves the site keeps its whole address.
+ */
+export function sitePath(href: string): string | null {
+  const url = new URL(href)
+  return url.origin === SITE ? `${url.pathname}${url.search}${url.hash}` : null
+}
+
 const repoFile = (path: string) => `${REPO}/blob/main/${path}`
 const repoDir = (path: string) => `${REPO}/tree/main/${path}`
 const mainnetTx = (hash: string) => `${EXPLORER}/tx/${hash}`
