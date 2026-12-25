@@ -3,7 +3,8 @@
  * registration file, its public endpoint, a merchant's card, a manifest link.
  *
  * Two questions, asked in the two places they can be answered:
- *   - the URL itself, before any network: http(s) and a public host (isReadableDocumentUrl);
+ *   - the URL itself, before any network: http(s), a public host, and not one of our own tools
+ *     (isReadableDocumentUrl);
  *   - the address the name resolves to, inside the connection's own lookup, on every address the
  *     resolver returns. The socket only connects to an address that passed, so nothing is checked
  *     in one place and used in another.
@@ -106,8 +107,35 @@ export function isSafePublicHttpUrl(raw: string): boolean {
   return host.includes('.') && !/\.(localhost|local|internal|home\.arpa|onion)$/.test(host)
 }
 
+const SITE_HOST = 'a-identity.xyz'
+/** The site's path prefixes that vercel.json hands to a backend. The rest of the site is files. */
+const SITE_TOOL_PATHS = ['api', 'asp', 'mcp']
+const TOOL_HOSTS = ['a-identity-backend.onrender.com', 'a-identity-asp.onrender.com']
+
+/**
+ * Whether a URL is one of our own tools rather than a document. Our own agents keep their
+ * registration files on the site, so those stay readable; a tool is not a registration file, and
+ * reading one as if it were would have this server call itself. Pure.
+ */
+export function isOwnToolUrl(raw: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  let u: URL
+  try {
+    u = new URL(raw)
+  } catch {
+    return false
+  }
+  const host = hostOf(u)
+  // The root of a tool host is its service card, which reads nothing.
+  if (TOOL_HOSTS.includes(host) || (env.RENDER_EXTERNAL_HOSTNAME && host === env.RENDER_EXTERNAL_HOSTNAME.toLowerCase())) return u.pathname !== '/'
+  if (host !== SITE_HOST && !host.endsWith(`.${SITE_HOST}`)) return false
+  // No file of ours has an escape or an empty segment in its path, and either can be read as
+  // another path further along.
+  if (/%|\/\//.test(u.pathname)) return true
+  return SITE_TOOL_PATHS.includes(u.pathname.split('/')[1].toLowerCase())
+}
+
 /** Whether publicFetch will ask for this URL at all. Pure. */
-export const isReadableDocumentUrl = (raw: string): boolean => isSafePublicHttpUrl(raw)
+export const isReadableDocumentUrl = (raw: string): boolean => isSafePublicHttpUrl(raw) && !isOwnToolUrl(raw)
 
 // -- the request -----------------------------------------------------------------------
 

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { gzipSync } from 'node:zlib'
 import { AGENT_DOCUMENT_MAX_BYTES, BodyTooLargeError, readTextBounded } from './bounded-body.js'
-import { guardedLookup, guardedRequest, isBlockedIp, isSafePublicHttpUrl, publicFetch, publicTransport, type Resolver } from './public-fetch.js'
+import { guardedLookup, guardedRequest, isBlockedIp, isOwnToolUrl, isReadableDocumentUrl, isSafePublicHttpUrl, publicFetch, publicTransport, type Resolver } from './public-fetch.js'
 
 const answers = (...addresses: string[]): Resolver => (_host, _options, cb) => cb(null, addresses.map((address) => ({ address, family: address.includes(':') ? 6 : 4 })))
 
@@ -77,7 +77,7 @@ test('addresses: only a public one is ever connected to', async (t) => {
   })
 })
 
-test('URLs: a public host', async (t) => {
+test('URLs: a public host, and a document rather than a tool', async (t) => {
   await t.test('a public host is a domain name or a public address, however it is written', () => {
     for (const ok of ['https://seller.example/card.json', 'http://seller.example:8080/', 'https://seller.example./', 'https://1.2.3.4/x', 'https://[2606:4700::1111]/']) {
       assert.equal(isSafePublicHttpUrl(ok), true, ok)
@@ -92,6 +92,33 @@ test('URLs: a public host', async (t) => {
     }
     assert.equal(isBlockedIp('fe80::1%en0'), true)
   })
+
+  await t.test('our own registration files are documents, and our own tools are not', () => {
+    for (const file of ['https://a-identity.xyz/', 'https://a-identity.xyz/.well-known/agent-card.json', 'https://a-identity.xyz/.well-known/stellar-8004.json', 'https://www.a-identity.xyz/llms.txt', 'https://a-identity-asp.onrender.com/']) {
+      assert.equal(isReadableDocumentUrl(file), true, file)
+    }
+    for (const tool of [
+      'https://a-identity-asp.onrender.com/tools/verify_agent?agentId=1', 'https://A-IDENTITY-ASP.onrender.com./tools/verify_agent', 'https://a-identity-backend.onrender.com/api/agent?q=1',
+      'https://a-identity.xyz/asp/tools/verify_agent', 'https://a-identity.xyz/ASP/tools/verify_agent', 'https://a-identity.xyz/x/../asp/tools/verify_agent', 'https://a-identity.xyz/%61sp/tools/verify_agent',
+      'https://a-identity.xyz//asp/tools/verify_agent', 'https://test.a-identity.xyz/api/agent?q=1', 'https://a-identity.xyz/mcp',
+    ]) {
+      assert.equal(isOwnToolUrl(tool), true, tool)
+      assert.equal(isReadableDocumentUrl(tool), false, tool)
+    }
+    assert.equal(isOwnToolUrl('https://not-a-identity.xyz/api/agent'), false)
+    assert.equal(isOwnToolUrl('https://staging.onrender.com/api/agent', { RENDER_EXTERNAL_HOSTNAME: 'staging.onrender.com' }), true)
+  })
+
+  await t.test('the site paths called tools are the ones vercel.json hands to a backend', () => {
+    const { rewrites } = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8')) as { rewrites: { source: string; destination: string }[] }
+    const proxied = rewrites.filter((r) => /^https?:/.test(r.destination))
+    assert.ok(proxied.length >= 3)
+    for (const r of proxied) {
+      // The host's health line reads nothing, so it is the one proxied path left readable.
+      assert.equal(isOwnToolUrl(`https://a-identity.xyz${r.source.replace(':path*', 'x')}`), r.source !== '/health', r.source)
+      assert.equal(isOwnToolUrl(`${new URL(r.destination).origin}/x`), true, r.destination)
+    }
+  })
 })
 
 test('requests: publicFetch reads like fetch', async (t) => {
@@ -103,7 +130,7 @@ test('requests: publicFetch reads like fetch', async (t) => {
       return Response.json({})
     }
     try {
-      for (const bad of ['http://127.0.0.1/', 'http://[::]/', 'ftp://seller.example/', 'not a url']) await assert.rejects(publicFetch(bad), TypeError, bad)
+      for (const bad of ['http://127.0.0.1/', 'http://[::]/', 'ftp://seller.example/', 'not a url', 'https://a-identity.xyz/api/agent?q=1']) await assert.rejects(publicFetch(bad), TypeError, bad)
       await assert.rejects(publicFetch('https://seller.example/', { method: 'POST' }), TypeError)
       assert.deepEqual(sent, [])
       assert.equal((await publicFetch('https://seller.example/card.json')).ok, true)
