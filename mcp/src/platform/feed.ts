@@ -10,8 +10,8 @@ import { platformTraction } from './guardrail.js'
 import { resolveActionPolicy, deriveBadges, badgeFor, SURFACES } from '../policy/index.js'
 import { CHAINS } from '../chains/index.js'
 import { SETTLEMENTS } from '../asp/settlements.js'
-import { CONTRACTS } from '../arc-contracts.js'
-import { agentChainIds } from '../marketplace.js'
+import { CONTRACTS } from '../arc/arc-contracts.js'
+import { agentChainIds } from '../marketplace/marketplace.js'
 
 // ── marketplace ───────────────────────────────────────────────────────────────
 

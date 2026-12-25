@@ -1,6 +1,6 @@
 /**
  * Which RPC host a read or a simulation runs on, as a pure loop with no runtime imports, so
- * mcp/src/frontend-arc-vault.test.ts can load it straight from src/ and drive it with fake hosts.
+ * mcp/src/repo-checks/frontend-arc-vault.test.ts can load it straight from src/ and drive it with fake hosts.
  *
  * Every host is asked its chain id once before anything else is asked of it, and a host that
  * answers for another chain counts as a host that failed: nothing it could say about a vault, a

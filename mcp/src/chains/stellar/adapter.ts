@@ -395,7 +395,7 @@ export function isOwnerMethod(v: unknown): v is OwnerMethod {
  * One argument of an owner call, in a form that carries no SDK type.
  *
  * The routes and their pure logic decide WHAT to call with WHICH values; only this file
- * turns that into XDR. Keeping the plan SDK-free is what lets mcp/src/stellar-vault.ts be
+ * turns that into XDR. Keeping the plan SDK-free is what lets mcp/src/stellar/stellar-vault.ts be
  * unit-tested with no network and no Stellar import.
  */
 export type ScArg =

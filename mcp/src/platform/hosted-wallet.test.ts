@@ -11,7 +11,7 @@ import {
 } from '../platform.js'
 import { retiredAddresses } from '../chains/retired.js'
 import { STARTER_FUNDING_USD, STARTER_FUNDING_PER_OWNER, STARTER_FUNDING_DAILY_USD } from './vault.js'
-import { circleWalletName } from '../circle-agent.js'
+import { circleWalletName } from '../circle/circle-agent.js'
 
 const OWNER = 'owner@example.test'
 const HOSTED = '0x1111111111111111111111111111111111111111'

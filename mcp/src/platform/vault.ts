@@ -4,7 +4,7 @@
  * Layering: L2 domain module; imports ./core.js and flat ../ modules only.
  */
 import { state, save, ownsAgent, pushActivity, short, inFlightAgentOps, normalizeSubject, type PlatformAgent } from './core.js'
-import { deployPolicyVault, payUsdcOnchain } from '../arc-contracts.js'
+import { deployPolicyVault, payUsdcOnchain } from '../arc/arc-contracts.js'
 import { vaultCapsRefusal } from '../chains/evm/adapter.js'
 import {
   vaultChainFor, readVaultPolicy, writeVaultPolicy, writeVaultFrozen, writeVaultAllowed,
@@ -14,11 +14,11 @@ import {
 } from './vault-adapter.js'
 import { ARC_CHAIN, CHAINS, addressUrl, isAccountId } from '../chains/index.js'
 import type { ChainDescriptor } from '../chains/types.js'
-import { createAgentWallet, readCircleWallet, circleEnabled } from '../circle-agent.js'
-import { buyerAddress } from '../nanopay.js'
+import { createAgentWallet, readCircleWallet, circleEnabled } from '../circle/circle-agent.js'
+import { buyerAddress } from '../circle/nanopay.js'
 import { isRetired } from '../chains/retired.js'
-import { chooseStellarVaultOwner } from '../stellar-vault.js'
-import { previewTreasury, startAutoYield, type TreasuryPreview, type TreasuryExecution } from '../treasury.js'
+import { chooseStellarVaultOwner } from '../stellar/stellar-vault.js'
+import { previewTreasury, startAutoYield, type TreasuryPreview, type TreasuryExecution } from '../arc/treasury.js'
 
 // ── on-chain policy vault ────────────────────────────────────────────────────────
 
@@ -354,7 +354,7 @@ export async function getAgentCirclePolicyPlan(agentId: string, email?: string) 
   if (!agent) return { error: 'Unknown agent' }
   const address = agent.walletAddress ?? agent.vaultAddress
   if (!address) return { error: 'This agent has no wallet address yet.' }
-  const { compilePolicyPlan, bootstrapCommands } = await import('../circle-cli.js')
+  const { compilePolicyPlan, bootstrapCommands } = await import('../circle/circle-cli.js')
   return {
     bootstrap: bootstrapCommands(email),
     ...compilePolicyPlan({

@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ARC_CHAIN } from './registry.js'
-import { ARC_TESTNET } from '../arc.js'
-import { ARC_RPC, ARC_EXPLORER, ARC_RPCS, CONTRACTS } from '../arc-contracts.js'
+import { ARC_TESTNET } from '../arc/arc.js'
+import { ARC_RPC, ARC_EXPLORER, ARC_RPCS, CONTRACTS } from '../arc/arc-contracts.js'
 
 // After routing Arc through the generic adapter, these guard that the legacy Arc
 // config (arc.ts, arc-contracts.ts) still agrees EXACTLY with the registry descriptor -

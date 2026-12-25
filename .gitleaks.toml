@@ -56,10 +56,12 @@ paths = [
   # outside a *.test.ts file. Balance is deliberately NOT the test here: a key published in
   # a manual is unsafe whatever its balance.
   '''mcp/src/x402\.test\.ts''',
+  '''mcp/src/payments/x402\.test\.ts''',
   '''mcp/src/x402-3009/engine\.test\.ts''',
   '''mcp/src/x402-3009/facilitator\.test\.ts''',
   '''mcp/src/chains/evm/adapter\.test\.ts''',
   '''mcp/src/celo-x402\.test\.ts''',
+  '''mcp/src/payments/celo-x402\.test\.ts''',
   # Same two Hardhat defaults (#1 and #5), added 2026-08-30 and 2026-09-02 as the signing
   # fixtures for the PAYMENT-RESPONSE receipt test and the claim re-read tests. Verified
   # against Hardhat's manual before allowlisting; still assertions, never configuration.
@@ -139,7 +141,7 @@ description = "authNonce in quoted Gateway proof rows is the buyer's public EIP-
 regexTarget = "match"
 regexes = ['''^"?authNonce": "0x[0-9a-f.]+"$''']
 
-# mcp/src/arc-owner-vault.ts ties each key env var's NAME to the PUBLIC address of that key, so a
+# mcp/src/arc/arc-owner-vault.ts ties each key env var's NAME to the PUBLIC address of that key, so a
 # vault owned by one of ours is refused even where the env var is not set. The generic-api-key rule
 # reads the word KEY beside a hex value as a credential. Allowed by the shape of the whole match:
 # a name ending in _KEY and 20 bytes of hex. A private key is 32 bytes, so it does not fit this shape

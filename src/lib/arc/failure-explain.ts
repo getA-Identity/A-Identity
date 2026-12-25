@@ -7,7 +7,7 @@
  * says plainly that nothing was sent and no fee was spent, because a simulation costs nothing.
  *
  * A module of its own, with only imports named by their .ts extension, so that
- * mcp/src/frontend-arc-copy.test.ts can drive a real send into it and read what the person is told.
+ * mcp/src/repo-checks/frontend-arc-copy.test.ts can drive a real send into it and read what the person is told.
  */
 import { BLOCKED_TITLE, SCAN_BLOCKED_NEXT, USE_ANOTHER_ACCOUNT, blockedNext } from './deploy-copy.ts'
 import type { TxFailure } from './send'

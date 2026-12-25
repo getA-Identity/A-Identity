@@ -27,7 +27,7 @@
  */
 import { railPaymentHeader } from '../x402-gateway/index.js'
 import { readVtpFlow, readVtpVaultFlows, recordVtpReceipt, runVerifyThenPay, vtpRateLimited, vtpReceiptRateLimited, type VtpInput } from '../verify-then-pay/index.js'
-import { mcpToolBudget, rateLimited } from '../rate-budget.js'
+import { mcpToolBudget, rateLimited } from '../lib/rate-budget.js'
 import { readBody, sendJson, type RouteCtx } from './shared.js'
 import { requestOrigin } from './x402-gateway-routes.js'
 

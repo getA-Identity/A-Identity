@@ -68,7 +68,7 @@ const GROUPS: Group[] = [
         a: `We see what you send us: the address, number or link, and the amount if you add it. We never ask for a password, recovery words or a key. A free check is not stored in our database. For a paid check we keep which check it was, the amount, the paying wallet and the payment, and recent ones are public. The public list does not show who you asked about, with one exception. A check bought for a payment from a vault, a locked box that keeps your limits, is published with the receiver, the amount and our answer.`,
         more: { to: '/privacy', label: 'Read what we keep' },
       },
-      // The numbers are the budgets of the free checks in mcp/src/rate-budget.ts, per visitor. The two
+      // The numbers are the budgets of the free checks in mcp/src/lib/rate-budget.ts, per visitor. The two
       // networks named together share one budget there.
       {
         q: `Can you look at all our sellers at once?`,

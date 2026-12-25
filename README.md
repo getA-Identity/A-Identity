@@ -547,7 +547,7 @@ in `mcp/marketplace/`, served live at
 over x402** - a gasless Arc-testnet nanopayment via Circle Gateway - and acts on the returned
 **ALLOW / WARN / DENY** verdict. A live "agent pays an agent for trust" loop, on real Arc.
 
-- **Backend:** [`mcp/src/trust-oracle.ts`](mcp/src/trust-oracle.ts) (`runTrustOracleDogfood`) · `POST /api/arc/trust-oracle-demo`.
+- **Backend:** [`mcp/src/arc/trust-oracle.ts`](mcp/src/arc/trust-oracle.ts) (`runTrustOracleDogfood`) · `POST /api/arc/trust-oracle-demo`.
 - **Frontend:** the Settlements → "Trust Oracle" panel: enter a counterparty, pay $0.005, get the verdict.
 
 Try it: `cd mcp && node --env-file=.env scripts/test-dogfood.mjs` - a buyer agent pays $0.005 over
@@ -776,14 +776,14 @@ Real money moves on several mainnets, so the rules are strict. The short version
 
 - **Fail-closed money paths.** x402 replay protection refuses to verify while its durable
   spent-set is unreachable; payments bind the payer by signature so a scraped tx hash cannot
-  redeem someone else's payment ([`mcp/src/x402.ts`](mcp/src/x402.ts)).
+  redeem someone else's payment ([`mcp/src/payments/x402.ts`](mcp/src/payments/x402.ts)).
 - **Three independent enforcement layers** for spend policy (server pre-check, on-chain vault,
   Circle Agent Wallet screening), so one layer failing never fabricates a success.
 - **A hostile review, then a remediation pass.** A full adversarial security review
   (2026-07-18) went through ownership, replay, SSRF, rate limits and self-attestation, and
   what it found was fixed. One review is not a guarantee, so the controls keep moving:
   an address an agent names is read in one place, which checks it as the connection is made
-  ([`mcp/src/public-fetch.ts`](mcp/src/public-fetch.ts)). The invariants the review produced
+  ([`mcp/src/lib/public-fetch.ts`](mcp/src/lib/public-fetch.ts)). The invariants the review produced
   are enforced by tests, not comments (e.g. nothing outside the chain registry may hardcode a
   chain constant, and the platform layer graph cannot be violated).
 - **Honest state, always.** Every write returns `prepared` with the exact call when no signer
@@ -834,27 +834,27 @@ Nanopayments) are **permissionless** on Arc testnet - they need only a funded
 
 - **USDC** - the settlement dollar for every payment, receipt and payout. Native Arc USDC
   (`0x3600…0000`, 6-decimal ERC-20 view); real `transfer` / `balanceOf`.
-  → [`mcp/src/arc-contracts.ts`](mcp/src/arc-contracts.ts) · credential `ARC_SIGNER_KEY` (to broadcast) · read live at
+  → [`mcp/src/arc/arc-contracts.ts`](mcp/src/arc/arc-contracts.ts) · credential `ARC_SIGNER_KEY` (to broadcast) · read live at
   `GET /api/wallet-balance`.
 - **Circle Wallets (Developer-Controlled / W3S), each agent can get a hosted wallet on
   ARC-TESTNET whose outbound transfers are screened by Circle's policy engine (sanctions /
   allow-block / freeze). `initiateDeveloperControlledWalletsClient` → `createWalletSet` →
   `createWallets` → `createTransaction`.
-  → [`mcp/src/circle-agent.ts`](mcp/src/circle-agent.ts) · credentials `CIRCLE_API_KEY` + `CIRCLE_ENTITY_SECRET` ·
+  → [`mcp/src/circle/circle-agent.ts`](mcp/src/circle/circle-agent.ts) · credentials `CIRCLE_API_KEY` + `CIRCLE_ENTITY_SECRET` ·
   `POST`/`GET /api/agents/circle-wallet`, status `GET /api/circle`.
 - **Circle Gateway**, a chain-abstracted USDC balance: deposit on Arc, then a signed
   EIP-712 burn intent moves it to Base Sepolia via the Forwarding Service, minted gaslessly
   in seconds.
-  → [`mcp/src/gateway.ts`](mcp/src/gateway.ts) · permissionless (`ARC_SIGNER_KEY` only) ·
+  → [`mcp/src/circle/gateway.ts`](mcp/src/circle/gateway.ts) · permissionless (`ARC_SIGNER_KEY` only) ·
   `GET /api/arc/gateway-balance`, `POST /api/arc/gateway-demo`.
 - **CCTP · Bridge Kit**, native USDC cross-chain by burn-and-mint (CCTPv2) via
   `@circle-fin/bridge-kit` + `@circle-fin/adapter-viem-v2`: approve → burn → attestation →
   mint, Arc → Base Sepolia (never wrapped).
-  → [`mcp/src/cctp.ts`](mcp/src/cctp.ts) · permissionless (`ARC_SIGNER_KEY` only) · `POST /api/arc/cctp-demo`.
+  → [`mcp/src/circle/cctp.ts`](mcp/src/circle/cctp.ts) · permissionless (`ARC_SIGNER_KEY` only) · `POST /api/arc/cctp-demo`.
 - **Nanopayments**, gasless, sub-cent USDC over Circle Gateway's batched settlement
   (`@circle-fin/x402-batching`): the buyer signs an EIP-3009 authorization off-chain, Gateway
   credits instantly and batches the on-chain tx, so thousands of authorizations net into one.
-  → [`mcp/src/nanopay.ts`](mcp/src/nanopay.ts) · permissionless (`ARC_SIGNER_KEY` only) · seller
+  → [`mcp/src/circle/nanopay.ts`](mcp/src/circle/nanopay.ts) · permissionless (`ARC_SIGNER_KEY` only) · seller
   `GET /api/x402/nano/data`, one-click `POST /api/arc/nanopay-demo`, autonomous
   `POST /api/arc/agent-run` (the agent pays a burst on its own, then stops at its budget).
 
@@ -887,10 +887,10 @@ on-chain vault and are explicit about that split.
 funding.
 
 **Circle Nanopayments, gasless, sub-cent, Gateway-batched.** We ship **two** x402 rails:
-1. **On-chain, self-verifying x402** ([`mcp/src/x402.ts`](mcp/src/x402.ts)) - server returns 402 + requirements →
+1. **On-chain, self-verifying x402** ([`mcp/src/payments/x402.ts`](mcp/src/payments/x402.ts)) - server returns 402 + requirements →
    client pays USDC on Arc → server verifies the payment on-chain with replay protection + a
    single-use request nonce → serves. Open standard, *provable* settlement, no hosted meter.
-2. **Circle Nanopayments** ([`mcp/src/nanopay.ts`](mcp/src/nanopay.ts)), the same x402 negotiation over Circle
+2. **Circle Nanopayments** ([`mcp/src/circle/nanopay.ts`](mcp/src/circle/nanopay.ts)), the same x402 negotiation over Circle
    Gateway's `GatewayWalletBatched` scheme: the buyer signs an **EIP-3009 authorization
    off-chain (zero gas)**, Circle Gateway verifies + credits instantly and **batches** the
    on-chain settlement, so true sub-cent payments become economical for high-frequency agent
@@ -898,7 +898,7 @@ funding.
    Wallet deposit we already fund. *Improve:* a testnet faucet that pre-funds a Gateway balance
    would remove the one-time deposit step from a first-run demo.
 
-**Circle CCTP (Bridge Kit)**, native USDC cross-chain by burn-and-mint ([`mcp/src/cctp.ts`](mcp/src/cctp.ts)):
+**Circle CCTP (Bridge Kit)**, native USDC cross-chain by burn-and-mint ([`mcp/src/circle/cctp.ts`](mcp/src/circle/cctp.ts)):
 USDC is burned on Arc and minted **natively** on Base Sepolia - never wrapped - via CCTPv2
 (`@circle-fin/bridge-kit`). Distinct from Gateway's unified-balance forwarding; together they
 show both canonical USDC-liquidity primitives. *Improve:* the "leaving Arc, amount must exceed

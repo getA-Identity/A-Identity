@@ -25,7 +25,7 @@
  * route has already required the block to come after the verdict's; the report's comparison
  * is the second look, on the chain's clock against the check's settlement time.
  */
-import type { ArcVerifyThenPayFlow } from '../arc-season.js'
+import type { ArcVerifyThenPayFlow } from '../arc/arc-season.js'
 import type { VtpFlowRecord } from '../storage.js'
 import { flowUrl, holdsNoFlow, vtpChain, VTP_PUBLIC_ORIGIN } from './context.js'
 import { formatUnitsString } from './prepare.js'

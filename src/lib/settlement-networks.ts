@@ -1,7 +1,7 @@
 /**
  * The settlement split by network that GET /api/proof/rails carries, read for /proof.
  *
- * The backend builds it in mcp/src/settlement-networks.ts: the Circle Gateway and EIP-3009
+ * The backend builds it in mcp/src/payments/settlement-networks.ts: the Circle Gateway and EIP-3009
  * facilitator logs, per network, with payments from our own wallets apart from everyone
  * else's. The field is additive and new, and the site and the backend deploy from the same
  * push but not at the same speed, so for a while this page can be talking to a backend that
@@ -10,7 +10,7 @@
  * rather than a table of guesses. Inside a split it did read, a number the backend omits is
  * null, never zero.
  *
- * No imports on purpose: mcp/src/settlement-networks.test.ts loads this file as it ships,
+ * No imports on purpose: mcp/src/payments/settlement-networks.test.ts loads this file as it ships,
  * through Node's type stripping, and reads the backend's own output with it, so the shape
  * the backend sends and the shape this page reads cannot drift apart unnoticed.
  */

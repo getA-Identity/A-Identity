@@ -3,7 +3,7 @@
  * owner's own wallet, and turning whatever comes back into a typed result.
  *
  * Its runtime imports are only modules with none of their own, named with their .ts extension,
- * on purpose: mcp/src/frontend-arc-vault.test.ts loads this file straight from src/ through
+ * on purpose: mcp/src/repo-checks/frontend-arc-vault.test.ts loads this file straight from src/ through
  * Node's type stripping and drives sendPrepared with a fake EIP-1193 wallet that records every
  * request, so "a wrong chain, a wrong account or a fee under the floor sends nothing" is a thing
  * the suite watches happen, not a line it searches for.

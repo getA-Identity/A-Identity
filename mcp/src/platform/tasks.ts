@@ -10,8 +10,8 @@ import {
   canTransition, isTerminal, normalizePriceUsd, normalizeDeadlineHours, deadlineFrom,
   sanitizeRating, aggregateRating, agentChainIds, serviceDescription,
   openTaskComplaint,
-} from '../marketplace.js'
-import { runEscrowJobDemo, fundEscrowOnchain, completeEscrowOnchain, rejectJobOnchain } from '../arc-contracts.js'
+} from '../marketplace/marketplace.js'
+import { runEscrowJobDemo, fundEscrowOnchain, completeEscrowOnchain, rejectJobOnchain } from '../arc/arc-contracts.js'
 
 // ── marketplace tasks: hire a verified worker, escrow-settled on release ───────────
 //

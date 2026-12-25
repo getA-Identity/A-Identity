@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The vault page on a real chain: /app/vault/arc on Arc TESTNET, with real transactions and no
- * mock of the chain. The checks in mcp/src/frontend-arc-vault.test.ts drive the page's rules with
+ * mock of the chain. The checks in mcp/src/repo-checks/frontend-arc-vault.test.ts drive the page's rules with
  * a fake wallet; this drives the page itself, in a browser, the way an owner does.
  *
  * A throwaway wallet held in this process answers the page as an injected wallet does: it announces

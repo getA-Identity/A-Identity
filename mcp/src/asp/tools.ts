@@ -20,14 +20,14 @@
  * agent-key read answered and the read found every ID that owner holds and they name one human,
  * and its reason then says the ID was read that way.
  */
-import { createIdentityProvider } from '../erc8004.js'
-import { isReadableDocumentUrl, publicFetch } from '../public-fetch.js'
+import { createIdentityProvider } from '../identity/erc8004.js'
+import { isReadableDocumentUrl, publicFetch } from '../lib/public-fetch.js'
 import { ARC_CHAIN } from '../chains/index.js'
 import { agentWalletClearedFor } from '../chains/provenance.js'
-import { readValidationOn } from '../validation-registry.js'
-import { readHumanProofFor, sameHumanOn, supportsHumanProof, type HumanProofFoundBy, type HumanProofRead, type LinkedIdentity } from '../self-agent-id.js'
-import { computeAgentReputation, type ReputationResult } from '../reputation.js'
-import { addressInQuery, recordNamedBy } from '../agent-query.js'
+import { readValidationOn } from '../identity/validation-registry.js'
+import { readHumanProofFor, sameHumanOn, supportsHumanProof, type HumanProofFoundBy, type HumanProofRead, type LinkedIdentity } from '../identity/self-agent-id.js'
+import { computeAgentReputation, type ReputationResult } from '../identity/reputation.js'
+import { addressInQuery, recordNamedBy } from '../identity/agent-query.js'
 import {
   listPlatformAgents,
   recordAtAddress,

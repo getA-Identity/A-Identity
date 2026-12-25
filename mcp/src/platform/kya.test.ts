@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { __resetPlatformStateForTests, createAgent, startKyaChallenge, verifyKya, type PlatformAgent } from '../platform.js'
 import { state } from './core.js'
-import { verifyWalletSignature, contractSignatureChains, type ContractSignatureCheck } from '../erc1271.js'
+import { verifyWalletSignature, contractSignatureChains, type ContractSignatureCheck } from '../identity/erc1271.js'
 import { CHAINS } from '../chains/index.js'
 
 /**

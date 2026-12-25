@@ -13,7 +13,7 @@
  * the same score: a grade answers "how much does this score show now", a level
  * answers "how far has this agent come". Both scales live here so neither pair can drift again.
  *
- * A LEVEL SAYS ONLY WHAT ITS SCORE PROVES (mcp/src/reputation.ts). A public ID and time alone
+ * A LEVEL SAYS ONLY WHAT ITS SCORE PROVES (mcp/src/identity/reputation.ts). A public ID and time alone
  * reach 100, so that level may not speak of payments, and it may not be called verified: that is
  * the word for the separate identity check, which is no part of the score. No level changes what
  * an agent may spend, because owners set limits by hand.

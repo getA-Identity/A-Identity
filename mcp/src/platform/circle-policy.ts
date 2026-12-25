@@ -20,8 +20,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { state, save, ownsAgent, pushActivity, short, type PlatformAgent, type CapBand, type CirclePolicyBands, type CirclePolicyAttestation } from './core.js'
 import { getChainById } from '../chains/registry.js'
-import { verifyWalletSignature, type SignatureDeps } from '../erc1271.js'
-import { parseJsonBounded } from '../json-text.js'
+import { verifyWalletSignature, type SignatureDeps } from '../identity/erc1271.js'
+import { parseJsonBounded } from '../lib/json-text.js'
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000
 const challenges = new Map<string, { nonce: string; policyHash: string; exp: number }>()

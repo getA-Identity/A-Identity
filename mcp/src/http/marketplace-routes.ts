@@ -13,10 +13,10 @@ import {
 } from '../platform.js'
 import {
   accountTier, agentQuotaComplaint, batchRegisterComplaint, feedbackComplaint, MAX_BATCH_REGISTER,
-} from '../marketplace.js'
-import { chargeAgentCreate, type VolumeCharge } from '../rate-budget.js'
+} from '../marketplace/marketplace.js'
+import { chargeAgentCreate, type VolumeCharge } from '../lib/rate-budget.js'
 import { errStatus, readBody, sendJson, validAmount, type RouteCtx } from './shared.js'
-import { clientIpFromXff } from '../client-ip.js'
+import { clientIpFromXff } from '../lib/client-ip.js'
 
 export async function handleMarketplaceRoutes(ctx: RouteCtx): Promise<boolean> {
   const { req, res, url, callerId } = ctx

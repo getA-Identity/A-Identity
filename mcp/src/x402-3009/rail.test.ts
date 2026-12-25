@@ -31,7 +31,7 @@ import { sendChallenge } from '../http/shared.js'
 import { getChainById } from '../chains/index.js'
 import { RETIRED_COMPROMISED, retiredAddresses } from '../chains/retired.js'
 import { PRICES } from '../asp/payment.js'
-import { CELO_TOOL_PRICES_USD } from '../celo-x402.js'
+import { CELO_TOOL_PRICES_USD } from '../payments/celo-x402.js'
 import type { X402SettlementRecord } from '../storage.js'
 
 const chain = getChainById('rhchain')!

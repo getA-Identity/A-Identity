@@ -18,7 +18,7 @@
  * The route file is a thin adapter, which keeps this testable without a server.
  */
 import { CHAINS, getChain, getChainById, type ChainDescriptor } from '../chains/index.js'
-import { jsonText } from '../json-text.js'
+import { jsonText } from '../lib/json-text.js'
 import { jsonbHoldsExactly } from '../storage.js'
 import { provenDomainCached } from './domain.js'
 import { verifyPayment, settlePayment, type Requirements, type EngineDeps } from './engine.js'

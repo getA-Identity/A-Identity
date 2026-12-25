@@ -55,7 +55,7 @@
  */
 import type { ChainDescriptor } from '../chains/index.js'
 import { retiredEntry } from '../chains/retired.js'
-import { amountText, parseJsonBounded } from '../json-text.js'
+import { amountText, parseJsonBounded } from '../lib/json-text.js'
 import { forwardedFieldError, railChallenge, railPaidNetwork, railPaywallGate, railServeTool, railStatus, toolPriceUsd, type GatewayRailStatus, type RailDeps } from '../x402-gateway/index.js'
 import type { VtpDecision, VtpFlowDetail, VtpFlowOutcome, VtpFlowRecord } from '../storage.js'
 import { approvalUrlFor, FLOW_LOG_REFUSED_WRITE, FLOW_LOG_UNREADABLE, flowPath, flowUrl, holdsNoFlow, logFlowStoreFault, storageVtpStore, vtpChain, vtpReadClient, VTP_PUBLIC_ORIGIN, whyNoApproval, type VtpDeps, type VtpStore } from './context.js'

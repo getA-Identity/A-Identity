@@ -14,11 +14,11 @@ import {
 import { sanitizePermissions, sanitizeVelocity } from './permissions.js'
 import { agentReputation } from './reputation.js'
 import { adverseRecordFrom } from '../asp/risk.js'
-import { addressInQuery, recordNamedBy } from '../agent-query.js'
+import { addressInQuery, recordNamedBy } from '../identity/agent-query.js'
 import { agentWalletClearedFor } from '../chains/provenance.js'
-import { ARC_TESTNET } from '../arc.js'
-import { registerAgentOnchain } from '../arc-contracts.js'
-import { normalizePriceUsd } from '../marketplace.js'
+import { ARC_TESTNET } from '../arc/arc.js'
+import { registerAgentOnchain } from '../arc/arc-contracts.js'
+import { normalizePriceUsd } from '../marketplace/marketplace.js'
 
 // ── wallets ───────────────────────────────────────────────────────────────────
 

@@ -15,8 +15,8 @@ import {
   type AuditEntry, type AuditOutcome, type AuditProvenance, type Decision, type GuardrailProfile,
 } from '../policy/index.js'
 import { resolveCallerInput, type CallerInput } from '../callers/normalize.js'
-import { accountTier, agentQuotaComplaint, type KyaStatus } from '../marketplace.js'
-import { chargeAgentCreate } from '../rate-budget.js'
+import { accountTier, agentQuotaComplaint, type KyaStatus } from '../marketplace/marketplace.js'
+import { chargeAgentCreate } from '../lib/rate-budget.js'
 
 // ── Policy Engine v2 store (Phase 1.3) ───────────────────────────────────────────
 //

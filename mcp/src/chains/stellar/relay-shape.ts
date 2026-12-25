@@ -2,7 +2,7 @@
  * What a fee-sponsoring relay request CONTAINS, described in plain strings.
  *
  * Deliberately free of `@stellar/stellar-sdk`, even as a type. `relay.ts` is the one place
- * that decodes the XDR into this shape, and `mcp/src/stellar-passkey.ts` decides over it
+ * that decodes the XDR into this shape, and `mcp/src/stellar/stellar-passkey.ts` decides over it
  * without the SDK in scope, the same split `stellar-vault.ts` keeps with the adapter. Both
  * import from here, so the two cannot drift on what an inspection looks like.
  *

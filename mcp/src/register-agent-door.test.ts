@@ -23,10 +23,10 @@ import {
   releaseTask,
   updateAgentActionPolicy,
 } from './platform.js'
-import { MAX_AGENTS_PER_OWNER, agentQuotaComplaint, type Task } from './marketplace.js'
-import { agentCreateVolume, chargeAgentCreate } from './rate-budget.js'
+import { MAX_AGENTS_PER_OWNER, agentQuotaComplaint, type Task } from './marketplace/marketplace.js'
+import { agentCreateVolume, chargeAgentCreate } from './lib/rate-budget.js'
 import { getChainById } from './chains/index.js'
-import { publicTransport } from './public-fetch.js'
+import { publicTransport } from './lib/public-fetch.js'
 import { buildServer, type ServerData } from './server.js'
 import { issueToken, verifyToken } from './auth/session.js'
 import { protectedResourceMetadata } from './auth/oauth.js'

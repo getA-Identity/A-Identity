@@ -10,9 +10,9 @@
  * unauthenticated, which should stay visibly apart from anything that spends. Its one POST
  * signs and sends nothing: it reads a deploy from the chain and records it if every check holds.
  */
-import { admitVaultDeploy, listAdmittedVaults, liveVaultAdmissionDeps } from '../arc-owner-vault-live.js'
-import { arcSeasonReport, labelOwners, liveArcSeasonDeps } from '../arc-season.js'
-import { vaultSweepStatus } from '../arc-vault-sweep.js'
+import { admitVaultDeploy, listAdmittedVaults, liveVaultAdmissionDeps } from '../arc/arc-owner-vault-live.js'
+import { arcSeasonReport, labelOwners, liveArcSeasonDeps } from '../arc/arc-season.js'
+import { vaultSweepStatus } from '../arc/arc-vault-sweep.js'
 import { readBody, sendJson, type RouteCtx } from './shared.js'
 
 export async function handleArcSeasonRoutes(ctx: RouteCtx): Promise<boolean> {

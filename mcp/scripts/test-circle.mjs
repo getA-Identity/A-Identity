@@ -12,7 +12,7 @@
  *
  * Run:  cd mcp && node --env-file=.env scripts/test-circle.mjs
  */
-import { circleEnabled, createAgentWallet, circlePay, readCircleWallet } from '../dist/circle-agent.js'
+import { circleEnabled, createAgentWallet, circlePay, readCircleWallet } from '../dist/circle/circle-agent.js'
 
 let pass = 0, fail = 0
 const ok = (name, cond, extra = '') => {

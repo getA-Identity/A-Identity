@@ -2,7 +2,7 @@
  * GENERATED FILE - DO NOT EDIT BY HAND.
  *
  * Source of truth: mcp/src/chains/registry.ts, projected by frontendVaultBuilds in
- * mcp/src/stellar-vault.ts. Regenerate with: cd mcp && npm run gen:chains
+ * mcp/src/stellar/stellar-vault.ts. Regenerate with: cd mcp && npm run gen:chains
  *
  * What the console needs to create a vault with the owner wallet as the source and no
  * backend in the path: the build a NEW vault is created from, the USDC contract it holds,

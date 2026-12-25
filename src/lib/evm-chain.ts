@@ -2,7 +2,7 @@
  * Putting an EIP-1193 wallet on a chain before anything is signed against it, and telling a
  * person's "no" in the wallet from the wallet failing.
  *
- * No runtime imports, on purpose: mcp/src/frontend-arc-vault.test.ts loads the Arc vault's send
+ * No runtime imports, on purpose: mcp/src/repo-checks/frontend-arc-vault.test.ts loads the Arc vault's send
  * path (src/lib/arc/send.ts) straight from src/ through Node's type stripping and drives it with
  * a fake wallet, and that path switches chains through this. src/lib/wallets.ts re-exports all of
  * it, so every other caller is unchanged.

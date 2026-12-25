@@ -7,7 +7,7 @@
  * relay unless something between the request and the key refuses everything it does not
  * positively recognise. This file is the reading half of that something: it decodes the
  * XDR the kit sends (`{ func, auth }`, or a whole signed envelope) into plain strings and
- * refuses what does not decode. The deciding half is `mcp/src/stellar-passkey.ts`, which is
+ * refuses what does not decode. The deciding half is `mcp/src/stellar/stellar-passkey.ts`, which is
  * pure and unit-tested against hand-built payloads.
  *
  * Signs nothing, sends nothing, keeps nothing. It never touches the key, and it never sees

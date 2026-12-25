@@ -32,7 +32,7 @@ const GROUNDS = ['ink', 'violet', 'white', 'sand', 'cream'] as const
 /** The name people use. Real or test money stands under it, so the name does not repeat it. */
 const nameOf = (a: OnchainAgent) => networkName(CHAIN_BY_ID[a.chain].name).replace(/ test network$/, '')
 const moneyOf = (a: OnchainAgent) => (CHAIN_BY_ID[a.chain].testnet ? 'Test money' : 'Real money')
-/** What being on the public list is worth by itself (mcp/src/reputation.ts): a score of exactly this counts nothing else. */
+/** What being on the public list is worth by itself (mcp/src/identity/reputation.ts): a score of exactly this counts nothing else. */
 const ONLY_REGISTERED = 60
 const briefly = (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches

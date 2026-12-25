@@ -5,7 +5,7 @@
  */
 import type http from 'node:http'
 import { isVerified, type Caller } from '../auth/session.js'
-import { parseJsonBounded } from '../json-text.js'
+import { parseJsonBounded } from '../lib/json-text.js'
 import { agentAccess, listPlatformAgents } from '../platform.js'
 
 /** Per-request context the http.ts dispatcher hands to each route-group handler. */

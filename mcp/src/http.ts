@@ -27,8 +27,8 @@ import {
   updateAgentActionPolicy,
 } from './platform.js'
 import { verifyToken, isVerified } from './auth/session.js'
-import { clientIpFromXff, clientIpDiagnostic } from './client-ip.js'
-import { jsonRpcMessageCount, rateBudget, rateLimited } from './rate-budget.js'
+import { clientIpFromXff, clientIpDiagnostic } from './lib/client-ip.js'
+import { jsonRpcMessageCount, rateBudget, rateLimited } from './lib/rate-budget.js'
 import { oauthEnabled, verifyAccessToken } from './auth/oauth.js'
 import { RequestBodyError, SESSION_COOKIE, mcpCallerFor, parseCookies, publicAgents, readBody, sendJson, type RouteCtx } from './http/shared.js'
 import { handleAuthRoutes } from './http/auth-routes.js'
@@ -58,7 +58,7 @@ import { mcpNonPostResponse } from './http/mcp-info.js'
 import { exitOnUncaughtException, guardRequestListener, isUnparseableInput, logUnhandledRejection } from './http/guard.js'
 import { createShutdown, trackInFlight } from './http/shutdown.js'
 import { bootRead, flushState, handOverShutdown } from './storage.js'
-import { startVaultSweep } from './arc-vault-sweep.js'
+import { startVaultSweep } from './arc/arc-vault-sweep.js'
 
 // Render/most hosts inject PORT; fall back to our own var, then the local default.
 const PORT = Number(process.env.PORT ?? process.env.A_IDENTITY_HTTP_PORT ?? 3399)

@@ -1,6 +1,6 @@
 /**
  * How the deploy page keeps its read of the vault current between steps. Pure, with no runtime
- * imports, so mcp/src/frontend-arc-copy.test.ts holds it directly.
+ * imports, so mcp/src/repo-checks/frontend-arc-copy.test.ts holds it directly.
  */
 import type { SetupStep } from './tx-rules'
 

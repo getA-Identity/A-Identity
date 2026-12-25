@@ -5,7 +5,7 @@ import { Keypair } from '@stellar/stellar-sdk'
 import { CHAINS } from '../chains/index.js'
 import type { ChainDescriptor } from '../chains/types.js'
 import { circleUsdc, type PayeeHttpFetch } from '../chains/stellar/payee-check.js'
-import { rateBudget } from '../rate-budget.js'
+import { rateBudget } from '../lib/rate-budget.js'
 import { __clearStellarPayeeCacheForTests, createStellarPayeeRoutes } from './stellar-payee-routes.js'
 import type { RouteCtx } from './shared.js'
 

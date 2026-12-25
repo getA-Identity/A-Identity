@@ -8,7 +8,7 @@ import { createAgent } from './agents.js'
 import { startKyaChallenge } from './kya.js'
 import { provisionCircleWallet } from './vault.js'
 import { repOf } from './reputation.js'
-import { buildAgentManifest } from '../marketplace.js'
+import { buildAgentManifest } from '../marketplace/marketplace.js'
 
 // ── open ecosystem: per-agent manifest (AMP Discover) + external self-register ─────
 

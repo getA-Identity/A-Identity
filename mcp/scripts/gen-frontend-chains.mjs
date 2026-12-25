@@ -15,11 +15,11 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { FRONTEND_ARC_LEDGER_MODULE, renderFrontendArcLedger } from '../dist/chains/frontend-ledger.js'
-import { committedOurKeys } from '../dist/arc-owner-vault.js'
+import { committedOurKeys } from '../dist/arc/arc-owner-vault.js'
 import { renderFrontendChains } from '../dist/chains/public-view.js'
 import { CHAINS } from '../dist/chains/registry.js'
 import { networkPassphrase } from '../dist/chains/stellar/client.js'
-import { FRONTEND_VAULT_BUILDS_MODULE, renderFrontendVaultBuilds } from '../dist/stellar-vault.js'
+import { FRONTEND_VAULT_BUILDS_MODULE, renderFrontendVaultBuilds } from '../dist/stellar/stellar-vault.js'
 
 const target = fileURLToPath(new URL('../../src/lib/chains.ts', import.meta.url))
 const next = renderFrontendChains()

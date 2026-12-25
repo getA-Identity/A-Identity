@@ -1,7 +1,7 @@
 /**
  * The rules the Arc vault page applies before anything reaches a wallet, as pure functions.
  *
- * Type-only imports, on purpose: mcp/src/frontend-arc-vault.test.ts loads this file straight
+ * Type-only imports, on purpose: mcp/src/repo-checks/frontend-arc-vault.test.ts loads this file straight
  * from src/ through Node's type stripping and tests what each rule RETURNS, which a source
  * search cannot pin. Every rule here stands between a person and real USDC on Arc Mainnet:
  *

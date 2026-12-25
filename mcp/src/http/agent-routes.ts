@@ -14,11 +14,11 @@ import {
   agentReputation, agentPolicy, getUserProfile, updateUserAvatar, getUserWallets, linkUserWallet, unlinkUserWallet,
   startCirclePolicyChallenge, attestCirclePolicy, getCirclePolicyAttestation, circleAgentWalletFor,
 } from '../platform.js'
-import { accountTier, agentQuotaComplaint } from '../marketplace.js'
-import { chargeAgentCreate } from '../rate-budget.js'
+import { accountTier, agentQuotaComplaint } from '../marketplace/marketplace.js'
+import { chargeAgentCreate } from '../lib/rate-budget.js'
 import { cappedDemoUsd, denyRead, errStatus, publicAgents, readBody, sendJson, stringFields, type RouteCtx } from './shared.js'
 import { consumeWalletProof } from './auth-routes.js'
-import { walletEcosystemOf } from '../wallet-proof.js'
+import { walletEcosystemOf } from '../identity/wallet-proof.js'
 
 export async function handleAgentRoutes(ctx: RouteCtx): Promise<boolean> {
   const { req, res, url, callerId } = ctx

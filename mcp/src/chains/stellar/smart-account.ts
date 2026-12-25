@@ -5,7 +5,7 @@
  * code a C... address actually runs, who its signers are right now, and which account paid
  * the fee for a transaction somebody else broadcast. A request can CLAIM any of these; this
  * file is where they are read instead. It decodes into plain strings and decides nothing:
- * the rules over these reads live in `mcp/src/stellar-passkey.ts`, pure and unit-tested.
+ * the rules over these reads live in `mcp/src/stellar/stellar-passkey.ts`, pure and unit-tested.
  *
  * Read-only by construction. Every call is a getLedgerEntries, a simulation, or a
  * getTransaction; nothing is signed, nothing is sent, and no key is needed for any of it.

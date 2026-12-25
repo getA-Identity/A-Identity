@@ -6,7 +6,7 @@
  * testnet evidence sit side by side instead of being halved across two pages.
  */
 import { railProofReport, proofRailIndex } from '../chains/proof.js'
-import { liveSettlementsByNetworkDeps, settlementsByNetwork, type SettlementsByNetwork } from '../settlement-networks.js'
+import { liveSettlementsByNetworkDeps, settlementsByNetwork, type SettlementsByNetwork } from '../payments/settlement-networks.js'
 import { sendJson, type RouteCtx } from './shared.js'
 
 export type ChainRouteDeps = {

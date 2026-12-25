@@ -4,14 +4,14 @@
  * batching, trust oracle). Handlers return true when the request was
  * handled; order within this file mirrors the original http.ts order.
  */
-import { readArcContracts, registerAgentOnchain, createJobOnchain, runEscrowJobDemo, readMemosOnchain, rejectJobOnchain, claimJobRefundOnchain, readJobOnchain, payUsdcBatchOnchain } from '../arc-contracts.js'
-import { runGatewayDemo, gatewayBalance } from '../gateway.js'
-import { runNanopayDemo } from '../nanopay.js'
-import { runCctpDemo } from '../cctp.js'
-import { appKitCapabilities, quoteArcSwap, runArcSwapDemo } from '../appkit.js'
-import { paymasterStatus } from '../paymaster.js'
-import { runAgentRun } from '../autopilot.js'
-import { runTrustOracleDogfood } from '../trust-oracle.js'
+import { readArcContracts, registerAgentOnchain, createJobOnchain, runEscrowJobDemo, readMemosOnchain, rejectJobOnchain, claimJobRefundOnchain, readJobOnchain, payUsdcBatchOnchain } from '../arc/arc-contracts.js'
+import { runGatewayDemo, gatewayBalance } from '../circle/gateway.js'
+import { runNanopayDemo } from '../circle/nanopay.js'
+import { runCctpDemo } from '../circle/cctp.js'
+import { appKitCapabilities, quoteArcSwap, runArcSwapDemo } from '../circle/appkit.js'
+import { paymasterStatus } from '../circle/paymaster.js'
+import { runAgentRun } from '../circle/autopilot.js'
+import { runTrustOracleDogfood } from '../arc/trust-oracle.js'
 import { MAX_DEMO_USD, cappedDemoUsd, readBody, sendJson, type RouteCtx } from './shared.js'
 
 /** Parse a caller-supplied ERC-8183 jobId (string or number) into a non-negative bigint,

@@ -7,7 +7,7 @@ import { CHAIN_SETTLEMENT_PAUSED, type Chain, type ChainId } from './chains.ts'
 
 /**
  * Where our checks are paid through somebody else's payment service, so the registry declares no
- * settlement token of ours: on Celo its own facilitator settles in USDC (mcp/src/celo-x402.ts).
+ * settlement token of ours: on Celo its own facilitator settles in USDC (mcp/src/payments/celo-x402.ts).
  */
 const PAID_THROUGH_THEIRS: Partial<Record<ChainId, string>> = { celo: 'USDC' }
 

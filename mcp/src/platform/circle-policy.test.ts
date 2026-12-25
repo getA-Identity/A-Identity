@@ -25,10 +25,10 @@ import { state, MAX_FORMER_PROVEN_WALLETS } from './core.js'
 import { startKyaChallenge, verifyKya } from './kya.js'
 import { recordAuditOutcome } from './guardrail.js'
 import { capAudits, MAX_AUDITS_PER_AGENT } from '../policy/index.js'
-import type { ContractSignatureCheck } from '../erc1271.js'
+import type { ContractSignatureCheck } from '../identity/erc1271.js'
 import { adverseRecordFrom } from '../asp/risk.js'
 import { handlePublicRoutes } from '../http/public-routes.js'
-import type { Task } from '../marketplace.js'
+import type { Task } from '../marketplace/marketplace.js'
 
 /**
  * The owner-attested Circle policy.

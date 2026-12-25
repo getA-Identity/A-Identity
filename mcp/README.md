@@ -52,7 +52,7 @@ exposes the read-only set and nothing that can move money.
 | `get_arc_status`    | -                                       | live Arc testnet chainId + latest block (Arc Mainnet evidence: `GET /api/proof/arc`) |
 | `get_circle_status` | -                                       | Circle platform link state (real ping with a key)   |
 | `list_capabilities` | -                                       | the A-Identity protocol surface                     |
-| `merchant_check`    | merchant agent id or URL                | commerce verdict before a checkout (`src/commerce.ts`) |
+| `merchant_check`    | merchant agent id or URL                | commerce verdict before a checkout (`src/marketplace/commerce.ts`) |
 
 ### Marketplace group (registered when the HTTP entry injects marketplace hooks)
 
@@ -83,9 +83,9 @@ exposes the read-only set and nothing that can move money.
 | `verify_then_pay`         | vault, payee, amount; optional `payment` | the challenge, then the verdict and the exact call to send. Never signs |
 | `verify_then_pay_receipt` | flow id + transaction hash  | the flow, closed only on what the receipt proves |
 
-Identity reads go through a swappable `IdentityProvider` (`src/erc8004.ts`) - the ERC-8004
+Identity reads go through a swappable `IdentityProvider` (`src/identity/erc8004.ts`) - the ERC-8004
 IdentityRegistry is read live on every chain in the registry that carries one. Reputation is the pure, unit-tested `computeAgentReputation`
-(`src/reputation.ts`) - the same function `platform.ts` uses in production.
+(`src/identity/reputation.ts`) - the same function `platform.ts` uses in production.
 
 ## REST surface (the write side)
 
@@ -97,13 +97,22 @@ Gateway / CCTP rails. Writes are env-gated behind `ARC_SIGNER_KEY` (and, for Cir
 
 ## Module map
 
-`src/` is deliberately flat for the small modules; the two big domains live in their own
-directories. Entry points and `storage.ts` must stay at the top level: their `dist/` paths are
+Modules are grouped by domain, one directory each. Entry points (`index.ts`, `http.ts`,
+`asp-gateway.ts`, `server.ts`), the `platform.ts` barrel and `storage.ts` must stay at the top level: their `dist/` paths are
 pinned by npm scripts, CI, Render, and `storage.ts` resolves `mcp/data/` relative to itself
 (unless `A_IDENTITY_DATA_DIR` names another folder).
 
 Directories:
 
+- `src/arc/` - Arc: contract calls, owner-held vaults, the season report, the vault sweep.
+- `src/circle/` - Circle products: Gateway, Nanopayments, CCTP, App Kit, agent wallets.
+- `src/stellar/` - the decisions behind the Stellar vault and passkey endpoints.
+- `src/identity/` - ERC-8004, KYA and validation, wallet proofs, reputation, Web Bot Auth.
+- `src/marketplace/` - listings, discovery and hiring, feedback.
+- `src/payments/` - the first x402 rail, the Celo rail, the settlement network list. The newer
+  rails keep their own `src/x402-*` directories.
+- `src/lib/` - small helpers with no domain of their own.
+- `src/repo-checks/` - tests that hold the frontend, docs and published files to the backend.
 - `src/platform/` - the write-side domain, split by concern behind the `src/platform.ts`
   re-export barrel. `core.ts` (L1) owns the state singleton, persistence, and shared helpers;
   above it sit `kya`, `vault`, `reputation`, `instructions` (L2), `permissions` (L3),
@@ -184,7 +193,7 @@ Directories:
   signs an authorization ENTRY, so there is no per-token domain to prove, and settled means
   we read the transfer event ourselves and match it to the buyer's authorization nonce. Ships
   its own facilitator; OpenZeppelin Channels is available as a fallback broadcaster.
-- `src/stellar-passkey.ts` - every decision the passkey-vault endpoints make, pure and with
+- `src/stellar/stellar-passkey.ts` - every decision the passkey-vault endpoints make, pure and with
   no network and no Stellar SDK in scope: which network may be served at all (testnet by
   name, pubnet refused by name), which host functions the fee-sponsoring relay may forward,
   which authorization entries may ride along with them, how a KYA verdict maps onto a binary
@@ -263,7 +272,7 @@ deploy hash to `POST /api/arc/vaults` once the agent key has an end date, from t
 vault's own page, and a vault that passes every check is stored and counted by `GET /api/arc/season`
 with its owner not identified. A browser that never saw the deploy holds no hash, so its page only says
 what the list says, and that the server is looking for it only while `GET /api/arc/vaults` says so. The server also looks for countable vaults on the chain by itself
-(`src/arc-vault-sweep.ts`): setting the agent key's end date logs `SessionKeyExpirySet`, it finds the
+(`src/arc/arc-vault-sweep.ts`): setting the agent key's end date logs `SessionKeyExpirySet`, it finds the
 deploy hash from the chain alone, and it calls the route's own `admitVaultDeploy`, so nothing is decided
 there and a vault from any browser can count. It reads a capped number of blocks every 5 minutes from a
 fixed start block, and `GET /api/arc/vaults` says what it last did under `sweep`. `ARC_VAULT_SWEEP=off`
@@ -274,15 +283,15 @@ should not run that for any caller.
 admits nothing, and answers unavailable, until at least one of our EVM key env vars is set and all of them are readable.
 That does not compare a key set only somewhere else: `admission.keysNotCompared` names every key the
 server holds neither the key nor a committed address for, and a vault owned by one of those is not
-caught. Listing its public address in `OUR_KEY_PUBLIC_ADDRESSES` (`src/arc-owner-vault.ts`) closes it,
+caught. Listing its public address in `OUR_KEY_PUBLIC_ADDRESSES` (`src/arc/arc-owner-vault.ts`) closes it,
 including for a row already stored.
 
-`ARC_OWNER_HELD_VAULTS` in `src/arc-season.ts` is the hand-committed list beside that, for an entry
+`ARC_OWNER_HELD_VAULTS` in `src/arc/arc-season.ts` is the hand-committed list beside that, for an entry
 that can say whose wallet it is, and `scripts/arc-owner-vault-check.mjs` admits to it. It is
 read-only: it signs and sends nothing. It reads the receipt from every registry RPC host (a null
 from one host is not an answer), compares the deploy with the `AgentSpendPolicy` artifact, reads the
 vault's getters, and prints the entry to paste, or `REFUSED` with every reason. Script and route run
-the same reads (`src/arc-owner-vault-live.ts`) and the same rules (`src/arc-owner-vault.ts`),
+the same reads (`src/arc/arc-owner-vault-live.ts`) and the same rules (`src/arc/arc-owner-vault.ts`),
 unit-tested. To count a vault the page could not post for, post its hash to the route.
 
 ```bash
@@ -343,7 +352,7 @@ check failed, 2 usage.
 
 `scripts/arc-vtp-runner.mjs` runs verify-then-pay flows through the launch-day vault: each one a
 settled Gateway check followed by a vault payment or a refusal. Milestone 1 needs 100. The rules
-live in `src/arc-vtp-run.ts`, unit-tested with fakes. Status: it finished Milestone 1's 100 flows on Arc Mainnet on
+live in `src/arc/arc-vtp-run.ts`, unit-tested with fakes. Status: it finished Milestone 1's 100 flows on Arc Mainnet on
 2026-11-02: 25 DENY and 75 ALLOW, all through the launch-day vault A-Identity deployed (retired on 2026-11-11, not
 ours any more), to payees that were ours when the flows ran: the 75 ALLOW flows paid our own agents, and the 25 DENY
 flows named the operating wallet of the time, an address A-Identity has since retired.
@@ -407,7 +416,7 @@ stopped, 2 usage.
   log is named. Two machines are not covered by it. A crash leaves it held, and the message says
   what to read before deleting it.
 - This script itself is tested by spawning it with every network faked
-  (`src/arc-vtp-runner.test.ts`), and the route's real answers are fed to the built SDK
+  (`src/arc/arc-vtp-runner.test.ts`), and the route's real answers are fed to the built SDK
   (`src/verify-then-pay/sdk-contract.test.ts`). `npm test` builds trust-guard first for both.
 - The SDK compares the verdict's `agentId` and `txContext` with its own inputs, so the route has to
   be deployed with those fields before a run: against an older server an ALLOW comes out as

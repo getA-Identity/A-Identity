@@ -8,7 +8,7 @@ import {
   __setSettlementForTests, approveInstruction, createInstruction, executeInstruction, rejectInstruction, sessionKeyBound, UNCONFIRMED_REJECT_AFTER_MS,
   DIRECT_RAIL_MAX_PAYMENT_USD, DIRECT_RAIL_DAILY_PER_OWNER_USD, DIRECT_RAIL_DAILY_USD,
 } from './instructions.js'
-import { circlePay, circleTransferStatus } from '../circle-agent.js'
+import { circlePay, circleTransferStatus } from '../circle/circle-agent.js'
 import { createEvmAdapter } from '../chains/evm/adapter.js'
 import { ARC_CHAIN } from '../chains/registry.js'
 import { flushStateDurably } from '../storage.js'

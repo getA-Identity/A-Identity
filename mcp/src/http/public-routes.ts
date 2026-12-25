@@ -8,21 +8,21 @@ import { CHAIN_CONFIG } from '../data.js'
 import { SURFACES } from '../policy/index.js'
 import { publicCallers } from '../callers/registry.js'
 import { buildStamp } from './build-stamp.js'
-import { createIdentityProvider } from '../erc8004.js'
-import { getArcStatus } from '../arc.js'
-import { getCircleStatus } from '../circle.js'
+import { createIdentityProvider } from '../identity/erc8004.js'
+import { getArcStatus } from '../arc/arc.js'
+import { getCircleStatus } from '../circle/circle.js'
 import { oauthEnabled, protectedResourceMetadata } from '../auth/oauth.js'
 import { reputationForQuery } from '../platform.js'
-import { addressInQuery, readReputationAnswer } from '../agent-query.js'
-import { merchantCheck } from '../commerce.js'
+import { addressInQuery, readReputationAnswer } from '../identity/agent-query.js'
+import { merchantCheck } from '../marketplace/commerce.js'
 import {
   x402PayTo, paymentRequirements, verifyPayment, premiumResource,
   issueX402Nonce, x402NonceValid, consumeX402Nonce, verifyPayerBinding,
-} from '../x402.js'
-import { nanoPaymentRequirements, settleNano, nanoResource } from '../nanopay.js'
+} from '../payments/x402.js'
+import { nanoPaymentRequirements, settleNano, nanoResource } from '../circle/nanopay.js'
 import { readBody, sendJson, type RouteCtx } from './shared.js'
-import { handleFeedback, visitorMarker } from '../feedback.js'
-import { clientIpFromXff } from '../client-ip.js'
+import { handleFeedback, visitorMarker } from '../marketplace/feedback.js'
+import { clientIpFromXff } from '../lib/client-ip.js'
 
 /** A free read does not wait on a slow RPC: past this, it is a read that did not finish, not a finding. */
 function withinSeconds<T>(p: Promise<T | null>, seconds: number): Promise<T | null> {

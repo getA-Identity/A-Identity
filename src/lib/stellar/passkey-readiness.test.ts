@@ -16,7 +16,7 @@ import {
   realMoneyHeld,
 } from './passkey-readiness.ts'
 
-/** The five parts the service lists (ReadinessStepId in mcp/src/stellar-passkey.ts). */
+/** The five parts the service lists (ReadinessStepId in mcp/src/stellar/stellar-passkey.ts). */
 const IDS = ['relayKey', 'operatorKey', 'accountCodeCurrent', 'verifierReachable', 'budgetStorePersistent']
 const step = (id: string, ready: boolean) => ({ id, label: id, ready, note: `the service's sentence for ${id}` })
 const answer = (ready: Record<string, boolean>) => ({

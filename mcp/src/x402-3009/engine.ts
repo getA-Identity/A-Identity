@@ -67,7 +67,7 @@ import {
   type X402SettlementUpdate,
 } from '../storage.js'
 import { provenDomainCached, type ProvenDomain, type DomainDeps } from './domain.js'
-import { jsonText } from '../json-text.js'
+import { jsonText } from '../lib/json-text.js'
 
 type Hex = `0x${string}`
 

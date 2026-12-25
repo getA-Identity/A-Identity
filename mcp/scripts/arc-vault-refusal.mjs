@@ -8,7 +8,7 @@
  * Why it needs its own script: every earlier refusal on this vault was a simulation. A
  * wallet client estimates gas before it sends, the estimate runs the call, the call
  * reverts, and nothing is broadcast; that is why the launch-day 0.50 USDC refusal has no
- * hash (mcp/src/arc-season.ts says so). With the gas limit passed explicitly the node takes
+ * hash (mcp/src/arc/arc-season.ts says so). With the gas limit passed explicitly the node takes
  * the transaction and the contract refuses it on chain.
  *
  * DRY RUN (the default) signs nothing and sends nothing. It reads the vault at one block
@@ -177,7 +177,7 @@ try {
   ;({ resolveRpcUrls } = await import('../dist/chains/evm/client.js'))
   ;({ txUrl, addressUrl } = await import('../dist/chains/explorer.js'))
   ;({ AgentSpendPolicyAbi } = await import('../dist/contracts/AgentSpendPolicy.js'))
-  ;({ ARC_SEASON_CHAIN, ARC_REFUSALS } = await import('../dist/arc-season.js'))
+  ;({ ARC_SEASON_CHAIN, ARC_REFUSALS } = await import('../dist/arc/arc-season.js'))
 } catch (e) {
   die(`could not load mcp/dist (${e?.message ?? e}). Run: cd mcp && npm run build`)
 }
@@ -315,7 +315,7 @@ const describeReceipt = (x) => {
 
 // --- 1. hosts and the chain id each one answers ---
 console.log(`arc-vault-refusal: ${EXECUTE ? 'EXECUTE, one transaction once every check below passes' : 'DRY RUN, nothing is signed or sent'}`)
-console.log(`Chain     ${chain.name} (${chain.caip2}), the chain mcp/src/arc-season.ts reports on`)
+console.log(`Chain     ${chain.name} (${chain.caip2}), the chain mcp/src/arc/arc-season.ts reports on`)
 const verified = new Set()
 const wrongChain = new Set()
 for (const [i, url] of HOSTS.entries()) {
@@ -829,7 +829,7 @@ const note =
     : `The receipt carries ${receipt.logs.length} log(s), which a reverted transaction should not. `) +
   'Sent by mcp/scripts/arc-vault-refusal.mjs.'
 
-console.log('\nARC_REFUSALS entry for mcp/src/arc-season.ts, ready to paste:')
+console.log('\nARC_REFUSALS entry for mcp/src/arc/arc-season.ts, ready to paste:')
 console.log('  {')
 console.log("    kind: 'vault-policy-on-chain',")
 console.log(`    txHash: ${tsString(hash)},`)

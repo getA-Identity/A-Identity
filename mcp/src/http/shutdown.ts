@@ -37,7 +37,7 @@
 import type http from 'node:http'
 import net from 'node:net'
 import type { FlushOutcome } from '../storage.js'
-import { heldWorkCount, heldWorkSettled } from '../held-work.js'
+import { heldWorkCount, heldWorkSettled } from '../lib/held-work.js'
 
 /** How long the requests in flight, and the connections they are on, may take to finish after SIGTERM. */
 export const IN_FLIGHT_WAIT_MS = 20_000

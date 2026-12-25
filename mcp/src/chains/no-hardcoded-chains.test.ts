@@ -35,8 +35,8 @@ const ALLOWED: Record<string, string> = {
   // Celo arrived through the first-party facilitator rather than the generic adapter, so
   // its constants live with the rail that uses them. Worth folding into the registry the
   // next time that rail is touched; not worth a payment-path change on its own.
-  'celo-x402.ts': 'first-party Celo rail, wired before the generic adapter covered it',
-  'gateway.ts': 'Circle Gateway mints on Base Sepolia specifically; the explorer link is about that demo hop, not a chain we settle on',
+  'payments/celo-x402.ts': 'first-party Celo rail, wired before the generic adapter covered it',
+  'circle/gateway.ts': 'Circle Gateway mints on Base Sepolia specifically; the explorer link is about that demo hop, not a chain we settle on',
 }
 
 function tsFiles(dir: string): string[] {
@@ -133,8 +133,7 @@ test('no module outside chains/ hardcodes any chain constant from the registry',
 
   for (const file of tsFiles(SRC)) {
     const name = file.slice(SRC.length)
-    const base = name.includes('/') ? name.slice(name.lastIndexOf('/') + 1) : name
-    if (ALLOWED[base]) continue
+    if (ALLOWED[name]) continue
     const code = codeOnly(readFileSync(file, 'utf8'))
     for (const { pattern, what } of FORBIDDEN) {
       pattern.lastIndex = 0
@@ -154,8 +153,8 @@ test('no module outside chains/ hardcodes any chain constant from the registry',
 test('the allowlist only names files that still exist', () => {
   // A stale exception is worse than none: it silently exempts a file that may have been
   // rewritten since the exception was justified.
-  const present = new Set(tsFiles(SRC).map((f) => f.slice(f.lastIndexOf('/') + 1)))
-  for (const base of Object.keys(ALLOWED)) {
-    assert.ok(present.has(base), `allowlist names ${base}, which no longer exists`)
+  const present = new Set(tsFiles(SRC).map((f) => f.slice(SRC.length)))
+  for (const name of Object.keys(ALLOWED)) {
+    assert.ok(present.has(name), `allowlist names ${name}, which no longer exists`)
   }
 })

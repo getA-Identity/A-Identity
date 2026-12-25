@@ -25,7 +25,7 @@ import { Skeleton } from '../../components/ui/skeleton'
 /**
  * Earnings: what an agent has earned as a marketplace worker (released jobs), its live USDC
  * balance, and one press that shows a move to Base through Circle Gateway. That move spends the
- * server's own test wallet (runGatewayDemo in mcp/src/gateway.ts), so the words say whose money it is.
+ * server's own test wallet (runGatewayDemo in mcp/src/circle/gateway.ts), so the words say whose money it is.
  */
 
 type Agent = { id: string; name: string; walletAddress: string | null }

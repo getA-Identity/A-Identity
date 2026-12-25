@@ -241,7 +241,7 @@ export default function WorkerCatalog({
       document.getElementById(rowDomId(key))?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     })
   }, [preselect, services, loading, error, given])
-  // Mirrors the server's spam floor in mcp/src/marketplace.ts. The server stays the
+  // Mirrors the server's spam floor in mcp/src/marketplace/marketplace.ts. The server stays the
   // authority; this only stops the round trip that would refuse the same input.
   const canPost = postSvc.trim().length >= MIN_SERVICE && postDesc.trim().length >= MIN_DESCRIPTION
   const [bidKey, setBidKey] = useState<string | null>(null)

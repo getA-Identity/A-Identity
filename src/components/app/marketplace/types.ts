@@ -27,7 +27,7 @@ export type MarketAgent = {
   /**
    * Every network the agent is really registered on, identity chain first, as registry
    * chain slugs. The backend rolls it up from the agent's identity chain plus the chains
-   * we have deployed its spend vaults on (see agentChainIds in mcp/src/marketplace.ts),
+   * we have deployed its spend vaults on (see agentChainIds in mcp/src/marketplace/marketplace.ts),
    * so it is never padded with a chain we merely support.
    *
    * Optional so a payload that has not started sending it degrades to the single `chain`

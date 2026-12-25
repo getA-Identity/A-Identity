@@ -23,7 +23,7 @@ import {
 } from './circle-policy.js'
 import { buildAuditEntry } from '../policy/index.js'
 import { flushStateDurably } from '../storage.js'
-import { MAX_JSON_DEPTH } from '../json-text.js'
+import { MAX_JSON_DEPTH } from '../lib/json-text.js'
 
 const OWNER = 'owner@stored-input.test'
 const WALLET = `0x${'a1'.repeat(20)}`

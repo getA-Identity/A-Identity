@@ -18,7 +18,7 @@
  * Either way exactly one line is logged, naming the method and the path without its query.
  */
 import type http from 'node:http'
-import { jsonText } from '../json-text.js'
+import { jsonText } from '../lib/json-text.js'
 import type { FlushOutcome } from '../storage.js'
 
 export type RequestHandler = (req: http.IncomingMessage, res: http.ServerResponse) => Promise<void> | void

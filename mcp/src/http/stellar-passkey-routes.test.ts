@@ -12,8 +12,8 @@ import { PASSKEY_SET_POLICY } from '../chains/stellar/fixtures/tx-evidence-fixtu
 import { inspectRelayPayload } from '../chains/stellar/relay.js'
 import type { ContractCode, FeePayerRead, SmartAccountReader, SmartAccountRules } from '../chains/stellar/smart-account.js'
 import { __resetPlatformStateForTests } from '../platform.js'
-import { createDeployBudget, createRelayBudget, createSeedBudget, passkeyCaps, type PasskeyRelayLimits } from '../stellar-passkey.js'
-import { createBudgetPersistence } from '../stellar-passkey-budgets.js'
+import { createDeployBudget, createRelayBudget, createSeedBudget, passkeyCaps, type PasskeyRelayLimits } from '../stellar/stellar-passkey.js'
+import { createBudgetPersistence } from '../stellar/stellar-passkey-budgets.js'
 import { handleStellarPasskeyRoutes, type PasskeyAdapter, type PasskeyRouteDeps } from './stellar-passkey-routes.js'
 import type { RouteCtx } from './shared.js'
 

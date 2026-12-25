@@ -8,7 +8,7 @@
  *
  * Run:  node --env-file=.env scripts/test-dogfood.mjs   (needs a funded ARC_SIGNER_KEY)
  */
-import { runTrustOracleDogfood } from '../dist/trust-oracle.js'
+import { runTrustOracleDogfood } from '../dist/arc/trust-oracle.js'
 import { privateKeyToAccount } from 'viem/accounts'
 
 const signer = privateKeyToAccount(process.env.ARC_SIGNER_KEY).address

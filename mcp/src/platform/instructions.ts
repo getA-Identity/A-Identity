@@ -8,11 +8,11 @@ import {
   AGENT_NAME_MAX,
   type Permissions, type Instruction, type InstructionType, type PlatformAgent,
 } from './core.js'
-import { policyPay, policyOwnerPay, payUsdcWithMemoOnchain, payUsdcBatchOnchain, memoReasonJson, readPolicyVault } from '../arc-contracts.js'
-import type { MemoInput } from '../arc-contracts.js'
+import { policyPay, policyOwnerPay, payUsdcWithMemoOnchain, payUsdcBatchOnchain, memoReasonJson, readPolicyVault } from '../arc/arc-contracts.js'
+import type { MemoInput } from '../arc/arc-contracts.js'
 import { randomUUID } from 'node:crypto'
-import { circlePay, circleTransferStatus, type CirclePayPending } from '../circle-agent.js'
-import { buyerAddress } from '../nanopay.js'
+import { circlePay, circleTransferStatus, type CirclePayPending } from '../circle/circle-agent.js'
+import { buyerAddress } from '../circle/nanopay.js'
 import { vaultChainFor, vaultReceiptStatus, isEvmVault, payFromVault, readVaultPolicy } from './vault-adapter.js'
 import { isAccountId, type BroadcastHooks, type Unconfirmed } from '../chains/index.js'
 

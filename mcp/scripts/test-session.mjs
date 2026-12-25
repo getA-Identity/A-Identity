@@ -12,7 +12,7 @@
 import {
   deployPolicyVault, payUsdcOnchain, policyPay, policySetSessionExpiry,
   readPolicyVault, policyWithdraw,
-} from '../dist/arc-contracts.js'
+} from '../dist/arc/arc-contracts.js'
 import { privateKeyToAccount } from 'viem/accounts'
 
 const signer = privateKeyToAccount(process.env.ARC_SIGNER_KEY).address

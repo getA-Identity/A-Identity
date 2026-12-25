@@ -3,7 +3,7 @@
  * The Milestone 1 flow runner: verify-then-pay flows through the launch-day vault on Arc
  * Mainnet, each a settled Gateway check followed by a vault payment or a refusal. Milestone 1
  * needs 100 of them. The rules (the plan, the budget across runs, what counts, what stops) live
- * in src/arc-vtp-run.ts, unit-tested with fakes; this file reads the world and hands it over.
+ * in src/arc/arc-vtp-run.ts, unit-tested with fakes; this file reads the world and hands it over.
  *
  * PREPARED BY DEFAULT. It reads the vault, the operator's gas and Gateway balance, the check
  * price, the gas price and each payee's free reads, then prints the plan with the upper bound of
@@ -175,7 +175,7 @@ try {
   process.exit(1)
 }
 try {
-  ;[registry, retired, rpc, rules] = await Promise.all([import('../dist/chains/registry.js'), import('../dist/chains/retired.js'), import('../dist/chains/evm/client.js'), import('../dist/arc-vtp-run.js')])
+  ;[registry, retired, rpc, rules] = await Promise.all([import('../dist/chains/registry.js'), import('../dist/chains/retired.js'), import('../dist/chains/evm/client.js'), import('../dist/arc/arc-vtp-run.js')])
 } catch (e) {
   console.error(`error: mcp/dist is not built (${e.message}). Run: cd mcp && npm run build`)
   process.exit(1)

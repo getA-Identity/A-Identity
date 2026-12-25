@@ -55,7 +55,7 @@ import {
   type VaultReadBody,
   type VaultRole,
   type VaultStateProblem,
-} from '../stellar-vault.js'
+} from '../stellar/stellar-vault.js'
 import { readBody, sendJson, type RouteCtx } from './shared.js'
 
 /** The adapter surface this group uses, so a test can stand in for it without a ledger. */

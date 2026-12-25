@@ -6,7 +6,7 @@
  * address is done the way every Algorand wallet can: the wallet signs a zero-value payment
  * from the address to itself whose note is the message. It is never broadcast; the backend
  * verifies the signature over the transaction bytes and refuses anything that could move
- * value (see mcp/src/wallet-proof.ts). Building that transaction needs the network's
+ * value (see mcp/src/identity/wallet-proof.ts). Building that transaction needs the network's
  * current parameters, which come from the registry's algod endpoint.
  */
 import type { Transaction } from 'algosdk'

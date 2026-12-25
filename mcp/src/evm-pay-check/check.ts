@@ -35,7 +35,7 @@ import { knownCompromised, shortAddress } from '../chains/retired.js'
 import { EIP3009_ABI } from '../chains/evm/abis.js'
 import { evmPublicClient } from '../chains/evm/client.js'
 import { provenDomainCached, type DomainResult, type TokenReader } from '../x402-3009/domain.js'
-import { jsonText, parseJsonBounded } from '../json-text.js'
+import { jsonText, parseJsonBounded } from '../lib/json-text.js'
 import { safeHttpsGet, type Fetched, type Refused } from './safe-get.js'
 
 export type Verdict = 'safe' | 'careful' | 'dont_pay' | 'unknown'

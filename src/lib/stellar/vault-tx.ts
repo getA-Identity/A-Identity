@@ -37,7 +37,7 @@ import {
 import type { StellarVaultBuild } from './vault-builds.generated'
 
 /** The build a NEW vault may never be created from, by release label. Mirrors
- *  RETIRED_FOR_NEW_VAULTS in mcp/src/stellar-vault.ts; a test holds the two together. */
+ *  RETIRED_FOR_NEW_VAULTS in mcp/src/stellar/stellar-vault.ts; a test holds the two together. */
 export const RETIRED_VAULT_VERSIONS: readonly string[] = ['v0.1.0']
 
 /** The classic base fee offered per operation, in stroops. The resource fee the simulation

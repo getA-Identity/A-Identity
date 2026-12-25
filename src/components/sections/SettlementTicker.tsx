@@ -20,7 +20,7 @@ import { Button } from '../ui/button'
 // origin because it is the service's own document, not ours.
 const PROOF_PAGE = 'https://a-identity-asp.onrender.com/proof'
 
-/** How many rows the closed list holds. mcp/src/frontend-stats.test.ts compares it with the ledger. */
+/** How many rows the closed list holds. mcp/src/repo-checks/frontend-stats.test.ts compares it with the ledger. */
 const TOTAL = 120
 
 type Settlement = { round: number; tool: string; amountUsd: number; txHash: string; txUrl: string }

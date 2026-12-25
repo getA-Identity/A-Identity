@@ -2,7 +2,7 @@
 /**
  * The Celo pay check in a browser, against the live rail: /check/celo on a local build (or any
  * base URL), with a wallet held in this process answering the page the way an extension does.
- * The checks in mcp/src/frontend-celo-check.test.ts drive the page's rules with a fake wallet;
+ * The checks in mcp/src/repo-checks/frontend-celo-check.test.ts drive the page's rules with a fake wallet;
  * this drives the page itself, in a browser, the way a team we send the link to does.
  *
  * The wallet announces itself over EIP-6963, starts on another chain with Celo unknown, adds

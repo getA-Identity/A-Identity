@@ -16,7 +16,7 @@ import {
   type PlatformAgent,
   type Service,
 } from './platform.js'
-import type { Task, TaskStatus } from './marketplace.js'
+import type { Task, TaskStatus } from './marketplace/marketplace.js'
 import { CHAINS } from './chains/index.js'
 import { SETTLEMENTS } from './asp/settlements.js'
 

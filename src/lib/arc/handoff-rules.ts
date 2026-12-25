@@ -3,7 +3,7 @@
  * to sign a transfer of real money from a link, so each rule here answers one way that goes wrong.
  *
  * Type-only imports plus vault-rules.ts and pending.ts (which import nothing at runtime), named with
- * their .ts extension, on purpose: mcp/src/frontend-arc-handoff.test.ts loads this file straight from
+ * their .ts extension, on purpose: mcp/src/repo-checks/frontend-arc-handoff.test.ts loads this file straight from
  * src/ through Node's type stripping and tests what each rule RETURNS.
  *
  * PHISHING. A check costs 0.005 USDC and may name any vault, so a stranger can open a flow on someone

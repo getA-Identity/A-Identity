@@ -8,7 +8,7 @@
  *
  * Run:  node --env-file=.env scripts/test-refund.mjs   (needs a funded ARC_SIGNER_KEY)
  */
-import { runEscrowJobDemo, readJobOnchain } from '../dist/arc-contracts.js'
+import { runEscrowJobDemo, readJobOnchain } from '../dist/arc/arc-contracts.js'
 import { privateKeyToAccount } from 'viem/accounts'
 
 const signer = privateKeyToAccount(process.env.ARC_SIGNER_KEY).address

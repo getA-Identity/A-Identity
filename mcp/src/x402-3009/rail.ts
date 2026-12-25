@@ -29,8 +29,8 @@ import { isRetired, retiredPayToRefusal, retiredPublic } from '../chains/retired
 import { verifyAgent, reputationScore, riskCheck, agentPassport, type TxContext } from '../asp/tools.js'
 import { loadX402Settlements, X402_SETTLEMENTS_CAP, type X402SettlementRecord } from '../storage.js'
 import { provenDomainCached } from './domain.js'
-import { parseJsonBounded } from '../json-text.js'
-import { holdWork } from '../held-work.js'
+import { parseJsonBounded } from '../lib/json-text.js'
+import { holdWork } from '../lib/held-work.js'
 import { markSettlementServed, reconcileAmbiguousSettlements, releaseSettlementClaim, settlePayment, type Limits, type Requirements, type EngineDeps, type SettleSuccess } from './engine.js'
 
 type Hex = `0x${string}`

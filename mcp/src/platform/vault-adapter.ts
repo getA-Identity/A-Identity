@@ -167,7 +167,7 @@ export async function readVaultPolicy(agent: PlatformAgent, vault: string): Prom
   if (!chain) return null
   if (hasNoVaultPort(chain)) return null
   if (chain.ecosystem === 'evm') {
-    const { readPolicyVault } = await import('../arc-contracts.js')
+    const { readPolicyVault } = await import('../arc/arc-contracts.js')
     const v = await readPolicyVault(vault)
     return {
       dailyCapUsd: v.dailyCapUsd,
@@ -214,7 +214,7 @@ export async function writeVaultPolicy(
   if (!chain) return { ok: false, reason: `Unknown vault chain ${agent.vaultChainCaip2}` }
   if (hasNoVaultPort(chain)) return noVaultPortYet(chain)
   if (chain.ecosystem === 'evm') {
-    const { policySetPolicy } = await import('../arc-contracts.js')
+    const { policySetPolicy } = await import('../arc/arc-contracts.js')
     const r = await policySetPolicy(vault, want)
     return r.executed ? { ok: true, txHash: r.txHash } : { ok: false, reason: r.reason }
   }
@@ -229,7 +229,7 @@ export async function writeVaultFrozen(agent: PlatformAgent, vault: string, froz
   if (!chain) return { ok: false, reason: `Unknown vault chain ${agent.vaultChainCaip2}` }
   if (hasNoVaultPort(chain)) return noVaultPortYet(chain)
   if (chain.ecosystem === 'evm') {
-    const { policySetFrozen } = await import('../arc-contracts.js')
+    const { policySetFrozen } = await import('../arc/arc-contracts.js')
     const r = await policySetFrozen(vault, frozen)
     return r.executed ? { ok: true, txHash: r.txHash } : { ok: false, reason: r.reason }
   }
@@ -247,7 +247,7 @@ export async function writeVaultAllowed(
   if (!chain) return { ok: false, reason: `Unknown vault chain ${agent.vaultChainCaip2}` }
   if (hasNoVaultPort(chain)) return noVaultPortYet(chain)
   if (chain.ecosystem === 'evm') {
-    const { policySetAllowed } = await import('../arc-contracts.js')
+    const { policySetAllowed } = await import('../arc/arc-contracts.js')
     const r = await policySetAllowed(vault, payee, allowed)
     return r.executed ? { ok: true, txHash: r.txHash } : { ok: false, reason: r.reason }
   }
@@ -283,7 +283,7 @@ export async function writeVaultSessionExpiry(
   const expiry = Math.floor(expiryUnix)
   if (!(expiry >= 1)) return { ok: false, reason: 'An expiry of 0 means the agent key never expires, so it is not written. To revoke, ask for a revoke.' }
   if (chain.ecosystem === 'evm') {
-    const { policySetSessionExpiry } = await import('../arc-contracts.js')
+    const { policySetSessionExpiry } = await import('../arc/arc-contracts.js')
     const r = await policySetSessionExpiry(vault, expiry)
     // Deliberately NOT flagged ownerGated on a missing key: on this chain the caller
     // distinguishes "the contract said NotOwner" from "no key at all" by the reason, and
@@ -336,7 +336,7 @@ export async function payFromVault(
     return { executed: false, reverted: true, reason: no.ok ? '' : no.reason }
   }
   if (chain.ecosystem === 'evm') {
-    const { policyPay, policyOwnerPay } = await import('../arc-contracts.js')
+    const { policyPay, policyOwnerPay } = await import('../arc/arc-contracts.js')
     return byOwner ? policyOwnerPay(vault, to, amountUsd, undefined, hooks) : policyPay(vault, to, amountUsd, undefined, hooks)
   }
 
@@ -359,7 +359,7 @@ export async function payFromVault(
 export async function vaultReceiptStatus(agent: PlatformAgent | undefined, hash: string, held?: { nonce?: number; from?: string }) {
   const chain = agent?.vaultAddress ? vaultChainFor(agent) : null
   if (chain?.ecosystem === 'stellar') return (await stellar(chain)).receiptStatus(hash)
-  const { receiptStatusOnchain } = await import('../arc-contracts.js')
+  const { receiptStatusOnchain } = await import('../arc/arc-contracts.js')
   return receiptStatusOnchain(hash, undefined, held)
 }
 

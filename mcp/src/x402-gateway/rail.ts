@@ -41,7 +41,7 @@ import {
   type GatewaySettlementRecord,
 } from '../storage.js'
 import { gatewayCalls, provenKind, readBackTransfer, type GatewayDeps, type GatewayRequirements, type ProvenKind } from './facilitator.js'
-import { amountText, parseJsonBounded } from '../json-text.js'
+import { amountText, parseJsonBounded } from '../lib/json-text.js'
 
 // ── the tools sold ────────────────────────────────────────────────────────────────
 

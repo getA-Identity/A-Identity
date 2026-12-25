@@ -73,7 +73,7 @@ import { feePayerEnvVar, stellarFeePayer, networkPassphrase } from '../chains/st
 import { isAccountId, isContractId } from '../chains/stellar/strkey.js'
 import { stellar8004SaleIdentity } from '../chains/stellar/stellar8004.js'
 import { RAIL_BASE_PRICES_USD, RAIL_TOOLS, RAIL_TOOL_CARDS, type RailToolName } from '../x402-3009/rail.js'
-import { parseJsonBounded } from '../json-text.js'
+import { parseJsonBounded } from '../lib/json-text.js'
 
 export { RAIL_BASE_PRICES_USD, RAIL_TOOL_CARDS, RAIL_TOOLS }
 export type { RailToolName }

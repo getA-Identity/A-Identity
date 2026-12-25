@@ -13,7 +13,7 @@
  * USDC. The registry's Celo id and the rail's own /api/celo/status are what a quote is held
  * against; nothing about the chain or the token is typed here.
  *
- * No runtime imports, on purpose: mcp/src/frontend-celo-check.test.ts loads this file
+ * No runtime imports, on purpose: mcp/src/repo-checks/frontend-celo-check.test.ts loads this file
  * straight from src/ through Node's type stripping and drives purchase() with a fake wallet,
  * so "a wrong network signs nothing" and "a declined signature sends nothing" are things the
  * suite watches happen, not lines it searches for. Nothing here holds a key.

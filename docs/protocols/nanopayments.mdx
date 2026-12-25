@@ -43,7 +43,7 @@ A-Identity ships **both** rails, and says which is which:
 
 | | On-chain x402 | Nanopayments |
 | --- | --- | --- |
-| Where | `mcp/src/x402.ts` | `mcp/src/nanopay.ts` |
+| Where | `mcp/src/payments/x402.ts` | `mcp/src/circle/nanopay.ts` |
 | Settlement | A real USDC transfer per call, verified on-chain | Off-chain EIP-3009 auth, **batched** on-chain by Gateway |
 | Gas | Paid per call (USDC on Arc) | **Zero** for buyer and seller |
 | Proof | An Arc explorer tx hash | A Gateway batch settlement id |

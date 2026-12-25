@@ -40,7 +40,7 @@ import { ALGORAND_SETTLEMENTS_CAP, loadAlgorandSettlements, type AlgorandSettlem
 import { BATCH_MAX_AGENTS, runBatchAudit } from './batch.js'
 import { payCheckPriceUsd, runPayCheck } from '../algorand-check/check.js'
 import { settleAlgorandPayment, type AlgorandRequirements, type AlgorandSettleDeps } from './settle.js'
-import { parseJsonBounded } from '../json-text.js'
+import { parseJsonBounded } from '../lib/json-text.js'
 
 export { RAIL_BASE_PRICES_USD, RAIL_TOOL_CARDS, RAIL_TOOLS }
 export type { RailToolName }

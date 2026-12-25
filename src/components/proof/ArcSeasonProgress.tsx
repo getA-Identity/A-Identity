@@ -4,7 +4,7 @@
  * Circle judges Deliverable 2 on progress against each success metric with current
  * numbers, links to on-chain evidence and usage so far, with external activity counted
  * apart from our own. Everything here arrives from GET /api/arc/season, which the backend
- * counts from the two settlement logs on every request (mcp/src/arc-season.ts). Nothing is
+ * counts from the two settlement logs on every request (mcp/src/arc/arc-season.ts). Nothing is
  * copied into the frontend, so there is no second number to go stale.
  *
  * The cost of that is stated rather than hidden: the prerendered snapshot cannot reach the

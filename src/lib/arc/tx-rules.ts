@@ -3,7 +3,7 @@
  * decided from facts the network modules gather, as pure functions.
  *
  * Type-only imports plus vault-rules.ts (which has none), named with its .ts extension, on
- * purpose: mcp/src/frontend-arc-vault.test.ts loads this file straight from src/ through Node's
+ * purpose: mcp/src/repo-checks/frontend-arc-vault.test.ts loads this file straight from src/ through Node's
  * type stripping and feeds it fake receipts, nonces and read-backs. receipt.ts gathers the facts
  * from every RPC and asks this file what they mean. The rules:
  *

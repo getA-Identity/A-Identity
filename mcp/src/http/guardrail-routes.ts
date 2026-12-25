@@ -11,14 +11,14 @@ import {
   getAgentCirclePolicyPlan, updateAgentPermissions,
 } from '../platform.js'
 import { CHAINS } from '../chains/index.js'
-import { isReadableDocumentUrl, publicFetch } from '../public-fetch.js'
+import { isReadableDocumentUrl, publicFetch } from '../lib/public-fetch.js'
 import { renderBadgeSvg } from '../policy/index.js'
 import {
   parseExplorerAgentUrl, resolveAgentManifestUrl, describeOwnership,
   type ResolvedAgentManifest, type OwnershipNote,
 } from '../chains/explorer-agent-url.js'
-import { BodyTooLargeError, readTextBounded } from '../bounded-body.js'
-import { JsonDepthError, parseJsonBounded } from '../json-text.js'
+import { BodyTooLargeError, readTextBounded } from '../lib/bounded-body.js'
+import { JsonDepthError, parseJsonBounded } from '../lib/json-text.js'
 import { denyRead, errStatus, readBody, sendJson, validAmount, type RouteCtx } from './shared.js'
 
 /**

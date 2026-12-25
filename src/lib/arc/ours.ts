@@ -4,7 +4,7 @@
  * whatever the backend has listed since, when it has answered. Is this key retired? Asked of the
  * same build: an address A-Identity retired as compromised is never ours, whatever any list says.
  *
- * Runtime imports only with their .ts extension, so mcp/src/frontend-arc-vault.test.ts can load
+ * Runtime imports only with their .ts extension, so mcp/src/repo-checks/frontend-arc-vault.test.ts can load
  * this straight from src/.
  */
 import { getAddress, isAddress } from 'viem'

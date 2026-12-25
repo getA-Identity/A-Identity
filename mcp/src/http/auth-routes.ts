@@ -6,8 +6,8 @@
 import { randomBytes } from 'node:crypto'
 import { issueToken, isVerified } from '../auth/session.js'
 import { magicEnabled, sendMagicLink, verifyMagicToken } from '../auth/magic.js'
-import { EMAIL_MAX } from '../feedback.js'
-import { normalizeWalletAddress, shortAddress, signInMessage, verifyWalletProof, walletEcosystemOf, type WalletEcosystem } from '../wallet-proof.js'
+import { EMAIL_MAX } from '../marketplace/feedback.js'
+import { normalizeWalletAddress, shortAddress, signInMessage, verifyWalletProof, walletEcosystemOf, type WalletEcosystem } from '../identity/wallet-proof.js'
 import { clearSessionCookie, readBody, sendJson, sessionCookie, stringFields, type RouteCtx } from './shared.js'
 
 /**

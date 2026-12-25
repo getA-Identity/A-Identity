@@ -720,7 +720,7 @@ export const READINESS_ITEMS: readonly ReadinessItem[] = [
           },
           {
             label: 'The restart test',
-            href: repoFile('mcp/src/stellar-passkey-budgets.test.ts'),
+            href: repoFile('mcp/src/stellar/stellar-passkey-budgets.test.ts'),
             kind: 'file',
             caption: 'The test "RESTART: what one process counted, the next one starts from". It is source code and support only, not an observed restart.',
           },

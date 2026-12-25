@@ -3,7 +3,7 @@ import { Band, BandHead } from '../site/Band'
 import { Figures } from '../site/Figures'
 
 // Hand-maintained and therefore easy to let rot, so every number here is pinned by
-// mcp/src/frontend-stats.test.ts against the code that produces it. The settlement count is the
+// mcp/src/repo-checks/frontend-stats.test.ts against the code that produces it. The settlement count is the
 // X Layer record alone: Celo's count comes from a live log, so a sum of the two would be a number
 // nothing in the repository could reproduce. All 120 came from our own buyer wallet
 // (mcp/src/asp/proof.ts names it), and the label says so.

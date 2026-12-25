@@ -5,10 +5,10 @@
  */
 import { randomBytes } from 'node:crypto'
 import { state, save, ownsAgent, pushActivity, short, canRememberProvenAddress, rememberProvenAddress, MAX_FORMER_PROVEN_WALLETS, type PlatformAgent } from './core.js'
-import { recordValidationOnchain, readValidation } from '../arc-contracts.js'
+import { recordValidationOnchain, readValidation } from '../arc/arc-contracts.js'
 import { readAgentTokenOwner, type ExplorerAgentLink } from '../chains/explorer-agent-url.js'
 import { getChainById } from '../chains/registry.js'
-import { verifyWalletSignature, type SignatureDeps } from '../erc1271.js'
+import { verifyWalletSignature, type SignatureDeps } from '../identity/erc1271.js'
 
 // ── KYA (Know Your Agent): prove wallet control ──────────────────────────────────
 

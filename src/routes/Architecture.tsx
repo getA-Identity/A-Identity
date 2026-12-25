@@ -36,7 +36,7 @@ const CALL = `POST /tools/risk_check  { "agentId": "0x..." }
 
 200  DENY                KYA revoked, reputation 90 is below 200`
 
-// Pinned by mcp/src/frontend-stats.test.ts. The test count read 163 and the chain count 2
+// Pinned by mcp/src/repo-checks/frontend-stats.test.ts. The test count read 163 and the chain count 2
 // while the registry carried seven identity chains, which is the drift class this page is
 // otherwise about.
 const STATS = [

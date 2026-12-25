@@ -35,7 +35,7 @@ import { PRICES } from '../asp/payment.js'
 import { RAIL_BASE_PRICES_USD } from '../x402-3009/rail.js'
 import { loadGatewaySettlementsResult, persistGatewaySettlement, updateGatewaySettlement, GATEWAY_SETTLEMENTS_CAP, GATEWAY_UNCONFIRMED_CAP, type GatewaySettlementRecord } from '../storage.js'
 import { sendChallenge } from '../http/shared.js'
-import { arcSeasonReport } from '../arc-season.js'
+import { arcSeasonReport } from '../arc/arc-season.js'
 import { RETIRED_COMPROMISED, retiredAddresses } from '../chains/retired.js'
 
 const base = getChainById('base')!

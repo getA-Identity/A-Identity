@@ -95,7 +95,7 @@ A payment is checked in depth - a limit you set is enforced in **three** ways:
    owner's own agent key is its `operator`, and we hold neither key. The live count is on
    `/proof/arc`. Roadmap: hand the
    `operator` role on the server-operated vaults to an agent-held key / Circle programmable wallet.
-3. **Circle Agent Wallet** (`mcp/src/circle-agent.ts`) - a hosted, Developer-Controlled wallet
+3. **Circle Agent Wallet** (`mcp/src/circle/circle-agent.ts`) - a hosted, Developer-Controlled wallet
    whose policy engine screens each transfer at the wallet layer (sanctions / allow-block / freeze).
 
 `executeInstruction` routes a payment **vault → Circle → direct settlement**, each additive with a
@@ -193,23 +193,23 @@ here precisely because none of them is the thesis.
 | **ERC-8004** Identity | Arc testnet `0x8004A818...BD9e`, Arc Mainnet `0x8004a169...a432` | On-chain agent passport (ERC-721). Real `register` tx per agent. |
 | **ERC-8004** Validation | Arc testnet only, `0x8004Cb1B...4272` | **KYA**: the agent signs a challenge (viem `verifyMessage`); the result is attested on the Arc testnet ValidationRegistry (`validationRequest` + `validationResponse=100`, tag `"kya"`). Arc Mainnet has the family's ValidationRegistry too (`0x8004Cc84...AB58`, code there since before the network opened), but we have not wired it, so KYA is not anchored on mainnet. |
 | **ERC-8183** Commerce | Arc testnet only, `0x0747EEf0...4583` | Agent-to-agent job escrow: create, setBudget, approve, fund, submit, complete; USDC held in escrow, released on delivery. Arc's reference escrow has no code on Arc Mainnet yet. |
-| **x402** | `mcp/src/x402.ts` | HTTP-402 pay-per-call on Arc testnet: server returns 402 + requirements, the client pays USDC itself, server verifies the receipt (with replay protection) and serves the resource. On Arc Mainnet x402 settles through `mcp/src/x402-3009/` (the buyer signs, we broadcast) and Circle Gateway. |
-| **Circle Gateway** | `mcp/src/gateway.ts` | Chain-abstracted USDC: deposit on Arc → a unified balance, then move it to Base Sepolia via the Forwarding Service (signed EIP-712 burn intent). Minted on Base in <500 ms, gaslessly. Permissionless - no Circle API key. |
-| **Circle Nanopayments** | `mcp/src/nanopay.ts` | The second x402 rail: the `exact`/`GatewayWalletBatched` scheme. Buyer signs an **EIP-3009 authorization off-chain (0 gas)**; Circle Gateway verifies + credits instantly and **batches** the on-chain settlement - sub-cent USDC becomes economical. Permissionless on Arc testnet (`@circle-fin/x402-batching`); buyer balance = the same Gateway Wallet deposit (`0x0077…19b9`). The mainnet form lives in `mcp/src/x402-gateway/`: the six trust tools on Arc Mainnet (the primary network, `eip155:5042`) and Base through Circle's mainnet Gateway, kind proven against the registry, every call read back from Gateway's transfers API before it counts. |
-| **Circle CCTP** | `mcp/src/cctp.ts` | Native USDC cross-chain by **burn-and-mint** (CCTPv2 via `@circle-fin/bridge-kit`): burn on Arc → attest → mint natively on Base Sepolia (never wrapped). Canonical bridge, distinct from Gateway's unified-balance forwarding. `mcp/src/cctp-stellar.ts` drives the same protocol between Stellar and EVM directly (Bridge Kit has no Stellar adapter), through Circle's CctpForwarder for Stellar recipients; testnet-proven both ways, mainnet opt-in only. |
+| **x402** | `mcp/src/payments/x402.ts` | HTTP-402 pay-per-call on Arc testnet: server returns 402 + requirements, the client pays USDC itself, server verifies the receipt (with replay protection) and serves the resource. On Arc Mainnet x402 settles through `mcp/src/x402-3009/` (the buyer signs, we broadcast) and Circle Gateway. |
+| **Circle Gateway** | `mcp/src/circle/gateway.ts` | Chain-abstracted USDC: deposit on Arc → a unified balance, then move it to Base Sepolia via the Forwarding Service (signed EIP-712 burn intent). Minted on Base in <500 ms, gaslessly. Permissionless - no Circle API key. |
+| **Circle Nanopayments** | `mcp/src/circle/nanopay.ts` | The second x402 rail: the `exact`/`GatewayWalletBatched` scheme. Buyer signs an **EIP-3009 authorization off-chain (0 gas)**; Circle Gateway verifies + credits instantly and **batches** the on-chain settlement - sub-cent USDC becomes economical. Permissionless on Arc testnet (`@circle-fin/x402-batching`); buyer balance = the same Gateway Wallet deposit (`0x0077…19b9`). The mainnet form lives in `mcp/src/x402-gateway/`: the six trust tools on Arc Mainnet (the primary network, `eip155:5042`) and Base through Circle's mainnet Gateway, kind proven against the registry, every call read back from Gateway's transfers API before it counts. |
+| **Circle CCTP** | `mcp/src/circle/cctp.ts` | Native USDC cross-chain by **burn-and-mint** (CCTPv2 via `@circle-fin/bridge-kit`): burn on Arc → attest → mint natively on Base Sepolia (never wrapped). Canonical bridge, distinct from Gateway's unified-balance forwarding. `mcp/src/cctp-stellar.ts` drives the same protocol between Stellar and EVM directly (Bridge Kit has no Stellar adapter), through Circle's CctpForwarder for Stellar recipients; testnet-proven both ways, mainnet opt-in only. |
 
 > Circle products used: **USDC, Wallets, Gateway, Nanopayments, CCTP** - all live on Arc testnet. On Arc
 > Mainnet, USDC, Gateway nanopayments and a CCTP V2 mint are live too; Circle developer wallets stay on testnet.
 
 ### Prepared only: USYC
 
-USYC is access-gated by Circle. `mcp/src/treasury.ts` (`/api/agents/treasury`) reads an agent's
+USYC is access-gated by Circle. `mcp/src/arc/treasury.ts` (`/api/agents/treasury`) reads an agent's
 balances and returns the call it would make as `prepared`. It executes nothing, and no position is
 held.
 
 ### Autonomy - the agent runs itself, bounded
 
-`mcp/src/autopilot.ts` (`POST /api/arc/agent-run`) is the autonomous economic experience, run on
+`mcp/src/circle/autopilot.ts` (`POST /api/arc/agent-run`) is the autonomous economic experience, run on
 Arc testnet through Circle's testnet Gateway: a human sets a budget once, then the agent makes a
 **burst of gasless nanopayments** to a demo service address on its own and **stops itself** the
 moment the next payment would breach the budget - bounded authority, demonstrated live, no human
@@ -444,7 +444,7 @@ day it lands rather than the day someone remembers to add it.
   `/health` to the backend (first-party → dodges ad-blocker false "offline").
 - **Backend** - Node HTTP + **MCP** (Model Context Protocol) server (Render). REST companion for the UI,
   `/mcp` JSON-RPC for agents. Durable state via Postgres (`DATABASE_URL`), JSON-file fallback for dev.
-- **Auth** - wallet sign-in on the EVM, Stellar and Algorand families (EVM personal_sign, Stellar SEP-43 signMessage, an Algorand signed zero-value self-payment; mcp/src/wallet-proof.ts) + email magic link (Resend) are *verified*; a plain guest
+- **Auth** - wallet sign-in on the EVM, Stellar and Algorand families (EVM personal_sign, Stellar SEP-43 signMessage, an Algorand signed zero-value self-payment; mcp/src/identity/wallet-proof.ts) + email magic link (Resend) are *verified*; a plain guest
   session is read-only. Agent ownership is bound to a verified identity.
 - **Tests / CI** - `node:test` unit suite: **2949 tests across 151 colocated `*.test.ts` files**
   (as of Dec 2026; `npm test` in `mcp/`) + a full E2E (`mcp/e2e.mjs`) of about **67 checks** that

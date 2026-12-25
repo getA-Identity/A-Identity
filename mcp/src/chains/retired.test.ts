@@ -24,9 +24,9 @@ import { getChainById } from './registry.js'
 import { PROVENANCE, agentWalletClearedFor } from './provenance.js'
 import { arcLedgerFacts } from './frontend-ledger.js'
 import { ATTESTATIONS } from '../asp/attestations.js'
-import { collectOurAddresses, committedOurKeys, committedRetiredKeys, liveOurAddressSources } from '../arc-owner-vault.js'
-import { x402PayTo } from '../x402.js'
-import { nanopayOnce } from '../nanopay.js'
+import { collectOurAddresses, committedOurKeys, committedRetiredKeys, liveOurAddressSources } from '../arc/arc-owner-vault.js'
+import { x402PayTo } from '../payments/x402.js'
+import { nanopayOnce } from '../circle/nanopay.js'
 
 /**
  * The retired list (retired.ts) and the protections that read it. The addresses are spelled out
@@ -160,7 +160,7 @@ test('a path with no signer says why: a retired key is named as refused, never a
   assert.match(noSignerReason(env, 'ARC_SIGNER_KEY', lookup), /^ARC_SIGNER_KEY holds the key of the former operating wallet, which A-Identity retired on 2026-11-11/)
   assert.equal(noSignerReason({} as NodeJS.ProcessEnv, 'ARC_SIGNER_KEY', lookup), 'No ARC_SIGNER_KEY set.')
   // Every Arc testnet path that answers without a signer opens its reason with it, so none says "not set" of a refused key.
-  for (const file of ['appkit.ts', 'cctp.ts', 'gateway.ts', 'nanopay.ts', 'autopilot.ts', 'trust-oracle.ts']) {
+  for (const file of ['circle/appkit.ts', 'circle/cctp.ts', 'circle/gateway.ts', 'circle/nanopay.ts', 'circle/autopilot.ts', 'arc/trust-oracle.ts']) {
     const text = readFileSync(join(MCP_SRC, file), 'utf8')
     assert.doesNotMatch(text, /'No ARC_SIGNER_KEY( set\.| -)/, `${file} hard-codes a no-key reason`)
     assert.match(text, /noSignerReason\(env, 'ARC_SIGNER_KEY'\)/, file)

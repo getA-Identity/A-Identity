@@ -39,9 +39,9 @@ import {
   xdr,
 } from '@stellar/stellar-sdk'
 
-import { AGENT_DOCUMENT_MAX_BYTES, readTextBounded } from '../../bounded-body.js'
-import { parseJsonBounded } from '../../json-text.js'
-import { isReadableDocumentUrl, publicFetch } from '../../public-fetch.js'
+import { AGENT_DOCUMENT_MAX_BYTES, readTextBounded } from '../../lib/bounded-body.js'
+import { parseJsonBounded } from '../../lib/json-text.js'
+import { isReadableDocumentUrl, publicFetch } from '../../lib/public-fetch.js'
 import { addressUrl } from '../explorer.js'
 import { CHAINS } from '../registry.js'
 import type { ChainDescriptor } from '../types.js'

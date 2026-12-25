@@ -36,7 +36,7 @@
 import { CHAINS, getChain, getChainById, type ChainDescriptor } from '../chains/index.js'
 import { networkPassphrase } from '../chains/stellar/client.js'
 import { isAccountId, isContractId } from '../chains/stellar/strkey.js'
-import { jsonText } from '../json-text.js'
+import { jsonText } from '../lib/json-text.js'
 import {
   ozFacilitatorUrl,
   stellarRailLimits,

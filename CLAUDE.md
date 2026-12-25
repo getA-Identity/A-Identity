@@ -8,7 +8,7 @@ public/llms-full.txt, public/.well-known/ (agent card, MCP server card, agent sk
 
 - Plain ASCII punctuation in all prose, code comments, and UI copy: no em dashes, no
   curly quotes, no arrows outside code. English for code/commits/docs. The scope a test
-  actually enforces (mcp/src/ascii-punctuation.test.ts) is mcp/src, src, and the .mdx
+  actually enforces (mcp/src/repo-checks/ascii-punctuation.test.ts) is mcp/src, src, and the .mdx
   pages under docs/. On a docs page a blockquote, a code block or span, and a URL or link
   target keep their own punctuation, because they are someone else's words or an address;
   frontmatter does not, because title and description are our own published copy.
@@ -34,7 +34,7 @@ public/llms-full.txt, public/.well-known/ (agent card, MCP server card, agent sk
   agent key that matched before answers exactly as before, and the answer says what was found
   without claiming an agent key it did not verify. counterparty_check rests its same-human
   signal on an ID an owner holds only when every agent-key read answered and the read found
-  every ID that owner holds and they name one human; mcp/src/self-agent-id.test.ts holds each
+  every ID that owner holds and they name one human; mcp/src/identity/self-agent-id.test.ts holds each
   mode and a failed read to its answer, and asp/payee-forms.test.ts is not edited for this
   exception.
 
@@ -43,6 +43,9 @@ public/llms-full.txt, public/.well-known/ (agent card, MCP server card, agent sk
 - mcp/src/platform/ is layered (core at the bottom; a module imports only lower layers)
   and mcp/src/platform.ts is a pure re-export barrel. The layer graph is enforced by
   mcp/src/platform/layering.test.ts.
+- mcp/src is grouped by domain (arc, circle, stellar, identity, marketplace, payments, lib);
+  mcp/src/repo-checks/ holds the tests that read files outside mcp. mcp/src/cctp-stellar.ts stays
+  at the top because published links name that path.
 - mcp/src/http/ holds route-group handlers; mcp/src/http.ts stays the entry (dist path
   is pinned by scripts, CI, and Render).
 - mcp/src/x402-3009/ is the self-facilitated EIP-3009 payment rail: the buyer signs and

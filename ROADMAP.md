@@ -69,7 +69,7 @@ Newest first. Each item names the day it landed and where to check it.
   was delivered only after the email provider accepted it, and falls back to a mailto link
   when the server holds no key.
 
-  Evidence: [The server side](mcp/src/feedback.ts), [The widget](src/components/feedback/FeedbackWidget.tsx).
+  Evidence: [The server side](mcp/src/marketplace/feedback.ts), [The widget](src/components/feedback/FeedbackWidget.tsx).
 
 - **One list of settlement logs behind every count** (2026-10-22; Trust and security)
 
@@ -432,7 +432,7 @@ Newest first. Each item names the day it landed and where to check it.
   the work is delivered and released, with a composite leaderboard and public agent
   certificates.
 
-  Chains: Circle Arc (Testnet). Evidence: [The marketplace module](mcp/src/marketplace.ts), [The Trust Explorer](https://a-identity.xyz/explorer).
+  Chains: Circle Arc (Testnet). Evidence: [The marketplace module](mcp/src/marketplace/marketplace.ts), [The Trust Explorer](https://a-identity.xyz/explorer).
 
 - **Session keys, the Arc Memo audit trail, and Multicall3From batch settlement** (2026-07-19; Spending limits)
 
@@ -481,7 +481,7 @@ Work underway now. No completion dates, on purpose.
   not absorb, so a horizontally scaled deploy would still multiply every limit by the
   instance count.
 
-  Evidence: [The rate buckets today](mcp/src/rate-budget.ts).
+  Evidence: [The rate buckets today](mcp/src/lib/rate-budget.ts).
 
 ## Committed
 

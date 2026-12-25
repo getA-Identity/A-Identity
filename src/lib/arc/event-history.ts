@@ -1,6 +1,6 @@
 /**
  * A vault's recent Paid, FrozenSet and Withdrawn events, gathered from Arc's RPCs, as pure logic
- * over injected readers. vault-events.ts binds it to real hosts; mcp/src/frontend-arc-events.test.ts
+ * over injected readers. vault-events.ts binds it to real hosts; mcp/src/repo-checks/frontend-arc-events.test.ts
  * loads this file straight from src/ and feeds it fake ones (runtime imports only with their .ts
  * extension, so Node's type stripping can).
  *

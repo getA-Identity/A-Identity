@@ -104,7 +104,7 @@ test('README names the registry address of every wired chain that has one', () =
 
 test('the agent card registers exactly our agents whose tokenURI is the card, and is a valid ERC-8004 registration file and A2A 0.3.0 card', async () => {
   const { PROVENANCE } = await import('./provenance.js')
-  const { CELO_TOOLS } = await import('../celo-x402.js')
+  const { CELO_TOOLS } = await import('../payments/celo-x402.js')
   type Registration = { chain?: string; agentId?: unknown; agentRegistry?: unknown; caip?: string; registry?: string }
   type Service = { name?: unknown; endpoint?: unknown; version?: unknown; description?: unknown; skills?: unknown }
   type Skill = { id?: unknown; name?: unknown; description?: unknown; tags?: unknown }

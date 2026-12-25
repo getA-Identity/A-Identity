@@ -14,12 +14,12 @@ import {
   verifyThenPayInput, verifyThenPayReceiptInput,
 } from './mcp-tool-schemas.js'
 import { PRICES } from './asp/payment.js'
-import { createIdentityProvider } from './erc8004.js'
-import { computeAgentReputation } from './reputation.js'
-import { readReputationAnswer } from './agent-query.js'
-import { getArcStatus } from './arc.js'
-import { getCircleStatus } from './circle.js'
-import { merchantCheck } from './commerce.js'
+import { createIdentityProvider } from './identity/erc8004.js'
+import { computeAgentReputation } from './identity/reputation.js'
+import { readReputationAnswer } from './identity/agent-query.js'
+import { getArcStatus } from './arc/arc.js'
+import { getCircleStatus } from './circle/circle.js'
+import { merchantCheck } from './marketplace/commerce.js'
 import { runEvmPayCheck } from './evm-pay-check/check.js'
 
 const json = (value: unknown) => ({

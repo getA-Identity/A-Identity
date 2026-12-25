@@ -12,9 +12,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Address, Keypair, SorobanDataBuilder, nativeToScVal, xdr } from '@stellar/stellar-sdk'
 
-import { AGENT_DOCUMENT_MAX_BYTES } from '../../bounded-body.js'
+import { AGENT_DOCUMENT_MAX_BYTES } from '../../lib/bounded-body.js'
 import { longDocument, PIECE_BYTES } from '../../fixtures/long-document.js'
-import { MAX_JSON_DEPTH } from '../../json-text.js'
+import { MAX_JSON_DEPTH } from '../../lib/json-text.js'
 import { getChainById } from '../registry.js'
 import {
   A_IDENTITY_TESTNET_AGENT_ID,

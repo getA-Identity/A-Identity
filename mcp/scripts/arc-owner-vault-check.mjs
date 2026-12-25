@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Admit, or refuse, one AgentSpendPolicy vault to Milestone 1's owner-held list
- * (ARC_OWNER_HELD_VAULTS in src/arc-season.ts). Read-only: nothing is signed, nothing is
+ * (ARC_OWNER_HELD_VAULTS in src/arc/arc-season.ts). Read-only: nothing is signed, nothing is
  * sent, and an env key is used for nothing but deriving its address.
  *
  * Given the deploy transaction, it reads the receipt from EVERY RPC host the built registry
@@ -9,8 +9,8 @@
  * blocks without their transactions, and on 2026-11-01 the launch-day receipt came back from
  * dRPC alone. The transaction and its block are read the same way, then the vault's code and
  * state at one block on one host. This file only parses and prints: the reading is
- * src/arc-owner-vault-live.ts, the same code POST /api/arc/vaults runs, and the decision is
- * src/arc-owner-vault.ts, unit-tested, and refuses unless all of these hold:
+ * src/arc/arc-owner-vault-live.ts, the same code POST /api/arc/vaults runs, and the decision is
+ * src/arc/arc-owner-vault.ts, unit-tested, and refuses unless all of these hold:
  *   - the receipt succeeded and created the vault at the CREATE address of a
  *     contract-creation transaction, and no two hosts disagree about any of it;
  *   - the creation input is AgentSpendPolicyBytecode from src/contracts/AgentSpendPolicy.ts
@@ -89,8 +89,8 @@ try {
   ;[explorer, artifact, admission, live] = await Promise.all([
     import('../dist/chains/explorer.js'),
     import('../dist/contracts/AgentSpendPolicy.js'),
-    import('../dist/arc-owner-vault.js'),
-    import('../dist/arc-owner-vault-live.js'),
+    import('../dist/arc/arc-owner-vault.js'),
+    import('../dist/arc/arc-owner-vault-live.js'),
   ])
 } catch (e) {
   console.error(`error: mcp/dist is missing or stale (${e?.message ?? e}). Run: cd mcp && npm run build`)
@@ -259,7 +259,7 @@ if (!ready.ok) {
   links()
   process.exit(1)
 }
-console.log(`\nADMITTED: every check holds. Paste this into ARC_OWNER_HELD_VAULTS in mcp/src/arc-season.ts:${ready.trimmed ? ' (its note leaves out the numbers, which the chain-constant guard would have read as a chain id)' : ''}\n`)
+console.log(`\nADMITTED: every check holds. Paste this into ARC_OWNER_HELD_VAULTS in mcp/src/arc/arc-season.ts:${ready.trimmed ? ' (its note leaves out the numbers, which the chain-constant guard would have read as a chain id)' : ''}\n`)
 console.log(ready.source)
 links()
 process.exit(0)

@@ -33,7 +33,7 @@ import {
 } from '../x402-gateway/index.js'
 import { getChainById } from '../chains/index.js'
 import type { TxContext } from '../asp/tools.js'
-import { parseJsonBounded } from '../json-text.js'
+import { parseJsonBounded } from '../lib/json-text.js'
 import { readBody, sendJson, sendChallenge, type RouteCtx } from './shared.js'
 
 /** The seam a test uses for the free tool. Production passes nothing: railFreeTool. */

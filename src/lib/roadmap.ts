@@ -199,7 +199,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     track: 'platform',
     date: '2026-10-22',
     evidence: [
-      { label: 'The server side', href: 'mcp/src/feedback.ts' },
+      { label: 'The server side', href: 'mcp/src/marketplace/feedback.ts' },
       { label: 'The widget', href: 'src/components/feedback/FeedbackWidget.tsx' },
     ],
   },
@@ -708,7 +708,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
     date: '2026-07-19',
     chains: ['arc'],
     evidence: [
-      { label: 'The marketplace module', href: 'mcp/src/marketplace.ts' },
+      { label: 'The marketplace module', href: 'mcp/src/marketplace/marketplace.ts' },
       { label: 'The Trust Explorer', href: '/explorer' },
     ],
   },
@@ -776,7 +776,7 @@ export const ROADMAP_ITEMS: readonly RoadmapItem[] = [
       'Post-event secret rotation, the backend off the free tier for demo reliability, and the rate-limit buckets out of process memory: the one piece of runtime state Postgres did not absorb, so a horizontally scaled deploy would still multiply every limit by the instance count.',
     status: 'in-progress',
     track: 'trust-security',
-    evidence: [{ label: 'The rate buckets today', href: 'mcp/src/rate-budget.ts' }],
+    evidence: [{ label: 'The rate buckets today', href: 'mcp/src/lib/rate-budget.ts' }],
   },
 
   // ── Committed: program milestones with the due dates in the agreement ─────────────

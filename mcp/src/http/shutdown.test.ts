@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import net, { type AddressInfo } from 'node:net'
 import { IN_FLIGHT_WAIT_MS, UNUSED_CONNECTION_GRACE_MS, HELD_WORK_WAIT_MS, FINAL_FLUSH_MS, createShutdown, trackInFlight, type InFlight } from './shutdown.js'
-import { heldWorkCount, heldWorkSettled, holdWork } from '../held-work.js'
+import { heldWorkCount, heldWorkSettled, holdWork } from '../lib/held-work.js'
 import { flushState, flushStateDurably, saveState, type FlushOutcome } from '../storage.js'
 import { watchDelivery } from '../x402-3009/rail.js'
 

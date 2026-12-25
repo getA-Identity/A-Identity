@@ -30,7 +30,7 @@ import {
   celoX402Status,
   type CeloServeDeps,
   type CeloToolName,
-} from '../celo-x402.js'
+} from '../payments/celo-x402.js'
 import type { TxContext } from '../asp/tools.js'
 import { readBody, sendJson, type RouteCtx } from './shared.js'
 import { requestOrigin } from './x402-gateway-routes.js'

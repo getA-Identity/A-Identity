@@ -1,7 +1,7 @@
 /**
  * Whether an owner's vault counts on /proof/arc, as the deploy flow and the vault's own page tell it.
  *
- * The server decides (POST /api/arc/vaults, mcp/src/arc-owner-vault-live.ts). This module only turns
+ * The server decides (POST /api/arc/vaults, mcp/src/arc/arc-owner-vault-live.ts). This module only turns
  * its answer into what the page says, and decides when there is anything to ask. It imports nothing,
  * so a test can read it directly.
  */
@@ -10,7 +10,7 @@
  * What the page shows. 'failed' is about the question and never about the vault. 'needs-end-date'
  * and 'no-hash' are why the page is not asking, and each says so without claiming what the server
  * would answer. With no hash the server can still find the vault on the chain by itself
- * (mcp/src/arc-vault-sweep.ts), so while it says it is looking the page sends nobody to a person.
+ * (mcp/src/arc/arc-vault-sweep.ts), so while it says it is looking the page sends nobody to a person.
  */
 export type VaultCount =
   | { state: 'checking' }
@@ -23,12 +23,12 @@ export type VaultCount =
 
 /**
  * What the vault's agent key end date read as. Revoked is not a date that has passed: admission takes a
- * revoked key and refuses any other date in the past (keyIsRevoked in mcp/src/arc-owner-vault.ts), and
+ * revoked key and refuses any other date in the past (keyIsRevoked in mcp/src/arc/arc-owner-vault.ts), and
  * the sweep finds the vault from the revoke's own log, so the page asks nothing of a revoked key's owner.
  */
 export type EndDate = 'none' | 'future' | 'passed' | 'revoked' | 'unknown'
 
-/** What "Revoke now" writes. A test holds it to REVOKED_KEY_EXPIRY in mcp/src/arc-owner-vault.ts, because this module imports nothing. */
+/** What "Revoke now" writes. A test holds it to REVOKED_KEY_EXPIRY in mcp/src/arc/arc-owner-vault.ts, because this module imports nothing. */
 const REVOKED = 1n
 
 export function endDateOf(sessionKeyExpiry: bigint, expired: boolean): EndDate {

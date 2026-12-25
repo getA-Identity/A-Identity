@@ -42,7 +42,7 @@ import { createSmartAccountReader, type ContractCode, type FeePayerRead, type Sm
 import { riskCheck as liveRiskCheck } from '../asp/tools.js'
 import { listPlatformAgents, subjectsLinkedToWallet } from '../platform.js'
 import { ozApiKey, ozKeyVar, ozRelayerUrl } from '../x402-stellar/rail.js'
-import { createBudgetPersistence, type BudgetPersistence } from '../stellar-passkey-budgets.js'
+import { createBudgetPersistence, type BudgetPersistence } from '../stellar/stellar-passkey-budgets.js'
 import { loadPasskeyBudgets, savePasskeyBudgets } from '../storage.js'
 import {
   passkeyCaps,
@@ -76,7 +76,7 @@ import {
   type RelayBudget,
   type RiskDecisionName,
   type SeedBudget,
-} from '../stellar-passkey.js'
+} from '../stellar/stellar-passkey.js'
 import { readBody, sendJson, type RouteCtx } from './shared.js'
 
 /** The adapter surface this group uses, so a test can stand in for it without a ledger. */

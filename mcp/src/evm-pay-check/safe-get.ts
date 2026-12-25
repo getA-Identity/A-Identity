@@ -13,7 +13,7 @@
  */
 import https from 'node:https'
 import { isIP } from 'node:net'
-import { guardedLookup, isSafePublicHttpUrl, type Resolver } from '../public-fetch.js'
+import { guardedLookup, isSafePublicHttpUrl, type Resolver } from '../lib/public-fetch.js'
 
 const MAX_BYTES = 64 * 1024
 const SOCKET_MS = 8000

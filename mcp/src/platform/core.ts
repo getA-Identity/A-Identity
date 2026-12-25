@@ -9,7 +9,7 @@
 import { flushStateDurably, loadState, saveState } from '../storage.js'
 import { ARC_CHAIN } from '../chains/index.js'
 import type { ActionPolicy, AuditEntry, AgentMeter } from '../policy/index.js'
-import type { KyaStatus, Task } from '../marketplace.js'
+import type { KyaStatus, Task } from '../marketplace/marketplace.js'
 
 // ── types ─────────────────────────────────────────────────────────────────────
 

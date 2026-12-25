@@ -3,7 +3,7 @@
  * wallet confirmations does, what it costs, who holds which key, how far the contract has been
  * reviewed, and what to do when a step fails.
  *
- * Kept in one module with no imports so mcp/src/frontend-arc-vault.test.ts can load it straight
+ * Kept in one module with no imports so mcp/src/repo-checks/frontend-arc-vault.test.ts can load it straight
  * from src/ and hold what it promises: the costs against the fee floor, and the words a newcomer
  * would have to look up. Short sentences. A term that is not everyday English is explained where
  * it appears.
@@ -31,7 +31,7 @@ export const WHAT_IS_A_VAULT =
 
 /**
  * Said at the second confirmation and at step 2 of the setup, the place an owner can stop: why a vault that is only created never counts.
- * GET /api/arc/season says the same on the count (VAULT_COUNTS_ONCE in mcp/src/arc-season.ts). Held together in arc-season.test.ts.
+ * GET /api/arc/season says the same on the count (VAULT_COUNTS_ONCE in mcp/src/arc/arc-season.ts). Held together in arc-season.test.ts.
  */
 export const COUNTS_ONCE_END_DATE = 'We add your vault to our public list only when it is a vault for real money and this end date is set.'
 
