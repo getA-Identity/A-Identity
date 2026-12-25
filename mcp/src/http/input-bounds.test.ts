@@ -26,6 +26,7 @@ import { MAX_JSON_DEPTH } from '../json-text.js'
 import { createAgent } from '../platform/agents.js'
 import { __resetPlatformStateForTests, type State } from '../platform/core.js'
 import { INSTRUCTION_MEMO_MAX, INSTRUCTION_PAYEE_MAX } from '../platform/instructions.js'
+import { publicTransport } from '../public-fetch.js'
 import { flushStateDurably } from '../storage.js'
 import { handleX402GatewayRoutes } from './x402-gateway-routes.js'
 import type { RouteCtx } from './shared.js'
@@ -406,8 +407,8 @@ test('a claim is verified only from string fields: any other type answers 400 na
 test('a hosted manifest nested past the limit is refused with 400 and registers nothing, and one at the limit registers', async () => {
   // The route fetches the manifest itself; here fetch serves whatever `served` holds.
   let served = ''
-  const realFetch = globalThis.fetch
-  globalThis.fetch = (async () => new Response(served, { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch
+  const realRequest = publicTransport.request
+  publicTransport.request = async () => new Response(served, { status: 200, headers: { 'content-type': 'application/json' } })
   const server = await serve(requestListener)
   try {
     // Public, so the URL filter lets it through, and not an explorer page, so no chain is read.
@@ -430,7 +431,7 @@ test('a hosted manifest nested past the limit is refused with 400 and registers 
     const text = await written(state)
     assert.equal(text.includes('[[['), false, 'no nested value is in the state')
   } finally {
-    globalThis.fetch = realFetch
+    publicTransport.request = realRequest
     await server.close()
   }
 })

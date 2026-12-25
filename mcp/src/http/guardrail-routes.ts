@@ -11,7 +11,7 @@ import {
   getAgentCirclePolicyPlan, updateAgentPermissions,
 } from '../platform.js'
 import { CHAINS } from '../chains/index.js'
-import { isSafePublicHttpUrl } from '../erc8004.js'
+import { isReadableDocumentUrl, publicFetch } from '../public-fetch.js'
 import { renderBadgeSvg } from '../policy/index.js'
 import {
   parseExplorerAgentUrl, resolveAgentManifestUrl, describeOwnership,
@@ -178,10 +178,8 @@ export async function handleGuardrailRoutes(ctx: RouteCtx): Promise<boolean> {
   }
   // The same registration, by reference: the caller hands us a URL to their manifest
   // instead of the manifest inline (how an agent framework points at its own hosted
-  // card). We fetch it server-side, which makes the URL an SSRF surface: only http(s)
-  // to a public-looking host (isSafePublicHttpUrl - best-effort literal-host filtering,
-  // acceptable for a demo backend), redirects refused so a public URL can't 30x us into
-  // an internal target, and the response bounded in both time and size.
+  // card). We fetch it server-side, which makes the URL an SSRF surface, so it is read
+  // through public-fetch.ts, and the response is bounded in both time and size.
   if (req.method === 'POST' && url.pathname === '/api/agents/register-url') {
     const body = (await readBody(req).catch(() => null)) as { url?: string } | null
     if (!body?.url || typeof body.url !== 'string') { sendJson(res, 400, { error: 'url required' }); return true }
@@ -213,7 +211,7 @@ export async function handleGuardrailRoutes(ctx: RouteCtx): Promise<boolean> {
       ? `agent #${resolvedFrom.tokenId} on ${resolvedFrom.chainName} points its tokenURI at ${shortUrl(manifestUrl)}, and `
       : ''
 
-    if (!isSafePublicHttpUrl(manifestUrl)) {
+    if (!isReadableDocumentUrl(manifestUrl)) {
       fail(400, resolvedFrom
         ? `manifest fetch failed: ${onchain}that is not a public http(s) URL we can fetch (data: URIs, localhost, private ranges, and internal hosts are refused)`
         : 'url must be a public http(s) URL; localhost, private ranges, and internal hosts are refused')
@@ -223,7 +221,7 @@ export async function handleGuardrailRoutes(ctx: RouteCtx): Promise<boolean> {
     let fetched = ''
     let contentType = ''
     try {
-      const upstream = await fetch(manifestUrl, { signal: AbortSignal.timeout(10_000), redirect: 'error' })
+      const upstream = await publicFetch(manifestUrl, { signal: AbortSignal.timeout(10_000), redirect: 'error' })
       if (!upstream.ok) { fail(502, `manifest fetch failed: ${onchain}upstream answered HTTP ${upstream.status}`); return true }
       contentType = upstream.headers.get('content-type') ?? ''
       // Same reasoning as MAX_BODY_BYTES: a manifest is a small JSON document, and anything

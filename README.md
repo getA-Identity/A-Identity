@@ -780,10 +780,12 @@ Real money moves on several mainnets, so the rules are strict. The short version
 - **Three independent enforcement layers** for spend policy (server pre-check, on-chain vault,
   Circle Agent Wallet screening), so one layer failing never fabricates a success.
 - **A hostile review, then a remediation pass.** A full adversarial security review
-  (2026-07-18) found and closed ownership, replay, SSRF, rate-limit and self-attestation
-  issues; the invariants it produced are enforced by tests, not comments (e.g. nothing
-  outside the chain registry may hardcode a chain constant, and the platform layer graph cannot
-  be violated).
+  (2026-07-18) went through ownership, replay, SSRF, rate limits and self-attestation, and
+  what it found was fixed. One review is not a guarantee, so the controls keep moving:
+  an address an agent names is read in one place, which checks it as the connection is made
+  ([`mcp/src/public-fetch.ts`](mcp/src/public-fetch.ts)). The invariants the review produced
+  are enforced by tests, not comments (e.g. nothing outside the chain registry may hardcode a
+  chain constant, and the platform layer graph cannot be violated).
 - **Honest state, always.** Every write returns `prepared` with the exact call when no signer
   is configured; nothing is marked settled without a confirmed receipt.
 

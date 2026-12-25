@@ -2,9 +2,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { AGENT_DOCUMENT_MAX_BYTES } from './bounded-body.js'
-import { isSafePublicHttpUrl } from './erc8004.js'
 import { longDocument, PIECE_BYTES } from './fixtures/long-document.js'
 import { MAX_JSON_DEPTH } from './json-text.js'
+import { isSafePublicHttpUrl, publicTransport } from './public-fetch.js'
 
 test('allows ordinary public http(s) URLs', () => {
   assert.equal(isSafePublicHttpUrl('https://example.com/agent.json'), true)
@@ -241,14 +241,14 @@ async function readTokenWith(
     },
     getBlock: async () => ({ timestamp: blockTimestamp }),
   }
-  const realFetch = globalThis.fetch
-  globalThis.fetch = (async () => answer()) as typeof fetch
+  const realRequest = publicTransport.request
+  publicTransport.request = async () => answer()
   try {
     return await (provider as unknown as {
       _readToken: (c: unknown, h: unknown, chain: typeof DATE_CHAIN, id: bigint) => Promise<Record<string, unknown> | null>
     })._readToken(() => client, () => undefined, DATE_CHAIN, 0n)
   } finally {
-    globalThis.fetch = realFetch
+    publicTransport.request = realRequest
   }
 }
 
