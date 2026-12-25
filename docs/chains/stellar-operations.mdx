@@ -17,6 +17,19 @@ the thing it watches, so no job on this page holds a signer or a secret.
   The recorded test alert is [issue 133](https://github.com/getA-Identity/A-Identity/issues/133),
   raised by [this run](https://github.com/getA-Identity/A-Identity/actions/runs/51634994369)
   with `test_alert` set. Both runs are red on purpose: red is what an alert looks like.
+  Added on 2026-12-25: the first run started by the schedule began on 2026-12-24 at
+  22:10:19 UTC and ended green with nothing new
+  ([run](https://github.com/getA-Identity/A-Identity/actions/runs/51675921669)). Read on
+  2026-12-25 at 02:24 UTC it was the only run the schedule had started. The second one began
+  on 2026-12-25 at 02:44:49 UTC, opened four alerts for owner calls on the reference journey
+  vault ([issue 140](https://github.com/getA-Identity/A-Identity/issues/140),
+  [141](https://github.com/getA-Identity/A-Identity/issues/141),
+  [142](https://github.com/getA-Identity/A-Identity/issues/142) and
+  [143](https://github.com/getA-Identity/A-Identity/issues/143)) and ended red on purpose
+  ([run](https://github.com/getA-Identity/A-Identity/actions/runs/51711611768)). Read on
+  2026-12-25 at 02:48 UTC these two are the only runs the schedule has started. They are
+  four hours and 34 minutes apart, where the schedule asks for two an hour, so the half
+  hour is not kept.
 </Note>
 
 ## What is monitored
@@ -27,9 +40,14 @@ the thing it watches, so no job on this page holds a signer or a secret.
 | Key and balance calendar: agent key expiries, fee payer XLM, vault USDC, rent dates, as one table | weekly | `stellar-ops.yml`, script `mcp/scripts/stellar-key-calendar.mjs` | a row is under its threshold or cannot be read |
 | Key roles: which account is owner, operator, fee payer and payTo | weekly | `stellar-ops.yml` | the fee payer is ever a vault owner (an operator overlap is a warning) |
 | Allowlist drift against the committed snapshot | weekly | `stellar-ops.yml` | the live allowlist no longer matches `soroban/releases/*-allowlist.json` |
-| Vault events: `set_frozen`, `withdraw`, `set_policy`, a new operator, a new agent key expiry | every 30 minutes | `stellar-alerts.yml`, script `mcp/scripts/stellar-event-alerts.mjs` | any of them happens on a published vault |
-| Large payments: a vault payment, or a USDC transfer to the x402 payTo account | every 30 minutes | `stellar-alerts.yml` | a single payment is at or above the threshold |
-| Fee payer XLM | every 30 minutes | `stellar-alerts.yml` | the x402 fee payer holds less than the threshold |
+| Vault events: `set_frozen`, `withdraw`, `set_policy`, a new operator, a new agent key expiry | every 30 minutes is asked for (see below the table) | `stellar-alerts.yml`, script `mcp/scripts/stellar-event-alerts.mjs` | any of them happens on a published vault |
+| Large payments: a vault payment, or a USDC transfer to the x402 payTo account | every 30 minutes is asked for (see below the table) | `stellar-alerts.yml` | a single payment is at or above the threshold |
+| Fee payer XLM | every 30 minutes is asked for (see below the table) | `stellar-alerts.yml` | the x402 fee payer holds less than the threshold |
+
+Added on 2026-12-25: "every 30 minutes" is what the schedule of `stellar-alerts.yml` asks
+for, not how often the job has run. Read on 2026-12-25 at 02:48 UTC the schedule had started
+the job twice, four hours and 34 minutes apart. The limits under
+[Where alerts go](#where-alerts-go) have the runs.
 
 "Published vault" means every vault the chain registry names plus every vault a release
 receipt under `soroban/releases/` names, on Stellar mainnet (pubnet) and testnet. A vault a
@@ -97,9 +115,42 @@ opened the first two alerts for a mainnet vault, the reference journey vault
 the owner's `set_policy` call (17:50:54 UTC) and
 [issue 138](https://github.com/getA-Identity/A-Identity/issues/138) for the owner's freeze
 (17:53:49 UTC). Both issues were opened at 19:58 UTC, about two hours after the calls, and
-that run ended red on purpose, like every run that raises an alert. All three runs of the
-alert job so far were started by hand; read on 2026-12-24 at 20:44 UTC, no run started by
-the schedule exists yet. `operator_set` and `session_key_expiry_set` follow the contract's
+that run ended red on purpose, like every run that raises an alert. The first three runs of
+the alert job were started by hand; read on 2026-12-24 at 20:44 UTC, no run started by
+the schedule existed yet. Added on 2026-12-25: the first run started by the schedule began
+on 2026-12-24 at 22:10:19 UTC
+([run 51675921669](https://github.com/getA-Identity/A-Identity/actions/runs/51675921669))
+and ended green. By its log it resumed from the cursor the 19:57 UTC run had saved, read
+mainnet ledgers 66170161 to 66171763, and found no vault event and one transfer of USDC to
+our receiving account; on Horizon the only one in that range is the 0.01 USDC kit payment
+of 20:24:31 UTC, under the 0.25 USDC threshold. The mainnet fee payer held 2.9964417 XLM
+against the threshold of 2, testnet had no vault event either, and the run raised no
+alert. The link shows the run, that the schedule started it and that it ended green;
+GitHub shows its log only to signed-in readers. Read on 2026-12-25 at 02:24 UTC it was the
+only run the schedule had started, although the schedule asks for two an hour, and the
+owner calls of the second journey run on that vault had no alert at that read. The second
+scheduled run began on 2026-12-25 at 02:44:49 UTC, four hours and 34 minutes after the
+first ([run 51711611768](https://github.com/getA-Identity/A-Identity/actions/runs/51711611768)).
+By its log it resumed from the cursor the first scheduled run had saved, read mainnet
+ledgers 66171751 to 66175054 and found five vault events. Four of them are the owner calls
+of the second journey run on that vault, three `set_frozen` calls and one `withdraw` made on
+2026-12-25 between 01:57:34 and 01:58:59 UTC, and the run opened one issue for each at 02:45
+UTC, about 46 minutes after the last of them:
+[issue 140](https://github.com/getA-Identity/A-Identity/issues/140),
+[issue 141](https://github.com/getA-Identity/A-Identity/issues/141) and
+[issue 142](https://github.com/getA-Identity/A-Identity/issues/142) for the three
+`set_frozen` calls, and [issue 143](https://github.com/getA-Identity/A-Identity/issues/143)
+for the withdrawal. The fifth event is the agent's 0.001 USDC payment of that journey run
+(`paid`, read from Stellar RPC on 2026-12-25 at 02:53 UTC), under the 0.25 USDC threshold;
+it raised no alert. That run ended red on purpose. Read on 2026-12-25 at 02:48 UTC these
+two are the only runs the schedule has started, so the half hour the schedule asks for is
+not kept. The vault, its owner and the calls are ours, so there is still no alert about a
+call made by anyone outside our team, and no large payment alert and no low fee payer
+alert has been raised on either network (the twelve issues labeled `stellar-alert`, read on
+2026-12-25 at 02:54 UTC). The logs of both scheduled
+runs are published in the repository under
+[soroban/releases/watch-runs](https://github.com/getA-Identity/A-Identity/tree/main/soroban/releases/watch-runs).
+`operator_set` and `session_key_expiry_set` follow the contract's
 event definitions and have not been seen in a live event yet, and the token's `transfer`
 was read live. The schedule asks for a run every 30 minutes, but GitHub starts scheduled
 jobs late: on this repository they have started four to eight hours apart (read
@@ -209,7 +260,14 @@ Mainnet, read at ledger 66170172, dates at 5 seconds per ledger:
 | Vault code `554219a7` (v0.1.3, the code of that vault and of new vaults) | 68241789 | 2027-04-23 | about 119.9 | ok |
 
 The rent watch lists the vault's instance and its balance entry as `reported only`. The
-calendar of the same run read 0.049 USDC in that vault. The run ended red, on the two
+calendar of the same run read 0.049 USDC in that vault, the balance at that moment. Added
+on 2026-12-25: in the second journey run the agent paid 0.001 USDC out of the vault and the
+owner withdrew the remaining 0.048 USDC
+([6a033d19...](https://stellar.expert/explorer/public/tx/6a033d19f604ea4c8c827533780625eddb5003d390aad2018aae4288619f2de0),
+successful, 2026-12-25 at 01:58:59 UTC), so the vault holds 0 USDC, read from the contract
+on 2026-12-25 at 02:25 UTC (ledger 66174812). No run of the weekly watch has read the vault
+since the one described here (read on 2026-12-25 at 02:26 UTC). The run of 19:57 UTC ended
+red, on the two
 entries the first read of this section already found inside the window: the Ed25519
 verifier's instance and its code, still live until ledger 66824189 and now about 37.8 days
 from archival (2027-01-31), failed both the rent watch and the calendar. Every other
@@ -295,4 +353,9 @@ x402 broadcaster.
   amounts are small, the fee payer balance is watched every 30 minutes, and the fee payer
   is a thin account that holds only XLM. It is replaced by a recorded mainnet settlement
   through Channels, at which point this paragraph is removed and the hash is linked here.
+  Added on 2026-12-25: "watched every 30 minutes" is what the schedule of the alert job
+  asks for, not what has happened so far. Read on 2026-12-25 at 02:48 UTC the job had run
+  five times in all, three times started by hand and twice by the schedule, and the two
+  scheduled runs were four hours and 34 minutes apart (see the limits under
+  [Where alerts go](#where-alerts-go)).
 </Warning>

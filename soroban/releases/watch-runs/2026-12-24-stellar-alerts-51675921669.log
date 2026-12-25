@@ -1,0 +1,253 @@
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	﻿2026-12-24T22:10:27.6367456Z Current runner version: '2.338.2'
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6392191Z ##[group]Runner Image Provisioner
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6393054Z Hosted Compute Agent
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6393738Z Version: 20261207.648
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6394384Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6395108Z Build Date: 2026-12-07T12:11:09Z
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6395885Z Worker ID: {241fb0f7-b1e1-415a-9558-214ff873127b}
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6396647Z Region: eastus
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6397261Z Cloud: Azure
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6397810Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6399706Z ##[group]Operating System
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6400468Z Ubuntu
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6401029Z 26.04.1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6401529Z LTS
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6402160Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6402700Z ##[group]Runner Image
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6403328Z Image: ubuntu-26.04
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6403944Z Version: 20261214.36.1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6405217Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6406771Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6408125Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6409742Z ##[group]GITHUB_TOKEN Permissions
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6412048Z Contents: read
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6412661Z Issues: write
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6413202Z Metadata: read
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6413860Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6415871Z Secret source: Actions
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6416926Z Cache mode: write
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6417873Z Prepare workflow directory
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6744415Z Prepare all required actions
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.6813070Z Getting action download info
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:27.9694301Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.0872718Z Download action repository 'actions/setup-node@v7' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.2535162Z Download action repository 'actions/cache@v6' (SHA:55cc8345863c7cc4c66a329aec7e433d2d1c52a9)
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.4476249Z Complete job name: Vault events, large payments, fee payer XLM
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5391431Z ##[group]Run actions/checkout@v7
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5392388Z with:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5392893Z   repository: getA-Identity/A-Identity
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5397043Z   token: ***
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5397759Z   ssh-strict: true
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5398259Z   ssh-user: git
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5398747Z   persist-credentials: true
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5399528Z   clean: true
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5400029Z   sparse-checkout-cone-mode: true
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5400596Z   fetch-depth: 1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5401082Z   fetch-tags: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5401566Z   show-progress: true
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5402049Z   lfs: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5402506Z   submodules: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5403004Z   set-safe-directory: true
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5403557Z   allow-unsafe-pr-checkout: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.5404445Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6474039Z Syncing repository: getA-Identity/A-Identity
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6477038Z ##[group]Getting Git version info
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6478679Z Working directory is '/home/runner/work/A-Identity/A-Identity'
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6488816Z [command]/usr/bin/git version
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6554607Z git version 2.56.1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6587810Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6607379Z Temporarily overriding HOME='/home/runner/work/_temp/7fda47ee-0d77-48fa-a7a9-94dfa33e5b34' before making global git config changes
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6612440Z Adding repository directory to the temporary git global config as a safe directory
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6615646Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/A-Identity/A-Identity
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6711922Z Deleting the contents of '/home/runner/work/A-Identity/A-Identity'
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6714781Z ##[group]Determining repository object format
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6716986Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6718822Z ##[group]Initializing the repository
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6721656Z [command]/usr/bin/git init /home/runner/work/A-Identity/A-Identity
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6855402Z hint: Using 'master' as the name for the initial branch. This default branch name
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6858823Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6861069Z hint: to use in all of your new repositories, which will suppress this warning,
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6862623Z hint: call:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6863352Z hint:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6864433Z hint: 	git config --global init.defaultBranch <name>
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6865422Z hint:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6866692Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6869277Z hint: 'development'. The just-created branch can be renamed via this command:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6871098Z hint:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6872433Z hint: 	git branch -m <name>
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6873919Z hint:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6875720Z hint: Disable this message with "git config set advice.defaultBranchName false"
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6884934Z Initialized empty Git repository in /home/runner/work/A-Identity/A-Identity/.git/
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6933962Z [command]/usr/bin/git remote add origin https://github.com/getA-Identity/A-Identity
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.6998374Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7000284Z ##[group]Disabling automatic garbage collection
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7009714Z [command]/usr/bin/git config --local gc.auto 0
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7092822Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7094571Z ##[group]Setting up auth
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7095672Z Removing SSH command configuration
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7097234Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7110054Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7607930Z Removing HTTP extra header
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7613914Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7652906Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7922788Z Removing includeIf entries pointing to credentials config files
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7927924Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.7962358Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.8232661Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.8269459Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/A-Identity/A-Identity/.git.path /home/runner/work/_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.8301842Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/A-Identity/A-Identity/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.8339320Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.8371627Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.8401866Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.8403204Z ##[group]Fetching the repository
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:28.8407207Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +896de67b278a23eb65c1f0819f66389947fa90b3:refs/remotes/origin/main
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8400043Z From https://github.com/getA-Identity/A-Identity
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8402939Z  * [new ref]         896de67b278a23eb65c1f0819f66389947fa90b3 -> origin/main
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8410315Z [command]/usr/bin/git branch --list --remote origin/main
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8438281Z   origin/main
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8446624Z [command]/usr/bin/git rev-parse refs/remotes/origin/main
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8470968Z 896de67b278a23eb65c1f0819f66389947fa90b3
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8476606Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8477863Z ##[group]Determining the checkout info
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8479746Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8480761Z [command]/usr/bin/git sparse-checkout disable
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8536220Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8570615Z ##[group]Checking out the ref
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:30.8574126Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.0910692Z Switched to a new branch 'main'
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.0917457Z branch 'main' set up to track 'origin/main'.
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.0941142Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1006971Z [command]/usr/bin/git log -1 --format=%H
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1035652Z 896de67b278a23eb65c1f0819f66389947fa90b3
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1392579Z ##[group]Run actions/setup-node@v7
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1392897Z with:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1393089Z   node-version: 22
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1393299Z   check-latest: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1393507Z   allow-alpha: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1396282Z   token: ***
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1396515Z   package-manager-cache: true
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.1396767Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.2696156Z Found in cache @ /opt/hostedtoolcache/node/22.24.0/x64
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:31.3641755Z ##[group]Environment details
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:32.0230123Z node: v22.24.0
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:32.0239828Z npm: 10.9.9
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:32.0250092Z yarn: 1.22.22
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:32.0251634Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:32.0463802Z ##[group]Run npm install --prefix mcp
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:32.0464181Z ^[[36;1mnpm install --prefix mcp^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:32.0716227Z shell: /usr/bin/bash -e {0}
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:32.0716519Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8862967Z 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8871437Z added 311 packages, and audited 312 packages in 11s
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8871925Z 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8872215Z 83 packages are looking for funding
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8872721Z   run `npm fund` for details
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8952247Z 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8952661Z 20 low severity vulnerabilities
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8952979Z 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8953355Z To address issues that do not require attention, run:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8953898Z   npm audit fix
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8954125Z 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8954517Z To address all issues (including breaking changes), run:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8955090Z   npm audit fix --force
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8955331Z 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.8955533Z Run `npm audit` for details.
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.9607173Z ##[group]Run npm run build --prefix mcp
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.9607564Z ^[[36;1mnpm run build --prefix mcp^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.9644575Z shell: /usr/bin/bash -e {0}
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:42.9644833Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:43.0821690Z 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:43.0822433Z > @a-identity/mcp@0.2.0 build
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:43.0822997Z > tsc
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:43.0823214Z 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.5025929Z ##[group]Run actions/cache/restore@v6
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.5026392Z with:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.5026718Z   path: .stellar-alerts
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.5027146Z   key: stellar-alerts-cursor-51675921669-1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.5027667Z   restore-keys: stellar-alerts-cursor-
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.5028151Z   enableCrossOsArchive: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.5028568Z   fail-on-cache-miss: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.5029145Z   lookup-only: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.5029493Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.6816224Z Cache hit for restore-key: stellar-alerts-cursor-51657182095-1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.7963019Z Received 380 of 380 (100.0%), 0.0 MBs/sec
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.7964206Z Cache Size: ~0 MB (380 B)
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.7989213Z [command]/usr/bin/tar -xf /home/runner/work/_temp/ccae1922-f816-4f05-a937-ac7502ae808b/cache.tzst -P -C /home/runner/work/A-Identity/A-Identity --use-compress-program unzstd
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8045666Z Cache restored successfully
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8122477Z Cache restored from key: stellar-alerts-cursor-51657182095-1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8224721Z ##[group]Run set +e
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8224990Z ^[[36;1mset +e^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8225297Z ^[[36;1mflags=(--cursor-file .stellar-alerts/cursor.json)^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8225732Z ^[[36;1mif [ "$TEST_ALERT" = "true" ]; then flags+=(--test-alert); fi^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8226258Z ^[[36;1mnode mcp/scripts/stellar-event-alerts.mjs "${flags[@]}" 2>&1 | tee /tmp/alerts.txt^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8226722Z ^[[36;1mcode=${PIPESTATUS[0]}^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8226971Z ^[[36;1mset -e^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8227166Z ^[[36;1m{^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8227362Z ^[[36;1m  echo "## Stellar alerts"^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8227634Z ^[[36;1m  echo '```'^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8227859Z ^[[36;1m  cat /tmp/alerts.txt^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8228090Z ^[[36;1m  echo '```'^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8228494Z ^[[36;1m  echo "exit code: $code (0 nothing new, 1 an alert was raised, 2 a read or an issue call failed)"^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8229243Z ^[[36;1m} >> "$GITHUB_STEP_SUMMARY"^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8229680Z ^[[36;1mexit "$code"^[[0m
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8266171Z shell: /usr/bin/bash -e {0}
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8266423Z env:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8269293Z   GITHUB_TOKEN: ***
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8269528Z   TEST_ALERT: 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:46.8269724Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:48.5982760Z stellar:pubnet: ledgers 66170161 to 66171763 (cursor 66170173), 2 vault(s)
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:48.8988582Z   vault events read: 0
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.2890691Z   USDC transfers to payTo GARC7OFB read: 1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.3503668Z   fee payer GAFVDEN6 (X402_STELLAR_PUBNET_FEE_PAYER): 2.9964417 XLM, threshold 2 XLM
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.4033966Z stellar:testnet: ledgers 6423715 to 6425317 (cursor 6423727), 8 vault(s)
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.4275412Z   vault events read: 0
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.5085687Z   USDC transfers to payTo GBMRWLL7 read: 0
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.5576448Z   fee payer GDZXSO4A (X402_STELLAR_TESTNET_FEE_PAYER): 9839.2011955 XLM, threshold 100 XLM
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.5579291Z cursor written: stellar:pubnet=66171763 stellar:testnet=6425317
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.5580040Z 
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.5580942Z alerts found 0: opened 0, already had an issue 0, prepared only 0
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.5581913Z ok: nothing new.
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.6418709Z ##[group]Run actions/cache/save@v6
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.6419382Z with:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.6419595Z   path: .stellar-alerts
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.6419859Z   key: stellar-alerts-cursor-51675921669-1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.6420160Z   enableCrossOsArchive: false
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.6420410Z ##[endgroup]
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.7800797Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/A-Identity/A-Identity --files-from manifest.txt --use-compress-program zstdmt
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.8941785Z Sent 380 of 380 (100.0%), 0.0 MBs/sec
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:49.9880871Z Cache saved with key: stellar-alerts-cursor-51675921669-1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.0031487Z Post job cleanup.
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.1359904Z Post job cleanup.
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2219375Z [command]/usr/bin/git version
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2277404Z git version 2.56.1
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2318504Z Temporarily overriding HOME='/home/runner/work/_temp/124c1ee1-4b89-4ac3-ac17-ea7e606e545b' before making global git config changes
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2320611Z Adding repository directory to the temporary git global config as a safe directory
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2324311Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/A-Identity/A-Identity
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2361698Z Removing SSH command configuration
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2367945Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2407889Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2720927Z Removing HTTP extra header
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2728645Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.2776854Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3125080Z Removing includeIf entries pointing to credentials config files
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3151246Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3183591Z includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git.path
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3190215Z includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git/worktrees/*.path
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3191473Z includeif.gitdir:/github/workspace/.git.path
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3192423Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3201724Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git.path
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3236496Z /home/runner/work/_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3248006Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-ea023a43\-bddb\-429e\-888c\-afc790011be6\.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3292305Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git/worktrees/*.path
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3322383Z /home/runner/work/_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3334478Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-ea023a43\-bddb\-429e\-888c\-afc790011be6\.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3390684Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3417223Z /github/runner_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3426574Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-ea023a43\-bddb\-429e\-888c\-afc790011be6\.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3464442Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3490606Z /github/runner_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3496890Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-ea023a43\-bddb\-429e\-888c\-afc790011be6\.config
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3534271Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3820665Z Removing credentials config '/home/runner/work/_temp/git-credentials-ea023a43-bddb-429e-888c-afc790011be6.config'
+Vault events, large payments, fee payer XLM	UNKNOWN STEP	2026-12-24T22:10:50.3972002Z Cleaning up orphan processes

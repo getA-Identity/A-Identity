@@ -1,0 +1,642 @@
+Rent watch, key roles, allowlist drift, calendar	Set up job	﻿2026-12-24T17:33:15.6348830Z Current runner version: '2.338.2'
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6377416Z ##[group]Runner Image Provisioner
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6378420Z Hosted Compute Agent
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6378962Z Version: 20261207.648
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6379556Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6380230Z Build Date: 2026-12-07T12:11:09Z
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6381002Z Worker ID: {955b7243-1cda-4380-aa9b-39d8b76abcec}
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6381693Z Region: centralus
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6382208Z Cloud: Azure
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6382688Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6384650Z ##[group]Operating System
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6385321Z Ubuntu
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6385854Z 26.04.1
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6386323Z LTS
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6386780Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6387391Z ##[group]Runner Image
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6387991Z Image: ubuntu-26.04
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6388515Z Version: 20261214.36.1
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6389469Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6391837Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6392736Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6393898Z ##[group]GITHUB_TOKEN Permissions
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6396223Z Contents: read
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6396852Z Metadata: read
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6397404Z Packages: read
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6397981Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6400306Z Secret source: Actions
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6401655Z Cache mode: write
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6402338Z Prepare workflow directory
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6743614Z Prepare all required actions
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:15.6821209Z Getting action download info
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:16.0500586Z Download action repository 'actions/checkout@v7' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:16.1494003Z Download action repository 'actions/setup-node@v7' (SHA:8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce)
+Rent watch, key roles, allowlist drift, calendar	Set up job	2026-12-24T17:33:16.5959601Z Complete job name: Rent watch, key roles, allowlist drift, calendar
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	﻿2026-12-24T17:33:16.6947708Z ##[group]Run actions/checkout@v7
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6948689Z with:
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6949230Z   repository: getA-Identity/A-Identity
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6953516Z   token: ***
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6953994Z   ssh-strict: true
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6954471Z   ssh-user: git
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6954960Z   persist-credentials: true
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6955494Z   clean: true
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6955982Z   sparse-checkout-cone-mode: true
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6956550Z   fetch-depth: 1
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6957030Z   fetch-tags: false
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6957521Z   show-progress: true
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6958030Z   lfs: false
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6958484Z   submodules: false
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6958975Z   set-safe-directory: true
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6959536Z   allow-unsafe-pr-checkout: false
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.6960585Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8021212Z Syncing repository: getA-Identity/A-Identity
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8024834Z ##[group]Getting Git version info
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8026611Z Working directory is '/home/runner/work/A-Identity/A-Identity'
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8029169Z [command]/usr/bin/git version
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8030355Z git version 2.56.1
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8034172Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8042075Z Temporarily overriding HOME='/home/runner/work/_temp/301b22f1-5512-4479-b1b4-73a637fd652a' before making global git config changes
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8045260Z Adding repository directory to the temporary git global config as a safe directory
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8047716Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/A-Identity/A-Identity
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8103783Z Deleting the contents of '/home/runner/work/A-Identity/A-Identity'
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8107006Z ##[group]Determining repository object format
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8109767Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8111746Z ##[group]Initializing the repository
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8113446Z [command]/usr/bin/git init /home/runner/work/A-Identity/A-Identity
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8221331Z hint: Using 'master' as the name for the initial branch. This default branch name
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8223981Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8226485Z hint: to use in all of your new repositories, which will suppress this warning,
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8228295Z hint: call:
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8229381Z hint:
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8230834Z hint: 	git config --global init.defaultBranch <name>
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8232352Z hint:
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8233828Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8236800Z hint: 'development'. The just-created branch can be renamed via this command:
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8238954Z hint:
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8240285Z hint: 	git branch -m <name>
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8241916Z hint:
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8243595Z hint: Disable this message with "git config set advice.defaultBranchName false"
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8246460Z Initialized empty Git repository in /home/runner/work/A-Identity/A-Identity/.git/
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8252183Z [command]/usr/bin/git remote add origin https://github.com/getA-Identity/A-Identity
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8293064Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8294926Z ##[group]Disabling automatic garbage collection
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8302017Z [command]/usr/bin/git config --local gc.auto 0
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8348287Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8350120Z ##[group]Setting up auth
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8351587Z Removing SSH command configuration
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8355821Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8400311Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8821690Z Removing HTTP extra header
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8847893Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.8884377Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9110288Z Removing includeIf entries pointing to credentials config files
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9111948Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9144188Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9376977Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9411026Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/A-Identity/A-Identity/.git.path /home/runner/work/_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9438355Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/A-Identity/A-Identity/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9470073Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git.path /github/runner_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9496214Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/.git/worktrees/*.path /github/runner_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9520709Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9521640Z ##[group]Fetching the repository
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:16.9527024Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +3c414ef1dba809f17f2b7110d088449862b43b8b:refs/remotes/origin/main
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4439620Z From https://github.com/getA-Identity/A-Identity
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4446897Z  * [new ref]         3c414ef1dba809f17f2b7110d088449862b43b8b -> origin/main
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4449581Z [command]/usr/bin/git branch --list --remote origin/main
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4463511Z   origin/main
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4473487Z [command]/usr/bin/git rev-parse refs/remotes/origin/main
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4495270Z 3c414ef1dba809f17f2b7110d088449862b43b8b
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4497581Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4498232Z ##[group]Determining the checkout info
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4498842Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4504134Z [command]/usr/bin/git sparse-checkout disable
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4549453Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4575089Z ##[group]Checking out the ref
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.4580126Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.6282108Z Switched to a new branch 'main'
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.6286561Z branch 'main' set up to track 'origin/main'.
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.6300832Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.6348854Z [command]/usr/bin/git log -1 --format=%H
+Rent watch, key roles, allowlist drift, calendar	Run actions/checkout@v7	2026-12-24T17:33:18.6375072Z 3c414ef1dba809f17f2b7110d088449862b43b8b
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	﻿2026-12-24T17:33:18.6649357Z ##[group]Run actions/setup-node@v7
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:18.6649747Z with:
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:18.6650015Z   node-version: 22
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:18.6650300Z   check-latest: false
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:18.6650852Z   allow-alpha: false
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:18.6653347Z   token: ***
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:18.6653643Z   package-manager-cache: true
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:18.6653979Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:18.7927214Z Found in cache @ /opt/hostedtoolcache/node/22.24.0/x64
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:18.8756723Z ##[group]Environment details
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:19.1879931Z node: v22.24.0
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:19.1880834Z npm: 10.9.9
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:19.1881303Z yarn: 1.22.22
+Rent watch, key roles, allowlist drift, calendar	Run actions/setup-node@v7	2026-12-24T17:33:19.1882168Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	﻿2026-12-24T17:33:19.1997834Z ##[group]Run npm install --prefix mcp
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:19.1998329Z ^[[36;1mnpm install --prefix mcp^[[0m
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:19.2033600Z shell: /usr/bin/bash -e {0}
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:19.2033969Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1864194Z 
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1874569Z added 311 packages, and audited 312 packages in 10s
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1875199Z 
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1875595Z 83 packages are looking for funding
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1876140Z   run `npm fund` for details
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1919934Z 
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1921140Z 20 low severity vulnerabilities
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1921850Z 
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1922852Z To address issues that do not require attention, run:
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1923567Z   npm audit fix
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1923814Z 
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1924211Z To address all issues (including breaking changes), run:
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1924817Z   npm audit fix --force
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1925087Z 
+Rent watch, key roles, allowlist drift, calendar	Install backend deps	2026-12-24T17:33:29.1925314Z Run `npm audit` for details.
+Rent watch, key roles, allowlist drift, calendar	Build	﻿2026-12-24T17:33:29.2285328Z ##[group]Run npm run build --prefix mcp
+Rent watch, key roles, allowlist drift, calendar	Build	2026-12-24T17:33:29.2285700Z ^[[36;1mnpm run build --prefix mcp^[[0m
+Rent watch, key roles, allowlist drift, calendar	Build	2026-12-24T17:33:29.2308136Z shell: /usr/bin/bash -e {0}
+Rent watch, key roles, allowlist drift, calendar	Build	2026-12-24T17:33:29.2308437Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Build	2026-12-24T17:33:29.3345426Z 
+Rent watch, key roles, allowlist drift, calendar	Build	2026-12-24T17:33:29.3346225Z > @a-identity/mcp@0.2.0 build
+Rent watch, key roles, allowlist drift, calendar	Build	2026-12-24T17:33:29.3346779Z > tsc
+Rent watch, key roles, allowlist drift, calendar	Build	2026-12-24T17:33:29.3346994Z 
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	﻿2026-12-24T17:33:32.7394866Z ##[group]Run set +e
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7395176Z ^[[36;1mset +e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7395631Z ^[[36;1mnode mcp/scripts/stellar-vault-archival.mjs --warn-days 45 2>&1 | tee /tmp/archival.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7396109Z ^[[36;1mcode=${PIPESTATUS[0]}^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7396360Z ^[[36;1mset -e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7396565Z ^[[36;1m{^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7396831Z ^[[36;1m  echo "## Rent watch, every entry (--warn-days 45)"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7397164Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7397407Z ^[[36;1m  cat /tmp/archival.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7397656Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7397887Z ^[[36;1m  echo "exit code: $code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7398156Z ^[[36;1m} >> "$GITHUB_STEP_SUMMARY"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7398561Z ^[[36;1mexit "$code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7421123Z shell: /usr/bin/bash -e {0}
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:32.7421413Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3319287Z stellar:pubnet  ledger now 66168435  (5s per ledger assumed)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3321411Z   instance flagship vault  CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3322849Z            live until ledger 69144633, about 172.2 days, archives around 2027-06-14
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3324448Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3325666Z   balance  flagship vault USDC balance  CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3326951Z            live until ledger 69251717, about 178.4 days, archives around 2027-06-21
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3327910Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3329168Z   instance WebAuthn verifier  CB7HENHJ7NF34I5FFXQK7D5I3WWQRGB5O5XO77D3NXMT7LM7LOKRQ5YR
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3336095Z            live until ledger 68982909, about 162.9 days, archives around 2027-06-05
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3337697Z            whose: third party (smart-account-kit deployment). extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3339031Z   instance Ed25519 verifier  CBOOZV2BK5OETGL4Q4KGEBESPRLJFN7DOFWDT7OZGLD7EQEZUVOWUEMC
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3340156Z            live until ledger 66824189, about 37.9 days, archives around 2027-01-31  WARNING: under 45 days
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3341633Z            whose: third party (smart-account-kit deployment). extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3342648Z   code     code 155eb31c (flagship vault)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3343484Z            live until ledger 69196769, about 175.3 days, archives around 2027-06-17
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3344500Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3345252Z   code     code e63a030d (WebAuthn verifier)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3346087Z            live until ledger 68982911, about 162.9 days, archives around 2027-06-05
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3347141Z            whose: OpenZeppelin code. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3347905Z   code     code 60e8798d (Ed25519 verifier)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3348875Z            live until ledger 66824189, about 37.9 days, archives around 2027-01-31  WARNING: under 45 days
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3350042Z            whose: OpenZeppelin code. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3351059Z   code     code 554219a7 (code new vaults instantiate against)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3351856Z            live until ledger 68241789, about 120.0 days, archives around 2027-04-23
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3352725Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3353634Z   code     code c514d35e (smart account code new passkey wallets instantiate against)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3354513Z            live until ledger 68054447, about 109.1 days, archives around 2027-04-12
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3355384Z            whose: OpenZeppelin code. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3356484Z   earliest gating expiry: code code 60e8798d (Ed25519 verifier), ledger 66824189, about 37.9 days (2027-01-31)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3358468Z   RED: 2 gating entries are within 45 days of archival. Extend with: stellar contract extend (see docs/chains/stellar-operations.mdx).
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.3359336Z 
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9193588Z stellar:testnet  ledger now 6421991  (5s per ledger assumed)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9194855Z   instance flagship vault  CAIL6ECRAB5FUURQ54R7OTZPXRRCDO2S353YT6N6UZUWIBDG2ZOEB4UI
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9196115Z            live until ledger 9398161, about 172.2 days, archives around 2027-06-14
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9197085Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9198460Z   balance  flagship vault USDC balance  CAIL6ECRAB5FUURQ54R7OTZPXRRCDO2S353YT6N6UZUWIBDG2ZOEB4UI  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9200109Z            ARCHIVED (live until 0). Its value is kept; the next call restores it and pays the rent.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9201750Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9202892Z   instance wallet-owned vault  CDEU2D4TFDA5XMFI7QMCOGR2O6HWLV2QMOHYVEQDC4Z6REG73HNF2MKT
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9204144Z            live until ledger 7593000, about 67.8 days, archives around 2027-03-02
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9205147Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9206642Z   balance  wallet-owned vault USDC balance  CDEU2D4TFDA5XMFI7QMCOGR2O6HWLV2QMOHYVEQDC4Z6REG73HNF2MKT  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9208304Z            ARCHIVED (live until 0). Its value is kept; the next call restores it and pays the rent.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9209346Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9210582Z   instance device-passkey vault  CCTYM23I6UCKKFWHBUWU2GFUSDY6WJEJ3FYSS7WI33DTI5P5HARB72EH
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9211833Z            live until ledger 7611022, about 68.8 days, archives around 2027-03-03
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9212727Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9213955Z   balance  device-passkey vault USDC balance  CCTYM23I6UCKKFWHBUWU2GFUSDY6WJEJ3FYSS7WI33DTI5P5HARB72EH  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9215387Z            ARCHIVED (live until 0). Its value is kept; the next call restores it and pays the rent.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9216348Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9217712Z   instance passkey rehearsal vault  CBGTXWFBYAOZBR6EN3UK4PTLUAY6BRV2C36D3DPOTE5JSOLQXANS6J6U  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9219039Z            live until ledger 7352409, about 53.8 days, archives around 2027-02-16
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9219752Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9221085Z   balance  passkey rehearsal vault USDC balance  CBGTXWFBYAOZBR6EN3UK4PTLUAY6BRV2C36D3DPOTE5JSOLQXANS6J6U  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9222081Z            ARCHIVED (live until 0). Its value is kept; the next call restores it and pays the rent.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9222725Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9223662Z   instance receipt vault (testnet-passkey-owner-2026-09-19.json)  CCV2MMK4WFJJVYITOWAH6Z3OW5RW7MYOYB3WGOZJ54NEL4PIJHV3KA7T  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9224584Z            live until ledger 7356133, about 54.1 days, archives around 2027-02-16
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9225167Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9226125Z   balance  receipt vault (testnet-passkey-owner-2026-09-19.json) USDC balance  CCV2MMK4WFJJVYITOWAH6Z3OW5RW7MYOYB3WGOZJ54NEL4PIJHV3KA7T  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9227252Z            ARCHIVED (live until 0). Its value is kept; the next call restores it and pays the rent.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9227887Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9228891Z   instance receipt vault (testnet-passkey-rehearsal-hosted-2026-10-03.json)  CDE5P5QXPXBN5NIZJK33JYNDIRCCYT4SYXUVVMKOLHW5U7DCEEO2E62S  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9229866Z            live until ledger 7597282, about 68.0 days, archives around 2027-03-02
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9231023Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9232571Z   balance  receipt vault (testnet-passkey-rehearsal-hosted-2026-10-03.json) USDC balance  CDE5P5QXPXBN5NIZJK33JYNDIRCCYT4SYXUVVMKOLHW5U7DCEEO2E62S  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9234755Z            ARCHIVED (live until 0). Its value is kept; the next call restores it and pays the rent.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9235917Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9237777Z   instance receipt vault (testnet-passkey-rehearsal-v072-2026-10-03.json)  CCFQEMTYHUEUYKCU5M6HHARUWTTHZX5VYNHGVRYA5R2Y2IVHALLDBKYT  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9239827Z            live until ledger 7593529, about 67.8 days, archives around 2027-03-02
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9240889Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9242755Z   balance  receipt vault (testnet-passkey-rehearsal-v072-2026-10-03.json) USDC balance  CCFQEMTYHUEUYKCU5M6HHARUWTTHZX5VYNHGVRYA5R2Y2IVHALLDBKYT  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9244912Z            ARCHIVED (live until 0). Its value is kept; the next call restores it and pays the rent.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9246105Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9247903Z   instance receipt vault (testnet-passkey-rehearsal-v080-2026-12-24.json)  CCRUSDKWKFXLQUMF2HZHNUKEWD2HPVPAYIEBFGBJRKOQ7AEOQXCDPH4J  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9249638Z            live until ledger 9012558, about 149.9 days, archives around 2027-05-23
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9250821Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9252763Z   balance  receipt vault (testnet-passkey-rehearsal-v080-2026-12-24.json) USDC balance  CCRUSDKWKFXLQUMF2HZHNUKEWD2HPVPAYIEBFGBJRKOQ7AEOQXCDPH4J  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9254602Z            live until ledger 6938962, about 29.9 days, archives around 2027-01-23  WARNING: under 45 days
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9255652Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9256744Z   instance WebAuthn verifier  CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9257925Z            live until ledger 9522677, about 179.4 days, archives around 2027-06-22
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9259107Z            whose: ours (instance), OpenZeppelin (code). extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9260724Z   instance Ed25519 verifier  CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9261911Z            live until ledger 9522677, about 179.4 days, archives around 2027-06-22
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9263090Z            whose: ours (instance), OpenZeppelin (code). extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9264737Z   instance smart account owning the device-passkey vault  CBII2K5RHXA7QTBXXUG6O3EMR25NOVOL73KMVGWKWGH7PHO7QXDTHMUD  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9266462Z            ARCHIVED (live until 0). Its value is kept; the next call restores it and pays the rent.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9268053Z            whose: the vault owner (their smart account). extends: anyone can (permissionless); the owner, or we do it for a pilot account.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9270208Z   instance smart account owning the passkey rehearsal vault  CC5RNXNHKKPAHFP5YEOTZDFOQDQVC6AQKX3EH3W6QKFKGVBAXPVM3RWA  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9272102Z            ARCHIVED (live until 0). Its value is kept; the next call restores it and pays the rent.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9273832Z            whose: the vault owner (their smart account). extends: anyone can (permissionless); the owner, or we do it for a pilot account.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9275742Z   code     code 155eb31c (flagship vault; passkey rehearsal vault; receipt vault (testnet-passkey-owner-2026-09-19.json))
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9277217Z            live until ledger 9398162, about 172.2 days, archives around 2027-06-14
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9278593Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9280878Z   code     code 353e4264 (wallet-owned vault; device-passkey vault; receipt vault (testnet-passkey-rehearsal-hosted-2026-10-03.json); receipt vault (testnet-passkey-rehearsal-v072-2026-10-03.json))
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9283176Z            live until ledger 8774853, about 136.2 days, archives around 2027-05-09
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9284270Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9285636Z   code     code 6bb24241 (receipt vault (testnet-passkey-rehearsal-v080-2026-12-24.json))  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9286974Z            live until ledger 8774854, about 136.2 days, archives around 2027-05-09
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9288166Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9288992Z   code     code e63a030d (WebAuthn verifier)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9289911Z            live until ledger 9522677, about 179.4 days, archives around 2027-06-22
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9291228Z            whose: OpenZeppelin code. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9292067Z   code     code 60e8798d (Ed25519 verifier)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9292894Z            live until ledger 9522677, about 179.4 days, archives around 2027-06-22
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9293948Z            whose: OpenZeppelin code. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9294947Z   code     code a12747ff (smart account owning the device-passkey vault)  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9295977Z            live until ledger 6532768, about 6.4 days, archives around 2026-12-31  WARNING: under 45 days
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9296936Z            whose: OpenZeppelin code. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9297866Z   code     code 1b5f4534 (smart account owning the passkey rehearsal vault)  [reported only]
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9298943Z            live until ledger 7878979, about 84.3 days, archives around 2027-03-19
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9299778Z            whose: OpenZeppelin code. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9300642Z   code     code 554219a7 (code new vaults instantiate against)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9301387Z            live until ledger 9012906, about 149.9 days, archives around 2027-05-23
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9302144Z            whose: ours. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9302955Z   code     code c514d35e (smart account code new passkey wallets instantiate against)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9303825Z            live until ledger 9522672, about 179.4 days, archives around 2027-06-22
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9304659Z            whose: OpenZeppelin code. extends: anyone can (permissionless); we do.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9305646Z   earliest gating expiry: instance wallet-owned vault, ledger 7593000, about 67.8 days (2027-03-02)
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9306496Z   ok: every gating entry has more than 45 days left.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9306855Z 
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9307345Z At least one entry is archived, missing or within 45 days of archival.
+Rent watch, key roles, allowlist drift, calendar	Rent watch (every entry the journey depends on)	2026-12-24T17:33:34.9385565Z ##[error]Process completed with exit code 1.
+Rent watch, key roles, allowlist drift, calendar	Key roles	﻿2026-12-24T17:33:34.9477393Z ##[group]Run set +e
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9477673Z ^[[36;1mset +e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9478010Z ^[[36;1mnode mcp/scripts/stellar-key-roles.mjs 2>&1 | tee /tmp/roles.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9478411Z ^[[36;1mcode=${PIPESTATUS[0]}^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9478727Z ^[[36;1mset -e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9478931Z ^[[36;1m{^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9479173Z ^[[36;1m  echo "## Stellar key roles (warn only)"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9479485Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9479716Z ^[[36;1m  cat /tmp/roles.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9479962Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9480213Z ^[[36;1m  echo "exit code: $code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9480624Z ^[[36;1m} >> "$GITHUB_STEP_SUMMARY"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9480886Z ^[[36;1mexit "$code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9501658Z shell: /usr/bin/bash -e {0}
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:34.9501936Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:35.4538766Z Stellar key roles, read live from the chain and from https://a-identity-backend.onrender.com
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:35.4539880Z 
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.3386475Z stellar  stellar:pubnet
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.3387257Z   vault CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9748375Z     role             account                                                   source
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9749952Z     vault owner      GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5  on-chain, vault.owner()
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9751933Z     vault operator   GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S  on-chain, vault.operator()
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9753670Z     x402 fee payer   GAFVDEN6BC52WWPRPINOVENMXW3FU4LCSVVVA5C67RLPG4GAK6BE4SXY  live, X402_STELLAR_PUBNET_FEE_PAYER
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9755026Z     x402 payTo       GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5  live, /api/x402/stellar/status
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9755905Z     cctp signer      (none)                                                    not configured, CCTP_STELLAR_PUBNET_SECRET
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9756526Z     OK: the fee payer holds no vault role on this network.
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9757116Z     CCTP has no signer on this network, so there is no bridge key to collide.
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9757463Z 
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9757651Z stellar-testnet  stellar:testnet
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:36.9758139Z   vault CAIL6ECRAB5FUURQ54R7OTZPXRRCDO2S353YT6N6UZUWIBDG2ZOEB4UI
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1565042Z     role             account                                                   source
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1566151Z     vault owner      GBLHNAL57WLA5GKTIGPBHCJTQDNEZFX2CVH53EDUOGWIERNKECRENHQ5  on-chain, vault.owner()
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1567161Z     vault operator   GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6  on-chain, vault.operator()
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1568174Z     x402 fee payer   GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6  live, X402_STELLAR_TESTNET_FEE_PAYER
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1569191Z     x402 payTo       GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI  live, /api/x402/stellar/status
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1570049Z     cctp signer      (none)                                                    not configured, CCTP_STELLAR_TESTNET_SECRET
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1675139Z     CCTP has no signer on this network, so there is no bridge key to collide.
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1675934Z 
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1676717Z No CCTP side publishes a signer address today: the Stellar sides are unconfigured and
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1677987Z the EVM sides publish only their env var name. The bridge-key overlap check therefore
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1679106Z had nothing to compare, which is "not checked", not "clean".
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1679587Z 
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1679746Z Findings
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1680945Z   WARN: stellar-testnet: the x402 fee payer IS the vault operator (GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6). One key, two jobs.
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1682036Z   INFO: stellar: payTo is the vault owner (GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5). Expected, that is where sales are meant to land.
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1682595Z 
+Rent watch, key roles, allowlist drift, calendar	Key roles	2026-12-24T17:33:37.1683692Z 1 warning(s), exiting 0 on purpose so the weekly job stays green until the maintainer acts. Use --strict to make them fail.
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	﻿2026-12-24T17:33:37.1780849Z ##[group]Run set +e
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1781162Z ^[[36;1mset +e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1781580Z ^[[36;1mnode mcp/scripts/stellar-vault-allowlist.mjs --check 2>&1 | tee /tmp/allowlist.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1782052Z ^[[36;1mcode=${PIPESTATUS[0]}^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1782311Z ^[[36;1mset -e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1782526Z ^[[36;1m{^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1782766Z ^[[36;1m  echo "## Allowlist drift (--check)"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1783078Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1783332Z ^[[36;1m  cat /tmp/allowlist.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1783597Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1783843Z ^[[36;1m  echo "exit code: $code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1784122Z ^[[36;1m} >> "$GITHUB_STEP_SUMMARY"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1784384Z ^[[36;1mexit "$code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1805765Z shell: /usr/bin/bash -e {0}
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.1806056Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.6989952Z stellar  stellar:pubnet
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:37.6991391Z   vault CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:39.2571400Z   owner GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:39.2573038Z   operator GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:39.2573521Z   allowlist_enabled false  ledger 66168437
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:39.6196820Z   event window      ledgers 66047488..66168437, about 7.9 days, 0 contract events
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:39.6198296Z   the window holds no event from this vault at all, which is not the same as
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:39.6199303Z   "no payee was ever allowed". Older writes have expired out of retention.
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0219307Z   probed 6 candidates, 0 allowed
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0220607Z     no         GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0221343Z     no         GBLHNAL57WLA5GKTIGPBHCJTQDNEZFX2CVH53EDUOGWIERNKECRENHQ5
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0221978Z     no         GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0222647Z     no         GBRKRUDYKYOSGH4QIYAFONPWXFCFC7K5AYHIVJDNYJAZ33BE5YSMTS6R
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0223757Z     no         GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0224841Z     no         GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0225672Z   CHECK OK: the live allowlist matches the committed snapshot.
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0225969Z 
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0226163Z stellar-testnet  stellar:testnet
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.0226666Z   vault CAIL6ECRAB5FUURQ54R7OTZPXRRCDO2S353YT6N6UZUWIBDG2ZOEB4UI
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.2966982Z   owner GBLHNAL57WLA5GKTIGPBHCJTQDNEZFX2CVH53EDUOGWIERNKECRENHQ5
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.2967968Z   operator GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.2968858Z   allowlist_enabled true  ledger 6421992
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.3922976Z   event window      ledgers 6301043..6421992, about 7.9 days, 0 contract events
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.3923913Z   the window holds no event from this vault at all, which is not the same as
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.3924817Z   "no payee was ever allowed". Older writes have expired out of retention.
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7865301Z   probed 6 candidates, 1 allowed
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7865936Z     no         GARC7OFBBQCZJ5N3LCI7HTTYJ2MMPDAFDNGIHSQMZ7EPJ5EAWQJ5R6I5
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7866605Z     no         GBLHNAL57WLA5GKTIGPBHCJTQDNEZFX2CVH53EDUOGWIERNKECRENHQ5
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7867265Z     ALLOWED    GBMRWLL7FTWNQZFVWXTC3PCHHU4LJASDGWADDU4UXYCK2WF6SEJAN6TI
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7867946Z     no         GBRKRUDYKYOSGH4QIYAFONPWXFCFC7K5AYHIVJDNYJAZ33BE5YSMTS6R
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7868564Z     no         GDLAJM25YQRTIZOVZPVEM2GJ6L2I4OTZGY3HAWX3HGMPV7SM3QZONO4S
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7869179Z     no         GDZXSO4AOKPSHMQZMBNEEBQNYOIF7TWDPD7K2U5VAPKFN3QIAIELTAN6
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7871801Z   CHECK OK: the live allowlist matches the committed snapshot.
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7872121Z 
+Rent watch, key roles, allowlist drift, calendar	Allowlist drift	2026-12-24T17:33:41.7872341Z Every vault matches its committed snapshot.
+Rent watch, key roles, allowlist drift, calendar	Vault balance	﻿2026-12-24T17:33:41.8111511Z ##[group]Run set +e
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8111802Z ^[[36;1mset +e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8112017Z ^[[36;1m{^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8112602Z ^[[36;1m  node mcp/scripts/stellar-vault-fund.mjs --chain stellar --vault CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP --check^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8113231Z ^[[36;1m  p=$?^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8113817Z ^[[36;1m  node mcp/scripts/stellar-vault-fund.mjs --chain stellar-testnet --vault CAIL6ECRAB5FUURQ54R7OTZPXRRCDO2S353YT6N6UZUWIBDG2ZOEB4UI --check^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8114467Z ^[[36;1m  t=$?^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8114682Z ^[[36;1m  exit $(( p | t ))^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8114941Z ^[[36;1m} 2>&1 | tee /tmp/balance.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8115224Z ^[[36;1mcode=${PIPESTATUS[0]}^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8115484Z ^[[36;1mset -e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8115685Z ^[[36;1m{^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8115913Z ^[[36;1m  echo "## Vault balance (--check)"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8116199Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8116445Z ^[[36;1m  cat /tmp/balance.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8116737Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8116973Z ^[[36;1m  echo "exit code: $code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8117249Z ^[[36;1m} >> "$GITHUB_STEP_SUMMARY"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8117511Z ^[[36;1mexit "$code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8139561Z shell: /usr/bin/bash -e {0}
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:41.8139865Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:42.7054640Z Chain:  Stellar (stellar:pubnet)
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:42.7055853Z Vault:  CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP, token USDC CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:42.7057584Z Policy: daily cap 1, auto-approve 0.25, balance 0.04 USDC
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:42.7058224Z ok: CB5LYXFKKTKDDSCM6JO6C4GNRQUFBGSLYDET6Q56JNFJQSMBKH6KWSYP holds 0.04 USDC
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:43.3029400Z Chain:  Stellar Testnet (stellar:testnet)
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:43.3030942Z Vault:  CAIL6ECRAB5FUURQ54R7OTZPXRRCDO2S353YT6N6UZUWIBDG2ZOEB4UI, token USDC CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:43.3032319Z Policy: daily cap 10, auto-approve 2, balance 8.988 USDC
+Rent watch, key roles, allowlist drift, calendar	Vault balance	2026-12-24T17:33:43.3033378Z ok: CAIL6ECRAB5FUURQ54R7OTZPXRRCDO2S353YT6N6UZUWIBDG2ZOEB4UI holds 8.988 USDC
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	﻿2026-12-24T17:33:43.3504178Z ##[group]Run set +e
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3504475Z ^[[36;1mset +e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3504835Z ^[[36;1mnode mcp/scripts/stellar-key-calendar.mjs 2>&1 | tee /tmp/calendar.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3505271Z ^[[36;1mcode=${PIPESTATUS[0]}^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3505548Z ^[[36;1mset -e^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3505774Z ^[[36;1m{^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3506011Z ^[[36;1m  echo "## Key and balance calendar"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3506322Z ^[[36;1m  echo ""^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3506557Z ^[[36;1m  cat /tmp/calendar.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3506822Z ^[[36;1m  echo ""^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3507156Z ^[[36;1m  echo "exit code: $code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3507519Z ^[[36;1m} >> "$GITHUB_STEP_SUMMARY"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3507784Z ^[[36;1mexit "$code"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3529939Z shell: /usr/bin/bash -e {0}
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:43.3530221Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7231603Z Stellar key and balance calendar, read 2026-12-24T17:33:47.722Z (live reads; 5s per ledger assumed for dates)
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7232585Z 
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7233146Z | Network | Item | Subject | Value | Alert threshold | Date | Status |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7233888Z |---|---|---|---|---|---|---|
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7235257Z | stellar:pubnet | agent key expiry | flagship vault CB5LYX...WSYP, operator GDLAJM...NO4S | none set on chain | 14 days before | no date | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7237083Z | stellar:pubnet | vault balance | flagship vault CB5LYX...WSYP | 0.04 USDC | above 0 USDC | top up when low | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7239167Z | stellar:pubnet | fee payer XLM | x402 fee payer (X402_STELLAR_PUBNET_FEE_PAYER) GAFVDE...4SXY | 2.9976521 XLM | 2 XLM | top up when low | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7241900Z | stellar:pubnet | operator XLM | operator of the flagship vault GDLAJM...NO4S | 10.5529694 XLM | none | top up when low | report |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7243894Z | stellar:pubnet | rent: instance | flagship vault CB5LYX...WSYP | ledger 69144633, 172.2 days | 45 days | 2027-06-14 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7245637Z | stellar:pubnet | rent: balance | flagship vault USDC balance CB5LYX...WSYP | ledger 69251717, 178.4 days | 45 days | 2027-06-21 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7246742Z | stellar:pubnet | rent: instance | WebAuthn verifier CB7HEN...Q5YR | ledger 68982909, 162.9 days | 45 days | 2027-06-05 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7247809Z | stellar:pubnet | rent: instance | Ed25519 verifier CBOOZV...UEMC | ledger 66824189, 37.9 days | 45 days | 2027-01-31 | ALERT |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7248829Z | stellar:pubnet | rent: code | code 155eb31c (flagship vault) | ledger 69196769, 175.3 days | 45 days | 2027-06-17 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7249835Z | stellar:pubnet | rent: code | code e63a030d (WebAuthn verifier) | ledger 68982911, 162.9 days | 45 days | 2027-06-05 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7251338Z | stellar:pubnet | rent: code | code 60e8798d (Ed25519 verifier) | ledger 66824189, 37.9 days | 45 days | 2027-01-31 | ALERT |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7252972Z | stellar:pubnet | rent: code | code 554219a7 (code new vaults instantiate against) | ledger 68241789, 120.0 days | 45 days | 2027-04-23 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7254286Z | stellar:pubnet | rent: code | code c514d35e (smart account code new passkey wallets instantiate against) | ledger 68054447, 109.1 days | 45 days | 2027-04-12 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7255589Z | stellar:testnet | agent key expiry | flagship vault CAIL6E...B4UI, operator GDZXSO...TAN6 | none set on chain | 14 days before | no date | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7256954Z | stellar:testnet | vault balance | flagship vault CAIL6E...B4UI | 8.988 USDC | above 0 USDC | top up when low | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7258088Z | stellar:testnet | agent key expiry | wallet-owned vault CDEU2D...2MKT, operator GAFVKK...CWZ2 | none set on chain | 14 days before | no date | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7259180Z | stellar:testnet | vault balance | wallet-owned vault CDEU2D...2MKT | 0.5 USDC | none | top up when low | report |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7260331Z | stellar:testnet | agent key expiry | device-passkey vault CCTYM2...72EH, operator GDZXSO...TAN6 | none set on chain | 14 days before | no date | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7262025Z | stellar:testnet | vault balance | device-passkey vault CCTYM2...72EH | 0.2 USDC | none | top up when low | report |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7263184Z | stellar:testnet | agent key expiry | passkey rehearsal vault CBGTXW...6J6U, operator GDZXSO...TAN6 | none set on chain | 14 days before | no date | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7264353Z | stellar:testnet | vault balance | passkey rehearsal vault CBGTXW...6J6U | 2.5 USDC | none | top up when low | report |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7265674Z | stellar:testnet | agent key expiry | receipt vault (testnet-passkey-owner-2026-09-19.json) CCV2MM...KA7T, operator GDZXSO...TAN6 | none set on chain | 14 days before | no date | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7267158Z | stellar:testnet | vault balance | receipt vault (testnet-passkey-owner-2026-09-19.json) CCV2MM...KA7T | 0.15 USDC | none | top up when low | report |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7268698Z | stellar:testnet | agent key expiry | receipt vault (testnet-passkey-rehearsal-hosted-2026-10-03.json) CDE5P5...E62S, operator GDZXSO...TAN6 | none set on chain | 14 days before | no date | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7270252Z | stellar:testnet | vault balance | receipt vault (testnet-passkey-rehearsal-hosted-2026-10-03.json) CDE5P5...E62S | 0 USDC | none | top up when low | report |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7272021Z | stellar:testnet | agent key expiry | receipt vault (testnet-passkey-rehearsal-v072-2026-10-03.json) CCFQEM...BKYT, operator GDZXSO...TAN6 | none set on chain | 14 days before | no date | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7273559Z | stellar:testnet | vault balance | receipt vault (testnet-passkey-rehearsal-v072-2026-10-03.json) CCFQEM...BKYT | 0 USDC | none | top up when low | report |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7275116Z | stellar:testnet | agent key expiry | receipt vault (testnet-passkey-rehearsal-v080-2026-12-24.json) CCRUSD...PH4J, operator GDZXSO...TAN6 | none set on chain | 14 days before | no date | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7276627Z | stellar:testnet | vault balance | receipt vault (testnet-passkey-rehearsal-v080-2026-12-24.json) CCRUSD...PH4J | 0 USDC | none | top up when low | report |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7277941Z | stellar:testnet | fee payer XLM | x402 fee payer (X402_STELLAR_TESTNET_FEE_PAYER) GDZXSO...TAN6 | 9839.2023553 XLM | 100 XLM | top up when low | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7279158Z | stellar:testnet | operator XLM | operator of the wallet-owned vault GAFVKK...CWZ2 | 10000 XLM | none | top up when low | report |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7280250Z | stellar:testnet | rent: instance | flagship vault CAIL6E...B4UI | ledger 9398161, 172.2 days | 45 days | 2027-06-14 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7281587Z | stellar:testnet | rent: balance | flagship vault USDC balance CAIL6E...B4UI | archived (restored by the next call) | 45 days | lapsed | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7282740Z | stellar:testnet | rent: instance | wallet-owned vault CDEU2D...2MKT | ledger 7593000, 67.8 days | 45 days | 2027-03-02 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7283927Z | stellar:testnet | rent: balance | wallet-owned vault USDC balance CDEU2D...2MKT | archived (restored by the next call) | 45 days | lapsed | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7285104Z | stellar:testnet | rent: instance | device-passkey vault CCTYM2...72EH | ledger 7611022, 68.8 days | 45 days | 2027-03-03 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7286622Z | stellar:testnet | rent: balance | device-passkey vault USDC balance CCTYM2...72EH | archived (restored by the next call) | 45 days | lapsed | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7287826Z | stellar:testnet | rent: instance | passkey rehearsal vault CBGTXW...6J6U | ledger 7352409, 53.8 days | 45 days | 2027-02-16 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7289083Z | stellar:testnet | rent: balance | passkey rehearsal vault USDC balance CBGTXW...6J6U | archived (restored by the next call) | 45 days | lapsed | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7290617Z | stellar:testnet | rent: instance | receipt vault (testnet-passkey-owner-2026-09-19.json) CCV2MM...KA7T | ledger 7356133, 54.1 days | 45 days | 2027-02-16 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7292135Z | stellar:testnet | rent: balance | receipt vault (testnet-passkey-owner-2026-09-19.json) USDC balance CCV2MM...KA7T | archived (restored by the next call) | 45 days | lapsed | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7294120Z | stellar:testnet | rent: instance | receipt vault (testnet-passkey-rehearsal-hosted-2026-10-03.json) CDE5P5...E62S | ledger 7597282, 68.0 days | 45 days | 2027-03-02 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7295747Z | stellar:testnet | rent: balance | receipt vault (testnet-passkey-rehearsal-hosted-2026-10-03.json) USDC balance CDE5P5...E62S | archived (restored by the next call) | 45 days | lapsed | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7297341Z | stellar:testnet | rent: instance | receipt vault (testnet-passkey-rehearsal-v072-2026-10-03.json) CCFQEM...BKYT | ledger 7593529, 67.8 days | 45 days | 2027-03-02 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7299002Z | stellar:testnet | rent: balance | receipt vault (testnet-passkey-rehearsal-v072-2026-10-03.json) USDC balance CCFQEM...BKYT | archived (restored by the next call) | 45 days | lapsed | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7300804Z | stellar:testnet | rent: instance | receipt vault (testnet-passkey-rehearsal-v080-2026-12-24.json) CCRUSD...PH4J | ledger 9012558, 149.9 days | 45 days | 2027-05-23 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7302114Z | stellar:testnet | rent: balance | receipt vault (testnet-passkey-rehearsal-v080-2026-12-24.json) USDC balance CCRUSD...PH4J | ledger 6938962, 29.9 days | 45 days | 2027-01-23 | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7303210Z | stellar:testnet | rent: instance | WebAuthn verifier CC7EKI...OM3F | ledger 9522677, 179.4 days | 45 days | 2027-06-22 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7304072Z | stellar:testnet | rent: instance | Ed25519 verifier CAAVTM...HKN4 | ledger 9522677, 179.4 days | 45 days | 2027-06-22 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7305124Z | stellar:testnet | rent: instance | smart account owning the device-passkey vault CBII2K...HMUD | archived (restored by the next call) | 45 days | lapsed | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7306322Z | stellar:testnet | rent: instance | smart account owning the passkey rehearsal vault CC5RNX...3RWA | archived (restored by the next call) | 45 days | lapsed | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7307646Z | stellar:testnet | rent: code | code 155eb31c (flagship vault; passkey rehearsal vault; receipt vault (testnet-passkey-owner-2026-09-19.json)) | ledger 9398162, 172.2 days | 45 days | 2027-06-14 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7309384Z | stellar:testnet | rent: code | code 353e4264 (wallet-owned vault; device-passkey vault; receipt vault (testnet-passkey-rehearsal-hosted-2026-10-03.json); receipt vault (testnet-passkey-rehearsal-v072-2026-10-03.json)) | ledger 8774853, 136.2 days | 45 days | 2027-05-09 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7311115Z | stellar:testnet | rent: code | code 6bb24241 (receipt vault (testnet-passkey-rehearsal-v080-2026-12-24.json)) | ledger 8774854, 136.2 days | 45 days | 2027-05-09 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7312099Z | stellar:testnet | rent: code | code e63a030d (WebAuthn verifier) | ledger 9522677, 179.4 days | 45 days | 2027-06-22 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7312942Z | stellar:testnet | rent: code | code 60e8798d (Ed25519 verifier) | ledger 9522677, 179.4 days | 45 days | 2027-06-22 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7313927Z | stellar:testnet | rent: code | code a12747ff (smart account owning the device-passkey vault) | ledger 6532768, 6.4 days | 45 days | 2026-12-31 | ALERT (report) |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7315173Z | stellar:testnet | rent: code | code 1b5f4534 (smart account owning the passkey rehearsal vault) | ledger 7878979, 84.3 days | 45 days | 2027-03-19 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7316200Z | stellar:testnet | rent: code | code 554219a7 (code new vaults instantiate against) | ledger 9012906, 149.9 days | 45 days | 2027-05-23 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7317240Z | stellar:testnet | rent: code | code c514d35e (smart account code new passkey wallets instantiate against) | ledger 9522672, 179.4 days | 45 days | 2027-06-22 | ok |
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7317789Z 
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7318074Z rows 60: alerting 2, unreadable 0, past a threshold but report-only 11
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7318836Z ALERT: stellar:pubnet rent: instance: Ed25519 verifier CBOOZV...UEMC: ledger 66824189, 37.9 days
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7319517Z ALERT: stellar:pubnet rent: code: code 60e8798d (Ed25519 verifier): ledger 66824189, 37.9 days
+Rent watch, key roles, allowlist drift, calendar	Key and balance calendar	2026-12-24T17:33:47.7373665Z ##[error]Process completed with exit code 1.
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	﻿2026-12-24T17:33:47.7438718Z ##[group]Run # The absence of the file is checked before running it, rather than letting node
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7439346Z ^[[36;1m# The absence of the file is checked before running it, rather than letting node^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7439916Z ^[[36;1m# throw. `|| true` alone would still be correct, but it would paste a fifteen-line^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7440823Z ^[[36;1m# MODULE_NOT_FOUND stack into the job summary every week for a script that simply^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7441341Z ^[[36;1m# has not landed yet, which trains people to skip the summary.^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7441784Z ^[[36;1mif [ -f mcp/scripts/stellar-8004-check.mjs ]; then^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7442256Z ^[[36;1m  node mcp/scripts/stellar-8004-check.mjs 2>&1 | tee /tmp/erc8004.txt || true^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7442664Z ^[[36;1melse^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7443114Z ^[[36;1m  echo "mcp/scripts/stellar-8004-check.mjs is not in the tree yet, so nothing was checked." | tee /tmp/erc8004.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7443637Z ^[[36;1mfi^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7443882Z ^[[36;1m{^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7444181Z ^[[36;1m  echo "## ERC-8004 on Stellar (report only, never gates this job)"^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7444544Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7444778Z ^[[36;1m  cat /tmp/erc8004.txt^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7445031Z ^[[36;1m  echo '```'^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7445267Z ^[[36;1m} >> "$GITHUB_STEP_SUMMARY"^[[0m
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7466714Z shell: /usr/bin/bash -e {0}
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:47.7467005Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.1579977Z 
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.1580859Z === Stellar (stellar:pubnet) ===
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.1582825Z Identity registry  CBGPDCJIHQ32G42BE7F2CIT3YW6XRN5ED6GQJHCRZSNAYH6TGMCL6X35
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.1586725Z Explorer           https://stellar.expert/explorer/public/contract/CBGPDCJIHQ32G42BE7F2CIT3YW6XRN5ED6GQJHCRZSNAYH6TGMCL6X35
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.4017098Z   version          0.1.0
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.5626602Z   total_agents     179
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.7582047Z   get_owner        GC7KDXELLWGGHQY5MREUKGD2A3LLCEJUWUZZFOZWVGFFW6C2GC6FQKQW
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.9388969Z   pending_upgrade  (none)
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.9389356Z 
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.9389698Z === Stellar Testnet (stellar:testnet) ===
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.9390597Z Identity registry  CDE3K4COIAGWNNJQQLL26SYI3KBJF5FUDHXG5FA6GYDJCG7T5V7FIWZH
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:48.9391738Z Explorer           https://stellar.expert/explorer/testnet/contract/CDE3K4COIAGWNNJQQLL26SYI3KBJF5FUDHXG5FA6GYDJCG7T5V7FIWZH
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.0305455Z   version          0.1.0
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.1049334Z   total_agents     338
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.1749652Z   get_owner        GCCWEPP2MFAUF5HWICYGXDVPBVSHFQWSLQOAMNARLDQIWC2AZVGNRSQV
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.2436308Z   pending_upgrade  (none)
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.3422033Z   agent 25: NOT READABLE (archived) agent_exists reads archived state and needs a restore first (footprint entries 0 are archived)
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.3422789Z 
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.3423473Z === pubnet register_with_uri, SIMULATED (nothing is signed or sent) ===
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.3424184Z caller     GD6YPJKGJKRDS7JDY3EF7XTITIESVKFSSNNPBRO42FXC4ZOIVDML3XQQ
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.3424872Z agent_uri  https://a-identity.xyz/.well-known/stellar-8004.json
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8856517Z separate restore preamble   no
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8857244Z archived footprint entries  none
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8873203Z call minResourceFee         0.1102941 XLM (1102941 stroops)
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8873749Z total to submit             0.1102941 XLM
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8874002Z 
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8874470Z UNDER 1 XLM AND NOTHING ARCHIVED. The registry is live and the registration is a one-command job.
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8875256Z Run this by hand, with the secret for the aid-8004-identity alias in the CLI:
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8875619Z 
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8876007Z   stellar contract invoke --network mainnet --source aid-8004-identity --inclusion-fee 100000 \
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8876838Z     --id CBGPDCJIHQ32G42BE7F2CIT3YW6XRN5ED6GQJHCRZSNAYH6TGMCL6X35 -- register_with_uri \
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8877955Z     --caller GD6YPJKGJKRDS7JDY3EF7XTITIESVKFSSNNPBRO42FXC4ZOIVDML3XQQ --agent_uri https://a-identity.xyz/.well-known/stellar-8004.json
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8879106Z 
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8879297Z Note: testnet agent 25 unreadable; 
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8879529Z 
+Rent watch, key roles, allowlist drift, calendar	ERC-8004 on Stellar (reports only)	2026-12-24T17:33:49.8879801Z Read-only run. Nothing was signed and nothing was submitted.
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	﻿2026-12-24T17:33:49.9063880Z ##[group]Run archival='failure'
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9064251Z ^[[36;1marchival='failure'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9064517Z ^[[36;1mallowlist='success'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9064770Z ^[[36;1mbalance='success'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9065026Z ^[[36;1mcalendar='failure'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9065269Z ^[[36;1mroles='success'^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9065750Z ^[[36;1mecho "archival=$archival  allowlist=$allowlist  balance=$balance  calendar=$calendar  roles(warn only)=$roles"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9066319Z ^[[36;1mif [ "$roles" != "success" ]; then^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9066796Z ^[[36;1m  echo "::warning::stellar-key-roles.mjs exited non-zero. It only does that when the fee"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9067447Z ^[[36;1m  echo "::warning::payer became a vault OWNER or a status endpoint was unreadable. Read the summary."^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9067907Z ^[[36;1mfi^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9068107Z ^[[36;1mfail=0^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9068344Z ^[[36;1mif [ "$archival" != "success" ]; then^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9068789Z ^[[36;1m  echo "::error::A ledger entry the journey depends on is within 45 days of archival, is"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9069431Z ^[[36;1m  echo "::error::archived or missing, or could not be read. The summary names it. Extend it"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9070027Z ^[[36;1m  echo "::error::with the permissionless command in docs/chains/stellar-operations.mdx."^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9071009Z ^[[36;1m  fail=1^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9071230Z ^[[36;1mfi^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9071465Z ^[[36;1mif [ "$allowlist" != "success" ]; then^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9071944Z ^[[36;1m  echo "::error::The live allowlist drifted from soroban/releases/*-allowlist.json, or it"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9072533Z ^[[36;1m  echo "::error::could not be read. Do not redeploy a vault until the snapshot is correct."^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9072953Z ^[[36;1m  fail=1^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9073160Z ^[[36;1mfi^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9073385Z ^[[36;1mif [ "$balance" != "success" ]; then^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9073827Z ^[[36;1m  echo "::error::A Stellar vault reads balance 0, or it could not be read. Public copy says"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9074462Z ^[[36;1m  echo "::error::the pubnet vault holds USDC: refill it with stellar-vault-fund.mjs or fix the copy."^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9074924Z ^[[36;1m  fail=1^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9075134Z ^[[36;1mfi^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9075365Z ^[[36;1mif [ "$calendar" != "success" ]; then^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9075811Z ^[[36;1m  echo "::error::The key and balance calendar has a row under its threshold or unreadable:"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9076407Z ^[[36;1m  echo "::error::an agent key near expiry, a low fee payer, an empty flagship vault or a rent"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9077170Z ^[[36;1m  echo "::error::date inside 45 days. The table in the summary marks the row."^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9077567Z ^[[36;1m  fail=1^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9077778Z ^[[36;1mfi^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9077995Z ^[[36;1mexit "$fail"^[[0m
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9099551Z shell: /usr/bin/bash -e {0}
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9099838Z ##[endgroup]
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9144419Z archival=failure  allowlist=success  balance=success  calendar=failure  roles(warn only)=success
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9157477Z ##[error]A ledger entry the journey depends on is within 45 days of archival, is
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9159609Z ##[error]archived or missing, or could not be read. The summary names it. Extend it
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9161271Z ##[error]with the permissionless command in docs/chains/stellar-operations.mdx.
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9162643Z ##[error]The key and balance calendar has a row under its threshold or unreadable:
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9164026Z ##[error]an agent key near expiry, a low fee payer, an empty flagship vault or a rent
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9165305Z ##[error]date inside 45 days. The table in the summary marks the row.
+Rent watch, key roles, allowlist drift, calendar	Fail the job if a gating check went red	2026-12-24T17:33:49.9166803Z ##[error]Process completed with exit code 1.
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	﻿2026-12-24T17:33:49.9286091Z Post job cleanup.
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0194468Z [command]/usr/bin/git version
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0249584Z git version 2.56.1
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0288164Z Temporarily overriding HOME='/home/runner/work/_temp/7287b1bc-4650-4bd1-9894-9c225a7e56d4' before making global git config changes
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0289715Z Adding repository directory to the temporary git global config as a safe directory
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0294699Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/A-Identity/A-Identity
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0332271Z Removing SSH command configuration
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0339849Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0383821Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0701088Z Removing HTTP extra header
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0706509Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.0754739Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1066017Z Removing includeIf entries pointing to credentials config files
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1066704Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1132604Z includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git.path
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1152265Z includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git/worktrees/*.path
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1162169Z includeif.gitdir:/github/workspace/.git.path
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1204522Z includeif.gitdir:/github/workspace/.git/worktrees/*.path
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1207508Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git.path
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1209136Z /home/runner/work/_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1241436Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-4fefa968\-b48c\-4613\-a982\-cea3e2bd5a84\.config
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1267457Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git/worktrees/*.path
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1292356Z /home/runner/work/_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1304941Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/A-Identity/A-Identity/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-4fefa968\-b48c\-4613\-a982\-cea3e2bd5a84\.config
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1341898Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git.path
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1367765Z /github/runner_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1377611Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git.path \/github\/runner_temp\/git\-credentials\-4fefa968\-b48c\-4613\-a982\-cea3e2bd5a84\.config
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1414494Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/.git/worktrees/*.path
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1440120Z /github/runner_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1449495Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-4fefa968\-b48c\-4613\-a982\-cea3e2bd5a84\.config
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1488469Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Rent watch, key roles, allowlist drift, calendar	Post Run actions/checkout@v7	2026-12-24T17:33:50.1738265Z Removing credentials config '/home/runner/work/_temp/git-credentials-4fefa968-b48c-4613-a982-cea3e2bd5a84.config'
+Rent watch, key roles, allowlist drift, calendar	Complete job	﻿2026-12-24T17:33:50.1893042Z Cleaning up orphan processes
