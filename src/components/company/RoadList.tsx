@@ -88,8 +88,8 @@ export function Months({ items, open, empty }: { items: readonly RoadmapItem[]; 
 /**
  * The second filter: which part of the product. The first one, the status, is the row of blocks
  * above it. Real buttons with aria-pressed, nothing in the URL. The count beside a label is a
- * total over the whole roadmap, so a reader sees what a filter would show before pressing it. The
- * line under it says in words what the two together leave on the page.
+ * total over the whole roadmap, so a reader sees what a filter would show before pressing it.
+ * While a filter is on, the line under it says in words what the two together leave on the page.
  */
 export function Filters({
   status,
@@ -124,7 +124,7 @@ export function Filters({
         ))}
       </div>
       <div className="mt-3 flex min-h-11 flex-wrap items-center gap-x-4 text-small text-foreground/80">
-        <span aria-live="polite">{filtered ? `Showing ${visible} of ${total}: ${what}` : `Showing all ${total}`}</span>
+        <span aria-live="polite">{filtered ? `Showing ${visible} of ${total}: ${what}` : ''}</span>
         <span>{updated}</span>
         {filtered && (
           <Button type="button" variant="link" className="px-0" onClick={onReset}>

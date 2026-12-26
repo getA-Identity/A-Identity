@@ -7,10 +7,9 @@ import { cn } from '../../lib/utils'
 /*
  * The three films and the one moving picture.
  *
- * Each card says what the film shows, how long it is and what somebody who puts it on a stage
- * will notice in it: these came out of video models, and they are not perfect takes.
+ * Each card says what the film shows and how long it is, and links to its files.
  */
-type Card = { name: FilmName; title: string; text: string; size: string; note: string; shape: 'wide' | 'side' | 'half'; label: string }
+type Card = { name: FilmName; title: string; text: string; size: string; shape: 'wide' | 'side' | 'half'; label: string }
 
 const FILMS: readonly Card[] = [
   {
@@ -18,7 +17,6 @@ const FILMS: readonly Card[] = [
     title: 'One look',
     text: 'The product as an object: tokens wait on a track, one look, one goes through. For a stage, a header or an ad.',
     size: '1920 x 1080, 7 seconds',
-    note: 'Four tokens stand on the track as it opens. The first one lifts a little as it rolls into the window, and the next one is already on its way.',
     shape: 'wide',
     label: 'Glass tokens on a white track. One rolls into the round window of a white machine and passes.',
   },
@@ -27,7 +25,6 @@ const FILMS: readonly Card[] = [
     title: 'The check',
     text: 'The whole idea in six seconds: a token arrives, the owl looks, the ring lights up, the token goes on.',
     size: '1600 x 900, 6 seconds',
-    note: "The ring lights up three times while the owl looks. The shape of its head changes a little as it leans down.",
     shape: 'side',
     label: 'A token rolls along a track into the gate, the owl on top looks down at it, the ring lights up and the token rolls on.',
   },
@@ -36,7 +33,6 @@ const FILMS: readonly Card[] = [
     title: 'The owl, alive',
     text: 'It breathes, blinks and looks to the side. For a page where the owl has nothing to report.',
     size: '880 x 880, 6 seconds',
-    note: 'One slow blink, then a single short one. The violet rims go under the lids when the eyes close.',
     shape: 'half',
     label: 'The A-Identity owl stands, blinks slowly, looks to the side and back.',
   },
@@ -119,10 +115,6 @@ export default function FilmShelf() {
               <p className="mt-3 text-small text-foreground/75">{f.size}, no sound</p>
             </div>
             <div className={f.shape === 'wide' ? 'pt-4 lg:pt-0' : 'mt-auto pt-4'}>
-              <p className="max-w-[52ch] text-small text-foreground/75">
-                <span className="font-medium text-foreground">What you will see: </span>
-                {f.note}
-              </p>
               <Links name={f.name} />
             </div>
           </figcaption>

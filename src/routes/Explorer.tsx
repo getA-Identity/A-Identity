@@ -22,7 +22,7 @@ import { Notice } from '../components/site/Notice'
 import { RollingNumber } from '../components/site/RollingNumber'
 import { Tag } from '../components/site/Tag'
 import { APP_NAME } from '../lib/brand'
-import { CHAINS, CHAIN_BY_ID, type ChainId } from '../lib/chains'
+import { CHAIN_BY_ID, type ChainId } from '../lib/chains'
 import { usePageMeta } from '../lib/head'
 import { short } from '../lib/format'
 import { gradeOf } from '../lib/reputation-bands'
@@ -39,16 +39,15 @@ import { track } from '../lib/analytics'
  * It is the same room as the check pages. The gate on the stage is the answer: it looks while the
  * two reads run and then says what they came to. Under it stand the reasons, four live reads, and
  * then the score, as a length of rail. A lookup starts by itself with the agent in ?q=, or with
- * one of ours, and says that it is an example, so the page is never an empty form. Below are the
+ * one of ours, and says whose it is, so the page is never an empty form. Below are the
  * agents with a payment behind them, by score, and the guardrail's own numbers.
  */
 
-/** The agent the page opens with: Meridian on Arc testnet, one of our own. */
-const EXAMPLE = '849980'
-
-/** How many chains a lookup actually dials, counted from the generated registry rather
- *  than written down: the copy said "on Circle Arc" while five more chains were live. */
-const IDENTITY_CHAIN_COUNT = CHAINS.filter((c) => c.identityLive).length
+/**
+ * The agent the page opens with: Simon on Arc, real money, one of our own. By its full ID, because
+ * the number alone exists on more than one network.
+ */
+const EXAMPLE = `${CHAIN_BY_ID['arc-mainnet'].caip2}:8004/104498`
 
 const link = 'font-medium text-accent underline underline-offset-4 hover:no-underline'
 
@@ -155,7 +154,7 @@ function Who({ identity, reputation, verdict, query, example }: { identity: Agen
 
       {(example || ours || given || reputation?.kya === 'revoked' || reputation?.kya === 'verified' || sybil?.level === 'high' || sybil?.level === 'medium') && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {(example || ours) && <Tag tone="accent">{example ? 'An example: our own agent' : 'Our own agent'}</Tag>}
+          {(example || ours) && <Tag tone="accent">Our own agent</Tag>}
           {given && <Tag tone="stop">Held by a wallet we gave up</Tag>}
           {!given && reputation?.kya === 'revoked' && <Tag tone="stop">Wallet proof taken back</Tag>}
           {!given && reputation?.kya === 'verified' && <Tag>Wallet proven</Tag>}
@@ -193,11 +192,7 @@ function ScoreFloor({ reputation, verdict, recordRead, list }: { reputation: Rep
     <Band tone="ink">
       <Split
         title={reputation ? 'How it has behaved.' : 'No score.'}
-        lede={
-          reputation
-            ? 'A score from 0 to 1000. The coin stands where this agent is now.'
-            : undefined
-        }
+        lede={reputation ? 'A score from 0 to 1000.' : undefined}
       >
         {reputation ? (
           <>
@@ -395,7 +390,7 @@ export default function Explorer() {
   const answer = answerOf(verdict, recordRead)
   const gate = loading ? 'looking' : shown ? answer.state : 'idle'
   /** True while the page still shows the agent it chose itself. */
-  const example = (!awake || !sp.get('q')) && query === EXAMPLE
+  const example = (!awake || !sp.get('q')) && query === plainOf(EXAMPLE)
   useAnswerFocus(!loading && shown !== null, turn.current)
   const activeKey = reputation?.name && shown ? shown.q : null
   /** One pressed further down the page: the answer is at the top. */
@@ -411,7 +406,7 @@ export default function Explorer() {
       <main>
         <CheckStage
           title="Look up an agent."
-          lede={`Who it is, how it has behaved, and whether to pay it. Read live on ${IDENTITY_CHAIN_COUNT} networks, test networks included.`}
+          lede="Who it is, how it has behaved, and whether to pay it."
           gate={gate}
           words={gate === 'looking' || gate === 'idle' ? undefined : answer.words}
         >
@@ -419,8 +414,8 @@ export default function Explorer() {
             id="explorer-q"
             action="/explorer"
             label="Agent number or owner address"
-            placeholder="849980 or 0x..."
-            hint={example ? 'An example to start with: our own agent, read live. Free, no account.' : 'Free, no account.'}
+            placeholder="104498 or 0x..."
+            hint="Free, no account."
             value={query}
             onChange={setQuery}
             onSubmit={onSubmit}
@@ -465,7 +460,7 @@ export default function Explorer() {
                 </Notice>
               )}
               <div className={identity?.ambiguity ? 'mt-4 sm:mt-6' : undefined}>
-                <h3 className="mb-6 text-title font-semibold">Why: four questions, read live</h3>
+                <h3 className="mb-6 text-title font-semibold">Why</h3>
                 {/* The list sets its own sizes; here they are the ones of this page. */}
                 <VerifyStepper identity={identity} list={list} reputation={reputation} recordRead={recordRead} query={shown.shown} className="[&_h4]:text-sub [&_b]:!text-[length:inherit]" />
               </div>
@@ -513,7 +508,7 @@ export default function Explorer() {
 
         {(boardLoading || board.length > 0) && (
           <Band tone="white">
-            <BandHead title="Agents with payments on record, by score." lede="The score comes from our own record of payments that went through, test money included. Press one to look it up." />
+            <BandHead title="Agents with payments on record, by score." lede="From our own record of payments, test money included." />
             {board.length === 0 ? (
               <ul aria-hidden="true" className="border-t border-border">
                 {[0, 1, 2, 3].map((i) => (
@@ -539,7 +534,7 @@ export default function Explorer() {
         <Band>
           <Split title="Who you can look up here." lede="Agents have public lists, like companies have a register. This page reads those lists and our own record.">
             <Reach
-              can={['An agent, by its number. Two networks can use the same number, and then we ask which one you mean.', 'The holder of an agent, by an address that starts with 0x.']}
+              can={['An agent, by its number.', 'The holder of an agent, by an address that starts with 0x.']}
               cannot={[
                 'A bank account or a card shop.',
                 <>

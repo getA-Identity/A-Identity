@@ -43,10 +43,10 @@ How it works: <https://a-identity.xyz/how-it-works>
 
 ## Networks
 
-- **Arc**: a check is paid in USDC, and the network fee is USDC too.
+- **Arc**: paid in USDC. The buyer pays no network fee.
 - **Stellar**: paid in USDC. The buyer pays no network fee.
 - **Celo**: paid in USDC, through the payment service Celo runs.
-- **Base**: paid in USDC, for now only through Circle's service.
+- **Base**: paid in USDC, through the payment service Circle runs.
 
 Algorand and Robinhood Chain take real payments too. On Arbitrum One we have
 sold nothing since 2026-11-11, and its past payments stay on record. Every
@@ -112,11 +112,8 @@ account, we store only a fingerprint of them.
 **What happens if you are slow or down?**
 The payment waits, and your money stays where it is. Our package lets a payment
 go on only after a clear answer. If you ask our service directly, you decide
-how long to wait. Payments that our server sends for you, from a test wallet or
-a demo vault, stop until we are back. The limits in a vault hold without us.
-Our status check (https://a-identity-backend.onrender.com/api/guardrail-status)
-tests the limits each time you open it, and shows an error if they do not work.
-A monitor opens it every hour.
+how long to wait. Our status page (https://a-identity.xyz/status) shows what
+answers right now.
 
 **Is this live, and what does it cover today?**
 Two things are live: the check before a payment, and spending limits in USDC.
@@ -124,21 +121,13 @@ The check gives one of three answers with its reasons, or says that it could
 not read enough. The limits are a daily limit, an amount from which a person
 has to approve, an approved list and a stop for everything. A check weighs what
 is known, so it is not a guarantee. A vault limits only the money inside it,
-and an agent with a second wallet can still spend from that one. Few decisions
-about limits have been made so far. The public count
-(https://a-identity-backend.onrender.com/api/traction) shows how few.
+and an agent with a second wallet can still spend from that one.
 
 **Which networks can we use today?**
-Our checks can be paid for on six: Arc, since the day it opened, then Stellar,
-Algorand, Robinhood Chain, Celo and Base. The buyer pays no network fee for a
-check on any of them. When a payment comes straight from a wallet on Arc or
-Robinhood Chain, a small fixed fee of ours is part of the price, and you see it
-before you pay. On Base it works only through a service Circle runs, and no
-payment is recorded that came that way yet. On Arbitrum One we have sold
-nothing since 2026-11-11, but the free check still reads it. Where we can check
-a receiver is a different list, and it depends on what you paste. Each network
-has a page (https://a-identity.xyz/proof) with its real payments, most of them
-our own.
+Our checks can be paid for on Arc, Stellar, Algorand, Robinhood Chain, Celo and
+Base, and the buyer pays no network fee. Which receivers we can check depends
+on what you paste. Each network has a page (https://a-identity.xyz/proof) with
+its record.
 
 ## Contact
 

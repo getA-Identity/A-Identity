@@ -16,18 +16,19 @@
   /* ------------------------------------------------------------------- the people ---
      Five equal cards at every width. On a phone the picture stands beside the words, from 768 px
      over them: three cards and two under their middle, and from 1280 px all five in one row. The
-     addresses stand on one line, whatever the names and the roles above them need. */
+     addresses stand on one line, whatever the names and the roles above them need. The tiles of
+     /contact (.write-to) carry the same faces in the same ring, laid out by the page itself. */
   .people { display: grid; grid-auto-rows: 1fr; gap: var(--gap); }
   .person { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; column-gap: 18px; height: 100%; padding: 16px 20px 16px 16px; }
   .person-face { position: relative; display: block; aspect-ratio: 1; }
   .person-face > span { position: absolute; inset: 5%; overflow: hidden; border-radius: 50%; background: #e0d8f2; }
   .person-face img { width: 100%; height: 100%; object-fit: cover; }
-  .person-face svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
-  .person-face circle { fill: none; stroke: var(--ring); stroke-width: 2; }
+  .person-face > svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
+  .person-face > svg > circle { fill: none; stroke: var(--ring); stroke-width: 2; }
   .person-mail { display: block; margin-top: 8px; }
   @media (max-width: 359px) { .person { grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px; padding: 14px; } }
   @media (prefers-reduced-motion: no-preference) {
-    .person[data-in] circle { animation: person-ring 1000ms var(--ease-draw) backwards; animation-delay: calc(var(--i, 0) * 80ms + 260ms); }
+    :is(.person, .write-to)[data-in] .person-face > svg > circle { animation: person-ring 1000ms var(--ease-draw) backwards; animation-delay: calc(var(--i, 0) * 80ms + 260ms); }
   }
   @keyframes person-ring { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 0; } }
   @media (min-width: 768px) {

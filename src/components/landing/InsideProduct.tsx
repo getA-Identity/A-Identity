@@ -22,6 +22,10 @@ import { DisplayHeading } from '../ui/display'
  * careful" the strong button in the picture is the careful one: a product should not push its own
  * customer past the warning.
  *
+ * Every reason is one a check gives today (mcp/src/asp/risk.ts and mcp/src/evm-pay-check/check.ts,
+ * in the plain words of check/plain.ts), and every answer is one its amount can get: a payment
+ * over $1,000 never gets "OK to pay". The picture carries no caption, so it has to stay true.
+ *
  * It goes round by itself while it is on screen. Pressing a product takes over, and pointing at
  * the picture holds it. The saved page and a visitor who asked for less motion get the first
  * product complete and still, and a screen reader gets all six as sentences.
@@ -50,8 +54,8 @@ const KINDS: readonly Kind[] = [
     before: 'Before the wallet pays,',
     app: 'Your wallet',
     answer: 'careful',
-    reason: 'First seen 3 days ago. Two payers so far.',
-    told: 'A wallet: an agent wants to pay $12.00 and the daily limit allows it. Our answer is be careful, first seen 3 days ago. The wallet asks its owner.',
+    reason: 'We do not know this receiver yet.',
+    told: 'A wallet: an agent wants to pay $12.00 and the daily limit allows it. Our answer is be careful, we do not know this receiver yet. The wallet asks its owner.',
     top: (
       <>
         <span className="inside-note">Research agent wants to pay</span>
@@ -77,8 +81,8 @@ const KINDS: readonly Kind[] = [
     before: 'Before a buyer pays a seller,',
     app: 'Your marketplace',
     answer: 'ok',
-    reason: 'Paid by many wallets for over a year.',
-    told: 'A marketplace: an agent picks a seller of weather data for $0.02. Our answer is OK to pay, paid by many wallets for over a year. The purchase goes on.',
+    reason: 'It has a public ID and a strong score.',
+    told: 'A marketplace: an agent picks a seller of weather data for $0.02. Our answer is OK to pay, the seller has a public ID and a strong score. The purchase goes on.',
     top: (
       <>
         <span className="inside-note">Three sellers for this job</span>
@@ -108,8 +112,8 @@ const KINDS: readonly Kind[] = [
     before: 'Before a payment goes through,',
     app: 'Your payment service',
     answer: 'stop',
-    reason: 'This address is flagged.',
-    told: "A payment service: a payment of $240.00 waits in the queue. Our answer is don't pay, this address is flagged. The service holds it and the others go on.",
+    reason: 'This address belongs to nobody.',
+    told: "A payment service: a payment of $240.00 waits in the queue. Our answer is don't pay, this address belongs to nobody. The service holds it and the others go on.",
     top: (
       <>
         <Row faint>
@@ -140,8 +144,8 @@ const KINDS: readonly Kind[] = [
     before: 'Before it pays a new seller,',
     app: 'Your shopping agent',
     answer: 'careful',
-    reason: 'Never used before today.',
-    told: 'A shopping agent: it found a report for $4.00. Our answer is be careful, this receiver was never used before today. The agent asks before it buys.',
+    reason: 'This address was never used.',
+    told: 'A shopping agent: it found a report for $4.00. Our answer is be careful, this address was never used. The agent asks before it buys.',
     top: (
       <>
         <span className="inside-says inside-says-mine">Buy the market report.</span>
@@ -164,12 +168,12 @@ const KINDS: readonly Kind[] = [
     before: 'Before the company pays,',
     app: 'Your spending tool',
     answer: 'ok',
-    reason: 'Paid by 140 wallets since 2024.',
-    told: 'Company spending: an invoice of $1,450.00, to be paid in USDC to a wallet address, is inside the budget and approved. Our answer is OK to pay, paid by 140 wallets since 2024. The payment goes out.',
+    reason: 'It proved its wallet, and its score is strong.',
+    told: 'Company spending: an invoice of $950.00, to be paid in USDC to a wallet address, is inside the budget and approved. Our answer is OK to pay, the receiver proved its wallet and its score is strong. The payment goes out.',
     top: (
       <>
         <span className="inside-note">Invoice 218, to be paid in USDC</span>
-        <Sum>$1,450.00</Sum>
+        <Sum>$950.00</Sum>
         <Row>
           <Done /> Budget <b>Approved</b>
         </Row>
@@ -230,14 +234,6 @@ const End = ({ className }: { className?: string }) => (
         See how it works <ArrowRight size={18} aria-hidden="true" />
       </Link>
     </Button>
-    <p className="text-small leading-snug text-foreground/85">
-      The dark strip is our answer.
-      <br />
-      The screen around it is yours.
-    </p>
-    <p className="inside-reach text-small leading-snug text-foreground/85 [text-wrap:pretty]">
-      Today we check wallet addresses, agent numbers and payment links. <span className="block [text-wrap:pretty]">Not yet: card shops, bank accounts and company names.</span>
-    </p>
   </div>
 )
 
@@ -384,7 +380,6 @@ export default function InsideProduct() {
       <div className="frame pb-12 pt-8 lg:hidden">
         <End />
       </div>
-      <p className="frame pb-6 text-small text-foreground/80 lg:py-4 lg:text-right">Example, made-up data. Today only our check on Algorand reads who has paid an address before.</p>
     </section>
   )
 }

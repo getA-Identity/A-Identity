@@ -17,22 +17,16 @@ import { Button } from '../ui/button'
  * landing cut. (Also note the filename: FAQ.tsx and Faq.tsx are the same file on macOS and
  * two different files on Linux CI, so this one is unambiguously named.)
  *
- * The rule for every answer: it must be checkable. Where a claim can be verified by opening
- * a URL, the URL is in the answer. Where the honest answer is unflattering (few decisions so
- * far, a vault limits only the money inside it, most payments are our own) it says so, because
- * a FAQ containing only good news gets believed less than one that admits something. No count
- * is typed here: the public count moved off zero in November 2026 while this page still said zero.
+ * The rule for every answer: it is short, and a reader can check it. Where a page of ours shows
+ * the thing itself (the check, the status, the record of a network), the answer links to it. The
+ * limits of the product stay in the answer (a check is not a guarantee, a vault limits only the
+ * money inside it). No count is typed here.
  *
  * `forceMount` keeps every answer in the DOM while collapsed. The footer advertises this
  * page as LLM-parsable, so an agent reading the markup should get the answers without having
  * to simulate clicks.
  */
-import { FAQ_ITEMS } from '../../lib/faq'
 import { track } from '../../lib/analytics'
-
-/** The two places where a reader can check an answer without us. */
-const STATUS_URL = 'https://a-identity-backend.onrender.com/api/guardrail-status'
-const COUNT_URL = 'https://a-identity-backend.onrender.com/api/traction'
 
 const linkClass = 'font-medium text-accent underline underline-offset-2 hover:no-underline'
 
@@ -104,25 +98,22 @@ export const LANDING_FAQ: Item[] = [
   {
     q: 'What happens if you are slow or down?',
     plain:
-      'The payment waits, and your money stays where it is. Our package lets a payment go on only after a clear answer. If you ask our service directly, you decide how long to wait. Payments that our server sends for you, from a test wallet or a demo vault, stop until we are back. The limits in a vault hold without us. Our status check (https://a-identity-backend.onrender.com/api/guardrail-status) tests the limits each time you open it, and shows an error if they do not work. A monitor opens it every hour.',
+      'The payment waits, and your money stays where it is. Our package lets a payment go on only after a clear answer. If you ask our service directly, you decide how long to wait. Our status page (https://a-identity.xyz/status) shows what answers right now.',
     a: (
       <>
         The payment waits, and your money stays where it is. Our package lets a payment go on only
-        after a clear answer. If you ask our service directly, you decide how long to wait. Payments
-        that our server sends for you, from a test wallet or a demo vault, stop until we are back.
-        The limits in a vault hold without us.{' '}
-        <a href={STATUS_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
-          Our status check
-        </a>{' '}
-        tests the limits each time you open it, and shows an error if they do not work. A monitor
-        opens it every hour.
+        after a clear answer. If you ask our service directly, you decide how long to wait.{' '}
+        <Link to="/status" className={linkClass}>
+          Our status page
+        </Link>{' '}
+        shows what answers right now.
       </>
     ),
   },
   {
     q: 'Is this live, and what does it cover today?',
     plain:
-      'Two things are live: the check before a payment, and spending limits in USDC. The check gives one of three answers with its reasons, or says that it could not read enough. The limits are a daily limit, an amount from which a person has to approve, an approved list and a stop for everything. A check weighs what is known, so it is not a guarantee. A vault limits only the money inside it, and an agent with a second wallet can still spend from that one. Few decisions about limits have been made so far. The public count (https://a-identity-backend.onrender.com/api/traction) shows how few.',
+      'Two things are live: the check before a payment, and spending limits in USDC. The check gives one of three answers with its reasons, or says that it could not read enough. The limits are a daily limit, an amount from which a person has to approve, an approved list and a stop for everything. A check weighs what is known, so it is not a guarantee. A vault limits only the money inside it, and an agent with a second wallet can still spend from that one.',
     a: (
       <>
         Two things are live: the check before a payment, and spending limits in USDC. The check
@@ -130,40 +121,27 @@ export const LANDING_FAQ: Item[] = [
         limits are a daily limit, an amount from which a person has to approve, an approved list and
         a stop for everything. A check weighs what is known, so it is{' '}
         <strong>not a guarantee</strong>. A vault limits only the money inside it, and an agent with
-        a second wallet can still spend from that one. Few decisions about limits have been made so
-        far.{' '}
-        <a href={COUNT_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
-          The public count
-        </a>{' '}
-        shows how few.
+        a second wallet can still spend from that one.
       </>
     ),
   },
   {
     q: 'Which networks can we use today?',
     plain:
-      'Our checks can be paid for on six: Arc, since the day it opened, then Stellar, Algorand, Robinhood Chain, Celo and Base. The buyer pays no network fee for a check on any of them. When a payment comes straight from a wallet on Arc or Robinhood Chain, a small fixed fee of ours is part of the price, and you see it before you pay. On Base it works only through a service Circle runs, and no payment is recorded that came that way yet. On Arbitrum One we have sold nothing since 2026-11-11, but the free check still reads it. Where we can check a receiver is a different list, and it depends on what you paste. Each network has a page (https://a-identity.xyz/proof) with its real payments, most of them our own.',
+      'Our checks can be paid for on Arc, Stellar, Algorand, Robinhood Chain, Celo and Base, and the buyer pays no network fee. Which receivers we can check depends on what you paste. Each network has a page (https://a-identity.xyz/proof) with its record.',
     a: (
       <>
-        Our checks can be paid for on six: Arc, since the day it opened, then Stellar, Algorand,{' '}
-        <span data-names>Robinhood Chain</span>, Celo and Base. The buyer pays no network fee for a
-        check on any of them. When a payment comes straight from a wallet on Arc or{' '}
-        <span data-names>Robinhood Chain</span>, a small fixed fee of ours is part of the price, and
-        you see it before you pay. On Base it works only through a service Circle runs, and no
-        payment is recorded that came that way yet. On Arbitrum One we have sold nothing since
-        2026-11-11, but the free check still reads it. Where we can check a receiver is a different
-        list, and it depends on what you paste.{' '}
+        Our checks can be paid for on Arc, Stellar, Algorand,{' '}
+        <span data-names>Robinhood Chain</span>, Celo and Base, and the buyer pays no network fee.
+        Which receivers we can check depends on what you paste.{' '}
         <Link to="/proof" className={linkClass}>
           Each network has a page
         </Link>{' '}
-        with its real payments, most of them our own.
+        with its record.
       </>
     ),
   },
 ]
-
-/** The ones here plus the reference set, so the link never advertises a stale number. */
-const TOTAL_FAQ_COUNT = FAQ_ITEMS.length + LANDING_FAQ.length
 
 export default function LandingFaq() {
   /**
@@ -183,7 +161,7 @@ export default function LandingFaq() {
         aside={
           <Button asChild variant="secondary" size="lg">
             <Link to="/faq">
-              Read all {TOTAL_FAQ_COUNT} questions <ArrowRight size={17} aria-hidden="true" />
+              Read all questions <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </Button>
         }

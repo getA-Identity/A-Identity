@@ -23,10 +23,11 @@ import { GateBlock, u } from './GateBlock'
  */
 type Pay = { id: string; sum: string; what: string; answer: Answer; why: string }
 
+/** Each reason is one our check gives today, said shortly. An invented one would need a note beside the picture. */
 const PAYS: readonly Pay[] = [
-  { id: 'research', sum: '$12.00', what: 'for research data', answer: 'careful', why: 'First seen 3 days ago' },
-  { id: 'weather', sum: '$0.40', what: 'for a weather report', answer: 'ok', why: 'Paid by many for a year' },
-  { id: 'ads', sum: '$48.00', what: 'for ad credits', answer: 'stop', why: 'This address is flagged' },
+  { id: 'research', sum: '$12.00', what: 'for research data', answer: 'careful', why: 'We do not know this receiver yet.' },
+  { id: 'weather', sum: '$0.40', what: 'for a weather report', answer: 'ok', why: 'It has a public ID and a strong score.' },
+  { id: 'ads', sum: '$48.00', what: 'for ad credits', answer: 'stop', why: 'This address belongs to nobody.' },
 ]
 const SAID: Record<Answer, { words: string; lit: string }> = {
   ok: { words: 'OK to pay', lit: 'text-[#4ade9f]' },
@@ -129,8 +130,8 @@ export default function TwoGates() {
   return (
     <div ref={room} className="two-gates stage-rise">
       <p className="sr-only">
-        A picture of two gates. Three payments come along, and all three are inside the spending limit, so the first gate lets them through. The second gate looks at who gets the money. The first receiver was first seen 3 days ago: be careful. The second has been paid by many for a year: OK
-        to pay. The third is a flagged address: don&apos;t pay. Example, made-up data.
+        A picture of two gates. Three payments come along, and all three are inside the spending limit, so the first gate lets them through. The second gate looks at who gets the money. The first receiver is one we do not know yet: be careful. The second has a public ID and a strong score:
+        OK to pay. The third is an address that belongs to nobody: don&apos;t pay.
       </p>
       <div aria-hidden="true" className="two-gates-in">
         {/* The slip stands in the light gate like paper in a printer: it comes up and goes down behind it. */}

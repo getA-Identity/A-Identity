@@ -22,7 +22,7 @@ export const STATIONS: readonly Station[] = [
     happens: 'We look the agent up in a public list, live. Then we see whether it proved that it controls its wallet, and how it has behaved so far.',
     kept: "The ID and its owner stand in a public list, not in our database. The wallet proof is on Arc's test network only.",
     stops: 'A wallet proof that was taken back, or a score the agent built by paying itself. If we know nothing about it, the answer is Be careful.',
-    ref: 'ERC-8004 registry on Arc testnet: 0x8004A8...BD9e',
+    ref: 'ERC-8004 registry on Arc Mainnet: 0x8004a1...a432',
     parts: [
       { name: 'IdentityRegistry', meta: 'ownerOf, tokenURI', text: 'A live on-chain read. Real token, real owner, no database.' },
       { name: 'ValidationRegistry', meta: 'KYA, revocable', text: 'Know Your Agent: wallet control attested on-chain, and revocable on incident. Arc testnet only.' },
@@ -49,7 +49,7 @@ export const STATIONS: readonly Station[] = [
     asks: 'How does the money move?',
     happens: 'The seller names its price. The buyer signs, pays in digital dollars, and only then gets what it asked for.',
     kept: 'What was bought, the price, and the receipt.',
-    stops: 'A price the buyer does not sign, or a payment that does not check out: nothing is delivered. Money held for a job can be disputed and paid back, with test money today.',
+    stops: 'A price the buyer does not sign, or a payment that does not check out: nothing is delivered.',
     ref: 'x402 on Arc Mainnet: eip155:5042',
     parts: [
       { name: 'x402', meta: 'HTTP 402', text: 'Pay-per-call over the 402 standard, settled in stablecoins.' },
@@ -61,7 +61,7 @@ export const STATIONS: readonly Station[] = [
     id: 'settlement',
     name: 'Receipt',
     asks: 'Did the money arrive, and can you show it?',
-    happens: 'On Arc, USDC reaches the receiver in under a second. It can also go to another network as the same USDC, with test money today.',
+    happens: 'On Arc, USDC reaches the receiver in under a second.',
     kept: 'A receipt that anyone can look up. We read it back ourselves before we write the word paid.',
     stops: 'No receipt, no "paid". A payment the network turned back is recorded as turned back, and one we cannot find is never sent twice.',
     ref: 'USDC on Arc, CCTP to other chains',

@@ -12,7 +12,7 @@ export default function Reach({ can, cannot, more }: { can: readonly ReactNode[]
       {(
         [
           ['You can check', can, Check, 'text-accent'],
-          ['Not here, today', cannot, Minus, 'text-foreground/75'],
+          ['Not here', cannot, Minus, 'text-foreground/75'],
         ] as const
       ).map(([title, items, Icon, cls], i) => (
         <div key={title} className="rise flex flex-col rounded-panel bg-card p-6 text-card-foreground sm:p-8" style={nth(i)}>

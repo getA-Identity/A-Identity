@@ -34,7 +34,7 @@ import { cn } from '../lib/utils'
 
 const LOOKS: readonly { q: string; a: string }[] = [
   { q: 'Has this address ever been used?', a: 'A mistyped address never was.' },
-  { q: 'Is there a known reason not to pay it?', a: 'For example an identity check that was taken back, or a payment service that blocked it. Our own list is short: today it holds two old wallets of ours that we no longer use.' },
+  { q: 'Is there a known reason not to pay it?', a: 'For example an identity check that was taken back, or a payment service that blocked it.' },
   { q: 'Is it the real digital dollar?', a: 'Some coins only use the name.' },
   { q: 'Is the receiver on a public list of agents?', a: 'And who holds that entry. A name on a list is not a review.' },
   { q: 'Did it prove that the wallet is its own?', a: 'Anybody can write down an address.' },
@@ -125,25 +125,12 @@ export default function HowItWorks() {
               <Link to="/check">Check an address</Link>
             </Button>
           </div>
-          <p className="mt-5 text-small text-foreground/80">The payments in the picture are made up.</p>
         </PageStage>
 
         <Band id="where" tone="white" stand>
           <BandHead
             title="One question, in one place."
             lede="An approved list covers the receivers you know. This covers the one you have never seen. Nothing else in your product changes."
-            aside={
-              <ul className="space-y-3 lg:max-w-[376px] text-body leading-snug text-foreground/85">
-                <li className="flex gap-3">
-                  <Check size={18} strokeWidth={2.6} aria-hidden="true" className="mt-0.5 shrink-0 text-accent" />
-                  <span>Today we check wallet addresses, agent numbers and payment links.</span>
-                </li>
-                <li className="flex gap-3">
-                  <Minus size={18} strokeWidth={2.6} aria-hidden="true" className="mt-0.5 shrink-0 text-foreground/75" />
-                  <span>Not yet: card shops, bank accounts and company names.</span>
-                </li>
-              </ul>
-            }
           />
           <PlaceRelay />
         </Band>
@@ -163,15 +150,11 @@ export default function HowItWorks() {
             title="What we look at."
             lede="Every answer says what it found, and what it could not read."
             aside={
-              <div className="max-w-[36ch] space-y-3 text-small text-foreground/80">
-                <p>
-                  Not every check reads all of this. It depends on the network and on the kind of check.{' '}
-                  <Link to={`/faq#${faqSlug('What do you look at?')}`} className={textLink}>
-                    Which check reads what
-                  </Link>
-                </p>
-                <p>{named('The free check on Arbitrum One and Robinhood Chain says Looks right instead of OK to pay, because it does not read past payments.')}</p>
-              </div>
+              <p className="text-small">
+                <Link to={`/faq#${faqSlug('What do you look at?')}`} className={textLink}>
+                  Which check reads what
+                </Link>
+              </p>
             }
           >
             <ul className="border-t border-border">
@@ -183,14 +166,14 @@ export default function HowItWorks() {
               ))}
             </ul>
             <div className="mt-[var(--gap)] grid gap-[var(--gap)] sm:grid-cols-2">
-              <Panel title="What you can ask about today" items={TODAY} yes note={<>What you can paste depends on the network. <Link to="/explorer" className={textLink}>Look up an agent</Link></>} />
-              <Panel title="What we cannot check yet" items={NOT_YET} note="We say no to these today, so that nobody trusts an answer that was never there." />
+              <Panel title="What you can ask about today" items={TODAY} yes note={<Link to="/explorer" className={textLink}>Look up an agent</Link>} />
+              <Panel title="What we do not check" items={NOT_YET} />
             </div>
           </Split>
         </Band>
 
         <Band id="bad-day" tone="cream" stand>
-          <BandHead title="When something goes wrong." lede="One day it will. This is what happens then." />
+          <BandHead title="When something goes wrong." lede="One day it will." />
           <div className="relative">
             {/* In one column the blocks fill the window and only a slice of the token would show. */}
             <Rolling from="right" className="rail-bleed absolute bottom-5 z-0 max-lg:hidden" />
@@ -263,7 +246,7 @@ export default function HowItWorks() {
                 </Fold>
               ))}
               <Fold title="Who uses it today?">
-                <p>It is early. Most of the payments on our proof page are still our own, and the page says so for every one of them.</p>
+                <p>Every payment is on our proof page, and the page says which ones are our own.</p>
                 <p className="mt-3">
                   <Link to="/proof" className={textLink}>
                     See every payment
@@ -279,7 +262,7 @@ export default function HowItWorks() {
   )
 }
 
-function Panel({ title, items, note, yes = false }: { title: string; items: readonly Asked[]; note: ReactNode; yes?: boolean }) {
+function Panel({ title, items, note, yes = false }: { title: string; items: readonly Asked[]; note?: ReactNode; yes?: boolean }) {
   const Icon = yes ? Check : Minus
   return (
     <div className="rise flex flex-col rounded-panel bg-card p-6 text-card-foreground sm:p-8">
@@ -295,7 +278,7 @@ function Panel({ title, items, note, yes = false }: { title: string; items: read
           </li>
         ))}
       </ul>
-      <p className="mt-auto pt-6 text-small text-card-foreground/80">{note}</p>
+      {note && <p className="mt-auto pt-6 text-small text-card-foreground/80">{note}</p>}
     </div>
   )
 }

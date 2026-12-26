@@ -128,7 +128,7 @@ export default function VerifyStepper({ identity, list, reputation, recordRead, 
 
       <Read outcome={given || kya === 'revoked' ? 'fail' : kya === 'verified' ? 'pass' : 'caution'} title="Did it prove its wallet?">
         {given && <>That no longer counts. We gave up the wallet that holds it on {given}, and it is not ours any more.</>}
-        {!given && kya === 'verified' && <>Yes. Whoever runs it proved that they control its wallet, and the proof is written in public.</>}
+        {!given && kya === 'verified' && <>Yes. Whoever runs it proved that they control its wallet.</>}
         {!given && kya === 'revoked' && <>The proof was <b className="font-semibold text-danger">taken back</b>. This agent is flagged after an incident.</>}
         {!given && unreadable && <>Could not be read just now, so we do not know.</>}
         {!given && !unreadable && (kya === 'unverified' || !kya) && (verified !== false ? <>Not yet. Nobody has proved that they control its wallet.</> : <>No, and without a registered agent there is nothing to prove it for.</>)}
@@ -142,10 +142,10 @@ export default function VerifyStepper({ identity, list, reputation, recordRead, 
           <>We hold no record of how it behaved, so there is no history to score. That says nothing bad about it.</>
         ) : (
           <>
-            <b className={strong}>{score}</b> of 1000, from its real record
+            <b className={strong}>{score}</b> of 1000
             {bd && <> (payments {bd.settlement}, clean record {bd.validation}, time active {bd.tenure}{typeof bd.behavior === 'number' ? `, job outcomes ${bd.behavior >= 0 ? '+' : ''}${bd.behavior}` : ''})</>}
             {sybil && sybil !== 'none' && <>. Signs that it paid itself: <b className={strong}>{sybil}</b></>}
-            . Recent activity counts more than old.
+            .
           </>
         )}
       </Read>

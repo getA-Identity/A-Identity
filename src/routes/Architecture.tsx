@@ -134,7 +134,7 @@ export default function Architecture() {
                       or as an MCP server. The 120 payments are x402 settlements, and the 8 networks are the ERC-8004 registries we read.
                     </p>
                   </div>
-                  <CodeBlock title="One paid check" note="Example, made-up data. It shows the shape, it is not a recorded run." code={CALL} className="lg:col-span-7" />
+                  <CodeBlock title="One paid check" note="An example call." code={CALL} className="lg:col-span-7" />
                 </div>
                 <PartsList />
               </Fold>

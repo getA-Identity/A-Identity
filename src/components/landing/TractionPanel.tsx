@@ -9,13 +9,13 @@
  * the easiest and most dishonest number to inflate in this whole product.
  *
  * With no decisions recorded yet it does not hide, and it does not show a row of zeroes either:
- * it says that none have been recorded and still shows the engine's own self-check. Totals that
+ * it says that none have been recorded and still says whether the limits are on. Totals that
  * could not be read are said to be unread, never to be none. It renders
  * nothing only when the backend cannot be reached at all.
  */
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../../lib/api'
-import { TWO_TRIES, isList, isNum, isObj, maybe } from '../../lib/shape'
+import { TWO_TRIES, isNum, isObj, maybe } from '../../lib/shape'
 import { Band, BandHead } from '../site/Band'
 import { Figures } from '../site/Figures'
 import { Fold, Folds } from '../site/Fold'
@@ -24,7 +24,6 @@ import { Tag } from '../site/Tag'
 
 type Traction = {
   activeAgents: number
-  registeredAgents: number
   checks: number
   allow: number
   warn: number
@@ -35,14 +34,14 @@ type Traction = {
   ci?: { agents: number; checks: number }
 }
 
-type Status = { enforcing: boolean; vectors: { pass: boolean }[] }
+type Status = { enforcing: boolean }
 
 const isTraction = (v: unknown): v is Traction =>
   isObj(v) &&
-  [v.activeAgents, v.registeredAgents, v.checks, v.warn, v.deny, v.protectedNotionalUsd].every(isNum) &&
+  [v.activeAgents, v.checks, v.warn, v.deny, v.protectedNotionalUsd].every(isNum) &&
   maybe(v.bySurface, (s) => isObj(s) && Object.values(s).every(isNum)) &&
   maybe(v.ci, isObj)
-const isStatus = (v: unknown): v is Status => isObj(v) && typeof v.enforcing === 'boolean' && isList(v.vectors)
+const isStatus = (v: unknown): v is Status => isObj(v) && typeof v.enforcing === 'boolean'
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
 /** A share of a handful sounds like more than it is, so under a hundred answers they are counted. */
@@ -77,12 +76,8 @@ export default function TractionPanel() {
 
   const words = {
     title: 'The limits, at work.',
-    lede: 'Owners set the limits. We compare every payment that goes through us with them. These are the real answers so far, not a forecast.',
-    aside: status && (
-      <Tag tone={status.enforcing ? 'live' : 'stop'}>
-        {status.enforcing ? 'Limits are on' : 'Limits are off'}, {status.vectors.filter((v) => v.pass).length} of {status.vectors.length} live tests pass
-      </Tag>
-    ),
+    lede: 'Owners set the limits. We compare every payment that goes through us with them.',
+    aside: status && <Tag tone={status.enforcing ? 'live' : 'stop'}>{status.enforcing ? 'Limits are on' : 'Limits are off'}</Tag>,
   }
   const counted = (
     <Folds>
@@ -106,7 +101,7 @@ export default function TractionPanel() {
     return (
       <Band tone="ink">
         <BandHead {...words} />
-        <Notice title="The numbers could not be read just now.">We would rather show none than invent any. Open this page again in a minute to see them.</Notice>
+        <Notice title="The numbers could not be read just now.">Open this page again in a minute.</Notice>
       </Band>
     )
 
@@ -114,10 +109,7 @@ export default function TractionPanel() {
     return (
       <Band tone="ink">
         <BandHead {...words} />
-        <Notice title="The limits are live, and no answer has been recorded yet.">
-          Numbers appear here once agents start to ask. We would rather show none than invent any.
-          {` ${t.registeredAgents} agent${t.registeredAgents === 1 ? ' is' : 's are'} registered so far, which does not mean that they are in use.`}
-        </Notice>
+        <Notice title="No answers recorded yet." />
         <div className="mt-[var(--head)]">{counted}</div>
       </Band>
     )
@@ -129,7 +121,7 @@ export default function TractionPanel() {
         <Figures
           label="The limits in numbers"
           items={[
-            { value: usd(t.protectedNotionalUsd), label: 'stopped', note: 'turned down by the limits, not our revenue', tone: 'accent' },
+            { value: usd(t.protectedNotionalUsd), label: 'stopped', note: 'turned down by the limits', tone: 'accent' },
             { value: t.checks.toLocaleString('en-US'), label: t.checks === 1 ? 'answer' : 'answers', note: `for ${t.activeAgents} active agent${t.activeAgents === 1 ? '' : 's'}` },
             { value: share(t.deny, t.checks), label: 'refused', note: `${t.deny.toLocaleString('en-US')} of ${t.checks.toLocaleString('en-US')} answers` },
             { value: share(t.warn, t.checks), label: 'waited for a person', note: `${t.warn.toLocaleString('en-US')} of ${t.checks.toLocaleString('en-US')} answers` },

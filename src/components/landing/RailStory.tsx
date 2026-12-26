@@ -25,8 +25,8 @@ const STOPS: readonly Stop[] = [
   { object: 'agent', name: 'The payment', title: 'An agent wants to pay.', text: 'It has an address and a price. It does not know who is behind them.' },
   { object: 'reason', name: 'The answer', title: 'The answer comes first.', text: "OK to pay, Be careful or Don't pay, with the reason, before the money moves." },
   { object: 'switch', name: 'The decision', title: 'Your rule decides.', text: 'Go on, ask a person or stop. You choose what each answer does in your product.' },
-  { object: 'safe', name: 'The money', title: 'We never touch the payment.', text: "The money goes from the agent's own wallet to the receiver. It does not pass through the check." },
-  { object: 'record', name: 'The record', title: 'Every paid check leaves a receipt.', text: 'Which check it was, when, what it cost, and the payment behind it. Keep the answer you got next to it.' },
+  { object: 'safe', name: 'The money', title: 'We never touch the payment.', text: "The money goes from the agent's own wallet to the receiver." },
+  { object: 'record', name: 'The record', title: 'Every paid check leaves a receipt.', text: 'Which check it was, when, what it cost, and the payment behind it.' },
   { object: 'plug', name: 'The setup', title: 'It fits into what you have.', text: 'One question before each payment. Your developers add our package or ask our service directly.' },
 ]
 

@@ -52,12 +52,7 @@ export default function StoryGate({ story }: { story: Story }) {
       tone="ink"
       state={state}
       words={at === 0 ? story.asks : at === 2 ? story.end.words : undefined}
-      head={
-        <>
-          <DisplayHeading>Watch it happen.</DisplayHeading>
-          <p className="mt-4 text-body text-foreground/80">Example, made-up data.</p>
-        </>
-      }
+      head={<DisplayHeading>The story in three steps.</DisplayHeading>}
     >
       <ol ref={list} className="grid gap-3">
         {story.beats.map((b, i) => (

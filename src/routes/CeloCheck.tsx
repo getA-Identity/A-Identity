@@ -816,14 +816,7 @@ export default function CeloCheck() {
           </Band>
         )}
 
-        <Meanings
-          items={MEANINGS}
-          lede={
-            <>
-              If it names none of the three, we say <span className="font-medium text-foreground">Could not check</span>. That never counts as an OK: treat it like Be careful.
-            </>
-          }
-        />
+        <Meanings items={MEANINGS} />
 
         <Band tone="lilac">
           <Split
@@ -835,7 +828,7 @@ export default function CeloCheck() {
         </Band>
 
         <Band>
-          <Split title="Who you can check here." lede="This page checks agents. It does not look at a coin or a payment link.">
+          <Split title="Who you can check here.">
             <Reach
               can={['An agent on Celo, by its number, like #9759.', 'An agent, by an address that starts with 0x.', `Each check costs ${price}, paid from your own wallet.`]}
               cannot={[

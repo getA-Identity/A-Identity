@@ -405,7 +405,7 @@ function Answer({ slug, view, onRetry, onAgain }: { slug: PayCheckSlug; view: Ex
 
 /** The three answers in short. The exact rules stand under "How we decide". */
 const MEANINGS = (sym: string): readonly Meaning[] => [
-  { answer: 'ok', label: SAID.safe, text: `The real ${sym}, or a registered agent. This page sees the coin and the registration, not the payment history.` },
+  { answer: 'ok', label: SAID.safe, text: `The real ${sym}, or a registered agent.` },
   { answer: 'careful', label: SAID.careful, text: 'The receiver is not a registered agent, the address was never used here, or it is another coin. A person should look.' },
   { answer: 'stop', label: SAID.dont_pay, text: `A coin that only calls itself ${sym}, a payment link that asks for the wrong one, a flagged address, or an agent number nobody has registered.` },
 ]
@@ -598,14 +598,13 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
           items={MEANINGS(page.symbol)}
           lede={
             <>
-              This page says <span className="font-medium text-foreground">{SAID.safe}</span> instead of OK to pay, because it does not see past payments. When we cannot
-              read enough, we say <span className="font-medium text-foreground">{SAID.unknown}</span>: treat that like Be careful.
+              Here the first answer is <span className="font-medium text-foreground">{SAID.safe}</span>: this check reads the coin and the registration, not past payments.
             </>
           }
         />
 
         <Band>
-          <Split title="Who you can check here." lede={<>The same address can exist on several networks. This page reads one of them: {named(page.name)}.</>}>
+          <Split title="Who you can check here.">
             <Reach
               can={[
                 'Who gets the money: an address that starts with 0x.',
@@ -654,7 +653,6 @@ export default function ChainCheck({ slug, frontDoor = false }: { slug: PayCheck
                     )
                   })}
                 </ul>
-                <p className="mt-6">Looks right is our OK for what this page can see: the coin and the registration. It does not read the payment history.</p>
               </Fold>
               <Fold title="What we read">
                 <p>

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, CircleAlert } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, CircleAlert } from 'lucide-react'
 import SiteFooter from '../components/sections/SiteFooter'
 import PageStage from '../components/site/PageStage'
 import { Band, BandHead, Split, nth } from '../components/site/Band'
 import OwlWindow from '../components/brandkit/OwlWindow'
 import { WRITE_TO } from '../components/company/people'
+import { Face, Ringed } from '../components/company/Portraits'
 import { OwlOnDisc, OwlSwitch, type OwlPose } from '../components/site/Owl'
 import { Coin, Rail } from '../components/site/Rail'
 import { RingPictures } from '../components/site/Ring'
@@ -64,8 +65,17 @@ const ABOUT: Record<Topic, { ask: string; note: string; /** What we need to know
 }
 
 /** One of the four ways round the form: equal blocks, each one a link as a whole. */
+/**
+ * One tile of "Or skip the form.": a face, or the calendar, in the brand's ring, and the words. On a
+ * phone the ring stands beside the words, from 640 px over them, and the last line keeps the foot of
+ * the tile. `write-to` is the name styles/company.css draws the ring by as the tile arrives.
+ */
 const tile =
-  'rise block-hit group flex h-full min-h-[172px] flex-col justify-between gap-6 sm:min-h-[220px] lg:min-h-[264px] rounded-panel p-6 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:p-8'
+  'write-to rise block-hit group grid h-full grid-cols-[88px_minmax(0,1fr)] items-center gap-x-[18px] rounded-panel p-5 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:flex sm:min-h-[300px] sm:flex-col sm:items-stretch sm:gap-6 sm:p-8'
+/** How wide the ring stands from 640 px. Under it the first column of the tile says so. */
+const ringWidth = 'sm:w-[116px]'
+const tileWords = 'flex min-w-0 flex-col sm:grow'
+const tileFoot = 'mt-3 sm:mt-auto sm:pt-6'
 
 const linkClass =
   'rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
@@ -427,23 +437,26 @@ export default function Contact() {
             {WRITE_TO.map((p, i) => (
               <li key={p.address}>
                 <a href={`mailto:${p.address}`} style={nth(i)} className={cn(tile, 'bg-card text-card-foreground')}>
-                  <span>
+                  <Face picture={p.picture} sizes="(min-width: 640px) 116px, 88px" className={ringWidth} />
+                  <span className={tileWords}>
                     <span className="block text-title font-semibold">{p.name}</span>
-                    <span className="mt-2 block text-body">{p.role}</span>
+                    <span className="mt-1 block text-body sm:mt-2">{p.role}</span>
+                    <span className={cn(tileFoot, 'break-hash text-body font-medium underline decoration-current/50 underline-offset-4 group-hover:decoration-current')}>{p.address}</span>
                   </span>
-                  <span className="break-hash text-body font-medium underline decoration-current/50 underline-offset-4 group-hover:decoration-current">{p.address}</span>
                 </a>
               </li>
             ))}
             {/* A link, because a Google booking page does not render inside an iframe. */}
             <li>
               <a href={MEETING_URL} target="_blank" rel="noopener noreferrer" style={nth(3)} className={cn(tile, 'tone tone-ink')}>
-                <span>
+                <Ringed className={ringWidth} disc="grid place-items-center bg-foreground/10 text-foreground">
+                  <CalendarDays aria-hidden="true" strokeWidth={1.5} className="size-[42%]" />
+                </Ringed>
+                <span className={tileWords}>
                   <span className="block text-title font-semibold">Book a call.</span>
-                  <span className="mt-2 block text-body text-foreground/85">The calendar is a Google page and opens in a new tab.</span>
-                </span>
-                <span className="inline-flex items-center gap-2 text-body font-medium">
-                  Open the calendar <ArrowUpRight size={18} aria-hidden="true" className="transition-[translate] duration-200 group-hover:translate-x-1 motion-reduce:transition-none" />
+                  <span className={cn(tileFoot, 'inline-flex items-center gap-2 text-body font-medium')}>
+                    Open the calendar <ArrowUpRight size={18} aria-hidden="true" className="transition-[translate] duration-200 group-hover:translate-x-1 motion-reduce:transition-none" />
+                  </span>
                 </span>
               </a>
             </li>
@@ -454,7 +467,7 @@ export default function Contact() {
             below the words. */}
         <Band tone="cream" size="tight" className="pb-[76px] lg:pb-[100px]">
           <p className="text-lead text-foreground/80">
-            You can also look somebody up yourself, without an account.{' '}
+            Or look somebody up yourself.{' '}
             <Link to="/explorer" className={cn(linkClass, 'whitespace-nowrap')}>
               Look up an agent
             </Link>

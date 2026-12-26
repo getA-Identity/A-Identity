@@ -59,7 +59,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         heading: 'Our own checks are sold this way today.',
-        body: ['The data service in this story is an example. Our own checks are paid in this way with real money, from $0.001 each.'],
+        body: ['Our own checks are paid in this way with real money, from $0.001 each.'],
       },
     ],
     dev: [
@@ -100,7 +100,7 @@ export const USE_CASES: UseCase[] = [
       },
       {
         heading: 'The console does this with test money.',
-        body: ['The rental in this story is an example. In our console, an agent pays with test money today. Each step is recorded where anyone who follows the agent can see it.'],
+        body: ['In our console, an agent pays with test money today. Each step is recorded where anyone who follows the agent can see it.'],
       },
     ],
     dev: ['The agent files a batch instruction: action, quantity, unit price. The policy engine prices the total, compares it with autoApproveUnderUsd and parks it as pending. Payment from the console settles on Arc testnet only.'],
@@ -145,7 +145,7 @@ export const USE_CASES: UseCase[] = [
     title: 'One agent pays another, both keep the receipt',
     teaser: 'A hired agent finishes a job and gets paid in USDC, with a receipt anyone can look up.',
     metrics: [
-      { value: 'USDC', label: 'paid on Arc', note: 'a transfer anyone can look up, not a promise' },
+      { value: 'USDC', label: 'paid on Arc', note: 'a transfer anyone can look up' },
       { value: 'Under 1s', label: 'to arrive', note: 'the network fee is paid in USDC too' },
       { value: 'Public', label: 'receipt', note: 'it is in the activity of both agents' },
     ],

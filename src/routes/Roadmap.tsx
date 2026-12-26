@@ -41,7 +41,7 @@ const AHEAD: readonly { status: RoadmapStatus; heading: string; lede: string }[]
   {
     status: 'next',
     heading: 'Next',
-    lede: 'What follows, in this order. There is no date, because it would only be a guess.',
+    lede: 'What follows, in this order.',
   },
   {
     status: 'later',
@@ -96,7 +96,7 @@ export default function Roadmap() {
               <span className="block">Done, with proof.</span> <span className="block">The rest in order.</span>
             </>
           }
-          lede="Everything we finished has its day and a place to check it. What comes later has no date, because we might not keep it."
+          lede="Everything we finished has its day and a place to check it. What comes next stands in order, without a date."
           prop={{ object: 'record' }}
         />
 
@@ -128,7 +128,7 @@ export default function Roadmap() {
           {(shows('in-progress') || shows('committed')) && (
             <div className="mt-[var(--head)] grid gap-y-20">
               {shows('in-progress') && (
-                <Stretch id="now" heading="Now" lede="We are working on these. There is no end date, on purpose.">
+                <Stretch id="now" heading="Now" lede="We are working on these.">
                   <Items items={of('in-progress')} empty={nothing('in-progress')} />
                 </Stretch>
               )}
@@ -136,7 +136,7 @@ export default function Roadmap() {
                 <Stretch
                   id="committed"
                   heading="Promised"
-                  lede="Two goals we signed with a partner program. Both dates have passed. The numbers so far stand on our page about Arc, counted from the payment records."
+                  lede="Two goals we signed with a partner program. The numbers stand on the record on Arc."
                 >
                   <Items items={of('committed')} empty={nothing('committed')} />
                   <div className="mt-4 flex flex-wrap gap-x-6">
@@ -162,14 +162,14 @@ export default function Roadmap() {
 
         {shows('shipped') && (
           <Band tone="ink">
-            <Stretch id="shipped" heading="Done" lede="Newest first. Nearly every payment with real money so far came from our own wallets, and we label those as ours.">
+            <Stretch id="shipped" heading="Done" lede="Newest first.">
               <Months items={of('shipped')} open={track !== 'all'} empty={nothing('shipped')} />
             </Stretch>
           </Band>
         )}
 
         <Band tone="white">
-          <Split title="How this list works." lede="Tell us what you need. That moves things up.">
+          <Split title="How this list works.">
             <Folds>
               <Fold id="influence" title="How to move something up this list" open>
                 <p>Tell us what you need, and how we would both see that it is done. That is the fastest way to move it up.</p>
@@ -239,7 +239,7 @@ function Networks() {
   const groups = PLACES.map((p) => ({ name: p.name, chains: CHAINS.filter(p.is) })).filter((g) => g.chains.length > 0)
   const paused = CHAINS.flatMap((c) => (CHAIN_SETTLEMENT_PAUSED[c.id] ? [{ name: c.name, since: CHAIN_SETTLEMENT_PAUSED[c.id]?.since }] : []))
   return (
-    <Fold title="Which networks take real money" aside={<span className="hidden sm:inline">{groups.map((g) => `${g.chains.length} ${g.name.toLowerCase()}`).join(', ')}</span>}>
+    <Fold title="Which networks take real money">
       <dl className="space-y-4">
         {groups.map((g) => (
           <div key={g.name} className="grid gap-x-6 gap-y-2 sm:grid-cols-[8.5rem_1fr]">

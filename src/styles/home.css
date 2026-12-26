@@ -8,43 +8,32 @@
   :root { --edge: max(var(--gutter), calc((100% - var(--frame)) / 2)); }
 
   /* ---------------------------------------------------------------- the first screen ---
-     Four quarters. Three payments stand on the rail in the first three, the gate in the fourth,
-     and the words stand over the three. One length, --u, is one pixel of the picture the gate
+     One rail. A payment waits on it at the left, the gate stands at the right, and the words
+     stand over the rail between them. One length, --u, is one pixel of the picture the gate
      was cut from, and everything on the rail is measured in it. */
   .gate-scene {
-    --u: min(0.74px, calc((100vw - 40px) / 470));
+    /* Small enough on a phone that the gate and its window are on the first screen with the words,
+       and that the rail shows on both sides of it, so the payment is seen rolling in. */
+    --u: min(0.58px, calc((100vw - 40px) / 470));
     --floor: 0px;
     position: relative;
     padding-top: calc(712 * var(--u) + 30px);
+    /* The foot of the gate stands 92 units under the top of the rail. */
+    padding-bottom: calc(72 * var(--u) + 12px);
   }
   .gate-scene-rail { top: calc(692 * var(--u)); }
   .gate-scene-origin { left: 50%; top: calc(692 * var(--u)); }
-  .gate-scene-tokens {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    max-width: 600px;
-    margin: 28px auto 0;
-    padding-inline: var(--gutter);
-  }
-  .gate-scene-coin { width: 68px; height: 68px; }
-  .gate-scene-label { padding-top: 12px; }
-  .gate-scene-control { justify-content: center; margin-top: 12px; padding-bottom: 28px; }
+  /* Under 1024 px there is no room for a payment to wait beside the gate: it rolls in from the edge. */
+  .gate-scene-spot { display: none; }
 
-  @media (min-width: 640px) and (max-width: 1023px) {
-    .gate-scene-coin { width: 92px; height: 92px; }
-  }
-  /* The gate stands in the middle here, so each payment stands in the middle of its own column:
-     the second one right under the ring. */
-  @media (max-width: 1023px) {
-    .gate-scene-coin, .gate-scene-label > span { margin-inline: auto; }
-    .gate-scene-label { text-align: center; }
+  @media (min-width: 640px) {
+    .gate-scene { --u: 0.74px; }
   }
 
   @media (min-width: 1024px) {
     .hero {
       --tall: min(100svh, 1000px);
-      --floor: 128px;
+      --floor: 72px;
       --u: min(1px, calc((var(--tall) - var(--bar-room) - var(--floor) - 14px) / 726), calc(100vw / 1420));
       --side: max(var(--gutter), calc(50% - var(--frame) / 2));
       height: var(--tall);
@@ -59,27 +48,13 @@
     }
     .gate-scene-rail { top: auto; bottom: var(--floor); }
     .gate-scene-origin { left: auto; right: calc(var(--side) + 202 * var(--u)); width: 0; top: auto; bottom: calc(var(--floor) + 38 * var(--u)); }
-    .gate-scene-tokens {
+    .gate-scene-spot {
       position: absolute;
-      inset-inline: var(--side);
-      bottom: 0;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: var(--gap);
-      max-width: none;
-      margin: 0;
-      padding: 0;
-    }
-    .gate-scene-coin { width: calc(160 * var(--u)); height: calc(160 * var(--u)); }
-    .gate-scene-token { padding-bottom: calc(32 * var(--u)); }
-    .gate-scene-label { height: var(--floor); padding-top: 24px; }
-    .gate-scene-control {
-      position: absolute;
-      right: var(--side);
-      bottom: calc(var(--floor) - 60px);
-      width: calc(404 * var(--u));
-      white-space: nowrap;
-      margin: 0;
-      padding: 0;
+      left: var(--side);
+      bottom: calc(var(--floor) + 32 * var(--u));
+      display: block;
+      width: calc(160 * var(--u));
+      height: calc(160 * var(--u));
     }
   }
 
@@ -98,6 +73,10 @@
     gap: 28px;
     margin-top: 36px;
     overflow-x: auto;
+    /* The pictures reach below their stop, down to the rail, so the row has more height inside than
+       it shows. Left to itself it would scroll that height before the page: a finger moving up on a
+       phone moved the row and then nothing. The row is for swiping sideways only. */
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--gutter);

@@ -29,7 +29,7 @@ const TOOLS = [
 ] as const
 
 /** One for each family of tools the server has. */
-const ASKS = ['Check agent 849980 before I pay it', 'What is the score of agent 849980?', 'Find a translation agent that proved its wallet and hire it for $2'] as const
+const ASKS = ['Check agent 104498 on Arc before I pay it', 'What is the score of agent 104498 on Arc?', 'Find a translation agent that proved its wallet and hire it for $2'] as const
 
 /** A command may only break between its words: "--" on one line and "transport" on the next cannot be
  *  read. An address longer than the line breaks after one of its slashes, and the backslash at the end

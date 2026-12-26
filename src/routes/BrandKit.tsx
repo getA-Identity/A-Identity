@@ -89,7 +89,7 @@ function SmallOwls() {
     <div className="rise mt-[var(--gap)] grid items-center gap-x-[var(--gap)] gap-y-8 rounded-panel bg-card p-6 text-card-foreground sm:p-8 lg:grid-cols-2">
       <div>
         <h3 className="text-title font-semibold">Smaller than a thumbnail</h3>
-        <p className="mt-3 max-w-[46ch] text-body text-card-foreground/75">Under 48 pixels the picture turns to mush, so the same owl exists as a drawing. Its eyes carry the same four states.</p>
+        <p className="mt-3 max-w-[46ch] text-body text-card-foreground/75">Under 48 pixels, use the drawing. Its eyes carry the same four states.</p>
       </div>
       <ul className="grid grid-cols-4 gap-3 sm:gap-6">
         {MARKS.map(({ v, label }) => (
@@ -147,7 +147,7 @@ export default function BrandKit() {
   return (
     <ThemeScope className="min-h-screen">
       <main>
-        <PageStage tone="sand" title="The brand, ready to use." lede="Every picture, film and colour we own, each with its file. Press things: they work." prop={{ node: <OwlWindow /> }} />
+        <PageStage tone="sand" title="The brand, ready to use." lede="Every picture, film and colour we own, each with its file." prop={{ node: <OwlWindow /> }} />
         <StopsNav stops={STOPS} />
 
         <Band id="scene" tone="cream">
@@ -172,7 +172,7 @@ export default function BrandKit() {
         </Band>
 
         <Band id="objects" tone="ink" stand>
-          <BandHead title="Six objects, six ideas." lede="One idea each. They are lit on exactly our ink, so on an ink block they have no edges." />
+          <BandHead title="Six objects, six ideas." lede="Lit on exactly our ink, so on an ink block they have no edges." />
           <Objects />
         </Band>
 
@@ -189,7 +189,7 @@ export default function BrandKit() {
         </Band>
 
         <Band id="films" tone="sand">
-          <BandHead title="Three films and a GIF." lede="Silent, short and made to loop. They stand still for anyone whose device asks for less motion." />
+          <BandHead title="Three films and a GIF." lede="Silent, short and made to loop." />
           <FilmShelf />
         </Band>
 

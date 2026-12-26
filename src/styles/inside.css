@@ -77,13 +77,12 @@
     .inside-press { padding-inline: 9px; }
   }
   /* The way on. Wide, it stands beside the scene; on a phone it follows under the rail. */
-  .inside-end { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
-  .inside-reach { flex-basis: 100%; }
+  .inside-end { display: flex; }
   .inside-foot { opacity: 0; }
   .inside-foot-on { opacity: 1; }
 
-  /* Below the wide layout the words stand on the rail itself, and a token rolling there would cover them. */
-  @media (max-width: 1023px) { .inside .run-token { display: none; } }
+  /* The window stands on the rail, and a token rolling there would cover its words. */
+  .inside .run-token { display: none; }
 
   @media (min-width: 640px) {
     .inside { --win: 400px; --win-x: 56px; --win-h: 540px; --strip-h: 124px; --strip-y: 164px; }
@@ -96,8 +95,8 @@
   @media (min-width: 1024px) {
     .inside-room { grid-template-rows: 1fr auto; row-gap: 0; }
     .inside-words { grid-column: 1 / span 5; grid-row: 1; }
-    /* The room below is taller than the token that rolls along the rail, so it never crosses a line. */
-    .inside-end { grid-column: 1 / span 5; grid-row: 2; padding-block: 36px 96px; }
+    /* The button ends the column and stands clear of the rail. */
+    .inside-end { grid-column: 1 / span 5; grid-row: 2; padding-block: 36px 64px; }
     .inside-scene { grid-column: 6 / -1; grid-row: 1 / span 2; align-self: end; max-width: none; }
     .inside-list { flex-direction: column; gap: 0; margin: 36px 0 0; padding: 0 0 0 64px; overflow: visible; }
     .inside-track { position: absolute; left: 17px; top: calc(var(--pick) / 2); bottom: calc(var(--pick) / 2); display: block; width: 10px; border-radius: 5px; background: linear-gradient(to right, var(--rail-edge), var(--rail-top) 25%, var(--rail-front) 60%, var(--rail-foot)); }
