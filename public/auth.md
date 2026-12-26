@@ -34,7 +34,8 @@ this counterparty before I pay it", you are done here.
 | `GET https://a-identity-asp.onrender.com/openapi.json` | Full OpenAPI 3.1 description |
 | `POST https://a-identity-asp.onrender.com/tools/<name>` | The full trust tools, such as `risk_check`, without payment |
 
-`trust_preview` is rate limited per IP, 20 calls per hour. There is no key to ask
+`trust_preview` is rate limited per IP, 20 calls per hour. All the free tools together
+are limited to 60 calls a minute per IP. There is no key to ask
 us for.
 
 ## Option 2: payment as authentication (x402)

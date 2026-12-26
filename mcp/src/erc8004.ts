@@ -16,6 +16,7 @@ import {
   type Stellar8004Read,
 } from './chains/stellar/stellar8004.js'
 import { parseJsonBounded } from './json-text.js'
+import { isReadableDocumentUrl, publicFetch } from './public-fetch.js'
 
 /**
  * Longer than any id `resolve` can look up: a chain, the registry's name or address, and a token
@@ -349,10 +350,10 @@ export class RpcIdentityProvider implements IdentityProvider {
       // URI would default it to `true`). Authoritative verification comes from the on-chain
       // ERC-8004 ValidationRegistry (readValidation), surfaced separately by callers.
       const valid = false
-      if (isSafePublicHttpUrl(tokenUri)) {
+      if (isReadableDocumentUrl(tokenUri)) {
         try {
           // redirect:'error' so a public URL can't 30x us into an internal target.
-          const reg = await fetch(tokenUri, { signal: AbortSignal.timeout(4000), redirect: 'error' })
+          const reg = await publicFetch(tokenUri, { signal: AbortSignal.timeout(4000), redirect: 'error' })
           if (reg.ok) {
             // Read up to a stated size and taken field by field: whoever registered the agent
             // hosts this file. A domain that is not text is no domain.
@@ -499,34 +500,6 @@ export class RpcIdentityProvider implements IdentityProvider {
       return null
     }
   }
-}
-
-/**
- * SSRF guard for the agent-controlled tokenURI. The URI is set by whoever registered the
- * agent, and we fetch it server-side - so it must not be allowed to point at loopback, a
- * private range, or cloud metadata (169.254.169.254). Best-effort literal-host filtering
- * (no DNS): blocks the obvious internal targets; callers also fetch with redirect:'error'.
- */
-export function isSafePublicHttpUrl(raw: string): boolean {
-  let u: URL
-  try { u = new URL(raw) } catch { return false }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
-  // Strip IPv6 brackets so `[::1]` normalizes to `::1` for the checks below.
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '')
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return false
-  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
-  if (m) {
-    const a = Number(m[1]), b = Number(m[2])
-    if (a === 0 || a === 10 || a === 127) return false
-    if (a === 169 && b === 254) return false // link-local incl. the metadata endpoint
-    if (a === 192 && b === 168) return false
-    if (a === 172 && b >= 16 && b <= 31) return false
-    if (a === 100 && b >= 64 && b <= 127) return false // CGNAT
-  }
-  if (host.includes(':')) {
-    if (host === '::1' || host.startsWith('fe80') || host.startsWith('fc') || host.startsWith('fd')) return false
-  }
-  return true
 }
 
 export function createIdentityProvider(env: NodeJS.ProcessEnv = process.env): IdentityProvider {

@@ -127,12 +127,15 @@ export function signRequest(
  * how the published directory ended up with no caller in the first place. The signature
  * base needs a string URL, so the three shapes `fetch` accepts are narrowed to one here
  * rather than at every call site.
+ *
+ * `send` is what carries the signed request; a caller reading an address somebody else chose
+ * passes publicFetch.
  */
-export async function signedFetch(input: URL | RequestInfo, init: RequestInit = {}): Promise<Response> {
+export async function signedFetch(input: URL | RequestInfo, init: RequestInit = {}, send: typeof fetch = fetch): Promise<Response> {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
   // A Request carries its own method; an explicit init.method still wins, as it does in fetch.
   const method = (init.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET')).toUpperCase()
   const signed = signRequest(method, url)
-  if (!signed) return fetch(input, init)
-  return fetch(input, { ...init, headers: { ...(init.headers as Record<string, string>), ...signed } })
+  if (!signed) return send(input, init)
+  return send(input, { ...init, headers: { ...(init.headers as Record<string, string>), ...signed } })
 }
