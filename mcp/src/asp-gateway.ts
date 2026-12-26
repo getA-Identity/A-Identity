@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path'
 import { initState } from './platform.js'
 import { TRUSTED_PROXY_COUNT } from './client-ip.js'
 import { verifyAgent, reputationScore, riskCheck, agentPassport, counterpartyCheck, trustPreview, guardrailCheck, refreshRosterBeforeScoring, type TxContext } from './asp/tools.js'
+import { ASP_TOOL_BUDGET, rateLimited } from './rate-budget.js'
 import { FREE_PAYMENT_STATUS } from './asp/payment.js'
 import { PROOF, METHODOLOGY } from './asp/proof.js'
 import { renderProofHtml } from './asp/proof-html.js'
@@ -107,8 +108,8 @@ function txContextFrom(req: Request): TxContext | null {
 
 /**
  * Free-tier rate limit for trust_preview: per-IP fixed window, in-memory (single-instance,
- * same accepted tradeoff as the rest of this backend - see SECURITY.md). The other tools
- * are not limited this way.
+ * same accepted tradeoff as the rest of this backend - see SECURITY.md). Every
+ * tool, this one included, is also held to ASP_TOOL_BUDGET per minute.
  */
 const PREVIEW_WINDOW_MS = 60 * 60 * 1000
 const PREVIEW_LIMIT = 20 // calls per IP per window
@@ -230,13 +231,19 @@ async function main() {
   // Every tool answers BOTH GET (query params) and POST (JSON body): some clients probe
   // with GET first, and a POST-only route would answer that probe with a 404.
 
+  app.use('/tools', (req: Request, res: Response, next: () => void) => {
+    const { bucket, max, windowMs } = ASP_TOOL_BUDGET
+    if (!rateLimited(`${req.ip ?? 'unknown'}:${bucket}`, max, windowMs)) { next(); return }
+    res.status(429).set('Retry-After', String(windowMs / 1000)).json({ error: `Limit reached (${max} calls a minute per IP). Try again in a minute.` })
+  })
+
   // The coarse preview (free on every rail - its route is deliberately absent from PRICES).
   app.all('/tools/trust_preview', (req: Request, res: Response) => {
     if (req.method !== 'GET' && req.method !== 'POST') { res.status(405).json({ error: 'Use GET or POST.' }); return }
     const gate = previewGate(req.ip ?? 'unknown')
     if (!gate.allowed) {
       res.status(429).set('Retry-After', String(gate.retryAfterSeconds)).json({
-        error: `Limit reached (${PREVIEW_LIMIT}/hour per IP). Retry in ${gate.retryAfterSeconds}s, or call one of the other tools here, which have no such limit.`,
+        error: `Limit reached (${PREVIEW_LIMIT}/hour per IP). Retry in ${gate.retryAfterSeconds}s, or call one of the other tools here, which are limited per minute instead.`,
       })
       return
     }

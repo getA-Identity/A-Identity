@@ -12,39 +12,13 @@
  * followed, GET with no body and no forwarded headers, 8 s to answer, 64 KiB of body at most.
  */
 import https from 'node:https'
-import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
-import { BlockList, isIP } from 'node:net'
-import { isSafePublicHttpUrl } from '../erc8004.js'
+import { isIP } from 'node:net'
+import { guardedLookup, isSafePublicHttpUrl, type Resolver } from '../public-fetch.js'
 
 const MAX_BYTES = 64 * 1024
 const SOCKET_MS = 8000
 const OVERALL_MS = 9000
 const USER_AGENT = 'A-Identity pay check (+https://a-identity.xyz/check/robinhood)'
-
-/**
- * Every range a public web server cannot legitimately live in, one list per family. Two lists,
- * not one: a BlockList checks an IPv4 address against its IPv6 rules too, as ::ffff:a.b.c.d,
- * so a single list holding the mapped range would refuse every IPv4 address there is.
- */
-const BLOCKED_V4 = new BlockList()
-for (const [net, prefix] of [
-  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
-  ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15],
-  ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
-] as const) BLOCKED_V4.addSubnet(net, prefix, 'ipv4')
-const BLOCKED_V6 = new BlockList()
-for (const [net, prefix] of [
-  ['::', 128], ['::1', 128], ['::ffff:0:0', 96], ['64:ff9b::', 96], ['100::', 64], ['2001:db8::', 32],
-  ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
-] as const) BLOCKED_V6.addSubnet(net, prefix, 'ipv6')
-
-/** True for anything that is not a public unicast address, including anything unparseable. Pure. */
-export function isBlockedIp(ip: string): boolean {
-  const v = isIP(ip)
-  if (v === 4) return BLOCKED_V4.check(ip, 'ipv4')
-  if (v === 6) return BLOCKED_V6.check(ip, 'ipv6')
-  return true
-}
 
 export type Fetched = { status: number; headers: Headers; body: string }
 export type Refused = { refused: string }
@@ -67,35 +41,6 @@ export function preflight(raw: string): { url: URL } | Refused {
   }
   if (!isSafePublicHttpUrl(url.toString())) return { refused: 'That link points at a private network, so it is not read.' }
   return { url }
-}
-
-type Resolver = (hostname: string, options: { all: true; verbatim: true }, callback: (err: NodeJS.ErrnoException | null, addresses: LookupAddress[]) => void) => void
-
-/**
- * A `lookup` for https.request that refuses the connection when ANY resolved address is
- * blocked, and otherwise hands the socket exactly the addresses it vetted. Honors
- * `options.all`, which Node's happy-eyeballs connect asks for.
- */
-export function guardedLookup(resolve: Resolver = dnsLookup as unknown as Resolver) {
-  return (hostname: string, options: unknown, callback?: unknown) => {
-    const cb = (typeof options === 'function' ? options : callback) as (err: NodeJS.ErrnoException | null, address?: string | LookupAddress[], family?: number) => void
-    const wantAll = typeof options === 'object' && options !== null && (options as { all?: boolean }).all === true
-    resolve(hostname, { all: true, verbatim: true }, (err, addresses) => {
-      if (err) return cb(err)
-      if (!addresses?.length) {
-        const e: NodeJS.ErrnoException = new Error(`${hostname} does not resolve`)
-        e.code = 'ENOTFOUND'
-        return cb(e)
-      }
-      if (addresses.some((a) => isBlockedIp(a.address))) {
-        const e: NodeJS.ErrnoException = new Error(`${hostname} resolves to a non-public address`)
-        e.code = 'EBLOCKED'
-        return cb(e)
-      }
-      if (wantAll) return cb(null, addresses)
-      cb(null, addresses[0].address, addresses[0].family)
-    })
-  }
 }
 
 /** One screened GET. Never throws: every failure is a sentence a person can act on. */

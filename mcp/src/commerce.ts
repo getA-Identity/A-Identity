@@ -20,7 +20,8 @@
 import type { AgentIdentity } from './data.js'
 import { signedFetch } from './bot-auth.js'
 import { AGENT_DOCUMENT_MAX_BYTES, readTextBounded } from './bounded-body.js'
-import { createIdentityProvider, isSafePublicHttpUrl } from './erc8004.js'
+import { createIdentityProvider } from './erc8004.js'
+import { isReadableDocumentUrl, publicFetch } from './public-fetch.js'
 import { parseJsonBounded } from './json-text.js'
 import type { KyaStatus } from './marketplace.js'
 import { adverseRecordFrom } from './asp/risk.js'
@@ -243,16 +244,19 @@ export function normalizeMerchantUrl(raw: string): string {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
 }
 
+/** Signed as ours, and sent the way every address somebody else chose is read. */
+const cardFetch: typeof fetch = (input, init) => signedFetch(input, init, publicFetch)
+
 /**
  * Discover the merchant's agent card: fetch the given URL (when it already points at a
  * .json document) and the two well-known paths on its origin. Every fetch is SSRF-guarded
- * (isSafePublicHttpUrl, redirect:'error', 4s cap) and its body is read up to
+ * (isReadableDocumentUrl, redirect:'error', 4s cap) and its body is read up to
  * AGENT_DOCUMENT_MAX_BYTES, because the URL is caller-controlled. 404s and non-JSON answers
  * (an SPA rewrite serving index.html for every path is common), and a document past the limit,
  * are tolerated as "no card", never as errors; `unreachable` is true only when NO candidate
  * produced an http answer at all.
  */
-export async function discoverManifest(rawUrl: string, fetchImpl: typeof fetch = signedFetch): Promise<DiscoveryResult> {
+export async function discoverManifest(rawUrl: string, fetchImpl: typeof fetch = cardFetch): Promise<DiscoveryResult> {
   const base = new URL(normalizeMerchantUrl(rawUrl))
   const candidates: string[] = []
   if (base.pathname.endsWith('.json')) candidates.push(base.toString())
@@ -260,7 +264,7 @@ export async function discoverManifest(rawUrl: string, fetchImpl: typeof fetch =
 
   let answered = false
   for (const candidate of [...new Set(candidates)]) {
-    if (!isSafePublicHttpUrl(candidate)) continue
+    if (!isReadableDocumentUrl(candidate)) continue
     try {
       const res = await fetchImpl(candidate, {
         signal: AbortSignal.timeout(4000),
@@ -394,10 +398,10 @@ export async function merchantCheck(
     } catch {
       return { error: `Not a valid merchant url: ${url}` }
     }
-    if (!isSafePublicHttpUrl(normalized)) {
+    if (!isReadableDocumentUrl(normalized)) {
       return { error: 'Refusing to fetch that url: only public http(s) hosts are checked (no loopback, private ranges, or metadata endpoints)' }
     }
-    discovery = await discoverManifest(normalized, deps.fetchImpl ?? signedFetch)
+    discovery = await discoverManifest(normalized, deps.fetchImpl ?? cardFetch)
   }
 
   // ── 2. identity: the given id first, else the card's declared registrations ──

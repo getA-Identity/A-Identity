@@ -41,7 +41,14 @@ const REGISTRY_ABI = [
   { type: 'function', name: 'ownerOf', stateMutability: 'view', inputs: [{ name: 'tokenId', type: 'uint256' }], outputs: [{ type: 'address' }] },
 ] as const
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+/**
+ * Why a read failed, in the one line an answer carries. viem's full message lists the request
+ * under its first line, and an RPC override's URL can hold a key, so neither is passed on.
+ */
+export function readFault(e: unknown): string {
+  const text = e instanceof BaseError ? e.shortMessage : e instanceof Error ? e.message : String(e)
+  return text.split('\n')[0].replace(/\b(?:https?|wss?):\/\/\S+/gi, '(url)').slice(0, 160)
+}
 
 /**
  * The contract's own error name when the chain answered with a revert ("AboveAutoApprove",
@@ -67,7 +74,7 @@ async function got<T>(p: Promise<T>): Promise<Got<T>> {
     return { ok: true, value: await p }
   } catch (e) {
     const name = revertName(e)
-    return { ok: false, reverted: name !== null, error: name ?? msg(e) }
+    return { ok: false, reverted: name !== null, error: name ?? readFault(e) }
   }
 }
 

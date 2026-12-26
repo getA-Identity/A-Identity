@@ -26,6 +26,7 @@ import {
 import { MAX_AGENTS_PER_OWNER, agentQuotaComplaint, type Task } from './marketplace.js'
 import { agentCreateVolume, chargeAgentCreate } from './rate-budget.js'
 import { getChainById } from './chains/index.js'
+import { publicTransport } from './public-fetch.js'
 import { buildServer, type ServerData } from './server.js'
 import { issueToken, verifyToken } from './auth/session.js'
 import { protectedResourceMetadata } from './auth/oauth.js'
@@ -207,11 +208,11 @@ test('POST /api/agents/register-url answers 429 with a Retry-After on a spent le
   // The route fetches the manifest itself; here fetch serves whatever `served` holds.
   let served: Record<string, unknown> = {}
   const fetched: string[] = []
-  const realFetch = globalThis.fetch
-  globalThis.fetch = (async (input: string | URL | Request) => {
-    fetched.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+  const realRequest = publicTransport.request
+  publicTransport.request = async (url) => {
+    fetched.push(url.href)
     return new Response(JSON.stringify(served), { status: 200, headers: { 'content-type': 'application/json' } })
-  }) as typeof fetch
+  }
   try {
     const owner = account('url-rate')
     const { max } = agentCreateVolume('default')
@@ -240,14 +241,14 @@ test('POST /api/agents/register-url answers 429 with a Retry-After on a spent le
     assert.equal(listPlatformAgents().find((a) => a.id === fine.body?.agentId)?.owner, signedIn, 'owned by the session that registered it')
     assert.deepEqual([...new Set(fetched)], [MANIFEST_URL], 'the route fetched the pasted URL and nothing else')
   } finally {
-    globalThis.fetch = realFetch
+    publicTransport.request = realRequest
   }
 })
 
 test('POST /api/agents/register-url refuses a manifest of more than 200,000 characters, and does not read the rest of a long one', async () => {
   let answer: () => Response = () => Response.json({})
-  const realFetch = globalThis.fetch
-  globalThis.fetch = (async () => answer()) as typeof fetch
+  const realRequest = publicTransport.request
+  publicTransport.request = async () => answer()
   /** A manifest of exactly `chars` characters, its padding made of `character`. */
   const manifest = (chars: number, character = 'x') => {
     const empty = JSON.stringify({ name: 'Padded manifest', padding: '' })
@@ -279,7 +280,7 @@ test('POST /api/agents/register-url refuses a manifest of more than 200,000 char
     }
     assert.equal(count(), before + 2)
   } finally {
-    globalThis.fetch = realFetch
+    publicTransport.request = realRequest
   }
 })
 

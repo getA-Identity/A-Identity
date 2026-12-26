@@ -41,6 +41,7 @@ import {
 
 import { AGENT_DOCUMENT_MAX_BYTES, readTextBounded } from '../../bounded-body.js'
 import { parseJsonBounded } from '../../json-text.js'
+import { isReadableDocumentUrl, publicFetch } from '../../public-fetch.js'
 import { addressUrl } from '../explorer.js'
 import { CHAINS } from '../registry.js'
 import type { ChainDescriptor } from '../types.js'
@@ -356,36 +357,10 @@ export function decodeDataUri(uri: string): string | null {
  * Whether an agent_uri may be fetched server-side.
  *
  * The URI is set by whoever registered the agent, so it is hostile input: https only, and
- * no loopback, private range or cloud metadata host. erc8004.ts carries the fuller guard
- * for EVM tokenURIs and is NOT imported here, because that module imports this one and a
- * cycle between them is worse than fifteen lines. This one is deliberately stricter: plain
- * http is refused outright rather than filtered.
+ * otherwise what public-fetch.ts reads for anyone. Deliberately stricter than the EVM
+ * tokenURI read, which takes plain http too.
  */
-export function isFetchableAgentUri(raw: string): boolean {
-  let u: URL
-  try {
-    u = new URL(raw)
-  } catch {
-    return false
-  }
-  if (u.protocol !== 'https:') return false
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '')
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return false
-  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
-  if (m) {
-    const a = Number(m[1])
-    const b = Number(m[2])
-    if (a === 0 || a === 10 || a === 127) return false
-    if (a === 169 && b === 254) return false
-    if (a === 192 && b === 168) return false
-    if (a === 172 && b >= 16 && b <= 31) return false
-    if (a === 100 && b >= 64 && b <= 127) return false
-  }
-  if (host.includes(':') && (host === '::1' || host.startsWith('fe80') || host.startsWith('fc') || host.startsWith('fd'))) {
-    return false
-  }
-  return true
-}
+export const isFetchableAgentUri = (raw: string): boolean => /^https:/i.test(raw) && isReadableDocumentUrl(raw)
 
 function asObject(text: string | null): Record<string, unknown> | null {
   if (!text) return null
@@ -494,7 +469,7 @@ export async function readStellar8004Agent(
   if (agentUriKind === 'data') {
     registration = asObject(decodeDataUri(agentUri!))
   } else if (agentUriKind === 'https' && isFetchableAgentUri(agentUri!)) {
-    const doFetch = deps.fetch ?? globalThis.fetch
+    const doFetch = deps.fetch ?? publicFetch
     try {
       // redirect 'error' so an agent-controlled URL cannot 30x us into an internal target.
       const res = await doFetch(agentUri!, { signal: AbortSignal.timeout(15_000), redirect: 'error' })

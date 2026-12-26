@@ -12,6 +12,11 @@
 export const VTP_BUDGET = { bucket: 'vtp', max: 30, windowMs: 60_000 } as const
 export const VTP_RECEIPT_BUDGET = { bucket: 'vtp-receipt', max: 30, windowMs: 60_000 } as const
 
+/** Every tool of the free trust service (asp-gateway.ts), one bucket per address. Each call reads
+ *  several chains and up to two addresses the agent named. Sized for a caller screening a list,
+ *  and for the few addresses the site's /asp proxy shares. */
+export const ASP_TOOL_BUDGET = { bucket: 'asp-tools', max: 60, windowMs: 60_000 } as const
+
 /** Per-path rate budget, or null when the path isn't limited. */
 export function rateBudget(method: string, pathname: string): { bucket: string; max: number; windowMs: number } | null {
   // The free "Before you pay" check behind /check/algorand: each call reads the Algorand indexer a
@@ -49,6 +54,10 @@ export function rateBudget(method: string, pathname: string): { bucket: string; 
   // it when it opens and when someone asks again; through the site the key is a shared proxy address,
   // so this has room for a few owners at once, and the page says so when it meets a 429.
   if (method === 'GET' && pathname === '/api/x402/gateway/flows') return { bucket: 'vtp-vault-flows', max: 30, windowMs: 60_000 }
+  // The public agent lookups: each reads every identity chain, then the document the agent names.
+  if (method === 'GET' && (pathname === '/api/agent' || pathname === '/api/reputation')) return { bucket: 'agent-read', max: 60, windowMs: 60_000 }
+  // The merchant check reads up to three addresses on a host the caller chose, then the chain.
+  if (method === 'GET' && pathname === '/api/commerce/merchant-check') return { bucket: 'merchant-check', max: 30, windowMs: 60_000 }
   // The admitted vault list: one store read, public and linkable.
   if (method === 'GET' && pathname === '/api/arc/vaults') return { bucket: 'arc-vault-list', max: 60, windowMs: 60_000 }
   if (method !== 'POST') return null

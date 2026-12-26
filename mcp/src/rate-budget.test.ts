@@ -95,7 +95,7 @@ test('a GET is never rate budgeted, and an unknown path is not accidentally limi
   assert.equal(rateBudget('POST', '/api/definitely-not-a-route'), null)
 })
 
-test('the free pay checks on Robinhood Chain and Arbitrum One are budgeted in their own bucket', () => {
+test('the free pay checks, the public agent lookups and the free trust service are budgeted in their own buckets', () => {
   // The two public GETs that read a chain on every call, and one of them fetches a link the
   // caller chose. Their own bucket, so a burst on them cannot lock anyone out of /check/algorand.
   for (const path of ['/api/robinhood/check', '/api/arbitrum/check']) {
@@ -103,6 +103,19 @@ test('the free pay checks on Robinhood Chain and Arbitrum One are budgeted in th
   }
   assert.notEqual(rateBudget('GET', '/api/robinhood/check')?.bucket, rateBudget('GET', '/api/algorand/check')?.bucket)
   assert.equal(rateBudget('GET', '/api/robinhood/check/codes'), null, 'the static code list is not a chain read')
+
+  // The other public reads that open an address somebody else named.
+  assert.deepEqual(rateBudget('GET', '/api/agent'), { bucket: 'agent-read', max: 60, windowMs: 60_000 })
+  assert.equal(rateBudget('GET', '/api/reputation')?.bucket, 'agent-read', 'the same reads, so the same bucket')
+  assert.deepEqual(rateBudget('GET', '/api/commerce/merchant-check'), { bucket: 'merchant-check', max: 30, windowMs: 60_000 })
+  assert.equal(rateBudget('GET', '/api/agents'), null)
+
+  // The service has no route table to scan, so its wiring is read: the budget sits on the whole
+  // /tools prefix, ahead of the first tool.
+  const gateway = readFileSync(fileURLToPath(new URL('../src/asp-gateway.ts', import.meta.url)), 'utf8')
+  const limiter = gateway.indexOf("app.use('/tools'")
+  assert.ok(limiter > 0 && limiter < gateway.indexOf("app.all('/tools/"))
+  assert.match(gateway.slice(limiter, limiter + 400), /ASP_TOOL_BUDGET[\s\S]*rateLimited\(/)
 })
 
 test('the two public vault reads are budgeted in buckets of their own', () => {

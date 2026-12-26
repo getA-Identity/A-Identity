@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ContractFunctionRevertedError, decodeFunctionData, encodeErrorResult } from 'viem'
+import { ContractFunctionRevertedError, decodeFunctionData, encodeErrorResult, HttpRequestError } from 'viem'
 import { runVerifyThenPay, readVtpFlow, readVtpVaultFlows, VAULT_FLOWS_LIMIT, VAULT_FLOWS_OTHERS_CAP, vtpRateLimited, type VtpInput } from './core.js'
 import { flowUrl, storageVtpStore, type VtpStore } from './context.js'
 import { fakeVtpPool } from './fake-pg.js'
 import { recordVtpReceipt } from './receipt.js'
 import { toSeasonFlow } from './season.js'
-import type { VtpReadClient } from './reads.js'
+import { readFault, type VtpReadClient } from './reads.js'
 import { ARC_MIN_MAX_FEE_WEI } from './prepare.js'
 import { RETIRED_COMPROMISED } from '../chains/retired.js'
 import { AgentSpendPolicyAbi } from '../contracts/AgentSpendPolicy.js'
@@ -357,6 +357,11 @@ test('refusals before the check never reach the rail, even with a valid payment 
     assert.equal(g.spy.scored.length, 0, `${k.what}: the scorer ran`)
     assert.equal(s.inserted.length, 0, `${k.what}: a flow was written`)
   }
+  // The reason a read failed is one short line, with no URL and nothing a host answered.
+  const http = new HttpRequestError({ url: 'https://node.example/v2/key', status: 500, body: { method: 'eth_call' }, details: 'text a host sent' })
+  assert.equal(readFault(http), 'HTTP request failed.')
+  assert.equal(readFault(new Error('no answer from https://node.example/v2/key\nmore')), 'no answer from (url)')
+  assert.equal(readFault(new Error('x'.repeat(5000))).length, 160)
 })
 
 test('a refusal on input is decided before a single chain read', async () => {

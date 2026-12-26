@@ -37,10 +37,11 @@ export async function evmTransport(chain: ChainDescriptor, env: NodeJS.ProcessEn
   )
 }
 
-/** Keyless public client for reads. */
+/** Keyless public client for reads. An answer comes from the chain's own RPC list and from
+ *  nowhere else, so viem's off-chain lookups stay off: no read here has a use for one. */
 export async function evmPublicClient(chain: ChainDescriptor, env: NodeJS.ProcessEnv = process.env) {
   const { createPublicClient } = await import('viem')
-  return createPublicClient({ transport: await evmTransport(chain, env) })
+  return createPublicClient({ transport: await evmTransport(chain, env), ccipRead: false })
 }
 
 /**

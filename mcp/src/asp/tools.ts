@@ -20,7 +20,8 @@
  * agent-key read answered and the read found every ID that owner holds and they name one human,
  * and its reason then says the ID was read that way.
  */
-import { createIdentityProvider, isSafePublicHttpUrl } from '../erc8004.js'
+import { createIdentityProvider } from '../erc8004.js'
+import { isReadableDocumentUrl, publicFetch } from '../public-fetch.js'
 import { ARC_CHAIN } from '../chains/index.js'
 import { agentWalletClearedFor } from '../chains/provenance.js'
 import { readValidationOn } from '../validation-registry.js'
@@ -425,10 +426,10 @@ export function livenessTarget(domain: string | null | undefined, registrationUr
   const d = domain?.trim()
   if (d) {
     const url = /^https?:\/\//i.test(d) ? d : `https://${d}/`
-    if (isSafePublicHttpUrl(url)) return url
+    if (isReadableDocumentUrl(url)) return url
   }
   const uri = registrationUri?.trim()
-  if (uri && isSafePublicHttpUrl(uri)) return uri
+  if (uri && isReadableDocumentUrl(uri)) return uri
   return null
 }
 
@@ -455,7 +456,9 @@ async function checkLiveness(b: Bundle): Promise<Liveness> {
     }
   }
   try {
-    const res = await fetch(target, { signal: AbortSignal.timeout(LIVENESS_TIMEOUT_MS), redirect: 'manual' })
+    const res = await publicFetch(target, { signal: AbortSignal.timeout(LIVENESS_TIMEOUT_MS), redirect: 'manual' })
+    // The status is the whole answer, so the connection is closed rather than left to time out.
+    void res.body?.cancel().catch(() => {})
     return {
       checked: true, target, reachable: true, httpStatus: res.status,
       note: 'The registered endpoint answered (any HTTP status proves a listening server). Informational: not scored into the risk verdict.',
