@@ -32,7 +32,7 @@ import '../styles/arc.css'
  * payment rails with their receipts.
  * Every number and every receipt is read from the backend (the proof ledger and the two
  * rails' own proof endpoints), so nothing here is typed by hand and nothing goes stale
- * without the page noticing. What still runs on Arc testnet is said on the page, not hidden.
+ * without the page noticing. An example that lives on Arc testnet says so in its label.
  *
  * Agent #0 is worded to stay true and to be checked: it is the first token this one registry
  * minted. The page never says "the first agent on Arc", because agents can exist on Arc outside
@@ -76,7 +76,7 @@ const ARC_EXAMPLES = [
   { label: 'Our agent #0 on Arc', q: MAINNET_AGENT },
   // Real money too, and the one of ours with payments on record. By its full ID: the number alone
   // exists on more than one network.
-  { label: 'Simon, our agent with a record', q: `${NETWORK}:8004/104498` },
+  { label: 'Simon, one of our own agents', q: `${NETWORK}:8004/104498` },
   // The bare token id on purpose: it is what reaches Meridian's platform record (KYA and
   // settlement history), while its CAIP id reads only the bare on-chain identity.
   { label: 'Meridian (test money)', q: '849980' },
@@ -366,6 +366,8 @@ export default function Arc() {
           }
           title="Know who you pay on Arc."
           lede="Before an agent pays on Arc, we check who gets the money. You get an answer with the reason. Your rule decides what happens."
+          // No rolling token on this stage: it crossed the block and cut the words under the number.
+          coin={false}
           prop={{ node: <AgentWindow proof={proof} failed={failed.proof} /> }}
         >
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">

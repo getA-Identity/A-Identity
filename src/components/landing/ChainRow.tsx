@@ -22,7 +22,7 @@ const NETWORKS = [
   { name: 'Arc', chain: 'arc-mainnet', to: '/proof/arc', text: 'In USDC. The buyer pays no network fee.' },
   { name: 'Stellar', chain: 'stellar', to: '/proof/stellar', text: 'In USDC. The buyer pays no network fee.' },
   { name: 'Celo', chain: 'celo', to: '/proof/celo', text: 'In USDC, through the payment service Celo runs.' },
-  { name: 'Base', chain: 'base', to: '/proof/base', text: 'In USDC, through the payment service Circle runs.' },
+  { name: 'Base', chain: 'base', to: '/proof/base', text: 'In USDC, through the payment service Circle runs. No payment has come that way yet.' },
 ] as const
 
 export default function ChainRow() {

@@ -12,8 +12,8 @@
      stand over the rail between them. One length, --u, is one pixel of the picture the gate
      was cut from, and everything on the rail is measured in it. */
   .gate-scene {
-    /* Small enough on a phone that the gate and its window are on the first screen with the words,
-       and that the rail shows on both sides of it, so the payment is seen rolling in. */
+    /* Small enough on a phone that the gate stands close under the words and the rail shows on both
+       sides of it, so the payment is seen rolling in. */
     --u: min(0.58px, calc((100vw - 40px) / 470));
     --floor: 0px;
     position: relative;
@@ -25,6 +25,17 @@
   .gate-scene-origin { left: 50%; top: calc(692 * var(--u)); }
   /* Under 1024 px there is no room for a payment to wait beside the gate: it rolls in from the edge. */
   .gate-scene-spot { display: none; }
+
+  /* A phone window is often too short for the whole gate under the headline. From 360 px wide the
+     headline and the buttons end at one height (the scene starts 453 to 458 px down) and the gate's
+     window ends 698 units under that, so the unit gets smaller until the window fits. It stops at
+     0.4 px, where the words on the gate are still 13.6 px. On a window shorter than that the round
+     starts when those words are on screen (GateScene) and the token is seen on the first scroll. */
+  @supports (height: 100svh) {
+    @media (min-width: 360px) and (max-width: 639px) {
+      .gate-scene { --u: min(0.58px, max(0.4px, calc((100svh - 466px) / 698))); }
+    }
+  }
 
   @media (min-width: 640px) {
     .gate-scene { --u: 0.74px; }

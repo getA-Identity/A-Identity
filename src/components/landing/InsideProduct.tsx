@@ -6,7 +6,7 @@ import { DUR, EASE_ENTER, driven, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { type Answer } from '../site/Flood'
 import { OwlSwitch, type OwlPose } from '../site/Owl'
-import { Coin, RunRail } from '../site/Rail'
+import { Coin, Rail } from '../site/Rail'
 import { Ring } from '../site/Ring'
 import { Button } from '../ui/button'
 import { DisplayHeading } from '../ui/display'
@@ -109,7 +109,7 @@ const KINDS: readonly Kind[] = [
   {
     id: 'payments',
     name: 'A payment service',
-    before: 'Before a payment goes through,',
+    before: 'Before a payment is sent,',
     app: 'Your payment service',
     answer: 'stop',
     reason: 'This address belongs to nobody.',
@@ -189,7 +189,7 @@ const KINDS: readonly Kind[] = [
   {
     id: 'builder',
     name: 'A tool that builds agents',
-    before: "Before an agent's payment step runs,",
+    before: 'Before an agent pays,',
     app: 'Your agent builder',
     answer: 'stop',
     reason: 'It asks for a copy of a dollar coin.',
@@ -221,10 +221,13 @@ const KINDS: readonly Kind[] = [
 ]
 
 const POSES: readonly OwlPose[] = ['down', 'ok', 'careful', 'stop']
-/** Milliseconds: the product arrives and asks, the answer is there, the product acts on it. */
+/**
+ * Milliseconds: the product arrives and asks, the answer is there, the product acts on it. The hold
+ * is the only still time a window gets, and it has a strip, up to three lines and a foot to read.
+ */
 const ASK = 1350
 const ACT = 750
-const HOLD = 3900
+const HOLD = 5600
 const HOLD_PRESSED = 9000
 
 const End = ({ className }: { className?: string }) => (
@@ -290,7 +293,7 @@ export default function InsideProduct() {
         <div className="grid-12 inside-room">
           <div className="inside-words lg:col-span-5">
             <DisplayHeading id="inside-title" className="lg:max-xl:-mr-20">One answer, inside your product.</DisplayHeading>
-            <p className="inside-line mt-6 text-title font-medium">
+            <p className="inside-line mt-6 text-title font-medium max-[359px]:text-sub">
               <span className="inside-turn">
                 <AnimatePresence initial={false}>
                   <motion.span
@@ -376,7 +379,8 @@ export default function InsideProduct() {
           ))}
         </ul>
       </div>
-      <RunRail height={24} />
+      {/* Plain rail: the window stands on it, and a token rolling there would cover its words. */}
+      <Rail height={24} />
       <div className="frame pb-12 pt-8 lg:hidden">
         <End />
       </div>

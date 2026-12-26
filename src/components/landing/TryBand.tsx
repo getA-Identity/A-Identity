@@ -53,7 +53,7 @@ export default function TryBand() {
               to="/explorer"
               className="group mt-1 inline-flex min-h-11 items-center gap-2 rounded-md text-small font-medium text-ink underline decoration-1 underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              See an agent with a real record
+              See one of our own agents, read live
               <ArrowRight size={16} aria-hidden="true" className="transition-transform duration-200 ease-[var(--ease-enter)] group-hover:translate-x-1 motion-reduce:transition-none" />
             </Link>
           </div>

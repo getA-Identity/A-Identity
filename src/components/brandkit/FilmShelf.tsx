@@ -108,13 +108,13 @@ export default function FilmShelf() {
           )}
         >
           <Film name={f.name} label={f.label} className={cn('specimen-light overflow-hidden', f.shape === 'half' ? 'aspect-[4/3]' : 'aspect-video', f.shape === 'side' && 'lg:col-span-8')} videoClassName={cn('object-cover', f.shape === 'half' && 'object-[50%_56%]')} />
-          <figcaption className={cn('flex flex-1 flex-col p-6 sm:p-8', f.shape === 'wide' && 'lg:grid lg:grid-cols-2 lg:gap-x-[var(--gap)]', f.shape === 'side' && 'lg:col-span-4 lg:pl-2')}>
+          <figcaption className={cn('flex flex-1 flex-col p-6 sm:p-8', f.shape === 'side' && 'lg:col-span-4 lg:pl-2')}>
             <div>
               <h3 className="text-title font-semibold">{f.title}</h3>
               <p className="mt-2 max-w-[48ch] text-body text-foreground/75">{f.text}</p>
               <p className="mt-3 text-small text-foreground/75">{f.size}, no sound</p>
             </div>
-            <div className={f.shape === 'wide' ? 'pt-4 lg:pt-0' : 'mt-auto pt-4'}>
+            <div className="mt-auto pt-4">
               <Links name={f.name} />
             </div>
           </figcaption>

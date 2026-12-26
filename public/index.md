@@ -5,7 +5,8 @@
 
 This is the text version of <https://a-identity.xyz>, for AI readers and for any
 client that asks for `Accept: text/markdown`. It says what the page says, in the
-same order. The exact technical names are at the end, under "For developers".
+same order, and keeps a few notes that the page leaves to its other pages. The
+exact technical names are at the end, under "For developers".
 
 ## What we do
 
@@ -46,7 +47,8 @@ How it works: <https://a-identity.xyz/how-it-works>
 - **Arc**: paid in USDC. The buyer pays no network fee.
 - **Stellar**: paid in USDC. The buyer pays no network fee.
 - **Celo**: paid in USDC, through the payment service Celo runs.
-- **Base**: paid in USDC, through the payment service Circle runs.
+- **Base**: paid in USDC, through the payment service Circle runs. No payment
+  has come that way yet.
 
 Algorand and Robinhood Chain take real payments too. On Arbitrum One we have
 sold nothing since 2026-11-11, and its past payments stay on record. Every
@@ -84,7 +86,8 @@ five: #0 on Arc, #0 on Robinhood Chain and #9759 on Celo with real money, and
 
 Two more that we registered, #73232 on Base and #1259 on Arbitrum One, are not
 ours any more. An address we gave up on 2026-11-11 still holds them. We do not
-vouch for them: never pay that address and never send it money.
+vouch for them: never pay that address and never send it money. The page
+shows this note on <https://a-identity.xyz/proof>.
 
 ## The questions worth asking first
 

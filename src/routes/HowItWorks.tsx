@@ -15,7 +15,7 @@ import PageStage from '../components/site/PageStage'
 import { Rolling } from '../components/site/Rail'
 import { Button } from '../components/ui/button'
 import { DOCS_URL } from '../lib/brand'
-import { faqSlug, GROUPS } from '../lib/faq'
+import { GROUPS } from '../lib/faq'
 import { usePageMeta } from '../lib/head'
 import { cn } from '../lib/utils'
 
@@ -149,13 +149,6 @@ export default function HowItWorks() {
           <Split
             title="What we look at."
             lede="Every answer says what it found, and what it could not read."
-            aside={
-              <p className="text-small">
-                <Link to={`/faq#${faqSlug('What do you look at?')}`} className={textLink}>
-                  Which check reads what
-                </Link>
-              </p>
-            }
           >
             <ul className="border-t border-border">
               {LOOKS.map((l, i) => (

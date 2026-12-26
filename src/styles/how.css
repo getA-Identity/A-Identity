@@ -12,7 +12,7 @@
   .gate-say { display: block; font-size: calc(48 * var(--u)); font-weight: 600; line-height: 1.02; letter-spacing: -0.03em; white-space: nowrap; }
   /* A reason is a short sentence on two even lines, so every answer stands at one height: a little lower than alone, clear of the owl's feet. */
   .gate-say:has(+ .gate-why) { margin-top: calc(10 * var(--u)); }
-  .gate-why { display: block; max-width: 11em; margin-top: calc(9 * var(--u)); font-size: max(11.5px, calc(25 * var(--u))); line-height: 1.12; color: rgb(242 242 238 / 0.86); text-wrap: balance; }
+  .gate-why { display: block; max-width: 11em; margin-top: calc(9 * var(--u)); font-size: max(12px, calc(25 * var(--u))); line-height: 1.12; color: rgb(242 242 238 / 0.86); text-wrap: balance; }
 
   /* The slip: a room above the light gate, open at the top, closed where the gate begins. */
   .slip-room { position: absolute; z-index: 0; bottom: calc(400 * var(--u)); display: block; width: calc(300 * var(--u)); height: calc(236 * var(--u)); overflow: clip; overflow-clip-margin: 1px; }

@@ -81,9 +81,6 @@
   .inside-foot { opacity: 0; }
   .inside-foot-on { opacity: 1; }
 
-  /* The window stands on the rail, and a token rolling there would cover its words. */
-  .inside .run-token { display: none; }
-
   @media (min-width: 640px) {
     .inside { --win: 400px; --win-x: 56px; --win-h: 540px; --strip-h: 124px; --strip-y: 164px; }
     .inside-scene { max-width: 676px; }

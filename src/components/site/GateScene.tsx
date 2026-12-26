@@ -20,8 +20,8 @@ import { RingPictures, type RingTone } from './Ring'
  * needs a note under it.
  *
  * It goes round by itself while it is on screen, with a rest after the third answer. For a
- * visitor who asked for less motion nothing moves: the token stands on the rail and the gate
- * asks its question.
+ * visitor who asked for less motion nothing moves: the gate names its three answers, and from
+ * 1024 px the token stands on the rail beside it.
  *
  * Everything is placed in "plate units", the pixels of the picture the parts were cut from, and
  * scaled by one CSS length, --u, which the page around it sets.
@@ -48,9 +48,12 @@ export default function GateScene({ className, onAnswer }: { className?: string;
   const stage = useRef<HTMLDivElement>(null)
   const origin = useRef<HTMLSpanElement>(null)
   const spot = useRef<HTMLSpanElement>(null)
+  const gateWords = useRef<HTMLSpanElement>(null)
   const reduced = useReducedMotion() ?? false
-  // A third is enough: on a phone held sideways more of it is never in the window at once.
-  const seen = useInView(stage, { amount: 0.35 })
+  // The round starts when the words on the gate are on screen, because they carry the answer. A
+  // third of the scene was not enough: on a short phone window that is the owl alone, and the
+  // answer played under the edge of the screen. The token's window may still be under that edge.
+  const seen = useInView(gateWords, { amount: 0.75 })
   const near = useInView(stage, { amount: 0.15 })
 
   const [phase, setPhase] = useState<Phase>('rest')
@@ -172,7 +175,7 @@ export default function GateScene({ className, onAnswer }: { className?: string;
   useEffect(() => onAnswer?.(given), [given, onAnswer])
   const pose: OwlPose = answered ? now.answer : phase === 'rest' ? 'neutral' : 'down'
   const tone: RingTone = answered ? now.answer : 'violet'
-  const words = answered ? now.title : phase === 'look' ? 'Checking' : 'Who gets it?'
+  const words = answered ? now.title : phase === 'look' ? 'Checking' : reduced ? "OK to pay, Be careful or Don't pay" : 'Who gets it?'
 
   return (
     <div
@@ -229,7 +232,7 @@ export default function GateScene({ className, onAnswer }: { className?: string;
         </span>
 
         {/* The words on the gate. */}
-        <span className="absolute z-[5] grid place-items-center text-center" style={{ left: u(-190), top: u(-320), width: u(380), height: u(108) }}>
+        <span ref={gateWords} className="absolute z-[5] grid place-items-center text-center" style={{ left: u(-190), top: u(-320), width: u(380), height: u(108) }}>
           <span
             key={words}
             className={cn('gate-words font-semibold leading-none tracking-[-0.03em]', answered ? now.lit : 'text-cream/85')}

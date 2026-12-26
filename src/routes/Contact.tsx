@@ -5,7 +5,7 @@ import SiteFooter from '../components/sections/SiteFooter'
 import PageStage from '../components/site/PageStage'
 import { Band, BandHead, Split, nth } from '../components/site/Band'
 import OwlWindow from '../components/brandkit/OwlWindow'
-import { WRITE_TO } from '../components/company/people'
+import { PEOPLE } from '../components/company/people'
 import { Face, Ringed } from '../components/company/Portraits'
 import { OwlOnDisc, OwlSwitch, type OwlPose } from '../components/site/Owl'
 import { Coin, Rail } from '../components/site/Rail'
@@ -64,18 +64,47 @@ const ABOUT: Record<Topic, { ask: string; note: string; /** What we need to know
   'Something else': { ask: 'How can we help?', note: 'Anything that fits nowhere above.' },
 }
 
-/** One of the four ways round the form: equal blocks, each one a link as a whole. */
 /**
- * One tile of "Or skip the form.": a face, or the calendar, in the brand's ring, and the words. On a
- * phone the ring stands beside the words, from 640 px over them, and the last line keeps the foot of
- * the tile. `write-to` is the name styles/company.css draws the ring by as the tile arrives.
+ * One tile of "Or skip the form.": a face, or the calendar, in the brand's ring, and the words. The
+ * six are equal blocks, each one a link as a whole. On a phone the ring stands beside the words,
+ * smaller under 380 px so that an address keeps one line at 360, and from 640 px it stands over
+ * them, where the last line keeps the foot of the tile. `write-to` is the name styles/company.css
+ * draws the ring by as the tile arrives.
  */
 const tile =
-  'write-to rise block-hit group grid h-full grid-cols-[88px_minmax(0,1fr)] items-center gap-x-[18px] rounded-panel p-5 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:flex sm:min-h-[300px] sm:flex-col sm:items-stretch sm:gap-6 sm:p-8'
+  'write-to rise block-hit group grid h-full grid-cols-[88px_minmax(0,1fr)] items-center gap-x-[18px] rounded-panel p-5 max-[379px]:grid-cols-[72px_minmax(0,1fr)] max-[379px]:gap-x-4 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:flex sm:min-h-[300px] sm:flex-col sm:items-stretch sm:gap-6 sm:p-8'
 /** How wide the ring stands from 640 px. Under it the first column of the tile says so. */
 const ringWidth = 'sm:w-[116px]'
 const tileWords = 'flex min-w-0 flex-col sm:grow'
 const tileFoot = 'mt-3 sm:mt-auto sm:pt-6'
+/**
+ * Where the calendar stands among the six tiles: fifth, which is the middle of the lower row when
+ * they are three over three. The four people before it and the one after it are written in that
+ * order too, so the keys of a keyboard follow the row as it is seen.
+ */
+const CALL_AT = 4
+
+/** One of us: the tile is one link, to that person's mail. */
+function WriteTo({ person, at }: { person: (typeof PEOPLE)[number]; at: number }) {
+  // An address that has to break on a very narrow tile breaks after the @, never inside our name.
+  const [who, where] = person.address.split('@')
+  return (
+    <li>
+      <a href={`mailto:${person.address}`} style={nth(at)} className={cn(tile, 'bg-card text-card-foreground')}>
+        <Face picture={person.picture} sizes="(min-width: 640px) 116px, 88px" className={ringWidth} />
+        <span className={tileWords}>
+          <span className="block text-title font-semibold">{person.name}</span>
+          <span className="mt-1 block text-body sm:mt-2">{person.role}</span>
+          <span className={cn(tileFoot, 'text-body font-medium underline decoration-current/50 underline-offset-4 group-hover:decoration-current')}>
+            <span className="whitespace-nowrap">{who}@</span>
+            <wbr />
+            <span className="whitespace-nowrap">{where}</span>
+          </span>
+        </span>
+      </a>
+    </li>
+  )
+}
 
 const linkClass =
   'rounded-sm font-medium text-accent underline underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
@@ -433,33 +462,31 @@ export default function Contact() {
 
         <Band tone="violet">
           <BandHead title="Or skip the form." lede="Write to one of us, or pick a time and talk." />
-          <ul className="grid gap-[var(--gap)] sm:grid-cols-2 lg:grid-cols-4">
-            {WRITE_TO.map((p, i) => (
-              <li key={p.address}>
-                <a href={`mailto:${p.address}`} style={nth(i)} className={cn(tile, 'bg-card text-card-foreground')}>
-                  <Face picture={p.picture} sizes="(min-width: 640px) 116px, 88px" className={ringWidth} />
-                  <span className={tileWords}>
-                    <span className="block text-title font-semibold">{p.name}</span>
-                    <span className="mt-1 block text-body sm:mt-2">{p.role}</span>
-                    <span className={cn(tileFoot, 'break-hash text-body font-medium underline decoration-current/50 underline-offset-4 group-hover:decoration-current')}>{p.address}</span>
-                  </span>
-                </a>
-              </li>
+          {/* Six tiles, the five of us and the calendar. From 1024 px they stand three over three with
+              the calendar in the middle of the lower row. Under that they are two by two, or a list on
+              a phone, and the calendar is moved to the end, after the last of us. */}
+          <ul className="grid gap-[var(--gap)] sm:grid-cols-2 lg:grid-cols-3">
+            {PEOPLE.slice(0, CALL_AT).map((p, i) => (
+              <WriteTo key={p.address} person={p} at={i} />
             ))}
             {/* A link, because a Google booking page does not render inside an iframe. */}
-            <li>
-              <a href={MEETING_URL} target="_blank" rel="noopener noreferrer" style={nth(3)} className={cn(tile, 'tone tone-ink')}>
+            <li className="max-lg:order-last">
+              <a href={MEETING_URL} target="_blank" rel="noopener noreferrer" style={nth(CALL_AT)} className={cn(tile, 'tone tone-ink')}>
                 <Ringed className={ringWidth} disc="grid place-items-center bg-foreground/10 text-foreground">
                   <CalendarDays aria-hidden="true" strokeWidth={1.5} className="size-[42%]" />
                 </Ringed>
                 <span className={tileWords}>
                   <span className="block text-title font-semibold">Book a call.</span>
                   <span className={cn(tileFoot, 'inline-flex items-center gap-2 text-body font-medium')}>
-                    Open the calendar <ArrowUpRight size={18} aria-hidden="true" className="transition-[translate] duration-200 group-hover:translate-x-1 motion-reduce:transition-none" />
+                    Open the calendar
+                    <span className="sr-only">, opens in a new tab</span> <ArrowUpRight size={18} aria-hidden="true" className="transition-[translate] duration-200 group-hover:translate-x-1 motion-reduce:transition-none" />
                   </span>
                 </span>
               </a>
             </li>
+            {PEOPLE.slice(CALL_AT).map((p, i) => (
+              <WriteTo key={p.address} person={p} at={CALL_AT + 1 + i} />
+            ))}
           </ul>
         </Band>
 

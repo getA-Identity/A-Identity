@@ -26,7 +26,7 @@ type Pay = { id: string; sum: string; what: string; answer: Answer; why: string 
 /** Each reason is one our check gives today, said shortly. An invented one would need a note beside the picture. */
 const PAYS: readonly Pay[] = [
   { id: 'research', sum: '$12.00', what: 'for research data', answer: 'careful', why: 'We do not know this receiver yet.' },
-  { id: 'weather', sum: '$0.40', what: 'for a weather report', answer: 'ok', why: 'It has a public ID and a strong score.' },
+  { id: 'weather', sum: '$0.40', what: 'for weather data', answer: 'ok', why: 'It has a public ID and a strong score.' },
   { id: 'ads', sum: '$48.00', what: 'for ad credits', answer: 'stop', why: 'This address belongs to nobody.' },
 ]
 const SAID: Record<Answer, { words: string; lit: string }> = {

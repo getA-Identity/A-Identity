@@ -124,7 +124,7 @@ export function Filters({
         ))}
       </div>
       <div className="mt-3 flex min-h-11 flex-wrap items-center gap-x-4 text-small text-foreground/80">
-        <span aria-live="polite">{filtered ? `Showing ${visible} of ${total}: ${what}` : ''}</span>
+        <span aria-live="polite" className="empty:-mr-4">{filtered ? `Showing ${visible} of ${total}: ${what}` : ''}</span>
         <span>{updated}</span>
         {filtered && (
           <Button type="button" variant="link" className="px-0" onClick={onReset}>
