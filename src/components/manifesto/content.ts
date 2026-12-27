@@ -12,8 +12,6 @@
  * anyone's revenue or share, including ours.
  */
 
-/** The day the words of the page were last changed. */
-export const REVISED = '2026-12-24'
 /** The day every source under the landscape was read. Rewording the page does not move it. */
 export const SOURCES_READ = '2026-10-22'
 
@@ -84,7 +82,7 @@ export const PRINCIPLES: readonly Principle[] = [
     law: 'A person stays in control.',
     why: 'What you hand over, you can pause, narrow or take back at any time.',
     product:
-      'The owner can stop the agent, pay past a limit, take the money out and change the limits. With real money on Stellar, and in every vault set up on our Arc page, the owner signs from their own wallet. The vaults we set up ourselves on Arc, Robinhood Chain and Arbitrum One are retired and not ours any more: on 2026-11-11 we retired the wallet that owns them.',
+      'The owner can stop the agent, pay past a limit, take the money out and change the limits. With real money on Stellar, and in every vault set up on our Arc page, the owner signs from their own wallet.',
     exact:
       'The owner freezes, overrides, withdraws and resets limits. On Stellar pubnet the console prepares those calls for the owner to sign from their own wallet, so the server never holds that key; an Arc Mainnet vault deployed from /app/vault/arc is owned by the wallet that deployed it; the EVM mainnet vaults we deployed ourselves are owned by the former operating wallet, an address A-Identity retired on 2026-11-11, so those vaults are retired and not ours any more, and the proof pages say so.',
   },

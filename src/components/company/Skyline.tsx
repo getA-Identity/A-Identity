@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { ROADMAP_STATUSES, statusMeta, type RoadmapStatus } from '../../lib/roadmap'
+import { ROADMAP_STATUSES, type RoadmapStatus } from '../../lib/roadmap'
 import { EASE_GLIDE, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import type { StatusFilter } from '../roadmap/roadmap-ui'
@@ -53,7 +53,6 @@ export function Skyline({ counts, status, onPick }: { counts: Record<RoadmapStat
                   <RollingNumber value={counts[s.id]} />
                 </span>
                 <span className={cn('mt-3 block font-medium', shipped ? 'text-sub' : 'text-tiny leading-tight sm:text-body')}>{s.plain.label}</span>
-                {shipped && <span className="mt-2 block max-w-[34ch] text-small text-foreground/80">{statusMeta('shipped').plain.rule}</span>}
                 {at === s.id && (
                   <motion.span aria-hidden="true" layoutId="road-token" className="road-token" transition={{ duration: reduced ? 0 : 0.8, ease: EASE_GLIDE }}>
                     <motion.span className="block" initial={false} animate={{ rotate: reduced ? 0 : turn * 260 }} transition={{ duration: 0.8, ease: EASE_GLIDE }}>

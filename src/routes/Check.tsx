@@ -611,7 +611,7 @@ export default function Check() {
             items={MEANINGS}
             lede={
               <>
-                For everything else we say <span className="font-medium text-foreground">{SAID.unknown}</span>. New is not bad, but it never counts as an OK: treat it like Be careful.
+                For everything else we say <span className="font-medium text-foreground">{SAID.unknown}</span>.
               </>
             }
           />
@@ -623,7 +623,7 @@ export default function Check() {
           </Suspense>
 
           <Band>
-            <Split title="Who you can check here." lede="Everything on this page comes from public data, read live.">
+            <Split title="Who you can check here.">
               <Reach
                 can={['Who gets the money: an Algorand address.', 'A service that sells on Algorand, by its web address.', 'An AI agent, by its number. These checks are paid.']}
                 cannot={[

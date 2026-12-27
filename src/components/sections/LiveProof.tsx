@@ -26,7 +26,7 @@ export default function LiveProof() {
         <BandHead title="Numbers that stand still." lede="These are not live. They are fixed records, and each one can be checked." />
         <Figures from="right" label="Fixed records" items={STATS.map((s, i) => ({ value: s.n === null ? s.k : s.n.toLocaleString('en-US'), label: s.v, note: s.n === null ? <span data-names>{s.sub}</span> : s.sub, tone: i === 0 ? 'accent' : 'card' }))} />
       </Band>
-      <AgentCards />
+      <AgentCards full />
     </>
   )
 }

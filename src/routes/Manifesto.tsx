@@ -9,7 +9,6 @@ import { PillarsDiagram } from '../components/manifesto/PillarsDiagram'
 import { Principles } from '../components/manifesto/Principles'
 import { Landscape } from '../components/manifesto/Landscape'
 import { Refusals } from '../components/manifesto/Refusals'
-import { REVISED, SOURCES_READ } from '../components/manifesto/content'
 import { usePageMeta } from '../lib/head'
 import '../styles/company.css'
 
@@ -40,7 +39,7 @@ export default function Manifesto() {
       <main>
         <PageStage
           tone="sand"
-          above={<p className="text-foreground/80">Who we are. Last changed {REVISED}.</p>}
+          above={<p className="text-foreground/80">Who we are.</p>}
           title="How should an agent earn the right to act?"
           lede="By showing who it is, keeping to its limits and leaving a receipt. That is what we believe, and what we build."
           prop={{ owl: 'thinking' }}
@@ -68,13 +67,13 @@ export default function Manifesto() {
         <Band id="landscape" tone="cream">
           <BandHead
             title="We are not the only ones asking."
-            lede={`Others work on the same question from other sides, some of them very large. This is a map, not a ranking. We read their own pages on ${SOURCES_READ}.`}
+            lede={`Others work on the same question from other sides, some of them very large.`}
           />
           <Landscape />
         </Band>
 
         <Band id="refusals" tone="sand" stand>
-          <BandHead title="Four things we will not do." lede="The product is built this way. These are not only words on a page." />
+          <BandHead title="Four things we will not do." lede="The product is built this way." />
           <Refusals />
         </Band>
 

@@ -24,6 +24,10 @@ import { Coin, Rail, Rolling } from './Rail'
  * never leaves it. The first one turns by itself once, when a visitor reaches the row; after that
  * only a press turns one.
  *
+ * It comes in two lengths. The home page shows the cards alone, and the floor ends on their rail.
+ * With `full`, on /proof, a card also says what the public list is called and what became of a
+ * score we took back, and the fold under the row tells each agent's story.
+ *
  * Both sides are in the page from the start. The side that looks away is inert, so a keyboard and
  * a screen reader meet one side at a time.
  */
@@ -32,6 +36,8 @@ const GROUNDS = ['ink', 'violet', 'white', 'sand', 'cream'] as const
 /** The name people use. Real or test money stands under it, so the name does not repeat it. */
 const nameOf = (a: OnchainAgent) => networkName(CHAIN_BY_ID[a.chain].name).replace(/ test network$/, '')
 const moneyOf = (a: OnchainAgent) => (CHAIN_BY_ID[a.chain].testnet ? 'Test money' : 'Real money')
+/** The home page leads with the agents that hold real money. /proof keeps the order of the list. */
+const REAL_FIRST = [...OUR_AGENTS].sort((a, b) => Number(CHAIN_BY_ID[a.chain].testnet) - Number(CHAIN_BY_ID[b.chain].testnet))
 /** What being on the public list is worth by itself (mcp/src/reputation.ts): a score of exactly this counts nothing else. */
 const ONLY_REGISTERED = 60
 const briefly = (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`
@@ -64,7 +70,7 @@ function Line({ name, href, opens, children }: { name: string; href?: string; op
 
 type Turn = 'over' | 'back' | undefined
 
-function Card({ agent, at, turn, onTurn }: { agent: OnchainAgent; at: number; turn: Turn; onTurn: () => void }) {
+function Card({ agent, at, turn, full, onTurn }: { agent: OnchainAgent; at: number; turn: Turn; full: boolean; onTurn: () => void }) {
   const over = turn === 'over'
   const name = nameOf(agent)
   const said = `${name}, ${moneyOf(agent).toLowerCase()}, agent number ${agent.tokenId}`
@@ -128,13 +134,19 @@ function Card({ agent, at, turn, onTurn }: { agent: OnchainAgent; at: number; tu
             </span>
             <p className="mt-3 text-small leading-snug text-foreground/90">{agent.does}</p>
             <ul className="agent-lines">
-              <li>
-                <a href={recordOf(agent, 'address', agent.owner)} target="_blank" rel="noopener noreferrer" draggable={false} className="agent-line py-2 leading-snug">
-                  <span className="text-foreground/85">In a wallet a person holds</span>{' '}
-                  <span className="agent-line-low font-mono text-small font-medium">{briefly(agent.owner)}</span>
-                  <ArrowUpRight size={16} aria-hidden="true" className="agent-out" />
-                </a>
-              </li>
+              {full ? (
+                <li>
+                  <a href={recordOf(agent, 'address', agent.owner)} target="_blank" rel="noopener noreferrer" draggable={false} className="agent-line py-2 leading-snug">
+                    <span className="text-foreground/85">In a wallet a person holds</span>{' '}
+                    <span className="agent-line-low font-mono text-small font-medium">{briefly(agent.owner)}</span>
+                    <ArrowUpRight size={16} aria-hidden="true" className="agent-out" />
+                  </a>
+                </li>
+              ) : (
+                <Line name="Holder" href={recordOf(agent, 'address', agent.owner)} opens="opens the holder's address">
+                  <span className="font-mono">{briefly(agent.owner)}</span>
+                </Line>
+              )}
               <Line name="Registered" href={recordOf(agent, 'tx', agent.tx)} opens="opens the receipt">
                 {agent.registered}
               </Line>
@@ -149,7 +161,7 @@ function Card({ agent, at, turn, onTurn }: { agent: OnchainAgent; at: number; tu
               ) : (
                 <Line name="Our score">None in public now</Line>
               )}
-              {agent.anchor?.revoked && (
+              {full && agent.anchor?.revoked && (
                 <li className="pb-2.5 text-tiny text-foreground/90">
                   The first one, {agent.anchor.score} of 1000, was taken back on <span className="whitespace-nowrap">{agent.anchor.revoked.on}</span>.
                 </li>
@@ -161,9 +173,11 @@ function Card({ agent, at, turn, onTurn }: { agent: OnchainAgent; at: number; tu
                 Open
               </Line>
             </ul>
-            <p data-dev className="agent-technical">
-              Technical name: ERC-8004
-            </p>
+            {full && (
+              <p data-dev className="agent-technical">
+                Technical name: ERC-8004
+              </p>
+            )}
             <span aria-hidden="true" className="agent-coin agent-coin-back">
               <Coin size={44} />
             </span>
@@ -255,15 +269,16 @@ function useRow() {
   return { row, ends, go, show, hand }
 }
 
-export default function AgentCards({ tone = 'lilac', id = 'agents' }: { tone?: Tone; id?: string }) {
+export default function AgentCards({ tone = 'lilac', id = 'agents', full = false }: { tone?: Tone; id?: string; /** The long form, on /proof. */ full?: boolean }) {
   const [turns, setTurns] = useState<Record<string, Turn>>({})
   const { row, ends, go, show, hand } = useRow()
   const pressed = useRef(false)
+  const agents = full ? OUR_AGENTS : REAL_FIRST
 
   const button = (i: number) => row.current?.children[i]?.querySelector<HTMLButtonElement>('.agent-face:not([inert]) > button')
   const turn = (i: number) => {
     pressed.current = true
-    const key = keyOf(OUR_AGENTS[i])
+    const key = keyOf(agents[i])
     // At once, so the button of the other side can take the focus that this side is about to lose.
     flushSync(() => setTurns((t) => ({ ...t, [key]: t[key] === 'over' ? 'back' : 'over' })))
     button(i)?.focus({ preventScroll: true })
@@ -281,7 +296,7 @@ export default function AgentCards({ tone = 'lilac', id = 'agents' }: { tone?: T
         if (!e.isIntersecting) return
         wait = setTimeout(() => {
           seen.disconnect()
-          if (!pressed.current && !first.contains(document.activeElement)) setTurns((t) => ({ ...t, [keyOf(OUR_AGENTS[0])]: 'over' }))
+          if (!pressed.current && !first.contains(document.activeElement)) setTurns((t) => ({ ...t, [keyOf(agents[0])]: 'over' }))
         }, 1100)
       },
       { threshold: 0.75 },
@@ -291,14 +306,14 @@ export default function AgentCards({ tone = 'lilac', id = 'agents' }: { tone?: T
       clearTimeout(wait)
       seen.disconnect()
     }
-  }, [row])
+  }, [row, agents])
 
   const keys = (e: KeyboardEvent<HTMLUListElement>) => {
     const i = Array.from(e.currentTarget.children).findIndex((c) => c.contains(e.target as Node))
     if (i < 0 || e.altKey || e.ctrlKey || e.metaKey) return
-    if (e.key === 'Escape' && turns[keyOf(OUR_AGENTS[i])] === 'over') turn(i)
+    if (e.key === 'Escape' && turns[keyOf(agents[i])] === 'over') turn(i)
     const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : -1
-    if (next < 0 || next >= OUR_AGENTS.length) return
+    if (next < 0 || next >= agents.length) return
     e.preventDefault()
     button(next)?.focus({ preventScroll: true })
     show(next)
@@ -308,7 +323,7 @@ export default function AgentCards({ tone = 'lilac', id = 'agents' }: { tone?: T
     <Band id={id} tone={tone} stand>
       <BandHead
         title="An agent can have a public ID."
-        lede="When a receiver has one, anyone can look up who holds it and since when. These five are our own, as an example. Turn one over."
+        lede={`When a receiver has one, anyone can look up who holds it and since when. ${full ? 'These five are our own, as an example. Turn one over.' : 'These five are ours.'}`}
         aside={
           <div className="flex gap-2">
             <Button variant="secondary" size="icon" aria-label="Move the cards back" aria-disabled={ends.first} onClick={() => go(-1)}>
@@ -324,16 +339,18 @@ export default function AgentCards({ tone = 'lilac', id = 'agents' }: { tone?: T
         <Rolling from="right" className="rail-bleed absolute bottom-5 z-0" />
         <Rail height={20} className="rail-bleed !absolute bottom-0" />
         <ul ref={row} aria-label="The agents we hold" className="agents rail-bleed" onKeyDown={keys} {...hand}>
-          {OUR_AGENTS.map((a, i) => (
-            <Card key={keyOf(a)} agent={a} at={i} turn={turns[keyOf(a)]} onTurn={() => turn(i)} />
+          {agents.map((a, i) => (
+            <Card key={keyOf(a)} agent={a} at={i} turn={turns[keyOf(a)]} full={full} onTurn={() => turn(i)} />
           ))}
         </ul>
       </div>
-      <div className="pb-6 pt-8">
-        <Fold title="Their story, what their scores mean, and two that are no longer ours" className="border-0 [&>div]:max-w-none [&>div]:pr-0">
-          <Stories />
-        </Fold>
-      </div>
+      {full && (
+        <div className="pb-6 pt-8">
+          <Fold title="Their story, what their scores mean, and two that are no longer ours" className="border-0 [&>div]:max-w-none [&>div]:pr-0">
+            <Stories />
+          </Fold>
+        </div>
+      )}
     </Band>
   )
 }

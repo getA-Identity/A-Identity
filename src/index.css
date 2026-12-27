@@ -81,7 +81,7 @@
 
 /* A short window: a small laptop with the browser's own bars leaves about 600 to 730 px of
    height. The landing's first screen uses `short:` to tighten its spacing there, so the
-   whole scene, down to the third answer, still sits above the fold. */
+   whole scene, down to the rail, still sits above the fold. */
 @custom-variant short (@media (max-height: 739px));
 
 /* Tailwind v4 design tokens that generate utilities like bg-accent, text-ink,

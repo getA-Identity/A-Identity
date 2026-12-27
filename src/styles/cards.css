@@ -92,6 +92,8 @@
   a.agent-line:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; }
   .agent-lines { border-bottom: 1px solid var(--border); }
   .agent-technical { margin-top: 14px; padding-right: 48px; font-size: var(--text-tiny); line-height: 1.45; opacity: 0.8; }
+  /* Without that line the list ends as high as with it, and the token at the foot keeps its room. */
+  .agent-lines:not(:has(+ .agent-technical)) { margin-bottom: 33px; }
 
   /* Where the card touches the rail. */
   .agent-shade { position: absolute; inset: auto -5px -8px; height: 15px; border-radius: 50%; background: radial-gradient(closest-side, rgb(8 10 24 / 0.62), rgb(8 10 24 / 0.3) 62%, transparent); }

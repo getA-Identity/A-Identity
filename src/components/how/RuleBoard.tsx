@@ -1,11 +1,13 @@
 import { useId, useState } from 'react'
 import { LayoutGroup, motion } from 'framer-motion'
 import { ArrowRight, Eye, Pause } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { EASE_GLIDE, useReducedMotion } from '../../lib/motion'
 import { cn } from '../../lib/utils'
 import { type Answer } from '../site/Flood'
 import { Coin } from '../site/Rail'
 import { Ring } from '../site/Ring'
+import { Button } from '../ui/button'
 
 /**
  * "You decide what each answer does", as something you can do.
@@ -21,6 +23,9 @@ import { Ring } from '../site/Ring'
  *
  * It opens on the rule our own package starts with, only OK goes on, except that a careful
  * answer asks a person here instead of simply stopping.
+ *
+ * The six payments are examples, as the sentence above the board says. So its foot holds the way
+ * on to a real one: the check at /check.
  */
 type Act = 'go' | 'ask' | 'hold'
 type Rule = Record<Answer, Act>
@@ -38,7 +43,8 @@ const ANSWERS: readonly { id: Answer; says: string; means: string; lit: string }
 const PAYMENTS: readonly { id: string; sum: string; what: string; answer: Answer }[] = [
   { id: 'weather', sum: '$0.02', what: 'Weather data', answer: 'ok' },
   { id: 'research', sum: '$12.00', what: 'Research data', answer: 'careful' },
-  { id: 'invoice', sum: '$1,450.00', what: 'Invoice 218', answer: 'ok' },
+  // Under $1,000 on purpose: above it a check never says OK to pay.
+  { id: 'invoice', sum: '$950.00', what: 'Invoice 218', answer: 'ok' },
   { id: 'ads', sum: '$240.00', what: 'Ad credits', answer: 'stop' },
   { id: 'maps', sum: '$0.40', what: 'A city map', answer: 'ok' },
   { id: 'report', sum: '$4.00', what: 'Market report', answer: 'careful' },
@@ -111,11 +117,8 @@ export default function RuleBoard() {
         ))}
       </div>
 
-      <div className="tone tone-ink flex flex-col overflow-hidden rounded-panel lg:col-span-7">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-6 pt-6 sm:px-8 sm:pt-8">
-          <h3 className="text-title font-semibold">Six payments, your rule.</h3>
-          <span className="shrink-0 text-small text-foreground/75">Example, made-up data</span>
-        </div>
+      <div className="tone tone-ink @container flex flex-col overflow-hidden rounded-panel lg:col-span-7">
+        <h3 className="px-6 pt-6 text-title font-semibold sm:px-8 sm:pt-8">Six payments, your rule.</h3>
         <LayoutGroup id={id}>
           <div className="lanes">
             {lanes.map((l, n) => (
@@ -144,9 +147,21 @@ export default function RuleBoard() {
             ))}
           </div>
         </LayoutGroup>
-        <p aria-live="polite" className="mt-auto border-t border-border px-6 py-5 text-body sm:px-8">
-          {count(goes, 'goes', 'go')} out without anybody looking. {count(asks, 'waits', 'wait')} for a person. {count(holds, 'is', 'are')} held.
-        </p>
+        {/* Side by side where the board is wide enough, which beside the rules it is not always. */}
+        <div className="mt-auto flex flex-col gap-4 border-t border-border px-6 py-5 sm:px-8 @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-6">
+          {/* Where a sentence fits a line the summary has two lines under every rule, so the foot keeps its height while the payments move. */}
+          <p aria-live="polite" className="text-body [text-wrap:balance]">
+            <span className="@min-[352px]:block">{count(goes, 'goes', 'go')} out without anybody looking.</span>{' '}
+            <span className="@min-[352px]:block">
+              {count(asks, 'waits', 'wait')} for a person. {count(holds, 'is', 'are')} held.
+            </span>
+          </p>
+          <Button asChild className="shrink-0 max-sm:w-full sm:w-fit">
+            <Link to="/check">
+              Try a real check <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
       </div>
     </div>
   )

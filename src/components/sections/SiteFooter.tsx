@@ -255,16 +255,14 @@ export default function SiteFooter({ owl = true, call }: { owl?: boolean; call?:
               {/* A page saved in December is still read in January, and only this one word may differ. */}
               © <span suppressHydrationWarning>{new Date().getFullYear()}</span> {APP_NAME}
             </p>
-            {MEMBERSHIPS.length > 0 && (
-              <p>
-                Member of{' '}
-                {MEMBERSHIPS.map((m) => (
-                  <a key={m.id} href={m.href} target="_blank" rel="noopener noreferrer" className={legal}>
-                    {m.org} {m.program}
-                  </a>
-                ))}
+            {MEMBERSHIPS.map((m) => (
+              <p key={m.id}>
+                <a href={m.href} target="_blank" rel="noopener noreferrer" className={cn(legal, 'inline-flex items-center gap-2')}>
+                  <img src={m.mark.src} width={22} height={22} alt="" aria-hidden="true" loading="lazy" decoding="async" className="size-[22px] shrink-0" />
+                  {m.label}
+                </a>
               </p>
-            )}
+            ))}
             <p>
               <a href={AI_READERS_URL} target="_blank" rel="noopener noreferrer" className={legal}>
                 For AI readers

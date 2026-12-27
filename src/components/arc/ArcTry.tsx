@@ -201,7 +201,7 @@ export default function ArcTry({ examples, footnote }: { examples: readonly { la
       <div ref={stage} className="grid-12 relative z-[1] items-end">
         <div className="self-center lg:col-span-7 lg:pb-10">
           <DisplayHeading>Try it on an agent.</DisplayHeading>
-          <Lede className="mb-8 mt-4">The first one is our own agent on Arc. It is new, and we do not pretend to know more about it than that.</Lede>
+          <Lede className="mb-8 mt-4">Start with our own agent on Arc, or paste another.</Lede>
           <AddressField
             id="arc-check-query"
             label="Agent number, full agent ID or wallet address"

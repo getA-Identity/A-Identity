@@ -191,12 +191,20 @@ for (const route of routes()) {
   }
 }
 
+/** The phone every saved page is opened on. */
+const PHONE = { width: 390, height: 844 }
+
 /**
  * Open every saved page as a visitor does, and see whether React kept it.
  *
  * The heading and the last thing on the page are remembered before any script runs. If React
  * finds one difference anywhere, it drops the whole page and draws a new one: these two are then
  * no longer part of the document. For the visitor that is a page that blinks and loses their place.
+ *
+ * On the phone the page is also searched for a swipe trap: a box that scrolls sideways and, without
+ * anybody meaning it, up and down too. CSS turns overflow-y into auto as soon as overflow-x is auto,
+ * so a row whose pictures hang below it takes the finger that wanted to move the page. Such a row
+ * needs overflow-y: hidden. The menu of the top bar is meant to scroll, so it is left out.
  */
 async function takenOver(route, html, viewport) {
   const visitor = await browser.newContext({ viewport })
@@ -218,6 +226,22 @@ async function takenOver(route, html, viewport) {
     await page.waitForTimeout(250)
     const kept = known && (await page.evaluate(() => window.savedParts.every((el) => el.isConnected)))
     if (!kept) problems.push(`${route}: React did not take over the saved page at ${viewport.width} px, it drew it again`)
+    if (viewport.width === PHONE.width) {
+      const traps = await page.evaluate(() => {
+        const scrolls = (overflow) => overflow === 'auto' || overflow === 'scroll'
+        return [...document.querySelectorAll('body *')]
+          .filter((el) => {
+            if (el.scrollHeight <= el.clientHeight + 1 || el.closest('.bar-menu')) return false
+            const { overflowX, overflowY } = getComputedStyle(el)
+            return scrolls(overflowX) && scrolls(overflowY)
+          })
+          .map((el) => {
+            const name = el.getAttribute('class')?.trim().replace(/\s+/g, ' ')
+            return `<${el.localName}${name ? ` class="${name}"` : ''}> by ${el.scrollHeight - el.clientHeight} px`
+          })
+      })
+      for (const trap of traps) problems.push(`${route}: traps an up-and-down swipe at ${viewport.width} px, ${trap}`)
+    }
   } catch (e) {
     problems.push(`${route}: could not be opened as a visitor, ${e.message.slice(0, 100)}`)
   } finally {
@@ -233,7 +257,7 @@ const asking = ['/explorer?q=849980', '/check?q=%231259', '/check/algorand?q=1',
 
 const visits = [...saved].flatMap(([route, html]) => [
   [route, html, { width: 1280, height: 900 }],
-  [route, html, { width: 390, height: 844 }],
+  [route, html, PHONE],
 ])
 for (const address of asking) {
   const html = saved.get(address.split('?')[0])

@@ -15,7 +15,8 @@ import { DisplayHeading } from '../ui/display'
  * it works before any script has arrived; once it has, the page changes without a reload.
  *
  * This check does not read past payments, so most addresses a visitor knows get "Be careful".
- * The hint says so before the press, and the link under it leads to the check that does read them.
+ * The link under the field leads to an agent of ours with payments on record, which the lookup
+ * page reads live.
  */
 export default function TryBand() {
   const navigate = useNavigate()
@@ -43,18 +44,18 @@ export default function TryBand() {
               id="try-q"
               action="/check"
               label="Address, agent number or payment link"
-              hint="It reads the coin and the public list of agents on Arbitrum One. An address on no list gets Be careful."
               value={value}
               onChange={setValue}
               onSubmit={submit}
               className="mt-8"
             />
             <Link
-              to="/check/algorand"
+              to="/explorer"
               className="group mt-1 inline-flex min-h-11 items-center gap-2 rounded-md text-small font-medium text-ink underline decoration-1 underline-offset-4 hover:no-underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              See a check with a real history
-              <ArrowRight size={16} aria-hidden="true" className="transition-transform duration-200 ease-[var(--ease-enter)] group-hover:translate-x-1 motion-reduce:transition-none" />
+              See one of our own agents, read live
+              {/* Under 340 px the words need the whole line: beside the arrow they broke onto two. */}
+              <ArrowRight size={16} aria-hidden="true" className="transition-transform duration-200 ease-[var(--ease-enter)] group-hover:translate-x-1 motion-reduce:transition-none max-[340px]:hidden" />
             </Link>
           </div>
         </div>

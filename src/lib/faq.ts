@@ -8,7 +8,7 @@
  * them as its second group, so nothing they answer is asked again here. How many there are is read
  * off LANDING_FAQ.length and never restated here, because a restated count has already gone stale once.
  *
- * This file is the single source for /faq and for the count the home page shows.
+ * This file is the single source for /faq.
  */
 
 type Item = {
@@ -43,7 +43,7 @@ const GROUPS: Group[] = [
           `Is the same person on both sides of the payment`,
           `Is it the real digital dollar, or one that only uses the name`,
         ],
-        after: `Not every check reads all of this. The free check on Arbitrum One and Robinhood Chain reads the coin, the address and the public list of agents, not past payments. So a listed agent can look right there without any history. Only the check on Algorand reads who has paid an address before. Every answer says what it found.`,
+        after: `Not every check reads all of this. Every answer says what it found.`,
       },
       {
         q: `Do we have to ask before every payment?`,
@@ -51,7 +51,7 @@ const GROUPS: Group[] = [
       },
       {
         q: `How long does an answer take?`,
-        a: `Between half a second and three and a half seconds when we measured it on 24 December 2026. We asked the free check 20 times, on Arbitrum One and Robinhood Chain, with a pause between them. Half of the answers came within 1.6 seconds. That is a measurement, not a promise.`,
+        a: `Between half a second and three and a half seconds when we measured the free check in December 2026. Half of the answers came within 1.6 seconds.`,
       },
       {
         q: `Can the answer be wrong, and can we pay anyway?`,
@@ -68,11 +68,9 @@ const GROUPS: Group[] = [
         a: `We see what you send us: the address, number or link, and the amount if you add it. We never ask for a password, recovery words or a key. A free check is not stored in our database. For a paid check we keep which check it was, the amount, the paying wallet and the payment, and recent ones are public. The public list does not show who you asked about, with one exception. A check bought for a payment from a vault, a locked box that keeps your limits, is published with the receiver, the amount and our answer.`,
         more: { to: '/privacy', label: 'Read what we keep' },
       },
-      // The numbers are the budgets of the free checks in mcp/src/rate-budget.ts, per visitor. The two
-      // networks named together share one budget there.
       {
         q: `Can you look at all our sellers at once?`,
-        a: `Not in one go with the free check. Start with ten: send us their addresses, and we go through the answers with you. After that your product can ask about each new seller. The free check answers a limited number of questions a minute, 30 on Arbitrum One and Robinhood Chain together and 20 on Algorand. So for a long list, write to us first.`,
+        a: `Not in one go with the free check. Start with ten: send us their addresses, and we go through the answers with you. After that your product can ask about each new seller. For a long list, write to us first.`,
         more: { to: '/contact', label: 'Talk to us' },
       },
       // /pricing lands here, at /faq#what-does-it-cost. A new wording is a new address, so the
@@ -104,7 +102,7 @@ const GROUPS: Group[] = [
           `Be careful: it is new or unusual, or we know too little. A person should look first.`,
           `Don't pay: there is a clear reason to stop.`,
         ],
-        after: `Sometimes there is no answer: we could not read enough, or there is not enough history yet. We say so, and it never counts as an OK. Treat it like Be careful. The free check on Arbitrum One and Robinhood Chain says Looks right instead of OK to pay, because it reads the coin, the address and the public list of agents, not past payments.`,
+        after: `Sometimes there is no answer: we could not read enough, or there is not enough history yet. We say so, and it never counts as an OK. Treat it like Be careful.`,
       },
       {
         q: `Does OK to pay mean that nothing can go wrong?`,
@@ -126,7 +124,7 @@ const GROUPS: Group[] = [
       },
       {
         q: `Can an agent talk its way past the limits?`,
-        a: `No. The limits sit outside the AI, so words cannot move them. Our server compares every payment it sends with your daily limit, the amount from which a person has to approve, and your approved list. A vault, a locked box with your limits, checks again, and refuses a payment above them even if our server is wrong. What is over a limit waits for you, and only you can approve it. In a vault you set up yourself, only you can change the limits. A refusal cannot be marked as paid later, and every try is counted.`,
+        a: `No. The limits sit outside the AI, so words cannot move them. Our service compares every payment it sends with your limits. A vault, a locked box with your limits, checks again and refuses what is above them. What is over a limit waits for you, and only you can approve it.`,
       },
       {
         q: `When should a person decide?`,
@@ -164,7 +162,6 @@ const GROUPS: Group[] = [
       {
         q: `Which parts still run on test money?`,
         a: `The wallets we set up for agents, holding a payment until the work is done, and the record that an agent controls its wallet. Everything else that costs money is real: checks have been paid with real money on Arc since 2026-09-16, and an owner can set up a vault there with real money.`,
-        after: `Each page says what is live, what is test money, what is an example and what is planned.`,
       },
       {
         q: `Why is the public count so small?`,

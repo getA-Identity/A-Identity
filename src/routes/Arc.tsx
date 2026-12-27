@@ -32,7 +32,7 @@ import '../styles/arc.css'
  * payment rails with their receipts.
  * Every number and every receipt is read from the backend (the proof ledger and the two
  * rails' own proof endpoints), so nothing here is typed by hand and nothing goes stale
- * without the page noticing. What still runs on Arc testnet is said on the page, not hidden.
+ * without the page noticing. An example that lives on Arc testnet says so in its label.
  *
  * Agent #0 is worded to stay true and to be checked: it is the first token this one registry
  * minted. The page never says "the first agent on Arc", because agents can exist on Arc outside
@@ -74,6 +74,9 @@ const MAINNET_AGENT = `${NETWORK}:8004/0`
  */
 const ARC_EXAMPLES = [
   { label: 'Our agent #0 on Arc', q: MAINNET_AGENT },
+  // Real money too, and the one of ours with payments on record. By its full ID: the number alone
+  // exists on more than one network.
+  { label: 'Simon, one of our own agents', q: `${NETWORK}:8004/104498` },
   // The bare token id on purpose: it is what reaches Meridian's platform record (KYA and
   // settlement history), while its CAIP id reads only the bare on-chain identity.
   { label: 'Meridian (test money)', q: '849980' },
@@ -97,7 +100,7 @@ const STOPS: readonly PageStop[] = [
   { id: 'try', label: 'Try it' },
   { id: 'pay', label: 'Prices' },
   { id: 'add', label: 'Add it' },
-  { id: 'plainly', label: 'Not ready yet' },
+  { id: 'plainly', label: 'Details' },
 ]
 
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`
@@ -247,8 +250,8 @@ function WhatRuns({ proof, paidChecks, failed }: { proof: ProofNetwork | null; p
       href: one?.explorerUrl ?? '/proof/arc',
       tone: 'accent',
     },
-    { value: part(paidChecks?.split?.internal), label: 'from our own wallets', note: 'We bought these from ourselves' },
-    { value: part(paidChecks?.split?.external), label: 'from other wallets', note: 'Counted apart from ours' },
+    { value: part(paidChecks?.split?.internal), label: 'from our own wallets' },
+    { value: part(paidChecks?.split?.external), label: 'from other wallets' },
   ]
   return (
     <>
@@ -263,7 +266,7 @@ function WhatRuns({ proof, paidChecks, failed }: { proof: ProofNetwork | null; p
           <Block tone="ink" height="tall" object="agent" title="A public ID" text="Our agent is #0, the first entry in this public list of agents. We added it the day Arc opened.">
             <Receipt artifact={receipt(proof, 'mint')} label="See the entry" failed={listRead} />
           </Block>
-          <Block tone="ink" height="tall" object="record" title="A public score" text="We wrote 60 of 1000 for our own agent. That counts its registration, not how it behaved. Anyone can look it up.">
+          <Block tone="ink" height="tall" object="record" title="A public score" text="We wrote 60 of 1000 for our own agent, in public. Anyone can look it up.">
             <Receipt artifact={receipt(proof, 'attestation')} label="See the score" failed={listRead} />
           </Block>
           <Block tone="ink" height="tall" object="safe" title="A vault that held" text="A locked box for real USDC, at most $1 a day. It paid, and it refused too large a payment. Retired 11 November 2026.">
@@ -336,12 +339,7 @@ function Longer({ proof, failed }: { proof: ProofNetwork | null; failed: boolean
   )
 }
 
-const PLAINLY = [
-  'Two parts still run with test money only: holding a payment until the work is done, and writing an identity check in public. Arc has a place for those identity checks with real money too, and we have not connected it yet.',
-  'The first payments on Arc were ours. We bought from ourselves, and we count those payments apart.',
-  "Everything we claim on this page has a receipt on Arc's public record. It opens in a browser, with no sign-in.",
-  'We build on Arc. That does not mean the network or its makers endorse us.',
-]
+const PLAINLY = ['We build on Arc. That does not mean the network or its makers endorse us.']
 
 export default function Arc() {
   usePageMeta({
@@ -368,6 +366,8 @@ export default function Arc() {
           }
           title="Know who you pay on Arc."
           lede="Before an agent pays on Arc, we check who gets the money. You get an answer with the reason. Your rule decides what happens."
+          // No rolling token on this stage: it crossed the block and cut the words under the number.
+          coin={false}
           prop={{ node: <AgentWindow proof={proof} failed={failed.proof} /> }}
         >
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -382,12 +382,12 @@ export default function Arc() {
         <StopsNav stops={STOPS} />
 
         <Band id="running" stand>
-          <BandHead title="Used on Arc, with real money." lede="Not a plan. Each of these has a public receipt you can open." />
+          <BandHead title="Used on Arc, with real money." lede="Each of these has a public receipt you can open." />
           <WhatRuns proof={proof} paidChecks={paidChecks} failed={failed} />
         </Band>
 
         <Band id="try" tone="lilac">
-          <ArcTry examples={ARC_EXAMPLES} footnote="This one is free. On Arc an agent pays $0.005 in USDC for the full answer, or $0.001 for an identity check alone." />
+          <ArcTry examples={ARC_EXAMPLES} footnote="Free, no account." />
         </Band>
 
         <Band id="pay" tone="white">
@@ -416,7 +416,7 @@ export default function Arc() {
         </Band>
 
         <Band id="plainly">
-          <Plainly title="What is not ready, and what is ours." items={PLAINLY.map((t) => ({ key: t, says: t }))} link={{ to: '/explorer', label: 'Look up an agent' }}>
+          <Plainly title="If you want the details." items={PLAINLY.map((t) => ({ key: t, says: t }))} link={{ to: '/explorer', label: 'Look up an agent' }}>
             <Longer proof={proof} failed={failed.proof} />
           </Plainly>
         </Band>

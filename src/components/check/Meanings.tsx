@@ -8,7 +8,7 @@ import { TONE_ICON, type Tone } from './tones'
 /**
  * What the three answers mean, before anyone needs one. Each stands with the owl that will give
  * it, so an answer on the gate is something you have already met. The fourth thing we can say,
- * that we do not know, is no answer and has no block: it stands in the sentence over the three.
+ * that we do not know, is no answer and has no block: a page that needs it says it in the sentence over the three.
  */
 export type Meaning = { answer: 'ok' | 'careful' | 'stop'; label: string; text: ReactNode }
 
@@ -18,7 +18,7 @@ const LOOK: Record<Meaning['answer'], { pose: OwlPose; tone: Tone; words: string
   stop: { pose: 'stop', tone: 'bad', words: 'text-danger' },
 }
 
-export default function Meanings({ title = 'Three answers. Each comes with its reason.', lede, items, from }: { title?: string; lede: ReactNode; items: readonly Meaning[]; from?: 'left' | 'right' }) {
+export default function Meanings({ title = 'Three answers. Each comes with its reason.', lede, items, from }: { title?: string; lede?: ReactNode; items: readonly Meaning[]; from?: 'left' | 'right' }) {
   return (
     <Band tone="white" stand>
       <BandHead title={title} lede={lede} />

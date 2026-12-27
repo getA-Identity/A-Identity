@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react'
 import { DOCS_URL } from '../../lib/brand'
 import { Fold, Folds } from '../site/Fold'
-import { LANDSCAPE, MECHANISMS, PRINCIPLES, REFUSALS, SOURCES } from './content'
+import { MECHANISMS, PRINCIPLES, REFUSALS } from './content'
 import { LandscapeTable } from './Landscape'
-
-const APPROACHES = LANDSCAPE.reduce((n, g) => n + g.rows.length, 0)
 
 function Rows({ rows }: { rows: readonly { name: string; text: ReactNode }[] }) {
   return (
@@ -24,7 +22,7 @@ function Rows({ rows }: { rows: readonly { name: string; text: ReactNode }[] }) 
 export function ForDevelopers() {
   return (
     <Folds className="mt-[var(--head)]">
-      <Fold title="For developers" aside={<span className="hidden sm:inline">{`${APPROACHES} approaches, ${SOURCES.length} sources`}</span>} className="[&>div]:max-w-none [&>div]:pr-0">
+      <Fold title="For developers" className="[&>div]:max-w-none [&>div]:pr-0">
         <div data-dev className="grid gap-14 pt-4">
           <div>
             <h3 className="text-title font-semibold text-foreground">What keeps each law</h3>

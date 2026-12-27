@@ -95,13 +95,13 @@ export default function PayRails({ gatewayPrices, directFee, failed }: { gateway
         />
         <Lane
           name="Straight from any USDC wallet"
-          text={`The agent signs and we send the payment. We add one fee${directFee !== null ? ` of ${money(directFee)}` : ''}, and nothing else. It covers what sending costs us on Arc, which we measured, with some room on top.`}
+          text={`The agent signs and we send the payment. We add one fee${directFee !== null ? ` of ${money(directFee)}` : ''}, and nothing else.`}
           price={direct}
           share={share(direct)}
           failed={failed.gateway || failed.direct}
         />
       </div>
-      <p className="mt-10 text-small text-foreground/75">The further the coin rolls, the higher the price. Both prices are read live.</p>
+      <p className="mt-10 text-small text-foreground/75">Both prices are read live.</p>
 
       <Fold title="Every price in one table" size="sm" className="mt-8 border-t">
         <table className="w-full text-left text-body text-foreground">

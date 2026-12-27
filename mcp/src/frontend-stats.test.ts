@@ -68,7 +68,7 @@ test('no landing surface calls a scripted illustration a live read', () => {
   // ledger carrying an animated live-pulse dot. Both read as a feed to anybody scanning.
   const surfaces = [
     'src/components/sections/VerifyPayFlow.tsx',
-    // The scene on the first screen plays made-up payments through the check, and the use-case
+    // The scene on the first screen plays a scripted payment through the check, and the use-case
     // pages play their own.
     'src/components/site/GateScene.tsx',
     'src/components/landing/Hero.tsx',
