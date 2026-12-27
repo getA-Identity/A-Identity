@@ -86,8 +86,8 @@ five: #0 on Arc, #0 on Robinhood Chain and #9759 on Celo with real money, and
 
 Two more that we registered, #73232 on Base and #1259 on Arbitrum One, are not
 ours any more. An address we gave up on 2026-11-11 still holds them. We do not
-vouch for them: never pay that address and never send it money. The page
-shows this note on <https://a-identity.xyz/proof>.
+vouch for them: never pay that address and never send it money. The site
+keeps this note on <https://a-identity.xyz/proof>.
 
 ## The questions worth asking first
 

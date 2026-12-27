@@ -72,25 +72,59 @@ const ABOUT: Record<Topic, { ask: string; note: string; /** What we need to know
  * draws the ring by as the tile arrives.
  */
 const tile =
-  'write-to rise block-hit group grid h-full grid-cols-[88px_minmax(0,1fr)] items-center gap-x-[18px] rounded-panel p-5 max-[379px]:grid-cols-[72px_minmax(0,1fr)] max-[379px]:gap-x-4 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:flex sm:min-h-[300px] sm:flex-col sm:items-stretch sm:gap-6 sm:p-8'
+  'write-to rise block-hit group grid h-full grid-cols-[88px_minmax(0,1fr)] items-center gap-x-[18px] rounded-panel p-5 max-[380px]:grid-cols-[72px_minmax(0,1fr)] max-[380px]:gap-x-4 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring sm:flex sm:min-h-[300px] sm:flex-col sm:items-stretch sm:gap-6 sm:p-8'
 /** How wide the ring stands from 640 px. Under it the first column of the tile says so. */
 const ringWidth = 'sm:w-[116px]'
 const tileWords = 'flex min-w-0 flex-col sm:grow'
 const tileFoot = 'mt-3 sm:mt-auto sm:pt-6'
 /**
- * Where the calendar stands among the six tiles: fifth, which is the middle of the lower row when
- * they are three over three. The four people before it and the one after it are written in that
- * order too, so the keys of a keyboard follow the row as it is seen.
+ * Where the calendar stands among the six tiles from 1024 px: fifth, which is the middle of the
+ * lower row when they are three over three. The four people before it and the one after it are
+ * written in that order too. Under 1024 px it stands last (BookACall).
  */
 const CALL_AT = 4
+
+/**
+ * The calendar tile. A link, because a Google booking page does not render inside an iframe. The
+ * row writes it twice and one copy is always hidden: fifth from 1024 px, last under that. So a
+ * keyboard and a screen reader meet the tiles in the order they are seen at every width, which
+ * moving one copy with `order` did not give. The copy that appears when a window crosses 1024 px
+ * is simply there: it does not replay its arrival. The ring a keyboard draws round the tile takes
+ * the tile's own light colour: the lilac of a dark ground is too faint on the violet band it
+ * stands on. The arrow keeps to the last word, so on a phone too narrow for one line (under
+ * 349 px) the words break as "Open the" and "calendar", with the arrow beside it.
+ */
+function BookACall({ at, className }: { at: number; className: string }) {
+  return (
+    <li className={className}>
+      <a href={MEETING_URL} target="_blank" rel="noopener noreferrer" style={nth(at)} className={cn(tile, 'tone tone-ink focus-visible:ring-foreground')}>
+        <Ringed className={ringWidth} disc="grid place-items-center bg-foreground/10 text-foreground">
+          <CalendarDays aria-hidden="true" strokeWidth={1.5} className="size-[42%]" />
+        </Ringed>
+        <span className={tileWords}>
+          <span className="block text-title font-semibold">Book a call.</span>
+          <span className={cn(tileFoot, 'text-body font-medium')}>
+            Open the{' '}
+            <span className="whitespace-nowrap">
+              calendar
+              <ArrowUpRight size={18} aria-hidden="true" className="ml-2 inline-block align-middle transition-[translate] duration-200 group-hover:translate-x-1 motion-reduce:transition-none" />
+            </span>
+            <span className="sr-only"> (opens in a new tab)</span>
+          </span>
+        </span>
+      </a>
+    </li>
+  )
+}
 
 /** One of us: the tile is one link, to that person's mail. */
 function WriteTo({ person, at }: { person: (typeof PEOPLE)[number]; at: number }) {
   // An address that has to break on a very narrow tile breaks after the @, never inside our name.
+  // The link carries its name itself, because a browser reads a space into the name at the break.
   const [who, where] = person.address.split('@')
   return (
     <li>
-      <a href={`mailto:${person.address}`} style={nth(at)} className={cn(tile, 'bg-card text-card-foreground')}>
+      <a href={`mailto:${person.address}`} aria-label={`${person.name}, ${person.role}, ${person.address}`} style={nth(at)} className={cn(tile, 'bg-card text-card-foreground')}>
         <Face picture={person.picture} sizes="(min-width: 640px) 116px, 88px" className={ringWidth} />
         <span className={tileWords}>
           <span className="block text-title font-semibold">{person.name}</span>
@@ -464,29 +498,17 @@ export default function Contact() {
           <BandHead title="Or skip the form." lede="Write to one of us, or pick a time and talk." />
           {/* Six tiles, the five of us and the calendar. From 1024 px they stand three over three with
               the calendar in the middle of the lower row. Under that they are two by two, or a list on
-              a phone, and the calendar is moved to the end, after the last of us. */}
+              a phone, and the calendar stands at the end, where it arrives one step after the last
+              of us. */}
           <ul className="grid gap-[var(--gap)] sm:grid-cols-2 lg:grid-cols-3">
             {PEOPLE.slice(0, CALL_AT).map((p, i) => (
               <WriteTo key={p.address} person={p} at={i} />
             ))}
-            {/* A link, because a Google booking page does not render inside an iframe. */}
-            <li className="max-lg:order-last">
-              <a href={MEETING_URL} target="_blank" rel="noopener noreferrer" style={nth(CALL_AT)} className={cn(tile, 'tone tone-ink')}>
-                <Ringed className={ringWidth} disc="grid place-items-center bg-foreground/10 text-foreground">
-                  <CalendarDays aria-hidden="true" strokeWidth={1.5} className="size-[42%]" />
-                </Ringed>
-                <span className={tileWords}>
-                  <span className="block text-title font-semibold">Book a call.</span>
-                  <span className={cn(tileFoot, 'inline-flex items-center gap-2 text-body font-medium')}>
-                    Open the calendar
-                    <span className="sr-only">, opens in a new tab</span> <ArrowUpRight size={18} aria-hidden="true" className="transition-[translate] duration-200 group-hover:translate-x-1 motion-reduce:transition-none" />
-                  </span>
-                </span>
-              </a>
-            </li>
+            <BookACall at={CALL_AT} className="max-lg:hidden" />
             {PEOPLE.slice(CALL_AT).map((p, i) => (
               <WriteTo key={p.address} person={p} at={CALL_AT + 1 + i} />
             ))}
+            <BookACall at={PEOPLE.length + 1} className="lg:hidden" />
           </ul>
         </Band>
 

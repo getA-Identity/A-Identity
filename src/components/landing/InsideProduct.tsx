@@ -293,7 +293,7 @@ export default function InsideProduct() {
         <div className="grid-12 inside-room">
           <div className="inside-words lg:col-span-5">
             <DisplayHeading id="inside-title" className="lg:max-xl:-mr-20">One answer, inside your product.</DisplayHeading>
-            <p className="inside-line mt-6 text-title font-medium max-[359px]:text-sub">
+            <p className="inside-line mt-6 text-title font-medium max-[360px]:text-sub">
               <span className="inside-turn">
                 <AnimatePresence initial={false}>
                   <motion.span
