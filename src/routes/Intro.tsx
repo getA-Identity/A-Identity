@@ -156,7 +156,7 @@ export default function Intro() {
           <div className="grid-12 items-center">
             <div className="lg:col-span-5">
               <DisplayHeading>What the check looks like.</DisplayHeading>
-              <p className="mt-5 text-lead text-foreground/80 [text-wrap:balance]">A payment comes in. We check who gets the money. Then it goes on.</p>
+              <p className="mt-5 text-lead text-foreground/80 [text-wrap:balance]">A payment comes in. We check who gets the money. The answer is OK to pay, so it goes on.</p>
             </div>
             <Film
               name="gate"
