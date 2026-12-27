@@ -239,7 +239,7 @@ export default function HowItWorks() {
                 </Fold>
               ))}
               <Fold title="Who uses it today?">
-                <p>Every payment is on our proof page, and the page says which ones are our own.</p>
+                <p>It is early. Most of the payments on our proof page are still our own, and the page says so.</p>
                 <p className="mt-3">
                   <Link to="/proof" className={textLink}>
                     See every payment
