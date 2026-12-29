@@ -187,6 +187,11 @@ export default function HowItWorks() {
         <Band id="begin" tone="white">
           <Split title="Begin with the payments you already make." lede="Nothing moves: not your money, not your wallet, not your limits.">
             <Begin />
+            <Button asChild size="lg" className="mt-10">
+              <Link to="/contact?topic=integration">
+                Start an integration <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </Button>
             <Folds className="mt-10">
               <Fold title={<span data-dev>For developers</span>} aside="Two ways to ask" className="[&>div]:max-w-none [&>div]:pr-0">
                 <div data-dev className="space-y-6 [&>p]:max-w-[68ch]">

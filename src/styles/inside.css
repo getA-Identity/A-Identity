@@ -77,7 +77,7 @@
     .inside-press { padding-inline: 9px; }
   }
   /* The way on. Wide, it stands beside the scene; on a phone it follows under the rail. */
-  .inside-end { display: flex; }
+  .inside-end { display: flex; flex-wrap: wrap; gap: 12px; }
   .inside-foot { opacity: 0; }
   .inside-foot-on { opacity: 1; }
 

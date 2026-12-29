@@ -58,6 +58,11 @@ test('each one lands on a page the app has, and on a part of it that exists', ()
   // The form opens on Feedback for the address that asks for it.
   assert.match(read('src/routes/Contact.tsx'), /params\.get\('topic'\)/)
   assert.match(read('src/routes/Contact.tsx'), /asked === 'feedback'/)
+  // And on Integration, where every "Start an integration" button leads.
+  assert.match(read('src/routes/Contact.tsx'), /asked === 'integration'\) setTopic\('Integration'\)/)
+  for (const page of ['src/routes/HowItWorks.tsx', 'src/components/landing/InsideProduct.tsx']) {
+    assert.match(read(page), /<Link to="\/contact\?topic=integration">\s+Start an integration/, page)
+  }
   assert.ok(read('src/lib/blog.ts').includes(`slug: '${MOVED_POST[1].slice('/blog/'.length)}'`), 'the post it moved to is gone')
   assert.ok(existsSync(new URL(`../../public${MOVED_SKILL[1]}`, import.meta.url)), 'the skill it moved to is gone')
 })

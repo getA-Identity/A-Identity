@@ -233,9 +233,12 @@ const HOLD_PRESSED = 9000
 const End = ({ className }: { className?: string }) => (
   <div className={cn('inside-end', className)}>
     <Button asChild size="lg">
-      <Link to="/how-it-works">
-        See how it works <ArrowRight size={18} aria-hidden="true" />
+      <Link to="/contact?topic=integration">
+        Start an integration <ArrowRight size={18} aria-hidden="true" />
       </Link>
+    </Button>
+    <Button asChild size="lg" variant="secondary">
+      <Link to="/how-it-works">See how it works</Link>
     </Button>
   </div>
 )

@@ -34,7 +34,7 @@ const NAME_MAX = 120
 const EMAIL_MAX = 254
 
 // A company starts at the first topic, so the form opens on it.
-const TOPICS = ['Check who we pay', 'Developers', 'Partnerships', 'Press', 'Feedback', 'Something else'] as const
+const TOPICS = ['Check who we pay', 'Integration', 'Partnerships', 'Press', 'Feedback', 'Something else'] as const
 type Topic = (typeof TOPICS)[number]
 
 /** What each topic asks for, and the quicker way for someone who does not need to write at all. */
@@ -45,10 +45,11 @@ const ABOUT: Record<Topic, { ask: string; note: string; /** What we need to know
     points: ['What does your product do?', 'Who do your agents pay today? Paste up to ten addresses, agent numbers or payment links.', 'What worries you about it?'],
     quick: { before: 'Only one address?', label: 'Check it yourself', to: '/check' },
   },
-  Developers: {
-    ask: 'How can we help?',
-    note: 'Connecting your agent, using our package, or something that does not work.',
-    quick: { before: 'It may be written down already.', label: 'Read the docs', href: DOCS_URL },
+  Integration: {
+    ask: 'Tell us about your product',
+    note: 'Our check inside your product, or help with one that is already there.',
+    points: ['What does your product do?', 'How do your agents pay today? Tell us the wallet and the network.', 'When would you like to start?'],
+    quick: { before: 'A developer can start today.', label: 'Open the quickstart', href: `${DOCS_URL}/developers/quickstart` },
   },
   Partnerships: {
     ask: 'How can we help?',
@@ -275,12 +276,14 @@ export default function Contact() {
   const [tried, setTried] = useState(false)
   const [emailOdd, setEmailOdd] = useState(false)
 
-  // /contact?topic=feedback opens the form on Feedback. Read after the first render, so that
-  // render stays identical to the prerendered snapshot, which knows no query.
+  // /contact?topic=feedback opens the form on Feedback, and ?topic=integration on Integration.
+  // Read after the first render, so that render stays identical to the prerendered snapshot,
+  // which knows no query.
   const [params] = useSearchParams()
   const asked = params.get('topic')
   useEffect(() => {
     if (asked === 'feedback') setTopic('Feedback')
+    if (asked === 'integration') setTopic('Integration')
   }, [asked])
 
   // The same /api/feedback the corner button posts to, so the same honest

@@ -253,7 +253,7 @@ async function takenOver(route, html, viewport) {
  * Addresses with a question in them, as our own links and our visitors carry them. They get the
  * same saved page, so what the page reads from its address has to come after the first render.
  */
-const asking = ['/explorer?q=849980', '/check?q=%231259', '/check/algorand?q=1', '/check/celo?q=1', '/stellar?network=testnet', '/contact?topic=feedback']
+const asking = ['/explorer?q=849980', '/check?q=%231259', '/check/algorand?q=1', '/check/celo?q=1', '/stellar?network=testnet', '/contact?topic=feedback', '/contact?topic=integration']
 
 const visits = [...saved].flatMap(([route, html]) => [
   [route, html, { width: 1280, height: 900 }],
