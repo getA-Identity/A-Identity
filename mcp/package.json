@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "smart-account-kit": "0.11.1",
     "solc": "0.8.36",
     "typescript": "^7.0.2"
