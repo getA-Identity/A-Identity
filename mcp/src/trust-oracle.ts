@@ -14,7 +14,7 @@ import { ARC_EXPLORER } from './arc-contracts.js'
 import { ARC_CHAIN, noSignerReason } from './chains/index.js'
 import { buyerAddress, ensureGatewayBalance, nanopayOnce } from './nanopay.js'
 import { x402PayTo } from './x402.js'
-import { riskCheck } from './asp/tools.js'
+import { riskVerdictOnly } from './asp/tools.js'
 import type { TxContext } from './asp/risk.js'
 
 /** The Trust Oracle's list price for a risk_check (matches the ASP service card). */
@@ -23,7 +23,7 @@ const RISK_CHECK_PRICE_USD = 0.005
  *  when no separate x402 recipient is configured. Same convention as nanopay.ts's demo. */
 const DEMO_SELLER = '0x000000000000000000000000000000000000bEEF'
 
-type Verdict = Awaited<ReturnType<typeof riskCheck>>
+type Verdict = Awaited<ReturnType<typeof riskVerdictOnly>>
 
 export type TrustOracleDogfoodResult =
   | { executed: false; reason: string; tool: 'risk_check'; priceUsd: number }
@@ -81,7 +81,7 @@ export async function runTrustOracleDogfood(
   }
 
   // 3) payment settled -> the resource is unlocked: serve the risk verdict.
-  const verdict = await riskCheck(agentId, input.txContext ?? null)
+  const verdict = await riskVerdictOnly(agentId, input.txContext ?? null)
 
   return {
     executed: true,

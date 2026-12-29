@@ -43,6 +43,7 @@ import { notRegisteredProfile, unobservableProfile } from '../policy/index.js'
 import { assessRisk, adverseRecordFrom, type RiskSignals, type TxContext, type SybilLevel } from './risk.js'
 import { getReputationAttestation } from './attestations.js'
 import { PRICES } from './payment.js'
+import { readX402Delivery, vet402Configured } from '../x402-delivery.js'
 
 const DAY_MS = 86_400_000
 
@@ -179,6 +180,8 @@ export type GatherDeps = {
   readHumanProof?: typeof readHumanProofFor
   /** The Self registry's sameHuman read behind counterparty_check's same-human signal. */
   sameHuman?: typeof sameHumanOn
+  /** False where the answer's x402_delivery would be dropped, so vet402 is not asked. */
+  x402Delivery?: boolean
 }
 
 /** Resolve every real signal we have for an agent, from platform state + the chain. */
@@ -539,10 +542,23 @@ export async function reputationScore(agentId: string, deps: GatherDeps = {}) {
   }
 }
 
+/** The vet402 record of the counterparty's Celo x402 endpoint, surfaced and not scored. */
+async function x402DeliveryField(b: Bundle, deps: GatherDeps) {
+  if (deps.x402Delivery === false || !vet402Configured()) return {}
+  // A record anchored on another chain is not the holder of the same token id on Celo.
+  const elsewhere = b.platform?.onchainAgentId === String(b.identity?.tokenId) && b.platform.chain !== b.identity?.chain
+  return { x402_delivery: elsewhere ? null : await readX402Delivery(b.identity as Parameters<typeof readX402Delivery>[0]) }
+}
+
+/** risk_check for a caller that keeps the verdict and drops the rest of the answer. */
+export const riskVerdictOnly = (agentId: string, txContext: TxContext | null = null, deps: GatherDeps = {}) =>
+  riskCheck(agentId, txContext, { ...deps, x402Delivery: false })
+
 /** risk_check - pre-transaction ALLOW/WARN/DENY over an agent's trust signals. */
 export async function riskCheck(agentId: string, txContext: TxContext | null = null, deps: GatherDeps = {}) {
   const b = await gather(agentId, deps)
   const r = assess(b, txContext)
+  const delivery = await x402DeliveryField(b, deps)
   return {
     tool: 'risk_check',
     _meta: TOOL_META,
@@ -551,6 +567,7 @@ export async function riskCheck(agentId: string, txContext: TxContext | null = n
     risk: r.risk,
     reasons: r.reasons,
     signals: r.signals,
+    ...delivery,
     checkedAt: new Date().toISOString(),
   }
 }
@@ -558,7 +575,7 @@ export async function riskCheck(agentId: string, txContext: TxContext | null = n
 /** agent_passport - the full identity + reputation + validation + risk passport. */
 export async function agentPassport(agentId: string, deps: GatherDeps = {}) {
   const b = await gather(agentId, deps)
-  const liveness = await checkLiveness(b)
+  const [liveness, delivery] = await Promise.all([checkLiveness(b), x402DeliveryField(b, deps)])
   const risk = assess(b, null)
   return {
     tool: 'agent_passport',
@@ -574,6 +591,7 @@ export async function agentPassport(agentId: string, deps: GatherDeps = {}) {
     kya: { status: b.kyaStatus, revoked: b.revoked, onchain: b.validation ?? null, humanProof: b.humanProof },
     reputation: { score: b.reputation.score, breakdown: b.reputation.breakdown, behavioral: b.reputation.behavioral, sybil: b.reputation.sybil, settledOnchain: b.reputation.settledOnchain, settledEffective: b.reputation.settledEffective, settledUsd: b.reputation.settledUsd, onchainAttestation: getReputationAttestation(b.tokenId), basis: b.reputation.basis },
     risk: { decision: risk.decision, level: risk.risk, reasons: risk.reasons },
+    ...delivery,
     platform: b.platform
       ? {
           id: b.platform.id,

@@ -11,7 +11,7 @@
  *  - Bounded load. Checks run through a small worker pool, because each one reads live
  *    registries, and fifty unthrottled reads would trade our RPC quota for a faster failure.
  */
-import { riskCheck, type TxContext } from '../asp/tools.js'
+import { riskVerdictOnly, type TxContext } from '../asp/tools.js'
 
 export const BATCH_MAX_AGENTS = 50
 export const BATCH_CONCURRENCY = 10
@@ -82,7 +82,7 @@ export async function runBatchAudit(
   deps: { check?: BatchCheck; concurrency?: number; deadlineMs?: number } = {},
 ): Promise<BatchAuditOutcome> {
   if (agentIds.length === 0) return { ok: false, reason: 'agentIds names no agent', completed: 0 }
-  const check: BatchCheck = deps.check ?? riskCheck
+  const check: BatchCheck = deps.check ?? riskVerdictOnly
   const concurrency = Math.max(1, Math.min(deps.concurrency ?? BATCH_CONCURRENCY, agentIds.length))
   const deadlineMs = deps.deadlineMs ?? BATCH_DEADLINE_MS
   const entries: BatchAuditEntry[] = new Array(agentIds.length)
