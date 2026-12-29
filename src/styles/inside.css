@@ -92,7 +92,7 @@
   @media (min-width: 1024px) {
     .inside-room { grid-template-rows: 1fr auto; row-gap: 0; }
     .inside-words { grid-column: 1 / span 5; grid-row: 1; }
-    /* The button ends the column and stands clear of the rail. */
+    /* The buttons end the column and stand clear of the rail. */
     .inside-end { grid-column: 1 / span 5; grid-row: 2; padding-block: 36px 64px; }
     .inside-scene { grid-column: 6 / -1; grid-row: 1 / span 2; align-self: end; max-width: none; }
     .inside-list { flex-direction: column; gap: 0; margin: 36px 0 0; padding: 0 0 0 64px; overflow: visible; }

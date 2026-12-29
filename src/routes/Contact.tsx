@@ -49,7 +49,7 @@ const ABOUT: Record<Topic, { ask: string; note: string; /** What we need to know
     ask: 'Tell us about your product',
     note: 'Our check inside your product, or help with one that is already there.',
     points: ['What does your product do?', 'How do your agents pay today? Tell us the wallet and the network.', 'When would you like to start?'],
-    quick: { before: 'A developer can start today.', label: 'Open the quickstart', href: `${DOCS_URL}/developers/quickstart` },
+    quick: { before: 'A developer can start today.', label: 'Read how in the docs', href: `${DOCS_URL}/developers/sdk` },
   },
   Partnerships: {
     ask: 'How can we help?',

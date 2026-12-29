@@ -40,6 +40,8 @@ decide. Six examples:
 - **Company spending** has the amount approved, and then asks who gets it.
 - **A tool that builds agents** stops the payment step and shows the reason.
 
+Start an integration: <https://a-identity.xyz/contact?topic=integration>
+
 How it works: <https://a-identity.xyz/how-it-works>
 
 ## Networks
