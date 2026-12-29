@@ -2,13 +2,14 @@
  * Unit tests for the ASP agent-id resolution helpers - pure, offline, deterministic.
  * These parse the `agentId` a caller passes into the four paid tools.
  */
-import { test } from 'node:test'
+import { after, describe, it, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   agentPassport, asTokenId, counterpartyCheck, guardrailCheck, isAddress, livenessTarget, onPlatformSignal, reputationScore, riskCheck,
-  sameOperator, scoreBand, selfLinkedIdentity, selfLookupCandidates, trustPreview, verifyAgent,
+  riskVerdictOnly, sameOperator, scoreBand, selfLinkedIdentity, selfLookupCandidates, trustPreview, verifyAgent,
 } from './tools.js'
+import { readX402Delivery } from '../x402-delivery.js'
 import { recordAtAddress, recordProvesAddress, walletControlProven, type PlatformAgent } from '../platform.js'
 
 // A minimal agent for the counterparty_check same-operator relationship signal.
@@ -286,4 +287,87 @@ test('an agent id on a chain the registry does not carry, X Layer among them, is
 test('the shared tool metadata names no network: a rail that takes payment adds its own', async () => {
   const { _meta } = await verifyAgent('eip155:999999999:8004/1')
   assert.deepEqual(Object.keys(_meta), ['service', 'standard', 'methodology', 'proof', 'note'])
+})
+
+// x402-delivery.ts, with fetch answering in place of the network.
+describe('the optional vet402 record', () => {
+  const id = 'eip155:42220:8004/3'
+  const endpoint = 'https://pay.example.com/v1'
+  const identity = {
+    agentId: id, tokenId: 3, owner: `0x${'ab'.repeat(20)}`, domain: '', valid: false, registeredAt: '', chain: 'celo' as const,
+    registrationUri: `data:application/json,${encodeURIComponent(JSON.stringify({ services: [{ name: 'x402', endpoint }] }))}`,
+  }
+  const deps = { resolveIdentity: async () => identity, readValidation: (async () => null) as never, readHumanProof: (async () => null) as never }
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
+  const allow = { recommendation: 'ALLOW', reason_codes: ['paid'], record_url: 'https://vet402.com/r/1' }
+  const saved = process.env.VET402_API_KEY
+  after(() => {
+    if (saved === undefined) delete process.env.VET402_API_KEY
+    else process.env.VET402_API_KEY = saved
+  })
+
+  it('without a key nothing is asked and no field is added', async (t) => {
+    delete process.env.VET402_API_KEY
+    const sent = t.mock.method(globalThis, 'fetch', async () => reply(allow))
+    assert.equal('x402_delivery' in (await riskCheck(id, null, deps)), false)
+    assert.equal('x402_delivery' in (await agentPassport(id, deps)), false)
+    assert.equal(sent.mock.callCount(), 0)
+  })
+
+  it('with a key the record is added on the Celo network, and the verdict is unchanged', async (t) => {
+    delete process.env.VET402_API_KEY
+    const plain = await riskCheck(id, null, deps)
+    process.env.VET402_API_KEY = 'test-key-not-real'
+    const sent = t.mock.method(globalThis, 'fetch', async (_url: unknown, _init?: RequestInit) => reply(allow))
+    const checked = await riskCheck(id, null, deps)
+    assert.equal(checked.x402_delivery?.url, endpoint)
+    assert.deepEqual([checked.decision, checked.reasons, checked.signals], [plain.decision, plain.reasons, plain.signals])
+    assert.equal((await agentPassport(id, deps)).x402_delivery?.recommendation, 'ALLOW')
+    assert.equal(sent.mock.callCount(), 2)
+    for (const { arguments: [url, init] } of sent.mock.calls) {
+      assert.equal(new URL(String(url)).searchParams.get('network'), 'eip155:42220')
+      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer test-key-not-real')
+    }
+    const partial = { ...identity, tokenId: 0, registrationUri: '', partial: true }
+    assert.equal((await riskCheck(identity.owner, null, { ...deps, resolveIdentity: async () => partial })).x402_delivery, null)
+  })
+
+  it('a null recommendation to GET is asked once more as POST', async (t) => {
+    process.env.VET402_API_KEY = 'test-key-not-real'
+    const sent = t.mock.method(globalThis, 'fetch', async (url: unknown) =>
+      reply(new URL(String(url)).searchParams.get('method') === 'POST' ? allow : { recommendation: null }))
+    assert.equal((await readX402Delivery(identity))?.recommendation, 'ALLOW')
+    assert.equal(sent.mock.callCount(), 2)
+  })
+
+  it('a path that drops the record does not ask for it', async (t) => {
+    process.env.VET402_API_KEY = 'test-key-not-real'
+    const sent = t.mock.method(globalThis, 'fetch', async () => reply(allow))
+    assert.equal('x402_delivery' in (await riskVerdictOnly(id, null, deps)), false)
+    assert.equal(sent.mock.callCount(), 0)
+    for (const file of ['x402-algorand/batch.ts', 'trust-oracle.ts', 'http/stellar-passkey-routes.ts']) {
+      const source = readFileSync(new URL(`../../src/${file}`, import.meta.url), 'utf8')
+      assert.match(source, /import \{ riskVerdictOnly\b/, file)
+    }
+  })
+
+  it('a timeout, an error, an oversize answer or a foreign record_url leaves the answer standing', async (t) => {
+    process.env.VET402_API_KEY = 'test-key-not-real'
+    let next: (init?: RequestInit) => Promise<Response> = async () => reply(allow)
+    t.mock.method(globalThis, 'fetch', async (_url: unknown, init?: RequestInit) => next(init))
+    next = (init) => new Promise((_done, fail) => init?.signal?.addEventListener('abort', () => fail(new Error('timeout'))))
+    // The signal's own timer does not hold the process open, so this one does.
+    const hold = setTimeout(() => {}, 1000)
+    assert.equal(await readX402Delivery(identity, 20), null)
+    clearTimeout(hold)
+    next = async () => reply(allow, 500)
+    assert.equal(await readX402Delivery(identity), null)
+    next = async () => reply({ ...allow, padding: 'x'.repeat(64 * 1024) })
+    assert.equal(await readX402Delivery(identity), null)
+    assert.equal((await riskCheck(id, null, deps)).x402_delivery, null)
+    for (const record_url of ['http://vet402.com/r/1', 'https://vet402.com.example.net/r/1']) {
+      next = async () => reply({ ...allow, record_url })
+      assert.equal((await readX402Delivery(identity))?.record_url, null, record_url)
+    }
+  })
 })

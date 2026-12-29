@@ -39,7 +39,7 @@ import { errorName } from '../chains/stellar/adapter.js'
 import { stellarSignerAddress } from '../chains/stellar/client.js'
 import { inspectRelayPayload } from '../chains/stellar/relay.js'
 import { createSmartAccountReader, type ContractCode, type FeePayerRead, type SmartAccountReader, type SmartAccountRules } from '../chains/stellar/smart-account.js'
-import { riskCheck as liveRiskCheck } from '../asp/tools.js'
+import { riskVerdictOnly } from '../asp/tools.js'
 import { listPlatformAgents, subjectsLinkedToWallet } from '../platform.js'
 import { ozApiKey, ozKeyVar, ozRelayerUrl } from '../x402-stellar/rail.js'
 import { createBudgetPersistence, type BudgetPersistence } from '../stellar-passkey-budgets.js'
@@ -246,7 +246,7 @@ export async function handleStellarPasskeyRoutes(ctx: RouteCtx, deps: PasskeyRou
   const accountsFor = deps.accounts ?? ((chain: ChainDescriptor) => createSmartAccountReader(chain))
   const signerOf = deps.signerAddress ?? ((chain: ChainDescriptor, e: NodeJS.ProcessEnv) => stellarSignerAddress(chain, e))
   const doFetch = deps.fetch ?? fetch
-  const risk = deps.riskCheck ?? ((agentId: string, tx: { payee?: string; amountUsd?: number } | null) => liveRiskCheck(agentId, tx))
+  const risk = deps.riskCheck ?? ((agentId: string, tx: { payee?: string; amountUsd?: number } | null) => riskVerdictOnly(agentId, tx))
   const agents = deps.agents ?? (() => listPlatformAgents().map((a) => ({ id: a.id, name: a.name, owner: a.owner })))
   const linkedSubjects = deps.linkedSubjects ?? subjectsLinkedToWallet
   const budget = deps.relayBudget ?? sharedRelayBudget
